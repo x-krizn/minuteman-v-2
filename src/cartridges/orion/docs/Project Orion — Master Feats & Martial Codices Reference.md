@@ -3,7 +3,7 @@
 > **Catalog Summary (`104 Total Nodes + 1 Bespoke Legendary Override`):**
 > - **Shared System Trees (`Trees 0–5` — `71 Nodes`):** Mech hardware, chassis physics, load capacity (`+WT`), barrier modulation, reactor thermal routing, optics/cloaking, and hardpoint bus wiring.
 > - **Cross-Weapon Martial Techniques (`Bucket A` — `15 Nodes`):** Pilot combat maneuvers, directional parries, cleaves, and positional weapon geometry gated by basic weapon geometry (`no stance lock`).
-> - **Folk-Hero Martial Codices (`Bucket B` — `18 Stances + 1 Bespoke Override`):** Weapon-family and historical-archetype combat stances (`[R2]` / `Action 2` posture overrides).
+> - **  Martial Codices (`Bucket B` — `18 Stances + 1 Bespoke Override`):** Weapon-family and historical-archetype combat stances (`[R2]` / `Action 2` posture overrides).
 
 ---
 
@@ -12,7 +12,7 @@
 1. **Budget & Progression (`Rule P-01` & `Rule P-03`):**
    * Pilots earn **1 Feat Slot per level** up to a maximum of **20 socketed feats at Level 20**.
    * **Tier V Apex Cap (`Rule P-03`):** A single build may socket **at most 2 Tier V Apex nodes** across all trees and techniques combined.
-   * **Typical Build Investment:** A complete Level 20 build invests in **1 Folk-Hero Martial Codex** (`1–2` feats) plus **3 to 5 Shared System Trees** (`4–6` feats each) to fill its 20-feat budget.
+   * **Typical Build Investment:** A complete Level 20 build invests in **1   Martial Codex** (`1–2` feats) plus **3 to 5 Shared System Trees** (`4–6` feats each) to fill its 20-feat budget.
 2. **Universal Unlock & Equip Law (`Rule P-09`):**
    * **Every feat and stance unlocks (via Combat Discipline Level + Gemstones) and sockets freely regardless of currently equipped gear.**
    * Hardware, load-bracket, and weapon-geometry gates govern **only when a feat's active or passive effect functions in the field**. Nodes whose hardware gate is not met remain socketed as `DORMANT`.
@@ -26,7 +26,7 @@
    * No probabilistic critical-hit rolls exist. Precision payoffs trigger strictly on deterministic spatial geometry (`tip/edge` sweetspot arcs, rear $120^\circ$ blind arcs, timed parry frames, or combo finisher windows).
    * Multiplicative damage/output ramps are strictly clamped to prevent exponential scaling (`Rule P-08`).
 6. **Single Active Stance Rule (`Rule P-12`):**
-   * A pilot may unlock multiple Folk-Hero Martial Codices, but **only one active Combat Stance (`[R2]` / `Action 2` posture override) can be engaged at a time** to prevent conflicting grip or block animations.
+   * A pilot may unlock multiple   Martial Codices, but **only one active Combat Stance (`[R2]` / `Action 2` posture override) can be engaged at a time** to prevent conflicting grip or block animations.
 
 ---
 
@@ -338,7 +338,7 @@ All legacy Core Feats (`Sections 8.1–8.5` of `README (8).md`) and `18 Selectiv
 
 ---
 
-## Section 5 — Folk-Hero Martial Codices & Stances (`Bucket B` · `18 Stances + 1 Bespoke Override`)
+## Section 5 —   Martial Codices & Stances (`Bucket B` · `18 Stances + 1 Bespoke Override`)
 
 > **Single Active Stance Rule (`Rule P-12`):** Only **one Combat Stance (`[R2]` / `Action 2` posture override)** may be engaged at a time.
 

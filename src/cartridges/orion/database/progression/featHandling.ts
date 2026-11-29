@@ -374,29 +374,33 @@ export const PREREQUISITE_HANDLING_FEAT_MAP: Record<
   string,
   { summary: string; classes: string[] }
 > = {
-  siege_stability: {
-    summary: 'Unlocks Heavy/Super-Heavy Chassis & Heavy Ordnance (+1 Load Step)',
-    classes: ['Carriers & Munitions', 'Impact & Axes', 'Heavy Plating'],
+  artillery_assist: {
+    summary: 'Toggleable Mobility Stance: Active Recoil/Wind-Up Stabilization & Ranged+Boost Overlap',
+    classes: ['Carriers & Munitions', 'Casters', 'Bows', 'Mobility Kit [B]'],
   },
-  booster_evasion: {
-    summary: 'Unlocks Heavy Blades, Bows & High-Thrust Mobility Kits',
-    classes: ['Blades: Straight', 'Blades: Curved', 'Bows'],
+  dynamic_engagement: {
+    summary: 'Mobility Kit [B] Root: Grants Dash I-Frames & Unlocks Phase/Advance/Backstep/Shift Trees',
+    classes: ['Blades: Straight', 'Blades: Curved', 'Bows', 'Mobility Kit [B]'],
   },
-  momentum_guard: {
-    summary: 'Unlocks Heavy Polearms & Assault Frame Bracing',
-    classes: ['Spears', 'Impact & Axes'],
+  shock_dampening: {
+    summary: 'Toggleable Mobility Stance: Counter-Acts Hit Inertia, Block/Parry Pushback & Overlap',
+    classes: ['Shields', 'Spears', 'Impact & Axes', 'Mobility Kit [B]'],
+  },
+  wake_stabilizer: {
+    summary: 'Mobility Kit [B] Root: Target-Locked Dash Regenerates Shields (-15% Dash Distance)',
+    classes: ['Casters', 'Shields', 'Mobility Kit [B]'],
   },
   shield_charge: {
     summary: 'Unlocks Heavy Shields, Great Lances & Vanguard Bashes',
     classes: ['Shields', 'Spears'],
   },
-  anchored_action: {
-    summary: 'Unlocks Stabilizer Striders & Anchored Shield Stances',
-    classes: ['Shields', 'Heavy Legs'],
+  recoil_anchor: {
+    summary: 'Artillery Assist stationary 0.5s Anchor: Eliminates Recoil & Reduces Heavy Wind-Up',
+    classes: ['Carriers & Munitions', 'Casters', 'Heavy Legs'],
   },
-  shadow_step: {
-    summary: 'Unlocks Recon Stealth Cloaks, Phase Modules & Precision Bows',
-    classes: ['Blades: Curved', 'Blades: Straight', 'Bows'],
+  dark_matter_shift: {
+    summary: 'Mobility Kit [B]: Dash Grants Stacking Concealment up to 6.0s (Disabled Overloaded)',
+    classes: ['Blades: Curved', 'Blades: Straight', 'Bows', 'Mobility Kit [B]'],
   },
   phantom_strike: {
     summary: 'Unlocks Stealth Energy Blades & Suppressed Casters',
@@ -652,7 +656,7 @@ export const FEAT_CONSTELLATION_NODES: FeatConstellationNode[] = (() => {
 /**
  * Selective Chain Constellation Edges (`Rule P-04: Selective Chain Links — No Spaghetti Web`).
  * Connects ONLY nodes belonging to the same mechanical customization chain (`C-01` through `C-18`)
- * from each occupied step to the next occupied step in that chain.
+ * or explicit `# Mobility Feats` parent-child edges (`prerequisiteFeatId`).
  * Standalone Core Feats and the 22 Specialist Martial Stances have zero prerequisite edges.
  */
 export const FEAT_CONSTELLATION_EDGES: FeatConstellationEdge[] = (() => {
@@ -664,18 +668,38 @@ export const FEAT_CONSTELLATION_EDGES: FeatConstellationEdge[] = (() => {
     const chainNodes = FEAT_CONSTELLATION_NODES.filter((n) => n.feat.chainId === chainId);
     if (chainNodes.length < 2) continue;
 
+    // First connect any node in this chain that specifies an explicit prerequisiteFeatId
+    const explicitTargets = chainNodes.filter((n) => Boolean(n.feat.prerequisiteFeatId));
+    for (const targetNode of explicitTargets) {
+      const parentId = targetNode.feat.prerequisiteFeatId!;
+      const sourceNode = nodeById.get(parentId);
+      if (!sourceNode) continue;
+      const armColor = targetNode.armColor || '#38bdf8';
+      edges.push({
+        fromFeatId: sourceNode.feat.id,
+        toFeatId: targetNode.feat.id,
+        chainId,
+        chainName: FEAT_CHAIN_NAMES[chainId],
+        fromStep: sourceNode.feat.chainStep || 1,
+        toStep: targetNode.feat.chainStep || 2,
+        kind: 'branch',
+        color: armColor,
+      });
+    }
+
+    // For non-explicit chain nodes, connect occupied step bands sequentially
+    const stepBasedNodes = chainNodes.filter((n) => !n.feat.prerequisiteFeatId);
     const distinctSteps = Array.from(
-      new Set(chainNodes.map((n) => n.feat.chainStep || 1))
+      new Set(stepBasedNodes.map((n) => n.feat.chainStep || 1))
     ).sort((a, b) => a - b);
 
     for (let si = 0; si < distinctSteps.length - 1; si++) {
       const fromStep = distinctSteps[si];
       const toStep = distinctSteps[si + 1];
-      const fromGroup = chainNodes.filter((n) => (n.feat.chainStep || 1) === fromStep);
-      const toGroup = chainNodes.filter((n) => (n.feat.chainStep || 1) === toStep);
+      const fromGroup = stepBasedNodes.filter((n) => (n.feat.chainStep || 1) === fromStep);
+      const toGroup = stepBasedNodes.filter((n) => (n.feat.chainStep || 1) === toStep);
 
       for (const targetNode of toGroup) {
-        // Connect to each earlier node in the immediate preceding occupied step band of this chain
         for (const sourceNode of fromGroup) {
           const armColor = nodeById.get(targetNode.feat.id)?.armColor || '#38bdf8';
           edges.push({
@@ -746,6 +770,9 @@ export const EMERGENT_META_CLASS_CATALOG: EmergentMetaClassDefinition[] = [
       'Sanctified frontline hospitaller who anchors the battle line with consecrated ground, cleansing sweeps, and martyrdom absorption.',
     signatureFeatIds: [
       'scepter_orb_specialist',
+      'wake_stabilizer',
+      'sanctified_wake',
+      'consecrated_slipstream',
       'radiant_cleave',
       'purification_sweep',
       'benediction_pulse',
@@ -768,7 +795,7 @@ export const EMERGENT_META_CLASS_CATALOG: EmergentMetaClassDefinition[] = [
       'phalanx_specialist',
       'spear_shield_specialist',
       'legionary_specialist',
-      'anchored_action',
+      'shock_dampening',
       'stabilizer_pulse',
       'siege_ward',
       'unfaltering',
@@ -781,14 +808,15 @@ export const EMERGENT_META_CLASS_CATALOG: EmergentMetaClassDefinition[] = [
     title: 'Cataphract',
     umbrellaSynthesis: 'Fighter + Rogue (Guardian + Marauder)',
     primaryUmbrellas: ['Fighter', 'Rogue'],
-    typicalLoadAndGear: 'Heavy · Lance/Mace + Heavy Shield + Booster Kit',
+    typicalLoadAndGear: 'Heavy · Lance/Mace + Heavy Shield + Mobility Kit [B]',
     historicalDoctrine:
       'Clibanarii heavy shock-lancer converting full chassis mass and booster velocity into high-impulse couched overruns.',
     signatureFeatIds: [
       'cataphract_specialist',
       'legionary_specialist',
-      'guardians_dash',
-      'momentum_guard',
+      'shock_dampening',
+      'kinetic_compensation',
+      'inertia_management',
       'overclock_guard',
       'salvo_link',
       'core_overclock',
@@ -806,7 +834,8 @@ export const EMERGENT_META_CLASS_CATALOG: EmergentMetaClassDefinition[] = [
     signatureFeatIds: [
       'zweihander_specialist',
       'shield_breaker_specialist',
-      'siege_stability',
+      'deft_advance',
+      'dash_strike',
       'reactive_overload',
       'overclock_barrage',
       'core_overclock',
@@ -825,6 +854,8 @@ export const EMERGENT_META_CLASS_CATALOG: EmergentMetaClassDefinition[] = [
     signatureFeatIds: [
       'viking_raider_specialist',
       'shield_breaker_specialist',
+      'shock_dampening',
+      'kinetic_compensation',
       'guarded_fire',
       'overload_cleave',
       'attrition_guard',
@@ -845,6 +876,9 @@ export const EMERGENT_META_CLASS_CATALOG: EmergentMetaClassDefinition[] = [
       'daisho_specialist',
       'odachi_specialist',
       'mounted_archer_specialist',
+      'dynamic_engagement',
+      'deft_advance',
+      'dash_strike',
       'sidearm_twin_link',
       'attrition_riposte',
       'cleave_counter',
@@ -857,19 +891,22 @@ export const EMERGENT_META_CLASS_CATALOG: EmergentMetaClassDefinition[] = [
     title: 'Ninja / Shinobi',
     umbrellaSynthesis: 'Rogue + Scholar (Rogue + Wizard)',
     primaryUmbrellas: ['Rogue', 'Scholar'],
-    typicalLoadAndGear: 'Light · Wakizashi / Cinquedea + Cloak / Phase-Shift',
+    typicalLoadAndGear: 'Light · Wakizashi / Cinquedea + Mobility Kit [B] Phase/Concealment',
     historicalDoctrine:
-      'Phase-shifting infiltrator chaining stealth ambushes, cover-piercing phase strikes, and multi-target quantum assassinations.',
+      'Phase-shifting infiltrator chaining dark-matter stealth ambushes, cover-piercing phase blinks, and phase echo returns.',
     signatureFeatIds: [
       'daisho_specialist',
-      'shadow_step',
+      'dynamic_engagement',
+      'dark_matter_shift',
+      'dark_matter_collapse',
+      'phase_step',
+      'phase_traversal',
+      'phase_echo',
       'phantom_strike',
       'phase_beam',
       'void_strike',
       'dimensional_strike',
       'spectral_volley',
-      'shadow_master',
-      'quantum_assassin',
     ],
     preferredWeaponTypes: ['Wakizashi', 'Cinquedea', 'Katana', 'Short Bow'],
   },
@@ -880,11 +917,14 @@ export const EMERGENT_META_CLASS_CATALOG: EmergentMetaClassDefinition[] = [
     primaryUmbrellas: ['Rogue', 'Fighter'],
     typicalLoadAndGear: 'Light / Medium · Recurve/Long Bow + Quiver/Yebira',
     historicalDoctrine:
-      'High-mobility ranged skirmisher alternating between thumb-draw glide volleys and stationary cloaked Phantom Sniper precision shots.',
+      'High-mobility ranged skirmisher alternating between thumb-draw backstep volleys and stationary cloaked Phantom Sniper precision shots.',
     signatureFeatIds: [
       'mounted_archer_specialist',
       'longbow_specialist',
       'repeating_arbalest_specialist',
+      'dynamic_engagement',
+      'backstep',
+      'dark_matter_shift',
       'arcane_ambush',
       'assassinate',
       'perfect_ambush',
@@ -903,11 +943,12 @@ export const EMERGENT_META_CLASS_CATALOG: EmergentMetaClassDefinition[] = [
     signatureFeatIds: [
       'pistol_cutlass_specialist',
       'rapier_dagger_specialist',
+      'dark_matter_shift',
+      'dark_matter_collapse',
       'veil_of_mercy',
       'healing_shadow',
       'shadow_siphon',
       'shadow_sanctuary',
-      'phantom_shroud',
       'merciful_execution',
     ],
     preferredWeaponTypes: ['Spatha', 'Cinquedea', 'Falchion', 'Bolt Caster', 'Crossbow'],
@@ -922,6 +963,8 @@ export const EMERGENT_META_CLASS_CATALOG: EmergentMetaClassDefinition[] = [
       'Hybrid blade-and-conduit tactician weaving close-quarters sword strikes into overcharged arclight beams and singularity fields.',
     signatureFeatIds: [
       'battlemage_specialist',
+      'phase_step',
+      'phase_traversal',
       'anchored_focus',
       'sustained_channeling',
       'overcharge',
@@ -941,6 +984,8 @@ export const EMERGENT_META_CLASS_CATALOG: EmergentMetaClassDefinition[] = [
       'Deep Scholar channeler mastering reactor overflow, barrier networks, and 800% Arcane Annihilation convergence discharges.',
     signatureFeatIds: [
       'manacore_staff_specialist',
+      'artillery_assist',
+      'recoil_anchor',
       'anchored_focus',
       'sustained_channeling',
       'convergence_field',
@@ -963,6 +1008,9 @@ export const EMERGENT_META_CLASS_CATALOG: EmergentMetaClassDefinition[] = [
     signatureFeatIds: [
       'artillery_battery_specialist',
       'repeating_arbalest_specialist',
+      'artillery_assist',
+      'recoil_anchor',
+      'siege_outrigger',
       'suppression_link',
       'suppression_chainfire',
       'guardians_interference',
@@ -1146,7 +1194,7 @@ function getRelevantFeatIdsForWeapon(w: WeaponDefinition): string[] {
   }
 
   if (w.weightClass === 'heavy') {
-    ids.push('siege_stability', 'suppression_chainfire', 'unyielding_bulwark', 'unfaltering');
+    ids.push('artillery_assist', 'siege_outrigger', 'suppression_chainfire', 'unyielding_bulwark', 'unfaltering');
   }
   if (isTwoHandWeapon(w)) {
     ids.push('main_weapon_twin_link', 'salvo_link', 'radiant_cleave');
@@ -1155,9 +1203,10 @@ function getRelevantFeatIdsForWeapon(w: WeaponDefinition): string[] {
   switch (cat) {
     case 'Shields':
       ids.push(
+        'shock_dampening',
+        'kinetic_compensation',
         'shield_charge',
         'stabilizer_pulse',
-        'anchored_action',
         'guarded_fire',
         'radiant_ward_flare',
         'protectors_aura',
@@ -1166,7 +1215,8 @@ function getRelevantFeatIdsForWeapon(w: WeaponDefinition): string[] {
       break;
     case 'Bows':
       ids.push(
-        'booster_evasion',
+        'dynamic_engagement',
+        'backstep',
         'surgical_precision',
         'anchored_focus',
         'backstab_mastery',
@@ -1176,6 +1226,8 @@ function getRelevantFeatIdsForWeapon(w: WeaponDefinition): string[] {
       break;
     case 'Casters':
       ids.push(
+        'artillery_assist',
+        'recoil_anchor',
         'anchored_focus',
         'sustained_channeling',
         'suppression_link',
@@ -1187,7 +1239,8 @@ function getRelevantFeatIdsForWeapon(w: WeaponDefinition): string[] {
       break;
     case 'Spears':
       ids.push(
-        'momentum_guard',
+        'shock_dampening',
+        'deft_advance',
         'shield_charge',
         'radiant_cleave',
         'overload_cleave',
@@ -1196,8 +1249,8 @@ function getRelevantFeatIdsForWeapon(w: WeaponDefinition): string[] {
       break;
     case 'Impact & Axes':
       ids.push(
-        'siege_stability',
-        'momentum_guard',
+        'artillery_assist',
+        'shock_dampening',
         'reactive_healing',
         'radiant_cleave',
         'overclock_guard'
@@ -1205,8 +1258,9 @@ function getRelevantFeatIdsForWeapon(w: WeaponDefinition): string[] {
       break;
     case 'Blades: Curved':
       ids.push(
-        'shadow_step',
-        'booster_evasion',
+        'dynamic_engagement',
+        'dark_matter_shift',
+        'deft_advance',
         'sidearm_twin_link',
         'off_hand_deflection',
         'backstab_mastery'
@@ -1214,7 +1268,9 @@ function getRelevantFeatIdsForWeapon(w: WeaponDefinition): string[] {
       break;
     case 'Blades: Straight':
       ids.push(
-        'booster_evasion',
+        'dynamic_engagement',
+        'deft_advance',
+        'dash_strike',
         'phantom_strike',
         'sidearm_twin_link',
         'off_hand_deflection',
@@ -1223,7 +1279,9 @@ function getRelevantFeatIdsForWeapon(w: WeaponDefinition): string[] {
       break;
     case 'Carriers & Munitions':
       ids.push(
-        'siege_stability',
+        'artillery_assist',
+        'recoil_anchor',
+        'siege_outrigger',
         'suppression_chainfire',
         'guardians_interference',
         'disruption_field',
@@ -1239,26 +1297,26 @@ function getRelevantFeatIdsForWeapon(w: WeaponDefinition): string[] {
 function getRelevantFeatIdsForHardware(hw: CanonicalHardwareItemDefinition): string[] {
   const ids: string[] = [];
   if (hw.baseLoadCapacity === 'heavy' || hw.baseLoadCapacity === 'superheavy') {
-    ids.push('siege_stability', 'anchored_action', 'unyielding_bulwark', 'unfaltering');
+    ids.push('artillery_assist', 'siege_outrigger', 'unyielding_bulwark', 'unfaltering');
   }
   if (hw.armorType === 'Hardened' || hw.armorType === 'Layered') {
-    ids.push('siege_stability', 'attrition_guard', 'overclock_guard', 'protectors_aura');
+    ids.push('shock_dampening', 'attrition_guard', 'overclock_guard', 'protectors_aura');
   }
   if (hw.reactorFamily === 'Mana') {
-    ids.push('radiant_dash', 'protectors_aura', 'reactive_healing', 'radiant_overflow');
+    ids.push('wake_stabilizer', 'sanctified_wake', 'protectors_aura', 'reactive_healing', 'radiant_overflow');
   } else if (hw.reactorFamily === 'Ether') {
-    ids.push('shadow_step', 'anchored_focus', 'overcharge', 'phantom_strike');
+    ids.push('phase_step', 'dark_matter_shift', 'anchored_focus', 'overcharge', 'phantom_strike');
   } else if (hw.reactorFamily === 'Ichor') {
-    ids.push('booster_evasion', 'siege_stability', 'overclock_guard', 'core_overclock');
+    ids.push('dynamic_engagement', 'artillery_assist', 'overclock_guard', 'core_overclock');
   }
   if (hw.slot === 'legs') {
-    ids.push('booster_evasion', 'shadow_step', 'anchored_action');
+    ids.push('dynamic_engagement', 'dark_matter_shift', 'recoil_anchor');
   }
   if (hw.slot === 'optics' || hw.slot === 'sensoryA' || hw.slot === 'sensoryB') {
     ids.push('surgical_precision', 'anchored_focus', 'multi_lock_array');
   }
   if (ids.length === 0) {
-    ids.push('booster_evasion', 'momentum_guard', 'shield_charge');
+    ids.push('dynamic_engagement', 'shock_dampening', 'shield_charge');
   }
   return Array.from(new Set(ids));
 }
@@ -1306,7 +1364,7 @@ export function evaluateEquipmentFeatHandling(
     ? getRelevantFeatIdsForWeapon(wDef)
     : hwDef
       ? getRelevantFeatIdsForHardware(hwDef)
-      : ['booster_evasion'];
+      : ['dynamic_engagement'];
 
   const relevantFeats = relevantIds
     .map((id) => CANONICAL_FRAME_FEAT_REGISTRY[id])
@@ -1386,3 +1444,218 @@ export function evaluateEquipmentFeatHandling(
     handlingModifiers: { heatGenMult: 1.0, stabilityBonus: 0, swapTimeMult: 1.0 },
   };
 }
+
+/**
+ * Live evaluation profile of the mech's built-in `MOBILITY KIT [B]` Spell-Focus socket and all socketed `# Mobility Feats`.
+ */
+export interface MobilityKitSpellFocusProfile {
+  /** Installed Mobility Kit hardware title (e.g., `'Orion Mk-I Mobility Spell-Focus'`) */
+  installedKitTitle: string;
+  /** Installed Mobility Kit mod ID from `equipmentSlots.installedMods.mobility` */
+  installedKitId: string;
+  /** All currently socketed `# Mobility Feats` (`isMobilityFeat === true`) */
+  socketedMobilityFeats: FrameFeatDefinition[];
+  /** Primary Tap `[B]` behavior label (`'DASH'`, `'BLINK'`, `'PHASE ECHO RETURN'`, `'BACKSTEP (LOCKED)'`, `'TOGGLE ARTILLERY ASSIST'`, `'TOGGLE SHOCK DAMPENING'`) */
+  tapModeLabel: string;
+  /** Primary Hold `[B]` behavior label (`'CONTINUOUS BOOST'`, `'STABILIZED GLIDE (-18% SPD)'`, `'DAMPENED RAM GLIDE'`) */
+  holdModeLabel: string;
+  /** Whether a `'Toggleable'` Mobility Stance feat (`Artillery Assist` or `Shock Dampening`) is socketed */
+  hasToggleableStanceFeat: boolean;
+  /** Which `'Toggleable'` Mobility Stance feat is socketed (`'artillery_assist' | 'shock_dampening' | null`) */
+  socketedToggleStance: 'artillery_assist' | 'shock_dampening' | null;
+  /** Whether the socketed `'Toggleable'` Mobility Stance is currently toggled ON in combat */
+  isStanceActive: boolean;
+  /** Whether `Recoil Anchor` is currently deployed (`Artillery Assist` active + stationary `μ = 0` for `>= 0.5s`) */
+  isRecoilAnchorDeployed: boolean;
+  /** Whether `Siege Outrigger` is currently deployed (`Recoil Anchor` + stationary `μ = 0` for `>= 0.75s`) */
+  isSiegeOutriggerDeployed: boolean;
+  /** Concurrent `[B]` + `[X]` Ranged/Caster overlap permission */
+  canOverlapRanged: boolean;
+  /** Concurrent `[B]` + `[X]` Melee overlap permission */
+  canOverlapMelee: boolean;
+  /** Concurrent `[B]` + `[Y]` Action 4 Block/Parry/Counter overlap permission */
+  canOverlapGuardParry: boolean;
+  /** Human-readable badges summarizing active `[B]` + `[X]` / `[Y]` input overlaps */
+  overlapBadges: string[];
+  /** Concise tactical summary of the current `MOBILITY KIT [B]` Spell-Focus configuration */
+  summary: string;
+  /** Combined Tap & Hold `[B]` active mode label */
+  activeModeLabel: string;
+  /** Concise tactical summary alias for UI readouts */
+  activeSummary: string;
+  /** Alias for `hasToggleableStanceFeat` */
+  isToggleStance: boolean;
+  /** Alias for `socketedToggleStance` */
+  toggleStanceId: 'artillery_assist' | 'shock_dampening' | null;
+  /** Structured `[B]` + `[X]` / `[Y]` overlap permission flags */
+  overlaps: {
+    ranged: boolean;
+    melee: boolean;
+    guardParry: boolean;
+  };
+}
+
+/**
+ * Resolves the live `MOBILITY KIT [B]` Spell-Focus profile from `state: OrionState`,
+ * including active stance modes (`Artillery Assist` / `Shock Dampening`), `Dash` mutations
+ * (`Deft Advance`, `Backstep`, `Dark Matter Shift`, `Phase Step`, `Phase Traversal`, `Phase Echo`),
+ * and concurrent `[B]` + `[X]` / `[Y]` overlap permissions.
+ */
+export function resolveMobilityKitProfile(state: OrionState): MobilityKitSpellFocusProfile {
+  const equippedIds = (state.equippedFeats || []).map(normalizeCanonicalFeatId);
+  const hasFeat = (id: string) => equippedIds.includes(id);
+
+  const socketedMobilityFeats = equippedIds
+    .map((id) => CANONICAL_FRAME_FEAT_REGISTRY[id])
+    .filter((f): f is FrameFeatDefinition => Boolean(f && f.isMobilityFeat));
+
+  const installedKitId =
+    state.equipmentSlots?.installedMods?.mobility || 'mod_mob_booster_igniter';
+  const kitNameMap: Record<string, string> = {
+    mod_mob_booster_igniter: 'Orion Mk-I Mobility Spell-Focus',
+    mod_mob_vector_thrusters: 'PNSY UF-9 Vector Spell-Focus',
+    mod_mob_blink_capacitor: 'VX Phase-Capacitor Spell-Focus',
+    mod_mob_stabilizer_gyros: 'Bastion Gyro-Stabilizer Spell-Focus',
+  };
+  const installedKitTitle =
+    kitNameMap[installedKitId] ||
+    installedKitId
+      .replace(/^mod_mob_/, '')
+      .replace(/_/g, ' ')
+      .replace(/\b\w/g, (c) => c.toUpperCase()) + ' Spell-Focus';
+
+  const hasArtilleryAssist = hasFeat('artillery_assist');
+  const hasShockDampening = hasFeat('shock_dampening');
+  const socketedToggleStance: 'artillery_assist' | 'shock_dampening' | null = hasArtilleryAssist
+    ? 'artillery_assist'
+    : hasShockDampening
+      ? 'shock_dampening'
+      : null;
+
+  const isStanceActive =
+    socketedToggleStance !== null && state.activeMobilityStance === socketedToggleStance;
+
+  const stationarySec = state.stationaryAnchorTimer || 0;
+  const isRecoilAnchorDeployed =
+    hasArtilleryAssist && isStanceActive && hasFeat('recoil_anchor') && stationarySec >= 0.5;
+  const isSiegeOutriggerDeployed =
+    isRecoilAnchorDeployed && hasFeat('siege_outrigger') && stationarySec >= 0.75;
+
+  const hasPhaseStep = hasFeat('phase_step');
+  const hasPhaseTraversal = hasFeat('phase_traversal');
+  const hasPhaseEcho = hasFeat('phase_echo');
+  const hasDeftAdvance = hasFeat('deft_advance');
+  const hasBackstep = hasFeat('backstep');
+  const hasDarkMatterShift = hasFeat('dark_matter_shift');
+  const hasDarkMatterCollapse = hasFeat('dark_matter_collapse');
+  const hasWakeStabilizer = hasFeat('wake_stabilizer');
+
+  let tapModeLabel = 'DASH (EVASIVE BURST)';
+  let holdModeLabel = 'CONTINUOUS BOOST';
+
+  if (socketedToggleStance === 'artillery_assist') {
+    tapModeLabel = isStanceActive
+      ? 'TAP [B]: ARTILLERY ASSIST [ACTIVE]'
+      : 'TAP [B]: TOGGLE ARTILLERY ASSIST [OFF]';
+    holdModeLabel = 'HOLD [B]: STABILIZED GLIDE (-18% MAX BOOST SPD)';
+  } else if (socketedToggleStance === 'shock_dampening') {
+    tapModeLabel = isStanceActive
+      ? 'TAP [B]: SHOCK DAMPENING [ACTIVE]'
+      : 'TAP [B]: TOGGLE SHOCK DAMPENING [OFF]';
+    holdModeLabel = hasFeat('inertia_management')
+      ? 'HOLD [B]: DAMPENED RAM GLIDE (DEFLECT & STAGGER)'
+      : 'HOLD [B]: DAMPENED GLIDE (-35% HIT INERTIA)';
+  } else if (hasPhaseStep) {
+    if (hasPhaseEcho && state.phaseEchoOrigin && state.phaseEchoOrigin.timer > 0) {
+      tapModeLabel = `TAP [B]: PHASE ECHO RETURN (${state.phaseEchoOrigin.timer.toFixed(1)}s)`;
+    } else if (hasPhaseTraversal) {
+      tapModeLabel = 'TAP [B]: PHASE TRAVERSAL BLINK (COVER/PROJ PIERCE)';
+    } else {
+      tapModeLabel = 'TAP [B]: PHASE STEP BLINK (μ = 0 ARRIVAL)';
+    }
+  } else if (hasDeftAdvance && hasBackstep) {
+    tapModeLabel = 'TAP [B]: DEFT ADVANCE (FWD) / BACKSTEP (AWAY·LOCKED)';
+  } else if (hasBackstep) {
+    tapModeLabel = 'TAP [B]: BACKSTEP (50% DIST WHEN LOCKED) / DASH';
+  } else if (hasDeftAdvance) {
+    tapModeLabel = hasFeat('dash_strike')
+      ? 'TAP [B]: DEFT ADVANCE + DASH STRIKE (50% MELEE)'
+      : 'TAP [B]: DEFT ADVANCE (TARGET-SEEKING DASH)';
+  } else if (hasWakeStabilizer) {
+    tapModeLabel = hasFeat('consecrated_slipstream')
+      ? 'TAP [B]: SLIPSTREAM WAKE DASH (SHD REGEN + 3-6s AURA)'
+      : hasFeat('sanctified_wake')
+        ? 'TAP [B]: SANCTIFIED WAKE DASH (SHD REGEN + SLOW AURA)'
+        : 'TAP [B]: WAKE STABILIZER DASH (+SHD WHEN LOCKED)';
+  } else if (hasFeat('dynamic_engagement')) {
+    tapModeLabel = hasDarkMatterShift
+      ? 'TAP [B]: DARK MATTER I-FRAME DASH (CONCEALMENT)'
+      : 'TAP [B]: DYNAMIC ENGAGEMENT DASH (I-FRAMES)';
+  }
+
+  const isStealthActive =
+    (state.darkMatterConcealmentTimer || 0) > 0 ||
+    (state.skillActiveTimers?.['util_cloak'] || 0) > 0;
+
+  const canOverlapRanged =
+    (hasArtilleryAssist && isStanceActive) ||
+    hasBackstep ||
+    (hasPhaseTraversal && (state.pendingPhaseArrivalOverlapTimer || 0) > 0) ||
+    hasPhaseTraversal;
+
+  const canOverlapMelee =
+    hasDeftAdvance ||
+    hasFeat('dash_strike') ||
+    (hasDarkMatterCollapse && isStealthActive) ||
+    hasDarkMatterCollapse;
+
+  const canOverlapGuardParry =
+    (hasShockDampening && isStanceActive) || hasShockDampening;
+
+  const overlapBadges: string[] = [];
+  if (canOverlapRanged) {
+    overlapBadges.push('[B]+[X] RANGED OVERLAP');
+  }
+  if (canOverlapMelee) {
+    overlapBadges.push('[B]+[X] MELEE OVERLAP');
+  }
+  if (canOverlapGuardParry) {
+    overlapBadges.push('[B]+[Y] BLOCK/PARRY OVERLAP');
+  }
+
+  const featNames =
+    socketedMobilityFeats.length > 0
+      ? socketedMobilityFeats.map((f) => f.name).join(' · ')
+      : 'No Mobility Feats Socketed (Baseline Dash + Continuous Boost)';
+
+  const activeModeLabel = `${tapModeLabel} · ${holdModeLabel}`;
+  const summary = `${activeModeLabel} · Socketed: ${featNames}`;
+
+  return {
+    installedKitTitle,
+    installedKitId,
+    socketedMobilityFeats,
+    tapModeLabel,
+    holdModeLabel,
+    hasToggleableStanceFeat: socketedToggleStance !== null,
+    socketedToggleStance,
+    isStanceActive,
+    isRecoilAnchorDeployed,
+    isSiegeOutriggerDeployed,
+    canOverlapRanged,
+    canOverlapMelee,
+    canOverlapGuardParry,
+    overlapBadges,
+    summary,
+    activeModeLabel,
+    activeSummary: summary,
+    isToggleStance: socketedToggleStance !== null,
+    toggleStanceId: socketedToggleStance,
+    overlaps: {
+      ranged: canOverlapRanged,
+      melee: canOverlapMelee,
+      guardParry: canOverlapGuardParry,
+    },
+  };
+}
+

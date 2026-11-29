@@ -43,6 +43,7 @@ import {
   isStandardProgressionUnlocked,
   normalizePilotSkills,
   resolveEquippedHardwareStats,
+  resolveMobilityKitProfile,
   STARTER_FEAT_LOADOUT_BY_KIT,
   syncPostTutorialFrameLevel,
   unlockLevel2SecondaryWeapon,
@@ -64,7 +65,9 @@ import {
 } from '../types';
 import {
   activateAssignedBAction,
+  applyDamageToLayers,
   getEffectiveBActionId,
+  triggerEntityFlash,
   updateTargetLock,
 } from './combatSystem';
 import { spawnRoomEnemies, updateParticles } from './entitySystem';
@@ -691,6 +694,18 @@ export function createInitialOrionState(
     boosterCooldown: 0,
     boosterDirX: 0,
     boosterDirY: 1,
+    activeMobilityStance: starterFeats.equippedFeats.includes('artillery_assist')
+      ? 'artillery_assist'
+      : starterFeats.equippedFeats.includes('shock_dampening')
+        ? 'shock_dampening'
+        : null,
+    stationaryAnchorTimer: 0,
+    outriggerMoveDelayTimer: 0,
+    phaseEchoOrigin: null,
+    sanctifiedWakeTimer: 0,
+    dashIFrameTimer: 0,
+    darkMatterConcealmentTimer: 0,
+    pendingPhaseArrivalOverlapTimer: 0,
 
     salvageScrap: 85,
     inventorySlots: consolidateInventorySlots([
@@ -1202,6 +1217,13 @@ export function applyTraitLineProfile(state: OrionState, traitLine: TraitLine): 
     }
   }
   state.socketedFeatGems = nextSocketed;
+  if (state.equippedFeats.includes('artillery_assist')) {
+    state.activeMobilityStance = 'artillery_assist';
+  } else if (state.equippedFeats.includes('shock_dampening')) {
+    state.activeMobilityStance = 'shock_dampening';
+  } else {
+    state.activeMobilityStance = null;
+  }
 
   state.pilotSkills = normalizePilotSkills(state.pilotSkills, profile.id);
   if (
@@ -1913,12 +1935,58 @@ export function updatePlayerSystem(
   if ((state.gorgonGazeCooldownTimer || 0) > 0) {
     state.gorgonGazeCooldownTimer = Math.max(0, (state.gorgonGazeCooldownTimer || 0) - dt);
   }
+  if ((state.dashIFrameTimer || 0) > 0) {
+    state.dashIFrameTimer = Math.max(0, (state.dashIFrameTimer || 0) - dt);
+  }
+  if ((state.pendingPhaseArrivalOverlapTimer || 0) > 0) {
+    state.pendingPhaseArrivalOverlapTimer = Math.max(
+      0,
+      (state.pendingPhaseArrivalOverlapTimer || 0) - dt
+    );
+  }
+  if ((state.sanctifiedWakeTimer || 0) > 0) {
+    state.sanctifiedWakeTimer = Math.max(0, (state.sanctifiedWakeTimer || 0) - dt);
+  }
+  if (state.phaseEchoOrigin) {
+    state.phaseEchoOrigin.timer = Math.max(0, state.phaseEchoOrigin.timer - dt);
+    if (state.phaseEchoOrigin.timer <= 0 || state.phaseEchoOrigin.room !== state.room) {
+      state.phaseEchoOrigin = null;
+    }
+  }
+  if ((state.darkMatterConcealmentTimer || 0) > 0) {
+    if (gates.loadPenalty.loadBracket === 'overloaded' || gates.loadPenalty.stealthBroken) {
+      state.darkMatterConcealmentTimer = 0;
+      state.stealthDrTimer = 0;
+    } else {
+      state.darkMatterConcealmentTimer = Math.max(
+        0,
+        (state.darkMatterConcealmentTimer || 0) - dt
+      );
+      state.stealthDrTimer = Math.max(
+        state.stealthDrTimer || 0,
+        state.darkMatterConcealmentTimer
+      );
+    }
+  }
+
+  const equipped = state.equippedFeats || [];
+  const mobProfile = resolveMobilityKitProfile(state);
+  const isArtilleryAssistActive =
+    equipped.includes('artillery_assist') &&
+    state.activeMobilityStance === 'artillery_assist';
+  const isShockDampeningActive =
+    equipped.includes('shock_dampening') &&
+    state.activeMobilityStance === 'shock_dampening';
 
   const recoilMult =
     (state.recoilRestrictionTimer || 0) > 0 ? (state.recoilSpeedMult ?? 0.8) : 1.0;
   const knockdownMult = (state.knockdownTimer || 0) > 0 ? 0.16 : 1.0;
   const staggerMult = (state.staggerRecoveryTimer || 0) > 0 ? 0.38 : 1.0;
-  const bowDrawSlowMult = state.isChargingBow ? 0.45 : 1.0;
+  const bowDrawSlowMult = state.isChargingBow
+    ? isArtilleryAssistActive
+      ? 0.72
+      : 0.45
+    : 1.0;
 
   // Heavy movement commitment during melee swings, ranged fire, reloading, and held guard
   const activeWeaponId =
@@ -1941,16 +2009,26 @@ export function updatePlayerSystem(
       }
     } else {
       attackCommitmentMult = wClass === 'light' ? 0.48 : wClass === 'heavy' ? 0.32 : 0.4;
+      // Artillery Assist reduces movement restrictions while walking and firing ranged/caster weapons
+      if (isArtilleryAssistActive) {
+        attackCommitmentMult = Math.max(attackCommitmentMult, 0.82);
+      }
     }
     attackCommitmentMult = Math.max(
       attackCommitmentMult,
       specEval.passiveModifiers.attackMoveSpeedFloor
     );
   } else if (state.isReloading && (state.reloadTimer || 0) > 0) {
-    attackCommitmentMult = Math.max(0.68, specEval.passiveModifiers.attackMoveSpeedFloor);
+    attackCommitmentMult = Math.max(
+      isArtilleryAssistActive ? 0.82 : 0.68,
+      specEval.passiveModifiers.attackMoveSpeedFloor
+    );
   }
   if (state.isHoldingBlock) {
-    const guardFloor = Math.max(0.55, specEval.passiveModifiers.guardMoveSpeedFloor);
+    const guardFloor = Math.max(
+      isShockDampeningActive ? 0.72 : 0.55,
+      specEval.passiveModifiers.guardMoveSpeedFloor
+    );
     attackCommitmentMult = Math.min(attackCommitmentMult, guardFloor);
   }
 
@@ -2026,6 +2104,76 @@ export function updatePlayerSystem(
   if (h.up || stick.y < -0.2) moveDy -= 1;
   if (h.down || stick.y > 0.2) moveDy += 1;
 
+  const rawHasMoveInput = moveDx !== 0 || moveDy !== 0;
+
+  // Track Stationary Recoil Anchor (0.5s μ = 0) & Siege Outrigger (0.75s μ = 0 + 0.25s movement break delay)
+  if ((state.outriggerMoveDelayTimer || 0) > 0) {
+    state.outriggerMoveDelayTimer = Math.max(0, (state.outriggerMoveDelayTimer || 0) - dt);
+    moveDx = 0;
+    moveDy = 0;
+  } else if (isArtilleryAssistActive) {
+    const isStationaryNow =
+      !rawHasMoveInput &&
+      !state.isBoosterDashing &&
+      !state.isContinuousBoosting &&
+      Math.hypot(state.vx || 0, state.vy || 0) < 2.5;
+    if (isStationaryNow) {
+      const prevAnchorTimer = state.stationaryAnchorTimer || 0;
+      const nextAnchorTimer = prevAnchorTimer + dt;
+      state.stationaryAnchorTimer = nextAnchorTimer;
+      if (
+        equipped.includes('recoil_anchor') &&
+        prevAnchorTimer < 0.5 &&
+        nextAnchorTimer >= 0.5
+      ) {
+        triggerEntityFlash(state, '#fbbf24', 0.1, 'ready');
+        combatCtx.spawnParticles(
+          state.x,
+          state.y,
+          state.z + 4,
+          6,
+          '#fbbf24',
+          'RECOIL ANCHOR'
+        );
+      }
+      if (
+        equipped.includes('siege_outrigger') &&
+        prevAnchorTimer < 0.75 &&
+        nextAnchorTimer >= 0.75
+      ) {
+        triggerEntityFlash(state, '#fde047', 0.14, 'shield');
+        combatCtx.spawnParticles(
+          state.x,
+          state.y,
+          state.z + 6,
+          8,
+          '#fde047',
+          'SIEGE OUTRIGGER LOCKED'
+        );
+      }
+    } else if (rawHasMoveInput || state.isBoosterDashing) {
+      if (
+        equipped.includes('siege_outrigger') &&
+        (state.stationaryAnchorTimer || 0) >= 0.75
+      ) {
+        state.outriggerMoveDelayTimer = 0.25;
+        moveDx = 0;
+        moveDy = 0;
+        combatCtx.spawnParticles(
+          state.x,
+          state.y,
+          state.z + 4,
+          5,
+          '#94a3b8',
+          'RETRACTING OUTRIGGERS (0.25S)'
+        );
+      }
+      state.stationaryAnchorTimer = 0;
+    }
+  } else {
+    state.stationaryAnchorTimer = 0;
+  }
+
   const hasMoveInput = moveDx !== 0 || moveDy !== 0;
   const moveNorm = Math.hypot(moveDx, moveDy) || 1;
   const normMoveX = hasMoveInput ? moveDx / moveNorm : 0;
@@ -2037,35 +2185,94 @@ export function updatePlayerSystem(
     state.dir = getDirFromVector(moveDx, moveDy);
   }
 
-
   updateTargetLock(state);
 
-  // 2. [B] Button Dual-Mode Boost (Tap Burst + Hold Continuous Boost) or Custom Bound Action
+  // Non-blocking [B] Overlap Check: determine whether [B] can execute concurrently with active [X] or [Y] actions
+  const canOverlapActiveAttack = !isAttackingOrWindingUp && !state.isChargingBow
+    ? true
+    : activeArch.isMeleeOrShield
+      ? mobProfile.canOverlapMelee ||
+        (equipped.includes('dark_matter_collapse') &&
+          (state.darkMatterConcealmentTimer || 0) > 0)
+      : mobProfile.canOverlapRanged || (state.pendingPhaseArrivalOverlapTimer || 0) > 0;
+  const canOverlapActiveBlock =
+    !state.isHoldingBlock && (state.blockTimer || 0) <= 0
+      ? true
+      : mobProfile.canOverlapGuardParry;
+  const canExecuteNonBlockingB = canOverlapActiveAttack && canOverlapActiveBlock;
+
+  // 2. [B] Button Dual-Mode Mobility Kit Spell-Focus (Tap Dash/Blink/Backstep/Stance Toggle + Hold Continuous Boost)
   const bBoundActionId = getEffectiveBActionId(state);
   const isDefaultBoosterDash = bBoundActionId === 'booster_dash';
   if (p.b) {
-    state.bHoldTimer = 0;
     if (!isDefaultBoosterDash) {
+      state.bHoldTimer = 0;
       activateAssignedBAction(state, combatCtx);
     } else if (!gates.canBoosterDash) {
+      state.bHoldTimer = 0;
       soundSystem.playMenuBeep();
-      combatCtx.say('BOOSTER KIT OFFLINE');
+      combatCtx.say('MOBILITY KIT [B] OFFLINE');
       notifyOrionStateChange();
+    } else if (mobProfile.isToggleStance && mobProfile.toggleStanceId) {
+      // Toggleable Mobility Stance (Artillery Assist / Shock Dampening):
+      // Tap [B] (< 0.16s) toggles stance on/off; Hold [B] (>= 0.16s) glides with stance active.
+      state.bHoldTimer = 0.001;
+    } else if (!canExecuteNonBlockingB) {
+      state.bHoldTimer = 0;
     } else if (state.heat >= state.maxHeat) {
+      state.bHoldTimer = 0;
       soundSystem.playMenuBeep();
       combatCtx.say('REACTOR OVERHEATED — VENT HEAT BEFORE BOOSTING');
       notifyOrionStateChange();
+    } else if (
+      equipped.includes('phase_echo') &&
+      state.phaseEchoOrigin &&
+      state.phaseEchoOrigin.timer > 0 &&
+      state.phaseEchoOrigin.room === state.room
+    ) {
+      // IV. Phase Echo: Pressing 'dash' again within 1.5s returns to the 'blink' origin point with μ = 0 preserved (2x blink heat)
+      state.bHoldTimer = 0;
+      const echoOrigin = state.phaseEchoOrigin;
+      state.phaseEchoOrigin = null;
+      state.x = echoOrigin.x;
+      state.y = echoOrigin.y;
+      state.vx = 0;
+      state.vy = 0;
+      state.glideInertiaVx = 0;
+      state.glideInertiaVy = 0;
+      state.currentMu = 0;
+      state.isBoosterDashing = false;
+      state.isContinuousBoosting = false;
+      state.boosterCooldown = BOOSTER_DASH_COOLDOWN * 1.25;
+      if (equipped.includes('dynamic_engagement')) {
+        state.dashIFrameTimer = 0.24;
+      }
+      if (equipped.includes('phase_traversal')) {
+        state.pendingPhaseArrivalOverlapTimer = 0.65;
+      }
+      const baseBlinkHeat =
+        BOOSTER_HEAT_COST +
+        extraDashHeat +
+        (equipped.includes('dark_matter_shift') ? 3 : 0);
+      const echoReturnHeat =
+        baseBlinkHeat * 2 * gates.loadPenalty.heatMult * featMods.heatGenMult;
+      state.heat = Math.min(state.maxHeat, state.heat + echoReturnHeat);
+      state.heatDecayDelayTimer = Math.max(state.heatDecayDelayTimer || 0, 0.45);
+      soundSystem.playDash();
+      triggerEntityFlash(state, '#a855f7', 0.16, 'ready');
+      combatCtx.spawnParticles(
+        state.x,
+        state.y,
+        state.z + 8,
+        12,
+        '#c084fc',
+        'PHASE ECHO RETURN (μ = 0)'
+      );
+      notifyOrionStateChange();
     } else if (state.boosterCooldown <= 0) {
-      const equipped = state.equippedFeats || [];
-      const hasBoosterEvasion = equipped.some((f) =>
-        [
-          'booster_evasion',
-          'radiant_dash',
-          'radiant_step',
-          'shadow_step',
-          'aerodynamic_flow',
-          'phantom_shroud',
-        ].includes(f)
+      state.bHoldTimer = 0;
+      const hasLegacyMobilityBonus = equipped.some((f) =>
+        ['radiant_step', 'aerodynamic_flow'].includes(f)
       );
       if (
         equipped.includes('veil_of_mercy') &&
@@ -2073,37 +2280,274 @@ export function updatePlayerSystem(
       ) {
         state.stealthDrTimer = 2.5;
       }
-      state.isBoosterDashing = true;
-      state.boosterTimer =
-        BOOSTER_DASH_DURATION + extraDashSec + (hasBoosterEvasion ? 0.04 : 0);
-      state.boosterCooldown =
-        BOOSTER_DASH_COOLDOWN * (hasBoosterEvasion ? 0.78 : 1.0);
+
+      // Compute extra reactor heat from socketed Mobility Feats
+      const featHeatDelta =
+        (equipped.includes('dark_matter_shift') ? 3 : 0) +
+        (equipped.includes('sanctified_wake') ? 3 : 0) +
+        (equipped.includes('consecrated_slipstream') ? 4 : 0) +
+        (equipped.includes('dash_strike') ? 4 : 0);
+
+      const dirInfo = DIR_VECTORS[state.dir] || DIR_VECTORS.S;
+      let resolvedDirX = hasMoveInput ? normMoveX : state.faceX || dirInfo.dx;
+      let resolvedDirY = hasMoveInput ? normMoveY : state.faceY || dirInfo.dy;
+
+      const lockedEnemy =
+        state.lockedTargetId !== null
+          ? state.enemies.find(
+              (en) => en.id === state.lockedTargetId && en.frame.integrity > 0
+            )
+          : undefined;
+      const hasPhaseStep = equipped.includes('phase_step');
+      const hasPhaseTraversal = equipped.includes('phase_traversal');
+      const hasDeftAdvance = equipped.includes('deft_advance');
+      const hasBackstep = equipped.includes('backstep') && !hasPhaseStep;
+      const hasWakeStabilizer = equipped.includes('wake_stabilizer');
+
+      let isBackstepDash = false;
+      let isRetreatWhileLocked = false;
+      if (lockedEnemy) {
+        const dxToTarget = lockedEnemy.x - state.x;
+        const dyToTarget = lockedEnemy.y - state.y;
+        const distToTarget = Math.hypot(dxToTarget, dyToTarget) || 1;
+        const toTargetX = dxToTarget / distToTarget;
+        const toTargetY = dyToTarget / distToTarget;
+        const inputDot = hasMoveInput
+          ? normMoveX * toTargetX + normMoveY * toTargetY
+          : 0;
+
+        if (hasBackstep && (!hasDeftAdvance || !hasMoveInput || inputDot <= 0.15)) {
+          // II. Backstep: Moves away from locked target, 50% dash distance
+          isBackstepDash = true;
+          resolvedDirX = -toTargetX;
+          resolvedDirY = -toTargetY;
+        } else if (hasDeftAdvance) {
+          if (hasMoveInput && inputDot < -0.25) {
+            // Holding backward while target-locked with Deft Advance: retreat dash (-35% distance)
+            isRetreatWhileLocked = true;
+            resolvedDirX = normMoveX;
+            resolvedDirY = normMoveY;
+          } else {
+            // II. Deft Advance: Dash is target-seeking
+            resolvedDirX = toTargetX;
+            resolvedDirY = toTargetY;
+          }
+        }
+      } else if (hasDeftAdvance) {
+        // Unlocked Deft Advance seeks nearest enemy in forward cone if within 96px
+        let bestEnemy: (typeof state.enemies)[number] | undefined;
+        let bestDist = 96;
+        for (const cand of state.enemies) {
+          if (cand.frame.integrity <= 0 || cand.isSubmerged) continue;
+          if (cand.type === 'town_npc' && cand.npcDisposition !== 'feral') continue;
+          const cdx = cand.x - state.x;
+          const cdy = cand.y - state.y;
+          const cDist = Math.hypot(cdx, cdy);
+          if (cDist > 4 && cDist < bestDist) {
+            const dot = (cdx / cDist) * resolvedDirX + (cdy / cDist) * resolvedDirY;
+            if (dot >= 0.35) {
+              bestDist = cDist;
+              bestEnemy = cand;
+            }
+          }
+        }
+        if (bestEnemy) {
+          const bDist = Math.hypot(bestEnemy.x - state.x, bestEnemy.y - state.y) || 1;
+          resolvedDirX = (bestEnemy.x - state.x) / bDist;
+          resolvedDirY = (bestEnemy.y - state.y) / bDist;
+        }
+      }
+
+      // Apply Dark Matter Shift stacking concealment (up to 6.0s max, disabled if Overloaded)
+      if (
+        equipped.includes('dark_matter_shift') &&
+        gates.loadPenalty.loadBracket !== 'overloaded' &&
+        !gates.loadPenalty.stealthBroken &&
+        (state.revealedTimer || 0) <= 0
+      ) {
+        state.darkMatterConcealmentTimer = Math.min(
+          6.0,
+          (state.darkMatterConcealmentTimer || 0) + 2.2
+        );
+        state.stealthDrTimer = Math.max(
+          state.stealthDrTimer || 0,
+          state.darkMatterConcealmentTimer
+        );
+      }
+
+      // Apply Sanctified Wake & Consecrated Slipstream persistent aura
+      if (hasWakeStabilizer && equipped.includes('sanctified_wake')) {
+        if (equipped.includes('consecrated_slipstream')) {
+          state.sanctifiedWakeTimer = Math.min(
+            6.0,
+            (state.sanctifiedWakeTimer || 0) + 3.0
+          );
+        } else {
+          state.sanctifiedWakeTimer = Math.max(state.sanctifiedWakeTimer || 0, 0.45);
+        }
+      }
+
       const dashHeat =
-        (BOOSTER_HEAT_COST * (hasBoosterEvasion ? 0.75 : 1.0) + extraDashHeat) *
+        (BOOSTER_HEAT_COST * (hasLegacyMobilityBonus ? 0.75 : 1.0) +
+          extraDashHeat +
+          featHeatDelta) *
         gates.loadPenalty.heatMult *
         featMods.heatGenMult;
       state.heat = Math.min(state.maxHeat, state.heat + dashHeat);
       state.heatDecayDelayTimer = Math.max(state.heatDecayDelayTimer || 0, 0.45);
 
-      const dirInfo = DIR_VECTORS[state.dir] || DIR_VECTORS.S;
-      state.boosterDirX = hasMoveInput ? normMoveX : state.faceX || dirInfo.dx;
-      state.boosterDirY = hasMoveInput ? normMoveY : state.faceY || dirInfo.dy;
-      soundSystem.playDash();
+      if (hasPhaseStep) {
+        // II. Phase Step & III. Phase Traversal: Short-range 'blink' (no traversal across empty gaps, passes through enemies; zeroes μ = 0 on arrival)
+        const startX = state.x;
+        const startY = state.y;
+        const maxBlinkDist = hasWakeStabilizer ? 38 : 44;
+        const roomGrid = rooms[state.room];
+        const { cols, rows } = getRoomDimensions(roomGrid);
+        let destX = startX;
+        let destY = startY;
 
-      for (let i = 0; i < 4; i++) {
-        state.particles.push({
-          x: state.x - state.boosterDirX * 6 + (Math.random() - 0.5) * 4,
-          y: state.y - state.boosterDirY * 6 + (Math.random() - 0.5) * 4,
-          z: state.z + 4,
-          vx: -state.boosterDirX * 30 + (Math.random() - 0.5) * 10,
-          vy: -state.boosterDirY * 30 + (Math.random() - 0.5) * 10,
-          vz: 4,
-          life: 0.25,
-          maxLife: 0.25,
-          color: '#77c7ff',
-          size: 2,
-          fade: true,
-        });
+        for (let stepPx = 4; stepPx <= maxBlinkDist; stepPx += 4) {
+          const testX = startX + resolvedDirX * stepPx;
+          const testY = startY + resolvedDirY * stepPx;
+          const tx = Math.floor(testX / TILE_SIZE);
+          const ty = Math.floor(testY / TILE_SIZE);
+          if (tx < 0 || tx >= cols || ty < 0 || ty >= rows) break;
+          const char = roomGrid?.[ty]?.[tx] || '.';
+          const tile = getTileDefinition(char, state.biomeId);
+          // Never traverse across empty chasms/gaps
+          if (tile.isChasm) break;
+          const solidHere = isSolidAt(rooms, state, tx, ty, state.z);
+          if (!solidHere) {
+            destX = testX;
+            destY = testY;
+          } else if (hasPhaseTraversal) {
+            // III. Phase Traversal: allow passing through 1-tile thin terrain cover if the tile beyond is clear floor
+            const beyondX = startX + resolvedDirX * Math.min(maxBlinkDist, stepPx + TILE_SIZE);
+            const beyondY = startY + resolvedDirY * Math.min(maxBlinkDist, stepPx + TILE_SIZE);
+            const btx = Math.floor(beyondX / TILE_SIZE);
+            const bty = Math.floor(beyondY / TILE_SIZE);
+            const bChar = roomGrid?.[bty]?.[btx] || '#';
+            const bTile = getTileDefinition(bChar, state.biomeId);
+            if (
+              btx >= 0 &&
+              btx < cols &&
+              bty >= 0 &&
+              bty < rows &&
+              !bTile.isChasm &&
+              !isSolidAt(rooms, state, btx, bty, state.z)
+            ) {
+              continue;
+            }
+            break;
+          } else {
+            break;
+          }
+        }
+
+        if (equipped.includes('phase_echo')) {
+          state.phaseEchoOrigin = {
+            x: startX,
+            y: startY,
+            z: state.z,
+            room: state.room,
+            timer: 1.5,
+          };
+        }
+
+        // III. Phase Traversal: passes through enemy projectiles along blink path and enables immediate Ranged/Caster overlap
+        if (hasPhaseTraversal) {
+          state.pendingPhaseArrivalOverlapTimer = 0.65;
+          for (let pi = state.projectiles.length - 1; pi >= 0; pi--) {
+            const pr = state.projectiles[pi];
+            if (pr.isPlayer) continue;
+            const dStart = Math.hypot(pr.x - startX, pr.y - startY);
+            const dEnd = Math.hypot(pr.x - destX, pr.y - destY);
+            if (dStart <= 24 || dEnd <= 20) {
+              state.projectiles.splice(pi, 1);
+            }
+          }
+        }
+
+        const blinkTraveledPx = Math.hypot(destX - startX, destY - startY);
+        state.x = destX;
+        state.y = destY;
+        // Arriving from 'blink' immediately zeroes directional momentum (μ = 0)
+        state.vx = 0;
+        state.vy = 0;
+        state.glideInertiaVx = 0;
+        state.glideInertiaVy = 0;
+        state.currentMu = 0;
+        state.isBoosterDashing = false;
+        state.boosterTimer = 0;
+        state.boosterCooldown = BOOSTER_DASH_COOLDOWN * 1.25;
+        if (equipped.includes('dynamic_engagement')) {
+          state.dashIFrameTimer = 0.24;
+        }
+        if (hasWakeStabilizer && state.lockedTargetId !== null && blinkTraveledPx > 4) {
+          const shieldGain = Math.max(4, Math.round((blinkTraveledPx / 40) * 14));
+          state.shields.overloaded = false;
+          state.shields.capacity = Math.min(
+            state.shields.maxCapacity,
+            state.shields.capacity + shieldGain
+          );
+        }
+        soundSystem.playDash();
+        triggerEntityFlash(state, '#a855f7', 0.14, 'ready');
+        combatCtx.spawnParticles(
+          startX,
+          startY,
+          state.z + 6,
+          6,
+          '#c084fc',
+          hasPhaseTraversal ? 'PHASE TRAVERSAL' : 'PHASE STEP'
+        );
+        combatCtx.spawnParticles(destX, destY, state.z + 6, 8, '#38bdf8', '');
+        notifyOrionStateChange();
+      } else {
+        // Standard Dash / Deft Advance / Backstep / Wake Stabilizer
+        let dashDurationMult = 1.0;
+        if (isBackstepDash) {
+          dashDurationMult *= 0.5;
+        } else if (isRetreatWhileLocked) {
+          dashDurationMult *= 0.65;
+        }
+        if (hasWakeStabilizer) {
+          dashDurationMult *= 0.85;
+        }
+
+        state.isBoosterDashing = true;
+        state.boosterTimer =
+          (BOOSTER_DASH_DURATION + extraDashSec + (hasLegacyMobilityBonus ? 0.04 : 0)) *
+          dashDurationMult;
+        state.boosterCooldown =
+          BOOSTER_DASH_COOLDOWN * (hasLegacyMobilityBonus ? 0.78 : 1.0);
+        if (equipped.includes('dynamic_engagement')) {
+          state.dashIFrameTimer = isBackstepDash ? 0.12 : 0.24;
+        }
+
+        state.boosterDirX = resolvedDirX;
+        state.boosterDirY = resolvedDirY;
+        soundSystem.playDash();
+
+        for (let i = 0; i < 4; i++) {
+          state.particles.push({
+            x: state.x - state.boosterDirX * 6 + (Math.random() - 0.5) * 4,
+            y: state.y - state.boosterDirY * 6 + (Math.random() - 0.5) * 4,
+            z: state.z + 4,
+            vx: -state.boosterDirX * 30 + (Math.random() - 0.5) * 10,
+            vy: -state.boosterDirY * 30 + (Math.random() - 0.5) * 10,
+            vz: 4,
+            life: 0.25,
+            maxLife: 0.25,
+            color: isBackstepDash
+              ? '#fde047'
+              : equipped.includes('dark_matter_shift')
+                ? '#c084fc'
+                : '#77c7ff',
+            size: 2,
+            fade: true,
+          });
+        }
       }
     }
   }
@@ -2112,20 +2556,29 @@ export function updatePlayerSystem(
     isDefaultBoosterDash &&
     h.b &&
     gates.legsSlotActive &&
-    !isAttackingOrWindingUp &&
-    !state.isChargingBow &&
-    !state.isHoldingBlock
+    canExecuteNonBlockingB
   ) {
     state.bHoldTimer = (state.bHoldTimer || 0) + dt;
     if (state.bHoldTimer >= B_HOLD_CONTINUOUS_THRESHOLD_SEC && state.heat < state.maxHeat) {
+      // Hold [B] with a Toggleable Mobility Stance automatically engages that stance while gliding
+      if (mobProfile.isToggleStance && mobProfile.toggleStanceId) {
+        state.activeMobilityStance = mobProfile.toggleStanceId;
+      }
       state.isContinuousBoosting = true;
       state.isBoosterDashing = true;
       const dirInfo = DIR_VECTORS[state.dir] || DIR_VECTORS.S;
       state.boosterDirX = hasMoveInput ? normMoveX : state.boosterDirX || dirInfo.dx;
       state.boosterDirY = hasMoveInput ? normMoveY : state.boosterDirY || dirInfo.dy;
 
+      const inertiaMgmtHeatMult =
+        isShockDampeningActive &&
+        equipped.includes('inertia_management') &&
+        (state.currentMu || 0) > 0
+          ? 1.35
+          : 1.0;
       const contHeat =
         CONTINUOUS_BOOST_HEAT_PER_SEC *
+        inertiaMgmtHeatMult *
         gates.loadPenalty.heatMult *
         featMods.heatGenMult *
         dt;
@@ -2158,6 +2611,34 @@ export function updatePlayerSystem(
       }
     }
   } else {
+    // Check if a short Tap [B] (< 0.16s) was just released on a Toggleable Mobility Stance
+    if (
+      isDefaultBoosterDash &&
+      mobProfile.isToggleStance &&
+      mobProfile.toggleStanceId &&
+      (state.bHoldTimer || 0) > 0 &&
+      (state.bHoldTimer || 0) < B_HOLD_CONTINUOUS_THRESHOLD_SEC
+    ) {
+      const targetStance = mobProfile.toggleStanceId;
+      state.activeMobilityStance =
+        state.activeMobilityStance === targetStance ? null : targetStance;
+      state.stationaryAnchorTimer = 0;
+      const stanceTitle =
+        targetStance === 'artillery_assist' ? 'ARTILLERY ASSIST' : 'SHOCK DAMPENING';
+      soundSystem.playSelect();
+      triggerEntityFlash(
+        state,
+        state.activeMobilityStance ? '#fde047' : '#94a3b8',
+        0.12,
+        'ready'
+      );
+      combatCtx.say(
+        state.activeMobilityStance
+          ? `${stanceTitle} STANCE ACTIVE`
+          : `${stanceTitle} STANCE STANDBY`
+      );
+      notifyOrionStateChange();
+    }
     if (state.isContinuousBoosting) {
       state.isContinuousBoosting = false;
       state.isBoosterDashing = false;
@@ -2171,17 +2652,120 @@ export function updatePlayerSystem(
   const weightProfile = computePlayerWeightRecoveryProfile(state);
 
   if (state.isBoosterDashing) {
-    if (!state.isContinuousBoosting) {
+    const wasBurstDash = !state.isContinuousBoosting;
+    if (wasBurstDash) {
       state.boosterTimer -= dt;
       if (state.boosterTimer <= 0) {
         state.isBoosterDashing = false;
+        // III. Dash Strike: If a melee weapon is equipped in any slot, Deft Advance triggers a 50% range & 50% damage basic melee attack at the end of the dash
+        if (equipped.includes('deft_advance') && equipped.includes('dash_strike')) {
+          const allSlotIds = [
+            state.equipmentSlots?.slot1 || state.equippedWeapons[0],
+            state.equipmentSlots?.slot2,
+            state.equipmentSlots?.slot3,
+          ].filter((id): id is string => Boolean(id));
+          const meleeWpnId = allSlotIds.find((id) => {
+            const def = getWeaponDefinition(id);
+            return def?.equipmentRole === 'melee';
+          });
+          if (meleeWpnId) {
+            const mDef = getWeaponDefinition(meleeWpnId);
+            const baseMeleeDmg = mDef?.moveset[0]?.damage ?? 16;
+            const dashStrikeDmg = Math.max(4, Math.round(baseMeleeDmg * 0.5));
+            const dashStrikeReach = 18;
+            const dashAng = Math.atan2(state.boosterDirY, state.boosterDirX);
+            state.bladeTrails = state.bladeTrails || [];
+            state.bladeTrails.push({
+              x: state.x,
+              y: state.y,
+              z: state.z,
+              angle: dashAng,
+              arcSpan: Math.PI * 0.65,
+              radius: dashStrikeReach,
+              width: 10,
+              style: 'slash',
+              color: mDef?.bladeTrailColor || '#f43f5e',
+              coreColor: '#ffffff',
+              life: 0.18,
+              maxLife: 0.18,
+            });
+            soundSystem.playSword();
+            for (const e of state.enemies) {
+              if (e.frame.integrity <= 0 || e.isSubmerged) continue;
+              if (e.type === 'town_npc' && e.npcDisposition !== 'feral') continue;
+              if (Math.hypot(e.x - state.x, e.y - state.y) <= dashStrikeReach + 4) {
+                e.hurt = 0.18;
+                e.stun = Math.max(e.stun, 0.25);
+                applyDamageToLayers(
+                  e.shields,
+                  e.armor,
+                  e.frame,
+                  dashStrikeDmg,
+                  mDef?.moveset[0]?.damageType || 'Impact',
+                  (cnt, col) =>
+                    combatCtx.spawnParticles(e.x, e.y, e.z + 8, cnt, col, 'DASH STRIKE!')
+                );
+              }
+            }
+          }
+        }
       }
     }
+    // Artillery Assist reduces max boost speed by 18% to reflect continuous stabilization
+    const stanceBoostMult = isArtilleryAssistActive ? 0.82 : 1.0;
     const boostSpeed =
-      (state.isContinuousBoosting ? BOOSTER_SPEED * 0.84 : BOOSTER_SPEED) * totalMobilityMult;
+      (state.isContinuousBoosting ? BOOSTER_SPEED * 0.84 : BOOSTER_SPEED) *
+      stanceBoostMult *
+      totalMobilityMult;
     const step = boostSpeed * dt;
     state.x = moveEntityX(rooms, state, state.x, state.y, state.z, state.boosterDirX * step);
     state.y = moveEntityY(rooms, state, state.x, state.y, state.z, state.boosterDirY * step);
+    const stepMovedPx = Math.hypot(state.x - prevX, state.y - prevY);
+    // I. Wake Stabilizer: 'Dash' regenerates shields based on distance traveled when target-locked
+    if (
+      wasBurstDash &&
+      equipped.includes('wake_stabilizer') &&
+      state.lockedTargetId !== null &&
+      stepMovedPx > 0
+    ) {
+      const shieldRegen = stepMovedPx * 0.36;
+      state.shields.overloaded = false;
+      state.shields.capacity = Math.min(
+        state.shields.maxCapacity,
+        state.shields.capacity + shieldRegen
+      );
+    }
+    // III. Inertia Management: While Shock Dampening is active, sustained forward boost (μ > 0) staggers enemies on contact
+    if (
+      state.isContinuousBoosting &&
+      isShockDampeningActive &&
+      equipped.includes('inertia_management') &&
+      (state.currentMu || 0) > 0.15
+    ) {
+      for (const e of state.enemies) {
+        if (e.frame.integrity <= 0 || e.isSubmerged) continue;
+        if (e.type === 'town_npc' && e.npcDisposition !== 'feral') continue;
+        const dist = Math.hypot(e.x - state.x, e.y - state.y);
+        if (dist <= 16 && e.stun <= 0.1) {
+          e.stun = Math.max(e.stun, 0.85);
+          e.state = 'stagger';
+          e.stateTimer = 0.85;
+          e.stateMaxTimer = 0.85;
+          e.knockbackVx = state.boosterDirX * 85;
+          e.knockbackVy = state.boosterDirY * 85;
+          triggerEntityFlash(e, '#38bdf8', 0.18, 'stagger');
+          combatCtx.spawnParticles(
+            e.x,
+            e.y,
+            e.z + 10,
+            6,
+            '#38bdf8',
+            'INERTIA STAGGER!'
+          );
+          soundSystem.playHit();
+        }
+      }
+    }
     state.vx = dt > 0 ? (state.x - prevX) / dt : state.boosterDirX * boostSpeed;
     state.vy = dt > 0 ? (state.y - prevY) / dt : state.boosterDirY * boostSpeed;
     state.glideInertiaVx = state.vx * weightProfile.inertiaCarryMult;
@@ -2263,9 +2847,15 @@ export function updatePlayerSystem(
   const lockedForMu = state.enemies.find((en) => en.id === state.lockedTargetId);
   const refDirX = lockedForMu ? lockedForMu.x - state.x : state.faceX || 0;
   const refDirY = lockedForMu ? lockedForMu.y - state.y : state.faceY || 1;
-  state.currentMu =
+  const rawMu =
     computeMomentumFraction(state.vx, state.vy, refDirX, refDirY) *
     specEval.passiveModifiers.chargeMuMultiplier;
+  const hasKineticCompMass =
+    isShockDampeningActive &&
+    equipped.includes('kinetic_compensation') &&
+    (state.isBoosterDashing || state.isContinuousBoosting) &&
+    rawMu > 0;
+  state.currentMu = hasKineticCompMass ? rawMu * 2 : rawMu;
   state.effectiveWeight = computeEffectiveWeight(state.baseWeight, state.currentMu);
 
   // Update 2.5D vertical height z physics

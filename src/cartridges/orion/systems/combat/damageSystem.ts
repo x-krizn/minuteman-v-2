@@ -326,6 +326,18 @@ export function resolveEnemyMeleeAttacks(
   state: OrionState,
   ctx: OrionCombatContext
 ): void {
+  const equipped = state.equippedFeats || [];
+  const isShockDampeningActive =
+    equipped.includes('shock_dampening') &&
+    state.activeMobilityStance === 'shock_dampening';
+  const hasKineticCompensation =
+    isShockDampeningActive && equipped.includes('kinetic_compensation');
+  const hasSiegeOutriggerImmunity =
+    equipped.includes('artillery_assist') &&
+    state.activeMobilityStance === 'artillery_assist' &&
+    equipped.includes('siege_outrigger') &&
+    (state.stationaryAnchorTimer || 0) >= 0.75;
+
   for (const e of state.enemies) {
     if (e.type === 'bog_poe') continue;
     if (e.type === 'town_npc' && e.npcDisposition !== 'feral') continue;
@@ -335,7 +347,7 @@ export function resolveEnemyMeleeAttacks(
       e.state === 'attack' &&
       e.stateTimer > 0.08 &&
       !e.hasStruckThisAttack &&
-      !state.isBoosterDashing
+      (state.dashIFrameTimer || 0) <= 0
     ) {
       const ang = e.attackAngle ?? Math.atan2(state.y - e.y, state.x - e.x);
       let isHit = false;
@@ -384,7 +396,7 @@ export function resolveEnemyMeleeAttacks(
 
         if (
           (state.stealthDrTimer || 0) > 0 &&
-          (state.equippedFeats || []).includes('veil_of_mercy')
+          equipped.includes('veil_of_mercy')
         ) {
           hitDamage = Math.max(1, Math.round(hitDamage * 0.85));
         }
@@ -408,6 +420,20 @@ export function resolveEnemyMeleeAttacks(
           ? (state.blockTimer || 0) > 0
           : state.isHoldingBlock || (state.blockTimer || 0) > 0;
         if (isDefending) {
+          // I. Shock Dampening & Rule P-10 Defense Compatibility:
+          // When blocking, parrying, or executing a weapon-specific Action 4 defensive counter,
+          // boosters push back against incoming attacks, destabilizing attackers.
+          if (isShockDampeningActive) {
+            const pushAng = Math.atan2(e.y - state.y, e.x - state.x);
+            e.knockbackVx = (e.knockbackVx || 0) + Math.cos(pushAng) * 85;
+            e.knockbackVy = (e.knockbackVy || 0) + Math.sin(pushAng) * 85;
+            e.stun = Math.max(e.stun, 0.9);
+            if (hasKineticCompensation) {
+              // II. Kinetic Compensation: Boost pushback on block or parry vents minor reactor heat (-8)
+              state.heat = Math.max(0, state.heat - 8);
+            }
+          }
+
           const isShieldBlock = Boolean(
             (state.blockingWeaponId &&
               (state.blockingWeaponId.includes('shield') ||
@@ -422,7 +448,7 @@ export function resolveEnemyMeleeAttacks(
           const compHeatVentOnBlock = blockWpnMod?.heatVentOnBlock ?? 0;
           const compGuardMitigationMult = blockWpnMod?.guardMitigationMultiplier ?? 1.0;
 
-          const hasOffHandDeflection = (state.equippedFeats || []).some((f) =>
+          const hasOffHandDeflection = equipped.some((f) =>
             ['off_hand_deflection', 'cqc_deflection', 'feat_def_09'].includes(f)
           );
           const specEval = evaluateActiveSpecialistStance(state);
@@ -436,9 +462,11 @@ export function resolveEnemyMeleeAttacks(
 
           if (isPerfectParryOrCounter) {
             // Mode B (Timed Parry) or Priority 1 Balmung Gram Counter: 0 damage taken, heavy parry stagger, shield restore & heat vent!
-            e.stun = Math.max(e.stun, isShieldBlock ? 1.85 : 1.55);
+            const parryStun =
+              (isShieldBlock ? 1.85 : 1.55) + (isShockDampeningActive ? 0.35 : 0);
+            e.stun = Math.max(e.stun, parryStun);
             e.state = 'stagger';
-            e.stateTimer = isShieldBlock ? 1.85 : 1.55;
+            e.stateTimer = parryStun;
             e.stateMaxTimer = e.stateTimer;
             triggerEntityFlash(e, '#ffffff', 0.2, 'stagger');
             triggerEntityFlash(state, '#fde047', 0.18, 'parry');
@@ -453,7 +481,14 @@ export function resolveEnemyMeleeAttacks(
             state.heat = Math.max(0, state.heat - (14 + compHeatVentOnBlock));
             soundSystem.playPowerup();
             soundSystem.playSword();
-            ctx.spawnParticles(state.x, state.y, state.z + 10, 12, '#fde047', '');
+            ctx.spawnParticles(
+              state.x,
+              state.y,
+              state.z + 10,
+              12,
+              '#fde047',
+              isShockDampeningActive ? 'SHOCK DAMPENING PARRY!' : ''
+            );
 
             // Aegis of the Gorgon (BYPASS_BOSS_CC_IMMUNITY_PETRIFY): Perfect Block unleashes Gorgon's Gaze
             if (activeHooks.has('BYPASS_BOSS_CC_IMMUNITY_PETRIFY')) {
@@ -526,7 +561,14 @@ export function resolveEnemyMeleeAttacks(
                 : 0.28;
           const blockMult = Math.max(0.05, baseBlockMult / compGuardMitigationMult);
           const blockedDamage = Math.max(0, Math.round(hitDamage * blockMult));
-          e.stun = Math.max(e.stun, isShieldBlock ? 0.95 : 0.7);
+          const guardStun =
+            (isShieldBlock ? 0.95 : 0.7) + (isShockDampeningActive ? 0.35 : 0);
+          e.stun = Math.max(e.stun, guardStun);
+          if (isShockDampeningActive) {
+            e.state = 'stagger';
+            e.stateTimer = guardStun;
+            e.stateMaxTimer = guardStun;
+          }
           triggerEntityFlash(state, '#38bdf8', 0.12, 'shield');
           soundSystem.playSword();
           ctx.spawnParticles(
@@ -535,7 +577,11 @@ export function resolveEnemyMeleeAttacks(
             state.z + 8,
             7,
             '#38bdf8',
-            activeHooks.has('UNBREAKABLE_DIRECTIONAL_GUARD') ? 'AEGIS UNBREAKABLE' : ''
+            activeHooks.has('UNBREAKABLE_DIRECTIONAL_GUARD')
+              ? 'AEGIS UNBREAKABLE'
+              : isShockDampeningActive
+                ? 'SHOCK DAMPENING PUSHBACK'
+                : ''
           );
           if (blockedDamage > 0) {
             applyDamageToLayers(
@@ -562,13 +608,16 @@ export function resolveEnemyMeleeAttacks(
           e.type === 'percival_knight' || (e.type === 'bors_knight' && e.enraged)
             ? 0.9
             : Math.max(0.25, e.currentMu || 0);
-        const impulseJ = computeMeleeImpulse(
-          eProf.attackWeight,
-          eProf.attackSpeed,
-          eProf.baseWeight,
-          enemyAttackMu,
-          eProf.commitment
-        );
+        // I. Shock Dampening: When active, boosters actuate to counter-act incoming hit inertia (-35%)
+        const shockDampMult = isShockDampeningActive ? 0.65 : 1.0;
+        const impulseJ =
+          computeMeleeImpulse(
+            eProf.attackWeight,
+            eProf.attackSpeed,
+            eProf.baseWeight,
+            enemyAttackMu,
+            eProf.commitment
+          ) * shockDampMult;
 
         const playerProf = resolvePlayerInertiaProfile(state);
         // Directional Charge Bonus (§6): only applies while player is moving TOWARD the incoming hit!
@@ -591,17 +640,18 @@ export function resolveEnemyMeleeAttacks(
           defenderShieldsActive: state.shields.capacity > 0,
           existingKnockbackSpeedPx: existingPlayerKbSpeed,
         });
-        // Balmung (ALWAYS_HYPER_ARMOR): Grants unconditional Hyper Armor at all times while equipped
-        const inertiaRes = activeHooks.has('ALWAYS_HYPER_ARMOR')
-          ? {
-              ...rawInertiaRes,
-              outcome: 'none' as const,
-              displacementSpeedPx: 0,
-              recoverySec: 0,
-              knockdownSec: 0,
-              hitstopSec: 0,
-            }
-          : rawInertiaRes;
+        // Balmung (ALWAYS_HYPER_ARMOR) or III. Siege Outrigger (0.75s μ = 0): Grants stagger immunity
+        const inertiaRes =
+          activeHooks.has('ALWAYS_HYPER_ARMOR') || hasSiegeOutriggerImmunity
+            ? {
+                ...rawInertiaRes,
+                outcome: 'none' as const,
+                displacementSpeedPx: 0,
+                recoverySec: 0,
+                knockdownSec: 0,
+                hitstopSec: 0,
+              }
+            : rawInertiaRes;
 
         state.knockbackVx =
           (state.knockbackVx || 0) + impDx * inertiaRes.displacementSpeedPx;

@@ -335,7 +335,22 @@ export function updateEnemies(
 
     const def = getEnemyDefinition(e.type);
     if (def) {
-      def.update(rooms, state, e, dt);
+      let enemyUpdateDt = dt;
+      const eqFeats = state.equippedFeats || [];
+      const wakeAuraActive =
+        eqFeats.includes('wake_stabilizer') &&
+        eqFeats.includes('sanctified_wake') &&
+        (state.isBoosterDashing || (state.sanctifiedWakeTimer || 0) > 0);
+      if (
+        wakeAuraActive &&
+        (e.state === 'windup' || e.state === 'attack') &&
+        Math.hypot(e.x - state.x, e.y - state.y) <=
+          Math.max(36, 0.5 * ((state.baseLight || 5) + (state.lightBuffDelta || 0)) * 22)
+      ) {
+        // Sanctified Wake / Consecrated Slipstream: reduces incoming attack speed inside 50% light radius
+        enemyUpdateDt = dt * 0.68;
+      }
+      def.update(rooms, state, e, enemyUpdateDt);
       // Glance of the Gatekeeper Blind (-50% tracking accuracy during windup/chase)
       if ((e.blindedTimer || 0) > 0 && typeof e.attackAngle === 'number' && e.state === 'windup') {
         e.attackAngle += Math.sin(e.t * 11 + e.id) * 0.45 * dt;

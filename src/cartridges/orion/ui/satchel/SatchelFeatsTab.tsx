@@ -32,6 +32,7 @@ import {
   normalizeCanonicalFeatId,
   normalizePilotSkills,
   PILOT_SKILL_DEFINITIONS,
+  resolveMobilityKitProfile,
   setActiveSpecialistStance,
   SPECIALIST_STANCE_BY_FEAT_ID,
   SPECIALIST_STANCE_LIST,
@@ -68,6 +69,7 @@ export interface SatchelFeatsTabProps {
 
 type FeatListFilterMode =
   | 'all'
+  | 'mobility'
   | 'socketed'
   | 'available'
   | 'interface'
@@ -99,10 +101,10 @@ export const SatchelFeatsTab: React.FC<SatchelFeatsTabProps> = ({
     }
     const firstEquipped = state.equippedFeats?.[0]
       ? normalizeCanonicalFeatId(state.equippedFeats[0])
-      : 'booster_evasion';
+      : 'dynamic_engagement';
     return FRAME_FEAT_CATALOG.some((f) => f.id === firstEquipped)
       ? firstEquipped
-      : 'booster_evasion';
+      : 'dynamic_engagement';
   });
 
   const [listFilter, setListFilter] = useState<FeatListFilterMode>('all');
@@ -115,6 +117,9 @@ export const SatchelFeatsTab: React.FC<SatchelFeatsTabProps> = ({
   const [isInspectorOpen, setIsInspectorOpen] = useState<boolean>(
     Boolean(initialFocusFeatId)
   );
+
+  // Dedicated Mobility Feats [B] Spell-Focus group expansion state
+  const [isMobilityGroupOpen, setIsMobilityGroupOpen] = useState<boolean>(true);
 
   // Accordion expansion states for the 3-level nested hierarchy:
   // Level 1: Umbrellas ('Fighter', 'Scholar', 'Rogue')
@@ -301,7 +306,9 @@ export const SatchelFeatsTab: React.FC<SatchelFeatsTabProps> = ({
         !isCapBlocked;
 
       let matchesMode = true;
-      if (listFilter === 'chains') {
+      if (listFilter === 'mobility') {
+        matchesMode = Boolean(node.feat.isMobilityFeat);
+      } else if (listFilter === 'chains') {
         matchesMode = Boolean(node.feat.chainId);
       } else if (listFilter === 'stances') {
         matchesMode = Boolean(node.feat.isSpecialistStance);
@@ -443,6 +450,7 @@ export const SatchelFeatsTab: React.FC<SatchelFeatsTabProps> = ({
 
   const handleExpandOrCollapseAll = (expand: boolean) => {
     soundSystem.playSelect();
+    setIsMobilityGroupOpen(expand);
     setExpandedUmbrellas({
       Fighter: expand,
       Scholar: expand,
@@ -650,6 +658,13 @@ export const SatchelFeatsTab: React.FC<SatchelFeatsTabProps> = ({
             {node.feat.isSpecialistStance
               ? ` · Stance (${node.hwCheck.met ? 'Gear Met' : 'Gear Unmet'})`
               : ''}
+            {node.feat.isMobilityFeat ? ' · Mobility [B]' : ''}
+            {node.feat.prerequisiteFeatId
+              ? ` · Pre-req: ${nodeById.get(node.feat.prerequisiteFeatId)?.feat.name || node.feat.prerequisiteFeatId}`
+              : ''}
+            {node.feat.overlapPermissions && node.feat.overlapPermissions.length > 0
+              ? ` · [B] Overlap: ${node.feat.overlapPermissions.join('/').toUpperCase()}`
+              : ''}
             {contextTag ? ` · ${contextTag}` : ''}
             {' · '}
             <span className="text-[#cbd5e1]">
@@ -713,6 +728,10 @@ export const SatchelFeatsTab: React.FC<SatchelFeatsTabProps> = ({
             {(
               [
                 { id: 'all', label: `All (${enrichedNodes.length})` },
+                {
+                  id: 'mobility',
+                  label: `Mobility [B] (${enrichedNodes.filter((n) => n.feat.isMobilityFeat).length})`,
+                },
                 {
                   id: 'socketed',
                   label: `Active (${normalizedEquippedFeats.length}/${maxFeatsForLevel})`,
@@ -1070,6 +1089,99 @@ export const SatchelFeatsTab: React.FC<SatchelFeatsTabProps> = ({
           </div>
         ) : (
           <div className="flex-1 min-h-0 overflow-y-auto p-2 space-y-2">
+            {/* DEDICATED MOBILITY FEATS [B] (SPELL-FOCUS TREES) ACCORDION GROUP */}
+            {(() => {
+              const mobilityNodes = enrichedNodes.filter((n) => Boolean(n.feat.isMobilityFeat));
+              const visibleMobilityNodes = mobilityNodes.filter((n) => n.isVisible);
+              if (isFilteringActive && visibleMobilityNodes.length === 0) {
+                return null;
+              }
+              const mobilityProfile = resolveMobilityKitProfile(state);
+              const mobilitySocketedNodes = mobilityNodes.filter((n) => n.isEquipped);
+              const mobilityReadyCount = mobilityNodes.filter((n) => n.canSocketNow).length;
+              const isMobOpen = isFilteringActive || isMobilityGroupOpen;
+              const mobilityChainOrder: FeatChainId[] = ['C-01', 'C-09', 'C-15', 'C-17'];
+
+              return (
+                <div className="rounded-xs border border-emerald-500/45 bg-[#071318] overflow-hidden">
+                  {/* Two-Line Dedicated Mobility Feats [B] Header */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundSystem.playSelect();
+                      setIsMobilityGroupOpen((v) => !v);
+                    }}
+                    className="w-full px-2.5 py-1.5 flex flex-col gap-0.5 text-left bg-[#091e26] hover:bg-[#0d2933] border-b border-emerald-500/35 cursor-pointer transition-colors"
+                  >
+                    <div className="w-full flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-bold text-[#4ade80]">
+                        {isMobOpen ? '▾' : '▸'} Mobility Feats [B] · Magitech Spell-Focus Trees (18 Nodes)
+                      </span>
+                      <div className="flex items-center gap-1.5 shrink-0 text-[9px] font-mono tabular-nums text-[#94a3b8]">
+                        <span className="text-emerald-300 font-bold">
+                          {mobilitySocketedNodes.length} Active
+                        </span>
+                        <span>·</span>
+                        <span className="text-cyan-300">{mobilityReadyCount} Ready</span>
+                        <span>·</span>
+                        <span>
+                          {visibleMobilityNodes.length}/{mobilityNodes.length}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="w-full flex items-center justify-between gap-2 text-[9px] text-[#94a3b8]">
+                      <span className="truncate text-[#86efac]">
+                        Spell-Focus [B]: {mobilityProfile.activeModeLabel}
+                        {mobilityProfile.overlaps.ranged ? ' · [B]+[X] RANGED' : ''}
+                        {mobilityProfile.overlaps.melee ? ' · [B]+[X] MELEE' : ''}
+                        {mobilityProfile.overlaps.guardParry ? ' · [B]+[Y] GUARD/PARRY' : ''}
+                      </span>
+                      {mobilitySocketedNodes.length > 0 && (
+                        <span className="text-emerald-300/90 truncate max-w-[48%] shrink-0">
+                          Socketed: {mobilitySocketedNodes.map((n) => n.feat.name).join(' + ')}
+                        </span>
+                      )}
+                    </div>
+                  </button>
+
+                  {isMobOpen && (
+                    <div className="p-2 space-y-2">
+                      {mobilityChainOrder.map((cId) => {
+                        const treeNodes = mobilityNodes
+                          .filter((n) => n.feat.chainId === cId)
+                          .sort((a, b) => (a.feat.chainStep || 1) - (b.feat.chainStep || 1));
+                        const visibleTreeNodes = treeNodes.filter((n) => n.isVisible);
+                        if (isFilteringActive && visibleTreeNodes.length === 0) {
+                          return null;
+                        }
+                        const activeTreeCount = treeNodes.filter((n) => n.isEquipped).length;
+                        return (
+                          <div
+                            key={`mob-tree-${cId}`}
+                            className="rounded-xs border border-[#1e293b] bg-[#05080f] p-2 space-y-1"
+                          >
+                            <div className="flex items-center justify-between gap-2 text-[9px] px-0.5">
+                              <span className="font-bold text-[#4ade80]">
+                                {cId}: {FEAT_CHAIN_NAMES[cId]}
+                              </span>
+                              <span className="font-mono tabular-nums text-[#94a3b8]">
+                                {activeTreeCount}/{treeNodes.length} Active · Explicit Parent Pre-reqs
+                              </span>
+                            </div>
+                            <div className="space-y-1">
+                              {(isFilteringActive ? visibleTreeNodes : treeNodes).map((mNode) =>
+                                renderFeatRow(mNode, `${mNode.skillId}`)
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
+
             {CONSTELLATION_UMBRELLAS.map((umbrella) => {
               const umbrellaNodes = enrichedNodes.filter(
                 (n) => n.umbrella === umbrella.id

@@ -335,7 +335,8 @@ export function canBypassTwoHandRestriction(
         fid === 'salvo_link' ||
         fid === 'unyielding_bulwark' ||
         fid === 'unfaltering' ||
-        fid === 'siege_stability' ||
+        fid === 'artillery_assist' ||
+        fid === 'siege_outrigger' ||
         fid === 'feat_marauder_3' ||
         fid === 'feat_marauder_5' ||
         fid === 'feat_warrior_5' ||

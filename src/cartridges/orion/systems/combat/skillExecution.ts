@@ -485,6 +485,52 @@ export function getEquippedAssignableActionCandidates(
 }
 
 /**
+ * Breaks active Dark Matter Shift concealment when executing any offensive or utility action,
+ * applying a `0.75s` `Revealed` lockout before concealment can restack and triggering
+ * `III. Dark Matter Collapse` target action interruption if socketed.
+ * Mutates `state: OrionState`.
+ */
+export function breakDarkMatterConcealmentOnAction(
+  state: OrionState,
+  ctx?: OrionCombatContext
+): void {
+  const wasConcealed =
+    (state.darkMatterConcealmentTimer || 0) > 0 || (state.stealthDrTimer || 0) > 0;
+  state.darkMatterConcealmentTimer = 0;
+  state.stealthDrTimer = 0;
+  state.revealedTimer = 0.75;
+
+  if (wasConcealed && (state.equippedFeats || []).includes('dark_matter_collapse')) {
+    let interruptedCount = 0;
+    for (const e of state.enemies) {
+      if (e.frame.integrity <= 0 || e.isSubmerged) continue;
+      if (e.type === 'town_npc' && e.npcDisposition !== 'feral') continue;
+      const isTarget =
+        e.id === state.lockedTargetId || Math.hypot(e.x - state.x, e.y - state.y) <= 64;
+      if (isTarget) {
+        e.stun = Math.max(e.stun, 1.15);
+        e.state = 'stagger';
+        e.stateTimer = 1.15;
+        e.stateMaxTimer = 1.15;
+        triggerEntityFlash(e, '#c084fc', 0.2, 'stagger');
+        ctx?.spawnParticles(
+          e.x,
+          e.y,
+          e.z + 10,
+          8,
+          '#c084fc',
+          'DARK MATTER COLLAPSE · INTERRUPT!'
+        );
+        interruptedCount += 1;
+      }
+    }
+    if (interruptedCount > 0) {
+      soundSystem.playPowerup();
+    }
+  }
+}
+
+/**
  * Shared internal helper to execute any bound non-default action ID from `ASSIGNABLE_ACTION_CATALOG`
  * on either `L (Q) Long-Press` or `B (K)`.
  * Mutates `state: OrionState`.
@@ -552,6 +598,7 @@ function executeBoundCatalogAction(
       ? itemDef.onUse(state, { say: ctx.say, sound: ctx.sound })
       : false;
     if (used) {
+      breakDarkMatterConcealmentOnAction(state, ctx);
       state.inventorySlots[invIdx].count -= 1;
       if (state.inventorySlots[invIdx].count <= 0) {
         state.inventorySlots.splice(invIdx, 1);
@@ -574,7 +621,8 @@ function executeBoundCatalogAction(
   }
 
   // Standard Hardware / Utility / Reactor action tell & payload cycle
-  const featMods = computeInterfaceFeatModifiers(state.equippedFeats || []);
+  const equipped = state.equippedFeats || [];
+  const featMods = computeInterfaceFeatModifiers(equipped);
   const heatPenaltyMult = state.gates?.loadPenalty?.heatMult ?? 1.0;
   const rawHeat = desc.heatCost ?? 0;
   if (rawHeat > 0) {
@@ -587,7 +635,19 @@ function executeBoundCatalogAction(
 
   const hwStats = resolveEquippedHardwareStats(state);
   const cdScale = clampTempoMultiplier(featMods.cooldownMult * hwStats.cooldownMult);
-  const tellScale = clampTempoMultiplier(hwStats.tellDurationMult);
+  const isArtilleryAssistActive =
+    equipped.includes('artillery_assist') &&
+    state.activeMobilityStance === 'artillery_assist';
+  const hasRecoilAnchorDeployed =
+    isArtilleryAssistActive &&
+    equipped.includes('recoil_anchor') &&
+    (state.stationaryAnchorTimer || 0) >= 0.5;
+  const artilleryTellMult = hasRecoilAnchorDeployed
+    ? 0.75
+    : isArtilleryAssistActive
+      ? 0.85
+      : 1.0;
+  const tellScale = clampTempoMultiplier(hwStats.tellDurationMult * artilleryTellMult);
   const finalCd = Math.max(1.5, (desc.cooldownSec || 4.5) * cdScale);
 
   state.actionCooldowns = state.actionCooldowns || {};
@@ -599,7 +659,7 @@ function executeBoundCatalogAction(
   state.skillTellMaxTimer = state.skillTellTimer;
   state.skillActionTimer = Math.max(0.22, (desc.actionDurationSec || 0.28) * tellScale);
   state.skillActionMaxTimer = state.skillActionTimer;
-  state.revealedTimer = 0.75;
+  breakDarkMatterConcealmentOnAction(state, ctx);
 
   soundSystem.playCharge();
   notifyOrionStateChange();
@@ -799,12 +859,25 @@ export function executeActionPayload(
 
   // Apply Weapon / Attack Recoil (§7 of `inertia-v0.md`: J_recoil / m_shooter_frame, no μ bonus)
   if (desc.sourceCategory === 'weapon') {
-    const recoilJ = weaponInertiaSpec.isMelee
-      ? weaponInertiaSpec.attackWeight * weaponInertiaSpec.attackSpeed * 0.55
-      : computeRangedImpulse(
-          weaponInertiaSpec.projectileWeight,
-          weaponInertiaSpec.projectileSpeed
-        );
+    const isArtilleryAssistActive =
+      equippedFeats.includes('artillery_assist') &&
+      state.activeMobilityStance === 'artillery_assist';
+    const hasRecoilAnchorDeployed =
+      isArtilleryAssistActive &&
+      equippedFeats.includes('recoil_anchor') &&
+      (state.stationaryAnchorTimer || 0) >= 0.5;
+    const artilleryRecoilMult = !weaponInertiaSpec.isMelee && hasRecoilAnchorDeployed
+      ? 0
+      : isArtilleryAssistActive
+        ? 0.65
+        : 1.0;
+    const recoilJ =
+      (weaponInertiaSpec.isMelee
+        ? weaponInertiaSpec.attackWeight * weaponInertiaSpec.attackSpeed * 0.55
+        : computeRangedImpulse(
+            weaponInertiaSpec.projectileWeight,
+            weaponInertiaSpec.projectileSpeed
+          )) * artilleryRecoilMult;
     const recoilRes = resolveRecoil({
       recoilImpulseJ: recoilJ,
       shooterFrameWeight: playerInertiaProf.totalBaseWeight,
@@ -900,13 +973,20 @@ export function executeActionPayload(
     const impDx = kdx / kNorm;
     const impDy = kdy / kNorm;
 
-    const attackerMu =
+    const rawAttackerMu =
       computeMomentumFraction(
         state.vx + (state.isBoosterDashing ? state.boosterDirX * 95 : 0),
         state.vy + (state.isBoosterDashing ? state.boosterDirY * 95 : 0),
         impDx,
         impDy
       ) * specMods.chargeMuMultiplier;
+    const hasKineticComp =
+      equippedFeats.includes('shock_dampening') &&
+      state.activeMobilityStance === 'shock_dampening' &&
+      equippedFeats.includes('kinetic_compensation') &&
+      (state.isBoosterDashing || state.isContinuousBoosting) &&
+      rawAttackerMu > 0;
+    const attackerMu = hasKineticComp ? rawAttackerMu * 2 : rawAttackerMu;
     const effectiveKbDist =
       activeSkillProfile?.displacementKind === 'hook_pull'
         ? -Math.max(12, Math.abs(knockbackDist))
@@ -4010,6 +4090,7 @@ export function activateResolvedCombatSkill(
       ? itemDef.onUse(state, { say: ctx.say, sound: ctx.sound })
       : false;
     if (used) {
+      breakDarkMatterConcealmentOnAction(state, ctx);
       state.inventorySlots[invIdx].count -= 1;
       if (state.inventorySlots[invIdx].count <= 0) {
         state.inventorySlots.splice(invIdx, 1);
@@ -4032,7 +4113,8 @@ export function activateResolvedCombatSkill(
   }
 
   const desc = getResolvedActionDescriptor(state, skill.id);
-  const featMods = computeInterfaceFeatModifiers(state.equippedFeats || []);
+  const equipped = state.equippedFeats || [];
+  const featMods = computeInterfaceFeatModifiers(equipped);
   const gemCombatMods = getWeaponGemCombatModifiers(state, skill.weaponId);
   const heatPenaltyMult = state.gates?.loadPenalty?.heatMult ?? 1.0;
 
@@ -4050,7 +4132,23 @@ export function activateResolvedCombatSkill(
   const cdScale = clampTempoMultiplier(
     featMods.cooldownMult * gemCombatMods.skillCooldownMult * hwStats.cooldownMult
   );
-  const tellScale = clampTempoMultiplier(hwStats.tellDurationMult);
+  const wpnDef = skill.weaponId ? getWeaponDefinition(skill.weaponId) : undefined;
+  const isHeavyWeapon = wpnDef?.weightClass === 'heavy';
+  const isArtilleryAssistActive =
+    equipped.includes('artillery_assist') &&
+    state.activeMobilityStance === 'artillery_assist';
+  const hasRecoilAnchorDeployed =
+    isArtilleryAssistActive &&
+    equipped.includes('recoil_anchor') &&
+    (state.stationaryAnchorTimer || 0) >= 0.5;
+  const artilleryTellMult = hasRecoilAnchorDeployed
+    ? isHeavyWeapon
+      ? 0.72
+      : 0.78
+    : isArtilleryAssistActive
+      ? 0.85
+      : 1.0;
+  const tellScale = clampTempoMultiplier(hwStats.tellDurationMult * artilleryTellMult);
   const finalCd = Math.max(
     1.5,
     (skill.cooldownSec ?? desc.cooldownSec ?? 4.5) * cdScale
@@ -4064,6 +4162,48 @@ export function activateResolvedCombatSkill(
   if (skill.isBlock) {
     startHoldingBlock(state, ctx, skill.weaponId);
     return true;
+  }
+
+  // Rule P-10 & Shock Dampening: Executing a weapon-specific Action 4 defensive counter triggers booster pushback & Kinetic Compensation heat vent
+  if (
+    skillIndex === 4 &&
+    equipped.includes('shock_dampening') &&
+    state.activeMobilityStance === 'shock_dampening'
+  ) {
+    let pushedAny = false;
+    for (const e of state.enemies) {
+      if (e.frame.integrity <= 0 || e.isSubmerged) continue;
+      if (e.type === 'town_npc' && e.npcDisposition !== 'feral') continue;
+      const dist = Math.hypot(e.x - state.x, e.y - state.y);
+      if (dist <= 36) {
+        const pushAng = Math.atan2(e.y - state.y, e.x - state.x);
+        e.knockbackVx = (e.knockbackVx || 0) + Math.cos(pushAng) * 85;
+        e.knockbackVy = (e.knockbackVy || 0) + Math.sin(pushAng) * 85;
+        e.stun = Math.max(e.stun, 0.75);
+        if (e.state === 'windup' || e.state === 'attack') {
+          e.state = 'stagger';
+          e.stateTimer = 0.75;
+          e.stateMaxTimer = 0.75;
+        }
+        triggerEntityFlash(e, '#38bdf8', 0.16, 'stagger');
+        pushedAny = true;
+      }
+    }
+    if (pushedAny) {
+      if (equipped.includes('kinetic_compensation')) {
+        state.heat = Math.max(0, state.heat - 8);
+      }
+      ctx.spawnParticles(
+        state.x,
+        state.y,
+        state.z + 8,
+        8,
+        '#38bdf8',
+        equipped.includes('kinetic_compensation')
+          ? 'SHOCK DAMPENING PUSHBACK (-8 HEAT)'
+          : 'SHOCK DAMPENING PUSHBACK'
+      );
+    }
   }
 
   if ((skill.internalCharges || 0) > 1) {
@@ -4101,7 +4241,7 @@ export function activateResolvedCombatSkill(
   state.skillTellMaxTimer = state.skillTellTimer;
   state.skillActionTimer = Math.max(0.22, desc.actionDurationSec * tellScale);
   state.skillActionMaxTimer = state.skillActionTimer;
-  state.revealedTimer = 0.75;
+  breakDarkMatterConcealmentOnAction(state, ctx);
 
   soundSystem.playCharge();
   notifyOrionStateChange();

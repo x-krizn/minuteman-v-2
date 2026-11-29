@@ -462,15 +462,17 @@ export const FEAT_TIER_SKILL_THRESHOLDS: Record<FeatTier, number> = {
 export const FRAME_FEAT_CATALOG: FrameFeatDefinition[] = CANONICAL_FRAME_FEAT_CATALOG;
 
 /**
- * Canonical 2 Tier I Starting Feats per Kit to support baseline equipment, stats, and role.
+ * Canonical 2 Tier I Starting Feats per Kit (`Section 4.1` & `Section 4.6`):
+ * Each Starting Loadout Kit spawns at Level 1 with `MOBILITY KIT [B]` installed and its corresponding
+ * Tier I `# Mobility Feat` pre-socketed alongside one Tier I Basic Discipline Usage Feat.
  */
 export const STARTER_FEAT_LOADOUT_BY_KIT: Record<TraitLine, [string, string]> = {
-  Warrior: ['booster_evasion', 'momentum_guard'],
-  Marauder: ['siege_stability', 'anchored_action'],
-  Guardian: ['shield_charge', 'stabilizer_pulse'],
-  Rogue: ['shadow_step', 'phantom_strike'],
-  Wizard: ['anchored_focus', 'radiant_overflow'],
-  Cleric: ['reactive_healing', 'empowered_blessing'],
+  Warrior: ['dynamic_engagement', 'surgical_precision'],
+  Marauder: ['artillery_assist', 'radiant_overflow'],
+  Guardian: ['shock_dampening', 'shield_charge'],
+  Rogue: ['dynamic_engagement', 'phantom_strike'],
+  Wizard: ['artillery_assist', 'anchored_focus'],
+  Cleric: ['wake_stabilizer', 'empowered_blessing'],
 };
 
 /**
@@ -2705,18 +2707,13 @@ export function doesPilotMeetFeatEquipmentRequirement(
         (s) => s.includes('phase-shift') || s.includes('phase shift') || s.includes('rift anchor')
       );
     }
-    if (c.includes('mobility system')) {
-      return (
-        Boolean(state.hasBoosterKit) ||
-        equippedStrings.some(
-          (s) =>
-            s.includes('booster') ||
-            s.includes('phase-shift') ||
-            s.includes('rift anchor') ||
-            s.includes('ghost striders') ||
-            s.includes('gatecrasher')
-        )
-      );
+    if (
+      c.includes('mobility system') ||
+      c.includes('mobility kit') ||
+      c.includes('pre-req:') ||
+      c.includes('target lock')
+    ) {
+      return true;
     }
     if (c.includes('interference launcher')) {
       return (
@@ -3260,6 +3257,13 @@ export function toggleFeatNodeGemSocket(
     }
 
     state.equippedFeats = state.equippedFeats.filter((id) => id !== feat.id);
+    if (
+      (feat.id === 'artillery_assist' && state.activeMobilityStance === 'artillery_assist') ||
+      (feat.id === 'shock_dampening' && state.activeMobilityStance === 'shock_dampening')
+    ) {
+      state.activeMobilityStance = null;
+      state.stationaryAnchorTimer = 0;
+    }
     const retained =
       state.socketedFeatGems[feat.id] || state.socketedFeatGems[featId];
     const refundedLabels: string[] = [];
@@ -3288,6 +3292,21 @@ export function toggleFeatNodeGemSocket(
       'FEAT NODE SOCKETING LOCKED UNTIL LEVEL 6 (BORDER TOWN COMPLETE) OR BYPASS'
     );
     return false;
+  }
+
+  // Mutual Exclusion Check (e.g. Artillery Assist <-> Shock Dampening; Phase Step <-> Backstep)
+  if (feat.mutuallyExclusiveFeatIds && feat.mutuallyExclusiveFeatIds.length > 0) {
+    const conflictingId = feat.mutuallyExclusiveFeatIds.find((exId) =>
+      state.equippedFeats.includes(normalizeCanonicalFeatId(exId))
+    );
+    if (conflictingId) {
+      const conflictFeat = FRAME_FEAT_CATALOG.find((f) => f.id === conflictingId);
+      const conflictName = conflictFeat ? conflictFeat.name.toUpperCase() : conflictingId.toUpperCase();
+      ctx?.say(
+        `MUTUALLY EXCLUSIVE WITH ${conflictName} — UNSOCKET ${conflictName} FIRST`
+      );
+      return false;
+    }
   }
 
   // Rule P-01: 1:1 Level-to-Feat Cap
@@ -3361,6 +3380,11 @@ export function toggleFeatNodeGemSocket(
 
   state.socketedFeatGems[feat.id] = socketRecord;
   state.equippedFeats = [...state.equippedFeats, feat.id];
+  if (feat.id === 'artillery_assist') {
+    state.activeMobilityStance = 'artillery_assist';
+  } else if (feat.id === 'shock_dampening') {
+    state.activeMobilityStance = 'shock_dampening';
+  }
   const hwStatus = doesPilotMeetFeatEquipmentRequirement(state, feat);
   const nextTotal = state.equippedFeats.length;
   const nextCap = getMaxSocketedFeatsForLevel(

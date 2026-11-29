@@ -168,6 +168,16 @@ export interface FrameFeatDefinition {
   isRewardFeat?: boolean;
   /** True for the 22 Specialist Martial Stance standalone doctrines */
   isSpecialistStance?: boolean;
+  /** True for the 18 canonical `# Mobility Feats` housed in the `MOBILITY KIT [B]` Spell-Focus socket */
+  isMobilityFeat?: boolean;
+  /** Optional explicit parent feat ID prerequisite (used by `# Mobility Feats` tree branches) */
+  prerequisiteFeatId?: string;
+  /** Optional list of feat IDs that cannot be socketed simultaneously with this feat */
+  mutuallyExclusiveFeatIds?: string[];
+  /** Primary `[B]` execution mode modified or granted by this Mobility Feat */
+  mobilityMode?: 'dash' | 'toggle_stance' | 'blink' | 'backstep' | 'phase_echo';
+  /** Concurrent `[B]` + weapon/defense action overlap permissions granted by this Mobility Feat */
+  overlapPermissions?: Array<'ranged' | 'melee' | 'guard_parry'>;
   /** Functional hardware/weapon synergy category for classless UI filtering */
   synergyCategory?: FeatSynergyCategory;
   /** Canonical Weapon Family or Hardware prerequisite (e.g. 'Bolter', 'Energy Shield', 'Heavy Frame Plating') — never restricted by class */

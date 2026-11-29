@@ -19,10 +19,11 @@ import { LEGACY_SPECIALIST_FEAT_ID_MAP, SPECIALIST_FRAME_FEATS } from './special
 // ─── 18 MECHANICAL CUSTOMIZATION CHAINS (C-01..C-18) ─────────────────────────
 
 /**
- * Canonical display titles for the 18 selective mechanical customization chains (`Project Orion — Feat System & Constellation Overhaul.md` §3).
+ * Canonical display titles for the 18 selective mechanical customization chains (`Project Orion — Feat System & Constellation Overhaul.md` §3 & `# Mobility Feats` Architecture).
+ * Legacy chains `C-01`, `C-09`, `C-15`, and `C-17` are repurposed for the 4 `# Mobility Feats` Spell-Focus trees.
  */
 export const FEAT_CHAIN_NAMES: Record<FeatChainId, string> = {
-  'C-01': 'Cloak & Infiltration',
+  'C-01': 'Mobility: Dynamic Engagement',
   'C-02': 'Greedy Siphon (Self-Only Heal)',
   'C-03': 'Precision Sniper & Ambush',
   'C-04': 'Phase-Shift & Dimensional',
@@ -30,23 +31,23 @@ export const FEAT_CHAIN_NAMES: Record<FeatChainId, string> = {
   'C-06': 'Directional Guard & Barrier',
   'C-07': 'Anchored Formation',
   'C-08': 'Interference & Lock-Scramble',
-  'C-09': 'Reactor Overclock & Heat',
+  'C-09': 'Mobility: Artillery Assist',
   'C-10': 'Siege Mass & Attrition',
-  'C-11': 'Booster Kinetics',
+  'C-11': 'Reactor Overclock & Heat',
   'C-12': 'Dual-Wield & Parry Riposte',
   'C-13': 'Suppression & Ordnance',
   'C-14': 'Sustained Channeling & Beam',
-  'C-15': 'Reactor Overflow & Energy',
-  'C-16': 'Blessing & Barrier Harmonics',
-  'C-17': 'Triage & Martyrdom',
-  'C-18': 'Purification & Consecration',
+  'C-15': 'Mobility: Shock Dampening',
+  'C-16': 'Reactor Overflow & Harmonics',
+  'C-17': 'Mobility: Wake Stabilizer',
+  'C-18': 'Purification & Martyrdom',
 };
 
 /**
- * Canonical v2.3 Nested Constellation metadata (`v23Id`, `rootDomain`, `subBranch`, and `Rule P-09` `tradeOff`)
- * for all 90 Core Feats (`37` Interface Core [`18` in `1A` + `19` in `1B`] + `53` Frame Core [`24` in `2A` + `29` in `2B`]).
- * Together with the `22` Specialist Martial Stances in `1A` (`40` total in `1A`, `59` total Interface) and `1` Reward Feat (`Knight's Oath`),
- * this forms the complete `113-Node` v2.3 Feat Constellation.
+ * Canonical Nested Constellation metadata (`v23Id`, `rootDomain`, `subBranch`, and `Rule P-09` `tradeOff`)
+ * for all 98 Core & Mobility Feats (`80` Core Feats + `18` `# Mobility Feats`).
+ * Together with the `22` Specialist Martial Stances in `1A` and `1` Reward Feat (`Knight's Oath`),
+ * this forms the complete `121-Node` Feat Constellation.
  */
 export const CORE_FEAT_V23_METADATA: Record<
   string,
@@ -57,13 +58,117 @@ export const CORE_FEAT_V23_METADATA: Record<
     tradeOff: string;
   }
 > = {
-  // ─── TIER I: 5 Interface (1A) + 5 Frame (2A) + 5 Frame (2B) = 15 Core ───
-  booster_evasion: {
-    v23Id: 'if_sweetspot_calibration',
+  // ─── 18 CANONICAL # MOBILITY FEATS (TIERS I–IV) ──────────────────────────
+  dynamic_engagement: {
+    v23Id: 'mob_dynamic_engagement',
     rootDomain: 'interface',
-    subBranch: '1A_combat_records',
-    tradeOff: '+2 Booster Heat cost per dash; -10% inner-shaft sour-spot damage',
+    subBranch: '1B_tactical_links',
+    tradeOff: 'Base Mobility Kit [B] dash root; incompatible with Toggleable Stances unless swapped',
   },
+  artillery_assist: {
+    v23Id: 'mob_artillery_assist',
+    rootDomain: 'frame',
+    subBranch: '2B_subsystem_tuning',
+    tradeOff: "Toggleable — replaces 'dash'; reduces max boost speed (-18%) to reflect continuous stabilization; mutually exclusive with Shock Dampening",
+  },
+  shock_dampening: {
+    v23Id: 'mob_shock_dampening',
+    rootDomain: 'frame',
+    subBranch: '2A_defensive_architecture',
+    tradeOff: "Toggleable — replaces 'dash'; continuous damper calibration while active; mutually exclusive with Artillery Assist",
+  },
+  wake_stabilizer: {
+    v23Id: 'mob_wake_stabilizer',
+    rootDomain: 'frame',
+    subBranch: '2A_defensive_architecture',
+    tradeOff: "Reduces 'dash' distance by 15%; shield regeneration requires target-lock",
+  },
+  phase_step: {
+    v23Id: 'mob_phase_step',
+    rootDomain: 'interface',
+    subBranch: '1B_tactical_links',
+    tradeOff: "Replaces 'dash' with short-range 'blink' (no gap traversal); zeros momentum (μ = 0) on arrival; increases 'dash' cooldown (+25%); mutually exclusive with Backstep",
+  },
+  dark_matter_shift: {
+    v23Id: 'mob_dark_matter_shift',
+    rootDomain: 'interface',
+    subBranch: '1B_tactical_links',
+    tradeOff: "Increases 'dash' reactor heat (+3); actions break stealth and apply 0.75s Revealed lockout; disabled while Overloaded (>100% WT)",
+  },
+  deft_advance: {
+    v23Id: 'mob_deft_advance',
+    rootDomain: 'interface',
+    subBranch: '1B_tactical_links',
+    tradeOff: "Reduces backward/retreat 'dash' distance (-35%) while target-locked",
+  },
+  backstep: {
+    v23Id: 'mob_backstep',
+    rootDomain: 'interface',
+    subBranch: '1B_tactical_links',
+    tradeOff: "Replaces 'dash' with 50% distance 'backstep' when target-locked; reduces 'backstep' i-frames (0.12s); mutually exclusive with Phase Step",
+  },
+  recoil_anchor: {
+    v23Id: 'mob_recoil_anchor',
+    rootDomain: 'frame',
+    subBranch: '2B_subsystem_tuning',
+    tradeOff: 'Requires Artillery Assist active and stationary bracing (μ = 0 for 0.5s minimum); movement breaks anchors',
+  },
+  kinetic_compensation: {
+    v23Id: 'mob_kinetic_compensation',
+    rootDomain: 'frame',
+    subBranch: '2A_defensive_architecture',
+    tradeOff: 'Requires Shock Dampening active and forward boost (μ > 0) for thruster mass bonus',
+  },
+  sanctified_wake: {
+    v23Id: 'mob_sanctified_wake',
+    rootDomain: 'frame',
+    subBranch: '2A_defensive_architecture',
+    tradeOff: "Increases 'dash' reactor heat (+3); aura range capped at 50% light radius",
+  },
+  phase_traversal: {
+    v23Id: 'mob_phase_traversal',
+    rootDomain: 'interface',
+    subBranch: '1B_tactical_links',
+    tradeOff: "Requires Phase Step 'blink'; cannot traverse wide multi-tile walls or abyssal pits",
+  },
+  dash_strike: {
+    v23Id: 'mob_dash_strike',
+    rootDomain: 'interface',
+    subBranch: '1B_tactical_links',
+    tradeOff: "Increases 'dash' reactor heat (+4); auto-strike capped at 50% range and 50% damage",
+  },
+  siege_outrigger: {
+    v23Id: 'mob_siege_outrigger',
+    rootDomain: 'frame',
+    subBranch: '2B_subsystem_tuning',
+    tradeOff: 'Requires 0.75s stationary (μ = 0); movement is delayed 0.25s when breaking stationary outriggers',
+  },
+  inertia_management: {
+    v23Id: 'mob_inertia_management',
+    rootDomain: 'frame',
+    subBranch: '2A_defensive_architecture',
+    tradeOff: 'Increases continuous boost reactor heat (+35%) while Shock Dampening forward boost is active',
+  },
+  dark_matter_collapse: {
+    v23Id: 'mob_dark_matter_collapse',
+    rootDomain: 'interface',
+    subBranch: '1B_tactical_links',
+    tradeOff: 'Interrupt triggers only on stealth-breaking action and immediately applies 0.75s Revealed lockout',
+  },
+  consecrated_slipstream: {
+    v23Id: 'mob_consecrated_slipstream',
+    rootDomain: 'frame',
+    subBranch: '2A_defensive_architecture',
+    tradeOff: "Increases 'dash' reactor heat (+4); slipstream persistence capped at 6.0s max",
+  },
+  phase_echo: {
+    v23Id: 'mob_phase_echo',
+    rootDomain: 'interface',
+    subBranch: '1B_tactical_links',
+    tradeOff: "Doubles 'blink' reactor heat when returning within the 1.5s echo window; preserves μ = 0 on arrival",
+  },
+
+  // ─── TIER I CORE FEATS (10 Core + 4 Tier I Mobility = 14 Tier I) ───
   phantom_strike: {
     v23Id: 'if_draw_cadence',
     rootDomain: 'interface',
@@ -88,18 +193,6 @@ export const CORE_FEAT_V23_METADATA: Record<
     subBranch: '1A_combat_records',
     tradeOff: '1.5s internal cooldown; +6% active skill energy draw',
   },
-  momentum_guard: {
-    v23Id: 'fr_directional_brace',
-    rootDomain: 'frame',
-    subBranch: '2A_defensive_architecture',
-    tradeOff: '-8% turn-rate agility while boosting',
-  },
-  anchored_action: {
-    v23Id: 'fr_parry_gyros',
-    rootDomain: 'frame',
-    subBranch: '2A_defensive_architecture',
-    tradeOff: 'Active only while anchored (μ = 0); +4% guard heat drain',
-  },
   stabilizer_pulse: {
     v23Id: 'fr_shield_capacitor_primer',
     rootDomain: 'frame',
@@ -118,24 +211,6 @@ export const CORE_FEAT_V23_METADATA: Record<
     subBranch: '2A_defensive_architecture',
     tradeOff: 'Strictly self-only mitigation; never transfers to allies',
   },
-  radiant_dash: {
-    v23Id: 'sub_booster_ignition_trim',
-    rootDomain: 'frame',
-    subBranch: '2B_subsystem_tuning',
-    tradeOff: '+12% thermal signature visibility after dash',
-  },
-  siege_stability: {
-    v23Id: 'sub_load_bearing_struts_1',
-    rootDomain: 'frame',
-    subBranch: '2B_subsystem_tuning',
-    tradeOff: '-5% dash startup acceleration',
-  },
-  shadow_step: {
-    v23Id: 'sub_optic_baseline_gain',
-    rootDomain: 'frame',
-    subBranch: '2B_subsystem_tuning',
-    tradeOff: '-8% Layer 1 Shield capacity while cloak capacitors charge',
-  },
   radiant_overflow: {
     v23Id: 'sub_thermal_bleed_valves',
     rootDomain: 'frame',
@@ -149,7 +224,7 @@ export const CORE_FEAT_V23_METADATA: Record<
     tradeOff: '20s emergency capacitor lockout after trigger',
   },
 
-  // ─── TIER II: 6 Interface (1A) + 4 Interface (1B) + 4 Frame (2A) + 4 Frame (2B) = 18 Core ───
+  // ─── TIER II CORE FEATS (18 Core + 7 Tier II Mobility = 25 Tier II) ───
   backstab_mastery: {
     v23Id: 'mast_reverse_grip_dual_katana',
     rootDomain: 'interface',
@@ -259,7 +334,7 @@ export const CORE_FEAT_V23_METADATA: Record<
     tradeOff: '+10% reactor heat on heavy hull hit conversion',
   },
 
-  // ─── TIER III: 4 Interface (1A) + 6 Interface (1B) + 5 Frame (2A) + 5 Frame (2B) = 20 Core ───
+  // ─── TIER III CORE FEATS (20 Core + 6 Tier III Mobility = 26 Tier III) ───
   overload_cleave: {
     v23Id: 'mast_sarissa_pike_solo',
     rootDomain: 'interface',
@@ -381,7 +456,7 @@ export const CORE_FEAT_V23_METADATA: Record<
     tradeOff: '+15% support field cooldown duration',
   },
 
-  // ─── TIER IV: 3 Interface (1A) + 5 Interface (1B) + 6 Frame (2A) + 6 Frame (2B) = 20 Core ───
+  // ─── TIER IV CORE FEATS (19 Core + 1 Tier IV Mobility = 20 Tier IV) ───
   perfect_ambush: {
     v23Id: 'if_unseen_execution_doctrine',
     rootDomain: 'interface',
@@ -411,12 +486,6 @@ export const CORE_FEAT_V23_METADATA: Record<
     rootDomain: 'interface',
     subBranch: '1B_tactical_links',
     tradeOff: '+1.5s interference launcher cooldown on whiffed parry window',
-  },
-  guardians_dash: {
-    v23Id: 'if_vanguard_ram_interlock',
-    rootDomain: 'interface',
-    subBranch: '1B_tactical_links',
-    tradeOff: '10s internal cooldown; +8 Booster Heat on ram impact',
   },
   dimensional_strike: {
     v23Id: 'if_blink_backstab_vector',
@@ -503,24 +572,12 @@ export const CORE_FEAT_V23_METADATA: Record<
     tradeOff: 'Fixed 10s ground zone; requires stationary pylon deployment tell',
   },
 
-  // ─── TIER V: 4 Interface (1B) + 4 Frame (2A) + 9 Frame (2B) = 17 Core Apex Capstones ───
+  // ─── TIER V CORE FEATS (14 Core Apex Capstones) ───
   multi_lock_array: {
     v23Id: 'apex_multi_lock_fire_control',
     rootDomain: 'interface',
     subBranch: '1B_tactical_links',
     tradeOff: '+20% salvo heat cost & -15% single-target concentration damage',
-  },
-  shadow_master: {
-    v23Id: 'apex_wraith_combat_protocol',
-    rootDomain: 'interface',
-    subBranch: '1B_tactical_links',
-    tradeOff: 'Hard 8s stealth duration cap; -20% Layer 2 Armor Rating while cloaked',
-  },
-  quantum_assassin: {
-    v23Id: 'apex_quantum_chain_vector',
-    rootDomain: 'interface',
-    subBranch: '1B_tactical_links',
-    tradeOff: 'High commitment 3-jump sequence; +25% phase reactor heat',
   },
   phantom_sniper: {
     v23Id: 'apex_ghost_ballistics_computer',
@@ -539,12 +596,6 @@ export const CORE_FEAT_V23_METADATA: Record<
     rootDomain: 'frame',
     subBranch: '2A_defensive_architecture',
     tradeOff: '-12% movement speed while reflective hard-light lattice is active',
-  },
-  phantom_shroud: {
-    v23Id: 'apex_null_signature_shroud',
-    rootDomain: 'frame',
-    subBranch: '2A_defensive_architecture',
-    tradeOff: 'Strictly self-only stealth & cleanse; 0 ally healing or shielding',
   },
   martyrdom_transcendent: {
     v23Id: 'apex_immortal_bulwark_shunt',
@@ -610,11 +661,34 @@ export const CORE_FEAT_V23_METADATA: Record<
 
 /**
  * Legacy Core Feat ID and v2.3 slug normalization map so saves or callers referencing
- * retired/merged feat IDs or v2.3 specification slugs (`if_*`, `doc_*`, `mast_*`, `fr_*`, `sub_*`, `apex_*`, `reward_knights_oath`)
- * resolve cleanly to their canonical 113-node feat IDs.
+ * retired/merged feat IDs or v2.3 specification slugs (`if_*`, `doc_*`, `mast_*`, `fr_*`, `sub_*`, `apex_*`, `mob_*`, `reward_knights_oath`)
+ * resolve cleanly to their canonical feat IDs.
  */
 export const LEGACY_CORE_FEAT_ID_MAP: Record<string, string> = {
-  radiant_step: 'radiant_dash',
+  // Retired legacy mobility feats -> Canonical # Mobility Feats
+  booster_evasion: 'dynamic_engagement',
+  momentum_guard: 'shock_dampening',
+  radiant_dash: 'wake_stabilizer',
+  radiant_step: 'wake_stabilizer',
+  siege_stability: 'artillery_assist',
+  anchored_action: 'recoil_anchor',
+  shadow_step: 'dark_matter_shift',
+  guardians_dash: 'inertia_management',
+  phantom_shroud: 'dark_matter_collapse',
+  shadow_master: 'dark_matter_collapse',
+  quantum_assassin: 'phase_echo',
+  // Legacy v2.3 slugs for retired mobility nodes
+  if_sweetspot_calibration: 'dynamic_engagement',
+  fr_directional_brace: 'shock_dampening',
+  fr_parry_gyros: 'recoil_anchor',
+  sub_booster_ignition_trim: 'wake_stabilizer',
+  sub_load_bearing_struts_1: 'artillery_assist',
+  sub_optic_baseline_gain: 'dark_matter_shift',
+  if_vanguard_ram_interlock: 'inertia_management',
+  apex_wraith_combat_protocol: 'dark_matter_collapse',
+  apex_quantum_chain_vector: 'phase_echo',
+  apex_null_signature_shroud: 'dark_matter_collapse',
+  // Earlier merged core feats
   beam_focus: 'anchored_focus',
   shielded_volley: 'guarded_fire',
   twin_guard: 'guarded_fire',
@@ -626,7 +700,7 @@ export const LEGACY_CORE_FEAT_ID_MAP: Record<string, string> = {
   avalanche_light: 'lightstorm_barrage',
   judgment_battery: 'lightstorm_barrage',
   phantom_artillery: 'phantom_sniper',
-  divine_veil: 'phantom_shroud',
+  divine_veil: 'dark_matter_collapse',
   reward_knights_oath: 'knights_oath',
   ...Object.fromEntries(
     Object.entries(CORE_FEAT_V23_METADATA).map(([canonicalId, meta]) => [
@@ -638,7 +712,7 @@ export const LEGACY_CORE_FEAT_ID_MAP: Record<string, string> = {
 };
 
 /**
- * Normalizes any persisted, legacy, or v2.3 feat ID to its current canonical 113-node feat ID.
+ * Normalizes any persisted, legacy, or v2.3 feat ID to its current canonical feat ID.
  */
 export function normalizeCanonicalFeatId(featId: string): string {
   return LEGACY_CORE_FEAT_ID_MAP[featId] || featId;
@@ -654,6 +728,11 @@ interface LoreFeatSeed {
   skill: PilotSkillId;
   chainId?: FeatChainId;
   chainStep?: 1 | 2 | 3 | 4 | 5;
+  isMobilityFeat?: boolean;
+  prerequisiteFeatId?: string;
+  mutuallyExclusiveFeatIds?: string[];
+  mobilityMode?: FrameFeatDefinition['mobilityMode'];
+  overlapPermissions?: FrameFeatDefinition['overlapPermissions'];
   cat: FeatSynergyCategory;
   reqEq: string;
   effect: string;
@@ -693,8 +772,9 @@ function buildLoreFeat(s: LoreFeatSeed): FrameFeatDefinition {
 
   const reqLabel = s.reqEq && s.reqEq !== '—' ? s.reqEq : 'Any Loadout';
   const chainName = s.chainId ? FEAT_CHAIN_NAMES[s.chainId] : undefined;
-  const chainLabel =
-    s.chainId && s.chainStep
+  const prereqText = s.prerequisiteFeatId
+    ? `Pre-req: ${s.prerequisiteFeatId}`
+    : s.chainId && s.chainStep
       ? `${s.chainId} (${chainName}) · Step ${s.chainStep}`
       : 'Standalone (No Prerequisite Feat)';
   return {
@@ -711,10 +791,15 @@ function buildLoreFeat(s: LoreFeatSeed): FrameFeatDefinition {
     chainId: s.chainId,
     chainName,
     chainStep: s.chainStep,
+    isMobilityFeat: s.isMobilityFeat,
+    prerequisiteFeatId: s.prerequisiteFeatId,
+    mutuallyExclusiveFeatIds: s.mutuallyExclusiveFeatIds,
+    mobilityMode: s.mobilityMode,
+    overlapPermissions: s.overlapPermissions,
     synergyCategory: s.cat,
     requiredEquipment: reqLabel,
     gainDescription: s.effect,
-    costDescription: `${chainLabel} · Trigger/Hardware: ${reqLabel} · Trade-Off: ${tradeOff}`,
+    costDescription: `${prereqText} · Trigger/Hardware: ${reqLabel} · Trade-Off: ${tradeOff}`,
     tradeOffDescription: tradeOff,
     gemSockets,
     unlocksDescription: `Trigger/Hardware: ${reqLabel}`,
@@ -723,90 +808,391 @@ function buildLoreFeat(s: LoreFeatSeed): FrameFeatDefinition {
   };
 }
 
-// ─── 90 GROOMED CORE FEATS (TIERS I–V) ───────────────────────────────────────
+// ─── 98 GROOMED CORE & MOBILITY FEATS (TIERS I–V) ────────────────────────────
 
 const LORE_FEAT_SEEDS: LoreFeatSeed[] = [
   // ═══════════════════════════════════════════════════════════════════════════
-  // §4.1 TIER I CORE FEATS (15 Groomed Feats)
+  // # MOBILITY FEATS — TIER I (4 Root Doctrines — Socketed in MOBILITY KIT [B])
   // ═══════════════════════════════════════════════════════════════════════════
   {
-    id: 'booster_evasion',
-    name: 'Booster Evasion',
+    id: 'dynamic_engagement',
+    name: 'Dynamic Engagement',
     umbrella: 'Fighter',
-    lineageHint: 'Warrior',
+    lineageHint: 'Warrior/Rogue',
     tier: 'I',
     skill: 'Warrior',
-    chainId: 'C-11',
+    chainId: 'C-01',
     chainStep: 1,
+    isMobilityFeat: true,
+    mobilityMode: 'dash',
     cat: 'Mobility & Stealth',
-    reqEq: 'Booster kit equipped',
-    effect: 'Grants brief invulnerability frames (i-frames) during booster dash.',
-    gems: ['spinel', 'hematite'],
-    modifiers: { moveSpeedMult: 1.1 },
+    reqEq: 'Mobility Kit [B]',
+    effect: "Grants 'dash' invulnerability frames (i-frames).",
+    gems: ['spinel', 'charoite'],
+    modifiers: { moveSpeedMult: 1.08 },
   },
   {
-    id: 'momentum_guard',
-    name: 'Momentum Guard',
-    umbrella: 'Rogue',
-    lineageHint: 'Warrior/Marauder',
-    tier: 'I',
-    skill: 'Warrior',
-    chainId: 'C-09',
-    chainStep: 1,
-    cat: 'Frame Plating & Defense',
-    reqEq: 'Booster kit equipped',
-    effect: 'Grants stagger resistance while boosting.',
-    gems: ['spinel', 'hematite'],
-    modifiers: { armorDurabilityDelta: 12, moveSpeedMult: 1.06 },
-  },
-  {
-    id: 'radiant_dash',
-    name: 'Radiant Dash',
-    umbrella: 'Fighter',
-    lineageHint: 'Warrior/Guardian',
-    tier: 'I',
-    skill: 'Guardian',
-    chainId: 'C-08',
-    chainStep: 1,
-    cat: 'Mobility & Stealth',
-    reqEq: 'Booster kit + Mana core',
-    effect:
-      'Boost leaves a radiant wake granting stagger resistance and briefly blinding nearby enemies.',
-    gems: ['titanite', 'moonstone'],
-    modifiers: { moveSpeedMult: 1.08, shieldCapDelta: 10, damageMult: 1.08 },
-  },
-  {
-    id: 'siege_stability',
-    name: 'Siege Stability',
-    umbrella: 'Rogue',
-    lineageHint: 'Marauder',
+    id: 'artillery_assist',
+    name: 'Artillery Assist',
+    umbrella: 'Scholar',
+    lineageHint: 'Marauder/Wizard',
     tier: 'I',
     kind: 'system',
     skill: 'Marauder',
-    chainId: 'C-10',
+    chainId: 'C-09',
     chainStep: 1,
-    cat: 'Frame Plating & Defense',
-    reqEq: 'Heavy / Super-heavy chassis',
-    effect: 'Outriggers grant stagger immunity while firing heavy weapons (+1 Load Step).',
-    gems: ['carnelian', 'hematite'],
-    loadStepUp: 1,
-    modifiers: { accuracyMult: 1.12, armorDurabilityDelta: 15 },
+    isMobilityFeat: true,
+    mutuallyExclusiveFeatIds: ['shock_dampening'],
+    mobilityMode: 'toggle_stance',
+    overlapPermissions: ['ranged'],
+    cat: 'Ballistics & Ordnance',
+    reqEq: 'Mobility Kit [B] (Toggleable Stance)',
+    effect:
+      "'Toggleable' — replaces 'dash'. When active, boosters counter-act weapon recoil, pre-stabilize against larger actions (reducing wind-up time), and reduce movement restrictions while walking and firing (stationary maximizes stability). Ranged actions and boost overlap.",
+    gems: ['carnelian', 'kyanite'],
+    modifiers: { accuracyMult: 1.14, moveSpeedMult: 0.94 },
   },
   {
-    id: 'anchored_action',
-    name: 'Anchored Action',
+    id: 'shock_dampening',
+    name: 'Shock Dampening',
     umbrella: 'Fighter',
-    lineageHint: 'Marauder/Guardian',
+    lineageHint: 'Guardian/Warrior',
     tier: 'I',
+    kind: 'system',
     skill: 'Guardian',
-    chainId: 'C-07',
+    chainId: 'C-15',
     chainStep: 1,
+    isMobilityFeat: true,
+    mutuallyExclusiveFeatIds: ['artillery_assist'],
+    mobilityMode: 'toggle_stance',
+    overlapPermissions: ['guard_parry'],
     cat: 'Frame Plating & Defense',
-    reqEq: 'Stabilizer frame + Shield / Booster',
-    effect: 'While anchored (μ = 0), evasion or shield charge gains stagger immunity.',
-    gems: ['carnelian', 'moonstone'],
-    modifiers: { shieldCapDelta: 12, armorDurabilityDelta: 12 },
+    reqEq: 'Mobility Kit [B] (Toggleable Stance)',
+    effect:
+      "'Toggleable' — replaces 'dash'. When active, boosters counter-act incoming hit inertia; blocking, parrying, or executing an Action 4 defensive counter pushes back against incoming attacks, potentially destabilizing attackers. Blocking / parrying and boost overlap.",
+    gems: ['titanite', 'spinel'],
+    modifiers: { armorDurabilityDelta: 16, shieldCapDelta: 12 },
   },
+  {
+    id: 'wake_stabilizer',
+    name: 'Wake Stabilizer',
+    umbrella: 'Scholar',
+    lineageHint: 'Cleric/Guardian',
+    tier: 'I',
+    kind: 'system',
+    skill: 'Cleric',
+    chainId: 'C-17',
+    chainStep: 1,
+    isMobilityFeat: true,
+    mobilityMode: 'dash',
+    cat: 'Optics & Support',
+    reqEq: 'Mobility Kit [B] + Target Lock',
+    effect:
+      "'Dash' regenerates Layer 1 Shields based on distance traveled when target-locked. Reduces 'dash' distance by 15%.",
+    gems: ['demantoid', 'moonstone'],
+    modifiers: { shieldCapDelta: 16, heatVentMult: 1.08 },
+  },
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // # MOBILITY FEATS — TIER II (7 Doctrines)
+  // ═══════════════════════════════════════════════════════════════════════════
+  {
+    id: 'phase_step',
+    name: 'Phase Step',
+    umbrella: 'Rogue',
+    lineageHint: 'Rogue/Wizard',
+    tier: 'II',
+    skill: 'Wizard',
+    chainId: 'C-01',
+    chainStep: 2,
+    isMobilityFeat: true,
+    prerequisiteFeatId: 'dynamic_engagement',
+    mutuallyExclusiveFeatIds: ['backstep'],
+    mobilityMode: 'blink',
+    cat: 'Mobility & Stealth',
+    reqEq: 'Pre-req: Dynamic Engagement',
+    effect:
+      "Replace 'dash' with short-range 'blink' (no traversal across empty gaps, passes through enemies). Arriving from 'blink' immediately zeroes directional momentum (μ = 0). Increases 'dash' cooldown.",
+    gems: ['kyanite', 'charoite'],
+    modifiers: { moveSpeedMult: 1.1, cooldownMult: 1.12 },
+  },
+  {
+    id: 'dark_matter_shift',
+    name: 'Dark Matter Shift',
+    umbrella: 'Rogue',
+    lineageHint: 'Rogue',
+    tier: 'II',
+    skill: 'Rogue',
+    chainId: 'C-01',
+    chainStep: 2,
+    isMobilityFeat: true,
+    prerequisiteFeatId: 'dynamic_engagement',
+    mobilityMode: 'dash',
+    cat: 'Mobility & Stealth',
+    reqEq: 'Pre-req: Dynamic Engagement',
+    effect:
+      "'Dash' disrupts aether signature, granting brief concealment after i-frames end, stacking duration up to 6s max (disabled while Overloaded). Actions break stealth and trigger a 0.75s Revealed lockout before concealment can restack. Increases 'dash' reactor heat.",
+    gems: ['charoite', 'rubellite'],
+    modifiers: { moveSpeedMult: 1.1, heatGenMult: 1.08 },
+  },
+  {
+    id: 'deft_advance',
+    name: 'Deft Advance',
+    umbrella: 'Fighter',
+    lineageHint: 'Warrior/Rogue',
+    tier: 'II',
+    skill: 'Warrior',
+    chainId: 'C-01',
+    chainStep: 2,
+    isMobilityFeat: true,
+    prerequisiteFeatId: 'dynamic_engagement',
+    mobilityMode: 'dash',
+    overlapPermissions: ['melee'],
+    cat: 'Melee & CQC',
+    reqEq: 'Pre-req: Dynamic Engagement',
+    effect:
+      "'Dash' is now target-seeking. Melee actions and 'dash' overlap. Reduces backward/retreat 'dash' distance while target-locked.",
+    gems: ['spinel', 'hematite'],
+    modifiers: { damageMult: 1.12, moveSpeedMult: 1.08 },
+  },
+  {
+    id: 'backstep',
+    name: 'Backstep',
+    umbrella: 'Rogue',
+    lineageHint: 'Rogue/Warrior',
+    tier: 'II',
+    skill: 'Rogue',
+    chainId: 'C-01',
+    chainStep: 2,
+    isMobilityFeat: true,
+    prerequisiteFeatId: 'dynamic_engagement',
+    mutuallyExclusiveFeatIds: ['phase_step'],
+    mobilityMode: 'backstep',
+    overlapPermissions: ['ranged'],
+    cat: 'Ballistics & Ordnance',
+    reqEq: 'Pre-req: Dynamic Engagement',
+    effect:
+      "Replace 'dash' with 'backstep' when target-locked. 'Backstep' moves away from locked target at 50% 'dash' distance. Ranged actions and 'backstep' overlap. Reduces 'backstep' i-frames.",
+    gems: ['charoite', 'spinel'],
+    modifiers: { accuracyMult: 1.12, swapTimeMult: 0.9 },
+  },
+  {
+    id: 'recoil_anchor',
+    name: 'Recoil Anchor',
+    umbrella: 'Scholar',
+    lineageHint: 'Marauder/Wizard',
+    tier: 'II',
+    kind: 'system',
+    skill: 'Marauder',
+    chainId: 'C-09',
+    chainStep: 2,
+    isMobilityFeat: true,
+    prerequisiteFeatId: 'artillery_assist',
+    mobilityMode: 'toggle_stance',
+    overlapPermissions: ['ranged'],
+    cat: 'Ballistics & Ordnance',
+    reqEq: 'Pre-req: Artillery Assist (Stationary μ = 0 for 0.5s)',
+    effect:
+      "While 'Artillery Assist' is active, remaining stationary (μ = 0 for 0.5s minimum) deploys recoil anchors which eliminate ranged recoil and further reduce heavy weapon wind-up. Movement breaks anchors.",
+    gems: ['carnelian', 'hematite'],
+    modifiers: { accuracyMult: 1.18, damageMult: 1.12 },
+  },
+  {
+    id: 'kinetic_compensation',
+    name: 'Kinetic Compensation',
+    umbrella: 'Fighter',
+    lineageHint: 'Guardian/Warrior',
+    tier: 'II',
+    kind: 'system',
+    skill: 'Guardian',
+    chainId: 'C-15',
+    chainStep: 2,
+    isMobilityFeat: true,
+    prerequisiteFeatId: 'shock_dampening',
+    mobilityMode: 'toggle_stance',
+    overlapPermissions: ['guard_parry'],
+    cat: 'Frame Plating & Defense',
+    reqEq: 'Pre-req: Shock Dampening (Forward Boost μ > 0)',
+    effect:
+      "While 'Shock Dampening' is active, forward boost (μ > 0) adds thruster mass (μ) to melee and shield strikes. Boost pushback on block or parry vents minor reactor heat.",
+    gems: ['titanite', 'hematite'],
+    modifiers: { damageMult: 1.14, heatVentMult: 1.15 },
+  },
+  {
+    id: 'sanctified_wake',
+    name: 'Sanctified Wake',
+    umbrella: 'Scholar',
+    lineageHint: 'Cleric/Guardian',
+    tier: 'II',
+    kind: 'system',
+    skill: 'Cleric',
+    chainId: 'C-17',
+    chainStep: 2,
+    isMobilityFeat: true,
+    prerequisiteFeatId: 'wake_stabilizer',
+    mobilityMode: 'dash',
+    cat: 'Optics & Support',
+    reqEq: 'Pre-req: Wake Stabilizer',
+    effect:
+      "'Wake Stabilizer' produces an aura (range = 50% light radius), reducing incoming attack and projectile speed. Increases 'dash' reactor heat.",
+    gems: ['demantoid', 'moonstone'],
+    modifiers: { shieldCapDelta: 18, armorDurabilityDelta: 14 },
+  },
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // # MOBILITY FEATS — TIER III (6 Doctrines)
+  // ═══════════════════════════════════════════════════════════════════════════
+  {
+    id: 'phase_traversal',
+    name: 'Phase Traversal',
+    umbrella: 'Rogue',
+    lineageHint: 'Wizard/Rogue',
+    tier: 'III',
+    skill: 'Wizard',
+    chainId: 'C-01',
+    chainStep: 3,
+    isMobilityFeat: true,
+    prerequisiteFeatId: 'phase_step',
+    mobilityMode: 'blink',
+    overlapPermissions: ['ranged'],
+    cat: 'Mobility & Stealth',
+    reqEq: 'Pre-req: Phase Step',
+    effect:
+      "'Blink' passes through thin terrain cover and enemy projectiles. Ranged and caster actions overlap immediately on 'blink' arrival.",
+    gems: ['kyanite', 'charoite'],
+    modifiers: { damageMult: 1.16, moveSpeedMult: 1.1 },
+  },
+  {
+    id: 'dash_strike',
+    name: 'Dash Strike',
+    umbrella: 'Fighter',
+    lineageHint: 'Warrior/Rogue',
+    tier: 'III',
+    skill: 'Warrior',
+    chainId: 'C-01',
+    chainStep: 3,
+    isMobilityFeat: true,
+    prerequisiteFeatId: 'deft_advance',
+    mobilityMode: 'dash',
+    overlapPermissions: ['melee'],
+    cat: 'Melee & CQC',
+    reqEq: 'Pre-req: Deft Advance + Melee Weapon Equipped',
+    effect:
+      "If a melee weapon is equipped in any slot, Deft Advance triggers a 50% range and 50% damage basic melee attack at the end of the dash. Increases 'dash' reactor heat.",
+    gems: ['spinel', 'hematite'],
+    modifiers: { damageMult: 1.18, heatGenMult: 1.1 },
+  },
+  {
+    id: 'siege_outrigger',
+    name: 'Siege Outrigger',
+    umbrella: 'Scholar',
+    lineageHint: 'Marauder',
+    tier: 'III',
+    kind: 'system',
+    skill: 'Marauder',
+    chainId: 'C-09',
+    chainStep: 3,
+    isMobilityFeat: true,
+    prerequisiteFeatId: 'recoil_anchor',
+    mobilityMode: 'toggle_stance',
+    overlapPermissions: ['ranged'],
+    cat: 'Frame Plating & Defense',
+    reqEq: 'Pre-req: Recoil Anchor (Stationary μ = 0 for 0.75s)',
+    effect:
+      'Siege outriggers deploy when stationary (0.75s μ = 0) which grant stagger immunity (+1 Load Step). Movement is delayed 0.25s when breaking stationary outriggers.',
+    gems: ['carnelian', 'hematite'],
+    loadStepUp: 1,
+    modifiers: { armorDurabilityDelta: 24, accuracyMult: 1.15 },
+  },
+  {
+    id: 'inertia_management',
+    name: 'Inertia Management',
+    umbrella: 'Fighter',
+    lineageHint: 'Guardian/Warrior',
+    tier: 'III',
+    kind: 'system',
+    skill: 'Guardian',
+    chainId: 'C-15',
+    chainStep: 3,
+    isMobilityFeat: true,
+    prerequisiteFeatId: 'kinetic_compensation',
+    mobilityMode: 'toggle_stance',
+    overlapPermissions: ['guard_parry'],
+    cat: 'Frame Plating & Defense',
+    reqEq: 'Pre-req: Kinetic Compensation (Sustained Forward Boost μ > 0)',
+    effect:
+      "While 'Shock Dampening' is active, sustained forward boost (μ > 0) deflects light projectiles and staggers on contact. Increases continuous boost reactor heat.",
+    gems: ['titanite', 'spinel'],
+    modifiers: { shieldCapDelta: 22, armorDurabilityDelta: 20, heatGenMult: 1.12 },
+  },
+  {
+    id: 'dark_matter_collapse',
+    name: 'Dark Matter Collapse',
+    umbrella: 'Rogue',
+    lineageHint: 'Rogue',
+    tier: 'III',
+    skill: 'Rogue',
+    chainId: 'C-01',
+    chainStep: 3,
+    isMobilityFeat: true,
+    prerequisiteFeatId: 'dark_matter_shift',
+    mobilityMode: 'dash',
+    overlapPermissions: ['melee'],
+    cat: 'Mobility & Stealth',
+    reqEq: 'Pre-req: Dark Matter Shift',
+    effect:
+      "Actions that break stealth interrupt target actions. Melee actions and 'dash' overlap when breaking stealth.",
+    gems: ['charoite', 'rubellite'],
+    modifiers: { damageMult: 1.2, moveSpeedMult: 1.1 },
+  },
+  {
+    id: 'consecrated_slipstream',
+    name: 'Consecrated Slipstream',
+    umbrella: 'Scholar',
+    lineageHint: 'Cleric',
+    tier: 'III',
+    kind: 'system',
+    skill: 'Cleric',
+    chainId: 'C-17',
+    chainStep: 3,
+    isMobilityFeat: true,
+    prerequisiteFeatId: 'sanctified_wake',
+    mobilityMode: 'dash',
+    cat: 'Optics & Support',
+    reqEq: 'Pre-req: Sanctified Wake',
+    effect:
+      "Sanctified aura persists for 3s after 'Wake Stabilizer', stacking duration up to 6s max. Increases 'dash' reactor heat.",
+    gems: ['demantoid', 'moonstone'],
+    modifiers: { shieldCapDelta: 24, cooldownMult: 0.88, heatGenMult: 1.1 },
+  },
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // # MOBILITY FEATS — TIER IV (1 Doctrine)
+  // ═══════════════════════════════════════════════════════════════════════════
+  {
+    id: 'phase_echo',
+    name: 'Phase Echo',
+    umbrella: 'Rogue',
+    lineageHint: 'Wizard/Rogue',
+    tier: 'IV',
+    skill: 'Wizard',
+    chainId: 'C-01',
+    chainStep: 4,
+    isMobilityFeat: true,
+    prerequisiteFeatId: 'phase_traversal',
+    mobilityMode: 'phase_echo',
+    overlapPermissions: ['ranged'],
+    cat: 'Mobility & Stealth',
+    reqEq: 'Pre-req: Phase Traversal',
+    effect:
+      "Pressing 'dash' again within 1.5s returns to the 'blink' origin point with μ = 0 preserved. Doubles 'blink' reactor heat when returning.",
+    gems: ['kyanite', 'charoite'],
+    modifiers: { damageMult: 1.22, cooldownMult: 0.86 },
+  },
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // §4.1 TIER I CORE FEATS (9 Groomed Core Feats)
+  // ═══════════════════════════════════════════════════════════════════════════
   {
     id: 'stabilizer_pulse',
     name: 'Stabilizer Pulse',
@@ -815,7 +1201,7 @@ const LORE_FEAT_SEEDS: LoreFeatSeed[] = [
     tier: 'I',
     skill: 'Guardian',
     chainId: 'C-07',
-    chainStep: 2,
+    chainStep: 1,
     cat: 'Frame Plating & Defense',
     reqEq: 'Stabilizer frame + Energy shield',
     effect: 'Anchored shield emits a pulse reducing incoming ranged damage.',
@@ -838,29 +1224,14 @@ const LORE_FEAT_SEEDS: LoreFeatSeed[] = [
     modifiers: { damageMult: 1.12, shieldCapDelta: 12 },
   },
   {
-    id: 'shadow_step',
-    name: 'Shadow Step',
-    umbrella: 'Rogue',
-    lineageHint: 'Rogue',
-    tier: 'I',
-    skill: 'Rogue',
-    chainId: 'C-01',
-    chainStep: 1,
-    cat: 'Mobility & Stealth',
-    reqEq: 'Mobility system equipped',
-    effect: 'Dash grants brief invisibility (capped at max stealth window).',
-    gems: ['charoite', 'rubellite'],
-    modifiers: { moveSpeedMult: 1.12, heatVentMult: 1.1 },
-  },
-  {
     id: 'phantom_strike',
     name: 'Phantom Strike',
     umbrella: 'Rogue',
     lineageHint: 'Rogue/Wizard',
     tier: 'I',
     skill: 'Rogue',
-    chainId: 'C-01',
-    chainStep: 2,
+    chainId: 'C-03',
+    chainStep: 1,
     cat: 'Melee & CQC',
     reqEq: 'Cloak + Energy output',
     effect: 'Attacks from stealth deal bonus energy damage.',
@@ -921,7 +1292,7 @@ const LORE_FEAT_SEEDS: LoreFeatSeed[] = [
     lineageHint: 'Wizard/Cleric',
     tier: 'I',
     skill: 'Wizard',
-    chainId: 'C-15',
+    chainId: 'C-16',
     chainStep: 1,
     cat: 'Reactor & Thermal',
     reqEq: 'Energy reactor + Support system',
@@ -952,7 +1323,7 @@ const LORE_FEAT_SEEDS: LoreFeatSeed[] = [
     lineageHint: 'Cleric',
     tier: 'I',
     skill: 'Cleric',
-    chainId: 'C-17',
+    chainId: 'C-18',
     chainStep: 1,
     cat: 'Optics & Support',
     reqEq: 'Support reactor equipped',
@@ -1018,8 +1389,8 @@ const LORE_FEAT_SEEDS: LoreFeatSeed[] = [
     lineageHint: 'Guardian/Warrior',
     tier: 'II',
     skill: 'Guardian',
-    chainId: 'C-09',
-    chainStep: 2,
+    chainId: 'C-11',
+    chainStep: 1,
     cat: 'Frame Plating & Defense',
     reqEq: 'Active directional guard (Action 4)',
     effect:
@@ -1053,7 +1424,7 @@ const LORE_FEAT_SEEDS: LoreFeatSeed[] = [
     tier: 'II',
     skill: 'Marauder',
     chainId: 'C-08',
-    chainStep: 2,
+    chainStep: 1,
     cat: 'Optics & Support',
     reqEq: 'Mana core + active guard / sustained fire',
     effect:
@@ -1069,7 +1440,7 @@ const LORE_FEAT_SEEDS: LoreFeatSeed[] = [
     tier: 'II',
     skill: 'Guardian',
     chainId: 'C-08',
-    chainStep: 2,
+    chainStep: 1,
     cat: 'Optics & Support',
     reqEq: 'Mana core + Interference launcher',
     effect: 'Aura scrambles enemy targeting locks.',
@@ -1111,7 +1482,7 @@ const LORE_FEAT_SEEDS: LoreFeatSeed[] = [
     tier: 'II',
     skill: 'Rogue',
     chainId: 'C-03',
-    chainStep: 1,
+    chainStep: 2,
     cat: 'Ballistics & Ordnance',
     reqEq: 'Cloak + Ranged/Energy attack',
     effect: 'First attack from stealth overcharges the strike for +100% damage.',
@@ -1186,7 +1557,7 @@ const LORE_FEAT_SEEDS: LoreFeatSeed[] = [
     lineageHint: 'Wizard/Cleric',
     tier: 'II',
     skill: 'Wizard',
-    chainId: 'C-15',
+    chainId: 'C-16',
     chainStep: 2,
     cat: 'Reactor & Thermal',
     reqEq: 'Support reactor + Damage taken',
@@ -1217,7 +1588,7 @@ const LORE_FEAT_SEEDS: LoreFeatSeed[] = [
     tier: 'II',
     skill: 'Cleric',
     chainId: 'C-18',
-    chainStep: 1,
+    chainStep: 2,
     cat: 'Optics & Support',
     reqEq: 'Wide melee cleave / energy discharge',
     effect:
@@ -1232,7 +1603,7 @@ const LORE_FEAT_SEEDS: LoreFeatSeed[] = [
     lineageHint: 'Cleric',
     tier: 'II',
     skill: 'Cleric',
-    chainId: 'C-17',
+    chainId: 'C-18',
     chainStep: 2,
     cat: 'Frame Plating & Defense',
     reqEq: 'Support reactor / Martyrdom system',
@@ -1283,8 +1654,8 @@ const LORE_FEAT_SEEDS: LoreFeatSeed[] = [
     lineageHint: 'Warrior/Marauder',
     tier: 'III',
     skill: 'Marauder',
-    chainId: 'C-09',
-    chainStep: 3,
+    chainId: 'C-11',
+    chainStep: 2,
     cat: 'Reactor & Thermal',
     reqEq: 'Damage taken while advancing (μ > 0)',
     effect:
@@ -1299,8 +1670,8 @@ const LORE_FEAT_SEEDS: LoreFeatSeed[] = [
     lineageHint: 'Warrior/Marauder',
     tier: 'III',
     skill: 'Warrior',
-    chainId: 'C-09',
-    chainStep: 3,
+    chainId: 'C-11',
+    chainStep: 2,
     cat: 'Frame Plating & Defense',
     reqEq: 'Overclock core + Defensive plating',
     effect: 'Overclock hardens plating and reduces damage at increased reactor heat.',
@@ -1344,7 +1715,7 @@ const LORE_FEAT_SEEDS: LoreFeatSeed[] = [
     tier: 'III',
     skill: 'Marauder',
     chainId: 'C-10',
-    chainStep: 2,
+    chainStep: 1,
     cat: 'Frame Plating & Defense',
     reqEq: 'Defensive plating equipped',
     effect: 'Converts incoming damage into reactor energy.',
@@ -1374,7 +1745,7 @@ const LORE_FEAT_SEEDS: LoreFeatSeed[] = [
     tier: 'III',
     skill: 'Guardian',
     chainId: 'C-08',
-    chainStep: 3,
+    chainStep: 2,
     cat: 'Melee & CQC',
     reqEq: 'Mana reactor + Multi-target cleave/blast',
     effect:
@@ -1419,8 +1790,8 @@ const LORE_FEAT_SEEDS: LoreFeatSeed[] = [
     lineageHint: 'Rogue/Wizard',
     tier: 'III',
     skill: 'Rogue',
-    chainId: 'C-01',
-    chainStep: 3,
+    chainId: 'C-03',
+    chainStep: 2,
     cat: 'Ballistics & Ordnance',
     reqEq: 'First attack from stealth',
     effect:
@@ -1497,7 +1868,7 @@ const LORE_FEAT_SEEDS: LoreFeatSeed[] = [
     lineageHint: 'Wizard/Cleric',
     tier: 'III',
     skill: 'Wizard',
-    chainId: 'C-15',
+    chainId: 'C-16',
     chainStep: 3,
     cat: 'Reactor & Thermal',
     reqEq: 'Energy overflow + Support system',
@@ -1528,7 +1899,7 @@ const LORE_FEAT_SEEDS: LoreFeatSeed[] = [
     tier: 'III',
     skill: 'Cleric',
     chainId: 'C-18',
-    chainStep: 2,
+    chainStep: 3,
     cat: 'Optics & Support',
     reqEq: 'Combo finisher or killing blow',
     effect:
@@ -1543,7 +1914,7 @@ const LORE_FEAT_SEEDS: LoreFeatSeed[] = [
     lineageHint: 'Cleric',
     tier: 'III',
     skill: 'Cleric',
-    chainId: 'C-17',
+    chainId: 'C-18',
     chainStep: 3,
     cat: 'Optics & Support',
     reqEq: 'Support reactor + Area healing',
@@ -1553,7 +1924,7 @@ const LORE_FEAT_SEEDS: LoreFeatSeed[] = [
   },
 
   // ═══════════════════════════════════════════════════════════════════════════
-  // §4.4 TIER IV CORE FEATS (20 Groomed Feats)
+  // §4.4 TIER IV CORE FEATS (19 Groomed Core Feats)
   // ═══════════════════════════════════════════════════════════════════════════
   {
     id: 'main_weapon_twin_link',
@@ -1578,8 +1949,8 @@ const LORE_FEAT_SEEDS: LoreFeatSeed[] = [
     lineageHint: 'Warrior/Marauder',
     tier: 'IV',
     skill: 'Warrior',
-    chainId: 'C-09',
-    chainStep: 4,
+    chainId: 'C-11',
+    chainStep: 3,
     cat: 'Reactor & Thermal',
     reqEq: 'Overclock core equipped',
     effect:
@@ -1595,28 +1966,12 @@ const LORE_FEAT_SEEDS: LoreFeatSeed[] = [
     tier: 'IV',
     skill: 'Marauder',
     chainId: 'C-08',
-    chainStep: 4,
+    chainStep: 3,
     cat: 'Frame Plating & Defense',
     reqEq: 'Interference launcher equipped',
     effect: 'Activating interference launcher grants a brief parry window (0.34s).',
     gems: ['carnelian', 'hematite'],
     modifiers: { shieldCapDelta: 20, cooldownMult: 0.85 },
-  },
-  {
-    id: 'guardians_dash',
-    name: "Guardian's Dash",
-    umbrella: 'Fighter',
-    lineageHint: 'Warrior/Guardian',
-    tier: 'IV',
-    skill: 'Guardian',
-    chainId: 'C-11',
-    chainStep: 2,
-    cat: 'Mobility & Stealth',
-    reqEq: 'Booster kit + Energy shield',
-    effect:
-      'Boosting through enemies triggers a shield pulse that stuns for 1.5s and restores shields (10s CD).',
-    gems: ['titanite', 'moonstone'],
-    modifiers: { moveSpeedMult: 1.14, shieldCapDelta: 24 },
   },
   {
     id: 'overclocked_ward',
@@ -1625,8 +1980,8 @@ const LORE_FEAT_SEEDS: LoreFeatSeed[] = [
     lineageHint: 'Warrior/Guardian',
     tier: 'IV',
     skill: 'Warrior',
-    chainId: 'C-09',
-    chainStep: 4,
+    chainId: 'C-11',
+    chainStep: 3,
     cat: 'Frame Plating & Defense',
     reqEq: 'Overclock core + Energy shield',
     effect: 'Boosts shield recharge rate and grants crowd-control immunity.',
@@ -1657,7 +2012,7 @@ const LORE_FEAT_SEEDS: LoreFeatSeed[] = [
     tier: 'IV',
     skill: 'Marauder',
     chainId: 'C-08',
-    chainStep: 4,
+    chainStep: 3,
     cat: 'Optics & Support',
     reqEq: 'Interference launcher equipped',
     effect: 'Doubles interference aura duration.',
@@ -1689,7 +2044,7 @@ const LORE_FEAT_SEEDS: LoreFeatSeed[] = [
     tier: 'IV',
     skill: 'Guardian',
     chainId: 'C-07',
-    chainStep: 3,
+    chainStep: 2,
     cat: 'Frame Plating & Defense',
     reqEq: 'Heavy frame + Radiant sphere',
     effect: 'Protective dome grants stagger and stun immunity inside its radius.',
@@ -1705,7 +2060,7 @@ const LORE_FEAT_SEEDS: LoreFeatSeed[] = [
     kind: 'system',
     skill: 'Guardian',
     chainId: 'C-07',
-    chainStep: 3,
+    chainStep: 2,
     cat: 'Frame Plating & Defense',
     reqEq: 'Heavy / Super-heavy frame',
     effect: 'Grants crowd-control immunity for the duration of active support buffs (+1 Load Step).',
@@ -1750,8 +2105,8 @@ const LORE_FEAT_SEEDS: LoreFeatSeed[] = [
     lineageHint: 'Rogue/Wizard',
     tier: 'IV',
     skill: 'Rogue',
-    chainId: 'C-01',
-    chainStep: 4,
+    chainId: 'C-03',
+    chainStep: 3,
     cat: 'Ballistics & Ordnance',
     reqEq: 'Cloak active',
     effect: 'Fire/attack while cloaked without breaking stealth (3s window).',
@@ -1812,7 +2167,7 @@ const LORE_FEAT_SEEDS: LoreFeatSeed[] = [
     lineageHint: 'Wizard/Cleric',
     tier: 'IV',
     skill: 'Wizard',
-    chainId: 'C-15',
+    chainId: 'C-16',
     chainStep: 4,
     cat: 'Reactor & Thermal',
     reqEq: 'Support reactor + Energy pool',
@@ -1843,7 +2198,7 @@ const LORE_FEAT_SEEDS: LoreFeatSeed[] = [
     tier: 'IV',
     skill: 'Cleric',
     chainId: 'C-18',
-    chainStep: 3,
+    chainStep: 4,
     cat: 'Optics & Support',
     reqEq: 'Sanctified zone deployment',
     effect: 'Deploys a 10s sanctified zone that heals allies and damages enemies inside it.',
@@ -1857,7 +2212,7 @@ const LORE_FEAT_SEEDS: LoreFeatSeed[] = [
     lineageHint: 'Cleric',
     tier: 'IV',
     skill: 'Cleric',
-    chainId: 'C-17',
+    chainId: 'C-18',
     chainStep: 4,
     cat: 'Frame Plating & Defense',
     reqEq: 'Martyrdom system equipped',
@@ -1867,7 +2222,7 @@ const LORE_FEAT_SEEDS: LoreFeatSeed[] = [
   },
 
   // ═══════════════════════════════════════════════════════════════════════════
-  // §4.5 TIER V APEX CAPSTONE FEATS (17 Groomed Feats — Max 2 per Build)
+  // §4.5 TIER V APEX CAPSTONE FEATS (14 Groomed Core Feats — Max 2 per Build)
   // ═══════════════════════════════════════════════════════════════════════════
   {
     id: 'core_overclock',
@@ -1876,8 +2231,8 @@ const LORE_FEAT_SEEDS: LoreFeatSeed[] = [
     lineageHint: 'Warrior',
     tier: 'V',
     skill: 'Warrior',
-    chainId: 'C-09',
-    chainStep: 5,
+    chainId: 'C-11',
+    chainStep: 4,
     cat: 'Reactor & Thermal',
     reqEq: 'Overclock core equipped',
     effect: 'Resets all skill cooldowns at a volatile reactor heat trade-off.',
@@ -1893,7 +2248,7 @@ const LORE_FEAT_SEEDS: LoreFeatSeed[] = [
     kind: 'system',
     skill: 'Marauder',
     chainId: 'C-10',
-    chainStep: 3,
+    chainStep: 2,
     cat: 'Ballistics & Ordnance',
     reqEq: 'High-impulse strike (Δv_eff >= 72)',
     effect:
@@ -1978,36 +2333,6 @@ const LORE_FEAT_SEEDS: LoreFeatSeed[] = [
     modifiers: { shieldCapDelta: 42, heatVentMult: 1.25 },
   },
   {
-    id: 'shadow_master',
-    name: 'Shadow Master',
-    umbrella: 'Rogue',
-    lineageHint: 'Rogue',
-    tier: 'V',
-    skill: 'Rogue',
-    chainId: 'C-01',
-    chainStep: 5,
-    cat: 'Mobility & Stealth',
-    reqEq: 'Cloak active',
-    effect: 'Doubles cloak duration and allows up to 3 attacks without breaking stealth (8s cap).',
-    gems: ['charoite', 'rubellite'],
-    modifiers: { damageMult: 1.26, moveSpeedMult: 1.18, heatVentMult: 1.2 },
-  },
-  {
-    id: 'quantum_assassin',
-    name: 'Quantum Assassin',
-    umbrella: 'Rogue',
-    lineageHint: 'Rogue/Wizard',
-    tier: 'V',
-    skill: 'Rogue',
-    chainId: 'C-04',
-    chainStep: 4,
-    cat: 'Mobility & Stealth',
-    reqEq: 'Phase-shift / Shadow leap',
-    effect: '3-target chain teleport strike across up to 20m per jump.',
-    gems: ['charoite', 'rubellite'],
-    modifiers: { damageMult: 1.28, moveSpeedMult: 1.16, cooldownMult: 0.8 },
-  },
-  {
     id: 'phantom_sniper',
     name: 'Phantom Sniper',
     umbrella: 'Rogue',
@@ -2022,22 +2347,6 @@ const LORE_FEAT_SEEDS: LoreFeatSeed[] = [
       'Stationary (μ = 0) stealth attacks deal +125% precision damage with any ranged weapon; triggers a 0.75s Revealed debuff on attack input press/release, and charging prevents stealth.',
     gems: ['charoite', 'rubellite'],
     modifiers: { damageMult: 1.3, accuracyMult: 1.2 },
-  },
-  {
-    id: 'phantom_shroud',
-    name: 'Phantom Shroud',
-    umbrella: 'Rogue',
-    lineageHint: 'Rogue',
-    tier: 'V',
-    skill: 'Rogue',
-    chainId: 'C-02',
-    chainStep: 5,
-    cat: 'Mobility & Stealth',
-    reqEq: 'Self-only cloak purge',
-    effect:
-      'Grants 6s of personal stealth and cleanses/blocks status effects on yourself only (+25% move speed).',
-    gems: ['charoite', 'moonstone'],
-    modifiers: { shieldCapDelta: 32, moveSpeedMult: 1.18, cooldownMult: 0.82 },
   },
   {
     id: 'angel_of_death',
@@ -2077,7 +2386,7 @@ const LORE_FEAT_SEEDS: LoreFeatSeed[] = [
     lineageHint: 'Wizard/Cleric',
     tier: 'V',
     skill: 'Wizard',
-    chainId: 'C-15',
+    chainId: 'C-16',
     chainStep: 5,
     cat: 'Reactor & Thermal',
     reqEq: 'Reactor energy sustain',
@@ -2108,7 +2417,7 @@ const LORE_FEAT_SEEDS: LoreFeatSeed[] = [
     tier: 'V',
     skill: 'Cleric',
     chainId: 'C-18',
-    chainStep: 4,
+    chainStep: 5,
     cat: 'Ballistics & Ordnance',
     reqEq: 'Support reactor + Overcharged discharge',
     effect:
@@ -2123,7 +2432,7 @@ const LORE_FEAT_SEEDS: LoreFeatSeed[] = [
     lineageHint: 'Cleric',
     tier: 'V',
     skill: 'Cleric',
-    chainId: 'C-17',
+    chainId: 'C-18',
     chainStep: 5,
     cat: 'Frame Plating & Defense',
     reqEq: 'Damage absorption burst',
@@ -2135,7 +2444,7 @@ const LORE_FEAT_SEEDS: LoreFeatSeed[] = [
 ];
 
 /**
- * Canonical 113-node Feat Catalog (`90` Groomed Core Feats + `22` Standalone Specialist Martial Stances + `1` Campaign Reward Feat `Knight's Oath`).
+ * Canonical 121-node Feat Catalog (`80` Groomed Core Feats + `18` `# Mobility Feats` + `22` Standalone Specialist Martial Stances + `1` Campaign Reward Feat `Knight's Oath`).
  */
 export const CANONICAL_FRAME_FEAT_CATALOG: FrameFeatDefinition[] = [
   ...LORE_FEAT_SEEDS.map(buildLoreFeat),

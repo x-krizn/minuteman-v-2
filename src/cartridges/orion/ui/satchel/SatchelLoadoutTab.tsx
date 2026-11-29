@@ -50,6 +50,7 @@ import {
   isEquipmentUnlocked,
   normalizeCanonicalFeatId,
   resolveActiveAction4DefensiveMode,
+  resolveMobilityKitProfile,
   setActiveSpecialistStance,
   setMainWeaponGrip,
   SPECIALIST_STANCE_BY_FEAT_ID,
@@ -479,17 +480,24 @@ export const SatchelLoadoutTab: React.FC<SatchelLoadoutTabProps> = ({
       }
     : getResolvedActionDescriptor(state, lHoldActionId);
 
+  const mobilityProfile = resolveMobilityKitProfile(state);
+  const installedMobilityModId = eq.installedMods?.mobility || 'mod_mobility_glide';
+  const installedMobilityMod =
+    ACTION_MODIFICATION_CATALOG.find((m) => m.id === installedMobilityModId) ||
+    ACTION_MODIFICATION_CATALOG.find(
+      (m) => m.targetCategory === 'mobility' || m.slotCategory === 'mobility'
+    );
+
   const bActionId = getEffectiveBActionId(state);
   const isDefaultBBooster = bActionId === 'booster_dash';
   const boostAction = isDefaultBBooster
     ? {
         id: 'booster_dash',
-        name: `Booster Thrusters (${legsItem?.name || 'Standard Striders'})`,
-        shortLabel: 'BOOSTER THRUSTERS',
+        name: `Mobility Kit [B] · ${installedMobilityMod?.name || 'Magitech Spell-Focus'}`,
+        shortLabel: 'MOBILITY KIT [B]',
         sourceCategory: 'hardware' as const,
-        sourceLabel: `Default B [K] · ${legsItem?.name || 'Leg Striders'}`,
-        description:
-          'Tap B [K] for directional thruster dash burst · Hold B [K] for continuous boost glide.',
+        sourceLabel: `${mobilityProfile.activeModeLabel} · ${legsItem?.name || 'Leg Striders'}`,
+        description: mobilityProfile.activeSummary,
       }
     : bActionId === 'weapon_swap'
       ? {
@@ -529,6 +537,8 @@ export const SatchelLoadoutTab: React.FC<SatchelLoadoutTabProps> = ({
         return actuatorsItem?.id || eq.armActuators || null;
       case 'legs':
         return legsItem?.id || eq.legs || null;
+      case 'mod_mobility':
+        return installedMobilityMod?.id || 'mod_mobility_glide';
       case 'bind_l':
         return lHoldActionId;
       case 'bind_b':
@@ -1192,6 +1202,132 @@ export const SatchelLoadoutTab: React.FC<SatchelLoadoutTabProps> = ({
       );
     }
 
+    if (editingSlot === 'mod_mobility') {
+      const mobilityMods = ACTION_MODIFICATION_CATALOG.filter(
+        (m) => m.targetCategory === 'mobility' || m.slotCategory === 'mobility'
+      );
+      return (
+        <div
+          data-menu-scope="true"
+          className="flex-1 min-h-0 flex flex-col p-2.5 bg-[#090d14] rounded-xs border border-[#4ade80] space-y-2 overflow-hidden"
+        >
+          <div className="flex items-center justify-between border-b border-[#1e293b] pb-1.5 shrink-0">
+            <div className="min-w-0">
+              <div className="text-[11px] font-bold text-[#4ade80]">
+                MOBILITY KIT [B] · MAGITECH SPELL-FOCUS HARDPOINT
+              </div>
+              <div className="text-[9px] text-[#94a3b8]">
+                Permanent built-in chassis hardpoint · Houses &amp; executes socketed # Mobility Feats on [B / K]
+              </div>
+            </div>
+            <button
+              type="button"
+              data-menu-back="true"
+              onClick={() => setIsEditingLoadout(false)}
+              className="px-2.5 py-0.5 bg-[#1e293b] hover:bg-[#334155] text-[#e2e8f0] rounded-xs text-[10px] font-bold cursor-pointer shrink-0"
+            >
+              ← Back to Slots
+            </button>
+          </div>
+
+          {/* Live Spell-Focus Readout Banner */}
+          <div className="p-2 bg-[#05070a] rounded-xs border border-[#1e293b] space-y-1 shrink-0">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <span className="text-[10px] font-bold text-[#fde047]">
+                {mobilityProfile.activeModeLabel}
+              </span>
+              <div className="flex items-center gap-1 flex-wrap">
+                {mobilityProfile.overlaps.ranged && (
+                  <span className="px-1.5 py-0.5 rounded-xs bg-[#052e16] text-[#86efac] border border-[#22c55e]/50 text-[8px] font-bold">
+                    [B]+[X] RANGED OVERLAP
+                  </span>
+                )}
+                {mobilityProfile.overlaps.melee && (
+                  <span className="px-1.5 py-0.5 rounded-xs bg-[#052e16] text-[#86efac] border border-[#22c55e]/50 text-[8px] font-bold">
+                    [B]+[X] MELEE OVERLAP
+                  </span>
+                )}
+                {mobilityProfile.overlaps.guardParry && (
+                  <span className="px-1.5 py-0.5 rounded-xs bg-[#172554] text-[#7dd3fc] border border-[#38bdf8]/50 text-[8px] font-bold">
+                    [B]+[Y] GUARD/PARRY OVERLAP
+                  </span>
+                )}
+              </div>
+            </div>
+            <div className="text-[9px] text-[#cbd5e1]">{mobilityProfile.activeSummary}</div>
+            <div className="flex items-center gap-1 flex-wrap pt-0.5">
+              <span className="text-[9px] font-bold text-[#94a3b8]">Socketed Mobility Feats:</span>
+              {mobilityProfile.socketedMobilityFeats.length === 0 ? (
+                <span className="text-[9px] text-[#64748b]">None (Standard Dash / Glide)</span>
+              ) : (
+                mobilityProfile.socketedMobilityFeats.map((mf) => (
+                  <button
+                    key={mf.id}
+                    type="button"
+                    onClick={() => {
+                      if (onLocateFeat) {
+                        setIsEditingLoadout(false);
+                        onLocateFeat(mf.id);
+                      }
+                    }}
+                    className="px-1.5 py-0.5 rounded-xs bg-[#062419] hover:bg-[#062e20] text-[#86efac] border border-emerald-500/50 text-[9px] font-bold cursor-pointer"
+                  >
+                    {mf.name} (T-{mf.tier}) →
+                  </button>
+                ))
+              )}
+            </div>
+          </div>
+
+          {/* Mobility Kit Tuning Sub-Modifications */}
+          <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-[#1e293b] bg-[#05070a] border border-[#1e293b] rounded-xs">
+            {mobilityMods.map((mod) => {
+              const isInstalled = (eq.installedMods?.mobility || 'mod_mobility_glide') === mod.id;
+              return (
+                <div
+                  key={mod.id}
+                  className={`px-2.5 py-2 flex items-center justify-between gap-2 ${
+                    isInstalled ? 'bg-[#172554]/60' : 'hover:bg-[#1e293b]/50'
+                  }`}
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="font-bold text-[11px] text-[#f8fafc]">{mod.name}</span>
+                      <span className="text-[9px] text-[#4ade80] font-mono">· 0 WT (Built-In Focus)</span>
+                    </div>
+                    <div className="text-[9px] text-[#86efac] mt-0.5">+ {mod.gainDescription}</div>
+                    <div className="text-[9px] text-[#fca5a5]">− {mod.drawbackDescription}</div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundSystem.playPowerup();
+                      eq.installedMods = eq.installedMods || {
+                        ranged: 'mod_ranged_stabilized',
+                        melee: 'mod_melee_balanced',
+                        mobility: 'mod_mobility_glide',
+                      };
+                      eq.installedMods.mobility = mod.id;
+                      sayCtx.say(`CALIBRATED MOBILITY KIT [B]: ${mod.name.toUpperCase()}`);
+                      setIsEditingLoadout(false);
+                      notifyOrionStateChange();
+                    }}
+                    className={`px-2.5 py-1 rounded-xs text-[9px] font-bold border cursor-pointer shrink-0 ${
+                      isInstalled
+                        ? 'bg-[#1e293b] text-[#fde047] border-[#fde047]/60'
+                        : 'bg-[#052e16] hover:bg-[#14532d] text-[#86efac] border-[#22c55e]/60'
+                    }`}
+                  >
+                    {isInstalled ? 'Active Focus' : 'Calibrate'}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      );
+    }
+
     // Hardware Slot Selector
     const hwSlotKey =
       editingSlot === 'head' ||
@@ -1807,7 +1943,7 @@ export const SatchelLoadoutTab: React.FC<SatchelLoadoutTabProps> = ({
               </div>
             </div>
 
-            {/* 2. BOOST (B [K]) — Editable based on equipped items */}
+            {/* 2. BOOST (B [K]) — Mobility Kit [B] Spell-Focus Readout & Editable Action */}
             <div
               role="button"
               tabIndex={0}
@@ -1819,7 +1955,7 @@ export const SatchelLoadoutTab: React.FC<SatchelLoadoutTabProps> = ({
               className="px-2.5 py-1.5 hover:bg-[#1e293b]/70 transition-colors cursor-pointer flex items-center justify-between gap-2"
             >
               <div className="min-w-0 flex-1 space-y-0.5">
-                <div className="flex items-center gap-2 min-w-0">
+                <div className="flex items-center gap-2 min-w-0 flex-wrap">
                   <span className="text-[9px] font-bold text-[#4ade80] w-28 shrink-0">
                     BOOST [B / K]
                   </span>
@@ -1827,29 +1963,92 @@ export const SatchelLoadoutTab: React.FC<SatchelLoadoutTabProps> = ({
                     {boostAction.name}
                   </span>
                   <span className="text-[9px] text-[#86efac] truncate">
-                    · {boostAction.sourceLabel}
+                    · {mobilityProfile.activeModeLabel}
                   </span>
+                  {mobilityProfile.overlaps.ranged && (
+                    <span className="px-1.5 py-0.2 rounded-xs bg-[#052e16] text-[#86efac] border border-[#22c55e]/50 text-[8px] font-bold">
+                      [B]+[X] RANGED OVERLAP
+                    </span>
+                  )}
+                  {mobilityProfile.overlaps.melee && (
+                    <span className="px-1.5 py-0.2 rounded-xs bg-[#052e16] text-[#86efac] border border-[#22c55e]/50 text-[8px] font-bold">
+                      [B]+[X] MELEE OVERLAP
+                    </span>
+                  )}
+                  {mobilityProfile.overlaps.guardParry && (
+                    <span className="px-1.5 py-0.2 rounded-xs bg-[#172554] text-[#7dd3fc] border border-[#38bdf8]/50 text-[8px] font-bold">
+                      [B]+[Y] GUARD/PARRY OVERLAP
+                    </span>
+                  )}
                 </div>
                 <div className="text-[9px] text-[#94a3b8] pl-30 truncate">
                   {isDefaultBBooster ? (
                     <>
-                      Tap B [K]: Directional Thruster Dash · Hold B [K]: Continuous Boost Glide
+                      {mobilityProfile.activeSummary}
+                      {mobilityProfile.socketedMobilityFeats.length > 0 && (
+                        <span className="text-[#86efac] ml-1">
+                          · Feats:{' '}
+                          {mobilityProfile.socketedMobilityFeats.map((f) => f.name).join(' + ')}
+                        </span>
+                      )}
                     </>
                   ) : (
                     <>
-                      B [K] Custom Equipped Action: <b className="text-[#86efac]">{boostAction.name}</b>
+                      B [K] Custom Equipped Action:{' '}
+                      <b className="text-[#86efac]">{boostAction.name}</b>
                     </>
                   )}
                 </div>
               </div>
               <div className="flex items-center gap-1 shrink-0">
+                {isDefaultBBooster &&
+                  mobilityProfile.isToggleStance &&
+                  mobilityProfile.toggleStanceId && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        const targetStance = mobilityProfile.toggleStanceId!;
+                        if (state.activeMobilityStance === targetStance) {
+                          state.activeMobilityStance = null;
+                          state.stationaryAnchorTimer = 0;
+                          state.outriggerMoveDelayTimer = 0;
+                          sayCtx.say(
+                            `${
+                              targetStance === 'artillery_assist'
+                                ? 'ARTILLERY ASSIST'
+                                : 'SHOCK DAMPENING'
+                            } STANCE: STANDBY`
+                          );
+                        } else {
+                          state.activeMobilityStance = targetStance;
+                          sayCtx.say(
+                            `${
+                              targetStance === 'artillery_assist'
+                                ? 'ARTILLERY ASSIST'
+                                : 'SHOCK DAMPENING'
+                            } STANCE: ACTIVE`
+                          );
+                        }
+                        soundSystem.playPowerup();
+                        notifyOrionStateChange();
+                      }}
+                      className={`px-2 py-0.5 rounded-xs text-[9px] font-bold border cursor-pointer ${
+                        mobilityProfile.isStanceActive
+                          ? 'bg-[#052e16] text-[#86efac] border-[#22c55e]/70'
+                          : 'bg-[#0f172a] text-[#94a3b8] border-[#334155] hover:text-[#e2e8f0]'
+                      }`}
+                    >
+                      Stance: {mobilityProfile.isStanceActive ? 'ACTIVE' : 'STANDBY'}
+                    </button>
+                  )}
                 {!isDefaultBBooster && (
                   <button
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
                       assignTriggerAction(state, 'B', 'booster_dash');
-                      sayCtx.say('RESET BOOST (B [K]) TO BOOSTER THRUSTERS');
+                      sayCtx.say('RESET BOOST (B [K]) TO MOBILITY KIT [B]');
                       soundSystem.playSelect();
                       notifyOrionStateChange();
                     }}
@@ -1998,6 +2197,20 @@ export const SatchelLoadoutTab: React.FC<SatchelLoadoutTabProps> = ({
                 : 'No Leg Striders',
               wtLabel: `${legsItem ? getHardwareBaseWeight(legsItem) : 12} WT`,
               accentColor: '#4ade80',
+            })}
+
+            {renderCompactSlotRow({
+              slot: 'mod_mobility',
+              title: 'MOBILITY KIT [B]',
+              itemId: installedMobilityMod?.id || 'mod_mobility_glide',
+              itemName: `Spell-Focus · ${installedMobilityMod?.name || 'Magitech Mobility Kit [B]'}`,
+              subtitle:
+                mobilityProfile.socketedMobilityFeats.length > 0
+                  ? `${mobilityProfile.activeModeLabel} · Socketed: ${mobilityProfile.socketedMobilityFeats.map((f) => f.name).join(' + ')}`
+                  : `${mobilityProfile.activeModeLabel} · Houses & executes socketed # Mobility Feats`,
+              wtLabel: '0 WT',
+              accentColor: '#34d399',
+              badgeText: `${mobilityProfile.socketedMobilityFeats.length} FEAT${mobilityProfile.socketedMobilityFeats.length === 1 ? '' : 'S'}`,
             })}
           </div>
 

@@ -49,7 +49,10 @@ import {
   PERFECT_BLOCK_WINDOW_SEC,
   triggerGorgonsGazeCone,
 } from './damageSystem';
-import { getSkillCooldownKey } from './skillExecution';
+import {
+  breakDarkMatterConcealmentOnAction,
+  getSkillCooldownKey,
+} from './skillExecution';
 
 /**
  * Executes `firePrimarySalvoShot` (fire primary salvo shot) in `projectileSystem.ts`. Mutates `state: OrionState`.
@@ -91,6 +94,22 @@ export function firePrimarySalvoShot(
     return false;
   }
 
+  const equipped = state.equippedFeats || [];
+  const isArtilleryAssistActive =
+    equipped.includes('artillery_assist') &&
+    state.activeMobilityStance === 'artillery_assist';
+  const hasRecoilAnchorDeployed =
+    isArtilleryAssistActive &&
+    equipped.includes('recoil_anchor') &&
+    (state.stationaryAnchorTimer || 0) >= 0.5;
+  const artilleryTellMult = hasRecoilAnchorDeployed
+    ? arch.weightClass === 'heavy'
+      ? 0.72
+      : 0.78
+    : isArtilleryAssistActive
+      ? 0.85
+      : 1.0;
+
   const installedRangedModId = state.equipmentSlots?.installedMods?.ranged;
   const rangedMod = ACTION_MODIFICATION_CATALOG.find((m) => m.id === installedRangedModId);
   const hwStats = resolveEquippedHardwareStats(state);
@@ -102,7 +121,8 @@ export function firePrimarySalvoShot(
   const tellMult = clampTempoMultiplier(
     (!isMeleeOrShield ? (rangedMod?.modifiers.tellDurationMult ?? 1.0) : 1.0) *
       hwStats.tellDurationMult *
-      compDurationMult
+      compDurationMult *
+      artilleryTellMult
   );
 
   const rawComboSteps = isMeleeOrShield ? skill0.comboSequence : undefined;
@@ -119,6 +139,7 @@ export function firePrimarySalvoShot(
   state.activeActionId = null;
   state.activeSkillCooldownKey = s1Key;
   state.pendingBowChargeRatio = bowChargeRatio;
+  breakDarkMatterConcealmentOnAction(state, _ctx);
 
   if (isMeleeOrShield && activeComboStep) {
     const rawTell = Math.max(0.08, activeComboStep.tellDurationSec * tellMult);
@@ -353,7 +374,14 @@ export function executeBasicAttackShot(
       const impDx = kdx / kNorm;
       const impDy = kdy / kNorm;
 
-      const attackerMu = computeMomentumFraction(state.vx, state.vy, impDx, impDy);
+      const rawAttackerMu = computeMomentumFraction(state.vx, state.vy, impDx, impDy);
+      const hasKineticComp =
+        (state.equippedFeats || []).includes('shock_dampening') &&
+        state.activeMobilityStance === 'shock_dampening' &&
+        (state.equippedFeats || []).includes('kinetic_compensation') &&
+        (state.isBoosterDashing || state.isContinuousBoosting) &&
+        rawAttackerMu > 0;
+      const attackerMu = hasKineticComp ? rawAttackerMu * 2 : rawAttackerMu;
       const stepKbScale = comboStep?.knockbackScale ?? 1.0;
       const meleeImpulseMult = compStats?.meleeImpulseMultiplier ?? 1.0;
       const impulseJ =
@@ -964,7 +992,20 @@ export function executeBasicAttackShot(
       (compStats?.rangeMultiplier ?? 1.0);
     const rangedPlayerProf = resolvePlayerInertiaProfile(state);
     const rangedWeaponSpec = resolveWeaponAttackInertiaSpec(currentWeaponId, 0, state);
-    const recoilScale = compStats?.recoilMultiplier ?? 1.0;
+    const equipped = state.equippedFeats || [];
+    const isArtilleryAssistActive =
+      equipped.includes('artillery_assist') &&
+      state.activeMobilityStance === 'artillery_assist';
+    const hasRecoilAnchorDeployed =
+      isArtilleryAssistActive &&
+      equipped.includes('recoil_anchor') &&
+      (state.stationaryAnchorTimer || 0) >= 0.5;
+    const artilleryRecoilMult = hasRecoilAnchorDeployed
+      ? 0
+      : isArtilleryAssistActive
+        ? 0.65
+        : 1.0;
+    const recoilScale = (compStats?.recoilMultiplier ?? 1.0) * artilleryRecoilMult;
     const rangedImpulseMult = compStats?.rangedImpulseMultiplier ?? 1.0;
     const recoilJ =
       computeRangedImpulse(rangedWeaponSpec.projectileWeight, baseProjSpeed) * recoilScale;
@@ -1125,8 +1166,23 @@ export function updateProjectiles(
       }
     }
 
-    p.x += p.vx * dt;
-    p.y += p.vy * dt;
+    // II. Sanctified Wake & III. Consecrated Slipstream: Aura (50% light radius) reduces incoming projectile speed by 32%
+    const equippedFeats = state.equippedFeats || [];
+    const isSanctifiedWakeActive =
+      equippedFeats.includes('wake_stabilizer') &&
+      equippedFeats.includes('sanctified_wake') &&
+      (state.isBoosterDashing || (state.sanctifiedWakeTimer || 0) > 0);
+    const sanctifiedAuraRadius =
+      0.5 * Math.max(72, ((state.baseLight || 5) + (state.lightBuffDelta || 0)) * 22);
+    const projMoveScale =
+      !p.isPlayer &&
+      isSanctifiedWakeActive &&
+      Math.hypot(p.x - state.x, p.y - state.y) <= sanctifiedAuraRadius
+        ? 0.68
+        : 1.0;
+
+    p.x += p.vx * dt * projMoveScale;
+    p.y += p.vy * dt * projMoveScale;
     if (
       p.vz !== 0 ||
       (p.z > 6 &&
@@ -1421,7 +1477,35 @@ export function updateProjectiles(
       }
     } else {
       const dist = Math.hypot(state.x - p.x, state.y - p.y);
-      if (dist < 12 && Math.abs(state.z - p.z) < 12 && !state.isBoosterDashing) {
+      const isShockDampeningActive =
+        equippedFeats.includes('shock_dampening') &&
+        state.activeMobilityStance === 'shock_dampening';
+      const hasInertiaMgmtDeflect =
+        isShockDampeningActive &&
+        equippedFeats.includes('inertia_management') &&
+        Boolean(state.isContinuousBoosting) &&
+        (state.currentMu || 0) > 0.15 &&
+        (p.projectileWeight ?? 14) <= 16 &&
+        p.damageType !== 'Blast';
+
+      if (dist < 14 && Math.abs(state.z - p.z) < 12 && hasInertiaMgmtDeflect) {
+        // III. Inertia Management: While Shock Dampening is active, sustained forward boost (μ > 0) deflects light projectiles
+        soundSystem.playSword();
+        triggerEntityFlash(state, '#38bdf8', 0.1, 'shield');
+        ctx.spawnParticles(
+          p.x,
+          p.y,
+          p.z + 4,
+          6,
+          '#38bdf8',
+          'INERTIA DEFLECT!'
+        );
+        state.projectiles.splice(i, 1);
+        continue;
+      }
+
+      // I. Dynamic Engagement grants 'dash' i-frames (reduced on II. Backstep)
+      if (dist < 12 && Math.abs(state.z - p.z) < 12 && (state.dashIFrameTimer || 0) <= 0) {
         const slot1Id = state.equipmentSlots?.slot1 || state.equippedWeapons[0];
         const slot2Id = state.equipmentSlots?.slot2;
         const activeBlockWpnId = state.blockingWeaponId || slot1Id;
@@ -1432,7 +1516,13 @@ export function updateProjectiles(
         ]);
         const hasUnbreakableGuard = playerHooks.has('UNBREAKABLE_DIRECTIONAL_GUARD');
         const hasGorgonsGaze = playerHooks.has('BYPASS_BOSS_CC_IMMUNITY_PETRIFY');
-        const hasAlwaysHyperArmor = playerHooks.has('ALWAYS_HYPER_ARMOR');
+        const hasSiegeOutriggerImmunity =
+          equippedFeats.includes('artillery_assist') &&
+          state.activeMobilityStance === 'artillery_assist' &&
+          equippedFeats.includes('siege_outrigger') &&
+          (state.stationaryAnchorTimer || 0) >= 0.75;
+        const hasAlwaysHyperArmor =
+          playerHooks.has('ALWAYS_HYPER_ARMOR') || hasSiegeOutriggerImmunity;
         const hasZeroHitStop = playerHooks.has('ZERO_HIT_STOP');
         const hasDrOutsideHitFrames = playerHooks.has('DR_OUTSIDE_ACTIVE_HIT_FRAMES');
         const hasDrDuringHitFrames = playerHooks.has('DR_DURING_ACTIVE_HIT_FRAMES');
@@ -1460,7 +1550,9 @@ export function updateProjectiles(
             state.shields.maxCapacity,
             state.shields.capacity + 10
           );
-          state.heat = Math.max(0, state.heat - 8);
+          const extraKineticVent =
+            isShockDampeningActive && equippedFeats.includes('kinetic_compensation') ? 8 : 0;
+          state.heat = Math.max(0, state.heat - (8 + extraKineticVent));
           ctx.spawnParticles(state.x, state.y, state.z + 10, 8, '#fde047', '');
           if (hasGorgonsGaze) {
             triggerGorgonsGazeCone(state, ctx, Math.atan2(-p.vy, -p.vx));
@@ -1472,6 +1564,9 @@ export function updateProjectiles(
             Math.round((isGuarding ? Math.round(p.damage * 0.35) : p.damage) * phaseDrMult)
           );
           if (isGuarding) {
+            if (isShockDampeningActive && equippedFeats.includes('kinetic_compensation')) {
+              state.heat = Math.max(0, state.heat - 8);
+            }
             triggerEntityFlash(
               state,
               hasUnbreakableGuard ? '#facc15' : '#38bdf8',
@@ -1492,7 +1587,8 @@ export function updateProjectiles(
           } else {
             const projSpeed = p.projectileSpeed || Math.hypot(p.vx, p.vy) || 155;
             const projWeight = p.projectileWeight ?? 14;
-            const impulseJ = computeRangedImpulse(projWeight, projSpeed);
+            const shockDampMult = isShockDampeningActive ? 0.65 : 1.0;
+            const impulseJ = computeRangedImpulse(projWeight, projSpeed) * shockDampMult;
             const playerProf = resolvePlayerInertiaProfile(state);
             const defenderMu = computeMomentumFraction(state.vx, state.vy, -p.vx, -p.vy);
             const existingPlayerKb = Math.hypot(state.knockbackVx || 0, state.knockbackVy || 0);

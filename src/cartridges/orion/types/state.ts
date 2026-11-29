@@ -229,7 +229,7 @@ export interface OrionState {
   combatQueuedChainShot?: boolean;
   combatActiveChain?: boolean;
 
-  // Booster Kit / Evasion (Tap Dodge Burst + Hold Continuous Boost)
+  // Booster Kit / Mobility Kit [B] Spell-Focus (Tap Dash / Toggle Stance + Hold Continuous Boost)
   hasBoosterKit: boolean;
   isBoosterDashing: boolean;
   isContinuousBoosting?: boolean;
@@ -238,6 +238,22 @@ export interface OrionState {
   boosterCooldown: number;
   boosterDirX: number;
   boosterDirY: number;
+  /** Currently toggled `'Toggleable'` Mobility Stance (`'artillery_assist' | 'shock_dampening' | null`) */
+  activeMobilityStance?: 'artillery_assist' | 'shock_dampening' | null;
+  /** Elapsed stationary time (`μ = 0`) in seconds for `Recoil Anchor` (`0.5s`) and `Siege Outrigger` (`0.75s`) */
+  stationaryAnchorTimer?: number;
+  /** Remaining `0.25s` movement lockout timer when breaking deployed `Siege Outrigger` braces */
+  outriggerMoveDelayTimer?: number;
+  /** Stored origin point and remaining `1.5s` return window for `Phase Echo` (`IV. Phase Echo`) */
+  phaseEchoOrigin?: { x: number; y: number; z: number; timer: number; room?: string } | null;
+  /** Remaining duration in seconds of `Sanctified Wake` / `Consecrated Slipstream` slow aura (`up to 6.0s`) */
+  sanctifiedWakeTimer?: number;
+  /** Remaining duration in seconds of `Dynamic Engagement` / `Backstep` dash invulnerability frames */
+  dashIFrameTimer?: number;
+  /** Remaining duration in seconds of `Dark Matter Shift` stacking thermal/aether concealment (`up to 6.0s`) */
+  darkMatterConcealmentTimer?: number;
+  /** Remaining window in seconds after `Phase Traversal` blink arrival for immediate ranged/caster overlap */
+  pendingPhaseArrivalOverlapTimer?: number;
 
   // Inventory, Currencies & 3-Layer Build State (Pilot Skills, Frame Feats, 13-Slot Equipment)
   salvageScrap: number; // Currency

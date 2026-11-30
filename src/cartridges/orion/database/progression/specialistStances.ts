@@ -5,10 +5,11 @@
 
 // [ORION-ANCHOR: PROG-SPECIALIST-STANCES]
 /**
- * Specialist Feats & Martial Stances Doctrine Module (`Project Orion — Feat System & Constellation Overhaul.md` §5).
+ * Bucket B — Martial Codices & Stances Module (`Project Orion — Master Feats & Martial Codices Reference.md` §4 & §5).
  *
- * Implements the 22 Standalone Historical Martial Stances distributed across Tiers `I` (`3`), `II` (`13`), and `III` (`6`)
- * inside the 3 Macro-Umbrellas (`Fighter`, `Scholar`, `Rogue`) and 6 Discipline Sectors (`Warrior`, `Guardian`, `Wizard`, `Cleric`, `Marauder`, `Rogue`).
+ * Implements the 18 Standalone Historical Martial Codices (`S-01`..`S-18`) distributed across Tiers `II` (`12`) and `III` (`6`)
+ * plus the Bespoke Legendary Override (`S-19 Balmung Over-Drive Codex`), along with `Rule P-10` (Action 4 `[Y]` Defensive Mode
+ * Exclusivity & Precedence Hierarchy) and `Rule P-12` (Single Active Stance Rule).
  */
 
 import {
@@ -84,12 +85,16 @@ export interface SpecialistStancePassiveModifiers {
 }
 
 /**
- * Complete definition of a Specialist Feat and its unlocked Specialist Stance (§5).
+ * Complete definition of a Bucket B Martial Codex Stance (`S-01`..`S-19`).
  */
 export interface SpecialistStanceDefinition {
+  /** Canonical v2.0 Node Code (`'S-01'`..`'S-19'`) */
+  nodeCode: string;
+  /** Sub-branch cluster label inside Bucket B (`'Blades — Dual & Two-Handed'`, etc.) */
+  branchLabel: string;
   /** Feat ID in `CANONICAL_FRAME_FEAT_CATALOG` (e.g. `'daisho_specialist'`) */
   featId: string;
-  /** Display name of the Feat (e.g. `'Daisho Specialist'`) */
+  /** Display name of the Feat (e.g. `'Daisho Reverse-Grip'`) */
   featName: string;
   /** Unique Stance ID (e.g. `'stance_daisho'`) */
   stanceId: string;
@@ -101,12 +106,16 @@ export interface SpecialistStanceDefinition {
   umbrella: ConstellationUmbrellaId;
   /** Primary Frame Class constellation sector (`Guardian`, `Warrior`, `Rogue`, `Marauder`, `Cleric`, `Wizard`) */
   skillId: PilotSkillId;
-  /** Feat Tier ring (`'I'`, `'II'`, or `'III'`) */
+  /** Feat Tier ring (`'I'`, `'II'`, `'III'`, `'IV'`, or `'V'`) */
   tier: FeatTier;
   /** Synergy filter category */
   synergyCategory: FeatSynergyCategory;
-  /** Gemstone socket requirements */
+  /** Gemstone socket requirements (empty for `S-19 Balmung Over-Drive Codex`) */
   gemSockets: Array<{ gemId: GemId; count: number }>;
+  /** True for `S-19 Balmung Over-Drive Codex` (bespoke intrinsic Legendary weapon override) */
+  isBespokeOverride?: boolean;
+  /** Optional explicit weapon base ID required (`'leg_balmung'` for `S-19`) */
+  requiredWeaponBaseId?: string;
   /** Human-readable equipment & load requirement summary */
   requiredEquipmentLabel: string;
   /** Concise doctrine summary for Feat and Loadout inspectors */
@@ -173,687 +182,69 @@ export const NEUTRAL_SPECIALIST_PASSIVE_MODIFIERS: SpecialistStancePassiveModifi
 };
 
 /**
- * Canonical catalog of all 22 Standalone Specialist Martial Stances (`3` Tier I, `13` Tier II, `6` Tier III).
+ * Canonical catalog of the 18 Bucket B Martial Codices (`S-01`..`S-18`, `12` Tier II + `6` Tier III).
  */
 export const SPECIALIST_STANCE_LIST: SpecialistStanceDefinition[] = [
   // ═══════════════════════════════════════════════════════════════════════════
-  // TIER I SPECIALIST MARTIAL STANCES (3 STANDALONE DOCTRINES)
+  // 4.1 BLADES — DUAL & TWO-HANDED (S-01 .. S-05)
   // ═══════════════════════════════════════════════════════════════════════════
 
-  // 1. Spear & Buckler Specialist (Tier I · Fighter / Warrior)
+  // S-01: Daisho Reverse-Grip (Tier II · Rogue/Warrior)
   {
-    featId: 'spear_buckler_specialist',
-    featName: 'Spear & Buckler Specialist',
-    stanceId: 'stance_spear_buckler',
-    stanceName: 'Darting Viper Stance',
-    shortTag: 'VIPER [SPEAR]',
-    umbrella: 'Fighter',
-    skillId: 'Warrior',
-    tier: 'I',
-    synergyCategory: 'Melee & CQC',
-    gemSockets: [
-      { gemId: 'spinel', count: 1 },
-      { gemId: 'hematite', count: 1 },
-    ],
-    requiredEquipmentLabel:
-      'Short Spear/Winged Spear/Partisan/Spetum + Buckler/Disc/Mote · Light/Medium Load',
-    doctrineSummary:
-      'Unlocks Darting Viper footwork: widened sweet-spot tip corridor, +28% Armor Threshold bypass, and retreating deflection vaults.',
-    mainFunctionalTypes: ['Short Spear', 'Winged Spear', 'Partisan', 'Spetum'],
-    offhandFunctionalTypes: ['Buckler', 'Disc', 'Mote'],
-    allowedLoadBrackets: ['light', 'medium'],
-    passiveModifiers: {
-      damageMult: 1.14,
-      armorThresholdBypassRatio: 0.28,
-      extraArmorDentOnHit: 2,
-      shieldBypassRatio: 0.15,
-      perfectBlockWindowBonusSec: 0.07,
-      stabilityBonusFlat: 8,
-      chargeMuMultiplier: 1.12,
-      attackMoveSpeedFloor: 0.62,
-      guardMoveSpeedFloor: 0.92,
-      reloadDurationMult: 1.0,
-      heatVentOnAction5: 6,
-    },
-    action2: {
-      name: 'Flickering Wasp Double-Thrust',
-      shortLabel: 'WASP THRUST',
-      description:
-        'Twin rapid one-handed spear extensions aimed at optics and neck actuators with +28% THR bypass.',
-      damage: 36,
-      damageType: 'Pierce',
-      damageFamily: 'Kinetic',
-      heatCost: 8,
-      cooldownSec: 2.9,
-      tellDurationSec: 0.12,
-      actionDurationSec: 0.24,
-      range: 48,
-    },
-    action4: {
-      name: 'Whirling Buckler Deflection',
-      shortLabel: 'WHIRL PARRY',
-      description:
-        'Spins the light buckler along the spear shaft to glance off heavy blows while preserving full skirmish mobility.',
-      damage: 16,
-      damageType: 'Impact',
-      damageFamily: 'Kinetic',
-      heatCost: 5,
-      cooldownSec: 0,
-      tellDurationSec: 0.06,
-      actionDurationSec: 0.34,
-      range: 24,
-      isBlock: true,
-    },
-    action5: {
-      name: 'Vaulting Back-Step Skewer',
-      shortLabel: 'VAULT SKEWER',
-      description:
-        'Snaps a deep heart-piercing thrust and immediately vaults backward out of counter-attack reach.',
-      damage: 48,
-      damageType: 'Pierce',
-      damageFamily: 'Kinetic',
-      heatCost: 12,
-      cooldownSec: 4.8,
-      tellDurationSec: 0.14,
-      actionDurationSec: 0.28,
-      range: 50,
-    },
-  },
-
-  // 2. Sword & Buckler Specialist (Tier I · Fighter / Warrior-Rogue)
-  {
-    featId: 'sword_buckler_specialist',
-    featName: 'Sword & Buckler Specialist',
-    stanceId: 'stance_sword_buckler',
-    stanceName: 'I.33 Ward & Bind Stance',
-    shortTag: 'I.33 BUCKLER',
-    umbrella: 'Fighter',
-    skillId: 'Warrior',
-    tier: 'I',
-    synergyCategory: 'Melee & CQC',
-    gemSockets: [
-      { gemId: 'spinel', count: 1 },
-      { gemId: 'charoite', count: 1 },
-    ],
-    requiredEquipmentLabel:
-      'Arming Sword/Spatha/Messer/Falchion + Buckler/Disc/Mote · Light/Medium Load',
-    doctrineSummary:
-      'Unlocks I.33 Ward & Bind fencing: 100% glide speed while guarding and instant buckler rim-punch ripostes.',
-    mainFunctionalTypes: [
-      'Arming Sword',
-      'Spatha',
-      'Messer',
-      'Bastard Sword',
-      'Cinquedea',
-      'Falchion',
-    ],
-    offhandFunctionalTypes: ['Buckler', 'Disc', 'Mote'],
-    allowedLoadBrackets: ['light', 'medium'],
-    passiveModifiers: {
-      damageMult: 1.12,
-      armorThresholdBypassRatio: 0.22,
-      extraArmorDentOnHit: 2,
-      shieldBypassRatio: 0.1,
-      perfectBlockWindowBonusSec: 0.08,
-      stabilityBonusFlat: 10,
-      chargeMuMultiplier: 1.1,
-      attackMoveSpeedFloor: 0.58,
-      guardMoveSpeedFloor: 1.0,
-      reloadDurationMult: 1.0,
-      heatVentOnAction5: 6,
-    },
-    action2: {
-      name: 'Under-Arm Thrust (Sub Brachio)',
-      shortLabel: 'SUB BRACHIO',
-      description:
-        'Quick off-line lunge beneath the buckler ward that targets exposed joint seams.',
-      damage: 34,
-      damageType: 'Pierce',
-      damageFamily: 'Kinetic',
-      heatCost: 8,
-      cooldownSec: 3.0,
-      tellDurationSec: 0.12,
-      actionDurationSec: 0.25,
-      range: 40,
-    },
-    action4: {
-      name: 'Extended Cone Ward (Schutzen)',
-      shortLabel: 'SCHUTZEN',
-      description:
-        'Projects sword and buckler forward as a mobile cone guard at 100% glide speed; deflects projectiles and widens Perfect Block.',
-      damage: 18,
-      damageType: 'Impact',
-      damageFamily: 'Kinetic',
-      heatCost: 5,
-      cooldownSec: 0,
-      tellDurationSec: 0.06,
-      actionDurationSec: 0.34,
-      range: 24,
-      isBlock: true,
-    },
-    action5: {
-      name: 'Shield-Knock & False-Edge Riposte',
-      shortLabel: 'BUCKLER RIP',
-      description:
-        'Punches the enemy guard open with the buckler boss and immediately slices the visor seam with a false-edge cut.',
-      damage: 46,
-      damageType: 'Pierce',
-      damageFamily: 'Kinetic',
-      heatCost: 12,
-      cooldownSec: 4.8,
-      tellDurationSec: 0.14,
-      actionDurationSec: 0.28,
-      range: 38,
-    },
-  },
-
-  // 3. Boarder Specialist (Tier I · Rogue / Warrior-Rogue)
-  {
-    featId: 'pistol_cutlass_specialist',
-    featName: 'Boarder Specialist',
-    stanceId: 'stance_boarder',
-    stanceName: 'Brace & Cutlass Stance',
-    shortTag: 'BOARDER [CQC]',
+    nodeCode: 'S-01',
+    branchLabel: 'Blades — Dual & Two-Handed',
+    featId: 'daisho_specialist',
+    featName: 'Daisho Reverse-Grip',
+    stanceId: 'stance_daisho',
+    stanceName: 'Niten Ichi-Ryu Reverse-Grip Stance',
+    shortTag: 'S-01 DAISHO [NITEN]',
     umbrella: 'Rogue',
-    skillId: 'Rogue',
-    tier: 'I',
-    synergyCategory: 'Mobility & Stealth',
-    gemSockets: [
-      { gemId: 'charoite', count: 1 },
-      { gemId: 'spinel', count: 1 },
-    ],
-    requiredEquipmentLabel:
-      'Falchion/Messer/Kilij/Dao/Khopesh/Wakizashi ↔ Bolt/Pulse/Blast/Arc Caster · Light/Medium Load',
-    doctrineSummary:
-      'Unlocks Brace & Cutlass boarding doctrine: point-blank off-hand caster snap-discharges chained seamlessly out of curved-blade hooks.',
-    mainFunctionalTypes: [
-      'Falchion',
-      'Messer',
-      'Kilij',
-      'Dao',
-      'Khopesh',
-      'Wakizashi',
-      'Spatha',
-      'Arming Sword',
-      'Bolt Caster',
-      'Pulse Caster',
-      'Blast Caster',
-      'Arc Caster',
-    ],
-    offhandFunctionalTypes: [
-      'Bolt Caster',
-      'Pulse Caster',
-      'Blast Caster',
-      'Arc Caster',
-      'Falchion',
-      'Messer',
-      'Kilij',
-      'Dao',
-      'Khopesh',
-      'Wakizashi',
-      'Cinquedea',
-      'Bandolier',
-    ],
-    allowAuxSlot3Match: true,
-    allowedLoadBrackets: ['light', 'medium'],
-    passiveModifiers: {
-      damageMult: 1.15,
-      armorThresholdBypassRatio: 0.25,
-      extraArmorDentOnHit: 4,
-      shieldBypassRatio: 0.22,
-      perfectBlockWindowBonusSec: 0.07,
-      stabilityBonusFlat: 9,
-      chargeMuMultiplier: 1.15,
-      attackMoveSpeedFloor: 0.68,
-      guardMoveSpeedFloor: 0.88,
-      reloadDurationMult: 0.72,
-      heatVentOnAction5: 8,
-    },
-    action2: {
-      name: 'Gunwale Hook & Point-Blank Snap',
-      shortLabel: 'BRACE SNAP',
-      description:
-        'Hooks the target guard with the boarding blade while discharging a point-blank caster burst into their chest plate.',
-      damage: 40,
-      damageType: 'Pierce',
-      damageFamily: 'Kinetic',
-      heatCost: 8,
-      cooldownSec: 2.9,
-      tellDurationSec: 0.11,
-      actionDurationSec: 0.23,
-      range: 64,
-      ammoCount: 1,
-    },
-    action4: {
-      name: 'Cutlass Hanger Guard',
-      shortLabel: 'HANGER WARD',
-      description:
-        'Parries with the heavy knuckle-bow guard (+0.07s Perfect Block window) while keeping the sidearm leveled.',
-      damage: 18,
-      damageType: 'Impact',
-      damageFamily: 'Kinetic',
-      heatCost: 5,
-      cooldownSec: 0,
-      tellDurationSec: 0.06,
-      actionDurationSec: 0.34,
-      range: 25,
-      isBlock: true,
-    },
-    action5: {
-      name: 'Broadside Boarding Finisher',
-      shortLabel: 'BOARDING SALVO',
-      description:
-        'Slashes across the visor seam and fires a double-tap caster discharge that shreds +4 Armor Durability and vents 8 Heat.',
-      damage: 52,
-      damageType: 'Blast',
-      damageFamily: 'Kinetic',
-      heatCost: 12,
-      cooldownSec: 4.8,
-      tellDurationSec: 0.14,
-      actionDurationSec: 0.28,
-      range: 72,
-      ammoCount: 2,
-    },
-  },
-
-  // ═══════════════════════════════════════════════════════════════════════════
-  // TIER II SPECIALIST MARTIAL STANCES (13 STANDALONE DOCTRINES)
-  // ═══════════════════════════════════════════════════════════════════════════
-
-  // 4. Limitanei Specialist (Tier II · Fighter / Warrior)
-  {
-    featId: 'limitanei_specialist',
-    featName: 'Limitanei Specialist',
-    stanceId: 'stance_limitanei',
-    stanceName: 'Plumbata & Spatha Stance',
-    shortTag: 'LIMITANEI [DART]',
-    umbrella: 'Fighter',
     skillId: 'Warrior',
     tier: 'II',
-    synergyCategory: 'Mobility & Stealth',
-    gemSockets: [
-      { gemId: 'spinel', count: 1 },
-      { gemId: 'hematite', count: 1 },
-    ],
-    requiredEquipmentLabel:
-      'Spatha/Arming Sword/Falchion/Javelin + Plumbata/Bandolier/Sheaf (Side or Aux) · Light/Medium Load',
+    synergyCategory: 'Melee & CQC',
+    gemSockets: [{ gemId: 'spinel', count: 1 }],
+    requiredEquipmentLabel: 'Dual Katana or Katana + Wakizashi · Light/Medium Load',
     doctrineSummary:
-      'Unlocks Late-Roman Limitanei border-skirmish cadence: high-angle lead-weighted Plumbata dart volleys paired with closing Spatha slashes.',
-    mainFunctionalTypes: ['Spatha', 'Arming Sword', 'Falchion', 'Javelin', 'Short Spear'],
-    offhandFunctionalTypes: ['Plumbata', 'Bandolier', 'Sheaf', 'Buckler'],
-    allowAuxSlot3Match: true,
+      '+18% attack tempo, +0.10s Parry window, and +35% flank/backstab damage (-20% melee reach; locks Action 4 to Mode B Parry).',
+    mainFunctionalTypes: ['Katana', 'Wakizashi'],
+    offhandFunctionalTypes: ['Wakizashi', 'Katana', 'Dagger'],
     allowedLoadBrackets: ['light', 'medium'],
-    passiveModifiers: {
-      damageMult: 1.15,
-      armorThresholdBypassRatio: 0.25,
-      extraArmorDentOnHit: 5,
-      shieldBypassRatio: 0.25,
-      perfectBlockWindowBonusSec: 0.06,
-      stabilityBonusFlat: 10,
-      chargeMuMultiplier: 1.15,
-      attackMoveSpeedFloor: 0.72,
-      guardMoveSpeedFloor: 0.85,
-      reloadDurationMult: 0.75,
-      heatVentOnAction5: 8,
-    },
-    action2: {
-      name: 'Mattiobarbuli Lead-Dart Cast',
-      shortLabel: 'PLUMBATA CAST',
-      description:
-        'Lofts a lead-weighted plumbata dart over the enemy shield rim (25% Shield bypass) before advancing with the Spatha.',
-      damage: 42,
-      damageType: 'Pierce',
-      damageFamily: 'Kinetic',
-      heatCost: 8,
-      cooldownSec: 3.0,
-      tellDurationSec: 0.12,
-      actionDurationSec: 0.24,
-      range: 110,
-      ammoCount: 1,
-    },
-    action4: {
-      name: 'Plumbata Weighted Dart Fan',
-      shortLabel: 'PLUMBATA FAN',
-      description:
-        'Draws three weighted darts from the dorsal bandolier/carrier and looses a pinning arc while back-gliding.',
-      damage: 34,
-      damageType: 'Pierce',
-      damageFamily: 'Kinetic',
-      heatCost: 7,
-      cooldownSec: 3.6,
-      tellDurationSec: 0.11,
-      actionDurationSec: 0.22,
-      range: 105,
-      ammoCount: 3,
-    },
-    action5: {
-      name: 'Fossatum Shield-Pin & Spatha Lunge',
-      shortLabel: 'SHIELD-PIN',
-      description:
-        'Pins the target shield with a heavy dart and immediately closes distance for a full-momentum Spatha cleave.',
-      damage: 54,
-      damageType: 'Pierce',
-      damageFamily: 'Kinetic',
-      heatCost: 13,
-      cooldownSec: 5.0,
-      tellDurationSec: 0.14,
-      actionDurationSec: 0.28,
-      range: 95,
-      ammoCount: 2,
-    },
-  },
-
-  // 5. Yeoman Longbow Specialist (Tier II · Fighter / Warrior)
-  {
-    featId: 'longbow_specialist',
-    featName: 'Yeoman Longbow Specialist',
-    stanceId: 'stance_longbow',
-    stanceName: 'Agincourt Stake-Line Stance',
-    shortTag: 'YEOMAN [BOW]',
-    umbrella: 'Fighter',
-    skillId: 'Warrior',
-    tier: 'II',
-    synergyCategory: 'Ballistics & Ordnance',
-    gemSockets: [
-      { gemId: 'spinel', count: 1 },
-      { gemId: 'hematite', count: 1 },
-    ],
-    requiredEquipmentLabel:
-      'Long/Great/Flat/Self/Compound Bow + Quiver/Sheaf/Bandolier/Yebira (Side or Aux) · Medium/Heavy Load',
-    doctrineSummary:
-      'Unlocks Agincourt Yeoman heavy warbow draw mastery: +35% Armor Threshold bypass on charged bodkin shots and braced stake-line volleys.',
-    mainFunctionalTypes: [
-      'Long Bow',
-      'Great Bow',
-      'Flat Bow',
-      'Self Bow',
-      'Compound Bow',
-      'Composite Bow',
-    ],
-    offhandFunctionalTypes: ['Quiver', 'Sheaf', 'Bandolier', 'Yebira'],
-    allowAuxSlot3Match: true,
-    allowedLoadBrackets: ['light', 'medium', 'heavy'],
     passiveModifiers: {
       damageMult: 1.18,
       armorThresholdBypassRatio: 0.35,
-      extraArmorDentOnHit: 5,
-      shieldBypassRatio: 0.2,
-      perfectBlockWindowBonusSec: 0,
-      stabilityBonusFlat: 12,
-      chargeMuMultiplier: 1.0,
-      attackMoveSpeedFloor: 0.72,
-      guardMoveSpeedFloor: 0.75,
-      reloadDurationMult: 0.7,
+      extraArmorDentOnHit: 3,
+      shieldBypassRatio: 0.25,
+      perfectBlockWindowBonusSec: 0.1,
+      stabilityBonusFlat: 8,
+      chargeMuMultiplier: 1.16,
+      attackMoveSpeedFloor: 0.68,
+      guardMoveSpeedFloor: 0.9,
+      reloadDurationMult: 1.0,
       heatVentOnAction5: 10,
     },
     action2: {
-      name: 'Yeoman Bodkin Draw',
-      shortLabel: 'BODKIN SHOT',
+      name: 'Twin-Stream Scissor Cut',
+      shortLabel: 'TWIN SCISSOR',
       description:
-        'High-tension warbow release tipped with a hardened bodkin point that punches through Hardened and Layered plating.',
-      damage: 46,
-      damageType: 'Pierce',
-      damageFamily: 'Kinetic',
-      heatCost: 9,
-      cooldownSec: 3.4,
-      tellDurationSec: 0.15,
-      actionDurationSec: 0.26,
-      range: 145,
-      ammoCount: 1,
-    },
-    action4: {
-      name: 'Stake-Line Nock-Step Reposition',
-      shortLabel: 'NOCK-STEP',
-      description:
-        'Draws a bodkin shaft directly from the dorsal sheaf/quiver while executing a braced back-step.',
-      damage: 28,
-      damageType: 'Pierce',
-      damageFamily: 'Kinetic',
-      heatCost: 6,
-      cooldownSec: 3.8,
-      tellDurationSec: 0.1,
-      actionDurationSec: 0.22,
-      range: 120,
-      ammoCount: 2,
-    },
-    action5: {
-      name: 'Agincourt Piercing Sky-Volley',
-      shortLabel: 'SKY VOLLEY',
-      description:
-        'Lofts a 3-shaft heavy warbow volley that rains down with +35% Armor Threshold bypass and vents 10 Heat.',
-      damage: 62,
-      damageType: 'Pierce',
-      damageFamily: 'Kinetic',
-      heatCost: 14,
-      cooldownSec: 5.8,
-      tellDurationSec: 0.18,
-      actionDurationSec: 0.3,
-      range: 155,
-      ammoCount: 3,
-    },
-  },
-
-  // 6. Repeating Arbalest Specialist (Tier II · Fighter / Warrior)
-  {
-    featId: 'repeating_arbalest_specialist',
-    featName: 'Repeating Arbalest Specialist',
-    stanceId: 'stance_repeating_arbalest',
-    stanceName: 'Chu-Ko-Nu Volley Stance',
-    shortTag: 'CHU-KO-NU [VOLLEY]',
-    umbrella: 'Fighter',
-    skillId: 'Warrior',
-    tier: 'II',
-    synergyCategory: 'Ballistics & Ordnance',
-    gemSockets: [
-      { gemId: 'spinel', count: 1 },
-      { gemId: 'carnelian', count: 1 },
-    ],
-    requiredEquipmentLabel:
-      'Bolt/Pulse/Blast Caster or Crossbow + Bandolier/Quiver/Rack/Battery (Side or Aux) · Light/Medium/Heavy Load',
-    doctrineSummary:
-      'Unlocks Chu-Ko-Nu magazine-fed repeating bolt doctrine: -35% reload duration, continuous lever-cycled bolt bursts, and pinning suppression salvos.',
-    mainFunctionalTypes: ['Bolt Caster', 'Pulse Caster', 'Blast Caster', 'Crossbow', 'Arbalest'],
-    mainCategories: ['Casters'],
-    offhandFunctionalTypes: ['Bandolier', 'Quiver', 'Rack', 'Battery', 'Plumbata'],
-    allowAuxSlot3Match: true,
-    allowedLoadBrackets: ['light', 'medium', 'heavy'],
-    passiveModifiers: {
-      damageMult: 1.15,
-      armorThresholdBypassRatio: 0.22,
-      extraArmorDentOnHit: 5,
-      shieldBypassRatio: 0.15,
-      perfectBlockWindowBonusSec: 0,
-      stabilityBonusFlat: 12,
-      chargeMuMultiplier: 1.05,
-      attackMoveSpeedFloor: 0.65,
-      guardMoveSpeedFloor: 0.75,
-      reloadDurationMult: 0.65,
-      heatVentOnAction5: 10,
-    },
-    action2: {
-      name: 'Lever-Cycled Triple Bolt',
-      shortLabel: 'TRIPLE BOLT',
-      description:
-        'Cycles the top-mounted gravity hopper to loose three heavy steel-tipped bolts in rapid succession.',
-      damage: 42,
+        'Synchronized Katana + Wakizashi cross-slash that hits twice and shreds 35% of Armor Threshold.',
+      damage: 44,
       damageType: 'Pierce',
       damageFamily: 'Kinetic',
       heatCost: 9,
       cooldownSec: 3.1,
-      tellDurationSec: 0.12,
-      actionDurationSec: 0.24,
-      range: 130,
-      ammoCount: 3,
-    },
-    action4: {
-      name: 'Hopper Magazine Speed-Feed',
-      shortLabel: 'HOPPER FEED',
-      description:
-        'Slams a fresh bolt magazine from the dorsal bandolier/rack while firing a suppressing snap-shot.',
-      damage: 30,
-      damageType: 'Pierce',
-      damageFamily: 'Kinetic',
-      heatCost: 6,
-      cooldownSec: 3.6,
-      tellDurationSec: 0.1,
-      actionDurationSec: 0.2,
-      range: 120,
-      ammoCount: 2,
-    },
-    action5: {
-      name: 'Zhuge Saturation Bolt-Wall',
-      shortLabel: 'BOLT-WALL',
-      description:
-        'Empties the repeating hopper in a sweeping horizontal fan that shreds +5 Armor Durability and vents 10 Heat.',
-      damage: 58,
-      damageType: 'Pierce',
-      damageFamily: 'Kinetic',
-      heatCost: 13,
-      cooldownSec: 5.4,
-      tellDurationSec: 0.15,
-      actionDurationSec: 0.28,
-      range: 135,
-      ammoCount: 4,
-    },
-  },
-
-  // 7. Daisho Specialist (Tier II · Rogue / Warrior-Rogue)
-  {
-    featId: 'daisho_specialist',
-    featName: 'Daisho Specialist',
-    stanceId: 'stance_daisho',
-    stanceName: 'Niten Ichi-Ryu Stance',
-    shortTag: 'DAISHO [NITEN]',
-    umbrella: 'Rogue',
-    skillId: 'Rogue',
-    tier: 'II',
-    synergyCategory: 'Melee & CQC',
-    gemSockets: [
-      { gemId: 'charoite', count: 1 },
-      { gemId: 'spinel', count: 1 },
-    ],
-    requiredEquipmentLabel:
-      'Katana/Odachi/Dao/Kilij (Main) + Wakizashi/Cinquedea/Katana (Side) · Light/Medium Load',
-    doctrineSummary:
-      'Unlocks Niten Ichi-Ryu two-heaven cross-bind parry, +0.08s Perfect Block window, and simultaneous long/short blade draw-slash.',
-    mainFunctionalTypes: ['Katana', 'Odachi', 'Dao', 'Kilij'],
-    offhandFunctionalTypes: ['Wakizashi', 'Cinquedea', 'Katana'],
-    allowedLoadBrackets: ['light', 'medium'],
-    passiveModifiers: {
-      damageMult: 1.15,
-      armorThresholdBypassRatio: 0.22,
-      extraArmorDentOnHit: 3,
-      shieldBypassRatio: 0.15,
-      perfectBlockWindowBonusSec: 0.08,
-      stabilityBonusFlat: 10,
-      chargeMuMultiplier: 1.1,
-      attackMoveSpeedFloor: 0.54,
-      guardMoveSpeedFloor: 0.75,
-      reloadDurationMult: 1.0,
-      heatVentOnAction5: 8,
-    },
-    action2: {
-      name: 'Two-Heavens Flowing Cut',
-      shortLabel: 'FLOWING CUT',
-      description:
-        'Alternating long-blade / short-blade diagonal rush that steps inside the enemy guard.',
-      damage: 38,
-      damageType: 'Pierce',
-      damageFamily: 'Kinetic',
-      heatCost: 10,
-      cooldownSec: 3.4,
-      tellDurationSec: 0.14,
-      actionDurationSec: 0.28,
+      tellDurationSec: 0.13,
+      actionDurationSec: 0.26,
       range: 42,
     },
     action4: {
-      name: 'Cross-Bind Parry (Juji-Dome)',
-      shortLabel: 'JUJI-DOME',
+      name: 'Juji-Dome Cross-Bind Parry',
+      shortLabel: 'JUJI-DOME PARRY',
       description:
-        'Locks both blades in a scissored X-guard (+0.08s Perfect Block window); parrying vents 14 Heat and staggers the attacker.',
+        'Traps incoming strikes in the crossed V-bind of both blades (+0.10s Parry window), venting 10 Heat and staggering the attacker.',
       damage: 20,
-      damageType: 'Impact',
-      damageFamily: 'Kinetic',
-      heatCost: 6,
-      cooldownSec: 0,
-      tellDurationSec: 0.06,
-      actionDurationSec: 0.34,
-      range: 26,
-      isBlock: true,
-    },
-    action5: {
-      name: 'Swallow-Tail Draw (Iai-Giri)',
-      shortLabel: 'IAI-GIRI',
-      description:
-        'Wakizashi pins the target guard while the main blade executes a high-velocity draw-slash that bypasses 35% of Armor Threshold.',
-      damage: 54,
       damageType: 'Pierce',
       damageFamily: 'Kinetic',
-      heatCost: 14,
-      cooldownSec: 5.5,
-      tellDurationSec: 0.16,
-      actionDurationSec: 0.32,
-      range: 46,
-    },
-  },
-
-  // 8. Rapier & Dagger Specialist (Tier II · Rogue / Warrior-Rogue)
-  {
-    featId: 'rapier_dagger_specialist',
-    featName: 'Rapier & Dagger Specialist',
-    stanceId: 'stance_rapier_dagger',
-    stanceName: 'Destreza & Main-Gauche Stance',
-    shortTag: 'DESTREZA [DUEL]',
-    umbrella: 'Rogue',
-    skillId: 'Rogue',
-    tier: 'II',
-    synergyCategory: 'Melee & CQC',
-    gemSockets: [
-      { gemId: 'charoite', count: 1 },
-      { gemId: 'rubellite', count: 1 },
-    ],
-    requiredEquipmentLabel: 'Spatha/Arming Sword/Messer + Cinquedea/Wakizashi · Light/Medium Load',
-    doctrineSummary:
-      'Unlocks La Verdadera Destreza geometric dueling: main-gauche parrying-dagger binds (+0.09s Perfect Block window) and +32% Armor Threshold seam thrusts.',
-    mainFunctionalTypes: ['Spatha', 'Arming Sword', 'Messer', 'Cinquedea'],
-    offhandFunctionalTypes: ['Cinquedea', 'Wakizashi'],
-    allowedLoadBrackets: ['light', 'medium'],
-    passiveModifiers: {
-      damageMult: 1.15,
-      armorThresholdBypassRatio: 0.32,
-      extraArmorDentOnHit: 3,
-      shieldBypassRatio: 0.18,
-      perfectBlockWindowBonusSec: 0.09,
-      stabilityBonusFlat: 9,
-      chargeMuMultiplier: 1.12,
-      attackMoveSpeedFloor: 0.65,
-      guardMoveSpeedFloor: 0.92,
-      reloadDurationMult: 1.0,
-      heatVentOnAction5: 8,
-    },
-    action2: {
-      name: 'Atajo Tangential Seam-Lunge',
-      shortLabel: 'ATAJO LUNGE',
-      description:
-        'Places dominating blade pressure along the centerline while driving the point through the target neck seam (+32% THR bypass).',
-      damage: 38,
-      damageType: 'Pierce',
-      damageFamily: 'Kinetic',
-      heatCost: 8,
-      cooldownSec: 3.0,
-      tellDurationSec: 0.12,
-      actionDurationSec: 0.24,
-      range: 44,
-    },
-    action4: {
-      name: 'Main-Gauche Sail-Guard Bind',
-      shortLabel: 'MAIN-GAUCHE',
-      description:
-        'Catches and locks the incoming strike in the off-hand dagger quillions (+0.09s Perfect Block window).',
-      damage: 18,
-      damageType: 'Pierce',
-      damageFamily: 'Kinetic',
-      heatCost: 5,
+      heatCost: 4,
       cooldownSec: 0,
       tellDurationSec: 0.05,
       actionDurationSec: 0.34,
@@ -861,792 +252,864 @@ export const SPECIALIST_STANCE_LIST: SpecialistStanceDefinition[] = [
       isBlock: true,
     },
     action5: {
-      name: 'Conclusión Disarm & Heart-Thrust',
-      shortLabel: 'CONCLUSIÓN',
+      name: 'Iai Flowing Flash Decapitation',
+      shortLabel: 'IAI FLASH',
       description:
-        'Wrenches the enemy weapon aside with the Cinquedea and delivers a guaranteed precision heart-thrust.',
-      damage: 54,
+        'Blinding draw-step dash through the target with both blades while venting 10 Reactor Heat.',
+      damage: 58,
       damageType: 'Pierce',
       damageFamily: 'Kinetic',
       heatCost: 13,
       cooldownSec: 5.0,
       tellDurationSec: 0.14,
       actionDurationSec: 0.28,
-      range: 44,
+      range: 52,
     },
   },
 
-  // 9. Mounted Archer Specialist (Tier II · Rogue / Warrior-Rogue)
+  // S-02: Zweihander Half-Swording (Tier II · Fighter/Warrior)
   {
-    featId: 'mounted_archer_specialist',
-    featName: 'Mounted Archer Specialist',
-    stanceId: 'stance_mounted_archer',
-    stanceName: 'Parthian Cantabrian Stance',
-    shortTag: 'PARTHIAN [BOW]',
-    umbrella: 'Rogue',
-    skillId: 'Rogue',
-    tier: 'II',
-    synergyCategory: 'Ballistics & Ordnance',
-    gemSockets: [
-      { gemId: 'charoite', count: 1 },
-      { gemId: 'rubellite', count: 1 },
-    ],
-    requiredEquipmentLabel:
-      'Recurve/Reflex/Composite/Short/Compound Bow + Quiver/Yebira/Sheaf (Side or Aux) · Light/Medium Load',
-    doctrineSummary:
-      'Unlocks steppe thumb-draw rapid nocking on the glide: -40% reload duration, 85% movement speed floor while drawing, and Parthian retreat volleys.',
-    mainFunctionalTypes: [
-      'Recurve Bow',
-      'Reflex Bow',
-      'Composite Bow',
-      'Short Bow',
-      'Compound Bow',
-      'Long Bow',
-    ],
-    mainCategories: ['Bows'],
-    offhandFunctionalTypes: ['Quiver', 'Yebira', 'Sheaf'],
-    allowAuxSlot3Match: true,
-    allowedLoadBrackets: ['light', 'medium'],
-    passiveModifiers: {
-      damageMult: 1.15,
-      armorThresholdBypassRatio: 0.22,
-      extraArmorDentOnHit: 3,
-      shieldBypassRatio: 0.18,
-      perfectBlockWindowBonusSec: 0,
-      stabilityBonusFlat: 8,
-      chargeMuMultiplier: 1.08,
-      attackMoveSpeedFloor: 0.85,
-      guardMoveSpeedFloor: 0.85,
-      reloadDurationMult: 0.6,
-      heatVentOnAction5: 8,
-    },
-    action2: {
-      name: 'Thumb-Ring Triple Snap',
-      shortLabel: 'TRIPLE SNAP',
-      description:
-        'Holds three shafts in the bow hand to loose a rapid 3-arrow fan while gliding at full skirmish speed.',
-      damage: 38,
-      damageType: 'Pierce',
-      damageFamily: 'Kinetic',
-      heatCost: 8,
-      cooldownSec: 2.8,
-      tellDurationSec: 0.11,
-      actionDurationSec: 0.22,
-      range: 125,
-      ammoCount: 3,
-    },
-    action4: {
-      name: 'Kassaki Speed-Feed Reset',
-      shortLabel: 'SPEED-FEED',
-      description:
-        'Snaps a fresh bundle of shafts from the dorsal Yebira/Quiver, immediately refilling bow readiness and firing a pinning dart.',
-      damage: 26,
-      damageType: 'Pierce',
-      damageFamily: 'Kinetic',
-      heatCost: 5,
-      cooldownSec: 3.4,
-      tellDurationSec: 0.1,
-      actionDurationSec: 0.2,
-      range: 115,
-      ammoCount: 2,
-    },
-    action5: {
-      name: 'Parthian Cantabrian Barrage',
-      shortLabel: 'PARTHIAN FAN',
-      description:
-        'Glides laterally while unleashing a 5-arrow suppressing arc that shreds exposed shields and vents 8 Heat.',
-      damage: 52,
-      damageType: 'Pierce',
-      damageFamily: 'Kinetic',
-      heatCost: 12,
-      cooldownSec: 5.0,
-      tellDurationSec: 0.14,
-      actionDurationSec: 0.26,
-      range: 130,
-      ammoCount: 4,
-    },
-  },
-
-  // 10. Legionary Specialist (Tier II · Fighter / Warrior-Guardian)
-  {
-    featId: 'legionary_specialist',
-    featName: 'Legionary Specialist',
-    stanceId: 'stance_legionary',
-    stanceName: 'Pilum & Scutum Stance',
-    shortTag: 'LEGIONARY [SCUTUM]',
-    umbrella: 'Fighter',
-    skillId: 'Guardian',
-    tier: 'II',
-    synergyCategory: 'Frame Plating & Defense',
-    gemSockets: [
-      { gemId: 'titanite', count: 1 },
-      { gemId: 'moonstone', count: 1 },
-    ],
-    requiredEquipmentLabel:
-      'Spatha/Cinquedea/Arming Sword + Scutum/Tower/Norman/Heater · Medium/Heavy Load',
-    doctrineSummary:
-      'Unlocks Roman Legionary line-anchoring: +20 Stability behind the Scutum wall, shield-boss punch staggers, and low-line gladius thrusts.',
-    mainFunctionalTypes: ['Spatha', 'Cinquedea', 'Arming Sword', 'Bastard Sword', 'Falchion'],
-    offhandFunctionalTypes: ['Scutum', 'Tower', 'Norman', 'Heater', 'Corona', 'Rhom'],
-    allowedLoadBrackets: ['medium', 'heavy'],
-    passiveModifiers: {
-      damageMult: 1.14,
-      armorThresholdBypassRatio: 0.2,
-      extraArmorDentOnHit: 5,
-      shieldBypassRatio: 0.1,
-      perfectBlockWindowBonusSec: 0.07,
-      stabilityBonusFlat: 20,
-      chargeMuMultiplier: 1.2,
-      attackMoveSpeedFloor: 0.46,
-      guardMoveSpeedFloor: 0.74,
-      reloadDurationMult: 1.0,
-      heatVentOnAction5: 8,
-    },
-    action2: {
-      name: 'Shield-Rim Press & Low Thrust',
-      shortLabel: 'RIM THRUST',
-      description:
-        'Steps forward behind the Scutum boss to crowd the target, delivering a short-arc abdominal thrust.',
-      damage: 38,
-      damageType: 'Pierce',
-      damageFamily: 'Kinetic',
-      heatCost: 9,
-      cooldownSec: 3.3,
-      tellDurationSec: 0.14,
-      actionDurationSec: 0.28,
-      range: 38,
-    },
-    action4: {
-      name: 'Braced Testudo Guard',
-      shortLabel: 'TESTUDO GUARD',
-      description:
-        'Locks the Scutum wall against frontal kinetic and blast impacts (+20 Stability, -40% guard knockback slide).',
-      damage: 20,
-      damageType: 'Impact',
-      damageFamily: 'Kinetic',
-      heatCost: 6,
-      cooldownSec: 0,
-      tellDurationSec: 0.07,
-      actionDurationSec: 0.34,
-      range: 26,
-      isBlock: true,
-    },
-    action5: {
-      name: 'Umbo Boss-Slam & Gladius Finisher',
-      shortLabel: 'UMBO FINISHER',
-      description:
-        'Full-commitment shield-boss slam that staggers the target, followed by a driving armor-seam thrust.',
-      damage: 52,
-      damageType: 'Pierce',
-      damageFamily: 'Kinetic',
-      heatCost: 13,
-      cooldownSec: 5.2,
-      tellDurationSec: 0.16,
-      actionDurationSec: 0.32,
-      range: 38,
-    },
-  },
-
-  // 11. Spear & Shield Specialist (Tier II · Fighter / Warrior-Guardian)
-  {
-    featId: 'spear_shield_specialist',
-    featName: 'Spear & Shield Specialist',
-    stanceId: 'stance_spear_shield',
-    stanceName: 'Hoplite Othismos Stance',
-    shortTag: 'HOPLITE [ASPIS]',
-    umbrella: 'Fighter',
-    skillId: 'Guardian',
-    tier: 'II',
-    synergyCategory: 'Frame Plating & Defense',
-    gemSockets: [
-      { gemId: 'titanite', count: 1 },
-      { gemId: 'moonstone', count: 1 },
-    ],
-    requiredEquipmentLabel:
-      'Short/Winged/Broad/Boar Spear/Partisan + Heater/Norman/Scutum/Tower/Corona/Rhom · Medium/Heavy Load',
-    doctrineSummary:
-      'Unlocks Hoplite Othismos shield-wall discipline: thrust over the shield rim while maintaining guard and sauroter butt-spike sweeps.',
-    mainFunctionalTypes: [
-      'Short Spear',
-      'Winged Spear',
-      'Broad Spear',
-      'Partisan',
-      'Boar Spear',
-    ],
-    offhandFunctionalTypes: ['Heater', 'Norman', 'Scutum', 'Tower', 'Corona', 'Rhom'],
-    allowedLoadBrackets: ['medium', 'heavy'],
-    passiveModifiers: {
-      damageMult: 1.14,
-      armorThresholdBypassRatio: 0.22,
-      extraArmorDentOnHit: 4,
-      shieldBypassRatio: 0.1,
-      perfectBlockWindowBonusSec: 0.06,
-      stabilityBonusFlat: 20,
-      chargeMuMultiplier: 1.22,
-      attackMoveSpeedFloor: 0.5,
-      guardMoveSpeedFloor: 0.78,
-      reloadDurationMult: 1.0,
-      heatVentOnAction5: 6,
-    },
-    action2: {
-      name: 'Over-Rim Viper Thrust',
-      shortLabel: 'OVER-RIM POKE',
-      description:
-        'High-line spear thrust over the top notch of the raised shield without dropping frontal guard.',
-      damage: 38,
-      damageType: 'Pierce',
-      damageFamily: 'Kinetic',
-      heatCost: 9,
-      cooldownSec: 3.2,
-      tellDurationSec: 0.14,
-      actionDurationSec: 0.27,
-      range: 48,
-    },
-    action4: {
-      name: 'Aspis Interlock Guard',
-      shortLabel: 'ASPIS WALL',
-      description:
-        'Raises the shield at 78% glide speed with +20 Stability, absorbing frontal charges and countering with a spear prod.',
-      damage: 20,
-      damageType: 'Impact',
-      damageFamily: 'Kinetic',
-      heatCost: 6,
-      cooldownSec: 0,
-      tellDurationSec: 0.07,
-      actionDurationSec: 0.34,
-      range: 26,
-      isBlock: true,
-    },
-    action5: {
-      name: 'Othismos Shove & Sauroter Spike',
-      shortLabel: 'SAUROTER SPIKE',
-      description:
-        'Heaves the shield mass into the target to force a stagger, then reverses the spear to drive the bronze butt-spike through their plating.',
-      damage: 52,
-      damageType: 'Pierce',
-      damageFamily: 'Kinetic',
-      heatCost: 14,
-      cooldownSec: 5.4,
-      tellDurationSec: 0.16,
-      actionDurationSec: 0.32,
-      range: 42,
-    },
-  },
-
-  // 12. Knightly Bastard Specialist (Tier II · Fighter / Warrior-Guardian)
-  {
-    featId: 'knightly_bastard_specialist',
-    featName: 'Knightly Bastard Specialist',
-    stanceId: 'stance_knightly_bastard',
-    stanceName: 'Fiore Posta di Donna Stance',
-    shortTag: 'CHIVALRIC [FIORE]',
-    umbrella: 'Fighter',
-    skillId: 'Guardian',
-    tier: 'II',
-    synergyCategory: 'Frame Plating & Defense',
-    gemSockets: [
-      { gemId: 'titanite', count: 1 },
-      { gemId: 'spinel', count: 1 },
-    ],
-    requiredEquipmentLabel:
-      'Bastard/Arming Sword/Spatha + Heater/Norman/Corona/Rhom · Medium/Heavy Load',
-    doctrineSummary:
-      'Unlocks Fiore dei Liberi Armizare knightly sword-and-heater mastery: half-sword plate thrusts, crossguard Mordhau strikes, and +18 Stability.',
-    mainFunctionalTypes: ['Bastard Sword', 'Arming Sword', 'Spatha'],
-    allowsSingleOrTwoHandMain: true,
-    offhandFunctionalTypes: ['Heater', 'Norman', 'Corona', 'Rhom', 'Tower', 'Scutum'],
-    allowedLoadBrackets: ['medium', 'heavy'],
-    passiveModifiers: {
-      damageMult: 1.16,
-      armorThresholdBypassRatio: 0.26,
-      extraArmorDentOnHit: 5,
-      shieldBypassRatio: 0.12,
-      perfectBlockWindowBonusSec: 0.08,
-      stabilityBonusFlat: 18,
-      chargeMuMultiplier: 1.2,
-      attackMoveSpeedFloor: 0.5,
-      guardMoveSpeedFloor: 0.76,
-      reloadDurationMult: 1.0,
-      heatVentOnAction5: 8,
-    },
-    action2: {
-      name: 'Punta Falsa Half-Sword Thrust',
-      shortLabel: 'PUNTA FALSA',
-      description:
-        'Braces the bastard blade against the heater shield notch to drive a rigid armor-piercing thrust (+26% THR bypass).',
-      damage: 42,
-      damageType: 'Pierce',
-      damageFamily: 'Kinetic',
-      heatCost: 9,
-      cooldownSec: 3.3,
-      tellDurationSec: 0.14,
-      actionDurationSec: 0.27,
-      range: 42,
-    },
-    action4: {
-      name: 'Posta Frontale Heater Ward',
-      shortLabel: 'FRONTALE WARD',
-      description:
-        'Angles the heater shield and crossguard in an overlapping chivalric ward (+0.08s Perfect Block window, +18 Stability).',
-      damage: 20,
-      damageType: 'Impact',
-      damageFamily: 'Kinetic',
-      heatCost: 6,
-      cooldownSec: 0,
-      tellDurationSec: 0.06,
-      actionDurationSec: 0.34,
-      range: 26,
-      isBlock: true,
-    },
-    action5: {
-      name: 'Colpo di Villano & Pommel Crush',
-      shortLabel: 'MORDHAU CRUSH',
-      description:
-        'Catches the attacker on the heater rim and follows through with a devastating crossguard/pommel strike that vents 8 Heat.',
-      damage: 56,
-      damageType: 'Impact',
-      damageFamily: 'Kinetic',
-      heatCost: 14,
-      cooldownSec: 5.3,
-      tellDurationSec: 0.16,
-      actionDurationSec: 0.31,
-      range: 40,
-    },
-  },
-
-  // 13. Shield-Breaker Specialist (Tier II · Rogue / Warrior-Marauder)
-  {
-    featId: 'shield_breaker_specialist',
-    featName: 'Shield-Breaker Specialist',
-    stanceId: 'stance_shield_breaker',
-    stanceName: 'Thracian Rhomphaia Stance',
-    shortTag: 'RHOMPHAIA [HOOK]',
-    umbrella: 'Rogue',
-    skillId: 'Marauder',
-    tier: 'II',
-    synergyCategory: 'Melee & CQC',
-    gemSockets: [
-      { gemId: 'carnelian', count: 1 },
-      { gemId: 'spinel', count: 1 },
-    ],
-    requiredEquipmentLabel:
-      'Shotel/Falx/Khopesh (+ optional Shield, Blade, or Carrier) · Light/Medium/Heavy Load',
-    doctrineSummary:
-      'Unlocks Thracian/Dacian/Abyssinian forward-curved sickle-blade mastery: 50% of damage bypasses active Shields over the rim and +35% THR bypass.',
-    mainFunctionalTypes: ['Shotel', 'Falx', 'Khopesh'],
-    allowsSingleOrTwoHandMain: true,
-    offhandFunctionalTypes: [
-      'Buckler',
-      'Disc',
-      'Mote',
-      'Heater',
-      'Norman',
-      'Tower',
-      'Scutum',
-      'Corona',
-      'Rhom',
-      'Shotel',
-      'Khopesh',
-      'Wakizashi',
-      'Bandolier',
-      'Sheaf',
-    ],
-    offhandCategories: ['Shields', 'Blades: Curved', 'Carriers & Munitions'],
-    allowAuxSlot3Match: true,
-    allowedLoadBrackets: ['light', 'medium', 'heavy'],
-    passiveModifiers: {
-      damageMult: 1.18,
-      armorThresholdBypassRatio: 0.35,
-      extraArmorDentOnHit: 7,
-      shieldBypassRatio: 0.5,
-      perfectBlockWindowBonusSec: 0.06,
-      stabilityBonusFlat: 12,
-      chargeMuMultiplier: 1.25,
-      attackMoveSpeedFloor: 0.54,
-      guardMoveSpeedFloor: 0.75,
-      reloadDurationMult: 1.0,
-      heatVentOnAction5: 8,
-    },
-    action2: {
-      name: 'Over-Wall Sickle Reach',
-      shortLabel: 'SICKLE REACH',
-      description:
-        'Hooks the forward-curved blade completely around the target shield wall (50% Shield bypass) to tear into dorsal plating.',
-      damage: 44,
-      damageType: 'Pierce',
-      damageFamily: 'Kinetic',
-      heatCost: 10,
-      cooldownSec: 3.3,
-      tellDurationSec: 0.14,
-      actionDurationSec: 0.28,
-      range: 42,
-    },
-    action4: {
-      name: 'Rhomphaia Concave Hook-Parry',
-      shortLabel: 'HOOK PARRY',
-      description:
-        'Catches and wrenches the attacker weapon downward with the inner concave sickle edge.',
-      damage: 20,
-      damageType: 'Pierce',
-      damageFamily: 'Kinetic',
-      heatCost: 6,
-      cooldownSec: 0,
-      tellDurationSec: 0.07,
-      actionDurationSec: 0.34,
-      range: 26,
-      isBlock: true,
-    },
-    action5: {
-      name: 'Sarmizegetusa Shield-Reaper Rip',
-      shortLabel: 'SHIELD-REAPER',
-      description:
-        'Embeds the sickle beak behind the enemy collar plate and wrenches backward, bypassing 50% Shield and shredding +7 Armor Durability.',
-      damage: 62,
-      damageType: 'Pierce',
-      damageFamily: 'Kinetic',
-      heatCost: 15,
-      cooldownSec: 5.5,
-      tellDurationSec: 0.17,
-      actionDurationSec: 0.32,
-      range: 42,
-    },
-  },
-
-  // 14. Viking Raider Specialist (Tier II · Rogue / Warrior-Marauder)
-  {
-    featId: 'viking_raider_specialist',
-    featName: 'Viking Raider Specialist',
-    stanceId: 'stance_viking_raider',
-    stanceName: 'Huscarl Skjaldborg Stance',
-    shortTag: 'HUSCARL [AXE]',
-    umbrella: 'Rogue',
-    skillId: 'Marauder',
-    tier: 'II',
-    synergyCategory: 'Melee & CQC',
-    gemSockets: [
-      { gemId: 'carnelian', count: 1 },
-      { gemId: 'hematite', count: 1 },
-    ],
-    requiredEquipmentLabel:
-      'Battle Axe/Tomahawk/Parashu/Labrys + Norman/Heater/Buckler/Sheaf/Kaad · Medium/Heavy Load',
-    doctrineSummary:
-      'Unlocks Huscarl Skjaldborg bearded-axe hooking: wrenches enemy shields down to expose the frame (+8 Armor Durability shred) and anchors the brawl line.',
-    mainFunctionalTypes: ['Battle Axe', 'Tomahawk', 'Parashu', 'Labrys'],
-    allowsSingleOrTwoHandMain: true,
-    offhandFunctionalTypes: [
-      'Norman',
-      'Heater',
-      'Buckler',
-      'Scutum',
-      'Tower',
-      'Sheaf',
-      'Kaad',
-      'Bandolier',
-    ],
-    allowAuxSlot3Match: true,
-    allowedLoadBrackets: ['light', 'medium', 'heavy'],
-    passiveModifiers: {
-      damageMult: 1.16,
-      armorThresholdBypassRatio: 0.22,
-      extraArmorDentOnHit: 8,
-      shieldBypassRatio: 0.3,
-      perfectBlockWindowBonusSec: 0.06,
-      stabilityBonusFlat: 16,
-      chargeMuMultiplier: 1.22,
-      attackMoveSpeedFloor: 0.48,
-      guardMoveSpeedFloor: 0.72,
-      reloadDurationMult: 1.0,
-      heatVentOnAction5: 8,
-    },
-    action2: {
-      name: 'Bearded Rim-Wrench Hook',
-      shortLabel: 'RIM-WRENCH',
-      description:
-        'Hooks the bearded lower horn over the target shield rim, wrenching their guard open and stripping shield capacity.',
-      damage: 42,
-      damageType: 'Impact',
-      damageFamily: 'Kinetic',
-      heatCost: 10,
-      cooldownSec: 3.4,
-      tellDurationSec: 0.14,
-      actionDurationSec: 0.28,
-      range: 38,
-    },
-    action4: {
-      name: 'Skjaldborg Iron-Boss Brace',
-      shortLabel: 'SKJALDBORG',
-      description:
-        'Braces the round/kite shield boss forward (+16 Stability), absorbing heavy chops and setting up a counter-hook.',
-      damage: 22,
-      damageType: 'Impact',
-      damageFamily: 'Kinetic',
-      heatCost: 6,
-      cooldownSec: 0,
-      tellDurationSec: 0.07,
-      actionDurationSec: 0.34,
-      range: 26,
-      isBlock: true,
-    },
-    action5: {
-      name: 'Varangian Skull-Splitter Cleave',
-      shortLabel: 'VARANGIAN CLEAVE',
-      description:
-        'Bashes with the shield rim to stagger, then drops a full-weight axe chop that shreds +8 Armor Durability.',
-      damage: 58,
-      damageType: 'Impact',
-      damageFamily: 'Kinetic',
-      heatCost: 14,
-      cooldownSec: 5.4,
-      tellDurationSec: 0.17,
-      actionDurationSec: 0.32,
-      range: 40,
-    },
-  },
-
-  // 15. Spellblade Specialist (Tier II · Scholar / Warrior-Wizard)
-  {
-    featId: 'battlemage_specialist',
-    featName: 'Spellblade Specialist',
-    stanceId: 'stance_spellblade',
-    stanceName: 'Aether-Conduit Edge Stance',
-    shortTag: 'SPELLBLADE [ARC]',
-    umbrella: 'Scholar',
-    skillId: 'Wizard',
-    tier: 'II',
-    synergyCategory: 'Reactor & Thermal',
-    gemSockets: [
-      { gemId: 'kyanite', count: 1 },
-      { gemId: 'spinel', count: 1 },
-    ],
-    requiredEquipmentLabel:
-      'Arming/Bastard Sword/Spatha/Katana/Khopesh ↔ Beam/Arc/Wave/Pulse/Nova Caster · Light/Medium Load',
-    doctrineSummary:
-      'Unlocks Aether-Conduit Edge hybrid weaving: melee blade strikes vent caster heat and charge the off-hand caster for instant point-blank beam/wave discharges.',
-    mainFunctionalTypes: [
-      'Arming Sword',
-      'Bastard Sword',
-      'Spatha',
-      'Katana',
-      'Khopesh',
-      'Beam Caster',
-      'Arc Caster',
-      'Wave Caster',
-      'Pulse Caster',
-      'Nova Caster',
-    ],
-    offhandFunctionalTypes: [
-      'Beam Caster',
-      'Arc Caster',
-      'Wave Caster',
-      'Pulse Caster',
-      'Nova Caster',
-      'Arming Sword',
-      'Bastard Sword',
-      'Spatha',
-      'Katana',
-      'Khopesh',
-      'Mote',
-      'Battery',
-    ],
-    allowAuxSlot3Match: true,
-    allowedLoadBrackets: ['light', 'medium'],
-    passiveModifiers: {
-      damageMult: 1.16,
-      armorThresholdBypassRatio: 0.25,
-      extraArmorDentOnHit: 4,
-      shieldBypassRatio: 0.2,
-      perfectBlockWindowBonusSec: 0.07,
-      stabilityBonusFlat: 10,
-      chargeMuMultiplier: 1.12,
-      attackMoveSpeedFloor: 0.62,
-      guardMoveSpeedFloor: 0.82,
-      reloadDurationMult: 0.75,
-      heatVentOnAction5: 14,
-    },
-    action2: {
-      name: 'Aether-Imbued Crescent Slash',
-      shortLabel: 'AETHER SLASH',
-      description:
-        'Channels caster resonance along the blade edge to project a close-range arclight wave on impact.',
-      damage: 42,
-      damageType: 'Wave',
-      damageFamily: 'Energy',
-      heatCost: 8,
-      cooldownSec: 3.1,
-      tellDurationSec: 0.13,
-      actionDurationSec: 0.25,
-      range: 65,
-    },
-    action4: {
-      name: 'Refractive Blade-Conduit Ward',
-      shortLabel: 'CONDUIT WARD',
-      description:
-        'Crosses blade and caster focus to project an energy-absorbing ward (+0.07s Perfect Block window) that converts blocked hits into charge.',
-      damage: 20,
-      damageType: 'Pulse',
-      damageFamily: 'Energy',
-      heatCost: 4,
-      cooldownSec: 0,
-      tellDurationSec: 0.06,
-      actionDurationSec: 0.34,
-      range: 26,
-      isBlock: true,
-    },
-    action5: {
-      name: 'Spellblade Convergence Lunge',
-      shortLabel: 'SPELLBLADE BEAM',
-      description:
-        'Impales the target with the main blade and immediately discharges a point-blank overcharged beam while venting 14 Heat.',
-      damage: 58,
-      damageType: 'Beam',
-      damageFamily: 'Energy',
-      heatCost: -14,
-      cooldownSec: 5.2,
-      tellDurationSec: 0.15,
-      actionDurationSec: 0.29,
-      range: 95,
-      ammoCount: 1,
-    },
-  },
-
-  // 16. Scepter & Ward Specialist (Tier II · Scholar / Warrior-Cleric)
-  {
-    featId: 'scepter_orb_specialist',
-    featName: 'Scepter & Ward Specialist',
-    stanceId: 'stance_scepter_ward',
-    stanceName: 'Sanctum Hierophant Stance',
-    shortTag: 'HIEROPHANT [WARD]',
-    umbrella: 'Scholar',
-    skillId: 'Cleric',
-    tier: 'II',
-    synergyCategory: 'Optics & Support',
-    gemSockets: [
-      { gemId: 'demantoid', count: 1 },
-      { gemId: 'moonstone', count: 1 },
-    ],
-    requiredEquipmentLabel:
-      'Mace/Cudgel/Hammer/Spike + Corona/Mote/Rhom/Disc/Buckler/Heater · Medium/Heavy Load',
-    doctrineSummary:
-      'Unlocks Sanctum Hierophant concussion & harmonic ward doctrine: +8 Armor Durability dent, +18 Stability, and shield-restoring shockwave ripostes.',
-    mainFunctionalTypes: ['Mace', 'Cudgel', 'Hammer', 'Spike'],
-    offhandFunctionalTypes: ['Corona', 'Mote', 'Rhom', 'Disc', 'Buckler', 'Heater', 'Norman'],
-    allowedLoadBrackets: ['light', 'medium', 'heavy'],
-    passiveModifiers: {
-      damageMult: 1.15,
-      armorThresholdBypassRatio: 0.22,
-      extraArmorDentOnHit: 8,
-      shieldBypassRatio: 0,
-      perfectBlockWindowBonusSec: 0.08,
-      stabilityBonusFlat: 18,
-      chargeMuMultiplier: 1.18,
-      attackMoveSpeedFloor: 0.48,
-      guardMoveSpeedFloor: 0.78,
-      reloadDurationMult: 1.0,
-      heatVentOnAction5: 12,
-    },
-    action2: {
-      name: 'Flanged Reliquary Crush',
-      shortLabel: 'RELIQUARY CRUSH',
-      description:
-        'Focused scepter/mace strike behind the harmonic ward that caves in Hardened and Reactive armor plates.',
-      damage: 40,
-      damageType: 'Impact',
-      damageFamily: 'Kinetic',
-      heatCost: 9,
-      cooldownSec: 3.4,
-      tellDurationSec: 0.14,
-      actionDurationSec: 0.28,
-      range: 38,
-    },
-    action4: {
-      name: 'Corona Harmonic Aegis Ward',
-      shortLabel: 'CORONA WARD',
-      description:
-        'Raises the sanctified Corona/Ward (+0.08s Perfect Block window, +18 Stability); blocking vents heat and restores barrier capacity.',
-      damage: 20,
-      damageType: 'Pulse',
-      damageFamily: 'Energy',
-      heatCost: 5,
-      cooldownSec: 0,
-      tellDurationSec: 0.06,
-      actionDurationSec: 0.34,
-      range: 26,
-      isBlock: true,
-    },
-    action5: {
-      name: 'Hierophant Benediction Nova',
-      shortLabel: 'HIEROPHANT NOVA',
-      description:
-        'Strikes the scepter head against the harmonic ward to emit a concussive sanctum wave that staggers enemies and vents 12 Heat.',
-      damage: 54,
-      damageType: 'Wave',
-      damageFamily: 'Energy',
-      heatCost: -12,
-      cooldownSec: 5.4,
-      tellDurationSec: 0.16,
-      actionDurationSec: 0.32,
-      range: 44,
-    },
-  },
-
-  // ═══════════════════════════════════════════════════════════════════════════
-  // TIER III SPECIALIST MARTIAL STANCES (6 STANDALONE HEAVY / MASTER DOCTRINES)
-  // ═══════════════════════════════════════════════════════════════════════════
-
-  // 17. Odachi Specialist (Tier III · Fighter / Warrior)
-  {
-    featId: 'odachi_specialist',
-    featName: 'Odachi Specialist',
-    stanceId: 'stance_odachi',
-    stanceName: 'Nodachi Battojutsu Stance',
-    shortTag: 'NODACHI [2H]',
+    nodeCode: 'S-02',
+    branchLabel: 'Blades — Dual & Two-Handed',
+    featId: 'zweihander_specialist',
+    featName: 'Zweihander Half-Swording',
+    stanceId: 'stance_zweihander_montante',
+    stanceName: 'Half-Swording & Mordhau Stance',
+    shortTag: 'S-02 HALF-SWORD',
     umbrella: 'Fighter',
     skillId: 'Warrior',
-    tier: 'III',
+    tier: 'II',
     synergyCategory: 'Melee & CQC',
-    gemSockets: [
-      { gemId: 'spinel', count: 1 },
-      { gemId: 'charoite', count: 1 },
-    ],
-    requiredEquipmentLabel: 'Odachi/Dadao/Katana (2H Grip) · Light/Medium Load',
+    gemSockets: [{ gemId: 'titanite', count: 1 }],
+    requiredEquipmentLabel: '2H Greatsword (Zweihander / Claymore) · Medium/Heavy Load',
     doctrineSummary:
-      'Unlocks Nodachi Battojutsu great-katana draw mastery: +32% Armor Threshold bypass, wide anti-cavalry sweeping arcs, and high-velocity iai lunges.',
-    mainFunctionalTypes: ['Odachi', 'Dadao', 'Katana'],
+      'Unlocks Mordhau / Half-Swording: converts Action 2 to an Armor-Piercing Pommel/Point Thrust (+35% THR pierce, -25% cleave arc).',
+    mainFunctionalTypes: ['Zweihander', 'Claymore', 'Bastard Sword', 'Rhomphaia'],
     requiresTwoHandMainOnly: true,
     offhandFunctionalTypes: [],
-    allowedLoadBrackets: ['light', 'medium'],
+    allowedLoadBrackets: ['medium', 'heavy'],
     passiveModifiers: {
-      damageMult: 1.18,
-      armorThresholdBypassRatio: 0.32,
-      extraArmorDentOnHit: 6,
-      shieldBypassRatio: 0.2,
-      perfectBlockWindowBonusSec: 0.07,
-      stabilityBonusFlat: 14,
-      chargeMuMultiplier: 1.25,
+      damageMult: 1.22,
+      armorThresholdBypassRatio: 0.35,
+      extraArmorDentOnHit: 7,
+      shieldBypassRatio: 0.18,
+      perfectBlockWindowBonusSec: 0.06,
+      stabilityBonusFlat: 24,
+      chargeMuMultiplier: 1.22,
       attackMoveSpeedFloor: 0.56,
       guardMoveSpeedFloor: 0.78,
       reloadDurationMult: 1.0,
       heatVentOnAction5: 10,
     },
     action2: {
-      name: 'Kage-Ryu Great-Blade Draw',
-      shortLabel: 'NODACHI DRAW',
+      name: 'Mordhau Armor-Piercing Point Thrust',
+      shortLabel: 'MORDHAU THRUST',
       description:
-        'Sweeps the extra-long curved blade in a 180° advancing arc with +32% Armor Threshold bypass.',
+        'Grips the ricasso in half-sword posture to drive an armor-piercing point/pommel strike (+35% THR bypass).',
+      damage: 54,
+      damageType: 'Pierce',
+      damageFamily: 'Kinetic',
+      heatCost: 11,
+      cooldownSec: 3.4,
+      tellDurationSec: 0.16,
+      actionDurationSec: 0.3,
+      range: 56,
+    },
+    action4: {
+      name: 'Parierhaken Cross-Lug Deflection',
+      shortLabel: 'LUG PARRY',
+      description:
+        'Catches incoming blades on the secondary parrying lugs (+0.06s window) and binds the opponent.',
+      damage: 24,
+      damageType: 'Impact',
+      damageFamily: 'Kinetic',
+      heatCost: 6,
+      cooldownSec: 0,
+      tellDurationSec: 0.07,
+      actionDurationSec: 0.36,
+      range: 32,
+      isBlock: true,
+    },
+    action5: {
+      name: 'Gassenhauer Alley-Clearing Cyclone',
+      shortLabel: 'GASSENHAUER',
+      description:
+        'Unstoppable hyper-armor figure-eight greatsword cyclone that shatters surrounding shields and pike shafts.',
+      damage: 68,
+      damageType: 'Pierce',
+      damageFamily: 'Kinetic',
+      heatCost: 16,
+      cooldownSec: 5.6,
+      tellDurationSec: 0.2,
+      actionDurationSec: 0.36,
+      range: 62,
+    },
+  },
+
+  // S-03: Odachi Draw-Cut (Tier III · Fighter/Warrior)
+  {
+    nodeCode: 'S-03',
+    branchLabel: 'Blades — Dual & Two-Handed',
+    featId: 'odachi_specialist',
+    featName: 'Odachi Draw-Cut',
+    stanceId: 'stance_odachi',
+    stanceName: 'Battojutsu Great-Blade Stance',
+    shortTag: 'S-03 ODACHI [BATTO]',
+    umbrella: 'Fighter',
+    skillId: 'Warrior',
+    tier: 'III',
+    synergyCategory: 'Melee & CQC',
+    gemSockets: [
+      { gemId: 'spinel', count: 1 },
+      { gemId: 'titanite', count: 1 },
+    ],
+    requiredEquipmentLabel: '2H Odachi (Curved Great-Blade) · Light/Medium Load',
+    doctrineSummary:
+      'Step 1 & Charge Slash gain +35% lunge reach and +40% BCU if executed after 0.6s without attacking (+20% recovery on whiff).',
+    mainFunctionalTypes: ['Odachi', 'Rhomphaia', 'Falx', 'Katana'],
+    requiresTwoHandMainOnly: true,
+    offhandFunctionalTypes: [],
+    allowedLoadBrackets: ['light', 'medium'],
+    passiveModifiers: {
+      damageMult: 1.24,
+      armorThresholdBypassRatio: 0.38,
+      extraArmorDentOnHit: 5,
+      shieldBypassRatio: 0.28,
+      perfectBlockWindowBonusSec: 0.06,
+      stabilityBonusFlat: 16,
+      chargeMuMultiplier: 1.35,
+      attackMoveSpeedFloor: 0.62,
+      guardMoveSpeedFloor: 0.82,
+      reloadDurationMult: 1.0,
+      heatVentOnAction5: 10,
+    },
+    action2: {
+      name: 'Kesagiri Great Diagonal Draw-Cut',
+      shortLabel: 'KESAGIRI DRAW',
+      description:
+        'Sweeping 2H Odachi draw-cut (+35% lunge reach, +40% BCU after 0.6s sheath poise) that cleaves targets across a 64px arc.',
+      damage: 54,
+      damageType: 'Pierce',
+      damageFamily: 'Kinetic',
+      heatCost: 11,
+      cooldownSec: 3.5,
+      tellDurationSec: 0.16,
+      actionDurationSec: 0.28,
+      range: 64,
+    },
+    action4: {
+      name: 'Mune-Uchi Ridge Deflection',
+      shortLabel: 'RIDGE PARRY',
+      description:
+        'Redirects heavy strikes off the thick spine of the Odachi (+0.06s Parry window) and steps into draw distance.',
+      damage: 20,
+      damageType: 'Impact',
+      damageFamily: 'Kinetic',
+      heatCost: 5,
+      cooldownSec: 0,
+      tellDurationSec: 0.06,
+      actionDurationSec: 0.34,
+      range: 30,
+      isBlock: true,
+    },
+    action5: {
+      name: 'Tsubame-Gaeshi Swallow Reversal',
+      shortLabel: 'SWALLOW CUT',
+      description:
+        'Descending overhead cleave followed by an instantaneous upward tailwind snap-cut that ignores 38% Armor Threshold.',
+      damage: 68,
+      damageType: 'Pierce',
+      damageFamily: 'Kinetic',
+      heatCost: 16,
+      cooldownSec: 5.5,
+      tellDurationSec: 0.18,
+      actionDurationSec: 0.34,
+      range: 66,
+    },
+  },
+
+  // S-04: Landsknecht Doppelsöldner (Tier III · Fighter/Marauder)
+  {
+    nodeCode: 'S-04',
+    branchLabel: 'Blades — Dual & Two-Handed',
+    featId: 'landsknecht_doppelsoldner_specialist',
+    featName: 'Landsknecht Doppelsöldner',
+    stanceId: 'stance_landsknecht_doppelsoldner',
+    stanceName: 'Doppelsöldner Sweeping Montante Stance',
+    shortTag: 'S-04 DOPPELSÖLDNER',
+    umbrella: 'Fighter',
+    skillId: 'Marauder',
+    tier: 'III',
+    synergyCategory: 'Melee & CQC',
+    gemSockets: [
+      { gemId: 'carnelian', count: 1 },
+      { gemId: 'titanite', count: 1 },
+    ],
+    requiredEquipmentLabel: '2H Greatsword (Zweihander / Claymore) · Medium/Heavy Load',
+    doctrineSummary:
+      'Continuous figure-eight swings grant Hyper-Armor during active frames and +30% cleave width (+3 Heat per swing).',
+    mainFunctionalTypes: ['Zweihander', 'Claymore', 'Bastard Sword', 'Rhomphaia'],
+    requiresTwoHandMainOnly: true,
+    offhandFunctionalTypes: [],
+    allowedLoadBrackets: ['medium', 'heavy'],
+    passiveModifiers: {
+      damageMult: 1.24,
+      armorThresholdBypassRatio: 0.25,
+      extraArmorDentOnHit: 8,
+      shieldBypassRatio: 0.2,
+      perfectBlockWindowBonusSec: 0.06,
+      stabilityBonusFlat: 28,
+      chargeMuMultiplier: 1.25,
+      attackMoveSpeedFloor: 0.58,
+      guardMoveSpeedFloor: 0.8,
+      reloadDurationMult: 1.0,
+      heatVentOnAction5: 8,
+    },
+    action2: {
+      name: 'Montante Figure-Eight Pike-Clear',
+      shortLabel: 'PIKE-CLEAR',
+      description:
+        'Continuous figure-eight greatsword sweep with active Hyper-Armor and +30% cleave width (+3 Heat).',
+      damage: 56,
+      damageType: 'Pierce',
+      damageFamily: 'Kinetic',
+      heatCost: 14,
+      cooldownSec: 3.5,
+      tellDurationSec: 0.16,
+      actionDurationSec: 0.32,
+      range: 62,
+    },
+    action4: {
+      name: 'Ricasso Half-Sword Ward',
+      shortLabel: 'RICASSO WARD',
+      description:
+        'Braces the greatsword ricasso with Hyper-Armor poise to absorb frontal charges and counter-shove.',
+      damage: 24,
+      damageType: 'Impact',
+      damageFamily: 'Kinetic',
+      heatCost: 6,
+      cooldownSec: 0,
+      tellDurationSec: 0.06,
+      actionDurationSec: 0.36,
+      range: 34,
+      isBlock: true,
+    },
+    action5: {
+      name: 'Verlorene Haufen Breach Whirlwind',
+      shortLabel: 'BREACH WHIRL',
+      description:
+        'Full-momentum Doppelsöldner breach rotation that cleaves through pike walls with unbreakable Hyper-Armor.',
+      damage: 72,
+      damageType: 'Pierce',
+      damageFamily: 'Kinetic',
+      heatCost: 18,
+      cooldownSec: 5.6,
+      tellDurationSec: 0.2,
+      actionDurationSec: 0.36,
+      range: 66,
+    },
+  },
+
+  // S-05: Knightly Bastard-Sword (Tier II · Fighter/Guardian)
+  {
+    nodeCode: 'S-05',
+    branchLabel: 'Blades — Dual & Two-Handed',
+    featId: 'knightly_bastard_specialist',
+    featName: 'Knightly Bastard-Sword',
+    stanceId: 'stance_knightly_bastard',
+    stanceName: 'Chivalric Armizare Stance',
+    shortTag: 'S-05 ARMIZARE [KNIGHT]',
+    umbrella: 'Fighter',
+    skillId: 'Guardian',
+    tier: 'II',
+    synergyCategory: 'Melee & CQC',
+    gemSockets: [{ gemId: 'titanite', count: 1 }],
+    requiredEquipmentLabel: 'Bastard Sword (1H+Shield or 2H Grip) · Medium/Heavy Load',
+    doctrineSummary:
+      'Versatile Mastery: 1H+Shield grants +15% Guard Mitigation; 2H Grip grants +20% Finisher BCU & Pommel Strike Stagger (-10% swap speed).',
+    mainFunctionalTypes: ['Bastard Sword', 'Arming Sword', 'Spatha', 'Claymore', 'Zweihander'],
+    allowsSingleOrTwoHandMain: true,
+    offhandFunctionalTypes: ['Heater Shield', 'Kite Shield', 'Round Shield', 'Buckler', 'Aegis'],
+    allowedLoadBrackets: ['medium', 'heavy'],
+    passiveModifiers: {
+      damageMult: 1.2,
+      armorThresholdBypassRatio: 0.32,
+      extraArmorDentOnHit: 5,
+      shieldBypassRatio: 0.15,
+      perfectBlockWindowBonusSec: 0.07,
+      stabilityBonusFlat: 18,
+      chargeMuMultiplier: 1.2,
+      attackMoveSpeedFloor: 0.56,
+      guardMoveSpeedFloor: 0.85,
+      reloadDurationMult: 1.0,
+      heatVentOnAction5: 8,
+    },
+    action2: {
+      name: 'Posta di Donna Pommel-Crush & Cut',
+      shortLabel: 'POMMEL & CUT',
+      description:
+        'High-guard longsword cleave followed by an armored pommel bash that staggers and dents 5 Armor DUR.',
       damage: 46,
       damageType: 'Pierce',
       damageFamily: 'Kinetic',
       heatCost: 10,
-      cooldownSec: 3.4,
+      cooldownSec: 3.3,
       tellDurationSec: 0.15,
       actionDurationSec: 0.28,
-      range: 52,
+      range: 46,
     },
     action4: {
-      name: 'Mune-Gamae Spine Deflection',
-      shortLabel: 'MUNE-GAMAE',
+      name: 'Half-Sword Ricasso Leverage Bind',
+      shortLabel: 'HALF-SWORD BIND',
       description:
-        'Braces the rear hand along the unsharpened spine (+0.07s Perfect Block window) to redirect incoming heavy strikes into a counter-draw.',
+        'Grips the mid-blade in gauntleted half-sword posture (+0.07s Perfect Block window; +15% Guard Mitigation with Shield) to lever aside heavy strikes.',
+      damage: 22,
+      damageType: 'Impact',
+      damageFamily: 'Kinetic',
+      heatCost: 6,
+      cooldownSec: 0,
+      tellDurationSec: 0.06,
+      actionDurationSec: 0.36,
+      range: 26,
+      isBlock: true,
+    },
+    action5: {
+      name: 'Mordhau Murder-Stroke Execution',
+      shortLabel: 'MORDHAU CRUSH',
+      description:
+        'Inverts the bastard sword to drive the crossguard like a warhammer into plate seams (+20% Finisher BCU & Pommel Stagger).',
+      damage: 62,
+      damageType: 'Impact',
+      damageFamily: 'Kinetic',
+      heatCost: 15,
+      cooldownSec: 5.4,
+      tellDurationSec: 0.18,
+      actionDurationSec: 0.32,
+      range: 48,
+    },
+  },
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // 4.2 POLEARMS, AXES & BLUNT (S-06 .. S-10)
+  // ═══════════════════════════════════════════════════════════════════════════
+
+  // S-06: Hoplite Phalanx (Tier II · Fighter/Guardian)
+  {
+    nodeCode: 'S-06',
+    branchLabel: 'Polearms, Axes & Blunt',
+    featId: 'phalanx_specialist',
+    featName: 'Hoplite Phalanx',
+    stanceId: 'stance_phalanx',
+    stanceName: 'Hoplite Phalanx Lock-Step Stance',
+    shortTag: 'S-06 HOPLITE [PHALANX]',
+    umbrella: 'Fighter',
+    skillId: 'Guardian',
+    tier: 'II',
+    synergyCategory: 'Frame Plating & Defense',
+    gemSockets: [{ gemId: 'demantoid', count: 1 }],
+    requiredEquipmentLabel: '1H Spear/Lance + Medium/Heavy Shield · Medium/Heavy Load',
+    doctrineSummary:
+      'Allows Action 1 Spear Thrusts while holding Block (Mode A) at 60% movement speed (+25% Heat generation while guarded).',
+    mainFunctionalTypes: [
+      'Winged Spear',
+      'Short Spear',
+      'Partisan',
+      'Spetum',
+      'Pike',
+      'Greatspear',
+      'Halberd',
+      'Lance',
+    ],
+    allowsSingleOrTwoHandMain: true,
+    offhandFunctionalTypes: [
+      'Round Shield',
+      'Kite Shield',
+      'Heater Shield',
+      'Pavise',
+      'Tower Shield',
+      'Aegis',
+    ],
+    allowedLoadBrackets: ['medium', 'heavy'],
+    passiveModifiers: {
+      damageMult: 1.22,
+      armorThresholdBypassRatio: 0.35,
+      extraArmorDentOnHit: 6,
+      shieldBypassRatio: 0.18,
+      perfectBlockWindowBonusSec: 0.09,
+      stabilityBonusFlat: 26,
+      chargeMuMultiplier: 1.45,
+      attackMoveSpeedFloor: 0.6,
+      guardMoveSpeedFloor: 0.78,
+      reloadDurationMult: 1.0,
+      heatVentOnAction5: 10,
+    },
+    action2: {
+      name: 'Dory Overhand Phalanx Thrust',
+      shortLabel: 'PHALANX THRUST',
+      description:
+        'Locked-shield spear thrust executable while holding Mode A Block at 60% stride speed (+35% THR bypass).',
+      damage: 50,
+      damageType: 'Pierce',
+      damageFamily: 'Kinetic',
+      heatCost: 11,
+      cooldownSec: 3.4,
+      tellDurationSec: 0.16,
+      actionDurationSec: 0.28,
+      range: 64,
+    },
+    action4: {
+      name: 'Othismos Shield-Wall Brace',
+      shortLabel: 'OTHISMOS WALL',
+      description:
+        'Interlocks the shield rim (+0.09s Perfect Block window, +26 Stability) to repel enemy charges while thrusting.',
+      damage: 24,
+      damageType: 'Impact',
+      damageFamily: 'Kinetic',
+      heatCost: 6,
+      cooldownSec: 0,
+      tellDurationSec: 0.06,
+      actionDurationSec: 0.4,
+      range: 34,
+      isBlock: true,
+    },
+    action5: {
+      name: 'Sarissa Counter-Charge Impale',
+      shortLabel: 'COUNTER IMPALE',
+      description:
+        'Grounds the butt-spike to convert incoming enemy velocity into 1.45x counter-charge Pierce trauma.',
+      damage: 66,
+      damageType: 'Pierce',
+      damageFamily: 'Kinetic',
+      heatCost: 15,
+      cooldownSec: 5.5,
+      tellDurationSec: 0.18,
+      actionDurationSec: 0.32,
+      range: 68,
+    },
+  },
+
+  // S-07: Halberdier / Naginata Hook-Sweep (Tier III · Fighter/Warrior)
+  {
+    nodeCode: 'S-07',
+    branchLabel: 'Polearms, Axes & Blunt',
+    featId: 'halberdier_naginata_specialist',
+    featName: 'Halberdier / Naginata Hook-Sweep',
+    stanceId: 'stance_halberdier_naginata',
+    stanceName: 'Pollaxe & Naginata Hook-Sweep Stance',
+    shortTag: 'S-07 HOOK-SWEEP',
+    umbrella: 'Fighter',
+    skillId: 'Warrior',
+    tier: 'III',
+    synergyCategory: 'Melee & CQC',
+    gemSockets: [
+      { gemId: 'titanite', count: 1 },
+      { gemId: 'hematite', count: 1 },
+    ],
+    requiredEquipmentLabel: '2H Halberd / Glaive / Naginata / Partisan · Medium/Heavy Load',
+    doctrineSummary:
+      'Finisher pulls target 1.5m inward, strips 100% directional momentum (μ = 0), and deals +25% DUR Shred (-10% thrust speed).',
+    mainFunctionalTypes: [
+      'Halberd',
+      'Partisan',
+      'Spetum',
+      'Greatspear',
+      'Pike',
+      'Winged Spear',
+      'Bardiche',
+      'Dane Axe',
+    ],
+    requiresTwoHandMainOnly: true,
+    offhandFunctionalTypes: [],
+    allowedLoadBrackets: ['medium', 'heavy'],
+    passiveModifiers: {
+      damageMult: 1.22,
+      armorThresholdBypassRatio: 0.32,
+      extraArmorDentOnHit: 8,
+      shieldBypassRatio: 0.2,
+      perfectBlockWindowBonusSec: 0.07,
+      stabilityBonusFlat: 22,
+      chargeMuMultiplier: 1.3,
+      attackMoveSpeedFloor: 0.56,
+      guardMoveSpeedFloor: 0.78,
+      reloadDurationMult: 1.0,
+      heatVentOnAction5: 10,
+    },
+    action2: {
+      name: 'Naginata Revolving Wheel Sweep',
+      shortLabel: 'WHEEL SWEEP',
+      description:
+        'Wide pole-blade arc that catches flanking targets and shreds +25% Armor Durability.',
+      damage: 50,
+      damageType: 'Pierce',
+      damageFamily: 'Kinetic',
+      heatCost: 11,
+      cooldownSec: 3.4,
+      tellDurationSec: 0.16,
+      actionDurationSec: 0.28,
+      range: 60,
+    },
+    action4: {
+      name: 'Langet Shaft-Bind Deflection',
+      shortLabel: 'SHAFT BIND',
+      description:
+        'Reinforced steel langets catch and ground incoming blows (+0.07s window) while setting up the beak hook.',
+      damage: 22,
+      damageType: 'Impact',
+      damageFamily: 'Kinetic',
+      heatCost: 6,
+      cooldownSec: 0,
+      tellDurationSec: 0.06,
+      actionDurationSec: 0.36,
+      range: 32,
+      isBlock: true,
+    },
+    action5: {
+      name: 'Halberd Beak Hook-Pull & Spike Crush',
+      shortLabel: 'BEAK HOOK-PULL',
+      description:
+        'Hooks the target 1.5m inward, strips 100% directional momentum (μ = 0), and drives the top spike for +25% DUR Shred.',
+      damage: 66,
+      damageType: 'Pierce',
+      damageFamily: 'Kinetic',
+      heatCost: 16,
+      cooldownSec: 5.5,
+      tellDurationSec: 0.18,
+      actionDurationSec: 0.32,
+      range: 62,
+    },
+  },
+
+  // S-08: Kaad Chuek Grapple-Striker (Tier II · Fighter/Marauder)
+  {
+    nodeCode: 'S-08',
+    branchLabel: 'Polearms, Axes & Blunt',
+    featId: 'kaad_chuek_specialist',
+    featName: 'Kaad Chuek Grapple-Striker',
+    stanceId: 'stance_kaad_chuek',
+    stanceName: 'Muay Boran Hemp-Bound Clinch Stance',
+    shortTag: 'S-08 KAAD CHUEK',
+    umbrella: 'Fighter',
+    skillId: 'Marauder',
+    tier: 'II',
+    synergyCategory: 'Melee & CQC',
+    gemSockets: [{ gemId: 'carnelian', count: 1 }],
+    requiredEquipmentLabel: 'Solo or Paired Kaad (Cestus / Brawling Wraps) · Light/Medium Load',
+    doctrineSummary:
+      'Priority 2 Action 4 Override: replaces Block with Iron-Bind Clinch (grapple pull + 1.2s root) or Sanctified Palm (concussive wave + +18 Shield); cannot sustain directional Block.',
+    mainFunctionalTypes: ['Kaad', 'Pangao', 'Mote'],
+    allowsSingleOrTwoHandMain: true,
+    offhandFunctionalTypes: ['Kaad', 'Pangao', 'Mote', 'Buckler'],
+    allowedLoadBrackets: ['light', 'medium'],
+    passiveModifiers: {
+      damageMult: 1.2,
+      armorThresholdBypassRatio: 0.3,
+      extraArmorDentOnHit: 6,
+      shieldBypassRatio: 0.22,
+      perfectBlockWindowBonusSec: 0.08,
+      stabilityBonusFlat: 16,
+      chargeMuMultiplier: 1.25,
+      attackMoveSpeedFloor: 0.72,
+      guardMoveSpeedFloor: 0.9,
+      reloadDurationMult: 1.0,
+      heatVentOnAction5: 12,
+    },
+    action2: {
+      name: 'Sok Ti Spinning Elbow & Knee Clinch',
+      shortLabel: 'CLINCH ELBOW',
+      description:
+        'Rapid hemp-wrapped gauntlet combination that fractures faceplate sensors and dents 6 Armor DUR.',
+      damage: 44,
+      damageType: 'Impact',
+      damageFamily: 'Kinetic',
+      heatCost: 8,
+      cooldownSec: 2.8,
+      tellDurationSec: 0.11,
+      actionDurationSec: 0.22,
+      range: 34,
+    },
+    action4: {
+      name: 'Iron-Bind Clinch / Sanctified Palm Override',
+      shortLabel: 'P2 CLINCH/PALM',
+      description:
+        'Priority 2 Override: executes a close-range grapple pull + 1.2s root (or Sanctified Palm concussive wave + +18 Shield).',
+      damage: 28,
+      damageType: 'Impact',
+      damageFamily: 'Kinetic',
+      heatCost: 6,
+      cooldownSec: 0,
+      tellDurationSec: 0.05,
+      actionDurationSec: 0.32,
+      range: 32,
+      isBlock: true,
+    },
+    action5: {
+      name: 'flying Knee Reactor-Breaker',
+      shortLabel: 'KHAO LOI KNEE',
+      description:
+        'Leaping knee impact that transfers full forward inertia directly into the target core while venting 12 Heat.',
+      damage: 60,
+      damageType: 'Impact',
+      damageFamily: 'Kinetic',
+      heatCost: 13,
+      cooldownSec: 4.8,
+      tellDurationSec: 0.14,
+      actionDurationSec: 0.28,
+      range: 42,
+    },
+  },
+
+  // S-09: Huscarl Shield-Breaker (Tier II · Fighter/Marauder)
+  {
+    nodeCode: 'S-09',
+    branchLabel: 'Polearms, Axes & Blunt',
+    featId: 'viking_raider_specialist',
+    featName: 'Huscarl Shield-Breaker',
+    stanceId: 'stance_viking_raider',
+    stanceName: 'Huscarl Skjaldborg & Dane-Axe Stance',
+    shortTag: 'S-09 HUSCARL [AXE]',
+    umbrella: 'Fighter',
+    skillId: 'Marauder',
+    tier: 'II',
+    synergyCategory: 'Melee & CQC',
+    gemSockets: [{ gemId: 'carnelian', count: 1 }],
+    requiredEquipmentLabel: '1H Battleaxe + Round Shield OR 2H Dane Axe / Bardiche · Medium/Heavy Load',
+    doctrineSummary:
+      'Bearded Hook: hitting a blocking target strips their guard for 1.5s and deals +45% Shield & DUR damage (+12% swing recovery).',
+    mainFunctionalTypes: ['Battleaxe', 'Dane Axe', 'Bardiche', 'Tomahawk', 'Pick', 'Halberd'],
+    allowsSingleOrTwoHandMain: true,
+    offhandFunctionalTypes: ['Round Shield', 'Kite Shield', 'Heater Shield', 'Buckler', 'Tomahawk'],
+    allowedLoadBrackets: ['medium', 'heavy'],
+    passiveModifiers: {
+      damageMult: 1.2,
+      armorThresholdBypassRatio: 0.3,
+      extraArmorDentOnHit: 7,
+      shieldBypassRatio: 0.28,
+      perfectBlockWindowBonusSec: 0.06,
+      stabilityBonusFlat: 18,
+      chargeMuMultiplier: 1.24,
+      attackMoveSpeedFloor: 0.56,
+      guardMoveSpeedFloor: 0.82,
+      reloadDurationMult: 1.0,
+      heatVentOnAction5: 8,
+    },
+    action2: {
+      name: 'Bearded Axe Rim-Hook & Pull',
+      shortLabel: 'BEARD HOOK',
+      description:
+        'Hooks the bearded axe behind the enemy shield rim, stripping guard for 1.5s and tearing +45% Shield & 7 Armor DUR.',
+      damage: 46,
+      damageType: 'Pierce',
+      damageFamily: 'Kinetic',
+      heatCost: 10,
+      cooldownSec: 3.3,
+      tellDurationSec: 0.15,
+      actionDurationSec: 0.28,
+      range: 44,
+    },
+    action4: {
+      name: 'Iron-Boss Punch & Rim Bind',
+      shortLabel: 'BOSS PUNCH',
+      description:
+        'Drives the center shield boss or axe shaft into the attacker (+0.06s Perfect Block window) to break their balance.',
+      damage: 20,
+      damageType: 'Impact',
+      damageFamily: 'Kinetic',
+      heatCost: 5,
+      cooldownSec: 0,
+      tellDurationSec: 0.06,
+      actionDurationSec: 0.34,
+      range: 24,
+      isBlock: true,
+    },
+    action5: {
+      name: 'Huscarl Overhead Skull-Cleaver',
+      shortLabel: 'HUSCARL CLEAVE',
+      description:
+        'Full-commitment overhead axe drop that deals +45% bonus damage to shields and exposed armor frames.',
+      damage: 64,
+      damageType: 'Pierce',
+      damageFamily: 'Kinetic',
+      heatCost: 15,
+      cooldownSec: 5.3,
+      tellDurationSec: 0.18,
+      actionDurationSec: 0.32,
+      range: 48,
+    },
+  },
+
+  // S-10: Warhammer / Mallet Armor-Crusher (Tier III · Fighter/Guardian)
+  {
+    nodeCode: 'S-10',
+    branchLabel: 'Polearms, Axes & Blunt',
+    featId: 'cataphract_specialist',
+    featName: 'Warhammer / Mallet Armor-Crusher',
+    stanceId: 'stance_warhammer_crusher',
+    stanceName: 'Bec-de-Corbin & Great Mallet Crusher Stance',
+    shortTag: 'S-10 ARMOR-CRUSHER',
+    umbrella: 'Fighter',
+    skillId: 'Guardian',
+    tier: 'III',
+    synergyCategory: 'Melee & CQC',
+    gemSockets: [
+      { gemId: 'titanite', count: 1 },
+      { gemId: 'demantoid', count: 1 },
+    ],
+    requiredEquipmentLabel: '1H Warhammer/Mace/Pick OR 2H Great Mallet · Medium/Heavy Load',
+    doctrineSummary:
+      'Ignores 45% of Armor Threshold (`THR`) and deals 2.0x Armor Durability (`DUR`) Shred vs Heavy/Super-Heavy targets (-15% attack tempo).',
+    mainFunctionalTypes: [
+      'Warhammer',
+      'Great Mallet',
+      'Flanged Mace',
+      'Pick',
+      'Morningstar',
+      'Flail',
+      'Lance',
+    ],
+    allowsSingleOrTwoHandMain: true,
+    offhandFunctionalTypes: [
+      'Heater Shield',
+      'Kite Shield',
+      'Round Shield',
+      'Pavise',
+      'Tower Shield',
+      'Buckler',
+    ],
+    allowedLoadBrackets: ['medium', 'heavy'],
+    passiveModifiers: {
+      damageMult: 1.24,
+      armorThresholdBypassRatio: 0.45,
+      extraArmorDentOnHit: 10,
+      shieldBypassRatio: 0.25,
+      perfectBlockWindowBonusSec: 0.06,
+      stabilityBonusFlat: 26,
+      chargeMuMultiplier: 1.4,
+      attackMoveSpeedFloor: 0.56,
+      guardMoveSpeedFloor: 0.78,
+      reloadDurationMult: 1.0,
+      heatVentOnAction5: 10,
+    },
+    action2: {
+      name: 'Bec-de-Corbin Plate-Seam Spike',
+      shortLabel: 'CROW-BEAK SPIKE',
+      description:
+        'Punches the hardened crow-beak pick through thick carapace seams (ignores 45% THR and shreds 10 Armor DUR).',
+      damage: 52,
+      damageType: 'Impact',
+      damageFamily: 'Kinetic',
+      heatCost: 11,
+      cooldownSec: 3.5,
+      tellDurationSec: 0.16,
+      actionDurationSec: 0.3,
+      range: 46,
+    },
+    action4: {
+      name: 'Reinforced Haft Counter-Brace',
+      shortLabel: 'HAFT BRACE',
+      description:
+        'Absorbs heavy impacts against the steel-shod hammer haft (+0.06s window, +26 Stability) and jars the attacker.',
+      damage: 22,
+      damageType: 'Impact',
+      damageFamily: 'Kinetic',
+      heatCost: 6,
+      cooldownSec: 0,
+      tellDurationSec: 0.06,
+      actionDurationSec: 0.36,
+      range: 28,
+      isBlock: true,
+    },
+    action5: {
+      name: 'Seismic Anvil Armor-Shatter',
+      shortLabel: 'ANVIL SHATTER',
+      description:
+        'Two-handed overhead mallet slam that deals 2.0x Armor Durability shred and sends a concussive shockwave.',
+      damage: 70,
+      damageType: 'Impact',
+      damageFamily: 'Kinetic',
+      heatCost: 17,
+      cooldownSec: 5.6,
+      tellDurationSec: 0.2,
+      actionDurationSec: 0.34,
+      range: 52,
+    },
+  },
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // 4.3 HYBRID, RANGED & MAGITECH CASTER CODICES (S-11 .. S-18)
+  // ═══════════════════════════════════════════════════════════════════════════
+
+  // S-11: Corsair Boarder (Tier II · Rogue/Marauder)
+  {
+    nodeCode: 'S-11',
+    branchLabel: 'Hybrid, Ranged & Magitech Caster Codices',
+    featId: 'pistol_cutlass_specialist',
+    featName: 'Corsair Boarder',
+    stanceId: 'stance_boarder_cutlass',
+    stanceName: 'Corsair Point-Blank Boarder Stance',
+    shortTag: 'S-11 CORSAIR [BOARDER]',
+    umbrella: 'Rogue',
+    skillId: 'Marauder',
+    tier: 'II',
+    synergyCategory: 'Ballistics & Ordnance',
+    gemSockets: [{ gemId: 'carnelian', count: 1 }],
+    requiredEquipmentLabel: '1H Curved Blade (Cutlass / Sabre) + 1H Ranged Sidearm · Light/Medium Load',
+    doctrineSummary:
+      'Point-Blank Follow-Up: Melee Finisher immediately reloads 1 round in off-hand sidearm and grants +30% point-blank shot BCU (-20% sidearm max range).',
+    mainFunctionalTypes: [
+      'Cutlass',
+      'Sabre',
+      'Scimitar',
+      'Falchion',
+      'Messer',
+      'Tomahawk',
+      'Khopesh',
+      'Shotel',
+    ],
+    offhandFunctionalTypes: [
+      'Hand Crossbow',
+      'Repeating Crossbow',
+      'Pulse Caster',
+      'Beam Caster',
+      'Arc Caster',
+      'Wave Caster',
+      'Throwing Knife',
+      'Chakram',
+    ],
+    offhandCategories: ['Bows', 'Casters', 'Carriers & Munitions'],
+    allowAuxSlot3Match: true,
+    allowedLoadBrackets: ['light', 'medium'],
+    passiveModifiers: {
+      damageMult: 1.18,
+      armorThresholdBypassRatio: 0.24,
+      extraArmorDentOnHit: 4,
+      shieldBypassRatio: 0.22,
+      perfectBlockWindowBonusSec: 0.06,
+      stabilityBonusFlat: 10,
+      chargeMuMultiplier: 1.16,
+      attackMoveSpeedFloor: 0.68,
+      guardMoveSpeedFloor: 0.88,
+      reloadDurationMult: 0.72,
+      heatVentOnAction5: 10,
+    },
+    action2: {
+      name: 'Cutlass Hook & Point-Blank Discharge',
+      shortLabel: 'HOOK & SHOT',
+      description:
+        'Cleaves with the heavy basket-hilt cutlass, reloads 1 sidearm round, and fires a +30% BCU point-blank shot into the seam.',
+      damage: 44,
+      damageType: 'Pierce',
+      damageFamily: 'Kinetic',
+      heatCost: 9,
+      cooldownSec: 3.1,
+      tellDurationSec: 0.13,
+      actionDurationSec: 0.26,
+      range: 46,
+    },
+    action4: {
+      name: 'Brass Basket-Hilt Guard & Back-Blast',
+      shortLabel: 'BASKET PARRY',
+      description:
+        'Catches incoming blades on the reinforced brass basket-hilt while discharging a flash-bang sidearm blast.',
       damage: 20,
       damageType: 'Impact',
       damageFamily: 'Kinetic',
@@ -1654,434 +1117,557 @@ export const SPECIALIST_STANCE_LIST: SpecialistStanceDefinition[] = [
       cooldownSec: 0,
       tellDurationSec: 0.06,
       actionDurationSec: 0.34,
-      range: 28,
+      range: 26,
       isBlock: true,
     },
     action5: {
-      name: 'Tsubame-Gaeshi Ascending Swallow Cut',
-      shortLabel: 'SWALLOW CUT',
+      name: 'Broadside Grapnel & Volley Finisher',
+      shortLabel: 'BOARDER VOLLEY',
       description:
-        'Drops a lightning overhead chop and immediately whips the long blade upward through the target core while venting 10 Heat.',
-      damage: 64,
+        'Rakes the target with a sweeping deck-cleave and unloads a rapid 3-round sidearm burst while venting 10 Heat.',
+      damage: 58,
       damageType: 'Pierce',
       damageFamily: 'Kinetic',
-      heatCost: 15,
-      cooldownSec: 5.6,
-      tellDurationSec: 0.17,
-      actionDurationSec: 0.32,
+      heatCost: 13,
+      cooldownSec: 5.0,
+      tellDurationSec: 0.15,
+      actionDurationSec: 0.3,
+      range: 75,
+      ammoCount: 3,
+    },
+  },
+
+  // S-12: Rapier & Main-Gauche Duelist (Tier II · Rogue/Rogue)
+  {
+    nodeCode: 'S-12',
+    branchLabel: 'Hybrid, Ranged & Magitech Caster Codices',
+    featId: 'rapier_dagger_specialist',
+    featName: 'Rapier & Main-Gauche Duelist',
+    stanceId: 'stance_rapier_dagger',
+    stanceName: 'Destreza Rapier & Main-Gauche Stance',
+    shortTag: 'S-12 DUELIST [RAPIER]',
+    umbrella: 'Rogue',
+    skillId: 'Rogue',
+    tier: 'II',
+    synergyCategory: 'Melee & CQC',
+    gemSockets: [{ gemId: 'spinel', count: 1 }],
+    requiredEquipmentLabel: 'Rapier / Estoc + Parrying Dagger / Buckler · Light/Medium Load',
+    doctrineSummary:
+      'Bind & Riposte: Successful Parry (Mode B) guarantees an instant-crit Pierce Riposte that ignores 50% THR (-25% cleave damage vs multiple enemies).',
+    mainFunctionalTypes: ['Rapier', 'Estoc', 'Arming Sword', 'Spatha'],
+    offhandFunctionalTypes: ['Dagger', 'Wakizashi', 'Buckler', 'Throwing Knife'],
+    allowedLoadBrackets: ['light', 'medium'],
+    passiveModifiers: {
+      damageMult: 1.18,
+      armorThresholdBypassRatio: 0.5,
+      extraArmorDentOnHit: 3,
+      shieldBypassRatio: 0.3,
+      perfectBlockWindowBonusSec: 0.09,
+      stabilityBonusFlat: 8,
+      chargeMuMultiplier: 1.18,
+      attackMoveSpeedFloor: 0.72,
+      guardMoveSpeedFloor: 0.92,
+      reloadDurationMult: 1.0,
+      heatVentOnAction5: 9,
+    },
+    action2: {
+      name: 'Estocada Seam-Needle Lunge',
+      shortLabel: 'SEAM LUNGE',
+      description:
+        'Razored thrusting lunge down the center line that ignores 50% of Armor Threshold and 30% of Shields.',
+      damage: 42,
+      damageType: 'Pierce',
+      damageFamily: 'Kinetic',
+      heatCost: 8,
+      cooldownSec: 2.9,
+      tellDurationSec: 0.11,
+      actionDurationSec: 0.24,
+      range: 52,
+    },
+    action4: {
+      name: 'Main-Gauche Quillions Blade-Trap',
+      shortLabel: 'QUILLION TRAP',
+      description:
+        'Catches and twists the enemy weapon in the parrying dagger quillions (+0.09s Parry window) to trigger an automatic instant-crit Riposte.',
+      damage: 22,
+      damageType: 'Pierce',
+      damageFamily: 'Kinetic',
+      heatCost: 4,
+      cooldownSec: 0,
+      tellDurationSec: 0.05,
+      actionDurationSec: 0.35,
+      range: 24,
+      isBlock: true,
+    },
+    action5: {
+      name: 'Inquartata Sidestep & Heart-Skewer',
+      shortLabel: 'INQUARTATA',
+      description:
+        'Pivots off the attack line while driving both rapier and main-gauche into the exposed reactor core.',
+      damage: 56,
+      damageType: 'Pierce',
+      damageFamily: 'Kinetic',
+      heatCost: 12,
+      cooldownSec: 4.8,
+      tellDurationSec: 0.13,
+      actionDurationSec: 0.26,
       range: 54,
     },
   },
 
-  // 18. Phalanx Specialist (Tier III · Fighter / Warrior-Guardian)
+  // S-13: Kyujutsu Yumi (Tier II · Rogue/Rogue)
   {
-    featId: 'phalanx_specialist',
-    featName: 'Phalanx Specialist',
-    stanceId: 'stance_phalanx',
-    stanceName: 'Syntagma Sarissa Stance',
-    shortTag: 'SYNTAGMA [PIKE]',
-    umbrella: 'Fighter',
-    skillId: 'Guardian',
-    tier: 'III',
-    synergyCategory: 'Frame Plating & Defense',
-    gemSockets: [
-      { gemId: 'titanite', count: 1 },
-      { gemId: 'moonstone', count: 1 },
-    ],
-    requiredEquipmentLabel: 'Pike/Lance/Broad Spear + Scutum/Tower/Norman · Medium/Heavy Load',
+    nodeCode: 'S-13',
+    branchLabel: 'Hybrid, Ranged & Magitech Caster Codices',
+    featId: 'longbow_specialist',
+    featName: 'Kyujutsu Yumi',
+    stanceId: 'stance_kyujutsu_yumi',
+    stanceName: 'Kyujutsu Yumi Full-Draw Stance',
+    shortTag: 'S-13 KYUJUTSU [YUMI]',
+    umbrella: 'Rogue',
+    skillId: 'Rogue',
+    tier: 'II',
+    synergyCategory: 'Ballistics & Ordnance',
+    gemSockets: [{ gemId: 'charoite', count: 1 }],
+    requiredEquipmentLabel: '2H Longbow / Warbow / Greatbow (+ Quiver) · Light/Medium Load',
     doctrineSummary:
-      'Allows wielding a 2H Pike/Lance alongside a shoulder-slung heavy shield: +25 Stability, 1.35x anti-charge impulse, and hedged-pike lockout.',
-    mainFunctionalTypes: ['Pike', 'Lance', 'Broad Spear'],
-    offhandFunctionalTypes: ['Scutum', 'Tower', 'Norman'],
-    allowedLoadBrackets: ['medium', 'heavy'],
+      'Full-Draw Release within 0.25s of peak charge deals +35% BCU, pierces 1 additional target, and vents 8 Heat (-25% movement speed while drawing).',
+    mainFunctionalTypes: ['Longbow', 'Greatbow', 'Recurve Bow', 'Shortbow', 'Compound Bow'],
+    requiresTwoHandMainOnly: false,
+    allowsSingleOrTwoHandMain: true,
+    offhandFunctionalTypes: ['Quiver', 'Munitions', 'Throwing Knife', 'Dagger'],
+    allowAuxSlot3Match: true,
+    allowedLoadBrackets: ['light', 'medium'],
     passiveModifiers: {
-      damageMult: 1.16,
-      armorThresholdBypassRatio: 0.25,
-      extraArmorDentOnHit: 6,
-      shieldBypassRatio: 0.1,
-      perfectBlockWindowBonusSec: 0.06,
-      stabilityBonusFlat: 25,
-      chargeMuMultiplier: 1.35,
-      attackMoveSpeedFloor: 0.4,
-      guardMoveSpeedFloor: 0.68,
-      reloadDurationMult: 1.0,
+      damageMult: 1.25,
+      armorThresholdBypassRatio: 0.4,
+      extraArmorDentOnHit: 5,
+      shieldBypassRatio: 0.2,
+      perfectBlockWindowBonusSec: 0.04,
+      stabilityBonusFlat: 10,
+      chargeMuMultiplier: 1.0,
+      attackMoveSpeedFloor: 0.55,
+      guardMoveSpeedFloor: 0.8,
+      reloadDurationMult: 0.82,
       heatVentOnAction5: 8,
     },
     action2: {
-      name: 'Sarissa Measured Advance',
-      shortLabel: 'SARISSA POKE',
+      name: 'Kai Peak-Draw Bodkin Release',
+      shortLabel: 'KAI RELEASE',
       description:
-        'Long-corridor two-handed pike thrust stabilized by the shoulder-slung shield harness.',
-      damage: 44,
+        'Full-draw asymmetric yumi release (+35% BCU at peak charge) that pierces 1 additional target and vents 8 Heat.',
+      damage: 54,
       damageType: 'Pierce',
       damageFamily: 'Kinetic',
-      heatCost: 11,
-      cooldownSec: 3.6,
-      tellDurationSec: 0.15,
-      actionDurationSec: 0.3,
-      range: 56,
-    },
-    action4: {
-      name: 'Shoulder-Slung Pelte Wall',
-      shortLabel: 'PELTE BRACE',
-      description:
-        'Locks the heavy shield on the lead shoulder (+25 Stability) while keeping the pike leveled against incoming charges.',
-      damage: 24,
-      damageType: 'Impact',
-      damageFamily: 'Kinetic',
-      heatCost: 7,
-      cooldownSec: 0,
-      tellDurationSec: 0.08,
-      actionDurationSec: 0.34,
-      range: 28,
-      isBlock: true,
-    },
-    action5: {
-      name: 'Syntagma Charge-Breaker',
-      shortLabel: 'CHARGE BREAKER',
-      description:
-        'Plants the butt-spike into the deck and unleashes a massive anti-charge impalement that punishes forward enemy momentum.',
-      damage: 60,
-      damageType: 'Pierce',
-      damageFamily: 'Kinetic',
-      heatCost: 16,
-      cooldownSec: 6.0,
-      tellDurationSec: 0.18,
-      actionDurationSec: 0.34,
-      range: 58,
-    },
-  },
-
-  // 19. Cataphract Specialist (Tier III · Fighter / Warrior-Guardian)
-  {
-    featId: 'cataphract_specialist',
-    featName: 'Cataphract Specialist',
-    stanceId: 'stance_cataphract',
-    stanceName: 'Contus Clibanarii Stance',
-    shortTag: 'CATAPHRACT [LANCE]',
-    umbrella: 'Fighter',
-    skillId: 'Guardian',
-    tier: 'III',
-    synergyCategory: 'Frame Plating & Defense',
-    gemSockets: [
-      { gemId: 'titanite', count: 1 },
-      { gemId: 'carnelian', count: 1 },
-    ],
-    requiredEquipmentLabel:
-      'Lance/Pike/Boar Spear/Mace/Hammer (+ optional Shield or Mace) · Heavy Load',
-    doctrineSummary:
-      'Unlocks Clibanarii heavy shock-cavalry doctrine: 1.40x charge momentum transfer (m_eff), +24 Stability, and devastating booster-lance couched impacts.',
-    mainFunctionalTypes: ['Lance', 'Pike', 'Boar Spear', 'Mace', 'Hammer'],
-    allowsSingleOrTwoHandMain: true,
-    offhandFunctionalTypes: ['Heater', 'Norman', 'Scutum', 'Tower', 'Corona', 'Rhom', 'Mace', 'Hammer'],
-    offhandCategories: ['Shields', 'Impact & Axes'],
-    allowedLoadBrackets: ['medium', 'heavy'],
-    passiveModifiers: {
-      damageMult: 1.18,
-      armorThresholdBypassRatio: 0.28,
-      extraArmorDentOnHit: 8,
-      shieldBypassRatio: 0.15,
-      perfectBlockWindowBonusSec: 0.06,
-      stabilityBonusFlat: 24,
-      chargeMuMultiplier: 1.4,
-      attackMoveSpeedFloor: 0.48,
-      guardMoveSpeedFloor: 0.72,
-      reloadDurationMult: 1.0,
-      heatVentOnAction5: 10,
-    },
-    action2: {
-      name: 'Contus Couched Shock-Thrust',
-      shortLabel: 'CONTUS CHARGE',
-      description:
-        'Locks the heavy lance/mace under the shoulder actuator to transfer full frame mass into an armor-shattering thrust.',
-      damage: 48,
-      damageType: 'Pierce',
-      damageFamily: 'Kinetic',
-      heatCost: 11,
-      cooldownSec: 3.6,
+      heatCost: 8,
+      cooldownSec: 3.2,
       tellDurationSec: 0.16,
-      actionDurationSec: 0.3,
-      range: 54,
+      actionDurationSec: 0.28,
+      range: 170,
+      isChargeable: true,
+      maxChargeSec: 0.9,
+      ammoCount: 1,
     },
     action4: {
-      name: 'Clibanarii Scale-Barding Brace',
-      shortLabel: 'BARDING BRACE',
+      name: 'Yugaeri Bow-Limb Deflection & Step',
+      shortLabel: 'BOW DEFLECT',
       description:
-        'Braces the heavy lamellar/plate chassis (+24 Stability), shrugging off incoming fire while building forward charge momentum.',
-      damage: 22,
+        'Uses the reinforced composite yumi limb to glance aside incoming strikes while sliding backward into draw posture.',
+      damage: 14,
       damageType: 'Impact',
       damageFamily: 'Kinetic',
-      heatCost: 6,
+      heatCost: 5,
       cooldownSec: 0,
-      tellDurationSec: 0.07,
-      actionDurationSec: 0.34,
-      range: 28,
+      tellDurationSec: 0.06,
+      actionDurationSec: 0.3,
+      range: 24,
       isBlock: true,
     },
     action5: {
-      name: 'Royal Cataphract Overrun Slam',
-      shortLabel: 'OVERRUN SLAM',
+      name: 'Heki-Ryu Armor-Piercing Sky Volley',
+      shortLabel: 'HEKI VOLLEY',
       description:
-        'Surges forward with a full-mass lance/warhammer impact (1.40x charge m_eff) that knocks down targets and vents 10 Heat.',
+        'Lofts a 3-arrow armor-piercing volley that rains down on locked targets, bypassing 40% THR and venting 8 Heat.',
       damage: 66,
-      damageType: 'Impact',
+      damageType: 'Pierce',
       damageFamily: 'Kinetic',
-      heatCost: 16,
-      cooldownSec: 5.8,
+      heatCost: 14,
+      cooldownSec: 5.4,
       tellDurationSec: 0.18,
-      actionDurationSec: 0.34,
-      range: 54,
+      actionDurationSec: 0.32,
+      range: 180,
+      ammoCount: 3,
     },
   },
 
-  // 20. Zweihander Specialist (Tier III · Rogue / Warrior-Marauder)
+  // S-14: Outlaw Snap-Volley (Tier II · Rogue/Marauder)
   {
-    featId: 'zweihander_specialist',
-    featName: 'Zweihander Specialist',
-    stanceId: 'stance_zweihander',
-    stanceName: 'Landsknecht Doppelsöldner Stance',
-    shortTag: 'LANDSKNECHT [2H]',
+    nodeCode: 'S-14',
+    branchLabel: 'Hybrid, Ranged & Magitech Caster Codices',
+    featId: 'repeating_arbalest_specialist',
+    featName: 'Outlaw Snap-Volley',
+    stanceId: 'stance_outlaw_snap_volley',
+    stanceName: 'Outlaw Snap-Volley Skirmish Stance',
+    shortTag: 'S-14 SNAP-VOLLEY',
     umbrella: 'Rogue',
     skillId: 'Marauder',
-    tier: 'III',
-    synergyCategory: 'Melee & CQC',
-    gemSockets: [
-      { gemId: 'carnelian', count: 1 },
-      { gemId: 'spinel', count: 1 },
-    ],
-    requiredEquipmentLabel:
-      'Zweihander/Flamberge/Executioner Sword/Odachi/Dadao/Bastard Sword (2H Grip) · Medium/Heavy Load',
+    tier: 'II',
+    synergyCategory: 'Ballistics & Ordnance',
+    gemSockets: [{ gemId: 'hematite', count: 1 }],
+    requiredEquipmentLabel: 'Shortbow / Recurve Bow / Repeating Crossbow · Light/Medium Load',
     doctrineSummary:
-      'Unlocks Landsknecht Doppelsöldner greatsword area-denial arcs and Halbschwert half-swording: +30% THR bypass, +18 Stability, and 360° Montante wheels.',
+      'Firing within 0.8s of a Dash (`[B]`) fires a free bonus projectile at 50% BCU with zero extra heat (-15% max effective range).',
     mainFunctionalTypes: [
-      'Zweihander',
-      'Flamberge',
-      'Executioner Sword',
-      'Odachi',
-      'Dadao',
-      'Bastard Sword',
+      'Shortbow',
+      'Recurve Bow',
+      'Repeating Crossbow',
+      'Hand Crossbow',
+      'Arbalest',
+      'Compound Bow',
     ],
-    requiresTwoHandMainOnly: true,
-    offhandFunctionalTypes: [],
-    allowedLoadBrackets: ['medium', 'heavy'],
+    allowsSingleOrTwoHandMain: true,
+    offhandFunctionalTypes: [
+      'Quiver',
+      'Munitions',
+      'Buckler',
+      'Disc',
+      'Hand Crossbow',
+      'Throwing Knife',
+    ],
+    allowAuxSlot3Match: true,
+    allowedLoadBrackets: ['light', 'medium'],
     passiveModifiers: {
-      damageMult: 1.18,
-      armorThresholdBypassRatio: 0.3,
-      extraArmorDentOnHit: 7,
-      shieldBypassRatio: 0.15,
-      perfectBlockWindowBonusSec: 0.08,
-      stabilityBonusFlat: 18,
-      chargeMuMultiplier: 1.3,
-      attackMoveSpeedFloor: 0.52,
-      guardMoveSpeedFloor: 0.72,
-      reloadDurationMult: 1.0,
+      damageMult: 1.2,
+      armorThresholdBypassRatio: 0.25,
+      extraArmorDentOnHit: 4,
+      shieldBypassRatio: 0.22,
+      perfectBlockWindowBonusSec: 0.05,
+      stabilityBonusFlat: 10,
+      chargeMuMultiplier: 1.15,
+      attackMoveSpeedFloor: 0.8,
+      guardMoveSpeedFloor: 0.88,
+      reloadDurationMult: 0.7,
       heatVentOnAction5: 10,
     },
     action2: {
-      name: 'Halbschwert Ricasso Armor-Spike',
-      shortLabel: 'HALBSCHWERT',
+      name: 'Post-Dash Twin Snap-Shot',
+      shortLabel: 'SNAP-SHOT',
       description:
-        'Grips the leather-wrapped ricasso half-sword style to drive the rigid point through plate seams (+30% THR bypass).',
+        'Instant snap-shot that fires an automatic +50% BCU bonus bolt with zero extra heat when triggered after a Dash.',
       damage: 46,
       damageType: 'Pierce',
       damageFamily: 'Kinetic',
-      heatCost: 10,
-      cooldownSec: 3.4,
-      tellDurationSec: 0.15,
-      actionDurationSec: 0.28,
-      range: 44,
-    },
-    action4: {
-      name: 'Pariorhaken Parrying-Lug Ward',
-      shortLabel: 'PARIORHAKEN',
-      description:
-        'Catches enemy blades on the forward parrying lugs (+0.08s Perfect Block window, +18 Stability) before levering them aside.',
-      damage: 22,
-      damageType: 'Impact',
-      damageFamily: 'Kinetic',
-      heatCost: 6,
-      cooldownSec: 0,
-      tellDurationSec: 0.07,
-      actionDurationSec: 0.34,
-      range: 28,
-      isBlock: true,
-    },
-    action5: {
-      name: 'Doppelsöldner Montante Alley-Clearer',
-      shortLabel: 'MONTANTE WHEEL',
-      description:
-        'Whirls the greatsword in a 360° area-denial wheel that maintains 52% glide speed and cleaves all surrounding hostiles.',
-      damage: 64,
-      damageType: 'Impact',
-      damageFamily: 'Kinetic',
-      heatCost: 16,
-      cooldownSec: 5.8,
-      tellDurationSec: 0.18,
-      actionDurationSec: 0.34,
-      range: 46,
-    },
-  },
-
-  // 21. Siege Battery Specialist (Tier III · Rogue / Warrior-Marauder)
-  {
-    featId: 'artillery_battery_specialist',
-    featName: 'Siege Battery Specialist',
-    stanceId: 'stance_siege_battery',
-    stanceName: 'Bombardier Fire-Mission Stance',
-    shortTag: 'BOMBARDIER [ORD]',
-    umbrella: 'Rogue',
-    skillId: 'Marauder',
-    tier: 'III',
-    synergyCategory: 'Ballistics & Ordnance',
-    gemSockets: [
-      { gemId: 'carnelian', count: 1 },
-      { gemId: 'hematite', count: 1 },
-    ],
-    requiredEquipmentLabel:
-      'Blast/Meteoric/Nova/Stellar/Beam Caster + Rack/Battery/Pangao/Plumbata/Bandolier · Medium/Heavy Load',
-    doctrineSummary:
-      'Synchronizes heavy Caster fire-control with dorsal Ordnance Racks/Batteries: simultaneous main+dorsal broadside salvos without swap delay and +18 Stability.',
-    mainFunctionalTypes: [
-      'Blast Caster',
-      'Meteoric Caster',
-      'Nova Caster',
-      'Stellar Caster',
-      'Beam Caster',
-      'Bolt Caster',
-      'Pulse Caster',
-    ],
-    mainCategories: ['Casters'],
-    offhandFunctionalTypes: ['Rack', 'Battery', 'Pangao', 'Plumbata', 'Bandolier'],
-    allowAuxSlot3Match: true,
-    allowedLoadBrackets: ['medium', 'heavy'],
-    passiveModifiers: {
-      damageMult: 1.18,
-      armorThresholdBypassRatio: 0.25,
-      extraArmorDentOnHit: 8,
-      shieldBypassRatio: 0.15,
-      perfectBlockWindowBonusSec: 0,
-      stabilityBonusFlat: 18,
-      chargeMuMultiplier: 1.15,
-      attackMoveSpeedFloor: 0.5,
-      guardMoveSpeedFloor: 0.7,
-      reloadDurationMult: 0.75,
-      heatVentOnAction5: 12,
-    },
-    action2: {
-      name: 'Target-Lock Designator Bombard',
-      shortLabel: 'DESIGNATOR',
-      description:
-        'Fires a heavy siege-caster shell that paints the target for dorsal rack homing and shreds +8 Armor Durability.',
-      damage: 46,
-      damageType: 'Blast',
-      damageFamily: 'Kinetic',
-      heatCost: 10,
-      cooldownSec: 3.4,
-      tellDurationSec: 0.14,
-      actionDurationSec: 0.26,
-      range: 140,
+      heatCost: 8,
+      cooldownSec: 2.9,
+      tellDurationSec: 0.11,
+      actionDurationSec: 0.24,
+      range: 130,
       ammoCount: 2,
     },
     action4: {
-      name: 'Dorsal Micro-Pod Counter-Volley',
-      shortLabel: 'POD VOLLEY',
+      name: 'Prod-Whip Deflection & Magazine Crank',
+      shortLabel: 'CRANK PARRY',
       description:
-        'Triggers the dorsal Rack/Battery directly alongside the main caster without swapping weapon ownership.',
-      damage: 40,
-      damageType: 'Blast',
+        'Checks close threats with the steel crossbow prod while cycling the magazine lever to vent 6 Heat.',
+      damage: 16,
+      damageType: 'Impact',
       damageFamily: 'Kinetic',
-      heatCost: 9,
-      cooldownSec: 4.0,
-      tellDurationSec: 0.12,
-      actionDurationSec: 0.24,
-      range: 135,
-      ammoCount: 3,
+      heatCost: 4,
+      cooldownSec: 0,
+      tellDurationSec: 0.06,
+      actionDurationSec: 0.32,
+      range: 24,
+      isBlock: true,
     },
     action5: {
-      name: 'Synchronized Full-Broadside Salvo',
-      shortLabel: 'FULL SALVO',
+      name: 'Hopper-Dump Saturation Burst',
+      shortLabel: 'HOPPER DUMP',
       description:
-        'Fires main-hand Caster and dorsal Ordnance Carrier simultaneously in a saturation barrage while venting 12 Heat.',
-      damage: 66,
-      damageType: 'Blast',
+        'Slams the repeating lever through a full 5-bolt suppression fan while maintaining 80% skirmish glide speed.',
+      damage: 62,
+      damageType: 'Pierce',
       damageFamily: 'Kinetic',
       heatCost: 14,
-      cooldownSec: 5.8,
+      cooldownSec: 5.0,
+      tellDurationSec: 0.14,
+      actionDurationSec: 0.3,
+      range: 135,
+      ammoCount: 5,
+    },
+  },
+
+  // S-15: Siege Battery (Tier III · Fighter/Guardian)
+  {
+    nodeCode: 'S-15',
+    branchLabel: 'Hybrid, Ranged & Magitech Caster Codices',
+    featId: 'artillery_battery_specialist',
+    featName: 'Siege Battery',
+    stanceId: 'stance_siege_battery',
+    stanceName: 'Bombardier Siege Battery Stance',
+    shortTag: 'S-15 SIEGE [BATTERY]',
+    umbrella: 'Fighter',
+    skillId: 'Guardian',
+    tier: 'III',
+    synergyCategory: 'Ballistics & Ordnance',
+    gemSockets: [
+      { gemId: 'titanite', count: 1 },
+      { gemId: 'hematite', count: 1 },
+    ],
+    requiredEquipmentLabel: 'Heavy Crossbow / Arbalest / Siege Bow + Dorsal Carrier or Pavise · Medium/Heavy Load',
+    doctrineSummary:
+      'While stationary (`μ = 0`), eliminates recoil, grants +30% Projectile Impulse, and auto-feeds Dorsal Carrier ammo (-35% weapon swap speed).',
+    mainFunctionalTypes: [
+      'Arbalest',
+      'Heavy Crossbow',
+      'Greatbow',
+      'Longbow',
+      'Compound Bow',
+      'Nova Caster',
+      'Stellar Caster',
+      'Beam Caster',
+      'Wave Caster',
+    ],
+    mainCategories: ['Bows', 'Casters', 'Carriers & Munitions'],
+    allowsSingleOrTwoHandMain: true,
+    offhandFunctionalTypes: [
+      'Ordnance',
+      'Battery',
+      'Munitions',
+      'Quiver',
+      'Pavise',
+      'Tower Shield',
+      'Corona',
+    ],
+    offhandCategories: ['Carriers & Munitions', 'Shields'],
+    allowAuxSlot3Match: true,
+    allowedLoadBrackets: ['medium', 'heavy'],
+    passiveModifiers: {
+      damageMult: 1.24,
+      armorThresholdBypassRatio: 0.35,
+      extraArmorDentOnHit: 8,
+      shieldBypassRatio: 0.25,
+      perfectBlockWindowBonusSec: 0.06,
+      stabilityBonusFlat: 26,
+      chargeMuMultiplier: 1.15,
+      attackMoveSpeedFloor: 0.5,
+      guardMoveSpeedFloor: 0.78,
+      reloadDurationMult: 0.68,
+      heatVentOnAction5: 12,
+    },
+    action2: {
+      name: 'Anchored Cranequin Siege Bolt',
+      shortLabel: 'SIEGE BOLT',
+      description:
+        'Zero-recoil anchored siege discharge (+30% Projectile Impulse) that punches through heavy plating and auto-feeds from Dorsal Carrier.',
+      damage: 56,
+      damageType: 'Pierce',
+      damageFamily: 'Kinetic',
+      heatCost: 11,
+      cooldownSec: 3.4,
+      tellDurationSec: 0.16,
+      actionDurationSec: 0.28,
+      range: 165,
+      ammoCount: 1,
+    },
+    action4: {
+      name: 'Pavise Ground-Spade Rampart',
+      shortLabel: 'PAVISE RAMPART',
+      description:
+        'Deploys the grounded Pavise / blast shield (+0.06s window, +26 Stability) to absorb incoming artillery fire.',
+      damage: 22,
+      damageType: 'Impact',
+      damageFamily: 'Kinetic',
+      heatCost: 5,
+      cooldownSec: 0,
+      tellDurationSec: 0.06,
+      actionDurationSec: 0.38,
+      range: 32,
+      isBlock: true,
+    },
+    action5: {
+      name: 'Synchronized Dorsal Salvo Barrage',
+      shortLabel: 'DORSAL SALVO',
+      description:
+        'Fires main-hand Siege Bow/Arbalest and Dorsal Carrier simultaneously in a saturation barrage while venting 12 Heat.',
+      damage: 70,
+      damageType: 'Blast',
+      damageFamily: 'Kinetic',
+      heatCost: 15,
+      cooldownSec: 5.6,
       tellDurationSec: 0.18,
       actionDurationSec: 0.32,
-      range: 150,
+      range: 170,
       ammoCount: 4,
     },
   },
 
-  // 22. Archmage Staff Specialist (Tier III · Scholar / Warrior-Wizard)
+  // S-16: Spellblade Conduit-Strike (Tier II · Scholar/Wizard)
   {
+    nodeCode: 'S-16',
+    branchLabel: 'Hybrid, Ranged & Magitech Caster Codices',
+    featId: 'battlemage_specialist',
+    featName: 'Spellblade Conduit-Strike',
+    stanceId: 'stance_spellblade',
+    stanceName: 'Aether-Conduit Spellblade Stance',
+    shortTag: 'S-16 SPELLBLADE',
+    umbrella: 'Scholar',
+    skillId: 'Wizard',
+    tier: 'II',
+    synergyCategory: 'Reactor & Thermal',
+    gemSockets: [{ gemId: 'kyanite', count: 1 }],
+    requiredEquipmentLabel: '1H Melee Blade + 1H Caster / Focus Mote · Light/Medium Load',
+    doctrineSummary:
+      'Melee hits build Flux Charges (up to 3); next Caster shot consumes all charges for +20% BCU per charge and -25% Heat cost (-15% physical Armor Rating).',
+    mainFunctionalTypes: [
+      'Arming Sword',
+      'Spatha',
+      'Rapier',
+      'Estoc',
+      'Katana',
+      'Sabre',
+      'Cutlass',
+      'Bastard Sword',
+    ],
+    offhandFunctionalTypes: [
+      'Mote',
+      'Disc',
+      'Corona',
+      'Pulse Caster',
+      'Beam Caster',
+      'Wave Caster',
+      'Arc Caster',
+      'Rhom',
+    ],
+    offhandCategories: ['Casters', 'Carriers & Munitions'],
+    allowAuxSlot3Match: true,
+    allowedLoadBrackets: ['light', 'medium'],
+    passiveModifiers: {
+      damageMult: 1.2,
+      armorThresholdBypassRatio: 0.28,
+      extraArmorDentOnHit: 4,
+      shieldBypassRatio: 0.32,
+      perfectBlockWindowBonusSec: 0.07,
+      stabilityBonusFlat: 10,
+      chargeMuMultiplier: 1.14,
+      attackMoveSpeedFloor: 0.68,
+      guardMoveSpeedFloor: 0.85,
+      reloadDurationMult: 0.78,
+      heatVentOnAction5: 14,
+    },
+    action2: {
+      name: 'Flux-Imbued Arc-Edge Lunge',
+      shortLabel: 'FLUX LUNGE',
+      description:
+        'Channels off-hand caster energy along the blade edge to build Flux Charges and bypass 32% of Shields.',
+      damage: 46,
+      damageType: 'Beam',
+      damageFamily: 'Energy',
+      heatCost: 8,
+      cooldownSec: 3.0,
+      tellDurationSec: 0.13,
+      actionDurationSec: 0.25,
+      range: 48,
+    },
+    action4: {
+      name: 'Refractive Mote Deflection Ward',
+      shortLabel: 'FLUX PARRY',
+      description:
+        'Projects a localized kyanite barrier (+0.07s window) that converts deflected kinetic energy into Flux Charge.',
+      damage: 20,
+      damageType: 'Pulse',
+      damageFamily: 'Energy',
+      heatCost: 4,
+      cooldownSec: 0,
+      tellDurationSec: 0.05,
+      actionDurationSec: 0.34,
+      range: 26,
+      isBlock: true,
+    },
+    action5: {
+      name: 'Triple-Flux Conduit Discharge',
+      shortLabel: 'CONDUIT BLAST',
+      description:
+        'Consumes 3 Flux Charges (+60% BCU, -25% Heat cost) to fire a point-blank arclight beam while venting 14 Heat.',
+      damage: 64,
+      damageType: 'Beam',
+      damageFamily: 'Energy',
+      heatCost: 8,
+      cooldownSec: 5.0,
+      tellDurationSec: 0.15,
+      actionDurationSec: 0.28,
+      range: 110,
+      ammoCount: 1,
+    },
+  },
+
+  // S-17: Archmage Focal-Beam (Tier III · Scholar/Wizard)
+  {
+    nodeCode: 'S-17',
+    branchLabel: 'Hybrid, Ranged & Magitech Caster Codices',
     featId: 'manacore_staff_specialist',
-    featName: 'Archmage Staff Specialist',
+    featName: 'Archmage Focal-Beam',
     stanceId: 'stance_archmage_staff',
-    stanceName: 'Astral Fulcrum Stance',
-    shortTag: 'ARCHMAGE [FULCRUM]',
+    stanceName: 'Astral Fulcrum Focal-Beam Stance',
+    shortTag: 'S-17 ARCHMAGE [BEAM]',
     umbrella: 'Scholar',
     skillId: 'Wizard',
     tier: 'III',
     synergyCategory: 'Reactor & Thermal',
     gemSockets: [
       { gemId: 'kyanite', count: 1 },
-      { gemId: 'rubellite', count: 1 },
+      { gemId: 'charoite', count: 1 },
     ],
-    requiredEquipmentLabel:
-      'Spetum/Partisan/Short Spear/Stellar/Beam/Wave Caster (+ optional Mote/Corona/Battery/Kaad/Pangao) · Light/Medium Load',
+    requiredEquipmentLabel: '2H Staff Caster / Heavy Beam Caster · Light/Medium Load',
     doctrineSummary:
-      'Unlocks Astral Fulcrum pole-conduit channeling: +18% Beam/Wave/Pulse damage, refractive phase-warding, and 18 Reactor Heat purge discharges.',
+      'Sustained Beam/Wave channeling ramps damage by +12% per 0.5s (up to +48%) and pierces all targets in line (-40% movement speed while channeling).',
     mainFunctionalTypes: [
-      'Spetum',
-      'Partisan',
-      'Short Spear',
-      'Winged Spear',
       'Stellar Caster',
       'Beam Caster',
       'Wave Caster',
       'Arc Caster',
       'Nova Caster',
+      'Spetum',
+      'Partisan',
+      'Short Spear',
     ],
     mainCategories: ['Casters', 'Spears'],
     allowsSingleOrTwoHandMain: true,
     offhandFunctionalTypes: ['Mote', 'Corona', 'Battery', 'Kaad', 'Pangao', 'Disc', 'Rhom'],
     allowAuxSlot3Match: true,
-    allowedLoadBrackets: ['light', 'medium', 'heavy'],
+    allowedLoadBrackets: ['light', 'medium'],
     passiveModifiers: {
-      damageMult: 1.18,
-      armorThresholdBypassRatio: 0.28,
-      extraArmorDentOnHit: 4,
-      shieldBypassRatio: 0.22,
+      damageMult: 1.26,
+      armorThresholdBypassRatio: 0.35,
+      extraArmorDentOnHit: 5,
+      shieldBypassRatio: 0.28,
       perfectBlockWindowBonusSec: 0.07,
-      stabilityBonusFlat: 12,
+      stabilityBonusFlat: 14,
       chargeMuMultiplier: 1.05,
-      attackMoveSpeedFloor: 0.6,
+      attackMoveSpeedFloor: 0.55,
       guardMoveSpeedFloor: 0.78,
-      reloadDurationMult: 0.75,
+      reloadDurationMult: 0.72,
       heatVentOnAction5: 18,
     },
     action2: {
-      name: 'Astral Fulcrum Collimated Lance',
-      shortLabel: 'ASTRAL LANCE',
+      name: 'Collimated Focal-Beam Lance',
+      shortLabel: 'FOCAL BEAM',
       description:
-        'Plants the conduit shaft as a harmonic fulcrum to project a high-density arclight beam downrange.',
-      damage: 46,
+        'Continuous focal beam that ramps up to +48% damage and pierces all targets in line.',
+      damage: 52,
       damageType: 'Beam',
       damageFamily: 'Energy',
       heatCost: 9,
       cooldownSec: 3.2,
       tellDurationSec: 0.14,
-      actionDurationSec: 0.26,
-      range: 140,
+      actionDurationSec: 0.28,
+      range: 155,
       ammoCount: 1,
     },
     action4: {
       name: 'Harmonic Phase-Screen Ward',
       shortLabel: 'PHASE SCREEN',
       description:
-        'Pulses the staff/mote resonator to project a refractive phase screen (+0.07s Perfect Block window) that absorbs energy and kinetic fire.',
+        'Pulses the staff resonator to project a refractive phase screen (+0.07s Perfect Block window).',
       damage: 22,
       damageType: 'Pulse',
       damageFamily: 'Energy',
@@ -2093,135 +1679,349 @@ export const SPECIALIST_STANCE_LIST: SpecialistStanceDefinition[] = [
       isBlock: true,
     },
     action5: {
-      name: 'Thermal Purge & Singularity Discharge',
-      shortLabel: 'THERMAL PURGE',
+      name: 'Singularity Convergence Purge',
+      shortLabel: 'CONVERGENCE',
       description:
-        'Dumps 18 Reactor Heat through the astral fulcrum to unleash a piercing Beam/Wave convergence blast.',
-      damage: 62,
+        'Dumps 18 Reactor Heat through the focal staff to unleash a line-piercing Beam/Wave convergence discharge.',
+      damage: 68,
       damageType: 'Wave',
       damageFamily: 'Energy',
       heatCost: -18,
-      cooldownSec: 5.5,
+      cooldownSec: 5.4,
       tellDurationSec: 0.16,
       actionDurationSec: 0.3,
-      range: 150,
+      range: 165,
       ammoCount: 2,
+    },
+  },
+
+  // S-18: Hierophant Ward-Scepter (Tier II · Scholar/Cleric)
+  {
+    nodeCode: 'S-18',
+    branchLabel: 'Hybrid, Ranged & Magitech Caster Codices',
+    featId: 'scepter_orb_specialist',
+    featName: 'Hierophant Ward-Scepter',
+    stanceId: 'stance_scepter_ward',
+    stanceName: 'Hierophant Sanctum-Scepter Stance',
+    shortTag: 'S-18 HIEROPHANT [WARD]',
+    umbrella: 'Scholar',
+    skillId: 'Cleric',
+    tier: 'II',
+    synergyCategory: 'Optics & Support',
+    gemSockets: [{ gemId: 'moonstone', count: 1 }],
+    requiredEquipmentLabel: '1H Mace / Scepter + Shield or Focus Orb/Mote · Medium/Heavy Load',
+    doctrineSummary:
+      'Melee Finisher and Perfect Blocks emit a 4m Sanctum Pulse restoring +22 Shield Capacity and venting 8 Heat (-12% direct attack BCU).',
+    mainFunctionalTypes: ['Flanged Mace', 'Morningstar', 'Warhammer', 'Flail', 'Pulse Caster', 'Wave Caster'],
+    offhandFunctionalTypes: [
+      'Mote',
+      'Disc',
+      'Corona',
+      'Heater Shield',
+      'Kite Shield',
+      'Round Shield',
+      'Buckler',
+      'Rhom',
+    ],
+    allowAuxSlot3Match: true,
+    allowedLoadBrackets: ['medium', 'heavy'],
+    passiveModifiers: {
+      damageMult: 1.14,
+      armorThresholdBypassRatio: 0.25,
+      extraArmorDentOnHit: 6,
+      shieldBypassRatio: 0.15,
+      perfectBlockWindowBonusSec: 0.09,
+      stabilityBonusFlat: 18,
+      chargeMuMultiplier: 1.12,
+      attackMoveSpeedFloor: 0.62,
+      guardMoveSpeedFloor: 0.88,
+      reloadDurationMult: 0.85,
+      heatVentOnAction5: 14,
+    },
+    action2: {
+      name: 'Consecrated Scepter Smite & Pulse',
+      shortLabel: 'SANCTUM SMITE',
+      description:
+        'Crushing scepter strike that dents 6 Armor DUR and emits a 4m Sanctum Pulse (+22 Shield, -8 Heat).',
+      damage: 42,
+      damageType: 'Impact',
+      damageFamily: 'Kinetic',
+      heatCost: 8,
+      cooldownSec: 3.1,
+      tellDurationSec: 0.14,
+      actionDurationSec: 0.26,
+      range: 42,
+    },
+    action4: {
+      name: 'Aegis Reliquary Sanctuary Ward',
+      shortLabel: 'SANCTUM WARD',
+      description:
+        'Raises the warded shield/orb (+0.09s Perfect Block window) to trigger a 4m Sanctum Pulse (+22 Shield & -8 Heat on Perfect Block).',
+      damage: 20,
+      damageType: 'Pulse',
+      damageFamily: 'Energy',
+      heatCost: 4,
+      cooldownSec: 0,
+      tellDurationSec: 0.05,
+      actionDurationSec: 0.36,
+      range: 28,
+      isBlock: true,
+    },
+    action5: {
+      name: 'Hierophant Benediction Shockwave',
+      shortLabel: 'BENEDICTION',
+      description:
+        'Grounds the scepter to discharge a 360-degree radiant wave that restores +22 Shield Capacity and vents 14 Heat.',
+      damage: 54,
+      damageType: 'Wave',
+      damageFamily: 'Energy',
+      heatCost: -14,
+      cooldownSec: 5.2,
+      tellDurationSec: 0.16,
+      actionDurationSec: 0.3,
+      range: 84,
     },
   },
 ];
 
 /**
- * Canonical v2.3 `doc_*` slug for each of the 22 Specialist Martial Stances (`1A Combat Records & Martial Mastery`).
+ * S-19: Balmung Over-Drive Codex (§5 — Bespoke Legendary Weapon Codex).
+ * Intrinsic to the `PNSY Balmung Greatsword` (`leg_balmung`); does not consume a normal feat unlock point
+ * (`0` Gems) and automatically overrides Action 4 (`[Y]`) at Priority 1 (`Rule P-10`) when equipped.
+ */
+export const BALMUNG_OVERDRIVE_CODEX_STANCE: SpecialistStanceDefinition = {
+  nodeCode: 'S-19',
+  branchLabel: 'Bespoke Legendary Weapon Codex',
+  featId: 'balmung_overdrive_codex',
+  featName: 'Balmung Over-Drive Codex',
+  stanceId: 'stance_balmung_overdrive',
+  stanceName: 'Balmung Gram Counter-Slash Codex',
+  shortTag: 'S-19 BALMUNG [P1 GRAM]',
+  umbrella: 'Fighter',
+  skillId: 'Warrior',
+  tier: 'V',
+  synergyCategory: 'Melee & CQC',
+  gemSockets: [],
+  isBespokeOverride: true,
+  requiredWeaponBaseId: 'leg_balmung',
+  requiredEquipmentLabel: 'PNSY Balmung Greatsword (2H Legendary Greatsword)',
+  doctrineSummary:
+    'Priority 1 Action 4 (`[Y]`) Override — Gram Counter-Slash: 0.34s Perfect Block window negates 100% of melee damage and auto-triggers a 180 BCU counter-slash with 1.5x Stagger (cannot be manually overridden; strict 2H grip).',
+  mainFunctionalTypes: ['Zweihander', 'Claymore', 'Bastard Sword'],
+  requiresTwoHandMainOnly: true,
+  offhandFunctionalTypes: [],
+  allowedLoadBrackets: ['light', 'medium', 'heavy'],
+  passiveModifiers: {
+    damageMult: 1.3,
+    armorThresholdBypassRatio: 0.45,
+    extraArmorDentOnHit: 9,
+    shieldBypassRatio: 0.35,
+    perfectBlockWindowBonusSec: 0.1,
+    stabilityBonusFlat: 30,
+    chargeMuMultiplier: 1.35,
+    attackMoveSpeedFloor: 0.65,
+    guardMoveSpeedFloor: 0.85,
+    reloadDurationMult: 1.0,
+    heatVentOnAction5: 16,
+  },
+  action2: {
+    name: 'Dragon-Slayer Solar Arc Cleave',
+    shortLabel: 'SOLAR CLEAVE',
+    description:
+      'Over-drive thermal greatsword cleave that bypasses 45% Armor Threshold and sears targets along an arclight wave.',
+    damage: 64,
+    damageType: 'Pierce',
+    damageFamily: 'Kinetic',
+    heatCost: 12,
+    cooldownSec: 3.2,
+    tellDurationSec: 0.14,
+    actionDurationSec: 0.28,
+    range: 64,
+  },
+  action4: {
+    name: 'Gram Counter-Slash (Priority 1 Override)',
+    shortLabel: 'P1 GRAM COUNTER',
+    description:
+      '0.34s Perfect Block window negates 100% of incoming melee damage and automatically triggers a 180 BCU counter-slash with 1.5x Stagger.',
+    damage: 180,
+    damageType: 'Pierce',
+    damageFamily: 'Kinetic',
+    heatCost: 0,
+    cooldownSec: 0,
+    tellDurationSec: 0.04,
+    actionDurationSec: 0.34,
+    range: 58,
+    isBlock: true,
+  },
+  action5: {
+    name: 'Fafnir Ruin Over-Drive Finale',
+    shortLabel: 'FAFNIR RUIN',
+    description:
+      'Unleashes Balmung’s full reactor reservoir in a devastating forward wave while venting 16 Heat.',
+    damage: 88,
+    damageType: 'Wave',
+    damageFamily: 'Energy',
+    heatCost: -16,
+    cooldownSec: 5.5,
+    tellDurationSec: 0.18,
+    actionDurationSec: 0.34,
+    range: 84,
+  },
+};
+
+/**
+ * Combined list of all 18 Bucket B Martial Codices (`S-01`..`S-18`) + `S-19 Balmung Over-Drive Codex`.
+ */
+export const ALL_MARTIAL_CODEX_STANCES: SpecialistStanceDefinition[] = [
+  ...SPECIALIST_STANCE_LIST,
+  BALMUNG_OVERDRIVE_CODEX_STANCE,
+];
+
+/**
+ * Canonical v2.3 `doc_*` slug for each of the Bucket B Martial Codices (`S-01`..`S-19`).
  */
 export const SPECIALIST_V23_ID_BY_FEAT_ID: Record<string, string> = {
-  spear_buckler_specialist: 'doc_spear_buckler',
-  sword_buckler_specialist: 'doc_sword_buckler',
-  pistol_cutlass_specialist: 'doc_boarder_cqc',
-  limitanei_specialist: 'doc_limitanei_dart',
-  longbow_specialist: 'doc_yeoman_warbow',
-  repeating_arbalest_specialist: 'doc_repeating_arbalest',
   daisho_specialist: 'doc_daisho_niten',
-  rapier_dagger_specialist: 'doc_rapier_main_gauche',
-  mounted_archer_specialist: 'doc_parthian_archer',
-  legionary_specialist: 'doc_legionary_scutum',
-  spear_shield_specialist: 'doc_hoplite_aspis',
-  knightly_bastard_specialist: 'doc_chivalric_armizare',
-  shield_breaker_specialist: 'doc_rhomphaia_hook',
-  viking_raider_specialist: 'doc_huscarl_axe',
-  battlemage_specialist: 'doc_spellblade_conduit',
-  scepter_orb_specialist: 'doc_hierophant_ward',
+  zweihander_specialist: 'doc_half_sword_mordhau',
   odachi_specialist: 'doc_nodachi_battojutsu',
-  phalanx_specialist: 'doc_syntagma_phalanx',
-  cataphract_specialist: 'doc_cataphract_contus',
-  zweihander_specialist: 'doc_landsknecht_montante',
+  landsknecht_doppelsoldner_specialist: 'doc_landsknecht_montante',
+  knightly_bastard_specialist: 'doc_chivalric_armizare',
+  phalanx_specialist: 'doc_hoplite_phalanx',
+  halberdier_naginata_specialist: 'doc_halberd_naginata_hook',
+  kaad_chuek_specialist: 'doc_kaad_chuek_clinch',
+  viking_raider_specialist: 'doc_huscarl_axe',
+  cataphract_specialist: 'doc_warhammer_crusher',
+  pistol_cutlass_specialist: 'doc_boarder_cqc',
+  rapier_dagger_specialist: 'doc_rapier_main_gauche',
+  longbow_specialist: 'doc_kyujutsu_yumi',
+  repeating_arbalest_specialist: 'doc_outlaw_snap_volley',
   artillery_battery_specialist: 'doc_bombardier_battery',
+  battlemage_specialist: 'doc_spellblade_conduit',
   manacore_staff_specialist: 'doc_astral_fulcrum',
+  scepter_orb_specialist: 'doc_hierophant_ward',
+  balmung_overdrive_codex: 'doc_balmung_overdrive',
 };
 
 /**
- * Canonical `Rule P-09` physical/thermal/tactical min-max trade-off for each of the 22 Specialist Martial Stances.
+ * Canonical `Rule P-09` physical/thermal/tactical min-max trade-off for each of the Bucket B Martial Codices (`S-01`..`S-19`).
  */
 export const SPECIALIST_TRADEOFF_BY_FEAT_ID: Record<string, string> = {
-  spear_buckler_specialist: 'Inactive in Heavy Load; -15% cleave width',
-  sword_buckler_specialist: 'Inactive in Heavy Load; -20% sustained block mitigation',
-  pistol_cutlass_specialist: '+12% sidearm recoil heat; inactive in Heavy Load',
-  limitanei_specialist: 'Darts consume carrier ammo; inactive in Heavy Load',
-  longbow_specialist: '-25% glide speed while drawing; +10% draw heat',
-  repeating_arbalest_specialist: '-18% single-bolt THR pierce; +15% ammo consumption',
-  daisho_specialist: 'Inactive in Heavy Load; disables sustained Block (Parry only)',
-  rapier_dagger_specialist: '-25% cleave damage vs multiple targets; inactive in Heavy Load',
-  mounted_archer_specialist: '-15% max range; inactive in Heavy Load',
-  legionary_specialist: 'Inactive in Light Load; -12% sprint acceleration',
-  spear_shield_specialist: 'Inactive in Light Load; narrow 25° thrust arc',
-  knightly_bastard_specialist: 'Inactive in Light Load; +10% Action 5 heat cost',
-  shield_breaker_specialist: '-15% guard mitigation on Action 4; +10% swing recovery',
-  viking_raider_specialist: '-10% attack glide floor (0.48×); +2 Heat per hook',
-  battlemage_specialist: 'Inactive in Heavy Load; +15% shield recharge delay',
-  scepter_orb_specialist: '-12% attack tempo; short 38px melee reach',
-  odachi_specialist: 'Requires 2H grip (no off-hand); inactive in Heavy Load',
-  phalanx_specialist: 'Inactive in Light Load; 0.40× attack glide floor; sour-spot penalty <25px',
-  cataphract_specialist: 'Inactive in Light Load; +20% turn-rate inertia while charging',
-  zweihander_specialist: 'Requires 2H grip (no off-hand); inactive in Light Load',
-  artillery_battery_specialist: 'Inactive in Light Load; 0.50× attack glide floor; high ammo draw',
-  manacore_staff_specialist: '-15% physical Armor Rating while channeling Action 5',
+  daisho_specialist: '-20% melee reach; locks Action 4 to Mode B (Parry)',
+  zweihander_specialist: '-25% cleave arc on Action 2; requires 2H grip',
+  odachi_specialist: '+20% recovery time on whiff; requires 2H grip in Light/Medium Load',
+  landsknecht_doppelsoldner_specialist: '+3 Heat per swing; requires 2H grip in Medium/Heavy Load',
+  knightly_bastard_specialist: '-10% weapon swap speed; inactive in Light Load',
+  phalanx_specialist: '+25% Heat generation while guarded; inactive in Light Load',
+  halberdier_naginata_specialist: '-10% thrust speed; requires 2H grip in Medium/Heavy Load',
+  kaad_chuek_specialist: 'Cannot sustain directional Block (Action 4 locked to Priority 2 override)',
+  viking_raider_specialist: '+12% swing recovery; inactive in Light Load',
+  cataphract_specialist: '-15% attack tempo; inactive in Light Load',
+  pistol_cutlass_specialist: '-20% sidearm max range; inactive in Heavy Load',
+  rapier_dagger_specialist: '-25% cleave damage vs multiple enemies; locks Action 4 to Mode B (Parry)',
+  longbow_specialist: '-25% movement speed while drawing; inactive in Heavy Load',
+  repeating_arbalest_specialist: '-15% max effective range; inactive in Heavy Load',
+  artillery_battery_specialist: '-35% weapon swap speed; requires stationary brace (μ = 0)',
+  battlemage_specialist: '-15% physical Armor Rating; inactive in Heavy Load',
+  manacore_staff_specialist: '-40% movement speed while channeling; inactive in Heavy Load',
+  scepter_orb_specialist: '-12% direct attack BCU; inactive in Light Load',
+  balmung_overdrive_codex: 'Cannot be manually overridden; enforces strict 2H grip (no Side Hand weapon)',
 };
 
 /**
- * Legacy and v2.3 `doc_*` display-slug alias map so any old save or v2.3 reference resolves to its canonical 22 Specialist Feat ID.
+ * Legacy, node-code (`S-01`..`S-19`), and v2.3 `doc_*` display-slug alias map so any save, weapon resonance,
+ * or node-code lookup resolves cleanly to its canonical Bucket B Martial Codex `featId`.
  */
 export const LEGACY_SPECIALIST_FEAT_ID_MAP: Record<string, string> = {
+  // Canonical S-01..S-19 Node Codes
+  'S-01': 'daisho_specialist',
+  'S-02': 'zweihander_specialist',
+  'S-03': 'odachi_specialist',
+  'S-04': 'landsknecht_doppelsoldner_specialist',
+  'S-05': 'knightly_bastard_specialist',
+  'S-06': 'phalanx_specialist',
+  'S-07': 'halberdier_naginata_specialist',
+  'S-08': 'kaad_chuek_specialist',
+  'S-09': 'viking_raider_specialist',
+  'S-10': 'cataphract_specialist',
+  'S-11': 'pistol_cutlass_specialist',
+  'S-12': 'rapier_dagger_specialist',
+  'S-13': 'longbow_specialist',
+  'S-14': 'repeating_arbalest_specialist',
+  'S-15': 'artillery_battery_specialist',
+  'S-16': 'battlemage_specialist',
+  'S-17': 'manacore_staff_specialist',
+  'S-18': 'scepter_orb_specialist',
+  'S-19': 'balmung_overdrive_codex',
+  // Consolidated legacy 22-stance slugs -> 18 Martial Codices
+  spear_buckler_specialist: 'phalanx_specialist',
+  sword_buckler_specialist: 'knightly_bastard_specialist',
+  limitanei_specialist: 'halberdier_naginata_specialist',
+  mounted_archer_specialist: 'repeating_arbalest_specialist',
+  legionary_specialist: 'phalanx_specialist',
+  spear_shield_specialist: 'phalanx_specialist',
+  hoplite_specialist: 'phalanx_specialist',
+  shield_breaker_specialist: 'halberdier_naginata_specialist',
   boarder_specialist: 'pistol_cutlass_specialist',
   yeoman_longbow_specialist: 'longbow_specialist',
   spellblade_specialist: 'battlemage_specialist',
   scepter_ward_specialist: 'scepter_orb_specialist',
   siege_battery_specialist: 'artillery_battery_specialist',
   archmage_staff_specialist: 'manacore_staff_specialist',
-  sword_shield_specialist: 'legionary_specialist',
+  sword_shield_specialist: 'knightly_bastard_specialist',
   pike_specialist: 'phalanx_specialist',
-  archer_quiver_specialist: 'mounted_archer_specialist',
-  skirmisher_specialist: 'limitanei_specialist',
+  archer_quiver_specialist: 'repeating_arbalest_specialist',
+  skirmisher_specialist: 'halberdier_naginata_specialist',
   axe_shield_specialist: 'viking_raider_specialist',
   great_axe_specialist: 'viking_raider_specialist',
   mace_shield_specialist: 'scepter_orb_specialist',
   bludgeon_trauma_specialist: 'cataphract_specialist',
+  warhammer_mallet_specialist: 'cataphract_specialist',
   tomahawk_specialist: 'pistol_cutlass_specialist',
-  falx_specialist: 'shield_breaker_specialist',
-  shotel_specialist: 'shield_breaker_specialist',
-  khopesh_specialist: 'shield_breaker_specialist',
+  falx_specialist: 'halberdier_naginata_specialist',
+  shotel_specialist: 'halberdier_naginata_specialist',
+  khopesh_specialist: 'pistol_cutlass_specialist',
   eastern_saber_specialist: 'daisho_specialist',
   great_blade_specialist: 'zweihander_specialist',
   battery_conduit_specialist: 'manacore_staff_specialist',
   ordnance_munitions_specialist: 'artillery_battery_specialist',
-  doc_spear_buckler: 'spear_buckler_specialist',
-  doc_sword_buckler: 'sword_buckler_specialist',
+  doc_spear_buckler: 'phalanx_specialist',
+  doc_sword_buckler: 'knightly_bastard_specialist',
   doc_boarder_cqc: 'pistol_cutlass_specialist',
-  doc_limitanei_dart: 'limitanei_specialist',
+  doc_limitanei_dart: 'halberdier_naginata_specialist',
   doc_yeoman_warbow: 'longbow_specialist',
+  doc_kyujutsu_yumi: 'longbow_specialist',
   doc_repeating_arbalest: 'repeating_arbalest_specialist',
+  doc_outlaw_snap_volley: 'repeating_arbalest_specialist',
   doc_daisho_niten: 'daisho_specialist',
   doc_rapier_main_gauche: 'rapier_dagger_specialist',
-  doc_parthian_archer: 'mounted_archer_specialist',
-  doc_legionary_scutum: 'legionary_specialist',
-  doc_hoplite_aspis: 'spear_shield_specialist',
+  doc_parthian_archer: 'repeating_arbalest_specialist',
+  doc_legionary_scutum: 'phalanx_specialist',
+  doc_hoplite_aspis: 'phalanx_specialist',
+  doc_hoplite_phalanx: 'phalanx_specialist',
   doc_chivalric_armizare: 'knightly_bastard_specialist',
-  doc_rhomphaia_hook: 'shield_breaker_specialist',
+  doc_rhomphaia_hook: 'halberdier_naginata_specialist',
+  doc_halberd_naginata_hook: 'halberdier_naginata_specialist',
+  doc_kaad_chuek_clinch: 'kaad_chuek_specialist',
   doc_huscarl_axe: 'viking_raider_specialist',
   doc_spellblade_conduit: 'battlemage_specialist',
   doc_hierophant_ward: 'scepter_orb_specialist',
   doc_nodachi_battojutsu: 'odachi_specialist',
   doc_syntagma_phalanx: 'phalanx_specialist',
   doc_cataphract_contus: 'cataphract_specialist',
-  doc_landsknecht_montante: 'zweihander_specialist',
+  doc_warhammer_crusher: 'cataphract_specialist',
+  doc_half_sword_mordhau: 'zweihander_specialist',
+  doc_landsknecht_montante: 'landsknecht_doppelsoldner_specialist',
   doc_bombardier_battery: 'artillery_battery_specialist',
   doc_astral_fulcrum: 'manacore_staff_specialist',
+  doc_balmung_overdrive: 'balmung_overdrive_codex',
 };
 
 /**
- * Keyed lookup dictionary of all 22 Specialist Stance definitions by `featId` (including legacy aliases).
+ * Keyed lookup dictionary of all Bucket B Martial Codex definitions (`S-01`..`S-19`) by `featId` (including legacy aliases).
  */
 export const SPECIALIST_STANCE_BY_FEAT_ID: Record<string, SpecialistStanceDefinition> = (() => {
   const map: Record<string, SpecialistStanceDefinition> = Object.fromEntries(
-    SPECIALIST_STANCE_LIST.map((def) => [def.featId, def])
+    ALL_MARTIAL_CODEX_STANCES.map((def) => [def.featId, def])
   );
   for (const [legacyId, canonicalId] of Object.entries(LEGACY_SPECIALIST_FEAT_ID_MAP)) {
     if (map[canonicalId] && !map[legacyId]) {
@@ -2232,20 +2032,18 @@ export const SPECIALIST_STANCE_BY_FEAT_ID: Record<string, SpecialistStanceDefini
 })();
 
 /**
- * Keyed lookup dictionary of all 22 Specialist Stance definitions by `stanceId`.
+ * Keyed lookup dictionary of all Bucket B Martial Codex definitions (`S-01`..`S-19`) by `stanceId`.
  */
 export const SPECIALIST_STANCE_CATALOG: Record<string, SpecialistStanceDefinition> =
-  Object.fromEntries(SPECIALIST_STANCE_LIST.map((def) => [def.stanceId, def]));
+  Object.fromEntries(ALL_MARTIAL_CODEX_STANCES.map((def) => [def.stanceId, def]));
 
 /**
- * Converts the 22 Specialist Stance definitions into standalone `FrameFeatDefinition` entries
- * (`isSpecialistStance: true`, zero prerequisite feats per Rule P-04, `Rule P-01` gem socket counts:
- * Tier I/II = 1 Gem, Tier III = 2 Gems) so they integrate seamlessly into `CANONICAL_FRAME_FEAT_CATALOG`
- * and the 113-Node Feat Constellation (`1A Combat Records & Martial Mastery`).
+ * Converts a `SpecialistStanceDefinition` into a `FrameFeatDefinition` entry for the Feat catalog.
  */
-export const SPECIALIST_FRAME_FEATS: FrameFeatDefinition[] = SPECIALIST_STANCE_LIST.map((s) => {
-  const ruleP01GemSockets =
-    s.tier === 'I' || s.tier === 'II'
+function buildFrameFeatFromStance(s: SpecialistStanceDefinition): FrameFeatDefinition {
+  const ruleP01GemSockets = s.isBespokeOverride
+    ? []
+    : s.tier === 'I' || s.tier === 'II'
       ? [{ gemId: s.gemSockets[0].gemId, count: 1 }]
       : s.gemSockets.map((g) => ({ gemId: g.gemId, count: 1 }));
   const tradeOff =
@@ -2253,6 +2051,9 @@ export const SPECIALIST_FRAME_FEATS: FrameFeatDefinition[] = SPECIALIST_STANCE_L
     'Requires specific historical weapon & load bracket pairing';
   return {
     id: s.featId,
+    nodeCode: s.nodeCode,
+    catalogGroup: 'martial_codices',
+    branchLabel: s.branchLabel,
     v23Id: SPECIALIST_V23_ID_BY_FEAT_ID[s.featId],
     name: s.featName,
     tier: s.tier,
@@ -2263,10 +2064,16 @@ export const SPECIALIST_FRAME_FEATS: FrameFeatDefinition[] = SPECIALIST_STANCE_L
     requiredSkillLevel: 1,
     umbrella: s.umbrella,
     isSpecialistStance: true,
+    isBespokeOverride: s.isBespokeOverride,
+    prerequisiteLabel: s.isBespokeOverride
+      ? 'Intrinsic to PNSY Balmung Greatsword'
+      : 'None (Rule P-04 Standalone Codex)',
     synergyCategory: s.synergyCategory,
     requiredEquipment: s.requiredEquipmentLabel,
     gainDescription: `${s.doctrineSummary} [Unlocks ${s.stanceName}]`,
-    costDescription: `Standalone Martial Stance: ${s.requiredEquipmentLabel} · Trade-Off: ${tradeOff}`,
+    costDescription: s.isBespokeOverride
+      ? `Bespoke Legendary Weapon Codex: ${s.requiredEquipmentLabel} · Trade-Off: ${tradeOff}`
+      : `Standalone Martial Codex (Rule P-04 / Rule P-12): ${s.requiredEquipmentLabel} · Trade-Off: ${tradeOff}`,
     tradeOffDescription: tradeOff,
     gemSockets: ruleP01GemSockets,
     unlocksDescription: `Requires: ${s.requiredEquipmentLabel}`,
@@ -2276,7 +2083,23 @@ export const SPECIALIST_FRAME_FEATS: FrameFeatDefinition[] = SPECIALIST_STANCE_L
       cooldownMult: 0.94,
     },
   };
-});
+}
+
+/**
+ * Converts the 18 unlockable Bucket B Martial Codices (`S-01`..`S-18`) into standalone `FrameFeatDefinition` entries
+ * (`isSpecialistStance: true`, zero prerequisite feats per Rule P-04, `Rule P-01` gem socket counts:
+ * Tier II = 1 Gem, Tier III = 2 Gems) so they integrate into `CANONICAL_FRAME_FEAT_CATALOG` (`104` unlockable nodes).
+ */
+export const SPECIALIST_FRAME_FEATS: FrameFeatDefinition[] = SPECIALIST_STANCE_LIST.map((s) =>
+  buildFrameFeatFromStance(s)
+);
+
+/**
+ * Bespoke `FrameFeatDefinition` entry for `S-19 Balmung Over-Drive Codex` (`0` Gems; intrinsic to `leg_balmung`).
+ */
+export const BALMUNG_OVERDRIVE_CODEX_FEAT: FrameFeatDefinition = buildFrameFeatFromStance(
+  BALMUNG_OVERDRIVE_CODEX_STANCE
+);
 
 /**
  * Resolves the canonical functional weapon type and broad category for a weapon ID or definition.
@@ -2345,6 +2168,24 @@ export function doesLoadoutMatchSpecialistStance(
   const slot3Id = eq?.slot3 || null;
 
   const mainProfile = resolveSlotWeaponProfile(slot1Id);
+  const sideProfile = resolveSlotWeaponProfile(slot2Id);
+
+  if (stance.requiredWeaponBaseId) {
+    const hasRequiredBaseWeapon =
+      mainProfile?.baseId === stance.requiredWeaponBaseId ||
+      sideProfile?.baseId === stance.requiredWeaponBaseId;
+    if (!hasRequiredBaseWeapon) {
+      return {
+        matched: false,
+        reason: `Requires ${stance.requiredEquipmentLabel} equipped`,
+      };
+    }
+    return {
+      matched: true,
+      reason: `${stance.stanceName} Active (Intrinsic Legendary Codex)`,
+    };
+  }
+
   if (
     !matchesWeaponRequirement(mainProfile, stance.mainFunctionalTypes, stance.mainCategories)
   ) {
@@ -2367,7 +2208,6 @@ export function doesLoadoutMatchSpecialistStance(
       };
     }
   } else {
-    const sideProfile = resolveSlotWeaponProfile(slot2Id);
     const auxProfile = stance.allowAuxSlot3Match ? resolveSlotWeaponProfile(slot3Id) : null;
     const sideMatches = matchesWeaponRequirement(
       sideProfile,
@@ -2442,7 +2282,7 @@ export function doesPilotMeetSpecialistFeatRequirement(
 }
 
 /**
- * Returns all Specialist Stances whose feat is currently socketed by the pilot
+ * Returns all Specialist Stances whose feat is currently socketed by the pilot (or intrinsically active via `S-19 Balmung`)
  * AND whose weapon/loadout requirements are currently satisfied.
  * Does not mutate `state: OrionState`.
  */
@@ -2453,6 +2293,13 @@ export function getEligibleSpecialistStances(
   const equippedFeats = state.equippedFeats || [];
   const seen = new Set<string>();
   const eligible: SpecialistStanceDefinition[] = [];
+
+  // Check S-19 Balmung Over-Drive Codex intrinsic activation first
+  const balmungCheck = doesLoadoutMatchSpecialistStance(state, BALMUNG_OVERDRIVE_CODEX_STANCE);
+  if (balmungCheck.matched) {
+    seen.add(BALMUNG_OVERDRIVE_CODEX_STANCE.featId);
+    eligible.push(BALMUNG_OVERDRIVE_CODEX_STANCE);
+  }
 
   for (const rawFeatId of equippedFeats) {
     const normId = LEGACY_SPECIALIST_FEAT_ID_MAP[rawFeatId] || rawFeatId;
@@ -2500,11 +2347,12 @@ export function evaluateActiveSpecialistStance(
             (s) => s.featId === preferredId || s.stanceId === preferredId
           )
         : undefined) || eligible[0];
-    const isActive = mode === 'auto';
+    // S-19 Balmung Over-Drive Codex cannot be manually overridden
+    const isActive = chosenStance.isBespokeOverride ? true : mode === 'auto';
     return {
       active: isActive,
       available: true,
-      mode,
+      mode: chosenStance.isBespokeOverride ? 'auto' : mode,
       stance: chosenStance,
       statusReason: isActive
         ? `${chosenStance.stanceName} (${chosenStance.shortTag})`
@@ -2537,8 +2385,8 @@ export function evaluateActiveSpecialistStance(
     mode,
     stance: firstSocketedSpecialist,
     statusReason: firstSocketedSpecialist
-      ? firstUnmetReason
-      : 'No Specialist Stance feat socketed',
+      ? `DORMANT (Rule P-09): ${firstUnmetReason}`
+      : 'No Martial Codex Stance socketed',
     passiveModifiers: NEUTRAL_SPECIALIST_PASSIVE_MODIFIERS,
   };
 }
@@ -2635,7 +2483,7 @@ export function toggleSpecialistStanceMode(
 }
 
 /**
- * Resolved `Rule P-10` Action 4 (`[Y]`) Defensive Mode and Precedence Hierarchy profile (`v2.3` §1 & §2).
+ * Resolved `Rule P-10` Action 4 (`[Y]`) Defensive Mode and Precedence Hierarchy profile.
  */
 export interface ResolvedAction4DefensiveProfile {
   /** Effective Action 4 defensive mode (`'block'` = Mode A Sustained Guard, `'parry'` = Mode B Active Timing Deflection) */
@@ -2669,10 +2517,10 @@ export interface ResolvedAction4DefensiveProfile {
 }
 
 /**
- * Resolves the pilot's active `Action 4` (`[Y]`) defensive behavior under `Rule P-10` (`v2.3` §1 & §2):
- * - **Restrictive Availability**: Guard and Parry are only available when the pilot equips a Shield, a Parry-capable Melee weapon, or sockets an off-hand deflection / P1 / P2 feat; pure ranged loadouts without a shield or deflection feat do not have Guard/Parry (`available: false`).
- * - **Automatic Swapping by Feats & Loadout**: By default, Guard (`Mode A: Block`) and Parry (`Mode B: Parry`) swap automatically based on equipped items (Shield -> Guard; Melee weapon without Shield -> Parry) and active Stance/Feat overrides (`P1 Balmung`, `P2 Kaad`, `Reverse-Grip Katana`, `Daisho`, `Phalanx`, `Legionary`, `Aegis`).
- * - **Manual Selection Gated by Versatile Defensive Feats**: Manual switching between Guard (`Block`) and `Parry` (`canManualSelect: true`) is only unlocked when the pilot sockets a qualifying versatile defensive mastery feat (such as `off_hand_deflection`, `cleave_counter`, `attrition_riposte`, `disruption_riposte`, `sword_buckler_specialist`, `spear_buckler_specialist`, `knightly_bastard_specialist`, `viking_raider_specialist`, or `shield_breaker_specialist`) with a compatible melee/shield loadout.
+ * Resolves the pilot's active `Action 4` (`[Y]`) defensive behavior under `Rule P-10`:
+ * - **Priority 1 — Legendary Weapon Overrides (`S-19 Balmung Over-Drive Codex`)**: locks Action 4 (`[Y]`) to Gram Counter-Slash.
+ * - **Priority 2 — Single-Weapon Mastery Overrides (`S-08 Kaad Chuek Grapple-Striker`)**: locks Action 4 (`[Y]`) to Iron-Bind Clinch or Sanctified Palm.
+ * - **Priority 3 — Loadout & Feat Guard vs. Parry**: automatic swapping based on equipped items and active codex/feats, with manual selection gated by versatile defensive techniques (`M-03 Off-Hand Deflection`, `M-04 Attrition Riposte`, `M-05 Cleave Counter`, `S-05 Knightly Bastard-Sword`, `S-09 Huscarl Shield-Breaker`).
  * Does not mutate `state: OrionState`.
  */
 export function resolveActiveAction4DefensiveMode(
@@ -2704,8 +2552,9 @@ export function resolveActiveAction4DefensiveMode(
   const isAuxActive = Boolean(eq?.auxActive && slot3Id);
   const equippedFeats = state.equippedFeats || [];
 
-  // Check Reverse-Grip Dual Katana eligibility (paired Katanas/Wakizashi + backstab_mastery / mast_reverse_grip_dual_katana)
+  // Check Reverse-Grip Dual Katana eligibility (paired Katanas/Wakizashi + S-01 Daisho / M-09 Backstab Mastery)
   const hasReverseGripFeat =
+    equippedFeats.includes('daisho_specialist') ||
     equippedFeats.includes('backstab_mastery') ||
     equippedFeats.includes('mast_reverse_grip_dual_katana');
   const isPairedKatanaLoadout = Boolean(
@@ -2741,7 +2590,7 @@ export function resolveActiveAction4DefensiveMode(
     };
   }
 
-  // Priority 1 — Legendary Weapon Override (Balmung)
+  // Priority 1 — Legendary Weapon Override (S-19 Balmung Over-Drive Codex)
   if (mainProfile?.baseId === 'leg_balmung' || sideProfile?.baseId === 'leg_balmung') {
     return {
       mode: 'parry',
@@ -2750,25 +2599,29 @@ export function resolveActiveAction4DefensiveMode(
       priorityTier: 1,
       overrideKind: 'balmung_gram_counter',
       isModeLocked: true,
-      badgeLabel: 'P1: GRAM COUNTER-SLASH',
-      statusReason: 'Auto-locked by Legendary Balmung (Priority 1 Override)',
+      badgeLabel: 'P1: GRAM COUNTER-SLASH [S-19]',
+      statusReason: 'Auto-locked by S-19 Balmung Over-Drive Codex (Priority 1 Override)',
       summary:
-        'Priority 1 Legendary Override (Balmung): Action 4 [Y] is locked to Gram Counter-Slash (0.34s Perfect Block window negates 100% melee damage and auto-triggers a 180 BCU counter-slash with 1.5× Stagger).',
+        'Priority 1 Legendary Override (S-19 Balmung Over-Drive Codex): Action 4 [Y] is locked to Gram Counter-Slash (0.34s Perfect Block window negates 100% melee damage and auto-triggers a 180 BCU counter-slash with 1.5× Stagger).',
       canToggleReverseGripKatana: false,
       reverseGripKatanaActive: false,
     };
   }
 
-  // Priority 2 — Single-Weapon Mastery Override (Solo Kaad Grapple / Sanctified Palm)
+  // Priority 2 — Single-Weapon Mastery Override (S-08 Kaad Chuek Grapple-Striker)
   const isSoloKaad =
     (mainProfile?.functionalType === 'Kaad' && !sideProfile) ||
     (!mainProfile && sideProfile?.functionalType === 'Kaad') ||
     (mainProfile?.functionalType === 'Kaad' && sideProfile?.functionalType === 'Kaad');
   if (isSoloKaad) {
+    const hasKaadChuek =
+      equippedFeats.includes('kaad_chuek_specialist') ||
+      equippedFeats.includes('S-08');
     const hasSanctifiedPalm =
       equippedFeats.includes('mercy_strike') ||
       equippedFeats.includes('mast_kaad_sanctified_palm');
     const hasIronBind =
+      hasKaadChuek ||
       equippedFeats.includes('arcane_ambush') ||
       equippedFeats.includes('mast_kaad_iron_bind');
     if (hasSanctifiedPalm) {
@@ -2779,10 +2632,10 @@ export function resolveActiveAction4DefensiveMode(
         priorityTier: 2,
         overrideKind: 'kaad_sanctified_palm',
         isModeLocked: true,
-        badgeLabel: 'P2: SANCTIFIED PALM',
-        statusReason: 'Auto-locked by Solo Kaad + Sanctified Palm Mastery (Priority 2)',
+        badgeLabel: 'P2: SANCTIFIED PALM [S-08]',
+        statusReason: 'Auto-locked by Solo Kaad + S-08 Kaad Chuek Sanctified Palm (Priority 2)',
         summary:
-          'Priority 2 Single-Weapon Mastery (Kaad: Sanctified Palm): Action 4 [Y] emits a harmonic concussive wave that cleanses 1 debuff and restores +18 Shield (disables sustained Block).',
+          'Priority 2 Single-Weapon Mastery (S-08 Kaad Chuek: Sanctified Palm): Action 4 [Y] emits a harmonic concussive wave that cleanses 1 debuff and restores +18 Shield (disables sustained Block).',
         canToggleReverseGripKatana: false,
         reverseGripKatanaActive: false,
       };
@@ -2795,17 +2648,17 @@ export function resolveActiveAction4DefensiveMode(
         priorityTier: 2,
         overrideKind: 'kaad_iron_bind',
         isModeLocked: true,
-        badgeLabel: 'P2: IRON-BIND GRAPPLE',
-        statusReason: 'Auto-locked by Solo Kaad + Iron-Bind Mastery (Priority 2)',
+        badgeLabel: 'P2: IRON-BIND CLINCH [S-08]',
+        statusReason: 'Auto-locked by Solo Kaad + S-08 Kaad Chuek Grapple-Striker (Priority 2)',
         summary:
-          'Priority 2 Single-Weapon Mastery (Kaad: Iron-Bind Grapple): Action 4 [Y] executes a close-range grapple pull + 1.2s root (disables sustained Block).',
+          'Priority 2 Single-Weapon Mastery (S-08 Kaad Chuek: Iron-Bind Clinch): Action 4 [Y] executes a close-range grapple pull + 1.2s root (disables sustained Block).',
         canToggleReverseGripKatana: false,
         reverseGripKatanaActive: false,
       };
     }
   }
 
-  // Priority 3A — Strict Feat / Doctrine Locks (Reverse-Grip Dual Katana, Daisho Niten Ichi-Ryu, Rapier & Dagger, Phalanx, Legionary, Aegis)
+  // Priority 3A — Strict Feat / Doctrine Locks (S-01 Daisho Reverse-Grip, S-12 Rapier & Main-Gauche, S-06 Hoplite Phalanx, Legendary Aegis)
   if (reverseGripKatanaActive) {
     return {
       mode: 'parry',
@@ -2814,10 +2667,10 @@ export function resolveActiveAction4DefensiveMode(
       priorityTier: 3,
       overrideKind: 'reverse_grip_parry',
       isModeLocked: true,
-      badgeLabel: 'AUTO: PARRY [REV-GRIP]',
-      statusReason: 'Auto-locked to Parry by Reverse-Grip Dual Katana Mastery',
+      badgeLabel: 'AUTO: PARRY [S-01 REV-GRIP]',
+      statusReason: 'Auto-locked to Parry by S-01 Daisho Reverse-Grip Mastery',
       summary:
-        'Reverse-Grip Dual Katana Mastery Active: +18% attack tempo, +0.10s Parry window, +35% flank damage (-20% melee reach; sustained Block disabled).',
+        'S-01 Daisho Reverse-Grip Active: +18% attack tempo, +0.10s Parry window, +35% flank damage (-20% melee reach; sustained Block disabled).',
       canToggleReverseGripKatana,
       reverseGripKatanaActive: true,
     };
@@ -2838,11 +2691,11 @@ export function resolveActiveAction4DefensiveMode(
       priorityTier: 3,
       overrideKind: 'daisho_niten_parry',
       isModeLocked: true,
-      badgeLabel: isDaisho ? 'AUTO: PARRY [JUJI-DOME]' : 'AUTO: PARRY [MAIN-GAUCHE]',
-      statusReason: `Auto-locked to Parry by ${activeStance.stance?.stanceName || 'Dual-Blade Doctrine'}`,
+      badgeLabel: isDaisho ? 'AUTO: PARRY [S-01 DAISHO]' : 'AUTO: PARRY [S-12 MAIN-GAUCHE]',
+      statusReason: `Auto-locked to Parry by ${activeStance.stance?.stanceName || 'Dual-Blade Codex'}`,
       summary: isDaisho
-        ? 'Niten Ichi-Ryu Daisho Doctrine Active: Action 4 [Y] uses Cross-Bind Parry (Juji-Dome, +0.08s window, vents -14 Heat & staggers attacker; sustained Block disabled).'
-        : 'Main-Gauche Duelist Doctrine Active: Action 4 [Y] uses parrying dagger deflection (+0.08s Parry window & riposte lunge; sustained Block disabled).',
+        ? 'S-01 Daisho Reverse-Grip Active: Action 4 [Y] uses Cross-Bind Parry (Juji-Dome, +0.10s window, +35% flank damage; sustained Block disabled).'
+        : 'S-12 Rapier & Main-Gauche Duelist Active: Action 4 [Y] uses parrying dagger deflection (+0.09s Parry window & instant-crit Pierce Riposte; sustained Block disabled).',
       canToggleReverseGripKatana,
       reverseGripKatanaActive,
     };
@@ -2852,13 +2705,11 @@ export function resolveActiveAction4DefensiveMode(
     mainProfile?.baseId === 'leg_aegis' || sideProfile?.baseId === 'leg_aegis';
   if (
     hasAegisShield ||
-    activeStanceFeatId === 'phalanx_specialist' ||
-    activeStanceFeatId === 'legionary_specialist' ||
-    activeStanceFeatId === 'hoplite_specialist'
+    activeStanceFeatId === 'phalanx_specialist'
   ) {
     const lockSource = hasAegisShield
       ? 'Legendary Aegis of the Gorgon'
-      : activeStance.stance?.stanceName || 'Heavy Shield-Wall Doctrine';
+      : activeStance.stance?.stanceName || 'S-06 Hoplite Phalanx Codex';
     return {
       mode: 'block',
       available: true,
@@ -2866,7 +2717,7 @@ export function resolveActiveAction4DefensiveMode(
       priorityTier: 3,
       overrideKind: 'none',
       isModeLocked: true,
-      badgeLabel: hasAegisShield ? 'AUTO: GUARD [AEGIS]' : 'AUTO: GUARD [SHIELD-WALL]',
+      badgeLabel: hasAegisShield ? 'AUTO: GUARD [AEGIS]' : 'AUTO: GUARD [S-06 PHALANX]',
       statusReason: `Auto-locked to Guard by ${lockSource}`,
       summary:
         'Mode A — Block (Sustained Directional Guard): Continuous frontal mitigation (75%–88%) while [Y] is held with initial 0.34s Perfect Block window.',
@@ -2897,10 +2748,10 @@ export function resolveActiveAction4DefensiveMode(
         (isMeleeCategory(activeSideProfile.category) || activeSideDef?.canBlock))
   );
   const hasOffHandDeflectionFeat = equippedFeats.some((f) =>
-    ['off_hand_deflection', 'cqc_deflection', 'feat_def_09'].includes(f)
+    ['off_hand_deflection', 'cqc_deflection', 'feat_def_09', 'M-03'].includes(f)
   );
 
-  // Restrictive Availability Check: Pure ranged loadouts without a shield, melee weapon, or Off-Hand Deflection have neither Guard nor Parry
+  // Restrictive Availability Check: Pure ranged loadouts without a shield, melee weapon, or M-03 Off-Hand Deflection have neither Guard nor Parry
   if (!hasShieldEquipped && !hasMeleeParryWeapon && !hasOffHandDeflectionFeat) {
     return {
       mode: 'block',
@@ -2910,9 +2761,9 @@ export function resolveActiveAction4DefensiveMode(
       overrideKind: 'none',
       isModeLocked: true,
       badgeLabel: 'UNAVAILABLE [RANGED LOADOUT]',
-      statusReason: 'Requires an equipped Shield, Melee weapon, or Off-Hand Deflection feat',
+      statusReason: 'Requires an equipped Shield, Melee weapon, or M-03 Off-Hand Deflection feat',
       summary:
-        'Guard & Parry are restrictively unavailable on pure ranged loadouts without a Shield, Melee weapon, or Off-Hand Deflection feat (Y [I] Hold executes Ranged Skill 4).',
+        'Guard & Parry are restrictively unavailable on pure ranged loadouts without a Shield, Melee weapon, or M-03 Off-Hand Deflection feat (Y [I] Hold executes Ranged Skill 4).',
       canToggleReverseGripKatana,
       reverseGripKatanaActive,
     };
@@ -2920,20 +2771,24 @@ export function resolveActiveAction4DefensiveMode(
 
   // Check if socketed feats unlock manual selection between Guard (Block) and Parry
   const MANUAL_GUARD_PARRY_FEAT_NAMES: Record<string, string> = {
-    off_hand_deflection: 'Off-Hand Deflection',
-    cqc_deflection: 'CQC Deflection',
-    feat_def_09: 'Off-Hand Deflection',
-    attrition_riposte: 'Attrition Riposte',
-    feat_def_10: 'Attrition Riposte',
-    disruption_riposte: 'Disruption Riposte',
-    feat_def_11: 'Disruption Riposte',
-    cleave_counter: 'Cleave Counter',
-    feat_def_12: 'Cleave Counter',
-    sword_buckler_specialist: 'Sword & Buckler Specialist',
-    spear_buckler_specialist: 'Spear & Buckler Specialist',
-    knightly_bastard_specialist: 'Knightly Bastard Specialist',
-    viking_raider_specialist: 'Viking Raider Specialist',
-    shield_breaker_specialist: 'Shield-Breaker Specialist',
+    off_hand_deflection: 'M-03 Off-Hand Deflection',
+    'M-03': 'M-03 Off-Hand Deflection',
+    cqc_deflection: 'M-03 Off-Hand Deflection',
+    feat_def_09: 'M-03 Off-Hand Deflection',
+    attrition_riposte: 'M-04 Attrition Riposte',
+    'M-04': 'M-04 Attrition Riposte',
+    feat_def_10: 'M-04 Attrition Riposte',
+    disruption_riposte: 'M-04 Attrition Riposte',
+    feat_def_11: 'M-04 Attrition Riposte',
+    cleave_counter: 'M-05 Cleave Counter',
+    'M-05': 'M-05 Cleave Counter',
+    feat_def_12: 'M-05 Cleave Counter',
+    knightly_bastard_specialist: 'S-05 Knightly Bastard-Sword',
+    viking_raider_specialist: 'S-09 Huscarl Shield-Breaker',
+    halberdier_naginata_specialist: 'S-07 Halberdier / Naginata Hook-Sweep',
+    sword_buckler_specialist: 'S-05 Knightly Bastard-Sword',
+    spear_buckler_specialist: 'S-06 Hoplite Phalanx',
+    shield_breaker_specialist: 'S-07 Halberdier / Naginata Hook-Sweep',
   };
   const unlockingManualFeatId = equippedFeats.find(
     (f) => MANUAL_GUARD_PARRY_FEAT_NAMES[f] !== undefined
@@ -2965,7 +2820,7 @@ export function resolveActiveAction4DefensiveMode(
       badgeLabel: canManualSelect ? 'MANUAL: PARRY [0.34s]' : 'AUTO: PARRY [0.34s]',
       statusReason: canManualSelect
         ? `Manual Guard/Parry unlocked by ${unlockingFeatName}`
-        : 'Auto-selected by Melee loadout (equip a Shield for Guard or socket Off-Hand Deflection / Riposte feat for manual selection)',
+        : 'Auto-selected by Melee loadout (equip a Shield for Guard or socket M-03..M-05 / S-05 / S-09 for manual selection)',
       summary:
         'Mode B — Parry (Active Timing Deflection): Discrete 0.34s deflection window (cannot be held for continuous guard). Deflects 100% frontal damage, interrupts melee swings, and vents -12 Heat (0.28s whiff recovery).',
       canToggleReverseGripKatana,
@@ -2983,7 +2838,7 @@ export function resolveActiveAction4DefensiveMode(
     badgeLabel: canManualSelect ? 'MANUAL: GUARD [HOLD]' : 'AUTO: GUARD [HOLD]',
     statusReason: canManualSelect
       ? `Manual Guard/Parry unlocked by ${unlockingFeatName}`
-      : 'Auto-selected by equipped Shield (swap to Melee without Shield for Parry or socket Off-Hand Deflection / Riposte feat for manual selection)',
+      : 'Auto-selected by equipped Shield (swap to Melee without Shield for Parry or socket M-03..M-05 / S-05 / S-09 for manual selection)',
     summary:
       'Mode A — Block (Sustained Directional Guard): Continuous frontal mitigation (65%–85%) while [Y] is held (+4–7 Heat/sec drain, 68%–100% glide speed floor, initial 0.34s Perfect Block window).',
     canToggleReverseGripKatana,
@@ -3024,7 +2879,7 @@ export function toggleLoadoutAction4Mode(
 
 /**
  * Toggles Reverse-Grip Dual Katana mode (`state.equipmentSlots.reverseGripKatana`) when paired Katanas/Wakizashi
- * are equipped alongside `backstab_mastery` (`mast_reverse_grip_dual_katana`).
+ * are equipped alongside `daisho_specialist` (`S-01`) or `backstab_mastery` (`M-09`).
  * Mutates `state: OrionState` (`state.equipmentSlots.reverseGripKatana` and `action4Mode`).
  */
 export function toggleReverseGripKatanaMode(
@@ -3035,7 +2890,7 @@ export function toggleReverseGripKatanaMode(
   const profile = resolveActiveAction4DefensiveMode(state);
   if (!profile.canToggleReverseGripKatana) {
     ctx?.say(
-      'REVERSE-GRIP DUAL KATANA REQUIRES PAIRED KATANAS/WAKIZASHI + BACKSTAB MASTERY FEAT'
+      'REVERSE-GRIP DUAL KATANA REQUIRES PAIRED KATANAS/WAKIZASHI + S-01 DAISHO OR M-09 BACKSTAB MASTERY'
     );
     return false;
   }
@@ -3046,10 +2901,8 @@ export function toggleReverseGripKatanaMode(
   }
   ctx?.say(
     next
-      ? 'REVERSE-GRIP DUAL KATANA ENGAGED (+18% TEMPO, +0.10s PARRY, -20% REACH, PARRY ONLY)'
+      ? 'S-01 DAISHO REVERSE-GRIP ENGAGED (+18% TEMPO, +0.10s PARRY, -20% REACH, PARRY ONLY)'
       : 'STANDARD GRIP DUAL KATANA RESTORED'
   );
   return next;
 }
-
-

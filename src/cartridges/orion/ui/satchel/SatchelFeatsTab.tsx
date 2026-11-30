@@ -6,17 +6,16 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { soundSystem } from '../../../../engine/core/soundSystem';
 import {
+  BALMUNG_OVERDRIVE_CODEX_STANCE,
   computeEffectiveLoadCapacity,
   computeEffectivePlayerLightTiles,
   computeInterfaceFeatModifiers,
   CONSTELLATION_DISCIPLINE_ARMS,
-  CONSTELLATION_UMBRELLAS,
   doesLoadoutMatchSpecialistStance,
   doesPilotMeetFeatEquipmentRequirement,
   evaluateActiveSpecialistStance,
   evaluateEmergentMetaClass,
   evaluateFeatChainPrerequisite,
-  FEAT_CHAIN_NAMES,
   FEAT_CONSTELLATION_NODES,
   FEAT_TIER_MAX_SLOTS,
   findDependentDownstreamChainFeats,
@@ -45,9 +44,7 @@ import {
   syncStateGates,
 } from '../../systems';
 import {
-  ConstellationUmbrellaId,
-  FeatChainId,
-  FeatTier,
+  FeatCatalogGroupId,
   GemId,
   OrionState,
   PilotSkillId,
@@ -56,7 +53,7 @@ import { ORION_HEX_BLUEPRINT_BASE64 } from '../hud/titleMenuAssets';
 import { SpriteCanvasIcon } from './SatchelCanvases';
 
 /**
- * Props for `SatchelFeatsTab`, the interactive 113-node Nested List Feat Navigator & Stance Selector.
+ * Props for `SatchelFeatsTab`, the interactive 104-Node + 1 Bespoke Override Feat Navigator & Stance Selector.
  * Supports the React overlay HUD and mutates `state: OrionState` when funding skills, socketing feats, or switching stances.
  */
 export interface SatchelFeatsTabProps {
@@ -69,19 +66,101 @@ export interface SatchelFeatsTabProps {
 
 type FeatListFilterMode =
   | 'all'
-  | 'mobility'
+  | 'tree_0'
+  | 'trees_1_5'
+  | 'martial_techniques'
+  | 'martial_codices'
   | 'socketed'
-  | 'available'
-  | 'interface'
-  | 'frame'
-  | 'chains'
-  | 'stances'
-  | 'prereq';
+  | 'available';
+
+interface CatalogGroupMeta {
+  id: FeatCatalogGroupId;
+  title: string;
+  subtitle: string;
+  accentColor: string;
+  borderClass: string;
+  headerBgClass: string;
+}
+
+const CATALOG_GROUPS: CatalogGroupMeta[] = [
+  {
+    id: 'tree_0',
+    title: 'Tree 0: Mobility & Thrusters (MOBILITY KIT [B])',
+    subtitle:
+      'Built-in Spell-Focus socket governing Dash i-frames, Blink, Toggleable Stances (Artillery Assist / Shock Dampening), and [B] + [X]/[Y] Overlaps.',
+    accentColor: '#4ade80',
+    borderClass: 'border-emerald-500/45',
+    headerBgClass: 'bg-[#091e26] hover:bg-[#0d2933]',
+  },
+  {
+    id: 'tree_1',
+    title: 'Tree 1: Frame Load & Handling',
+    subtitle:
+      'Spine-First Hybrid Tree: Spine 1.0 → 4.0 (+12 to +36 WT Capacity) + Branches 1.1..4.3 (Heavy / Light / Armor Handling).',
+    accentColor: '#38bdf8',
+    borderClass: 'border-sky-500/35',
+    headerBgClass: 'bg-[#0b1626] hover:bg-[#102036]',
+  },
+  {
+    id: 'tree_2',
+    title: 'Tree 2: Barrier & Structure',
+    subtitle:
+      'Anchor 2.0 Stabilizer Pulse → Branch A (2.A1..2.A4 Barrier & Aegis Ward) & Branch B (2.B1..2.B4 Hull Plating & Attrition) → Dual Tier V Capstones.',
+    accentColor: '#60a5fa',
+    borderClass: 'border-blue-500/35',
+    headerBgClass: 'bg-[#0b1528] hover:bg-[#11203a]',
+  },
+  {
+    id: 'tree_3',
+    title: 'Tree 3: Reactor & Flux',
+    subtitle:
+      'Anchor 3.0 Radiant Overflow → Branch A (3.A1..3.A4 Thermal & Overheat Mastery) & Branch B (3.B1..3.B4 Flux Pool & Spell Efficiency) → Dual Tier V Capstones.',
+    accentColor: '#c084fc',
+    borderClass: 'border-purple-500/35',
+    headerBgClass: 'bg-[#140e26] hover:bg-[#1c1436]',
+  },
+  {
+    id: 'tree_4',
+    title: 'Tree 4: Optics, Stealth & Targeting',
+    subtitle:
+      'Anchor 4.0 Surgical Precision → Branch A (4.A1..4.A4 Telemetry, Lock-On & Weak-Point Crit) & Branch B (4.B1..4.B4 Veil Concealment & Ambush) → Dual Tier V Capstones.',
+    accentColor: '#2dd4bf',
+    borderClass: 'border-teal-500/35',
+    headerBgClass: 'bg-[#091c22] hover:bg-[#0e2830]',
+  },
+  {
+    id: 'tree_5',
+    title: 'Tree 5: Fire-Control & Ordnance',
+    subtitle:
+      'Anchor 5.0 Anchored Focus → Branch A (5.A1..5.A4 Ballistics, Rapid-Fire & Point-Defense) & Branch B (5.B1..5.B4 Ordnance, Salvo & Demolition) → Dual Tier V Capstones.',
+    accentColor: '#fb923c',
+    borderClass: 'border-orange-500/35',
+    headerBgClass: 'bg-[#1f120b] hover:bg-[#2b1910]',
+  },
+  {
+    id: 'martial_techniques',
+    title: 'Bucket A: Cross-Weapon Martial Techniques (M-01..M-15)',
+    subtitle:
+      'Stackable combat mechanics & Action 4 [Y] defensive unlocks. Multiple Bucket A techniques can be active simultaneously; Dormant when gear is unequipped (Rule P-09).',
+    accentColor: '#38bdf8',
+    borderClass: 'border-cyan-500/40',
+    headerBgClass: 'bg-[#091929] hover:bg-[#0e243b]',
+  },
+  {
+    id: 'martial_codices',
+    title: 'Bucket B: Specialist Martial Codices (S-01..S-18 + S-19 Bespoke)',
+    subtitle:
+      'Full moveset-override doctrines (Actions 1–5). Rule P-12: Max 1 Socketed Bucket B Codex at a time. S-19 Balmung Over-Drive Codex is an intrinsic 0-slot Legendary override.',
+    accentColor: '#fde047',
+    borderClass: 'border-amber-500/45',
+    headerBgClass: 'bg-[#1f1708] hover:bg-[#2b200b]',
+  },
+];
 
 /**
- * Renders the 113-Node Nested List Feat Navigator (`[SHIFT]` -> `FEATS`):
- * `Macro-Umbrella (Fighter / Scholar / Rogue) ▸ Discipline Sector (Warrior / Guardian / Wizard / Cleric / Marauder / Rogue) ▸ Chains (C-01..C-18), Core Tiers (I–V) & Specialist Stances`.
- * Also includes an explicit Stance Drop-Down Selector in the header bar for switching between `Base Weapon Moveset` and all currently eligible Specialist Stances.
+ * Renders the Master Feats & Martial Codices v2.0 Navigator (`[SHIFT]` -> `FEATS`):
+ * Organized by Shared System Trees (`Trees 0–5`), Cross-Weapon Martial Techniques (`Bucket A: M-01..M-15`),
+ * and Specialist Martial Codices (`Bucket B: S-01..S-19`).
  */
 export const SatchelFeatsTab: React.FC<SatchelFeatsTabProps> = ({
   state,
@@ -118,53 +197,17 @@ export const SatchelFeatsTab: React.FC<SatchelFeatsTabProps> = ({
     Boolean(initialFocusFeatId)
   );
 
-  // Dedicated Mobility Feats [B] Spell-Focus group expansion state
-  const [isMobilityGroupOpen, setIsMobilityGroupOpen] = useState<boolean>(true);
-
-  // Accordion expansion states for the 3-level nested hierarchy:
-  // Level 1: Umbrellas ('Fighter', 'Scholar', 'Rogue')
-  const [expandedUmbrellas, setExpandedUmbrellas] = useState<
-    Record<ConstellationUmbrellaId, boolean>
+  const [expandedGroups, setExpandedGroups] = useState<
+    Record<FeatCatalogGroupId, boolean>
   >({
-    Fighter: true,
-    Scholar: true,
-    Rogue: true,
-  });
-
-  // Level 2: Discipline Sectors ('Warrior', 'Guardian', 'Wizard', 'Cleric', 'Marauder', 'Rogue')
-  const [expandedSectors, setExpandedSectors] = useState<
-    Record<PilotSkillId, boolean>
-  >({
-    Warrior: true,
-    Guardian: false,
-    Wizard: false,
-    Cleric: false,
-    Marauder: false,
-    Rogue: false,
-  });
-
-  // Level 3: Sub-groups inside a sector (`${skillId}:chains`, `${skillId}:core`, `${skillId}:stances`)
-  const [expandedSubGroups, setExpandedSubGroups] = useState<
-    Record<string, boolean>
-  >({
-    'Warrior:chains': true,
-    'Warrior:core': true,
-    'Warrior:stances': true,
-    'Guardian:chains': true,
-    'Guardian:core': true,
-    'Guardian:stances': true,
-    'Wizard:chains': true,
-    'Wizard:core': true,
-    'Wizard:stances': true,
-    'Cleric:chains': true,
-    'Cleric:core': true,
-    'Cleric:stances': true,
-    'Marauder:chains': true,
-    'Marauder:core': true,
-    'Marauder:stances': true,
-    'Rogue:chains': true,
-    'Rogue:core': true,
-    'Rogue:stances': true,
+    tree_0: true,
+    tree_1: true,
+    tree_2: false,
+    tree_3: false,
+    tree_4: false,
+    tree_5: false,
+    martial_techniques: true,
+    martial_codices: true,
   });
 
   const rowRefs = useRef<Record<string, HTMLDivElement | null>>({});
@@ -215,14 +258,14 @@ export const SatchelFeatsTab: React.FC<SatchelFeatsTabProps> = ({
     normalizedEquippedFeats,
     state
   );
-  const featMods = computeInterfaceFeatModifiers(normalizedEquippedFeats);
+  const featMods = computeInterfaceFeatModifiers(normalizedEquippedFeats, state);
   const effectiveLightTiles = computeEffectivePlayerLightTiles(state);
   const metaClassEval = useMemo(
     () => evaluateEmergentMetaClass(state),
     [state, normalizedEquippedFeats, state.equipmentSlots]
   );
 
-  // Evaluate eligible & active Specialist Stances for the Broken-Up Stance Selector
+  // Evaluate eligible & active Specialist Stances for the Stance Selector
   const eligibleStances = useMemo(
     () => getEligibleSpecialistStances(state),
     [state, normalizedEquippedFeats, state.equipmentSlots]
@@ -283,41 +326,71 @@ export const SatchelFeatsTab: React.FC<SatchelFeatsTabProps> = ({
       ? activeStanceEval.stance.featId
       : 'base';
 
-  // Enrich all 113 nodes with socket, prerequisite, and filter state
+  // Enrich all nodes with socket, prerequisite, dormancy (Rule P-09), and filter state
   const enrichedNodes = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return FEAT_CONSTELLATION_NODES.map((node) => {
-      const isEquipped = normalizedEquippedFeats.includes(node.feat.id);
+      const isBespokeActive =
+        Boolean(node.feat.isBespokeOverride) &&
+        activeStanceEval.active &&
+        activeStanceEval.stance?.featId === node.feat.id;
+      const isEquipped =
+        normalizedEquippedFeats.includes(node.feat.id) || isBespokeActive;
       const chainEval = evaluateFeatChainPrerequisite(state, node.feat);
       const isAvailable = isFeatNodeAvailable(state, node.feat);
       const hwCheck = doesPilotMeetFeatEquipmentRequirement(state, node.feat);
+      const isDormant = isEquipped && !hwCheck.met && !node.feat.isBespokeOverride;
       const hasAllGems = node.feat.gemSockets.every(
         (req) => getInventoryGemCount(state, req.gemId) >= req.count
       );
       const isTierVFull =
         !isEquipped && node.tier === 'V' && tierVUsed >= tierVCap;
-      const isCapBlocked = !isEquipped && (isLevelCapReached || isTierVFull);
+
+      // Rule P-12: If socketing a Bucket B Martial Codex while another Bucket B Codex is socketed, it replaces 1:1
+      const hasAnotherSocketedStance =
+        Boolean(node.feat.isSpecialistStance && !node.feat.isBespokeOverride) &&
+        normalizedEquippedFeats.some((eqId) => {
+          const eqFeat = FRAME_FEAT_CATALOG.find((f) => f.id === eqId);
+          return Boolean(
+            eqFeat?.isSpecialistStance &&
+              !eqFeat.isBespokeOverride &&
+              eqFeat.id !== node.feat.id
+          );
+        });
+      const isCapBlocked =
+        !isEquipped &&
+        ((isLevelCapReached && !hasAnotherSocketedStance) || isTierVFull);
       const canSocketNow =
         !isEquipped &&
+        !node.feat.isBespokeOverride &&
         progressionUnlocked &&
         isAvailable &&
         chainEval.met &&
         hasAllGems &&
         !isCapBlocked;
 
+      const group: FeatCatalogGroupId =
+        node.feat.catalogGroup ||
+        (node.feat.isSpecialistStance
+          ? 'martial_codices'
+          : node.feat.isMobilityFeat
+            ? 'tree_0'
+            : 'martial_techniques');
+
       let matchesMode = true;
-      if (listFilter === 'mobility') {
-        matchesMode = Boolean(node.feat.isMobilityFeat);
-      } else if (listFilter === 'chains') {
-        matchesMode = Boolean(node.feat.chainId);
-      } else if (listFilter === 'stances') {
-        matchesMode = Boolean(node.feat.isSpecialistStance);
-      } else if (listFilter === 'interface') {
-        matchesMode = node.feat.rootDomain === 'interface';
-      } else if (listFilter === 'frame') {
-        matchesMode = node.feat.rootDomain === 'frame';
-      } else if (listFilter === 'prereq') {
-        matchesMode = node.handlingRole === 'prerequisite';
+      if (listFilter === 'tree_0') {
+        matchesMode = group === 'tree_0';
+      } else if (listFilter === 'trees_1_5') {
+        matchesMode =
+          group === 'tree_1' ||
+          group === 'tree_2' ||
+          group === 'tree_3' ||
+          group === 'tree_4' ||
+          group === 'tree_5';
+      } else if (listFilter === 'martial_techniques') {
+        matchesMode = group === 'martial_techniques';
+      } else if (listFilter === 'martial_codices') {
+        matchesMode = group === 'martial_codices';
       } else if (listFilter === 'socketed') {
         matchesMode = isEquipped;
       } else if (listFilter === 'available') {
@@ -327,10 +400,11 @@ export const SatchelFeatsTab: React.FC<SatchelFeatsTabProps> = ({
       let matchesSearch = true;
       if (q.length > 0) {
         const hay = [
+          node.feat.nodeCode || '',
           node.feat.name,
           node.feat.id,
-          node.feat.chainId || '',
-          node.feat.chainName || '',
+          node.feat.branchLabel || '',
+          node.feat.prerequisiteLabel || '',
           node.feat.gainDescription,
           node.feat.costDescription,
           node.handlingSummary,
@@ -345,7 +419,9 @@ export const SatchelFeatsTab: React.FC<SatchelFeatsTabProps> = ({
 
       return {
         ...node,
+        catalogGroup: group,
         isEquipped,
+        isDormant,
         chainEval,
         isAvailable,
         hwCheck,
@@ -368,6 +444,7 @@ export const SatchelFeatsTab: React.FC<SatchelFeatsTabProps> = ({
     isLevelCapReached,
     tierVUsed,
     tierVCap,
+    activeStanceEval,
   ]);
 
   const nodeById = useMemo(() => {
@@ -388,22 +465,9 @@ export const SatchelFeatsTab: React.FC<SatchelFeatsTabProps> = ({
     if (targetNode) {
       setSelectedFeatId(targetNode.feat.id);
       setIsInspectorOpen(true);
-      setExpandedUmbrellas((prev) => ({
+      setExpandedGroups((prev) => ({
         ...prev,
-        [targetNode.umbrella]: true,
-      }));
-      setExpandedSectors((prev) => ({
-        ...prev,
-        [targetNode.skillId]: true,
-      }));
-      const subKey = targetNode.feat.isSpecialistStance
-        ? `${targetNode.skillId}:stances`
-        : targetNode.feat.chainId
-          ? `${targetNode.skillId}:chains`
-          : `${targetNode.skillId}:core`;
-      setExpandedSubGroups((prev) => ({
-        ...prev,
-        [subKey]: true,
+        [targetNode.catalogGroup]: true,
       }));
       setTimeout(() => {
         rowRefs.current[targetNode.feat.id]?.scrollIntoView({
@@ -437,40 +501,25 @@ export const SatchelFeatsTab: React.FC<SatchelFeatsTabProps> = ({
     const nextNode = visibleNodes[nextIdx];
     if (nextNode) {
       setSelectedFeatId(nextNode.feat.id);
-      setExpandedUmbrellas((prev) => ({
+      setExpandedGroups((prev) => ({
         ...prev,
-        [nextNode.umbrella]: true,
-      }));
-      setExpandedSectors((prev) => ({
-        ...prev,
-        [nextNode.skillId]: true,
+        [nextNode.catalogGroup]: true,
       }));
     }
   };
 
   const handleExpandOrCollapseAll = (expand: boolean) => {
     soundSystem.playSelect();
-    setIsMobilityGroupOpen(expand);
-    setExpandedUmbrellas({
-      Fighter: expand,
-      Scholar: expand,
-      Rogue: expand,
+    setExpandedGroups({
+      tree_0: expand,
+      tree_1: expand,
+      tree_2: expand,
+      tree_3: expand,
+      tree_4: expand,
+      tree_5: expand,
+      martial_techniques: expand,
+      martial_codices: expand,
     });
-    setExpandedSectors({
-      Warrior: expand,
-      Guardian: expand,
-      Wizard: expand,
-      Cleric: expand,
-      Marauder: expand,
-      Rogue: expand,
-    });
-    const nextSub: Record<string, boolean> = {};
-    for (const arm of CONSTELLATION_DISCIPLINE_ARMS) {
-      nextSub[`${arm.skillId}:chains`] = expand;
-      nextSub[`${arm.skillId}:core`] = expand;
-      nextSub[`${arm.skillId}:stances`] = expand;
-    }
-    setExpandedSubGroups(nextSub);
   };
 
   const handleAdjustCheatLevel = (delta: number) => {
@@ -529,10 +578,30 @@ export const SatchelFeatsTab: React.FC<SatchelFeatsTabProps> = ({
     const stanceDef = SPECIALIST_STANCE_BY_FEAT_ID[val];
     if (!stanceDef) return;
 
+    if (stanceDef.featId === BALMUNG_OVERDRIVE_CODEX_STANCE.featId) {
+      soundSystem.playSelect();
+      setSelectedFeatId(stanceDef.featId);
+      setIsInspectorOpen(true);
+      notifyToast(
+        'S-19 BALMUNG OVER-DRIVE CODEX ACTIVATES AUTOMATICALLY WHEN PNSY BALMUNG GREATSWORD IS EQUIPPED'
+      );
+      forceRefresh();
+      return;
+    }
+
     const isAlreadySocketed = normalizedEquippedFeats.includes(stanceDef.featId);
     if (!isAlreadySocketed) {
       if (isCheatMode) {
-        state.equippedFeats = [...(state.equippedFeats || []), stanceDef.featId];
+        // Rule P-12: Replace any existing socketed Bucket B stance in cheat mode
+        const filtered = (state.equippedFeats || []).filter((id) => {
+          const norm = normalizeCanonicalFeatId(id);
+          const f = FRAME_FEAT_CATALOG.find((x) => x.id === norm);
+          return !f?.isSpecialistStance;
+        });
+        state.equippedFeats = [...filtered, stanceDef.featId];
+        if (state.equipmentSlots) {
+          state.equipmentSlots.selectedSpecialistStanceId = stanceDef.featId;
+        }
         syncStateGates(state);
       } else {
         soundSystem.playSelect();
@@ -552,7 +621,7 @@ export const SatchelFeatsTab: React.FC<SatchelFeatsTabProps> = ({
       setSelectedFeatId(stanceDef.featId);
       setIsInspectorOpen(true);
       notifyToast(
-        `${stanceDef.stanceName.toUpperCase()} REQUIRES: ${stanceDef.requiredEquipmentLabel.toUpperCase()}`
+        `${stanceDef.stanceName.toUpperCase()} DORMANT [RULE P-09] — REQUIRES: ${stanceDef.requiredEquipmentLabel.toUpperCase()}`
       );
       forceRefresh();
       return;
@@ -574,7 +643,7 @@ export const SatchelFeatsTab: React.FC<SatchelFeatsTabProps> = ({
   const isFilteringActive =
     listFilter !== 'all' || searchQuery.trim().length > 0;
 
-  // Compact 1-Line Feat Row (Zero-Pill Metadata + Direct Socket Action + Click to Open Detail Inspector)
+  // Compact 1-Line Feat Row (Node Code + Name + Prerequisite/Equipment Status + Direct Socket CTA)
   const renderFeatRow = (
     node: (typeof enrichedNodes)[number],
     contextTag?: string
@@ -589,23 +658,37 @@ export const SatchelFeatsTab: React.FC<SatchelFeatsTabProps> = ({
     let statusText = 'Locked';
     let statusClass = 'bg-[#0f172a] text-[#64748b] border-[#1e293b]';
 
-    if (node.isEquipped) {
-      statusText = isThisStanceActive ? 'Active Stance' : 'Socketed ✓';
+    if (node.feat.isBespokeOverride) {
+      statusText = isThisStanceActive ? 'Intrinsic Active' : 'Need Balmung';
       statusClass = isThisStanceActive
-        ? 'bg-amber-950/70 text-amber-200 border-amber-400/70'
-        : 'bg-emerald-950/70 text-emerald-300 border-emerald-500/60';
+        ? 'bg-amber-950/80 text-amber-200 border-amber-400/80'
+        : 'bg-[#1e1b18] text-amber-300/70 border-amber-500/40';
+    } else if (node.isEquipped) {
+      if (node.isDormant) {
+        statusText = 'Dormant [P-09]';
+        statusClass = 'bg-amber-950/70 text-amber-300 border-amber-500/60';
+      } else if (isThisStanceActive) {
+        statusText = 'Active Codex';
+        statusClass = 'bg-amber-950/70 text-amber-200 border-amber-400/70';
+      } else {
+        statusText = 'Active ✓';
+        statusClass = 'bg-emerald-950/70 text-emerald-300 border-emerald-500/60';
+      }
     } else if (node.canSocketNow) {
       statusText = 'Socket';
-      statusClass = 'bg-cyan-950/60 text-cyan-200 border-cyan-400/60 hover:bg-cyan-900/70';
-    } else if (!node.chainEval.met && node.feat.chainId) {
-      statusText = `Need ${node.feat.chainId}`;
+      statusClass =
+        'bg-cyan-950/60 text-cyan-200 border-cyan-400/60 hover:bg-cyan-900/70';
+    } else if (!node.chainEval.met) {
+      statusText = node.feat.prerequisiteLabel
+        ? `Need ${node.feat.prerequisiteLabel}`
+        : 'Pre-req Locked';
     } else if (!node.isAvailable) {
-      statusText = `Lv ${node.feat.requiredSkillLevel}`;
+      statusText = `${node.skillId} Lv ${node.feat.requiredSkillLevel}`;
     } else if (!node.hasAllGems) {
       statusText = 'No Gem';
     } else if (node.isTierVFull) {
       statusText = 'T-V Cap';
-    } else if (isLevelCapReached) {
+    } else if (node.isCapBlocked) {
       statusText = 'Cap Full';
     }
 
@@ -626,50 +709,52 @@ export const SatchelFeatsTab: React.FC<SatchelFeatsTabProps> = ({
           isSelected && isInspectorOpen
             ? 'bg-[#172554] border-[#fde047] text-[#f8fafc]'
             : node.isEquipped
-              ? 'bg-[#062419]/65 border-emerald-500/40 text-[#e2e8f0] hover:bg-[#062e20]'
+              ? node.isDormant
+                ? 'bg-[#231a08]/70 border-amber-500/45 text-[#fde68a] hover:bg-[#2e220a]'
+                : 'bg-[#062419]/65 border-emerald-500/40 text-[#e2e8f0] hover:bg-[#062e20]'
               : node.canSocketNow
                 ? 'bg-[#081c29]/65 border-cyan-500/35 text-[#e2e8f0] hover:bg-[#0c2738]'
                 : 'bg-[#05080f] border-[#1e293b]/80 text-[#94a3b8] hover:bg-[#0b111e] hover:text-[#cbd5e1]'
         }`}
       >
-        {/* Left: Primary Name + Unboxed Metadata Summary */}
+        {/* Left: Node Code + Primary Name + Unboxed Metadata Summary */}
         <div className="min-w-0 flex-1 flex items-center gap-2">
+          {node.feat.nodeCode && (
+            <span className="text-[9px] font-mono font-bold text-[#38bdf8] shrink-0">
+              [{node.feat.nodeCode}]
+            </span>
+          )}
           <span
-            className="text-[10px] font-bold text-[#f8fafc] truncate"
-            style={{ color: node.isEquipped ? '#86efac' : '#f8fafc' }}
+            className="text-[10px] font-bold truncate shrink-0"
+            style={{
+              color: node.isEquipped
+                ? node.isDormant
+                  ? '#fcd34d'
+                  : '#86efac'
+                : '#f8fafc',
+            }}
           >
             {node.feat.name}
           </span>
           <span className="text-[9px] text-[#94a3b8] truncate">
-            Tier {node.tier}
-            {' · '}
-            {node.feat.rootDomain === 'interface'
-              ? node.feat.subBranch === '1A_combat_records'
-                ? '1A Record'
-                : '1B Link'
-              : node.feat.rootDomain === 'frame'
-                ? node.feat.subBranch === '2A_defensive_architecture'
-                  ? '2A Defense'
-                  : '2B Sub-System'
-                : 'Reward'}
-            {node.feat.chainId
-              ? ` · ${node.feat.chainId} Step ${node.feat.chainStep}`
+            Tier {node.tier} · {node.skillId}
+            {node.feat.branchLabel ? ` · ${node.feat.branchLabel}` : ''}
+            {node.feat.prerequisiteLabel && node.feat.prerequisiteLabel !== 'None'
+              ? ` · Pre-req: ${node.feat.prerequisiteLabel}`
               : ''}
             {node.feat.isSpecialistStance
-              ? ` · Stance (${node.hwCheck.met ? 'Gear Met' : 'Gear Unmet'})`
-              : ''}
-            {node.feat.isMobilityFeat ? ' · Mobility [B]' : ''}
-            {node.feat.prerequisiteFeatId
-              ? ` · Pre-req: ${nodeById.get(node.feat.prerequisiteFeatId)?.feat.name || node.feat.prerequisiteFeatId}`
-              : ''}
-            {node.feat.overlapPermissions && node.feat.overlapPermissions.length > 0
+              ? ` · Codex (${node.hwCheck.met ? 'Gear Met' : 'Dormant: Gear Unmet'})`
+              : !node.hwCheck.met
+                ? ` · Dormant (Need: ${node.feat.requiredEquipment})`
+                : ''}
+            {node.feat.overlapPermissions &&
+            node.feat.overlapPermissions.length > 0
               ? ` · [B] Overlap: ${node.feat.overlapPermissions.join('/').toUpperCase()}`
               : ''}
-            {contextTag ? ` · ${contextTag}` : ''}
             {' · '}
             <span className="text-[#cbd5e1]">
               {stanceDef
-                ? stanceDef.requiredEquipmentLabel
+                ? `${stanceDef.requiredEquipmentLabel} — ${node.feat.gainDescription}`
                 : node.feat.gainDescription}
             </span>
           </span>
@@ -677,32 +762,41 @@ export const SatchelFeatsTab: React.FC<SatchelFeatsTabProps> = ({
 
         {/* Right: Quiet Gem Cost + Quick Socket / Inspect Controls */}
         <div className="flex items-center gap-1.5 shrink-0">
-          <div className="flex items-center gap-1 text-[9px] text-[#cbd5e1] tabular-nums">
-            {node.feat.gemSockets.map((req, gIdx) => {
-              const gDef = GEMSTONE_REGISTRY[req.gemId];
-              return (
-                <span
-                  key={`${node.feat.id}-g-${gIdx}`}
-                  title={`${req.count}× ${gDef?.name || req.gemId}`}
-                  className="inline-flex items-center gap-0.5"
-                >
-                  {gDef?.iconBase64 && (
-                    <SpriteCanvasIcon
-                      base64={gDef.iconBase64}
-                      sizeClass="w-2.5 h-2.5"
-                    />
-                  )}
-                  {req.count}
-                </span>
-              );
-            })}
-          </div>
+          {node.feat.gemSockets.length > 0 ? (
+            <div className="flex items-center gap-1 text-[9px] text-[#cbd5e1] tabular-nums">
+              {node.feat.gemSockets.map((req, gIdx) => {
+                const gDef = GEMSTONE_REGISTRY[req.gemId];
+                return (
+                  <span
+                    key={`${node.feat.id}-g-${gIdx}`}
+                    title={`${req.count}× ${gDef?.name || req.gemId}`}
+                    className="inline-flex items-center gap-0.5"
+                  >
+                    {gDef?.iconBase64 && (
+                      <SpriteCanvasIcon
+                        base64={gDef.iconBase64}
+                        sizeClass="w-2.5 h-2.5"
+                      />
+                    )}
+                    {req.count}
+                  </span>
+                );
+              })}
+            </div>
+          ) : (
+            <span className="text-[9px] font-mono text-amber-300/80">
+              0 Slots
+            </span>
+          )}
           <button
             type="button"
             onClick={(e) => {
               e.stopPropagation();
               setSelectedFeatId(node.feat.id);
-              if (node.isEquipped || node.canSocketNow) {
+              if (
+                !node.feat.isBespokeOverride &&
+                (node.isEquipped || node.canSocketNow)
+              ) {
                 handleToggleFeatSocket(node.feat.id);
               } else {
                 setIsInspectorOpen(true);
@@ -718,9 +812,11 @@ export const SatchelFeatsTab: React.FC<SatchelFeatsTabProps> = ({
     );
   };
 
+  const allGroupsExpanded = Object.values(expandedGroups).every(Boolean);
+
   return (
     <div className="flex-1 min-h-0 flex flex-col gap-1.5 overflow-hidden text-[10px] relative">
-      {/* Structured 2-Row Toolbar: Row 1 (Filters + Search + View Controls) & Row 2 (Dedicated Broken-Up Stance Selector) */}
+      {/* Structured 2-Row Toolbar: Row 1 (Catalog Group Filters + Search + View Controls) & Row 2 (Active Martial Codex Selector) */}
       <div className="shrink-0 bg-[#080d16] border border-[#1e293b] rounded-xs px-2 py-1.5 space-y-1.5">
         {/* Toolbar Row 1: Filter Buttons + Search Input + Discipline Levels & Expand/Collapse */}
         <div className="flex flex-wrap items-center justify-between gap-1.5">
@@ -729,24 +825,26 @@ export const SatchelFeatsTab: React.FC<SatchelFeatsTabProps> = ({
               [
                 { id: 'all', label: `All (${enrichedNodes.length})` },
                 {
-                  id: 'mobility',
-                  label: `Mobility [B] (${enrichedNodes.filter((n) => n.feat.isMobilityFeat).length})`,
+                  id: 'tree_0',
+                  label: `Tree 0: Mobility [B] (${enrichedNodes.filter((n) => n.catalogGroup === 'tree_0').length})`,
+                },
+                {
+                  id: 'trees_1_5',
+                  label: `Trees 1–5: Systems (${enrichedNodes.filter((n) => ['tree_1', 'tree_2', 'tree_3', 'tree_4', 'tree_5'].includes(n.catalogGroup)).length})`,
+                },
+                {
+                  id: 'martial_techniques',
+                  label: `Martial Tech [M] (${enrichedNodes.filter((n) => n.catalogGroup === 'martial_techniques').length})`,
+                },
+                {
+                  id: 'martial_codices',
+                  label: `Martial Codices [S] (${enrichedNodes.filter((n) => n.catalogGroup === 'martial_codices').length})`,
                 },
                 {
                   id: 'socketed',
-                  label: `Active (${normalizedEquippedFeats.length}/${maxFeatsForLevel})`,
+                  label: `Socketed (${normalizedEquippedFeats.length}/${maxFeatsForLevel})`,
                 },
                 { id: 'available', label: 'Ready' },
-                {
-                  id: 'interface',
-                  label: `Interface (${enrichedNodes.filter((n) => n.feat.rootDomain === 'interface').length})`,
-                },
-                {
-                  id: 'frame',
-                  label: `Frame (${enrichedNodes.filter((n) => n.feat.rootDomain === 'frame').length})`,
-                },
-                { id: 'chains', label: 'Chains' },
-                { id: 'stances', label: 'Stances' },
               ] as Array<{ id: FeatListFilterMode; label: string }>
             ).map((fOpt) => (
               <button
@@ -773,7 +871,7 @@ export const SatchelFeatsTab: React.FC<SatchelFeatsTabProps> = ({
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search feats..."
+                placeholder="Search code or feat..."
                 className="w-full bg-[#05080f] border border-[#1e293b] focus:border-[#38bdf8] rounded-xs px-2 py-0.5 text-[11px] text-[#f8fafc] placeholder-[#64748b] focus:outline-none"
               />
               {searchQuery && (
@@ -804,40 +902,27 @@ export const SatchelFeatsTab: React.FC<SatchelFeatsTabProps> = ({
 
             <button
               type="button"
-              onClick={() =>
-                handleExpandOrCollapseAll(
-                  !(
-                    expandedSectors.Warrior &&
-                    expandedSectors.Guardian &&
-                    expandedSectors.Wizard
-                  )
-                )
-              }
+              onClick={() => handleExpandOrCollapseAll(!allGroupsExpanded)}
               className="px-2 py-0.5 rounded-xs bg-[#0f172a] hover:bg-[#1e293b] border border-[#334155] text-[9px] font-bold text-[#94a3b8] cursor-pointer whitespace-nowrap"
             >
-              {expandedSectors.Warrior &&
-              expandedSectors.Guardian &&
-              expandedSectors.Wizard
-                ? 'Collapse All'
-                : 'Expand All'}
+              {allGroupsExpanded ? 'Collapse All' : 'Expand All'}
             </button>
           </div>
         </div>
 
-        {/* Toolbar Row 2 & 3: Two-Line Broken-Up Stance Doctrine Selector */}
+        {/* Toolbar Row 2 & 3: Two-Line Martial Codex Doctrine Selector (Rule P-12 Single Active Stance) */}
         <div className="pt-1 border-t border-[#1e293b]/80 space-y-1">
-          {/* Stance Line 1: Stance Discipline Filter + Base Moveset / Inspect Stance Actions */}
           <div className="flex items-center justify-between gap-1.5 flex-wrap">
             <div className="flex items-center gap-1.5 min-w-0">
               <label
                 htmlFor="feats-tab-stance-discipline"
                 className="text-[9px] font-bold text-[#fde047] whitespace-nowrap shrink-0"
               >
-                Stance Discipline:
+                Codex Discipline:
               </label>
               <select
                 id="feats-tab-stance-discipline"
-                aria-label="Filter Stances by Discipline"
+                aria-label="Filter Martial Codices by Discipline"
                 value={stanceDisciplineFilter}
                 onChange={(e) => {
                   soundSystem.playSelect();
@@ -847,13 +932,13 @@ export const SatchelFeatsTab: React.FC<SatchelFeatsTabProps> = ({
                 }}
                 className="bg-[#05080f] text-[#cbd5e1] border border-[#334155] rounded-xs px-2 py-0.5 text-[11px] font-bold cursor-pointer focus:outline-none focus:border-[#38bdf8]"
               >
-                <option value="ALL">All 6 Disciplines</option>
-                <option value="Warrior">Warrior (Fighter)</option>
-                <option value="Guardian">Guardian (Fighter)</option>
-                <option value="Wizard">Wizard (Scholar)</option>
-                <option value="Cleric">Cleric (Scholar)</option>
-                <option value="Marauder">Marauder (Rogue)</option>
-                <option value="Rogue">Rogue (Rogue)</option>
+                <option value="ALL">All 6 Disciplines (S-01..S-19)</option>
+                <option value="Warrior">Warrior (S-01..S-03 + S-19)</option>
+                <option value="Guardian">Guardian (S-04..S-06)</option>
+                <option value="Marauder">Marauder (S-07..S-09)</option>
+                <option value="Rogue">Rogue (S-10..S-12)</option>
+                <option value="Wizard">Wizard (S-13..S-15)</option>
+                <option value="Cleric">Cleric (S-16..S-18)</option>
               </select>
             </div>
 
@@ -879,23 +964,22 @@ export const SatchelFeatsTab: React.FC<SatchelFeatsTabProps> = ({
                   }}
                   className="px-2 py-0.5 rounded-xs bg-[#172554] hover:bg-[#1e3a8a] text-[#7dd3fc] border border-[#38bdf8]/50 text-[9px] font-bold cursor-pointer whitespace-nowrap"
                 >
-                  Inspect Stance
+                  Inspect Codex
                 </button>
               )}
             </div>
           </div>
 
-          {/* Stance Line 2: Full-Width Active Stance Doctrine Dropdown */}
           <div className="flex items-center gap-1.5">
             <label
               htmlFor="feats-tab-stance-select"
               className="text-[9px] font-bold text-[#94a3b8] whitespace-nowrap shrink-0"
             >
-              Active Stance:
+              Active Codex [P-12]:
             </label>
             <select
               id="feats-tab-stance-select"
-              aria-label="Select Active Stance Doctrine"
+              aria-label="Select Active Martial Codex Doctrine"
               value={activeStanceDropdownValue}
               onChange={(e) => handleSelectStanceFromDropdown(e.target.value)}
               className="w-full min-w-0 bg-[#05080f] text-[#fde047] border border-[#eab308]/60 rounded-xs px-2 py-0.5 text-[11px] font-bold cursor-pointer focus:outline-none focus:border-[#fde047]"
@@ -903,8 +987,17 @@ export const SatchelFeatsTab: React.FC<SatchelFeatsTabProps> = ({
               <option value="base">
                 Base Weapon Moveset (Standard Weapon Skills 1–5)
               </option>
+              {activeStanceEval.active &&
+                activeStanceEval.stance?.featId ===
+                  BALMUNG_OVERDRIVE_CODEX_STANCE.featId && (
+                <optgroup label="Priority 1: Intrinsic Legendary Override (0 Feat Slots)">
+                  <option value={BALMUNG_OVERDRIVE_CODEX_STANCE.featId}>
+                    [S-19] {BALMUNG_OVERDRIVE_CODEX_STANCE.stanceName} · Intrinsic Active
+                  </option>
+                </optgroup>
+              )}
               {filteredReadyStances.length > 0 && (
-                <optgroup label="Ready (Socketed & Gear Met)">
+                <optgroup label="Active & Gear Met (Rule P-09 Active)">
                   {filteredReadyStances.map((stance) => (
                     <option key={stance.featId} value={stance.featId}>
                       {stance.stanceName} · {stance.skillId} ({stance.shortTag})
@@ -913,10 +1006,10 @@ export const SatchelFeatsTab: React.FC<SatchelFeatsTabProps> = ({
                 </optgroup>
               )}
               {filteredSocketedUnmetStances.length > 0 && (
-                <optgroup label="Socketed (Gear Requirement Unmet)">
+                <optgroup label="Socketed — Dormant (Rule P-09 Gear Unmet)">
                   {filteredSocketedUnmetStances.map((stance) => (
                     <option key={stance.featId} value={stance.featId}>
-                      {stance.stanceName} · {stance.skillId} (Need:{' '}
+                      {stance.stanceName} · {stance.skillId} (Dormant — Need:{' '}
                       {stance.requiredEquipmentLabel})
                     </option>
                   ))}
@@ -926,8 +1019,8 @@ export const SatchelFeatsTab: React.FC<SatchelFeatsTabProps> = ({
                 <optgroup
                   label={
                     isCheatMode
-                      ? 'Sandbox Catalog (Select to Auto-Socket)'
-                      : 'Unsocketed Stances (Select to Inspect)'
+                      ? 'Sandbox Catalog (Select to Auto-Socket via Rule P-12)'
+                      : 'Unsocketed Martial Codices (Select to Inspect)'
                   }
                 >
                   {filteredCatalogUnsocketedStances.map((stance) => (
@@ -1076,7 +1169,7 @@ export const SatchelFeatsTab: React.FC<SatchelFeatsTabProps> = ({
         </div>
       )}
 
-      {/* 100% Full-Width Single-Focus 3-Level Nested Feat List */}
+      {/* Main Catalog Accordion Navigator: Trees 0–5, Bucket A (M-01..M-15), Bucket B (S-01..S-19) */}
       <div className="flex-1 min-h-0 flex flex-col bg-[#05080f] border border-[#1e293b] rounded-xs overflow-hidden">
         {showBlueprintModal ? (
           <div className="flex-1 flex flex-col items-center justify-center p-3 bg-[#05080f] overflow-auto">
@@ -1089,587 +1182,137 @@ export const SatchelFeatsTab: React.FC<SatchelFeatsTabProps> = ({
           </div>
         ) : (
           <div className="flex-1 min-h-0 overflow-y-auto p-2 space-y-2">
-            {/* DEDICATED MOBILITY FEATS [B] (SPELL-FOCUS TREES) ACCORDION GROUP */}
-            {(() => {
-              const mobilityNodes = enrichedNodes.filter((n) => Boolean(n.feat.isMobilityFeat));
-              const visibleMobilityNodes = mobilityNodes.filter((n) => n.isVisible);
-              if (isFilteringActive && visibleMobilityNodes.length === 0) {
-                return null;
-              }
-              const mobilityProfile = resolveMobilityKitProfile(state);
-              const mobilitySocketedNodes = mobilityNodes.filter((n) => n.isEquipped);
-              const mobilityReadyCount = mobilityNodes.filter((n) => n.canSocketNow).length;
-              const isMobOpen = isFilteringActive || isMobilityGroupOpen;
-              const mobilityChainOrder: FeatChainId[] = ['C-01', 'C-09', 'C-15', 'C-17'];
-
-              return (
-                <div className="rounded-xs border border-emerald-500/45 bg-[#071318] overflow-hidden">
-                  {/* Two-Line Dedicated Mobility Feats [B] Header */}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundSystem.playSelect();
-                      setIsMobilityGroupOpen((v) => !v);
-                    }}
-                    className="w-full px-2.5 py-1.5 flex flex-col gap-0.5 text-left bg-[#091e26] hover:bg-[#0d2933] border-b border-emerald-500/35 cursor-pointer transition-colors"
-                  >
-                    <div className="w-full flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-bold text-[#4ade80]">
-                        {isMobOpen ? '▾' : '▸'} Mobility Feats [B] · Magitech Spell-Focus Trees (18 Nodes)
-                      </span>
-                      <div className="flex items-center gap-1.5 shrink-0 text-[9px] font-mono tabular-nums text-[#94a3b8]">
-                        <span className="text-emerald-300 font-bold">
-                          {mobilitySocketedNodes.length} Active
-                        </span>
-                        <span>·</span>
-                        <span className="text-cyan-300">{mobilityReadyCount} Ready</span>
-                        <span>·</span>
-                        <span>
-                          {visibleMobilityNodes.length}/{mobilityNodes.length}
-                        </span>
-                      </div>
-                    </div>
-                    <div className="w-full flex items-center justify-between gap-2 text-[9px] text-[#94a3b8]">
-                      <span className="truncate text-[#86efac]">
-                        Spell-Focus [B]: {mobilityProfile.activeModeLabel}
-                        {mobilityProfile.overlaps.ranged ? ' · [B]+[X] RANGED' : ''}
-                        {mobilityProfile.overlaps.melee ? ' · [B]+[X] MELEE' : ''}
-                        {mobilityProfile.overlaps.guardParry ? ' · [B]+[Y] GUARD/PARRY' : ''}
-                      </span>
-                      {mobilitySocketedNodes.length > 0 && (
-                        <span className="text-emerald-300/90 truncate max-w-[48%] shrink-0">
-                          Socketed: {mobilitySocketedNodes.map((n) => n.feat.name).join(' + ')}
-                        </span>
-                      )}
-                    </div>
-                  </button>
-
-                  {isMobOpen && (
-                    <div className="p-2 space-y-2">
-                      {mobilityChainOrder.map((cId) => {
-                        const treeNodes = mobilityNodes
-                          .filter((n) => n.feat.chainId === cId)
-                          .sort((a, b) => (a.feat.chainStep || 1) - (b.feat.chainStep || 1));
-                        const visibleTreeNodes = treeNodes.filter((n) => n.isVisible);
-                        if (isFilteringActive && visibleTreeNodes.length === 0) {
-                          return null;
-                        }
-                        const activeTreeCount = treeNodes.filter((n) => n.isEquipped).length;
-                        return (
-                          <div
-                            key={`mob-tree-${cId}`}
-                            className="rounded-xs border border-[#1e293b] bg-[#05080f] p-2 space-y-1"
-                          >
-                            <div className="flex items-center justify-between gap-2 text-[9px] px-0.5">
-                              <span className="font-bold text-[#4ade80]">
-                                {cId}: {FEAT_CHAIN_NAMES[cId]}
-                              </span>
-                              <span className="font-mono tabular-nums text-[#94a3b8]">
-                                {activeTreeCount}/{treeNodes.length} Active · Explicit Parent Pre-reqs
-                              </span>
-                            </div>
-                            <div className="space-y-1">
-                              {(isFilteringActive ? visibleTreeNodes : treeNodes).map((mNode) =>
-                                renderFeatRow(mNode, `${mNode.skillId}`)
-                              )}
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
+            {CATALOG_GROUPS.map((groupMeta) => {
+              const groupNodes = enrichedNodes.filter(
+                (n) => n.catalogGroup === groupMeta.id
               );
-            })()}
-
-            {CONSTELLATION_UMBRELLAS.map((umbrella) => {
-              const umbrellaNodes = enrichedNodes.filter(
-                (n) => n.umbrella === umbrella.id
-              );
-              const visibleUmbrellaNodes = umbrellaNodes.filter(
-                (n) => n.isVisible
-              );
-              if (isFilteringActive && visibleUmbrellaNodes.length === 0) {
+              const visibleGroupNodes = groupNodes.filter((n) => n.isVisible);
+              if (isFilteringActive && visibleGroupNodes.length === 0) {
                 return null;
               }
 
-              const umbrellaSocketedNodes = umbrellaNodes.filter(
-                (n) => n.isEquipped
-              );
-              const umbrellaSocketedCount = umbrellaSocketedNodes.length;
-              const umbrellaReadyCount = umbrellaNodes.filter(
+              const socketedGroupNodes = groupNodes.filter((n) => n.isEquipped);
+              const dormantGroupCount = socketedGroupNodes.filter(
+                (n) => n.isDormant
+              ).length;
+              const readyGroupCount = groupNodes.filter(
                 (n) => n.canSocketNow
               ).length;
-              const isUmbrellaOpen =
-                isFilteringActive || expandedUmbrellas[umbrella.id];
+              const isGroupOpen =
+                isFilteringActive || expandedGroups[groupMeta.id];
+              const mobilityProfile =
+                groupMeta.id === 'tree_0'
+                  ? resolveMobilityKitProfile(state)
+                  : null;
+
+              const branches = Array.from(
+                new Set(
+                  (isFilteringActive ? visibleGroupNodes : groupNodes).map(
+                    (n) => n.feat.branchLabel || 'Core Nodes'
+                  )
+                )
+              );
 
               return (
                 <div
-                  key={umbrella.id}
-                  className="rounded-xs border border-[#1e293b] bg-[#080d16] overflow-hidden"
+                  key={groupMeta.id}
+                  className={`rounded-xs border ${groupMeta.borderClass} bg-[#080d16] overflow-hidden`}
                 >
-                  {/* LEVEL 1: MACRO-UMBRELLA HEADER (TWO-LINE LAYOUT) */}
                   <button
                     type="button"
                     onClick={() => {
                       soundSystem.playSelect();
-                      setExpandedUmbrellas((prev) => ({
+                      setExpandedGroups((prev) => ({
                         ...prev,
-                        [umbrella.id]: !prev[umbrella.id],
+                        [groupMeta.id]: !prev[groupMeta.id],
                       }));
                     }}
-                    className="w-full px-2.5 py-1.5 flex flex-col gap-0.5 text-left bg-[#0b1322] hover:bg-[#111c32] border-b border-[#1e293b] cursor-pointer transition-colors"
+                    className={`w-full px-2.5 py-1.5 flex flex-col gap-0.5 text-left ${groupMeta.headerBgClass} border-b border-[#1e293b] cursor-pointer transition-colors`}
                   >
                     <div className="w-full flex items-center justify-between gap-2">
                       <span
                         className="text-[11px] font-bold"
-                        style={{ color: umbrella.color }}
+                        style={{ color: groupMeta.accentColor }}
                       >
-                        {isUmbrellaOpen ? '▾' : '▸'} {umbrella.id} Umbrella (
-                        {umbrella.sectors[0]} + {umbrella.sectors[1]})
+                        {isGroupOpen ? '▾' : '▸'} {groupMeta.title} (
+                        {groupNodes.length} Nodes)
                       </span>
                       <div className="flex items-center gap-1.5 shrink-0 text-[9px] font-mono tabular-nums text-[#94a3b8]">
                         <span className="text-emerald-300 font-bold">
-                          {umbrellaSocketedCount} Active
+                          {socketedGroupNodes.length - dormantGroupCount} Active
                         </span>
+                        {dormantGroupCount > 0 && (
+                          <>
+                            <span>·</span>
+                            <span className="text-amber-300 font-bold">
+                              {dormantGroupCount} Dormant
+                            </span>
+                          </>
+                        )}
                         <span>·</span>
                         <span className="text-cyan-300">
-                          {umbrellaReadyCount} Ready
+                          {readyGroupCount} Ready
                         </span>
                         <span>·</span>
                         <span>
-                          {visibleUmbrellaNodes.length}/{umbrellaNodes.length}
+                          {visibleGroupNodes.length}/{groupNodes.length}
                         </span>
                       </div>
                     </div>
+
                     <div className="w-full flex items-center justify-between gap-2 text-[9px] text-[#94a3b8]">
-                      <span className="truncate">{umbrella.summary}</span>
-                      {!isUmbrellaOpen && umbrellaSocketedNodes.length > 0 && (
-                        <span className="text-emerald-300/90 truncate max-w-[55%] shrink-0">
+                      <span className="truncate">
+                        {mobilityProfile
+                          ? `Spell-Focus [B]: ${mobilityProfile.activeModeLabel}`
+                          : groupMeta.subtitle}
+                      </span>
+                      {socketedGroupNodes.length > 0 && (
+                        <span className="text-emerald-300/90 truncate max-w-[46%] shrink-0">
                           Socketed:{' '}
-                          {umbrellaSocketedNodes
-                            .map((n) => n.feat.name)
-                            .join(', ')}
+                          {socketedGroupNodes
+                            .map(
+                              (n) =>
+                                `${n.feat.nodeCode ? `[${n.feat.nodeCode}] ` : ''}${n.feat.name}${n.isDormant ? ' (Dormant)' : ''}`
+                            )
+                            .join(' + ')}
                         </span>
                       )}
                     </div>
                   </button>
 
-                  {/* LEVEL 2: DISCIPLINE SECTORS */}
-                  {isUmbrellaOpen && (
+                  {isGroupOpen && (
                     <div className="p-2 space-y-2">
-                      {umbrella.sectors.map((skillId) => {
-                        const armMeta = CONSTELLATION_DISCIPLINE_ARMS.find(
-                          (a) => a.skillId === skillId
+                      {branches.map((branchName) => {
+                        const branchNodes = (
+                          isFilteringActive ? visibleGroupNodes : groupNodes
+                        ).filter(
+                          (n) =>
+                            (n.feat.branchLabel || 'Core Nodes') === branchName
                         );
-                        const skillDef = PILOT_SKILL_DEFINITIONS.find(
-                          (s) => s.id === skillId
-                        );
-                        const currentSkillLv = skillsMap[skillId]?.level || 1;
-
-                        const sectorNodes = enrichedNodes.filter(
-                          (n) => n.skillId === skillId
-                        );
-                        const visibleSectorNodes = sectorNodes.filter(
-                          (n) => n.isVisible
-                        );
-                        if (
-                          isFilteringActive &&
-                          visibleSectorNodes.length === 0
-                        ) {
-                          return null;
-                        }
-
-                        const sectorSocketedNodes = sectorNodes.filter(
+                        if (branchNodes.length === 0) return null;
+                        const activeBranchCount = branchNodes.filter(
                           (n) => n.isEquipped
-                        );
-                        const sectorSocketedCount = sectorSocketedNodes.length;
-                        const sectorReadyCount = sectorNodes.filter(
-                          (n) => n.canSocketNow
                         ).length;
-                        const isSectorOpen =
-                          isFilteringActive || expandedSectors[skillId];
-
-                        const sectorChainIds = Array.from(
-                          new Set(
-                            sectorNodes
-                              .map((n) => n.feat.chainId)
-                              .filter((cid): cid is FeatChainId => Boolean(cid))
-                          )
-                        ).sort();
-
-                        const sectorChains = sectorChainIds
-                          .map((chainId) => {
-                            const allChainNodes = enrichedNodes
-                              .filter((n) => n.feat.chainId === chainId)
-                              .sort(
-                                (a, b) =>
-                                  (a.feat.chainStep || 1) -
-                                  (b.feat.chainStep || 1)
-                              );
-                            const visibleChainNodes = allChainNodes.filter(
-                              (n) => n.isVisible
-                            );
-                            return {
-                              chainId,
-                              chainName: FEAT_CHAIN_NAMES[chainId] || chainId,
-                              allChainNodes,
-                              visibleChainNodes,
-                            };
-                          })
-                          .filter(
-                            (c) =>
-                              !isFilteringActive ||
-                              c.visibleChainNodes.length > 0
-                          );
-
-                        const tierOrder: Record<FeatTier, number> = {
-                          I: 1,
-                          II: 2,
-                          III: 3,
-                          IV: 4,
-                          V: 5,
-                        };
-                        const standaloneCoreNodes = sectorNodes
-                          .filter(
-                            (n) => !n.feat.chainId && !n.feat.isSpecialistStance
-                          )
-                          .sort(
-                            (a, b) =>
-                              tierOrder[a.tier] - tierOrder[b.tier] ||
-                              a.feat.name.localeCompare(b.feat.name)
-                          );
-                        const visibleCoreNodes = standaloneCoreNodes.filter(
-                          (n) => n.isVisible
-                        );
-
-                        const stanceNodes = sectorNodes
-                          .filter((n) => Boolean(n.feat.isSpecialistStance))
-                          .sort(
-                            (a, b) =>
-                              tierOrder[a.tier] - tierOrder[b.tier] ||
-                              a.feat.name.localeCompare(b.feat.name)
-                          );
-                        const visibleStanceNodes = stanceNodes.filter(
-                          (n) => n.isVisible
-                        );
-
-                        const chainsSubKey = `${skillId}:chains`;
-                        const coreSubKey = `${skillId}:core`;
-                        const stancesSubKey = `${skillId}:stances`;
-
-                        const isChainsOpen =
-                          isFilteringActive ||
-                          expandedSubGroups[chainsSubKey] !== false;
-                        const isCoreOpen =
-                          isFilteringActive ||
-                          expandedSubGroups[coreSubKey] !== false;
-                        const isStancesOpen =
-                          isFilteringActive ||
-                          expandedSubGroups[stancesSubKey] !== false;
-
-                        const activeChainsNodesCount = sectorChains.reduce(
-                          (acc, c) =>
-                            acc +
-                            c.allChainNodes.filter(
-                              (n) => n.isEquipped && n.skillId === skillId
-                            ).length,
-                          0
-                        );
-                        const activeCoreNodes = standaloneCoreNodes.filter(
-                          (n) => n.isEquipped
-                        );
-                        const activeStanceNodes = stanceNodes.filter(
-                          (n) => n.isEquipped
-                        );
 
                         return (
                           <div
-                            key={skillId}
-                            className="rounded-xs border border-[#1e293b] bg-[#05080f] overflow-hidden"
+                            key={`${groupMeta.id}-${branchName}`}
+                            className="rounded-xs border border-[#1e293b] bg-[#05080f] p-2 space-y-1"
                           >
-                            {/* LEVEL 2: DISCIPLINE SECTOR HEADER (TWO-LINE LAYOUT) */}
-                            <div className="px-2.5 py-1.5 bg-[#09101d] border-b border-[#1e293b] space-y-1">
-                              {/* Line 1: Discipline Title + Level / Socketed / Ready Status */}
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  soundSystem.playSelect();
-                                  setExpandedSectors((prev) => ({
-                                    ...prev,
-                                    [skillId]: !prev[skillId],
-                                  }));
-                                }}
-                                className="w-full flex items-center justify-between gap-2 text-left cursor-pointer"
+                            <div className="flex items-center justify-between gap-2 text-[9px] px-0.5">
+                              <span
+                                className="font-bold"
+                                style={{ color: groupMeta.accentColor }}
                               >
-                                <span
-                                  className="text-[10px] font-bold"
-                                  style={{
-                                    color: armMeta?.color || '#38bdf8',
-                                  }}
-                                >
-                                  {isSectorOpen ? '▾' : '▸'} {skillId} Discipline
-                                </span>
-                                <span className="text-[9px] text-[#94a3b8] font-mono tabular-nums">
-                                  Lv {currentSkillLv}/20 ·{' '}
-                                  <b className="text-emerald-300">
-                                    {sectorSocketedCount}/{sectorNodes.length}{' '}
-                                    Socketed
-                                  </b>{' '}
-                                  ·{' '}
-                                  <span className="text-cyan-300">
-                                    {sectorReadyCount} Ready
-                                  </span>
-                                </span>
-                              </button>
-
-                              {/* Line 2: Discipline Summary / Collapsed Socketed Preview + Inline Gem Funding Buttons */}
-                              <div className="flex items-center justify-between gap-2 flex-wrap">
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    soundSystem.playSelect();
-                                    setExpandedSectors((prev) => ({
-                                      ...prev,
-                                      [skillId]: !prev[skillId],
-                                    }));
-                                  }}
-                                  className="min-w-0 flex-1 text-left text-[9px] text-[#94a3b8] truncate cursor-pointer"
-                                >
-                                  {!isSectorOpen &&
-                                  sectorSocketedNodes.length > 0 ? (
-                                    <span>
-                                      <b className="text-emerald-300">
-                                        Active:{' '}
-                                        {sectorSocketedNodes
-                                          .map((n) => n.feat.name)
-                                          .join(', ')}
-                                      </b>{' '}
-                                      · {skillDef?.relatedEquipment || skillDef?.name}
-                                    </span>
-                                  ) : (
-                                    <span>
-                                      {skillDef?.relatedEquipment || skillDef?.name}
-                                    </span>
-                                  )}
-                                </button>
-
-                                {/* Inline Discipline Gem Funding Buttons */}
-                                <div className="flex items-center gap-1 shrink-0">
-                                  {skillDef?.fundingGems.map((gemId) => {
-                                    const gDef = GEMSTONE_REGISTRY[gemId];
-                                    const have = getInventoryGemCount(
-                                      state,
-                                      gemId
-                                    );
-                                    const canSpend =
-                                      progressionUnlocked &&
-                                      currentSkillLv < 20 &&
-                                      have > 0;
-                                    return (
-                                      <button
-                                        key={`${skillId}-inline-${gemId}`}
-                                        type="button"
-                                        disabled={!canSpend}
-                                        title={`Spend 1 ${gDef?.name || gemId} to level up ${skillId} (Have ${have})`}
-                                        onClick={() =>
-                                          handleFundSkillWithGem(skillId, gemId)
-                                        }
-                                        className={`px-1.5 py-0.5 rounded-xs text-[9px] font-bold inline-flex items-center gap-0.5 border ${
-                                          canSpend
-                                            ? 'bg-emerald-950/60 border-emerald-400/60 text-emerald-200 hover:bg-emerald-900/60 cursor-pointer'
-                                            : 'bg-[#080d16] border-[#1e293b] text-[#475569] cursor-not-allowed'
-                                        }`}
-                                      >
-                                        {gDef?.iconBase64 && (
-                                          <SpriteCanvasIcon
-                                            base64={gDef.iconBase64}
-                                            sizeClass="w-2.5 h-2.5"
-                                          />
-                                        )}
-                                        +Lv ({have})
-                                      </button>
-                                    );
-                                  })}
-                                </div>
-                              </div>
+                                {branchName}
+                              </span>
+                              <span className="font-mono tabular-nums text-[#94a3b8]">
+                                {activeBranchCount}/{branchNodes.length} Socketed
+                              </span>
                             </div>
-
-                            {/* LEVEL 3: CHAINS, STANDALONE CORE TIERS, AND SPECIALIST STANCES */}
-                            {isSectorOpen && (
-                              <div className="p-2 space-y-2">
-                                {/* 3A: Selective Chains (C-01..C-18) */}
-                                {sectorChains.length > 0 && (
-                                  <div className="rounded-xs border border-[#1e293b]/80 bg-[#080d16]">
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        soundSystem.playSelect();
-                                        setExpandedSubGroups((prev) => ({
-                                          ...prev,
-                                          [chainsSubKey]: !isChainsOpen,
-                                        }));
-                                      }}
-                                      className="w-full px-2.5 py-1 flex flex-col gap-0.5 text-left bg-[#0c1626] hover:bg-[#111f35] cursor-pointer"
-                                    >
-                                      <div className="w-full flex items-center justify-between gap-2">
-                                        <span className="text-[9px] font-bold text-[#7dd3fc]">
-                                          {isChainsOpen ? '▾' : '▸'} Selective
-                                          Feat Chains ({sectorChains.length})
-                                        </span>
-                                        <span className="text-[9px] font-mono tabular-nums text-[#94a3b8]">
-                                          {activeChainsNodesCount} Active ·
-                                          Tier-Jumping Enabled
-                                        </span>
-                                      </div>
-                                      <div className="w-full text-[9px] text-[#94a3b8] truncate">
-                                        {sectorChains
-                                          .map(
-                                            (c) =>
-                                              `${c.chainId} ${c.chainName}`
-                                          )
-                                          .join(' · ')}
-                                      </div>
-                                    </button>
-
-                                    {isChainsOpen && (
-                                      <div className="p-2 space-y-2">
-                                        {sectorChains.map((chain) => {
-                                          const chainActiveCount =
-                                            chain.allChainNodes.filter(
-                                              (n) => n.isEquipped
-                                            ).length;
-                                          return (
-                                            <div
-                                              key={`${skillId}-${chain.chainId}`}
-                                              className="space-y-1"
-                                            >
-                                              <div className="flex items-center justify-between gap-1 text-[9px] px-1">
-                                                <span className="font-bold text-[#38bdf8]">
-                                                  {chain.chainId}:{' '}
-                                                  {chain.chainName}
-                                                </span>
-                                                <span className="font-mono tabular-nums text-[#94a3b8]">
-                                                  {chainActiveCount}/
-                                                  {chain.allChainNodes.length}{' '}
-                                                  Active
-                                                </span>
-                                              </div>
-                                              <div className="space-y-1">
-                                                {(isFilteringActive
-                                                  ? chain.visibleChainNodes
-                                                  : chain.allChainNodes
-                                                ).map((cNode) =>
-                                                  renderFeatRow(
-                                                    cNode,
-                                                    cNode.skillId !== skillId
-                                                      ? `Bridge: ${cNode.skillId}`
-                                                      : undefined
-                                                  )
-                                                )}
-                                              </div>
-                                            </div>
-                                          );
-                                        })}
-                                      </div>
-                                    )}
-                                  </div>
-                                )}
-
-                                {/* 3B: Standalone Core Feats (Tiers I–V) */}
-                                {(!isFilteringActive ||
-                                  visibleCoreNodes.length > 0) &&
-                                  standaloneCoreNodes.length > 0 && (
-                                    <div className="rounded-xs border border-[#1e293b]/80 bg-[#080d16]">
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          soundSystem.playSelect();
-                                          setExpandedSubGroups((prev) => ({
-                                            ...prev,
-                                            [coreSubKey]: !isCoreOpen,
-                                          }));
-                                        }}
-                                        className="w-full px-2.5 py-1 flex flex-col gap-0.5 text-left bg-[#0c1626] hover:bg-[#111f35] cursor-pointer"
-                                      >
-                                        <div className="w-full flex items-center justify-between gap-2">
-                                          <span className="text-[9px] font-bold text-[#e2e8f0]">
-                                            {isCoreOpen ? '▾' : '▸'} Standalone
-                                            Core Feats (Tiers I–V)
-                                          </span>
-                                          <span className="text-[9px] font-mono tabular-nums text-[#94a3b8]">
-                                            {activeCoreNodes.length}/
-                                            {standaloneCoreNodes.length} Active
-                                          </span>
-                                        </div>
-                                        <div className="w-full text-[9px] text-[#94a3b8] truncate">
-                                          {activeCoreNodes.length > 0
-                                            ? `Active: ${activeCoreNodes
-                                                .map((n) => n.feat.name)
-                                                .join(', ')}`
-                                            : `Independent ${skillId} passive and tactical nodes across Tiers I–V`}
-                                        </div>
-                                      </button>
-
-                                      {isCoreOpen && (
-                                        <div className="p-2 space-y-1">
-                                          {(isFilteringActive
-                                            ? visibleCoreNodes
-                                            : standaloneCoreNodes
-                                          ).map((coreNode) =>
-                                            renderFeatRow(coreNode)
-                                          )}
-                                        </div>
-                                      )}
-                                    </div>
-                                  )}
-
-                                {/* 3C: Specialist Martial Stances */}
-                                {(!isFilteringActive ||
-                                  visibleStanceNodes.length > 0) &&
-                                  stanceNodes.length > 0 && (
-                                    <div className="rounded-xs border border-amber-500/30 bg-[#080d16]">
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          soundSystem.playSelect();
-                                          setExpandedSubGroups((prev) => ({
-                                            ...prev,
-                                            [stancesSubKey]: !isStancesOpen,
-                                          }));
-                                        }}
-                                        className="w-full px-2.5 py-1 flex flex-col gap-0.5 text-left bg-amber-950/25 hover:bg-amber-950/40 cursor-pointer"
-                                      >
-                                        <div className="w-full flex items-center justify-between gap-2">
-                                          <span className="text-[9px] font-bold text-amber-300">
-                                            {isStancesOpen ? '▾' : '▸'}{' '}
-                                            Specialist Martial Stances (
-                                            {stanceNodes.length})
-                                          </span>
-                                          <span className="text-[9px] font-mono tabular-nums text-amber-200/80">
-                                            {activeStanceNodes.length}/
-                                            {stanceNodes.length} Socketed
-                                          </span>
-                                        </div>
-                                        <div className="w-full text-[9px] text-amber-200/70 truncate">
-                                          {stanceNodes
-                                            .map((n) => n.feat.name)
-                                            .join(' · ')}
-                                        </div>
-                                      </button>
-
-                                      {isStancesOpen && (
-                                        <div className="p-2 space-y-1">
-                                          {(isFilteringActive
-                                            ? visibleStanceNodes
-                                            : stanceNodes
-                                          ).map((sNode) => renderFeatRow(sNode))}
-                                        </div>
-                                      )}
-                                    </div>
-                                  )}
-                              </div>
-                            )}
+                            <div className="space-y-1">
+                              {branchNodes.map((bNode) => renderFeatRow(bNode))}
+                            </div>
                           </div>
                         );
                       })}
@@ -1695,7 +1338,7 @@ export const SatchelFeatsTab: React.FC<SatchelFeatsTabProps> = ({
               }}
               className="px-2.5 py-1 rounded-xs bg-[#1e293b] hover:bg-[#334155] text-[#f8fafc] text-[10px] font-bold border border-[#475569] cursor-pointer whitespace-nowrap"
             >
-              ← Back to Feat List
+              ← Back to Feat Catalog
             </button>
 
             <div className="flex items-center gap-1.5">
@@ -1723,28 +1366,42 @@ export const SatchelFeatsTab: React.FC<SatchelFeatsTabProps> = ({
           <div className="space-y-1">
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <span className="text-[12px] font-bold text-[#f8fafc]">
+                {selectedNode.feat.nodeCode
+                  ? `[${selectedNode.feat.nodeCode}] `
+                  : ''}
                 {selectedNode.feat.name}
-                {devMode ? ` [${selectedNode.feat.id}]` : ''}
+                {devMode ? ` (${selectedNode.feat.id})` : ''}
               </span>
               <span
                 className={`text-[9px] font-bold px-2 py-0.5 rounded-xs ${
                   selectedNode.isEquipped
-                    ? 'bg-emerald-950/60 text-emerald-300 border border-emerald-500/50'
+                    ? selectedNode.isDormant
+                      ? 'bg-amber-950/70 text-amber-300 border border-amber-500/60'
+                      : 'bg-emerald-950/60 text-emerald-300 border border-emerald-500/50'
                     : selectedNode.canSocketNow
                       ? 'bg-cyan-950/60 text-cyan-200 border border-cyan-500/50'
                       : 'bg-[#0f172a] text-[#94a3b8] border border-[#1e293b]'
                 }`}
               >
-                {selectedNode.isEquipped
-                  ? 'Socketed & Active'
-                  : selectedNode.canSocketNow
-                    ? 'Ready to Socket'
-                    : 'Locked / Unsocketed'}
+                {selectedNode.feat.isBespokeOverride
+                  ? selectedNode.isEquipped
+                    ? 'Intrinsic Legendary Override (Active)'
+                    : 'Intrinsic Legendary Override (Equip Balmung)'
+                  : selectedNode.isEquipped
+                    ? selectedNode.isDormant
+                      ? 'Socketed · DORMANT (Rule P-09 Gear Unmet)'
+                      : 'Socketed & ACTIVE'
+                    : selectedNode.canSocketNow
+                      ? 'Ready to Socket'
+                      : 'Locked / Unsocketed'}
               </span>
             </div>
 
             <div className="text-[9px] text-[#94a3b8]">
-              <span style={{ color: selectedNode.armColor }} className="font-bold">
+              <span
+                style={{ color: selectedNode.armColor }}
+                className="font-bold"
+              >
                 {selectedNode.umbrella} · {selectedNode.skillId}
               </span>
               {' · '}
@@ -1754,26 +1411,14 @@ export const SatchelFeatsTab: React.FC<SatchelFeatsTabProps> = ({
                   ? ` (${selectedTierUsed}/${FEAT_TIER_MAX_SLOTS.V} Apex)`
                   : ''}
               </span>
-              {' · '}
-              <span>
-                {selectedNode.feat.rootDomain === 'interface'
-                  ? selectedNode.feat.subBranch === '1A_combat_records'
-                    ? 'Interface 1A (Combat Record)'
-                    : 'Interface 1B (Tactical Link)'
-                  : selectedNode.feat.rootDomain === 'frame'
-                    ? selectedNode.feat.subBranch === '2A_defensive_architecture'
-                      ? 'Frame 2A (Defensive Architecture)'
-                      : 'Frame 2B (Sub-System Tuning)'
-                    : 'Campaign Reward'}
-              </span>
-              {' · '}
-              <span>
-                {selectedNode.feat.isSpecialistStance
-                  ? 'Specialist Martial Stance'
-                  : selectedNode.feat.chainId
-                    ? `Chain ${selectedNode.feat.chainId} Step ${selectedNode.feat.chainStep}`
-                    : 'Standalone Core Feat'}
-              </span>
+              {selectedNode.feat.branchLabel && (
+                <>
+                  {' · '}
+                  <span className="text-[#cbd5e1]">
+                    {selectedNode.feat.branchLabel}
+                  </span>
+                </>
+              )}
               {' · '}
               <span
                 className={
@@ -1799,19 +1444,19 @@ export const SatchelFeatsTab: React.FC<SatchelFeatsTabProps> = ({
             </div>
             {selectedNode.feat.tradeOffDescription && (
               <div className="text-[9px] text-[#7dd3fc] leading-snug pt-0.5 border-t border-[#1e293b]/80">
-                ⚖ Rule P-09 Trade-Off: {selectedNode.feat.tradeOffDescription}
+                ⚖ Trade-Off / Rule P-09 Note:{' '}
+                {selectedNode.feat.tradeOffDescription}
               </div>
             )}
           </div>
 
-          {/* Chain & Equipment Handling Summary */}
+          {/* Prerequisite & Equipment Dormancy (Rule P-09) Summary */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <div className="p-2 rounded-xs bg-[#080d16] border border-[#1e293b] space-y-1">
               <div className="flex items-center justify-between gap-1 text-[9px]">
                 <span className="font-bold text-[#38bdf8]">
-                  {selectedNode.feat.chainId
-                    ? `Chain ${selectedNode.feat.chainId}: ${selectedNode.feat.chainName}`
-                    : 'Chain Prerequisite'}
+                  Tree / Node Prerequisite (
+                  {selectedNode.feat.prerequisiteLabel || 'None'})
                 </span>
                 <span
                   className={
@@ -1826,40 +1471,43 @@ export const SatchelFeatsTab: React.FC<SatchelFeatsTabProps> = ({
               <div className="text-[9px] text-[#cbd5e1] leading-snug">
                 {selectedNode.chainEval.reason}
               </div>
-              {selectedNode.feat.chainId &&
-                selectedNode.chainEval.earlierChainFeats.length > 0 && (
-                  <div className="flex flex-wrap gap-1 pt-1">
-                    {selectedNode.chainEval.earlierChainFeats.map((anc) => {
-                      const ancEquipped = normalizedEquippedFeats.includes(
-                        anc.id
-                      );
-                      return (
-                        <button
-                          key={anc.id}
-                          type="button"
-                          onClick={() => {
-                            soundSystem.playSelect();
-                            setSelectedFeatId(anc.id);
-                          }}
-                          className={`px-1.5 py-0.5 rounded-xs text-[9px] font-bold border cursor-pointer ${
-                            ancEquipped
-                              ? 'bg-emerald-950/50 border-emerald-400/60 text-emerald-200'
-                              : 'bg-[#0f172a] border-[#334155] text-[#94a3b8] hover:text-white'
-                          }`}
-                        >
-                          {ancEquipped ? '✓ ' : ''}
-                          {anc.name} (T-{anc.tier})
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
+              {selectedNode.chainEval.earlierChainFeats.length > 0 && (
+                <div className="flex flex-wrap gap-1 pt-1">
+                  {selectedNode.chainEval.earlierChainFeats.map((anc) => {
+                    const ancEquipped = normalizedEquippedFeats.includes(
+                      anc.id
+                    );
+                    return (
+                      <button
+                        key={anc.id}
+                        type="button"
+                        onClick={() => {
+                          soundSystem.playSelect();
+                          setSelectedFeatId(anc.id);
+                        }}
+                        className={`px-1.5 py-0.5 rounded-xs text-[9px] font-bold border cursor-pointer ${
+                          ancEquipped
+                            ? 'bg-emerald-950/50 border-emerald-400/60 text-emerald-200'
+                            : 'bg-[#0f172a] border-[#334155] text-[#94a3b8] hover:text-white'
+                        }`}
+                      >
+                        {ancEquipped ? '✓ ' : ''}
+                        {anc.nodeCode ? `[${anc.nodeCode}] ` : ''}
+                        {anc.name} (T-{anc.tier})
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
               {dependentDownstreamNodes.length > 0 && (
                 <div className="pt-1 text-[9px] text-amber-300">
-                  Required by active feat:{' '}
+                  Required by active downstream feat:{' '}
                   <b>
                     {dependentDownstreamNodes
-                      .map((d) => `${d.name} (T-${d.tier})`)
+                      .map(
+                        (d) =>
+                          `${d.nodeCode ? `[${d.nodeCode}] ` : ''}${d.name} (T-${d.tier})`
+                      )
                       .join(', ')}
                   </b>
                 </div>
@@ -1869,7 +1517,7 @@ export const SatchelFeatsTab: React.FC<SatchelFeatsTabProps> = ({
             <div className="p-2 rounded-xs bg-[#080d16] border border-[#1e293b] space-y-1">
               <div className="flex items-center justify-between gap-1 text-[9px]">
                 <span className="font-bold text-[#fde047]">
-                  Equipment & Trigger Check
+                  Rule P-09 Equipment & Dormancy Check
                 </span>
                 <span
                   className={
@@ -1878,14 +1526,16 @@ export const SatchelFeatsTab: React.FC<SatchelFeatsTabProps> = ({
                       : 'text-amber-300 font-bold'
                   }
                 >
-                  {selectedNode.hwCheck.met ? 'Loadout Met' : 'Loadout Unmet'}
+                  {selectedNode.hwCheck.met
+                    ? 'ACTIVE (Gear Met)'
+                    : 'DORMANT (Gear Unmet)'}
                 </span>
               </div>
               <div className="text-[9px] text-[#e2e8f0] leading-snug">
                 {selectedNode.handlingSummary}
               </div>
               <div className="text-[9px] text-[#94a3b8]">
-                Gear: {selectedNode.targetEquipmentClasses.join(' · ')} ·{' '}
+                Required Loadout: {selectedNode.feat.requiredEquipment} ·{' '}
                 {selectedNode.hwCheck.reason}
               </div>
             </div>
@@ -1897,79 +1547,89 @@ export const SatchelFeatsTab: React.FC<SatchelFeatsTabProps> = ({
               <span className="text-[9px] font-bold text-[#94a3b8]">
                 Gem Cost (Refunded on Unsocket):
               </span>
-              {selectedNode.feat.gemSockets.map((req, idx) => {
-                const gDef = GEMSTONE_REGISTRY[req.gemId];
-                const have = getInventoryGemCount(state, req.gemId);
-                const enough = selectedNode.isEquipped || have >= req.count;
-                return (
-                  <span
-                    key={`${selectedNode.feat.id}-sock-${idx}`}
-                    className={`inline-flex items-center gap-1 text-[9px] px-1.5 py-0.5 rounded-xs border tabular-nums ${
-                      selectedNode.isEquipped
-                        ? 'border-emerald-500/40 bg-emerald-950/30 text-emerald-200'
-                        : enough
-                          ? 'border-cyan-500/40 bg-cyan-950/25 text-cyan-200'
-                          : 'border-rose-500/40 bg-rose-950/25 text-rose-300'
-                    }`}
-                  >
-                    {gDef?.iconBase64 && (
-                      <SpriteCanvasIcon
-                        base64={gDef.iconBase64}
-                        sizeClass="w-3 h-3 shrink-0"
-                      />
-                    )}
-                    {req.count}× {gDef?.name || req.gemId}
-                    {!selectedNode.isEquipped && ` (Have ${have})`}
-                  </span>
-                );
-              })}
+              {selectedNode.feat.gemSockets.length === 0 ? (
+                <span className="text-[9px] text-amber-300 font-bold">
+                  0 Feat Slots / 0 Gems (Intrinsic Legendary Weapon Override)
+                </span>
+              ) : (
+                selectedNode.feat.gemSockets.map((req, idx) => {
+                  const gDef = GEMSTONE_REGISTRY[req.gemId];
+                  const have = getInventoryGemCount(state, req.gemId);
+                  const enough = selectedNode.isEquipped || have >= req.count;
+                  return (
+                    <span
+                      key={`${selectedNode.feat.id}-sock-${idx}`}
+                      className={`inline-flex items-center gap-1 text-[9px] px-1.5 py-0.5 rounded-xs border tabular-nums ${
+                        selectedNode.isEquipped
+                          ? 'border-emerald-500/40 bg-emerald-950/30 text-emerald-200'
+                          : enough
+                            ? 'border-cyan-500/40 bg-cyan-950/25 text-cyan-200'
+                            : 'border-rose-500/40 bg-rose-950/25 text-rose-300'
+                      }`}
+                    >
+                      {gDef?.iconBase64 && (
+                        <SpriteCanvasIcon
+                          base64={gDef.iconBase64}
+                          sizeClass="w-3 h-3 shrink-0"
+                        />
+                      )}
+                      {req.count}× {gDef?.name || req.gemId}
+                      {!selectedNode.isEquipped && ` (Have ${have})`}
+                    </span>
+                  );
+                })
+              )}
             </div>
 
-            <button
-              type="button"
-              disabled={
-                selectedNode.isEquipped
-                  ? !state.bypassProgressionGates &&
-                    dependentDownstreamNodes.length > 0
-                  : !progressionUnlocked ||
-                    !selectedNode.chainEval.met ||
-                    !selectedNode.isAvailable ||
-                    !selectedNode.hasAllGems ||
-                    selectedNode.isCapBlocked
-              }
-              onClick={() => handleToggleFeatSocket(selectedNode.feat.id)}
-              className={`px-3 py-1.5 rounded-xs text-[10px] font-bold transition-colors shrink-0 ${
-                selectedNode.isEquipped
+            {!selectedNode.feat.isBespokeOverride && (
+              <button
+                type="button"
+                disabled={
+                  selectedNode.isEquipped
+                    ? !state.bypassProgressionGates &&
+                      dependentDownstreamNodes.length > 0
+                    : !progressionUnlocked ||
+                      !selectedNode.chainEval.met ||
+                      !selectedNode.isAvailable ||
+                      !selectedNode.hasAllGems ||
+                      selectedNode.isCapBlocked
+                }
+                onClick={() => handleToggleFeatSocket(selectedNode.feat.id)}
+                className={`px-3 py-1.5 rounded-xs text-[10px] font-bold transition-colors shrink-0 ${
+                  selectedNode.isEquipped
+                    ? dependentDownstreamNodes.length > 0 &&
+                      !state.bypassProgressionGates
+                      ? 'bg-[#1e293b] text-amber-300/80 border border-amber-500/40 cursor-not-allowed'
+                      : 'bg-amber-500/20 border border-amber-400/70 text-amber-200 hover:bg-amber-500/30 cursor-pointer'
+                    : selectedNode.isCapBlocked
+                      ? 'bg-[#1e293b] text-amber-400/70 border border-amber-500/30 cursor-not-allowed'
+                      : selectedNode.canSocketNow
+                        ? 'bg-emerald-500/25 border border-emerald-400/70 text-emerald-200 hover:bg-emerald-500/35 cursor-pointer'
+                        : 'bg-[#1e293b] text-[#64748b] border border-[#334155] cursor-not-allowed'
+                }`}
+              >
+                {selectedNode.isEquipped
                   ? dependentDownstreamNodes.length > 0 &&
                     !state.bypassProgressionGates
-                    ? 'bg-[#1e293b] text-amber-300/80 border border-amber-500/40 cursor-not-allowed'
-                    : 'bg-amber-500/20 border border-amber-400/70 text-amber-200 hover:bg-amber-500/30 cursor-pointer'
-                  : selectedNode.isCapBlocked
-                    ? 'bg-[#1e293b] text-amber-400/70 border border-amber-500/30 cursor-not-allowed'
-                    : selectedNode.canSocketNow
-                      ? 'bg-emerald-500/25 border border-emerald-400/70 text-emerald-200 hover:bg-emerald-500/35 cursor-pointer'
-                      : 'bg-[#1e293b] text-[#64748b] border border-[#334155] cursor-not-allowed'
-              }`}
-            >
-              {selectedNode.isEquipped
-                ? dependentDownstreamNodes.length > 0 &&
-                  !state.bypassProgressionGates
-                  ? `Locked by ${dependentDownstreamNodes[0].name}`
-                  : 'Unsocket Feat (Refund Gems)'
-                : selectedNode.isTierVFull
-                  ? `Tier V Apex Full (${tierVUsed}/${tierVCap})`
-                  : isLevelCapReached
-                    ? `Level Cap Reached (${normalizedEquippedFeats.length}/${maxFeatsForLevel})`
-                    : !progressionUnlocked
-                      ? 'Unlocks at Level 6'
-                      : !selectedNode.chainEval.met
-                        ? `Requires Chain ${selectedNode.feat.chainId}`
-                        : !selectedNode.isAvailable
-                          ? `Requires ${selectedNode.skillId} Lv ${selectedNode.feat.requiredSkillLevel}`
-                          : !selectedNode.hasAllGems
-                            ? 'Missing Required Gemstones'
-                            : 'Socket Feat Node'}
-            </button>
+                    ? `Locked by ${dependentDownstreamNodes[0].name}`
+                    : 'Unsocket Feat (Refund Gems)'
+                  : selectedNode.isTierVFull
+                    ? `Tier V Apex Full (${tierVUsed}/${tierVCap})`
+                    : selectedNode.isCapBlocked
+                      ? `Level Cap Reached (${normalizedEquippedFeats.length}/${maxFeatsForLevel})`
+                      : !progressionUnlocked
+                        ? 'Unlocks at Level 6'
+                        : !selectedNode.chainEval.met
+                          ? `Requires ${selectedNode.feat.prerequisiteLabel || 'Prerequisite'}`
+                          : !selectedNode.isAvailable
+                            ? `Requires ${selectedNode.skillId} Lv ${selectedNode.feat.requiredSkillLevel}`
+                            : !selectedNode.hasAllGems
+                              ? 'Missing Required Gemstones'
+                              : selectedNode.feat.isSpecialistStance
+                                ? 'Socket Martial Codex (Rule P-12)'
+                                : 'Socket Feat Node'}
+              </button>
+            )}
           </div>
 
           {/* Active Build Resonance Summary */}

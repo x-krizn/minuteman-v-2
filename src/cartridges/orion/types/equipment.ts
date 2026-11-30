@@ -141,22 +141,49 @@ export type FeatSubBranch =
 export type Action4DefensiveMode = 'block' | 'parry';
 
 /**
+ * Canonical v2.0 Master Feats & Martial Codices catalog group (`Project Orion — Master Feats & Martial Codices Reference.md`):
+ * - `'tree_0'`: Tree 0 — Mobility & Thrusters (`15` nodes, `0.1..0.15`)
+ * - `'tree_1'`: Tree 1 — Frame Loading & Equipment Clearance (`12` nodes, `1.0..4.2`)
+ * - `'tree_2'`: Tree 2 — Structural & Barrier Systems (`11` nodes, `2.0..2.V2`)
+ * - `'tree_3'`: Tree 3 — Reactor Thermal & Output Regulation (`11` nodes, `3.0..3.V2`)
+ * - `'tree_4'`: Tree 4 — Optics, Telemetry & Signature Masking (`11` nodes, `4.0..4.V2`)
+ * - `'tree_5'`: Tree 5 — Hardpoint Bus & Fire-Control (`11` nodes, `5.0..5.V2`)
+ * - `'martial_techniques'`: Bucket A — Cross-Weapon Martial Techniques (`15` nodes, `M-01..M-15`)
+ * - `'martial_codices'`: Bucket B — Martial Codices & Stances (`18` stances + `1` bespoke override, `S-01..S-19`)
+ */
+export type FeatCatalogGroupId =
+  | 'tree_0'
+  | 'tree_1'
+  | 'tree_2'
+  | 'tree_3'
+  | 'tree_4'
+  | 'tree_5'
+  | 'martial_techniques'
+  | 'martial_codices';
+
+/**
  * Type contract for `FrameFeatDefinition` (frame feat definition) in `equipment.ts`.
  */
 export interface FrameFeatDefinition {
   id: string;
+  /** Canonical v2.0 Node Code (`'0.1'`..`'0.15'`, `'1.0'`..`'4.2'`, `'2.0'`..`'5.V2'`, `'M-01'`..`'M-15'`, `'S-01'`..`'S-19'`) */
+  nodeCode?: string;
+  /** Canonical v2.0 Catalog Group (`'tree_0'`..`'tree_5'`, `'martial_techniques'`, `'martial_codices'`) */
+  catalogGroup?: FeatCatalogGroupId;
+  /** Sub-branch or cluster label within its tree/bucket (e.g. `'Branch A — Structural Bracing'`, `'Shield & Guard Synergy'`) */
+  branchLabel?: string;
   /** Canonical v2.3 specification slug (e.g. `'if_sweetspot_calibration'`, `'doc_spear_buckler'`, `'fr_directional_brace'`, `'sub_load_bearing_struts_1'`, `'apex_ichor_meltdown_override'`) */
   v23Id?: string;
   name: string;
   tier: FeatTier;
   kind: FeatKind;
-  /** Top-level v2.3 architectural domain (`'interface'` [59 nodes] vs `'frame'` [53 nodes]) */
+  /** Top-level v2.3 architectural domain (`'interface'` vs `'frame'`) */
   rootDomain?: FeatRootDomain;
   /** Functional v2.3 sub-branch (`'1A_combat_records'`, `'1B_tactical_links'`, `'2A_defensive_architecture'`, `'2B_subsystem_tuning'`) */
   subBranch?: FeatSubBranch;
   requiredSkillId: PilotSkillId;
   requiredSkillLevel: number;
-  /** Macro-hemisphere umbrella ('Fighter' | 'Scholar' | 'Rogue') in the 113-node Constellation */
+  /** Macro-hemisphere umbrella ('Fighter' | 'Scholar' | 'Rogue') in the Feat Constellation */
   umbrella?: ConstellationUmbrellaId;
   /** Optional mechanical customization chain ID ('C-01'..'C-18'); omitted for Standalone & Specialist Stance feats */
   chainId?: FeatChainId;
@@ -166,12 +193,20 @@ export interface FrameFeatDefinition {
   chainStep?: 1 | 2 | 3 | 4 | 5;
   /** True for campaign reward feats such as `Knight's Oath` */
   isRewardFeat?: boolean;
-  /** True for the 22 Specialist Martial Stance standalone doctrines */
+  /** True for the 18 Martial Codices (`S-01..S-18`) and `S-19 Balmung Over-Drive Codex` */
   isSpecialistStance?: boolean;
-  /** True for the 18 canonical `# Mobility Feats` housed in the `MOBILITY KIT [B]` Spell-Focus socket */
+  /** True for `S-19 Balmung Over-Drive Codex` (bespoke intrinsic Legendary weapon override; 0 Gems) */
+  isBespokeOverride?: boolean;
+  /** True for the 15 canonical `Tree 0` Mobility & Thruster Feats (`0.1..0.15`) housed in the `MOBILITY KIT [B]` Spell-Focus socket */
   isMobilityFeat?: boolean;
-  /** Optional explicit parent feat ID prerequisite (used by `# Mobility Feats` tree branches) */
+  /** Optional explicit single parent feat ID prerequisite */
   prerequisiteFeatId?: string;
+  /** Optional list of ALL required parent feat IDs (AND prerequisites, e.g. `['2.0', '1.1']` or `['0.1', '0.4']`) */
+  prerequisiteFeatIds?: string[];
+  /** Optional list of alternative parent feat IDs where ANY one satisfies the prerequisite (OR prerequisites, e.g. `['2.A3', '2.X1']` or `['M-03', 'M-01']`) */
+  anyPrerequisiteFeatIds?: string[];
+  /** Human-readable prerequisite expression from the v2.0 reference table (e.g. `'2.A2 + 3.1'`, `'2.A3 or 2.X1'`) */
+  prerequisiteLabel?: string;
   /** Optional list of feat IDs that cannot be socketed simultaneously with this feat */
   mutuallyExclusiveFeatIds?: string[];
   /** Primary `[B]` execution mode modified or granted by this Mobility Feat */
@@ -192,6 +227,8 @@ export interface FrameFeatDefinition {
   unlocksDescription?: string;
   /** For system feats: how many steps (+1) this raises frame load capacity */
   loadStepUp?: number;
+  /** For Tree 1 Frame Loading nodes (`1.0`, `2.0`, `3.0`, `4.0`): flat +WT capacity bonus (`+12`, `+20`, `+28`, `+36`) */
+  capacityBonusWt?: number;
   /** For interface feats: zero-sum static budget modifiers */
   modifiers?: {
     damageMult?: number;

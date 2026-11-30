@@ -266,70 +266,144 @@ export interface FeatChainPrerequisiteEvaluation {
  * - Entry nodes (`chainStep === 1`), Standalone Core Feats, Campaign Reward Feats, and all 22 Specialist Martial Stances require **zero** prerequisite feats.
  * - Escalation nodes (`chainStep >= 2`) unlock as soon as **any earlier feat (`step < feat.chainStep`) in the same `chainId`** is socketed, permitting tier jumps (`Tier I → III` or `Tier I → IV`).
  */
+/**
+ * Evaluates whether a feat's selective prerequisite (`Trees 0–5` & `Bucket A: M-01..M-15`) is satisfied (`Rule P-02` & `Rule P-04`):
+ * - Entry nodes (`0.1..0.3`, `1.0`, `2.0`, `3.0`, `4.0`, `5.0`, `M-01`, `M-03`, `M-06`, `M-09`), Campaign Reward Feats (`knights_oath`), and all Bucket B Martial Codices (`S-01..S-19`) require **zero** prerequisite feats.
+ * - Nodes with `prerequisiteFeatIds` (AND prerequisites, e.g. `2.A2 + 3.1` or `0.1 + 0.4`) require **all** listed parent feats to be socketed (or an earlier feat in the same `chainId` under `Rule P-02` tier-jumping when `prerequisiteFeatIds` is a single spine step).
+ * - Nodes with `anyPrerequisiteFeatIds` (OR prerequisites, e.g. `2.A3 or 2.X1` or `M-03 or M-01`) require **any one** of the listed parent feats to be socketed.
+ */
 export function evaluateFeatChainPrerequisite(
   state: OrionState,
   feat: FrameFeatDefinition
 ): FeatChainPrerequisiteEvaluation {
   const equippedIds = (state.equippedFeats || []).map(normalizeCanonicalFeatId);
-  if (!feat.chainId || !feat.chainStep) {
-    const summaryText = feat.isSpecialistStance
-      ? 'Standalone Specialist Martial Stance (0 Feat Prerequisites)'
-      : feat.isRewardFeat
-        ? 'Campaign Reward Feat (0 Feat Prerequisites)'
-        : 'Standalone Core Feat (0 Feat Prerequisites)';
-    return {
-      isChainFeat: false,
-      isEntryOrStandalone: true,
-      met: true,
-      earlierChainFeats: [],
-      activeEarlierFeats: [],
-      allFeatsInChain: [feat],
-      summary: summaryText,
-      reason: summaryText,
-    };
-  }
+  const allFeatsInChain = feat.chainId
+    ? CANONICAL_FRAME_FEAT_CATALOG.filter((f) => f.chainId === feat.chainId).sort(
+        (a, b) => (a.chainStep || 1) - (b.chainStep || 1)
+      )
+    : [feat];
 
-  const allFeatsInChain = CANONICAL_FRAME_FEAT_CATALOG.filter(
-    (f) => f.chainId === feat.chainId
-  ).sort((a, b) => (a.chainStep || 1) - (b.chainStep || 1));
-
-  const earlierChainFeats = allFeatsInChain.filter(
-    (f) => (f.chainStep || 1) < (feat.chainStep || 1)
-  );
-  const activeEarlierFeats = earlierChainFeats.filter((f) => equippedIds.includes(f.id));
-
-  if (feat.chainStep <= 1 || earlierChainFeats.length === 0) {
-    const summaryText = `${feat.chainId} (${feat.chainName || FEAT_CHAIN_NAMES[feat.chainId]}) · Entry Step 1 (No Prereq Feat)`;
+  // 1. Explicit OR prerequisites (`anyPrerequisiteFeatIds`, e.g. 2.V1 requires 2.A3 or 2.X1)
+  if (feat.anyPrerequisiteFeatIds && feat.anyPrerequisiteFeatIds.length > 0) {
+    const earlierChainFeats = feat.anyPrerequisiteFeatIds
+      .map((id) => CANONICAL_FRAME_FEAT_REGISTRY[normalizeCanonicalFeatId(id)])
+      .filter((f): f is FrameFeatDefinition => Boolean(f));
+    const activeEarlierFeats = earlierChainFeats.filter((f) => equippedIds.includes(f.id));
+    const met = Boolean(state.bypassProgressionGates) || activeEarlierFeats.length > 0;
+    const orLabel =
+      feat.prerequisiteLabel ||
+      earlierChainFeats.map((f) => `${f.nodeCode || ''} ${f.name}`.trim()).join(' or ');
+    const summaryText = met
+      ? `Linked via ${activeEarlierFeats.map((f) => `${f.nodeCode ? `[${f.nodeCode}] ` : ''}${f.name}`).join(' + ')}`
+      : `Requires: ${orLabel}`;
     return {
       isChainFeat: true,
-      isEntryOrStandalone: true,
-      met: true,
+      isEntryOrStandalone: false,
+      met,
       chainId: feat.chainId,
-      chainName: feat.chainName || FEAT_CHAIN_NAMES[feat.chainId],
+      chainName: feat.chainId ? feat.chainName || FEAT_CHAIN_NAMES[feat.chainId] : feat.branchLabel,
       chainStep: feat.chainStep,
-      earlierChainFeats: [],
-      activeEarlierFeats: [],
+      earlierChainFeats,
+      activeEarlierFeats,
       allFeatsInChain,
       summary: summaryText,
       reason: summaryText,
     };
   }
 
-  const met = Boolean(state.bypassProgressionGates) || activeEarlierFeats.length > 0;
-  const earlierNames = earlierChainFeats.map((f) => `${f.name} [T-${f.tier}]`).join(' or ');
-  const summaryText = met
-    ? `${feat.chainId} Step ${feat.chainStep} Linked via ${activeEarlierFeats.map((f) => f.name).join(' + ')}`
-    : `Requires any earlier ${feat.chainId} (${feat.chainName || FEAT_CHAIN_NAMES[feat.chainId]}) feat: ${earlierNames}`;
+  // 2. Explicit multi-node AND prerequisites (`prerequisiteFeatIds`, e.g. 2.X1 requires 2.A2 + 3.1)
+  if (feat.prerequisiteFeatIds && feat.prerequisiteFeatIds.length > 0) {
+    const earlierChainFeats = feat.prerequisiteFeatIds
+      .map((id) => CANONICAL_FRAME_FEAT_REGISTRY[normalizeCanonicalFeatId(id)])
+      .filter((f): f is FrameFeatDefinition => Boolean(f));
+    const activeEarlierFeats = earlierChainFeats.filter((f) => equippedIds.includes(f.id));
+    const met =
+      Boolean(state.bypassProgressionGates) ||
+      earlierChainFeats.every((f) => equippedIds.includes(f.id));
+    const missingFeats = earlierChainFeats.filter((f) => !equippedIds.includes(f.id));
+    const summaryText = met
+      ? `Linked via ${activeEarlierFeats.map((f) => `${f.nodeCode ? `[${f.nodeCode}] ` : ''}${f.name}`).join(' + ')}`
+      : `Requires: ${missingFeats.map((f) => `${f.nodeCode ? `[${f.nodeCode}] ` : ''}${f.name}`).join(' + ')}`;
+    return {
+      isChainFeat: true,
+      isEntryOrStandalone: false,
+      met,
+      chainId: feat.chainId,
+      chainName: feat.chainId ? feat.chainName || FEAT_CHAIN_NAMES[feat.chainId] : feat.branchLabel,
+      chainStep: feat.chainStep,
+      earlierChainFeats,
+      activeEarlierFeats,
+      allFeatsInChain,
+      summary: summaryText,
+      reason: summaryText,
+    };
+  }
+
+  // 3. Explicit single parent prerequisite (`prerequisiteFeatId`, e.g. 2.A1 requires 2.0)
+  if (feat.prerequisiteFeatId) {
+    const parentFeat =
+      CANONICAL_FRAME_FEAT_REGISTRY[normalizeCanonicalFeatId(feat.prerequisiteFeatId)];
+    const earlierChainFeats = parentFeat
+      ? [parentFeat]
+      : allFeatsInChain.filter((f) => (f.chainStep || 1) < (feat.chainStep || 1));
+    const activeEarlierFeats = earlierChainFeats.filter((f) => equippedIds.includes(f.id));
+    // Also allow Rule P-02 chain tier-jumping within the same chainId if an earlier step in the same branch is socketed
+    const sameChainEarlier =
+      feat.chainId && feat.chainStep
+        ? allFeatsInChain.filter(
+            (f) =>
+              (f.chainStep || 1) < (feat.chainStep || 1) &&
+              (!f.branchLabel || !feat.branchLabel || f.branchLabel === feat.branchLabel || f.chainStep === 1) &&
+              equippedIds.includes(f.id)
+          )
+        : [];
+    const met =
+      Boolean(state.bypassProgressionGates) ||
+      activeEarlierFeats.length > 0 ||
+      sameChainEarlier.length > 0;
+    const effectiveActive =
+      activeEarlierFeats.length > 0 ? activeEarlierFeats : sameChainEarlier;
+    const reqLabel =
+      feat.prerequisiteLabel ||
+      (parentFeat ? `${parentFeat.nodeCode ? `[${parentFeat.nodeCode}] ` : ''}${parentFeat.name}` : feat.prerequisiteFeatId);
+    const summaryText = met
+      ? `Linked via ${effectiveActive.map((f) => `${f.nodeCode ? `[${f.nodeCode}] ` : ''}${f.name}`).join(' + ')}`
+      : `Requires: ${reqLabel}`;
+    return {
+      isChainFeat: true,
+      isEntryOrStandalone: false,
+      met,
+      chainId: feat.chainId,
+      chainName: feat.chainId ? feat.chainName || FEAT_CHAIN_NAMES[feat.chainId] : feat.branchLabel,
+      chainStep: feat.chainStep,
+      earlierChainFeats,
+      activeEarlierFeats: effectiveActive,
+      allFeatsInChain,
+      summary: summaryText,
+      reason: summaryText,
+    };
+  }
+
+  // 4. Root / Standalone / Martial Codex nodes (0 prerequisite feats)
+  const summaryText = feat.isBespokeOverride
+    ? 'Intrinsic Legendary Weapon Codex (Active while PNSY Balmung Greatsword is equipped)'
+    : feat.isSpecialistStance
+      ? 'Standalone Martial Codex (Rule P-04: 0 Feat Prerequisites · Rule P-12: Max 1 Active Stance)'
+      : feat.isRewardFeat
+        ? 'Campaign Reward Feat (0 Feat Prerequisites)'
+        : feat.nodeCode
+          ? `[${feat.nodeCode}] Root / Entry Node (0 Feat Prerequisites)`
+          : 'Standalone Feat (0 Feat Prerequisites)';
 
   return {
-    isChainFeat: true,
-    isEntryOrStandalone: false,
-    met,
+    isChainFeat: Boolean(feat.chainId),
+    isEntryOrStandalone: true,
+    met: true,
     chainId: feat.chainId,
-    chainName: feat.chainName || FEAT_CHAIN_NAMES[feat.chainId],
+    chainName: feat.chainId ? feat.chainName || FEAT_CHAIN_NAMES[feat.chainId] : feat.branchLabel,
     chainStep: feat.chainStep,
-    earlierChainFeats,
-    activeEarlierFeats,
+    earlierChainFeats: [],
+    activeEarlierFeats: [],
     allFeatsInChain,
     summary: summaryText,
     reason: summaryText,
@@ -337,34 +411,37 @@ export function evaluateFeatChainPrerequisite(
 }
 
 /**
- * Checks if unsocketing a feat would orphan any currently socketed downstream feat in the same chain (`C-01..C-18`).
- * Returns the list of downstream socketed feats that depend solely on `feat` as their only earlier anchor.
+ * Checks if unsocketing a feat would orphan any currently socketed downstream feat.
+ * Returns the list of downstream socketed feats whose prerequisites would no longer be met if `feat` were unsocketed.
  */
 export function findDependentDownstreamChainFeats(
   state: OrionState,
   feat: FrameFeatDefinition
 ): FrameFeatDefinition[] {
-  if (!feat.chainId || !feat.chainStep) return [];
-  const equippedIds = (state.equippedFeats || [])
+  const remainingEquipped = (state.equippedFeats || [])
     .map(normalizeCanonicalFeatId)
     .filter((id) => id !== feat.id);
 
-  const downstreamEquipped = CANONICAL_FRAME_FEAT_CATALOG.filter(
-    (f) =>
-      f.chainId === feat.chainId &&
-      (f.chainStep || 1) > (feat.chainStep || 1) &&
-      equippedIds.includes(f.id)
-  );
+  const HypotheticalState: OrionState = {
+    ...state,
+    equippedFeats: remainingEquipped,
+  };
 
-  return downstreamEquipped.filter((downFeat) => {
-    const remainingEarlier = CANONICAL_FRAME_FEAT_CATALOG.filter(
-      (cand) =>
-        cand.chainId === feat.chainId &&
-        (cand.chainStep || 1) < (downFeat.chainStep || 1) &&
-        equippedIds.includes(cand.id)
-    );
-    return remainingEarlier.length === 0;
-  });
+  return remainingEquipped
+    .map((id) => CANONICAL_FRAME_FEAT_REGISTRY[id])
+    .filter((cand): cand is FrameFeatDefinition => {
+      if (!cand) return false;
+      const touchesRemovedFeat =
+        cand.prerequisiteFeatId === feat.id ||
+        cand.prerequisiteFeatIds?.includes(feat.id) ||
+        cand.anyPrerequisiteFeatIds?.includes(feat.id) ||
+        (cand.chainId &&
+          feat.chainId &&
+          cand.chainId === feat.chainId &&
+          (cand.chainStep || 1) > (feat.chainStep || 1));
+      if (!touchesRemovedFeat) return false;
+      return !evaluateFeatChainPrerequisite(HypotheticalState, cand).met;
+    });
 }
 
 /**
@@ -375,88 +452,108 @@ export const PREREQUISITE_HANDLING_FEAT_MAP: Record<
   { summary: string; classes: string[] }
 > = {
   artillery_assist: {
-    summary: 'Toggleable Mobility Stance: Active Recoil/Wind-Up Stabilization & Ranged+Boost Overlap',
+    summary: 'Toggleable Mobility Stance [0.5]: Active Recoil/Wind-Up Stabilization & Ranged+Boost Overlap',
     classes: ['Carriers & Munitions', 'Casters', 'Bows', 'Mobility Kit [B]'],
   },
   dynamic_engagement: {
-    summary: 'Mobility Kit [B] Root: Grants Dash I-Frames & Unlocks Phase/Advance/Backstep/Shift Trees',
+    summary: 'Mobility Kit [B] Root [0.1]: Grants Dash I-Frames (0.22s) & Unlocks Agility Branch',
     classes: ['Blades: Straight', 'Blades: Curved', 'Bows', 'Mobility Kit [B]'],
   },
+  momentum_guard: {
+    summary: 'Mobility Kit [B] Root [0.2]: 30% Directional Mitigation & +15 Stability During Boost/Dash',
+    classes: ['Shields', 'Spears', 'Impact & Axes', 'Mobility Kit [B]'],
+  },
+  radiant_dash: {
+    summary: 'Mobility Kit [B] Root [0.3]: Consecrated Thruster Wake (Pulse DMG + 20% Slow)',
+    classes: ['Casters', 'Shields', 'Mobility Kit [B]'],
+  },
   shock_dampening: {
-    summary: 'Toggleable Mobility Stance: Counter-Acts Hit Inertia, Block/Parry Pushback & Overlap',
+    summary: 'Toggleable Mobility Stance [0.6]: Counter-Acts Hit Inertia, Block/Parry Pushback & Overlap',
     classes: ['Shields', 'Spears', 'Impact & Axes', 'Mobility Kit [B]'],
   },
   wake_stabilizer: {
-    summary: 'Mobility Kit [B] Root: Target-Locked Dash Regenerates Shields (-15% Dash Distance)',
+    summary: 'Mobility Kit [B] [0.9]: Target-Locked Dash Regenerates Shields (-15% Dash Distance)',
     classes: ['Casters', 'Shields', 'Mobility Kit [B]'],
   },
+  tree1_light_frame: {
+    summary: 'Tree 1 Root [1.0]: +12 WT Load Capacity & +6% Light Load Move Speed',
+    classes: ['Light Chassis', 'Light Weapons'],
+  },
+  tree1_medium_frame: {
+    summary: 'Tree 1 [2.0]: +20 WT Load Capacity & +10 Base Stability in Medium Load',
+    classes: ['Medium Chassis', 'Medium Weapons'],
+  },
+  tree1_heavy_frame: {
+    summary: 'Tree 1 [3.0]: +28 WT Load Capacity & Halves Heavy Load Penalties (+1 Load Step)',
+    classes: ['Heavy Chassis', 'Heavy Weapons'],
+  },
+  tree1_superheavy_frame: {
+    summary: 'Tree 1 [4.0]: +36 WT Load Capacity, 115% Overload Ceiling & +25 Charge Mass (+2 Load Steps)',
+    classes: ['Super-Heavy Chassis', 'Siege Weapons'],
+  },
   shield_charge: {
-    summary: 'Unlocks Heavy Shields, Great Lances & Vanguard Bashes',
+    summary: 'Bucket A [M-01]: Forward Dash/Sprint While Blocking Slams with 1.4x Charge Mass',
     classes: ['Shields', 'Spears'],
   },
-  recoil_anchor: {
-    summary: 'Artillery Assist stationary 0.5s Anchor: Eliminates Recoil & Reduces Heavy Wind-Up',
+  siege_outrigger: {
+    summary: 'Tree 0 [0.14]: Stationary 0.75s Outriggers Eliminate Recoil & Prevent Knockback',
     classes: ['Carriers & Munitions', 'Casters', 'Heavy Legs'],
   },
-  dark_matter_shift: {
-    summary: 'Mobility Kit [B]: Dash Grants Stacking Concealment up to 6.0s (Disabled Overloaded)',
+  shadow_step: {
+    summary: 'Tree 0 [0.4]: Dash Suppresses Thermal/Optical Signature for 1.5s & Breaks Target Locks',
     classes: ['Blades: Curved', 'Blades: Straight', 'Bows', 'Mobility Kit [B]'],
   },
   phantom_strike: {
-    summary: 'Unlocks Stealth Energy Blades & Suppressed Casters',
-    classes: ['Blades: Straight', 'Casters'],
+    summary: 'Tree 4 [4.A1]: -25% Detection Radius & Stealth Attacks Ignore 30% THR',
+    classes: ['Blades: Straight', 'Casters', 'Bows'],
   },
   anchored_focus: {
-    summary: 'Unlocks Heavy Beam, Stellar & Meteoric Casters (Stationary μ = 0 Focus)',
-    classes: ['Casters', 'Bows'],
-  },
-  reactive_healing: {
-    summary: 'Unlocks Sanctum Support Platings, Wave Scepters & Restoration Fields',
-    classes: ['Casters', 'Impact & Axes', 'Support Reactor'],
+    summary: 'Tree 5 Root [5.0]: +15% Weapon Swap Speed & -15% Ranged Recoil/Spread',
+    classes: ['Casters', 'Bows', 'Carriers & Munitions'],
   },
   sidearm_twin_link: {
-    summary: 'Unlocks Dual-Wield Sidearm Twin-Link Strikes',
+    summary: 'Tree 5 [5.A1]: Queues Synchronized Off-Hand Sidearm Assist Strike at 40% BCU',
     classes: ['Blades: Straight', 'Blades: Curved', 'Casters'],
   },
   suppression_link: {
-    summary: 'Unlocks Twin-Link Ranged Suppression Volleys',
-    classes: ['Casters', 'Carriers & Munitions'],
+    summary: 'Tree 5 [5.B1]: Ranged Hits Inflict Suppression (-20% Target Move/Turn Speed)',
+    classes: ['Casters', 'Carriers & Munitions', 'Bows'],
   },
   suppression_chainfire: {
-    summary: 'Unlocks Heavy Siege Launchers & Sustained Racks (+1 Load Step)',
+    summary: 'Tree 5 [5.B2]: Stacking +25% Armor DUR Shred & -30% Reload vs Suppressed Targets',
     classes: ['Carriers & Munitions', 'Casters'],
   },
   guarded_fire: {
-    summary: 'Unlocks Firing 1H Weapons While Maintaining Directional Guard',
+    summary: 'Bucket A [M-02]: Firing 1H Ranged/Caster Weapons While Maintaining Mode A Block',
     classes: ['Shields', 'Casters', 'Bows'],
   },
   off_hand_deflection: {
-    summary: 'Unlocks Active 0.34s Defensive Parry Window on Off-Hand Weapons & Bucklers',
+    summary: 'Bucket A [M-03]: Unlocks Manual Block/Parry Toggle & +0.08s Parry Window',
     classes: ['Blades: Straight', 'Blades: Curved', 'Shields'],
   },
   radiant_cleave: {
-    summary: 'Unlocks 180° Mana-Wave Cleaves on Melee Combo Finishers',
+    summary: 'Bucket A [M-06]: 4.5m Crescent Arclight Wave (+25% Wave DMG) on Melee Finishers',
     classes: ['Spears', 'Blades: Straight', 'Impact & Axes'],
   },
   main_weapon_twin_link: {
-    summary: 'Unlocks Synchronized Twin Strikes for Matching Weapon Classes in Slot 1 & Slot 2',
+    summary: 'Tree 5 [5.A2]: Dual-Wielded 1H Weapons Fire/Strike in Parallel (+22% Volley BCU)',
     classes: ['Casters', 'Spears', 'Blades: Straight', 'Impact & Axes'],
   },
   unyielding_bulwark: {
-    summary: 'Unlocks Super-Heavy Shielding & CC Immunity (+1 Load Step)',
+    summary: 'Tree 2 [2.X1]: 100% Frontal Knockback Immunity & 35% Melee Impulse Reflection in Heavy Armor',
     classes: ['Shields', 'Heavy Plating', 'Spears'],
   },
   unfaltering: {
-    summary: 'Unlocks Super-Heavy Frame Clearance & CC Immunity (+1 Load Step)',
+    summary: 'Tree 2 Capstone [2.V1]: Permanent Hyper-Armor During Wind-Ups While Armor DUR > 0',
     classes: ['Heavy Plating', 'Spears', 'Impact & Axes'],
   },
   salvo_link: {
-    summary: 'Unlocks High-Impulse Shock Detonations & +1 Load Step',
+    summary: 'Tree 5 [5.X1]: High-Impulse Strikes Trigger Synchronized Follow-Up Shock Detonation',
     classes: ['Carriers & Munitions', 'Casters', 'Impact & Axes'],
   },
   multi_lock_array: {
-    summary: 'Unlocks Multi-Target Salvo Homing on Artillery & Missile Racks',
-    classes: ['Carriers & Munitions'],
+    summary: 'Tree 5 [5.B3]: Paint Up to 4 Targets Simultaneously with Bows, Casters & Dorsal Ordnance',
+    classes: ['Carriers & Munitions', 'Bows', 'Casters'],
   },
 };
 
@@ -487,10 +584,10 @@ function inferEquipmentClassesForFeat(feat: FrameFeatDefinition): {
       targetEquipmentClasses: explicit.classes,
     };
   }
-  if (feat.loadStepUp && feat.loadStepUp > 0) {
+  if ((feat.loadStepUp && feat.loadStepUp > 0) || (feat.capacityBonusWt && feat.capacityBonusWt > 0)) {
     return {
       handlingRole: 'prerequisite',
-      handlingSummary: `System Prerequisite: +${feat.loadStepUp} Load Step & Heavy Equipment Clearance`,
+      handlingSummary: `Tree 1 Frame Loading: +${feat.capacityBonusWt || (feat.loadStepUp || 1) * 20} WT Load Capacity`,
       targetEquipmentClasses: ['Heavy Weapons', 'Heavy Chassis'],
     };
   }
@@ -554,10 +651,7 @@ function inferEquipmentClassesForFeat(feat: FrameFeatDefinition): {
 }
 
 /**
- * Deterministic 113-Node 6-Sector Polar Hex Constellation Layout (`Project Orion — Feat System & Constellation Overhaul.md` §7).
- * Plots all 113 canonical feats (`90` Core Feats + `22` Specialist Martial Stances + `knights_oath` at `(0,0)`)
- * onto the 3 Macro-Umbrellas (`Fighter`, `Scholar`, `Rogue`) and 5 radial depth rings (`Tier I..V`).
- * Orders nodes within each `(skillId, tier)` sector by `chainId` so chain vectors radiate cleanly without crossing.
+ * Deterministic 6-Sector Polar Hex Constellation Layout (`104` unlockable nodes + `S-19 Balmung` + `knights_oath` at `(0,0)`).
  */
 export const FEAT_CONSTELLATION_NODES: FeatConstellationNode[] = (() => {
   const nodes: FeatConstellationNode[] = [];
@@ -587,20 +681,19 @@ export const FEAT_CONSTELLATION_NODES: FeatConstellationNode[] = (() => {
     });
   }
 
-  // 2. Group the remaining 112 feats by (skillId, tier), sorting chain nodes consistently so chains align radially
+  // 2. Group the remaining feats by (skillId, tier), sorting chain nodes consistently so chains align radially
   for (const arm of CONSTELLATION_DISCIPLINE_ARMS) {
     for (const tier of ['I', 'II', 'III', 'IV', 'V'] as FeatTier[]) {
       const armTierFeats = CANONICAL_FRAME_FEAT_CATALOG.filter(
         (f) => f.id !== 'knights_oath' && f.requiredSkillId === arm.skillId && f.tier === tier
       ).sort((a, b) => {
-        // Place Core Chain Feats first (sorted by chainId), then Standalone Core Feats, then Specialist Stances
         const aType = a.chainId ? 0 : a.isSpecialistStance ? 2 : 1;
         const bType = b.chainId ? 0 : b.isSpecialistStance ? 2 : 1;
         if (aType !== bType) return aType - bType;
         if (a.chainId && b.chainId && a.chainId !== b.chainId) {
           return a.chainId.localeCompare(b.chainId);
         }
-        return a.name.localeCompare(b.name);
+        return (a.nodeCode || a.name).localeCompare(b.nodeCode || b.name);
       });
 
       const count = armTierFeats.length;
@@ -655,65 +748,47 @@ export const FEAT_CONSTELLATION_NODES: FeatConstellationNode[] = (() => {
 
 /**
  * Selective Chain Constellation Edges (`Rule P-04: Selective Chain Links — No Spaghetti Web`).
- * Connects ONLY nodes belonging to the same mechanical customization chain (`C-01` through `C-18`)
- * or explicit `# Mobility Feats` parent-child edges (`prerequisiteFeatId`).
- * Standalone Core Feats and the 22 Specialist Martial Stances have zero prerequisite edges.
+ * Connects explicit parent-child prerequisites (`prerequisiteFeatId`, `prerequisiteFeatIds`, `anyPrerequisiteFeatIds`)
+ * across `Trees 0–5` and `Bucket A (M-01..M-15)`.
+ * Bucket B Martial Codices (`S-01..S-19`) have zero prerequisite edges.
  */
 export const FEAT_CONSTELLATION_EDGES: FeatConstellationEdge[] = (() => {
   const edges: FeatConstellationEdge[] = [];
   const nodeById = new Map(FEAT_CONSTELLATION_NODES.map((n) => [n.feat.id, n]));
-  const chainIds = Object.keys(FEAT_CHAIN_NAMES) as FeatChainId[];
+  const seenEdgeKeys = new Set<string>();
 
-  for (const chainId of chainIds) {
-    const chainNodes = FEAT_CONSTELLATION_NODES.filter((n) => n.feat.chainId === chainId);
-    if (chainNodes.length < 2) continue;
+  for (const targetNode of FEAT_CONSTELLATION_NODES) {
+    const feat = targetNode.feat;
+    const parentIds = new Set<string>();
+    if (feat.prerequisiteFeatId) parentIds.add(feat.prerequisiteFeatId);
+    for (const pid of feat.prerequisiteFeatIds || []) parentIds.add(pid);
+    for (const pid of feat.anyPrerequisiteFeatIds || []) parentIds.add(pid);
 
-    // First connect any node in this chain that specifies an explicit prerequisiteFeatId
-    const explicitTargets = chainNodes.filter((n) => Boolean(n.feat.prerequisiteFeatId));
-    for (const targetNode of explicitTargets) {
-      const parentId = targetNode.feat.prerequisiteFeatId!;
-      const sourceNode = nodeById.get(parentId);
+    for (const rawPid of parentIds) {
+      const normPid = normalizeCanonicalFeatId(rawPid);
+      const sourceNode = nodeById.get(normPid);
       if (!sourceNode) continue;
-      const armColor = targetNode.armColor || '#38bdf8';
+      const edgeKey = `${sourceNode.feat.id}->${targetNode.feat.id}`;
+      if (seenEdgeKeys.has(edgeKey)) continue;
+      seenEdgeKeys.add(edgeKey);
+      const chainId: FeatChainId = feat.chainId || sourceNode.feat.chainId || 'C-01';
       edges.push({
         fromFeatId: sourceNode.feat.id,
         toFeatId: targetNode.feat.id,
         chainId,
-        chainName: FEAT_CHAIN_NAMES[chainId],
+        chainName: FEAT_CHAIN_NAMES[chainId] || feat.branchLabel || 'System Tree Link',
         fromStep: sourceNode.feat.chainStep || 1,
         toStep: targetNode.feat.chainStep || 2,
-        kind: 'branch',
-        color: armColor,
+        kind:
+          sourceNode.feat.catalogGroup &&
+          targetNode.feat.catalogGroup &&
+          sourceNode.feat.catalogGroup !== targetNode.feat.catalogGroup
+            ? 'bridge'
+            : parentIds.size > 1
+              ? 'branch'
+              : 'spine',
+        color: targetNode.armColor || '#38bdf8',
       });
-    }
-
-    // For non-explicit chain nodes, connect occupied step bands sequentially
-    const stepBasedNodes = chainNodes.filter((n) => !n.feat.prerequisiteFeatId);
-    const distinctSteps = Array.from(
-      new Set(stepBasedNodes.map((n) => n.feat.chainStep || 1))
-    ).sort((a, b) => a - b);
-
-    for (let si = 0; si < distinctSteps.length - 1; si++) {
-      const fromStep = distinctSteps[si];
-      const toStep = distinctSteps[si + 1];
-      const fromGroup = stepBasedNodes.filter((n) => (n.feat.chainStep || 1) === fromStep);
-      const toGroup = stepBasedNodes.filter((n) => (n.feat.chainStep || 1) === toStep);
-
-      for (const targetNode of toGroup) {
-        for (const sourceNode of fromGroup) {
-          const armColor = nodeById.get(targetNode.feat.id)?.armColor || '#38bdf8';
-          edges.push({
-            fromFeatId: sourceNode.feat.id,
-            toFeatId: targetNode.feat.id,
-            chainId,
-            chainName: FEAT_CHAIN_NAMES[chainId],
-            fromStep,
-            toStep,
-            kind: fromGroup.length === 1 && toGroup.length === 1 ? 'spine' : 'branch',
-            color: armColor,
-          });
-        }
-      }
     }
   }
 
@@ -1537,38 +1612,42 @@ export function resolveMobilityKitProfile(state: OrionState): MobilityKitSpellFo
 
   const stationarySec = state.stationaryAnchorTimer || 0;
   const isRecoilAnchorDeployed =
-    hasArtilleryAssist && isStanceActive && hasFeat('recoil_anchor') && stationarySec >= 0.5;
+    hasArtilleryAssist && isStanceActive && hasFeat('siege_outrigger') && stationarySec >= 0.5;
   const isSiegeOutriggerDeployed =
-    isRecoilAnchorDeployed && hasFeat('siege_outrigger') && stationarySec >= 0.75;
+    hasArtilleryAssist && isStanceActive && hasFeat('siege_outrigger') && stationarySec >= 0.75;
 
   const hasPhaseStep = hasFeat('phase_step');
   const hasPhaseTraversal = hasFeat('phase_traversal');
-  const hasPhaseEcho = hasFeat('phase_echo');
   const hasDeftAdvance = hasFeat('deft_advance');
   const hasBackstep = hasFeat('backstep');
-  const hasDarkMatterShift = hasFeat('dark_matter_shift');
-  const hasDarkMatterCollapse = hasFeat('dark_matter_collapse');
+  const hasShadowStep = hasFeat('shadow_step');
+  const hasRadiantDash = hasFeat('radiant_dash');
+  const hasMomentumGuard = hasFeat('momentum_guard');
   const hasWakeStabilizer = hasFeat('wake_stabilizer');
+  const hasGuardiansDash = hasFeat('guardians_dash');
+  const hasInertiaManagement = hasFeat('inertia_management');
 
   let tapModeLabel = 'DASH (EVASIVE BURST)';
   let holdModeLabel = 'CONTINUOUS BOOST';
 
   if (socketedToggleStance === 'artillery_assist') {
     tapModeLabel = isStanceActive
-      ? 'TAP [B]: ARTILLERY ASSIST [ACTIVE]'
+      ? isSiegeOutriggerDeployed
+        ? 'TAP [B]: ARTILLERY ASSIST + SIEGE OUTRIGGER [DEPLOYED]'
+        : 'TAP [B]: ARTILLERY ASSIST [ACTIVE]'
       : 'TAP [B]: TOGGLE ARTILLERY ASSIST [OFF]';
-    holdModeLabel = 'HOLD [B]: STABILIZED GLIDE (-18% MAX BOOST SPD)';
+    holdModeLabel = hasInertiaManagement
+      ? 'HOLD [B]: SLIPSTREAM GLIDE (-18% MAX BOOST SPD · AETHER WAKE)'
+      : 'HOLD [B]: STABILIZED GLIDE (-18% MAX BOOST SPD)';
   } else if (socketedToggleStance === 'shock_dampening') {
     tapModeLabel = isStanceActive
       ? 'TAP [B]: SHOCK DAMPENING [ACTIVE]'
       : 'TAP [B]: TOGGLE SHOCK DAMPENING [OFF]';
-    holdModeLabel = hasFeat('inertia_management')
-      ? 'HOLD [B]: DAMPENED RAM GLIDE (DEFLECT & STAGGER)'
+    holdModeLabel = hasInertiaManagement
+      ? 'HOLD [B]: INERTIA RAM GLIDE (DEFLECT & STAGGER)'
       : 'HOLD [B]: DAMPENED GLIDE (-35% HIT INERTIA)';
   } else if (hasPhaseStep) {
-    if (hasPhaseEcho && state.phaseEchoOrigin && state.phaseEchoOrigin.timer > 0) {
-      tapModeLabel = `TAP [B]: PHASE ECHO RETURN (${state.phaseEchoOrigin.timer.toFixed(1)}s)`;
-    } else if (hasPhaseTraversal) {
+    if (hasPhaseTraversal) {
       tapModeLabel = 'TAP [B]: PHASE TRAVERSAL BLINK (COVER/PROJ PIERCE)';
     } else {
       tapModeLabel = 'TAP [B]: PHASE STEP BLINK (μ = 0 ARRIVAL)';
@@ -1582,15 +1661,17 @@ export function resolveMobilityKitProfile(state: OrionState): MobilityKitSpellFo
       ? 'TAP [B]: DEFT ADVANCE + DASH STRIKE (50% MELEE)'
       : 'TAP [B]: DEFT ADVANCE (TARGET-SEEKING DASH)';
   } else if (hasWakeStabilizer) {
-    tapModeLabel = hasFeat('consecrated_slipstream')
-      ? 'TAP [B]: SLIPSTREAM WAKE DASH (SHD REGEN + 3-6s AURA)'
-      : hasFeat('sanctified_wake')
-        ? 'TAP [B]: SANCTIFIED WAKE DASH (SHD REGEN + SLOW AURA)'
-        : 'TAP [B]: WAKE STABILIZER DASH (+SHD WHEN LOCKED)';
+    tapModeLabel = hasGuardiansDash
+      ? 'TAP [B]: GUARDIAN WAKE DASH (SHD REGEN + BARRIER AURA)'
+      : 'TAP [B]: WAKE STABILIZER DASH (+SHD WHEN LOCKED)';
+  } else if (hasShadowStep) {
+    tapModeLabel = 'TAP [B]: SHADOW STEP BLINK (+15% POST-BLINK CRIT)';
+  } else if (hasRadiantDash) {
+    tapModeLabel = 'TAP [B]: RADIANT DASH (HARD-LIGHT WAKE TRAIL)';
+  } else if (hasMomentumGuard) {
+    tapModeLabel = 'TAP [B]: MOMENTUM GUARD DASH (-15% HIT STAGGER)';
   } else if (hasFeat('dynamic_engagement')) {
-    tapModeLabel = hasDarkMatterShift
-      ? 'TAP [B]: DARK MATTER I-FRAME DASH (CONCEALMENT)'
-      : 'TAP [B]: DYNAMIC ENGAGEMENT DASH (I-FRAMES)';
+    tapModeLabel = 'TAP [B]: DYNAMIC ENGAGEMENT DASH (I-FRAMES)';
   }
 
   const isStealthActive =
@@ -1606,11 +1687,10 @@ export function resolveMobilityKitProfile(state: OrionState): MobilityKitSpellFo
   const canOverlapMelee =
     hasDeftAdvance ||
     hasFeat('dash_strike') ||
-    (hasDarkMatterCollapse && isStealthActive) ||
-    hasDarkMatterCollapse;
+    (hasInertiaManagement && isStealthActive);
 
   const canOverlapGuardParry =
-    (hasShockDampening && isStanceActive) || hasShockDampening;
+    (hasShockDampening && isStanceActive) || hasShockDampening || hasGuardiansDash;
 
   const overlapBadges: string[] = [];
   if (canOverlapRanged) {
@@ -1625,7 +1705,7 @@ export function resolveMobilityKitProfile(state: OrionState): MobilityKitSpellFo
 
   const featNames =
     socketedMobilityFeats.length > 0
-      ? socketedMobilityFeats.map((f) => f.name).join(' · ')
+      ? socketedMobilityFeats.map((f) => `${f.nodeCode ? `[${f.nodeCode}] ` : ''}${f.name}`).join(' · ')
       : 'No Mobility Feats Socketed (Baseline Dash + Continuous Boost)';
 
   const activeModeLabel = `${tapModeLabel} · ${holdModeLabel}`;

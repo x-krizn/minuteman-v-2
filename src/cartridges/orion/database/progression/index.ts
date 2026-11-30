@@ -468,11 +468,11 @@ export const FRAME_FEAT_CATALOG: FrameFeatDefinition[] = CANONICAL_FRAME_FEAT_CA
  */
 export const STARTER_FEAT_LOADOUT_BY_KIT: Record<TraitLine, [string, string]> = {
   Warrior: ['dynamic_engagement', 'surgical_precision'],
-  Marauder: ['artillery_assist', 'radiant_overflow'],
-  Guardian: ['shock_dampening', 'shield_charge'],
-  Rogue: ['dynamic_engagement', 'phantom_strike'],
-  Wizard: ['artillery_assist', 'anchored_focus'],
-  Cleric: ['wake_stabilizer', 'empowered_blessing'],
+  Marauder: ['momentum_guard', 'radiant_overflow'],
+  Guardian: ['momentum_guard', 'shield_charge'],
+  Rogue: ['dynamic_engagement', 'surgical_precision'],
+  Wizard: ['radiant_dash', 'anchored_focus'],
+  Cleric: ['radiant_dash', 'stabilizer_pulse'],
 };
 
 /**
@@ -2534,6 +2534,50 @@ export function doesPilotMeetFeatEquipmentRequirement(
     const c = clause.trim();
     if (!c || c === '—' || c === 'any loadout') return true;
 
+    if (c.includes('pnsy balmung greatsword') || c.includes('leg_balmung')) {
+      return equippedStrings.some((s) => s.includes('balmung'));
+    }
+    if (c.includes('any two-handed weapon')) {
+      return equippedWeaponDefs.some((w) => isTwoHandWeapon(w));
+    }
+    if (c.includes('any firearm or bow')) {
+      return equippedWeaponDefs.some(
+        (w) =>
+          w.category === 'Casters' ||
+          w.category === 'Bows' ||
+          w.category === 'Carriers & Munitions'
+      );
+    }
+    if (c.includes('any firearm or caster')) {
+      return equippedWeaponDefs.some(
+        (w) =>
+          w.category === 'Casters' ||
+          w.category === 'Bows' ||
+          w.category === 'Carriers & Munitions'
+      );
+    }
+    if (c.includes('any light or medium melee weapon')) {
+      return equippedWeaponDefs.some(
+        (w) =>
+          w.equipmentRole === 'melee' &&
+          (w.weightClass === 'light' || w.weightClass === 'medium')
+      );
+    }
+    if (c.includes('light or medium weapon')) {
+      return equippedWeaponDefs.some(
+        (w) => w.weightClass === 'light' || w.weightClass === 'medium'
+      );
+    }
+    if (c.includes('heavy or super-heavy weapon/hardware')) {
+      return (
+        effLoad === 'heavy' ||
+        effLoad === 'superheavy' ||
+        equippedWeaponDefs.some((w) => w.weightClass === 'heavy')
+      );
+    }
+    if (c.includes('medium or heavy armor/hardware')) {
+      return effLoad === 'medium' || effLoad === 'heavy' || effLoad === 'superheavy';
+    }
     if (c.includes('booster')) {
       return (
         Boolean(state.hasBoosterKit) ||
@@ -3294,6 +3338,13 @@ export function toggleFeatNodeGemSocket(
     return false;
   }
 
+  if (feat.isBespokeOverride) {
+    ctx?.say(
+      `${feat.name.toUpperCase()} IS AN INTRINSIC LEGENDARY OVERRIDE (0 FEAT SLOTS) — EQUIP PNSY BALMUNG GREATSWORD TO ACTIVATE`
+    );
+    return false;
+  }
+
   // Mutual Exclusion Check (e.g. Artillery Assist <-> Shock Dampening; Phase Step <-> Backstep)
   if (feat.mutuallyExclusiveFeatIds && feat.mutuallyExclusiveFeatIds.length > 0) {
     const conflictingId = feat.mutuallyExclusiveFeatIds.find((exId) =>
@@ -3309,12 +3360,24 @@ export function toggleFeatNodeGemSocket(
     }
   }
 
+  // Rule P-12: Single Active Stance Rule (Max = 1 Socketed Bucket B Martial Codex at a time)
+  // Check if another Bucket B Martial Codex is already socketed so we account for auto-replacement before checking Rule P-01 cap
+  const existingStanceId = feat.isSpecialistStance
+    ? state.equippedFeats.find((eqId) => {
+        const eqFeat = FRAME_FEAT_CATALOG.find((f) => f.id === eqId);
+        return Boolean(eqFeat?.isSpecialistStance && !eqFeat.isBespokeOverride && eqFeat.id !== feat.id);
+      })
+    : undefined;
+
   // Rule P-01: 1:1 Level-to-Feat Cap
   const maxFeatsForLevel = getMaxSocketedFeatsForLevel(
     state.level,
     Boolean(state.bypassProgressionGates)
   );
-  if (state.equippedFeats.length >= maxFeatsForLevel) {
+  const projectedFeatCount = existingStanceId
+    ? state.equippedFeats.length - 1
+    : state.equippedFeats.length;
+  if (projectedFeatCount >= maxFeatsForLevel) {
     ctx?.say(
       `RULE P-01 FEAT CAP REACHED (${state.equippedFeats.length}/${maxFeatsForLevel} AT PILOT LV ${state.level}) — UNSOCKET A FEAT OR LEVEL UP`
     );
@@ -3354,7 +3417,21 @@ export function toggleFeatNodeGemSocket(
     return false;
   }
 
-  // Check if player has all required Gems in inventory
+  // Rule P-12: If replacing an existing Bucket B Martial Codex, refund its retained gems first
+  if (existingStanceId) {
+    state.equippedFeats = state.equippedFeats.filter((id) => id !== existingStanceId);
+    const prevRetained = state.socketedFeatGems[existingStanceId];
+    if (prevRetained) {
+      for (const [gId, count] of Object.entries(prevRetained)) {
+        if (typeof count === 'number' && count > 0) {
+          refundInventoryGem(state, gId as GemId, count);
+        }
+      }
+      delete state.socketedFeatGems[existingStanceId];
+    }
+  }
+
+  // Check if player has all required Gems in inventory (after any Rule P-12 stance refund)
   const missing: string[] = [];
   for (const req of feat.gemSockets) {
     const have = getInventoryGemCount(state, req.gemId);
@@ -3380,6 +3457,9 @@ export function toggleFeatNodeGemSocket(
 
   state.socketedFeatGems[feat.id] = socketRecord;
   state.equippedFeats = [...state.equippedFeats, feat.id];
+  if (feat.isSpecialistStance && state.equipmentSlots) {
+    state.equipmentSlots.selectedSpecialistStanceId = feat.id;
+  }
   if (feat.id === 'artillery_assist') {
     state.activeMobilityStance = 'artillery_assist';
   } else if (feat.id === 'shock_dampening') {
@@ -3396,7 +3476,7 @@ export function toggleFeatNodeGemSocket(
       ? `TIER V APEX: ${currentTierCount + 1}/${FEAT_TIER_MAX_SLOTS.V} · ACTIVE: ${nextTotal}/${nextCap}`
       : `TIER ${feat.tier} · ACTIVE: ${nextTotal}/${nextCap}`;
   ctx?.say(
-    `SOCKETED ${socketedLabels.join(' + ').toUpperCase()} → ${feat.name.toUpperCase()} ACTIVE [${tierStatusLabel}]${hwStatus.met ? '' : ` (${hwStatus.reason.toUpperCase()})`}`
+    `SOCKETED ${socketedLabels.join(' + ').toUpperCase()} → ${feat.name.toUpperCase()} ${hwStatus.met ? 'ACTIVE' : 'DORMANT [RULE P-09]'} [${tierStatusLabel}]${hwStatus.met ? '' : ` (NEED: ${hwStatus.reason.toUpperCase()})`}`
   );
   syncPostTutorialFrameLevel(state);
   return true;
@@ -3589,9 +3669,13 @@ export function computePlayerLoadMetrics(state: OrionState): PlayerLoadMetrics {
     (platingItem?.capacityBonus ?? 0);
 
   let featsCapacity = 0;
-  for (const featId of state.equippedFeats || []) {
+  for (const rawId of state.equippedFeats || []) {
+    const featId = normalizeCanonicalFeatId(rawId);
     const feat = FRAME_FEAT_CATALOG.find((f) => f.id === featId);
-    if (feat?.loadStepUp) {
+    if (!feat) continue;
+    if (typeof feat.capacityBonusWt === 'number') {
+      featsCapacity += feat.capacityBonusWt;
+    } else if (feat.loadStepUp) {
       featsCapacity += feat.loadStepUp * 22;
     }
   }
@@ -3856,7 +3940,10 @@ export function computeLoadPenalty(
  * Computes cumulative interface/frame feat modifiers across all socketed feats,
  * enforcing `Rule P-08` (`+35%` sustained feat damage cap: `damageMult <= 1.35`).
  */
-export function computeInterfaceFeatModifiers(equippedFeats: string[]): {
+export function computeInterfaceFeatModifiers(
+  equippedFeats: string[],
+  state?: OrionState
+): {
   damageMult: number;
   heatGenMult: number;
   shieldCapDelta: number;
@@ -3883,6 +3970,10 @@ export function computeInterfaceFeatModifiers(equippedFeats: string[]): {
     const featId = normalizeCanonicalFeatId(rawId);
     const feat = FRAME_FEAT_CATALOG.find((f) => f.id === featId);
     if (!feat?.modifiers) continue;
+    // Rule P-09 Dormancy Rule: Socketed feats whose equipment requirement is not met remain DORMANT
+    if (state && !doesPilotMeetFeatEquipmentRequirement(state, feat).met) {
+      continue;
+    }
     const m = feat.modifiers;
     if (m.damageMult) damageMult *= m.damageMult;
     if (m.heatGenMult) heatGenMult *= m.heatGenMult;

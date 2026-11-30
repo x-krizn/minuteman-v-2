@@ -339,7 +339,7 @@ export function evaluateFeatChainPrerequisite(
     };
   }
 
-  // 3. Explicit single parent prerequisite (`prerequisiteFeatId`, e.g. 2.A1 requires 2.0)
+  // 3. Explicit single parent prerequisite (`prerequisiteFeatId`, e.g. 2.A1 requires 2.0, or Tree 1 sub-nodes 1.1..4.2 requiring only their spine node 1.0..4.0)
   if (feat.prerequisiteFeatId) {
     const parentFeat =
       CANONICAL_FRAME_FEAT_REGISTRY[normalizeCanonicalFeatId(feat.prerequisiteFeatId)];
@@ -347,27 +347,14 @@ export function evaluateFeatChainPrerequisite(
       ? [parentFeat]
       : allFeatsInChain.filter((f) => (f.chainStep || 1) < (feat.chainStep || 1));
     const activeEarlierFeats = earlierChainFeats.filter((f) => equippedIds.includes(f.id));
-    // Also allow Rule P-02 chain tier-jumping within the same chainId if an earlier step in the same branch is socketed
-    const sameChainEarlier =
-      feat.chainId && feat.chainStep
-        ? allFeatsInChain.filter(
-            (f) =>
-              (f.chainStep || 1) < (feat.chainStep || 1) &&
-              (!f.branchLabel || !feat.branchLabel || f.branchLabel === feat.branchLabel || f.chainStep === 1) &&
-              equippedIds.includes(f.id)
-          )
-        : [];
     const met =
       Boolean(state.bypassProgressionGates) ||
-      activeEarlierFeats.length > 0 ||
-      sameChainEarlier.length > 0;
-    const effectiveActive =
-      activeEarlierFeats.length > 0 ? activeEarlierFeats : sameChainEarlier;
+      activeEarlierFeats.length > 0;
     const reqLabel =
       feat.prerequisiteLabel ||
       (parentFeat ? `${parentFeat.nodeCode ? `[${parentFeat.nodeCode}] ` : ''}${parentFeat.name}` : feat.prerequisiteFeatId);
     const summaryText = met
-      ? `Linked via ${effectiveActive.map((f) => `${f.nodeCode ? `[${f.nodeCode}] ` : ''}${f.name}`).join(' + ')}`
+      ? `Linked via ${activeEarlierFeats.map((f) => `${f.nodeCode ? `[${f.nodeCode}] ` : ''}${f.name}`).join(' + ')}`
       : `Requires: ${reqLabel}`;
     return {
       isChainFeat: true,
@@ -377,7 +364,7 @@ export function evaluateFeatChainPrerequisite(
       chainName: feat.chainId ? feat.chainName || FEAT_CHAIN_NAMES[feat.chainId] : feat.branchLabel,
       chainStep: feat.chainStep,
       earlierChainFeats,
-      activeEarlierFeats: effectiveActive,
+      activeEarlierFeats,
       allFeatsInChain,
       summary: summaryText,
       reason: summaryText,
@@ -434,11 +421,7 @@ export function findDependentDownstreamChainFeats(
       const touchesRemovedFeat =
         cand.prerequisiteFeatId === feat.id ||
         cand.prerequisiteFeatIds?.includes(feat.id) ||
-        cand.anyPrerequisiteFeatIds?.includes(feat.id) ||
-        (cand.chainId &&
-          feat.chainId &&
-          cand.chainId === feat.chainId &&
-          (cand.chainStep || 1) > (feat.chainStep || 1));
+        cand.anyPrerequisiteFeatIds?.includes(feat.id);
       if (!touchesRemovedFeat) return false;
       return !evaluateFeatChainPrerequisite(HypotheticalState, cand).met;
     });
@@ -479,17 +462,49 @@ export const PREREQUISITE_HANDLING_FEAT_MAP: Record<
     summary: 'Tree 1 Root [1.0]: +12 WT Load Capacity & +6% Light Load Move Speed',
     classes: ['Light Chassis', 'Light Weapons'],
   },
+  tree1_light_armor: {
+    summary: 'Tree 1 [1.1] (Req: 1.0 Light Frame only): -20% Light Armor WT & -15% Shield Recharge Delay',
+    classes: ['Light Chassis', 'Shields'],
+  },
+  tree1_light_weapons: {
+    summary: 'Tree 1 [1.2] (Req: 1.0 Light Frame only): +20% Light Weapon Handling/Draw & -15% Heat Cost',
+    classes: ['Light Weapons', 'Blades: Straight', 'Blades: Curved', 'Bows'],
+  },
   tree1_medium_frame: {
-    summary: 'Tree 1 [2.0]: +20 WT Load Capacity & +10 Base Stability in Medium Load',
+    summary: 'Tree 1 [2.0] (Req: 1.0 Light Frame): +20 WT Load Capacity & +10 Base Stability in Medium Load',
     classes: ['Medium Chassis', 'Medium Weapons'],
   },
+  tree1_medium_armor: {
+    summary: 'Tree 1 [2.1] (Req: 2.0 Medium Frame only): Clears Medium Armor (0% Penalty) & +15% Poise',
+    classes: ['Medium Chassis', 'Shields'],
+  },
+  tree1_medium_weapons: {
+    summary: 'Tree 1 [2.2] (Req: 2.0 Medium Frame only): Clears Medium Weapons (0% Recoil/Recovery Penalty)',
+    classes: ['Medium Weapons', 'Blades: Straight', 'Spears', 'Casters'],
+  },
   tree1_heavy_frame: {
-    summary: 'Tree 1 [3.0]: +28 WT Load Capacity & Halves Heavy Load Penalties (+1 Load Step)',
+    summary: 'Tree 1 [3.0] (Req: 2.0 Medium Frame): +28 WT Load Capacity & Halves Heavy Load Penalties (+1 Load Step)',
     classes: ['Heavy Chassis', 'Heavy Weapons'],
   },
+  tree1_heavy_armor: {
+    summary: 'Tree 1 [3.1] (Req: 3.0 Heavy Frame only): Clears Heavy Armor (0% Penalty), -20% Stagger & +40 DUR',
+    classes: ['Heavy Chassis', 'Heavy Plating', 'Shields'],
+  },
+  tree1_heavy_weapons: {
+    summary: 'Tree 1 [3.2] (Req: 3.0 Heavy Frame only): Clears Heavy Weapons (0% Wind-Up Penalty) & +18% DUR Shred',
+    classes: ['Heavy Weapons', 'Impact & Axes', 'Carriers & Munitions', 'Spears'],
+  },
   tree1_superheavy_frame: {
-    summary: 'Tree 1 [4.0]: +36 WT Load Capacity, 115% Overload Ceiling & +25 Charge Mass (+2 Load Steps)',
+    summary: 'Tree 1 [4.0] (Req: 3.0 Heavy Frame): +36 WT Load Capacity, 115% Overload Ceiling & +25 Charge Mass (+2 Load Steps)',
     classes: ['Super-Heavy Chassis', 'Siege Weapons'],
+  },
+  tree1_superheavy_armor: {
+    summary: 'Tree 1 Apex [4.1] (Req: 4.0 Super-Heavy Frame only): Clears Super-Heavy Plating & Unstoppable Poise',
+    classes: ['Super-Heavy Chassis', 'Heavy Plating', 'Shields'],
+  },
+  tree1_superheavy_weapons: {
+    summary: 'Tree 1 Apex [4.2] (Req: 4.0 Super-Heavy Frame only): Clears Super-Heavy Ordnance & 2H Siege Weapons',
+    classes: ['Siege Weapons', 'Heavy Weapons', 'Impact & Axes', 'Carriers & Munitions'],
   },
   shield_charge: {
     summary: 'Bucket A [M-01]: Forward Dash/Sprint While Blocking Slams with 1.4x Charge Mass',
@@ -1268,11 +1283,25 @@ function getRelevantFeatIdsForWeapon(w: WeaponDefinition): string[] {
     }
   }
 
-  if (w.weightClass === 'heavy') {
-    ids.push('artillery_assist', 'siege_outrigger', 'suppression_chainfire', 'unyielding_bulwark', 'unfaltering');
+  if (w.weightClass === 'light') {
+    ids.push('tree1_light_weapons', 'tree1_light_frame');
+  } else if (w.weightClass === 'medium') {
+    ids.push('tree1_medium_weapons', 'tree1_medium_frame');
+  } else if (w.weightClass === 'heavy') {
+    ids.push(
+      'tree1_heavy_weapons',
+      'tree1_heavy_frame',
+      'tree1_superheavy_weapons',
+      'tree1_superheavy_frame',
+      'artillery_assist',
+      'siege_outrigger',
+      'suppression_chainfire',
+      'unyielding_bulwark',
+      'unfaltering'
+    );
   }
   if (isTwoHandWeapon(w)) {
-    ids.push('main_weapon_twin_link', 'salvo_link', 'radiant_cleave');
+    ids.push('tree1_superheavy_weapons', 'main_weapon_twin_link', 'salvo_link', 'radiant_cleave');
   }
 
   switch (cat) {
@@ -1371,11 +1400,35 @@ function getRelevantFeatIdsForWeapon(w: WeaponDefinition): string[] {
 
 function getRelevantFeatIdsForHardware(hw: CanonicalHardwareItemDefinition): string[] {
   const ids: string[] = [];
-  if (hw.baseLoadCapacity === 'heavy' || hw.baseLoadCapacity === 'superheavy') {
-    ids.push('artillery_assist', 'siege_outrigger', 'unyielding_bulwark', 'unfaltering');
+  if (hw.baseLoadCapacity === 'light') {
+    ids.push('tree1_light_armor', 'tree1_light_frame');
+  } else if (hw.baseLoadCapacity === 'medium') {
+    ids.push('tree1_medium_armor', 'tree1_medium_frame');
+  } else if (hw.baseLoadCapacity === 'heavy') {
+    ids.push(
+      'tree1_heavy_armor',
+      'tree1_heavy_frame',
+      'tree1_superheavy_armor',
+      'tree1_superheavy_frame',
+      'artillery_assist',
+      'siege_outrigger',
+      'unyielding_bulwark',
+      'unfaltering'
+    );
+  } else if (hw.baseLoadCapacity === 'superheavy') {
+    ids.push(
+      'tree1_superheavy_armor',
+      'tree1_superheavy_frame',
+      'tree1_heavy_armor',
+      'tree1_heavy_frame',
+      'artillery_assist',
+      'siege_outrigger',
+      'unyielding_bulwark',
+      'unfaltering'
+    );
   }
   if (hw.armorType === 'Hardened' || hw.armorType === 'Layered') {
-    ids.push('shock_dampening', 'attrition_guard', 'overclock_guard', 'protectors_aura');
+    ids.push('tree1_heavy_armor', 'tree1_superheavy_armor', 'shock_dampening', 'attrition_guard', 'overclock_guard', 'protectors_aura');
   }
   if (hw.reactorFamily === 'Mana') {
     ids.push('wake_stabilizer', 'sanctified_wake', 'protectors_aura', 'reactive_healing', 'radiant_overflow');

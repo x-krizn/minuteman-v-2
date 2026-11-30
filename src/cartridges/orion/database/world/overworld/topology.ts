@@ -24,6 +24,7 @@ import {
   room20DeepBogMaze,
   room21LadyOfTheLakeArena,
   room30BogExitPerimeter,
+  room32BogDungeonCampfire,
   room3Neg1BogLoopHollow,
 } from './belldor/outskirts/the_bog/map_deep_maze';
 import {
@@ -82,6 +83,7 @@ const AUTHORED_OVERWORLD_ROOMS: RoomDefinition[] = [
   room21LadyOfTheLakeArena,
   room3Neg1BogLoopHollow,
   room30BogExitPerimeter,
+  room32BogDungeonCampfire,
   room31OrcEncampmentSiege,
   room40BorderTownMarket,
   room4Neg1BorderTownBarracks,
@@ -130,6 +132,7 @@ const BOG_PLACEMENT_COORD_ORDER: readonly string[] = [
   '2,1',
   '3,-1',
   '3,0',
+  '3,2',
 ];
 
 function parseRoomCoordPair(coord: string): { rx: number; ry: number } {

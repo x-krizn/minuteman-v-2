@@ -91,6 +91,11 @@ export function canEnemyDetectPlayer(
     return false;
   }
 
+  const isPlayerStealthed =
+    ((state.darkMatterConcealmentTimer || 0) > 0 ||
+      (state.skillActiveTimers?.['util_cloak'] || 0) > 0) &&
+    (state.revealedTimer || 0) <= 0;
+
   const visionTiles = Math.max(
     1,
     e.visionRadiusTiles ?? state.enemyBaseLight ?? 5
@@ -101,8 +106,16 @@ export function canEnemyDetectPlayer(
       ? Math.max(visionRadiusPx, baseAggroRadiusPx ?? visionRadiusPx)
       : visionRadiusPx;
 
+  const hasPhantomStrike = Boolean(
+    state.equippedFeats?.includes('phantom_strike') ||
+      state.equippedFeats?.includes('feat_rogue_1')
+  );
+  const stealthRadiusMult = isPlayerStealthed ? 0.25 : hasPhantomStrike ? 0.75 : 1.0;
+
   const dist = Math.hypot(state.x - e.x, state.y - e.y);
-  const effectiveRadius = wasDamagedRecently ? rawRadius * 1.45 : rawRadius;
+  const effectiveRadius =
+    (wasDamagedRecently && !isPlayerStealthed ? rawRadius * 1.45 : rawRadius) *
+    stealthRadiusMult;
 
   if (dist > effectiveRadius) {
     return false;

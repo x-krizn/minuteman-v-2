@@ -41,10 +41,11 @@ interface HudTitleModalProps {
 }
 
 const MAIN_MENU_ITEMS: Array<{
-  id: 'new' | 'load' | 'training' | 'options';
+  id: 'new' | 'continue' | 'load' | 'training' | 'options';
   label: string;
 }> = [
   { id: 'new', label: 'New' },
+  { id: 'continue', label: 'Continue' },
   { id: 'load', label: 'Load' },
   { id: 'training', label: 'Training' },
   { id: 'options', label: 'Options' },
@@ -90,7 +91,7 @@ export const HudTitleModal: React.FC<HudTitleModalProps> = ({
   const activeTrait = state.traitLine || 'Warrior';
   const traitProfile = TRAIT_REGISTRY[activeTrait] || TRAIT_REGISTRY.Warrior;
   const utilDef = getClassUtilityDefinition(undefined, activeTrait);
-  const cursorIndex = Math.max(0, Math.min(3, state.titleMenuCursor ?? 0));
+  const cursorIndex = Math.max(0, Math.min(MAIN_MENU_ITEMS.length - 1, state.titleMenuCursor ?? 0));
   const loadCursor = Math.max(
     0,
     Math.min(Math.max(0, roster.length - 1), state.titleMenuLoadCursor ?? 0)
@@ -170,11 +171,25 @@ export const HudTitleModal: React.FC<HudTitleModalProps> = ({
     };
   }, []);
 
-  const handleSelectMenuItem = (id: 'new' | 'load' | 'training' | 'options', idx: number) => {
+  const handleSelectMenuItem = (
+    id: 'new' | 'continue' | 'load' | 'training' | 'options',
+    idx: number
+  ) => {
     state.titleMenuCursor = idx;
     if (id === 'new') {
       soundSystem.playSelect();
       setSubView('new');
+    } else if (id === 'continue') {
+      if (roster.length > 0 && loadPilotFromRoster(state, roster[0].pilotId)) {
+        soundSystem.playPowerup();
+        state.atTitleMenu = false;
+        state.titleMenuSubView = 'root';
+        setShowPilotModal(false);
+        notifyOrionStateChange();
+      } else {
+        soundSystem.playSelect();
+        setSubView('new');
+      }
     } else if (id === 'load') {
       soundSystem.playSelect();
       state.titleMenuLoadCursor = 0;
@@ -224,26 +239,6 @@ export const HudTitleModal: React.FC<HudTitleModalProps> = ({
             />
 
             <div className="flex items-center justify-end gap-2 flex-wrap">
-              {roster.length > 0 && (
-                <button
-                  type="button"
-                  data-menu-secondary="true"
-                  onClick={() => {
-                    if (loadPilotFromRoster(state, roster[0].pilotId)) {
-                      soundSystem.playPowerup();
-                      state.atTitleMenu = false;
-                      state.titleMenuSubView = 'root';
-                      setShowPilotModal(false);
-                      notifyOrionStateChange();
-                      forceRerender();
-                    }
-                  }}
-                  className="px-2.5 py-1 bg-[#0b1329]/90 hover:bg-[#1e3a8a] text-[#f8fafc] border border-[#3b82f6] rounded-xs text-[9px] font-bold tracking-wider uppercase cursor-pointer shadow-md"
-                >
-                  ▶ CONTINUE: {roster[0].pilotName.toUpperCase()} (LV.{roster[0].level})
-                </button>
-              )}
-
               {canResumeCockpit && (
                 <button
                   type="button"
@@ -265,13 +260,14 @@ export const HudTitleModal: React.FC<HudTitleModalProps> = ({
             </div>
           </div>
 
-          {/* Left-Center Vertical Menu Stack (New, Load, Training, Options) */}
+          {/* Left-Center Vertical Menu Stack (New, Continue, Load, Training, Options) */}
           <nav
             aria-label="Primary Title Navigation"
-            className="my-auto pl-[10%] sm:pl-[14%] flex flex-col items-start gap-1.5 sm:gap-2.5"
+            className="my-auto pl-[10%] sm:pl-[14%] flex flex-col items-start gap-1.5 sm:gap-2"
           >
             {MAIN_MENU_ITEMS.map((item, idx) => {
               const isSelected = cursorIndex === idx;
+              const isContinueDisabled = item.id === 'continue' && roster.length === 0;
               return (
                 <button
                   key={item.id}
@@ -295,10 +291,22 @@ export const HudTitleModal: React.FC<HudTitleModalProps> = ({
                   className={`group relative text-left font-black tracking-wide text-[12px] sm:text-[13px] leading-none px-2 py-0.5 cursor-pointer transition-transform duration-75 ${
                     isSelected
                       ? 'text-white translate-x-1 [text-shadow:-2px_-2px_0_#1d4ed8,2px_-2px_0_#1d4ed8,-2px_2px_0_#1d4ed8,2px_2px_0_#1d4ed8,0_3px_0_#1e3a8a]'
-                      : 'text-[#d6ceb8] hover:text-white [text-shadow:-1px_-1px_0_#1e1624,2px_2px_0_#120b18]'
+                      : isContinueDisabled
+                        ? 'text-[#94a3b8]/75 hover:text-[#cbd5e1] [text-shadow:-1px_-1px_0_#1e1624,2px_2px_0_#120b18]'
+                        : 'text-[#d6ceb8] hover:text-white [text-shadow:-1px_-1px_0_#1e1624,2px_2px_0_#120b18]'
                   }`}
                 >
                   <span>{item.label}</span>
+                  {item.id === 'continue' &&
+                    (roster.length > 0 ? (
+                      <span className="ml-2 align-middle text-[9px] font-mono font-bold px-1.5 py-0.5 bg-[#0b1329]/95 text-[#93c5fd] border border-[#3b82f6]/70 rounded-xs [text-shadow:none]">
+                        ▶ {roster[0].pilotName.toUpperCase()} (LV.{roster[0].level})
+                      </span>
+                    ) : (
+                      <span className="ml-2 align-middle text-[9px] font-mono font-bold px-1.5 py-0.5 bg-[#1e1b2e]/75 text-[#64748b] border border-[#334155]/60 rounded-xs [text-shadow:none]">
+                        NO SAVE
+                      </span>
+                    ))}
                   {item.id === 'load' && roster.length > 0 && (
                     <span className="ml-2 align-middle text-[9px] font-mono font-bold px-1.5 py-0.5 bg-[#1e1b2e]/90 text-[#93c5fd] border border-[#3b82f6]/50 rounded-xs [text-shadow:none]">
                       {roster.length}

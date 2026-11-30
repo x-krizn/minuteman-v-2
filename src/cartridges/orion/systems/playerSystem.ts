@@ -41,6 +41,7 @@ import {
   getLevelBand,
   getWeaponGemCombatModifiers,
   isStandardProgressionUnlocked,
+  normalizeCanonicalFeatId,
   normalizePilotSkills,
   resolveEquippedHardwareStats,
   resolveMobilityKitProfile,
@@ -1903,7 +1904,7 @@ export function updatePlayerSystem(
   }
 
   const gates = syncStateGates(state);
-  const featMods = computeInterfaceFeatModifiers(state.equippedFeats || []);
+  const featMods = computeInterfaceFeatModifiers(state.equippedFeats || [], state);
   const gemCombatMods = getWeaponGemCombatModifiers(state);
 
   // Tick Inertia System timers (recoil restriction, stagger recovery, last outcome display)
@@ -1969,7 +1970,7 @@ export function updatePlayerSystem(
     }
   }
 
-  const equipped = state.equippedFeats || [];
+  const equipped = (state.equippedFeats || []).map((id) => normalizeCanonicalFeatId(id));
   const mobProfile = resolveMobilityKitProfile(state);
   const isArtilleryAssistActive =
     equipped.includes('artillery_assist') &&
@@ -2122,7 +2123,7 @@ export function updatePlayerSystem(
       const nextAnchorTimer = prevAnchorTimer + dt;
       state.stationaryAnchorTimer = nextAnchorTimer;
       if (
-        equipped.includes('recoil_anchor') &&
+        (equipped.includes('recoil_anchor') || equipped.includes('siege_outrigger')) &&
         prevAnchorTimer < 0.5 &&
         nextAnchorTimer >= 0.5
       ) {
@@ -2225,7 +2226,8 @@ export function updatePlayerSystem(
       combatCtx.say('REACTOR OVERHEATED — VENT HEAT BEFORE BOOSTING');
       notifyOrionStateChange();
     } else if (
-      equipped.includes('phase_echo') &&
+      (equipped.includes('phase_echo') ||
+        (equipped.includes('phase_step') && equipped.includes('inertia_management'))) &&
       state.phaseEchoOrigin &&
       state.phaseEchoOrigin.timer > 0 &&
       state.phaseEchoOrigin.room === state.room
@@ -2358,32 +2360,115 @@ export function updatePlayerSystem(
         }
       }
 
-      // Apply Dark Matter Shift stacking concealment (up to 6.0s max, disabled if Overloaded)
+      // Apply 0.4 Shadow Step (1.5s stealth + lock break), 4.X1 Shadow Sanctuary (+2.0s stealth), and 0.15 Inertia Management / Dark Matter Shift (+2.2s stacking stealth up to 6.0s)
+      const hasStealthDashFeat =
+        equipped.includes('shadow_step') ||
+        equipped.includes('shadow_sanctuary') ||
+        equipped.includes('inertia_management') ||
+        equipped.includes('dark_matter_shift');
       if (
-        equipped.includes('dark_matter_shift') &&
+        hasStealthDashFeat &&
         gates.loadPenalty.loadBracket !== 'overloaded' &&
         !gates.loadPenalty.stealthBroken &&
         (state.revealedTimer || 0) <= 0
       ) {
-        state.darkMatterConcealmentTimer = Math.min(
-          6.0,
-          (state.darkMatterConcealmentTimer || 0) + 2.2
-        );
+        const prevStealth = state.darkMatterConcealmentTimer || 0;
+        let nextStealth = prevStealth;
+        if (equipped.includes('shadow_step')) {
+          nextStealth = Math.max(nextStealth, 1.5);
+          // 0.4 Shadow Step breaks active enemy target locks on dash
+          for (const e of state.enemies) {
+            if (e.frame.integrity > 0 && (e.state === 'windup' || e.state === 'patrol')) {
+              e.state = 'idle';
+              e.stateTimer = 0.4;
+            }
+          }
+        }
+        if (equipped.includes('shadow_sanctuary')) {
+          nextStealth = Math.min(6.0, nextStealth + 2.0);
+        }
+        if (equipped.includes('inertia_management') || equipped.includes('dark_matter_shift')) {
+          nextStealth = Math.min(6.0, nextStealth + 2.2);
+        }
+        state.darkMatterConcealmentTimer = Math.min(6.0, nextStealth);
         state.stealthDrTimer = Math.max(
           state.stealthDrTimer || 0,
           state.darkMatterConcealmentTimer
         );
+        if (prevStealth <= 0.05 && state.darkMatterConcealmentTimer > 0) {
+          combatCtx.spawnParticles(
+            state.x,
+            state.y,
+            state.z + 10,
+            6,
+            '#c084fc',
+            'STEALTH SHROUD'
+          );
+        }
+      }
+
+      // 0.3 Radiant Dash: emits a consecrated thruster pulse that blinds/slows nearby enemies and restores +6 Shield
+      if (equipped.includes('radiant_dash')) {
+        state.shields.overloaded = false;
+        state.shields.capacity = Math.min(
+          state.shields.maxCapacity,
+          state.shields.capacity + 6
+        );
+        for (const e of state.enemies) {
+          if (e.frame.integrity <= 0 || e.isSubmerged) continue;
+          if (e.type === 'town_npc' && e.npcDisposition !== 'feral') continue;
+          if (Math.hypot(e.x - state.x, e.y - state.y) <= 28) {
+            e.stun = Math.max(e.stun, 0.35);
+            applyDamageToLayers(
+              e.shields,
+              e.armor,
+              e.frame,
+              6,
+              'Pulse',
+              (cnt, col) => combatCtx.spawnParticles(e.x, e.y, e.z + 8, cnt, col, 'RADIANT WAKE')
+            );
+          }
+        }
+      }
+
+      // 0.13 Guardian's Dash: grants +18 Shield barrier and knocks back adjacent hostiles
+      if (equipped.includes('guardians_dash')) {
+        state.shields.overloaded = false;
+        state.shields.capacity = Math.min(
+          state.shields.maxCapacity,
+          state.shields.capacity + 18
+        );
+        for (const e of state.enemies) {
+          if (e.frame.integrity <= 0 || e.isSubmerged) continue;
+          if (e.type === 'town_npc' && e.npcDisposition !== 'feral') continue;
+          const gDist = Math.hypot(e.x - state.x, e.y - state.y);
+          if (gDist <= 24) {
+            const pushX = gDist > 1 ? (e.x - state.x) / gDist : resolvedDirX;
+            const pushY = gDist > 1 ? (e.y - state.y) / gDist : resolvedDirY;
+            e.knockbackVx = pushX * 70;
+            e.knockbackVy = pushY * 70;
+            e.stun = Math.max(e.stun, 0.3);
+          }
+        }
       }
 
       // Apply Sanctified Wake & Consecrated Slipstream persistent aura
-      if (hasWakeStabilizer && equipped.includes('sanctified_wake')) {
-        if (equipped.includes('consecrated_slipstream')) {
+      if (
+        hasWakeStabilizer &&
+        (equipped.includes('sanctified_wake') ||
+          equipped.includes('guardians_dash') ||
+          equipped.includes('inertia_management'))
+      ) {
+        if (
+          equipped.includes('consecrated_slipstream') ||
+          equipped.includes('inertia_management')
+        ) {
           state.sanctifiedWakeTimer = Math.min(
             6.0,
             (state.sanctifiedWakeTimer || 0) + 3.0
           );
         } else {
-          state.sanctifiedWakeTimer = Math.max(state.sanctifiedWakeTimer || 0, 0.45);
+          state.sanctifiedWakeTimer = Math.max(state.sanctifiedWakeTimer || 0, 1.5);
         }
       }
 
@@ -2444,7 +2529,7 @@ export function updatePlayerSystem(
           }
         }
 
-        if (equipped.includes('phase_echo')) {
+        if (equipped.includes('phase_echo') || equipped.includes('inertia_management')) {
           state.phaseEchoOrigin = {
             x: startX,
             y: startY,
@@ -2513,6 +2598,9 @@ export function updatePlayerSystem(
         }
         if (hasWakeStabilizer) {
           dashDurationMult *= 0.85;
+        }
+        if (equipped.includes('shadow_sanctuary')) {
+          dashDurationMult *= 1.15;
         }
 
         state.isBoosterDashing = true;
@@ -2851,8 +2939,9 @@ export function updatePlayerSystem(
     computeMomentumFraction(state.vx, state.vy, refDirX, refDirY) *
     specEval.passiveModifiers.chargeMuMultiplier;
   const hasKineticCompMass =
-    isShockDampeningActive &&
-    equipped.includes('kinetic_compensation') &&
+    (isShockDampeningActive ||
+      equipped.includes('momentum_guard') ||
+      equipped.includes('kinetic_compensation')) &&
     (state.isBoosterDashing || state.isContinuousBoosting) &&
     rawMu > 0;
   state.currentMu = hasKineticCompMass ? rawMu * 2 : rawMu;

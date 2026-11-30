@@ -74,6 +74,12 @@ export const m00TheBogArea: AreaWikiDefinition = {
     },
     { name: 'Main Bog Entrance & Corrosive Water', status: 'LOCKED', coord: '3,0' },
     {
+      name: 'Bog Threshold Campfire & Sunken Dungeon Entrance',
+      detail: 'Eastern Waystation Campfire & Sunken Crypt Dungeon Entrance',
+      status: 'LOCKED',
+      coord: '3,2',
+    },
+    {
       name: 'Lady of the Lake arena',
       detail: 'Secret boss, return trigger',
       status: 'LOCKED',

@@ -148,24 +148,35 @@ export function createOrionCartridge(): Cartridge {
         if (!isTypingInput) {
           const p = input.pressed;
           const subView = state.titleMenuSubView || 'root';
-          const cursor = Math.max(0, Math.min(3, state.titleMenuCursor ?? 0));
+          const cursor = Math.max(0, Math.min(4, state.titleMenuCursor ?? 0));
 
           if (subView === 'root') {
             if (p.up) {
-              state.titleMenuCursor = (cursor + 3) % 4;
+              state.titleMenuCursor = (cursor + 4) % 5;
               soundSystem.playMenuBeep();
             } else if (p.down) {
-              state.titleMenuCursor = (cursor + 1) % 4;
+              state.titleMenuCursor = (cursor + 1) % 5;
               soundSystem.playMenuBeep();
             } else if (p.a) {
               if (cursor === 0) {
                 state.titleMenuSubView = 'new';
                 soundSystem.playSelect();
               } else if (cursor === 1) {
+                const roster = loadPilotRoster();
+                if (roster.length > 0 && loadPilotFromRoster(state, roster[0].pilotId)) {
+                  state.atTitleMenu = false;
+                  state.titleMenuSubView = 'root';
+                  state.spawnGraceTimer = 3.0;
+                  soundSystem.playPowerup();
+                } else {
+                  state.titleMenuSubView = 'new';
+                  soundSystem.playSelect();
+                }
+              } else if (cursor === 2) {
                 state.titleMenuLoadCursor = 0;
                 state.titleMenuSubView = 'load';
                 soundSystem.playSelect();
-              } else if (cursor === 2) {
+              } else if (cursor === 3) {
                 state.atTitleMenu = false;
                 state.titleMenuSubView = 'root';
                 if (state.room === '-4,0') {
@@ -174,7 +185,7 @@ export function createOrionCartridge(): Cartridge {
                 toggleTrainingSandboxRoom(rooms, state);
                 state.toastText = 'TRAINING SANDBOX [-4,0] · ALL TERMINALS & SATCHEL UNLOCKED';
                 state.toastTimer = 3.0;
-              } else if (cursor === 3) {
+              } else if (cursor === 4) {
                 state.titleMenuOptionCursor = 0;
                 state.titleMenuSubView = 'options';
                 soundSystem.playSelect();

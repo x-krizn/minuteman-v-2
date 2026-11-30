@@ -21,7 +21,7 @@ export const mapDeepBogMaze: MapDefinition = {
   openDesignId: 'OD-BOG-01',
   description:
     'Expansive multi-screen Main Bog sectors featuring deep corrosive mire basins, stepping-stone ruins, submerged Bog Wurm ambushes, repeatable exploration loops back to the Poe Lantern branch, and the 20x15 Lady of the Lake Sanctum arena.',
-  localRoomCoords: ['2,0', '3,0', '3,-1', '2,1'],
+  localRoomCoords: ['2,0', '3,0', '3,-1', '2,1', '3,2'],
   globalRoomSlots: [
     {
       coord: '1,1',
@@ -55,6 +55,11 @@ export const mapDeepBogMaze: MapDefinition = {
       name: 'Lady of the Lake arena (secret boss, return trigger)',
       status: 'LOCKED',
       coord: '2,1',
+    },
+    {
+      name: 'Bog Threshold Campfire & Sunken Dungeon Entrance',
+      status: 'LOCKED',
+      coord: '3,2',
     },
   ],
 };
@@ -269,7 +274,7 @@ export const room30BogExitPerimeter: RoomDefinition = {
   routes: {
     W: { targetKeyCoord: '2,0', routeTotal: 0 },
     N: { targetKeyCoord: '3,-1', routeTotal: 0 },
-    E: { targetKeyCoord: '4,0', routeTotal: 2 },
+    E: { targetKeyCoord: '3,2', routeTotal: 0 },
   },
   chunkPlacement: { rx: 3, ry: 0, startCx: 21, startCy: 9, chunksW: 2, chunksH: 2 },
   grid: [
@@ -291,5 +296,70 @@ export const room30BogExitPerimeter: RoomDefinition = {
     scrap: 30,
     items: [{ itemId: 'rusted_gate_key', count: 1 }],
     toast: 'LOOTED GATEHOUSE BASTION: +30 SCRAP & RUSTED GATE KEY',
+  },
+};
+
+/**
+ * Canonical database definition for `room32BogDungeonCampfire` (`Bog Threshold Campfire & Dungeon Entrance`, id `'room_3_2_bog_dungeon_campfire'`, coord `"3,2"`, scope `'local'`, safety tier `'sanctuary'`).
+ */
+export const room32BogDungeonCampfire: RoomDefinition = {
+  id: 'room_3_2_bog_dungeon_campfire',
+  scope: 'local',
+  nodeType: 'key',
+  coord: '3,2',
+  mapId: 'map_deep_bog_maze',
+  areaId: 'm00_the_bog',
+  regionId: 'region_belldor_outskirts',
+  biomeId: 'belldor_bog',
+  title: 'Bog Threshold Campfire & Dungeon Entrance',
+  bannerTitle: 'BOG THRESHOLD CAMPFIRE & SUNKEN DUNGEON ENTRANCE',
+  landmarkLabel: 'EASTERN WAYSTATION HEARTH & SUNKEN CRYPT ARCHWAY',
+  cols: 18,
+  rows: 13,
+  lighting: {
+    safetyTier: 'sanctuary',
+    ambientDarkness: 0.42,
+    cornerShadowIntensity: 0.64,
+    playerVisionRadiusPx: 96,
+    ambientTintColor: '#f59e0b',
+  },
+  lootPool: {
+    equipmentIds: [
+      'b25_brushcutter',
+      'm350_mauler',
+      'siegebreaker',
+      'm450_pilum',
+      'rs450_radiant_projector',
+    ],
+    gemIds: ['moonstone', 'titanite', 'carnelian', 'demantoid'],
+    equipmentDropChance: 0.75,
+  },
+  routes: {
+    W: { targetKeyCoord: '3,0', routeTotal: 0 },
+    E: { targetKeyCoord: '4,0', routeTotal: 2 },
+  },
+  chunkPlacement: { rx: 3, ry: 2, startCx: 24, startCy: 9, chunksW: 2, chunksH: 2 },
+  grid: [
+    '#######,,,,#######',
+    '#,,P,::::::::,P,,#',
+    '#,..:::L::L:::V.,#',
+    '#,..::::::::::..,#',
+    '#,..:::A::::::..,#',
+    '::..::::::::::::M:',
+    '::..::::::::::::M:',
+    '#,..::::::::::..,#',
+    '#,..:::P::P:::C.,#',
+    '#,,P,::::::::,P,,#',
+    '#,,,..::::::..,,,#',
+    '#,,,,........,,,,#',
+    '#######,,,,#######',
+  ],
+  cache: {
+    scrap: 35,
+    items: [
+      { itemId: 'demantoid_flask', count: 1 },
+      { itemId: 'grail_water', count: 1 },
+    ],
+    toast: 'LOOTED DUNGEON THRESHOLD: +35 SCRAP, DEMANTOID FLASK & GRAIL WATER',
   },
 };

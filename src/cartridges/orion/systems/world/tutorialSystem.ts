@@ -378,7 +378,12 @@ export function checkWorldInteractivePrompt(
       candidateText = hasKey || poeResolved ? '[A] UNSEAL GATE' : '[A] EXAMINE GATE';
     }
   } else if (facingTile === 'M' || currentTile === 'M') {
-    if (!state.flags.cathedral_door_open) {
+    if (effectiveRoom === '3,2') {
+      if (!state.flags.bog_dungeon_open && !state.unlockedGates['3,2:M']) {
+        candidateKey = '3,2:bog_dungeon_door';
+        candidateText = '[A] UNSEAL DUNGEON ENTRANCE';
+      }
+    } else if (!state.flags.cathedral_door_open) {
       candidateKey = `${state.room}:cathedral_door`;
       const status = evaluateCathedralDoorStatus(state);
       candidateText = status.canOpen ? '[A] OPEN DOOR' : '[A] EXAMINE SEAL';
@@ -741,6 +746,7 @@ export function performDirectWorldInteraction(
         { room: '0,0', localX: 128, localY: 88, label: 'FIRST CAMPFIRE SANCTUARY [0,0]' },
         { room: '0,-2', localX: 128, localY: 88, label: 'POE LANTERN CLEARING [0,-2]' },
         { room: '3,0', localX: 120, localY: 96, label: 'MAIN BOG EXIT GATE [3,0]' },
+        { room: '3,2', localX: 128, localY: 88, label: 'BOG THRESHOLD CAMPFIRE & DUNGEON [3,2]' },
         { room: '-3,0', localX: 136, localY: 84, label: 'DROP-POD IMPACT CRATER [-3,0]' },
       ];
       const nextStopIdx = Number(state.flags.bog_waygate_idx || 0) % bogWaygateStops.length;
@@ -751,8 +757,8 @@ export function performDirectWorldInteraction(
         stop.room,
         stop.localX,
         stop.localY,
-        stop.room === '3,0' ? 20 : 16,
-        stop.room === '3,0' ? 15 : 12
+        stop.room === '3,0' ? 20 : stop.room === '3,2' ? 18 : 16,
+        stop.room === '3,0' ? 15 : stop.room === '3,2' ? 13 : 12
       );
 
       resetAetherFogGraph(rooms, state);
@@ -1011,6 +1017,7 @@ export function performDirectWorldInteraction(
         { room: '0,0', x: 128, y: 88, label: 'FIRST CAMPFIRE SANCTUARY' },
         { room: '0,-2', x: 128, y: 88, label: 'POE LANTERN CLEARING' },
         { room: '3,0', x: 120, y: 96, label: 'MAIN BOG GATEHOUSE' },
+        { room: '3,2', x: 128, y: 88, label: 'BOG THRESHOLD CAMPFIRE & DUNGEON' },
         { room: '4,0', x: 72, y: 72, label: 'CAMELOT BORDER TOWN' },
       ];
       const nextIdx = Number(state.flags.cheat_warp_idx || 0) % warpTargets.length;
@@ -1022,8 +1029,8 @@ export function performDirectWorldInteraction(
           dest.room,
           dest.x,
           dest.y,
-          dest.room === '3,0' ? 20 : 16,
-          dest.room === '3,0' ? 15 : 12
+          dest.room === '3,0' ? 20 : dest.room === '3,2' ? 18 : 16,
+          dest.room === '3,0' ? 15 : dest.room === '3,2' ? 13 : 12
         );
         state.room = SUNKEN_BOG_EXPANSE_ROOM_ID;
         state.rx = bogPlacement.rx;
@@ -1110,6 +1117,22 @@ export function performDirectWorldInteraction(
   }
 
   if (facingTile === 'M' || currentTile === 'M') {
+    if (effectiveRoom === '3,2') {
+      state.flags.bog_dungeon_open = true;
+      state.unlockedGates['3,2:M'] = true;
+      state.unlockedGates['3,2'] = true;
+      state.clearedRooms['3,2'] = true;
+      const curRoom = rooms[state.room];
+      if (curRoom) {
+        rooms[state.room] = curRoom.map((r) => r.replace(/M/g, ':'));
+      }
+      soundSystem.playPowerup();
+      ctx.say(
+        'THE SUNKEN DUNGEON ARCHWAY UNSEALS WITH A LOW STONE RUMBLE — THE EASTERN PASSAGE LIES OPEN.'
+      );
+      notifyOrionStateChange();
+      return true;
+    }
     const status = evaluateCathedralDoorStatus(state);
     if (status.canOpen) {
       state.flags.cathedral_door_open = true;

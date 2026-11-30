@@ -121,13 +121,14 @@ function isDoorwayOpeningTile(ch: string | undefined): boolean {
 
 /**
  * Checks whether a chunk `(cx, cy)` is inside or immediately adjacent (Chebyshev distance <= 1)
- * to a Sanctuary Room Node: Drop-Pod Impact Crater (`-3,0` at `cx=3..4, cy=9..10`)
- * or First Campfire (`0,0` at `cx=12..13, cy=9..10`).
+ * to a Sanctuary Room Node: Drop-Pod Impact Crater (`-3,0` at `cx=3..4, cy=9..10`),
+ * First Campfire (`0,0` at `cx=12..13, cy=9..10`), or Bog Threshold Campfire (`3,2` at `cx=24..25, cy=9..10`).
  */
 export function isNearSanctuaryRoom(cx: number, cy: number): boolean {
   const nearDropPod = cx >= 2 && cx <= 5 && cy >= 8 && cy <= 11;
   const nearCampfire = cx >= 11 && cx <= 14 && cy >= 8 && cy <= 11;
-  return nearDropPod || nearCampfire;
+  const nearBogThresholdCampfire = cx >= 23 && cx <= 25 && cy >= 8 && cy <= 11;
+  return nearDropPod || nearCampfire || nearBogThresholdCampfire;
 }
 
 /**
@@ -242,7 +243,12 @@ function stampAuthoredRoomToChunk10x9(
     }
     for (let r = 4; r <= 13; r++) {
       for (let c = offsetCol + rawCols; c < blockCols; c++) {
-        block[r][c] = placement.roomCoord === '3,0' && c === blockCols - 1 ? 'G' : ':';
+        block[r][c] =
+          placement.roomCoord === '3,0' && c === blockCols - 1
+            ? 'G'
+            : placement.roomCoord === '3,2' && c === blockCols - 1
+              ? 'M'
+              : ':';
       }
     }
     for (const r of [8, 9]) {
@@ -254,6 +260,12 @@ function stampAuthoredRoomToChunk10x9(
   if (placement.roomCoord === '3,0') {
     for (let r = 4; r <= 13; r++) {
       block[r][blockCols - 1] = 'G';
+    }
+  }
+  // For '3,2' (Bog Threshold Campfire & Dungeon Entrance), ensure Dungeon Entrance ('M') sits on the East doorway
+  if (placement.roomCoord === '3,2') {
+    for (let r = 7; r <= 10; r++) {
+      block[r][blockCols - 1] = 'M';
     }
   }
 
@@ -1309,6 +1321,22 @@ export function updateChunkedRoomStreaming(
             const gy = cy * CHUNK_ROWS + r;
             const gx = cx * CHUNK_COLS + (CHUNK_COLS - 1);
             if (roomGrid[gy]?.[gx] === 'G') {
+              setExpanseGridTileAt(roomGrid, gx, gy, ':');
+            }
+          }
+        }
+        // If dungeon entrance '3,2' was unsealed, ensure 'M' tiles in chunk (25, 9) and (25, 10) are open
+        if (
+          (state.flags?.bog_dungeon_open ||
+            state.flags?.cathedral_door_open ||
+            state.unlockedGates?.['3,2:M']) &&
+          cx === 25 &&
+          (cy === 9 || cy === 10)
+        ) {
+          for (let r = 0; r < CHUNK_ROWS; r++) {
+            const gy = cy * CHUNK_ROWS + r;
+            const gx = cx * CHUNK_COLS + (CHUNK_COLS - 1);
+            if (roomGrid[gy]?.[gx] === 'M') {
               setExpanseGridTileAt(roomGrid, gx, gy, ':');
             }
           }

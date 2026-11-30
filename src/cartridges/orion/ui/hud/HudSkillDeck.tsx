@@ -14,6 +14,12 @@ import {
   getWeaponDefinition,
 } from '../../database/equipment/weapons';
 import {
+  doesPilotMeetFeatEquipmentRequirement,
+  evaluateActiveSpecialistStance,
+  getActiveLegendaryEngineHooks,
+  normalizeCanonicalFeatId,
+} from '../../database/progression';
+import {
   activateResolvedCombatSkill,
   firePrimarySalvoShot,
   getResolvedCombatSkills,
@@ -397,8 +403,361 @@ export const HudSkillDeck: React.FC<HudSkillDeckProps> = ({
     },
   };
 
+  // Build active Spell, Stance, Aura, Buff, and Debuff Helper Chips for the Skill Bar
+  const activeFeats = (state.equippedFeats || [])
+    .map((fid) => normalizeCanonicalFeatId(fid))
+    .filter((fid) => doesPilotMeetFeatEquipmentRequirement(state, fid).met);
+  const specEval = evaluateActiveSpecialistStance(state);
+  const activeHooks = getActiveLegendaryEngineHooks(state);
+
+  interface SpellStateHelperChip {
+    id: string;
+    kind: 'buff' | 'stance' | 'aura' | 'debuff';
+    label: string;
+    detail?: string;
+    title: string;
+    colorClass: string;
+  }
+
+  const spellHelpers: SpellStateHelperChip[] = [];
+
+  // 1. Stealth & Ambush Windows
+  const stealthSec = Math.max(
+    state.darkMatterConcealmentTimer || 0,
+    state.skillActiveTimers?.['util_cloak'] || 0
+  );
+  if (stealthSec > 0.05) {
+    spellHelpers.push({
+      id: 'stealth',
+      kind: 'buff',
+      label: 'STEALTH',
+      detail: `${stealthSec.toFixed(1)}s`,
+      title: 'Stealth Concealment Active (-75% enemy detection · Ambush feats primed)',
+      colorClass: 'border-[#c084fc] bg-[#2e1065]/90 text-[#e9d5ff]',
+    });
+  } else if ((state.stealthDrTimer || 0) > 0.05) {
+    spellHelpers.push({
+      id: 'ambush_proc',
+      kind: 'buff',
+      label: 'AMBUSH',
+      detail: `${(state.stealthDrTimer || 0).toFixed(1)}s`,
+      title: 'Stealth Ambush Window Active',
+      colorClass: 'border-[#e879f9] bg-[#4a044e]/85 text-[#f5d0fe]',
+    });
+  }
+
+  if ((state.phaseEchoOrigin?.timer || 0) > 0.05) {
+    spellHelpers.push({
+      id: 'phase_echo',
+      kind: 'buff',
+      label: 'ECHO',
+      detail: `${(state.phaseEchoOrigin?.timer || 0).toFixed(1)}s`,
+      title: 'Phase Echo Return Window Active ([B] to snap back to origin)',
+      colorClass: 'border-[#38bdf8] bg-[#0c4a6e]/90 text-[#bae6fd]',
+    });
+  }
+
+  // 2. Active Mobility Stances & Ground Anchors
+  if (
+    state.activeMobilityStance === 'artillery_assist' &&
+    activeFeats.includes('artillery_assist')
+  ) {
+    const anchorSec = state.stationaryAnchorTimer || 0;
+    const hasOutrigger = activeFeats.includes('siege_outrigger') && anchorSec >= 0.75;
+    const hasAnchor =
+      (activeFeats.includes('recoil_anchor') || activeFeats.includes('siege_outrigger')) &&
+      anchorSec >= 0.5;
+    spellHelpers.push({
+      id: 'stance_artillery',
+      kind: 'stance',
+      label: hasOutrigger ? 'OUTRIGGER' : hasAnchor ? 'ANCHOR' : 'ARTILLERY',
+      detail: hasOutrigger ? 'LOCK' : hasAnchor ? '0-REC' : 'ON',
+      title: hasOutrigger
+        ? 'Siege Outrigger Deployed (0 Recoil + Knockback Immunity)'
+        : hasAnchor
+          ? 'Recoil Anchor Deployed (0 Ranged Recoil + Faster Heavy Wind-Up)'
+          : 'Artillery Assist Active (-35% Ranged Recoil & Wind-Up Stabilization)',
+      colorClass: hasOutrigger
+        ? 'border-[#fde047] bg-[#422006]/90 text-[#fef08a]'
+        : 'border-[#fbbf24] bg-[#451a03]/85 text-[#fde68a]',
+    });
+  } else if (
+    state.activeMobilityStance === 'shock_dampening' &&
+    activeFeats.includes('shock_dampening')
+  ) {
+    spellHelpers.push({
+      id: 'stance_shock',
+      kind: 'stance',
+      label: 'SHOCK DAMP',
+      detail: activeFeats.includes('kinetic_compensation') ? '+μ' : 'ON',
+      title:
+        'Shock Dampening Active (-35% Incoming Hit Inertia · Guard/Parry Boost Pushback)',
+      colorClass: 'border-[#38bdf8] bg-[#082f49]/90 text-[#bae6fd]',
+    });
+  }
+
+  // 3. Active Martial Codex (S-01..S-19)
+  if (specEval.active && specEval.stance) {
+    spellHelpers.push({
+      id: `codex_${specEval.stance.featId}`,
+      kind: 'stance',
+      label: specEval.stance.nodeCode,
+      detail: specEval.stance.shortTag.slice(0, 6),
+      title: `${specEval.stance.nodeCode} ${specEval.stance.stanceName} Active`,
+      colorClass: 'border-[#facc15] bg-[#3f2e05]/90 text-[#fef08a]',
+    });
+  }
+
+  // 4. Timed Active Spells & Buffs (Overdrive, Class Utilities, Optic Lock, Lumina, Charge μ)
+  if ((state.overdriveTimer || 0) > 0.05) {
+    spellHelpers.push({
+      id: 'overdrive',
+      kind: 'buff',
+      label: 'OVERDRIVE',
+      detail: `${(state.overdriveTimer || 0).toFixed(1)}s`,
+      title: 'Reactor Overdrive Active (+30% Damage & Tempo)',
+      colorClass: 'border-[#fb923c] bg-[#431407]/90 text-[#fed7aa]',
+    });
+  }
+  const phaseSightSec = state.skillActiveTimers?.['util_phase_sight'] || 0;
+  if (phaseSightSec > 0.05) {
+    spellHelpers.push({
+      id: 'phase_sight',
+      kind: 'buff',
+      label: 'PHASE SIGHT',
+      detail: `${phaseSightSec.toFixed(1)}s`,
+      title: 'Phase Sight Active',
+      colorClass: 'border-[#38bdf8] bg-[#0c4a6e]/90 text-[#bae6fd]',
+    });
+  }
+  const thermalSurgeSec = state.skillActiveTimers?.['util_thermal_surge'] || 0;
+  if (thermalSurgeSec > 0.05) {
+    spellHelpers.push({
+      id: 'thermal_surge',
+      kind: 'buff',
+      label: 'THERMAL',
+      detail: `${thermalSurgeSec.toFixed(1)}s`,
+      title: 'Thermal Surge Active',
+      colorClass: 'border-[#f97316] bg-[#431407]/90 text-[#fed7aa]',
+    });
+  }
+  const fontSec = state.skillActiveTimers?.['util_font_of_power'] || 0;
+  if (fontSec > 0.05) {
+    spellHelpers.push({
+      id: 'font_of_power',
+      kind: 'buff',
+      label: 'FONT',
+      detail: `${fontSec.toFixed(1)}s`,
+      title: 'Font of Power Active',
+      colorClass: 'border-[#e879f9] bg-[#4a044e]/90 text-[#f5d0fe]',
+    });
+  }
+  const domeSec = state.skillActiveTimers?.['util_barrier_dome'] || 0;
+  if (domeSec > 0.05) {
+    spellHelpers.push({
+      id: 'barrier_dome',
+      kind: 'aura',
+      label: 'DOME',
+      detail: `${domeSec.toFixed(1)}s`,
+      title: 'Aegis Barrier Dome Active',
+      colorClass: 'border-[#4ade80] bg-[#052e16]/90 text-[#bbf7d0]',
+    });
+  }
+  if ((state.opticMarkTimer || 0) > 0.05) {
+    spellHelpers.push({
+      id: 'optic_mark',
+      kind: 'buff',
+      label: 'OPTIC',
+      detail: `${(state.opticMarkTimer || 0).toFixed(1)}s`,
+      title: 'Target Optic Mark (+25% Damage)',
+      colorClass: 'border-[#fde047] bg-[#422006]/90 text-[#fef08a]',
+    });
+  }
+  if ((state.lightBuffTimer || 0) > 0.05) {
+    spellHelpers.push({
+      id: 'light_buff',
+      kind: 'aura',
+      label: 'LUMINA',
+      detail: `${(state.lightBuffTimer || 0).toFixed(0)}s`,
+      title: `Expanded Light Radius (+${state.lightBuffDelta || 2})`,
+      colorClass: 'border-[#fef08a] bg-[#3f2e05]/85 text-[#fef9c3]',
+    });
+  }
+  if ((state.dashIFrameTimer || 0) > 0.02) {
+    spellHelpers.push({
+      id: 'iframe',
+      kind: 'buff',
+      label: 'I-FRAME',
+      detail: `${(state.dashIFrameTimer || 0).toFixed(1)}s`,
+      title: 'Dynamic Engagement Evasion Invulnerability',
+      colorClass: 'border-[#38bdf8] bg-[#082f49]/95 text-[#e0f2fe]',
+    });
+  }
+  if ((state.currentMu || 0) >= 0.55 && (state.staggerRecoveryTimer || 0) <= 0) {
+    spellHelpers.push({
+      id: 'charge_mu',
+      kind: 'buff',
+      label: 'CHARGE',
+      detail: `${Math.round((state.currentMu || 0) * 100)}%`,
+      title: 'Directional Charge Momentum Active (Amplifies Melee & Shield Impact Mass)',
+      colorClass: 'border-[#38bdf8] bg-[#0c4a6e]/90 text-[#7dd3fc]',
+    });
+  }
+
+  // 5. Active Auras & Persistent Feat States (Sanctified Wake, Wellspring, Hyper-Armor, Martyr)
+  if (
+    activeFeats.includes('sanctified_wake') &&
+    (state.isBoosterDashing || (state.sanctifiedWakeTimer || 0) > 0.05)
+  ) {
+    spellHelpers.push({
+      id: 'sanctified_wake',
+      kind: 'aura',
+      label: 'WAKE AURA',
+      detail:
+        (state.sanctifiedWakeTimer || 0) > 0.05
+          ? `${(state.sanctifiedWakeTimer || 0).toFixed(1)}s`
+          : 'ON',
+      title: 'Sanctified Wake Aura Active (-32% Incoming Projectile Speed in 50% Light Radius)',
+      colorClass: 'border-[#a855f7] bg-[#3b0764]/90 text-[#e9d5ff]',
+    });
+  }
+  if (activeFeats.includes('infinite_wellspring')) {
+    spellHelpers.push({
+      id: 'wellspring',
+      kind: 'aura',
+      label: 'WELLSPRING',
+      detail: 'AURA',
+      title: '3.V2 Infinite Wellspring Active (+8 Heat/s Vent & +6 Shield/s Regen)',
+      colorClass: 'border-[#2dd4bf] bg-[#042f2e]/90 text-[#99f6e4]',
+    });
+  }
+  if (
+    (activeFeats.includes('unfaltering') && state.armor.durability > 0) ||
+    activeFeats.includes('unyielding_bulwark') ||
+    activeHooks.has('ALWAYS_HYPER_ARMOR')
+  ) {
+    spellHelpers.push({
+      id: 'hyper_armor',
+      kind: 'buff',
+      label: 'HYPER-ARM',
+      detail: 'ON',
+      title: 'Stagger & Knockback Immunity Active',
+      colorClass: 'border-[#94a3b8] bg-[#1e293b]/90 text-[#f1f5f9]',
+    });
+  }
+  if (activeFeats.includes('martyrs_resolve') && state.frame.integrity <= 80) {
+    spellHelpers.push({
+      id: 'martyr',
+      kind: 'buff',
+      label: 'MARTYR',
+      detail: '+25%',
+      title: "3.X2 Martyr's Resolve Active (+25% Damage & -20% Damage Taken at Low Integrity)",
+      colorClass: 'border-[#f43f5e] bg-[#4c0519]/90 text-[#fecdd3]',
+    });
+  }
+
+  // 6. Debuffs, Lockouts & Warnings (Revealed, Overheat, Overloaded, Shield Break, Stagger/Down, Recoil)
+  if ((state.revealedTimer || 0) > 0.05) {
+    spellHelpers.push({
+      id: 'revealed',
+      kind: 'debuff',
+      label: 'REVEALED',
+      detail: `${(state.revealedTimer || 0).toFixed(1)}s`,
+      title: 'Stealth Broken — Concealment Lockout Active',
+      colorClass: 'border-[#fb923c] bg-[#431407]/90 text-[#fdba74]',
+    });
+  }
+  if (state.heat >= state.maxHeat) {
+    spellHelpers.push({
+      id: 'overheat',
+      kind: 'debuff',
+      label: 'OVERHEAT',
+      detail: '100%',
+      title: 'Reactor Overheated — Thermal Venting Lockout',
+      colorClass: 'border-[#ef4444] bg-[#450a0a]/95 text-[#fca5a5]',
+    });
+  } else if (state.heat >= state.maxHeat * 0.85) {
+    spellHelpers.push({
+      id: 'high_heat',
+      kind: 'debuff',
+      label: 'HEAT WARN',
+      detail: `${Math.round((state.heat / Math.max(1, state.maxHeat)) * 100)}%`,
+      title: 'Reactor Heat Critical (>= 85%)',
+      colorClass: 'border-[#f97316] bg-[#431407]/90 text-[#fdba74]',
+    });
+  }
+  if (state.gates?.loadPenalty?.loadBracket === 'overloaded') {
+    spellHelpers.push({
+      id: 'overloaded',
+      kind: 'debuff',
+      label: 'OVERLOAD',
+      detail: 'WT!',
+      title: 'Chassis Overloaded (>100% WT · Stealth Disabled & Speed Reduced)',
+      colorClass: 'border-[#ef4444] bg-[#450a0a]/95 text-[#fca5a5]',
+    });
+  }
+  if (state.shields.overloaded) {
+    spellHelpers.push({
+      id: 'shield_break',
+      kind: 'debuff',
+      label: 'SHD BREAK',
+      detail: `${Math.max(0.1, state.shields.overloadTimer || 0).toFixed(1)}s`,
+      title: 'Layer 1 Energy Shields Overloaded',
+      colorClass: 'border-[#e879f9] bg-[#4a044e]/90 text-[#f5d0fe]',
+    });
+  }
+  if ((state.knockdownTimer || 0) > 0.05) {
+    spellHelpers.push({
+      id: 'knockdown',
+      kind: 'debuff',
+      label: 'DOWNED',
+      detail: `${(state.knockdownTimer || 0).toFixed(1)}s`,
+      title: 'Chassis Knocked Down',
+      colorClass: 'border-[#f43f5e] bg-[#4c0519]/95 text-[#fda4af]',
+    });
+  } else if ((state.staggerRecoveryTimer || 0) > 0.05) {
+    spellHelpers.push({
+      id: 'stagger',
+      kind: 'debuff',
+      label: 'STAGGER',
+      detail: `${(state.staggerRecoveryTimer || 0).toFixed(1)}s`,
+      title: 'Inertia Stagger Recovery',
+      colorClass: 'border-[#fb7185] bg-[#4c0519]/90 text-[#fecdd3]',
+    });
+  }
+  if ((state.recoilRestrictionTimer || 0) > 0.08) {
+    spellHelpers.push({
+      id: 'recoil',
+      kind: 'debuff',
+      label: 'RECOIL',
+      detail: `${(state.recoilRestrictionTimer || 0).toFixed(1)}s`,
+      title: 'Weapon Recoil Movement Restriction',
+      colorClass: 'border-[#f59e0b] bg-[#451a03]/85 text-[#fde68a]',
+    });
+  }
+
   return (
-    <footer className="w-full flex items-center justify-center pb-0.5 bg-transparent">
+    <footer className="w-full flex flex-col items-center justify-center gap-0.5 pb-0.5 bg-transparent">
+      {/* Spell & Tactical State Helper Bar (Buffs, Stances, Auras, Debuffs) */}
+      {spellHelpers.length > 0 && (
+        <div
+          aria-label="Spell State Helpers"
+          className="flex flex-wrap items-center justify-center gap-1 px-1 max-w-[96vw]"
+        >
+          {spellHelpers.slice(0, 8).map((chip) => (
+            <div
+              key={chip.id}
+              title={chip.title}
+              className={`pointer-events-auto flex items-center gap-1 px-1 py-0.5 rounded-[1px] border text-[9px] font-black leading-none tracking-tight shadow-[1px_1px_0_#020617] ${chip.colorClass} ${OUTLINED_TEXT}`}
+            >
+              <span>{chip.label}</span>
+              {chip.detail && (
+                <span className="opacity-90 font-mono text-[9px]">{chip.detail}</span>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
       <div
         aria-label="Combat Skill Icons"
         className={`flex items-center ${

@@ -96,7 +96,7 @@ const CATALOG_GROUPS: CatalogGroupMeta[] = [
     id: 'tree_1',
     title: 'Tree 1: Frame Load & Handling',
     subtitle:
-      'Spine-First Hybrid Tree: Spine 1.0 → 4.0 (+12 to +36 WT Capacity) + Branches 1.1..4.3 (Heavy / Light / Armor Handling).',
+      'Spine-Only Sub-Node Tree (12 Nodes): Frame Spine 1.0 → 4.0 (+12 to +36 WT Capacity) + Sub-Nodes 1.1..4.2 (Armor & Weapon Clearance dependent only on their Frame Spine node).',
     accentColor: '#38bdf8',
     borderClass: 'border-sky-500/35',
     headerBgClass: 'bg-[#0b1626] hover:bg-[#102036]',

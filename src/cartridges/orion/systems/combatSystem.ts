@@ -18,6 +18,8 @@ import {
   computeInterfaceFeatModifiers,
   getWeaponGemCombatModifiers,
   getWeaponGemVisuals,
+  getWeaponInstanceEquipWeight,
+  normalizeCanonicalFeatId,
   resolveEquippedHardwareStats,
 } from '../database/progression';
 import { OrionCombatContext, OrionState } from '../types';
@@ -80,9 +82,37 @@ export function handleCombatInput(
     state.ammo = state.maxAmmo;
   }
 
+  const equipped = (state.equippedFeats || []).map((id) => normalizeCanonicalFeatId(id));
+  const activeWeaponWt = getWeaponInstanceEquipWeight(currentWeaponId, state);
+  const isLightWpn = activeWeaponWt <= 8 || weapon.weightClass === 'light';
+  const isMediumWpn = (activeWeaponWt >= 9 && activeWeaponWt <= 14) || weapon.weightClass === 'medium';
+  const isHeavyWpn = activeWeaponWt >= 15 || weapon.weightClass === 'heavy';
+  const isSuperHeavyWpn = activeWeaponWt >= 18 || (weapon.weightClass === 'heavy' && weapon.handing === '2-hand');
+
+  const hasWeaponWeightHandlingFeat =
+    (isLightWpn &&
+      (equipped.includes('tree1_light_weapons') ||
+        equipped.includes('tree1_medium_weapons') ||
+        equipped.includes('tree1_heavy_weapons') ||
+        equipped.includes('tree1_superheavy_weapons'))) ||
+    (isMediumWpn &&
+      (equipped.includes('tree1_medium_weapons') ||
+        equipped.includes('tree1_heavy_weapons') ||
+        equipped.includes('tree1_superheavy_weapons'))) ||
+    (isHeavyWpn &&
+      (equipped.includes('tree1_heavy_weapons') ||
+        equipped.includes('tree1_superheavy_weapons'))) ||
+    (isSuperHeavyWpn && equipped.includes('tree1_superheavy_weapons'));
+
   // 1. Tick primary chain reloading (strictly for Ranged Basic Attack)
   if (state.isReloading) {
-    const reloadMult = (state.overdriveTimer || 0) > 0 ? 1.6 : 1.0;
+    const hasSuppressedTarget =
+      equipped.includes('suppression_chainfire') &&
+      state.enemies.some((e) => e.frame.integrity > 0 && (e.stun || 0) > 0);
+    const reloadMult =
+      ((state.overdriveTimer || 0) > 0 ? 1.6 : 1.0) *
+      (hasWeaponWeightHandlingFeat ? 1.18 : 1.0) *
+      (hasSuppressedTarget ? 1.3 : 1.0);
     state.reloadTimer -= dt * reloadMult;
     const s1Key = getSkillCooldownKey(currentWeaponId, 0);
     if (state.skillReloadTimers) {
@@ -145,17 +175,17 @@ export function handleCombatInput(
         : weapon.weightClass === 'heavy'
           ? COMBAT_TEMPO_CONSTANTS.BOW_FULL_DRAW_SEC.heavy
           : COMBAT_TEMPO_CONSTANTS.BOW_FULL_DRAW_SEC.medium;
-    const drawTimeMult = modProfile
-      ? clampTempoMultiplier(modProfile.statModifiers.bowDrawTimeMultiplier)
-      : 1.0;
+    const drawTimeMult =
+      (modProfile
+        ? clampTempoMultiplier(modProfile.statModifiers.bowDrawTimeMultiplier)
+        : 1.0) * (hasWeaponWeightHandlingFeat ? 0.84 : 1.0);
     const maxCharge = Math.max(
-      0.45,
+      0.38,
       Math.min(1.5, (skill0?.maxChargeSec ?? defaultCharge) * drawTimeMult)
     );
     state.bowMaxChargeSec = maxCharge;
 
     if (p.x) {
-      state.revealedTimer = 0.75;
       if (state.ammo <= 0 && !state.isReloading) {
         firePrimarySalvoShot(state, ctx, false, 0);
       } else if (!state.isReloading && !state.activeActionId && state.activeSkillSlot === null) {
@@ -203,7 +233,6 @@ export function handleCombatInput(
       );
       state.isChargingBow = false;
       state.bowChargeTimer = 0;
-      state.revealedTimer = 0.75;
       if (!state.isReloading && !state.activeActionId) {
         firePrimarySalvoShot(state, ctx, false, chargeRatio);
       }
@@ -214,7 +243,6 @@ export function handleCombatInput(
     state.bowChargeTimer = 0;
 
     if (p.x) {
-      state.revealedTimer = 0.75;
       state.combatHoldTimers.x = 0;
       state.combatHoldTriggered.x = false;
 
@@ -389,7 +417,8 @@ export function updateCombat(
   ctx: OrionCombatContext,
   dt: number
 ): void {
-  const featMods = computeInterfaceFeatModifiers(state.equippedFeats || []);
+  const featMods = computeInterfaceFeatModifiers(state.equippedFeats || [], state);
+  const equipped = (state.equippedFeats || []).map((id) => normalizeCanonicalFeatId(id));
 
   if (state.weaponSwapCooldown > 0) {
     state.weaponSwapCooldown = Math.max(0, state.weaponSwapCooldown - dt);
@@ -431,6 +460,67 @@ export function updateCombat(
   updateActionTimers(state, dt);
   updateBladeTrails(state, dt);
 
+  const isPlayerStealthed =
+    ((state.darkMatterConcealmentTimer || 0) > 0 ||
+      (state.skillActiveTimers?.['util_cloak'] || 0) > 0) &&
+    (state.revealedTimer || 0) <= 0;
+
+  // 4.A2 Healing Shadow (Eclipse Regeneration): while stealthed, regenerates +12 Shield/sec and +4 Armor DUR/sec
+  if (isPlayerStealthed && equipped.includes('healing_shadow')) {
+    state.shields.overloaded = false;
+    state.shields.capacity = Math.min(
+      state.shields.maxCapacity,
+      state.shields.capacity + 12 * dt
+    );
+    state.armor.durability = Math.min(
+      state.armor.maxDurability,
+      state.armor.durability + 4 * dt
+    );
+  }
+
+  // 3.V2 Infinite Wellspring: passively vents +8 Heat/sec and regenerates +6 Shield/sec even during combat
+  if (equipped.includes('infinite_wellspring')) {
+    state.heat = Math.max(0, state.heat - 8 * dt);
+    if (!state.shields.overloaded && state.shields.capacity < state.shields.maxCapacity) {
+      state.shields.capacity = Math.min(
+        state.shields.maxCapacity,
+        state.shields.capacity + 6 * dt
+      );
+    }
+  }
+
+  // 3.V1 Core Overclock: reaching >=98% Heat triggers 5.0s Overdrive and vents 35 Heat instead of overheating lockout
+  state.actionCooldowns = state.actionCooldowns || {};
+  if (
+    equipped.includes('core_overclock') &&
+    state.heat >= state.maxHeat * 0.98 &&
+    (state.overdriveTimer || 0) <= 0 &&
+    (state.actionCooldowns['feat_core_overclock_cd'] || 0) <= 0
+  ) {
+    state.overdriveTimer = Math.max(state.overdriveTimer || 0, 5.0);
+    state.heat = Math.max(0, state.heat - 35);
+    state.actionCooldowns['feat_core_overclock_cd'] = 14;
+    triggerEntityFlash(state, '#f97316', 0.2, 'sweet');
+    ctx.spawnParticles(state.x, state.y, state.z + 10, 10, '#f97316', 'CORE OVERCLOCK!');
+  }
+
+  // 3.A1 Overclock Guard: reaching >=85% Heat auto-vents 25 Heat and grants 2.5s thermal DR barrier (18s CD)
+  if (
+    equipped.includes('overclock_guard') &&
+    state.heat >= state.maxHeat * 0.85 &&
+    (state.actionCooldowns['feat_overclock_guard_cd'] || 0) <= 0
+  ) {
+    state.heat = Math.max(0, state.heat - 25);
+    state.stealthDrTimer = Math.max(state.stealthDrTimer || 0, 2.5);
+    state.shields.capacity = Math.min(
+      state.shields.maxCapacity,
+      state.shields.capacity + 15
+    );
+    state.actionCooldowns['feat_overclock_guard_cd'] = 18;
+    triggerEntityFlash(state, '#fb923c', 0.16, 'shield');
+    ctx.spawnParticles(state.x, state.y, state.z + 10, 8, '#fb923c', 'OVERCLOCK GUARD (-25 HEAT)');
+  }
+
   if (state.shields.type === 'energy') {
     if (state.shields.overloaded) {
       state.shields.overloadTimer -= dt;
@@ -439,11 +529,12 @@ export function updateCombat(
       }
     } else if (state.shields.capacity < state.shields.maxCapacity) {
       if (state.shields.rechargeDelay > 0) {
-        state.shields.rechargeDelay -= dt;
+        // 1.1 Light Armor reduces shield recharge delay by 15%
+        const delayTickMult = equipped.includes('tree1_light_armor') ? 1.18 : 1.0;
+        state.shields.rechargeDelay -= dt * delayTickMult;
       } else {
         const hasHealingShadow =
-          (state.equippedFeats || []).includes('healing_shadow') &&
-          (state.revealedTimer || 0) <= 0;
+          equipped.includes('healing_shadow') && (state.revealedTimer || 0) <= 0;
         const shieldRegenRate = hasHealingShadow ? 22.5 : 15;
         state.shields.capacity = Math.min(
           state.shields.maxCapacity,

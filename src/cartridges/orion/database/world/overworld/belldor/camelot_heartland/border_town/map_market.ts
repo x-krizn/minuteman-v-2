@@ -67,7 +67,7 @@ export const room40BorderTownMarket: RoomDefinition = {
     ambientTintColor: '#d97706',
   },
   routes: {
-    W: { targetKeyCoord: '3,0', routeTotal: 2 },
+    W: { targetKeyCoord: '3,2', routeTotal: 2 },
     N: { targetKeyCoord: '4,-1', routeTotal: 1 },
     E: { targetKeyCoord: '5,0', routeTotal: 2 },
   },

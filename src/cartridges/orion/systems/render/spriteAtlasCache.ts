@@ -174,6 +174,9 @@ export function getOutlinedSpriteCanvas(
   if (!ctx) return null;
   ctx.imageSmoothingEnabled = false;
 
+  const isStealthOutline = outlineColor.startsWith('stealth:');
+  const resolvedOutlineColor = isStealthOutline ? outlineColor.slice(8) : outlineColor;
+
   if (useOutline) {
     const sil = document.createElement('canvas');
     sil.width = cellW;
@@ -183,17 +186,32 @@ export function getOutlinedSpriteCanvas(
       sctx.imageSmoothingEnabled = false;
       sctx.drawImage(src, srcX, srcY, cellW, cellH, 0, 0, cellW, cellH);
       sctx.globalCompositeOperation = 'source-in';
-      sctx.fillStyle = outlineColor;
+      sctx.fillStyle = resolvedOutlineColor;
       sctx.fillRect(0, 0, cellW, cellH);
 
       ctx.drawImage(sil, 0, 1);
       ctx.drawImage(sil, 2, 1);
       ctx.drawImage(sil, 1, 0);
       ctx.drawImage(sil, 1, 2);
+      if (isStealthOutline) {
+        // Bold 8-neighbor perimeter outline for high-contrast stealth silhouette
+        ctx.drawImage(sil, 0, 0);
+        ctx.drawImage(sil, 2, 0);
+        ctx.drawImage(sil, 0, 2);
+        ctx.drawImage(sil, 2, 2);
+        // Punch out interior so the sprite body renders at translucent stealth alpha while the border stays 100% opaque
+        ctx.globalCompositeOperation = 'destination-out';
+        ctx.drawImage(sil, 1, 1);
+        ctx.globalCompositeOperation = 'source-over';
+      }
     }
   }
 
+  if (isStealthOutline) {
+    ctx.globalAlpha = 0.36;
+  }
   ctx.drawImage(src, srcX, srcY, cellW, cellH, 1, 1, cellW, cellH);
+  ctx.globalAlpha = 1.0;
   OUTLINE_CACHE.set(cacheKey, canvas);
   return canvas;
 }

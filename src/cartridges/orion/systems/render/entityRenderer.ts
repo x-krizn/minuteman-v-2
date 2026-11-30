@@ -396,10 +396,19 @@ export function renderDepthSortedEntitiesAndProps(
       const isFalling = Boolean(state.isFallingIntoPit || state.z < 0);
       const scale = isFalling ? Math.max(0.15, 1 + state.z / 45) : 1.0;
       const alpha = isFalling ? Math.max(0, 1 + state.z / 40) : 1.0;
+      const stealthRemaining = Math.max(
+        state.darkMatterConcealmentTimer || 0,
+        state.skillActiveTimers?.['util_cloak'] || 0
+      );
+      const isPlayerStealthed = stealthRemaining > 0;
+      const stealthAccentColor =
+        (state.darkMatterConcealmentTimer || 0) > 0 ? '#c084fc' : '#38bdf8';
 
       if (!isFalling && state.z >= 0) {
         const shadowR = Math.max(3, 7 * (1 - state.z / 60));
-        g.fillStyle = 'rgba(0, 0, 0, 0.45)';
+        g.fillStyle = isPlayerStealthed
+          ? 'rgba(192, 132, 252, 0.22)'
+          : 'rgba(0, 0, 0, 0.45)';
         g.beginPath();
         g.ellipse(state.x, state.y + 1, shadowR, shadowR * 0.45, 0, 0, Math.PI * 2);
         g.fill();
@@ -410,7 +419,9 @@ export function renderDepthSortedEntitiesAndProps(
       if (state.lockedTargetId !== null && !isFalling) {
         const lockedEnemy = state.enemies.find((en) => en.id === state.lockedTargetId);
         if (lockedEnemy) {
-          g.strokeStyle = 'rgba(56, 189, 248, 0.28)';
+          g.strokeStyle = isPlayerStealthed
+            ? 'rgba(192, 132, 252, 0.35)'
+            : 'rgba(56, 189, 248, 0.28)';
           g.lineWidth = 1;
           g.beginPath();
           g.moveTo(state.x, py - 8);
@@ -428,7 +439,11 @@ export function renderDepthSortedEntitiesAndProps(
       }
 
       if (state.isBoosterDashing || state.isContinuousBoosting) {
-        g.fillStyle = state.isContinuousBoosting ? '#38bdf8' : '#77c7ff';
+        g.fillStyle = isPlayerStealthed
+          ? stealthAccentColor
+          : state.isContinuousBoosting
+            ? '#38bdf8'
+            : '#77c7ff';
         g.beginPath();
         g.arc(
           state.x - state.boosterDirX * 6,
@@ -446,6 +461,17 @@ export function renderDepthSortedEntitiesAndProps(
         dir: state.dir,
         isAttacking: state.activeSkillSlot !== null && state.skillActionTimer > 0,
       });
+
+      if (isPlayerStealthed) {
+        const barW = 16;
+        const pct = Math.max(0.08, Math.min(1, stealthRemaining / 6.0));
+        g.save();
+        g.fillStyle = '#020617';
+        g.fillRect(state.x - barW / 2, py - 23, barW, 2.5);
+        g.fillStyle = stealthAccentColor;
+        g.fillRect(state.x - barW / 2, py - 23, Math.round(barW * pct), 2.5);
+        g.restore();
+      }
 
       if (state.isHoldingBlock) {
         const isPerfectWindow =

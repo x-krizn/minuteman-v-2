@@ -5,9 +5,11 @@
 
 import { soundSystem } from '../../../../engine/core/soundSystem';
 import {
+  doesPilotMeetFeatEquipmentRequirement,
   evaluateActiveSpecialistStance,
   getActiveLegendaryEngineHooks,
   getWeaponGemCombatModifiers,
+  normalizeCanonicalFeatId,
   resolveActiveAction4DefensiveMode,
 } from '../../database/progression';
 import {
@@ -326,7 +328,9 @@ export function resolveEnemyMeleeAttacks(
   state: OrionState,
   ctx: OrionCombatContext
 ): void {
-  const equipped = state.equippedFeats || [];
+  const equipped = (state.equippedFeats || [])
+    .map((fid) => normalizeCanonicalFeatId(fid))
+    .filter((fid) => doesPilotMeetFeatEquipmentRequirement(state, fid).met);
   const isShockDampeningActive =
     equipped.includes('shock_dampening') &&
     state.activeMobilityStance === 'shock_dampening';
@@ -337,6 +341,9 @@ export function resolveEnemyMeleeAttacks(
     state.activeMobilityStance === 'artillery_assist' &&
     equipped.includes('siege_outrigger') &&
     (state.stationaryAnchorTimer || 0) >= 0.75;
+  const hasUnfalteringHyperArmor =
+    equipped.includes('unfaltering') && state.armor.durability > 0;
+  const hasUnyieldingBulwark = equipped.includes('unyielding_bulwark');
 
   for (const e of state.enemies) {
     if (e.type === 'bog_poe') continue;
@@ -396,9 +403,40 @@ export function resolveEnemyMeleeAttacks(
 
         if (
           (state.stealthDrTimer || 0) > 0 &&
-          equipped.includes('veil_of_mercy')
+          (equipped.includes('veil_of_mercy') || equipped.includes('healing_shadow'))
         ) {
-          hitDamage = Math.max(1, Math.round(hitDamage * 0.85));
+          hitDamage = Math.max(1, Math.round(hitDamage * 0.82));
+        }
+
+        // 0.2 Momentum Guard: -18% incoming damage while dashing or continuous boosting
+        if (
+          (state.isBoosterDashing || state.isContinuousBoosting) &&
+          equipped.includes('momentum_guard')
+        ) {
+          hitDamage = Math.max(1, Math.round(hitDamage * 0.82));
+        }
+
+        // 2.V2 Hardening Light / 2.B2 Empowered Ward: reduced incoming damage while Shields are active
+        if (state.shields.capacity > 0) {
+          if (equipped.includes('hardening_light')) {
+            hitDamage = Math.max(1, Math.round(hitDamage * 0.8));
+          } else if (equipped.includes('empowered_ward')) {
+            hitDamage = Math.max(1, Math.round(hitDamage * 0.88));
+          }
+        }
+
+        // 2.A2 Siege Ward: -20% Blast/Impact damage while stationary or guarding
+        if (
+          equipped.includes('siege_ward') &&
+          (e.damageType === 'Impact' || e.damageType === 'Blast') &&
+          (Math.hypot(state.vx || 0, state.vy || 0) < 6 || state.isHoldingBlock)
+        ) {
+          hitDamage = Math.max(1, Math.round(hitDamage * 0.8));
+        }
+
+        // 3.X2 Martyr's Resolve: -20% damage taken when Frame Integrity <= 80
+        if (equipped.includes('martyrs_resolve') && state.frame.integrity <= 80) {
+          hitDamage = Math.max(1, Math.round(hitDamage * 0.8));
         }
 
         const activeHooks = getActiveLegendaryEngineHooks(state);
@@ -496,8 +534,12 @@ export function resolveEnemyMeleeAttacks(
               triggerGorgonsGazeCone(state, ctx, gazeAngle);
             }
 
-            // Balmung (PERFECT_BLOCK_MELEE_AUTO_COUNTER): Perfect Block against melee strike triggers Siegfried's Riposte
-            if (activeHooks.has('PERFECT_BLOCK_MELEE_AUTO_COUNTER')) {
+            // Balmung (PERFECT_BLOCK_MELEE_AUTO_COUNTER), M-04 Attrition Riposte, or M-05 Cleave Counter
+            if (
+              activeHooks.has('PERFECT_BLOCK_MELEE_AUTO_COUNTER') ||
+              equipped.includes('attrition_riposte') ||
+              equipped.includes('cleave_counter')
+            ) {
               const riposteAngle = Math.atan2(e.y - state.y, e.x - state.x);
               state.bladeTrails = state.bladeTrails || [];
               state.bladeTrails.push({
@@ -534,7 +576,9 @@ export function resolveEnemyMeleeAttacks(
                 e.z + 12,
                 8,
                 '#38bdf8',
-                "SIEGFRIED'S RIPOSTE!"
+                activeHooks.has('PERFECT_BLOCK_MELEE_AUTO_COUNTER')
+                  ? "SIEGFRIED'S RIPOSTE!"
+                  : 'COUNTER RIPOSTE!'
               );
             }
             continue;
@@ -640,9 +684,12 @@ export function resolveEnemyMeleeAttacks(
           defenderShieldsActive: state.shields.capacity > 0,
           existingKnockbackSpeedPx: existingPlayerKbSpeed,
         });
-        // Balmung (ALWAYS_HYPER_ARMOR) or III. Siege Outrigger (0.75s μ = 0): Grants stagger immunity
+        // Balmung (ALWAYS_HYPER_ARMOR), III. Siege Outrigger (0.75s μ = 0), 2.V1 Unfaltering, or 2.X1 Unyielding Bulwark
         const inertiaRes =
-          activeHooks.has('ALWAYS_HYPER_ARMOR') || hasSiegeOutriggerImmunity
+          activeHooks.has('ALWAYS_HYPER_ARMOR') ||
+          hasSiegeOutriggerImmunity ||
+          hasUnfalteringHyperArmor ||
+          hasUnyieldingBulwark
             ? {
                 ...rawInertiaRes,
                 outcome: 'none' as const,
@@ -729,6 +776,17 @@ export function resolveEnemyMeleeAttacks(
         }
 
         soundSystem.playHit();
+        const hadShieldBeforeHit = state.shields.capacity > 0;
+        if (equipped.includes('attrition_guard')) {
+          state.shields.capacity = Math.min(
+            state.shields.maxCapacity,
+            state.shields.capacity + 4
+          );
+        }
+        if (hasUnyieldingBulwark) {
+          const reflectDmg = Math.max(2, Math.round(hitDamage * 0.35));
+          applyDamageToLayers(e.shields, e.armor, e.frame, reflectDmg, 'Impact');
+        }
         applyDamageToLayers(
           state.shields,
           state.armor,
@@ -740,6 +798,56 @@ export function resolveEnemyMeleeAttacks(
             onFlash: (color, dur, kind) => triggerEntityFlash(state, color, dur, kind),
           }
         );
+
+        // 2.B1 Radiant Ward Flare / 3.A2 Reactive Overload: Shield break emits a 36px stagger pulse
+        if (
+          hadShieldBeforeHit &&
+          state.shields.capacity <= 0 &&
+          (equipped.includes('radiant_ward_flare') || equipped.includes('reactive_overload'))
+        ) {
+          for (const target of state.enemies) {
+            if (target.frame.integrity <= 0 || target.isSubmerged) continue;
+            if (Math.hypot(target.x - state.x, target.y - state.y) <= 38) {
+              target.stun = Math.max(target.stun, 1.1);
+              target.state = 'stagger';
+              target.stateTimer = 1.1;
+              target.stateMaxTimer = 1.1;
+              applyDamageToLayers(target.shields, target.armor, target.frame, 14, 'Pulse');
+            }
+          }
+          ctx.spawnParticles(
+            state.x,
+            state.y,
+            state.z + 10,
+            10,
+            '#38bdf8',
+            'WARD FLARE!'
+          );
+        }
+
+        // 2.A3 Selfless Sacrifice: Lethal hit prevention at 1 HP with +50 Shield & 3.0s invulnerability (45s CD)
+        state.actionCooldowns = state.actionCooldowns || {};
+        if (
+          state.frame.integrity <= 0 &&
+          equipped.includes('selfless_sacrifice') &&
+          (state.actionCooldowns['feat_selfless_sacrifice_cd'] || 0) <= 0
+        ) {
+          state.frame.integrity = 15;
+          state.frame.state = 'Critical';
+          state.shields.overloaded = false;
+          state.shields.capacity = Math.min(state.shields.maxCapacity, 50);
+          state.dashIFrameTimer = Math.max(state.dashIFrameTimer || 0, 3.0);
+          state.actionCooldowns['feat_selfless_sacrifice_cd'] = 45.0;
+          soundSystem.playPowerup();
+          ctx.spawnParticles(
+            state.x,
+            state.y,
+            state.z + 12,
+            14,
+            '#fde047',
+            'SELFLESS SACRIFICE · LETHAL PREVENTED!'
+          );
+        }
       }
     }
   }

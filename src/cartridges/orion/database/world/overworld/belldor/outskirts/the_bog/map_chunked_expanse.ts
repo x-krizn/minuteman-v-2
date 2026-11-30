@@ -40,6 +40,8 @@ export const mapBogChunkedExpanse: MapDefinition = {
     { cx: 17, cy: 10, title: 'Mire Basin Crossing (South)', orientation: 'H' },
     { cx: 20, cy: 9, title: 'Gatehouse Approach (North)', orientation: 'H' },
     { cx: 20, cy: 10, title: 'Gatehouse Approach (South)', orientation: 'H' },
+    { cx: 23, cy: 9, title: 'Dungeon Threshold Causeway (North)', orientation: 'H' },
+    { cx: 23, cy: 10, title: 'Dungeon Threshold Causeway (South)', orientation: 'H' },
 
     // North-South Campfire <-> Ruin <-> Poe Lantern & Southern Causeway (cx = 12..13)
     { cx: 12, cy: 8, title: 'Monastic Ruin Steps (West)', orientation: 'V' },
@@ -80,6 +82,11 @@ export const mapBogChunkedExpanse: MapDefinition = {
     { name: "Sir Bedivere's Temple (1,0 · Chunks 15..16, 9..10)", status: 'LOCKED', coord: '-3,-1' },
     { name: 'Lady of the Lake Arena (2,1 · Chunks 18..19, 12..13)', status: 'LOCKED', coord: '-3,-1' },
     { name: 'Main Bog Exit Gatehouse (3,0 · Chunks 21..22, 9..10)', status: 'LOCKED', coord: '-3,-1' },
+    {
+      name: 'Bog Threshold Campfire & Dungeon Entrance (3,2 · Chunks 24..25, 9..10)',
+      status: 'LOCKED',
+      coord: '-3,-1',
+    },
   ],
 };
 

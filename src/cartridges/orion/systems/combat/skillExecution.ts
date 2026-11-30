@@ -25,6 +25,7 @@ import {
   ActiveSpecialistStanceEvaluation,
   buildActionDefinitionFromStanceOverride,
   computeInterfaceFeatModifiers,
+  doesPilotMeetFeatEquipmentRequirement,
   evaluateActiveSpecialistStance,
   getActiveLegendaryEngineHooks,
   getEffectiveMainGrip,
@@ -32,6 +33,7 @@ import {
   getOwnedWeaponCount,
   getWeaponGemCombatModifiers,
   getWeaponGemVisuals,
+  normalizeCanonicalFeatId,
   parseEquipmentInstanceId,
   resolveActiveAction4DefensiveMode,
   resolveEquippedHardwareStats,
@@ -494,13 +496,56 @@ export function breakDarkMatterConcealmentOnAction(
   state: OrionState,
   ctx?: OrionCombatContext
 ): void {
-  const wasConcealed =
-    (state.darkMatterConcealmentTimer || 0) > 0 || (state.stealthDrTimer || 0) > 0;
-  state.darkMatterConcealmentTimer = 0;
-  state.stealthDrTimer = 0;
-  state.revealedTimer = 0.75;
+  const activeFeats = (state.equippedFeats || [])
+    .map((fid) => normalizeCanonicalFeatId(fid))
+    .filter((fid) => doesPilotMeetFeatEquipmentRequirement(state, fid).met);
 
-  if (wasConcealed && (state.equippedFeats || []).includes('dark_matter_collapse')) {
+  const wasConcealed =
+    (state.darkMatterConcealmentTimer || 0) > 0 ||
+    (state.skillActiveTimers?.['util_cloak'] || 0) > 0 ||
+    (state.stealthDrTimer || 0) > 0;
+
+  // M-15 Phantom Sniper: Firing a ranged/bow shot while stationary preserves 50% stealth duration (5s CD)
+  const isStationary = Math.hypot(state.vx || 0, state.vy || 0) < 4;
+  state.actionCooldowns = state.actionCooldowns || {};
+  const canPhantomSniperHold =
+    wasConcealed &&
+    isStationary &&
+    activeFeats.includes('phantom_sniper') &&
+    (state.actionCooldowns['feat_phantom_sniper_cd'] || 0) <= 0;
+
+  if (canPhantomSniperHold) {
+    state.darkMatterConcealmentTimer = Math.max(
+      0.85,
+      (state.darkMatterConcealmentTimer || 1.6) * 0.5
+    );
+    state.stealthDrTimer = Math.max(state.stealthDrTimer || 0, 0.85);
+    state.actionCooldowns['feat_phantom_sniper_cd'] = 5.0;
+    ctx?.spawnParticles(
+      state.x,
+      state.y,
+      state.z + 10,
+      6,
+      '#c084fc',
+      'PHANTOM SNIPER (CLOAK HELD)'
+    );
+  } else {
+    state.darkMatterConcealmentTimer = 0;
+    if (state.skillActiveTimers?.['util_cloak']) {
+      state.skillActiveTimers['util_cloak'] = 0;
+    }
+    // Preserve a 0.65s stealth ambush proc window so the attack's hit frame receives full stealth bonuses
+    state.stealthDrTimer = wasConcealed ? Math.max(state.stealthDrTimer || 0, 0.65) : 0;
+    // 4.A2 Healing Shadow reduces the Revealed lockout from 0.75s to 0.35s
+    state.revealedTimer = activeFeats.includes('healing_shadow') ? 0.35 : 0.75;
+  }
+
+  if (
+    wasConcealed &&
+    (activeFeats.includes('dark_matter_collapse') ||
+      activeFeats.includes('inertia_management') ||
+      activeFeats.includes('dimensional_strike'))
+  ) {
     let interruptedCount = 0;
     for (const e of state.enemies) {
       if (e.frame.integrity <= 0 || e.isSubmerged) continue;
@@ -519,7 +564,7 @@ export function breakDarkMatterConcealmentOnAction(
           e.z + 10,
           8,
           '#c084fc',
-          'DARK MATTER COLLAPSE · INTERRUPT!'
+          'STEALTH AMBUSH · INTERRUPT!'
         );
         interruptedCount += 1;
       }
@@ -621,8 +666,10 @@ function executeBoundCatalogAction(
   }
 
   // Standard Hardware / Utility / Reactor action tell & payload cycle
-  const equipped = state.equippedFeats || [];
-  const featMods = computeInterfaceFeatModifiers(equipped);
+  const equipped = (state.equippedFeats || [])
+    .map((fid) => normalizeCanonicalFeatId(fid))
+    .filter((fid) => doesPilotMeetFeatEquipmentRequirement(state, fid).met);
+  const featMods = computeInterfaceFeatModifiers(state.equippedFeats || [], state);
   const heatPenaltyMult = state.gates?.loadPenalty?.heatMult ?? 1.0;
   const rawHeat = desc.heatCost ?? 0;
   if (rawHeat > 0) {
@@ -640,7 +687,7 @@ function executeBoundCatalogAction(
     state.activeMobilityStance === 'artillery_assist';
   const hasRecoilAnchorDeployed =
     isArtilleryAssistActive &&
-    equipped.includes('recoil_anchor') &&
+    (equipped.includes('recoil_anchor') || equipped.includes('siege_outrigger')) &&
     (state.stationaryAnchorTimer || 0) >= 0.5;
   const artilleryTellMult = hasRecoilAnchorDeployed
     ? 0.75
@@ -754,7 +801,7 @@ export function executeActionPayload(
     : weapon?.bladeTrailColor || (isMeleeOrShield ? '#e879f9' : '#77c7ff');
   const coreColor = gemVis.gemId ? gemVis.coreColor : '#ffffff';
 
-  const featMods = computeInterfaceFeatModifiers(state.equippedFeats || []);
+  const featMods = computeInterfaceFeatModifiers(state.equippedFeats || [], state);
   const gemCombatMods = getWeaponGemCombatModifiers(state, rawWeaponId);
   const activeLegendaryHooks = gemCombatMods.modificationProfile?.activeLegendaryHooks || [];
   const hasBypassLayer1Shields = activeLegendaryHooks.includes('BYPASS_LAYER1_SHIELDS');
@@ -774,8 +821,10 @@ export function executeActionPayload(
     gemCombatMods.damageMult *
     specMods.damageMult;
   const opticMult = (state.opticMarkTimer || 0) > 0 ? 1.25 : 1.0;
-  const hasKnightsOath = state.equippedFeats.includes('knights_oath');
-  const equippedFeats = state.equippedFeats || [];
+  const equippedFeats = (state.equippedFeats || [])
+    .map((fid) => normalizeCanonicalFeatId(fid))
+    .filter((fid) => doesPilotMeetFeatEquipmentRequirement(state, fid).met);
+  const hasKnightsOath = equippedFeats.includes('knights_oath');
 
   const hwStats = resolveEquippedHardwareStats(state);
 
@@ -799,40 +848,75 @@ export function executeActionPayload(
       (dmgType === 'Beam' || dmgType === 'Wave' || isStationaryFocus) &&
       equippedFeats.some((f) =>
         [
-          'anchored_focus',
-          'beam_focus',
-          'guarded_fire',
-          'sustained_channeling',
-          'solar_convergence',
+          'anchored_action',
+          'phase_beam',
+          'arcane_mastery',
+          'spectral_volley',
+          'arcane_annihilation',
+          'radiant_barrage',
+          'lightstorm_barrage',
         ].includes(f)
       );
     const beamMult = hasAnchoredFocus ? 1.15 : 1.0;
     const hasAssassinate =
       target &&
-      equippedFeats.some((f) => ['assassinate', 'executioners_gambit'].includes(f)) &&
+      equippedFeats.some((f) =>
+        ['angel_of_death', 'quantum_assassin', 'vital_strike'].includes(f)
+      ) &&
       target.frame.integrity <= target.frame.maxIntegrity * 0.4;
     const execMult = hasAssassinate ? 1.2 : 1.0;
     let backstabMult = 1.0;
+    const isStealthAmbush =
+      (state.stealthDrTimer || 0) > 0 ||
+      (state.darkMatterConcealmentTimer || 0) > 0 ||
+      (state.skillActiveTimers?.['util_cloak'] || 0) > 0;
     if (
       target &&
       equippedFeats.some((f) =>
-        ['backstab_mastery', 'ambush_predator', 'surgical_precision'].includes(f)
+        [
+          'phantom_strike',
+          'perfect_ambush',
+          'vital_strike',
+          'dimensional_strike',
+          'angel_of_death',
+        ].includes(f)
       )
     ) {
       const enemyFaceAng = target.attackAngle ?? 0;
       const toEnemyAng = Math.atan2(target.y - state.y, target.x - state.x);
-      if (Math.abs(normalizeAngleDiff(toEnemyAng, enemyFaceAng)) < Math.PI * 0.45 || target.stun > 0) {
-        backstabMult = 1.22;
+      if (
+        isStealthAmbush ||
+        Math.abs(normalizeAngleDiff(toEnemyAng, enemyFaceAng)) < Math.PI * 0.45 ||
+        target.stun > 0
+      ) {
+        backstabMult =
+          isStealthAmbush && equippedFeats.includes('perfect_ambush') ? 1.35 : 1.22;
       }
     }
+    const twinLinkMult = equippedFeats.some((f) =>
+      ['main_weapon_twin_link', 'sidearm_twin_link', 'avalanche_surge'].includes(f)
+    )
+      ? 1.18
+      : 1.0;
+    const martyrsMult =
+      equippedFeats.includes('martyrs_resolve') && state.frame.integrity <= 80 ? 1.22 : 1.0;
     const finalDmg = Math.round(
-      baseDmg * overdriveMult * opticMult * oathMult * charoiteMult * beamMult * execMult * backstabMult
+      baseDmg *
+        overdriveMult *
+        opticMult *
+        oathMult *
+        charoiteMult *
+        beamMult *
+        execMult *
+        backstabMult *
+        twinLinkMult *
+        martyrsMult
     );
     if (
       target &&
       finalDmg > 0 &&
-      equippedFeats.some((f) => ['shadow_siphon', 'mercy_in_shadow'].includes(f)) &&
-      ((state.stealthDrTimer || 0) > 0 || backstabMult > 1.0)
+      equippedFeats.includes('shadow_siphon') &&
+      (isStealthAmbush || backstabMult > 1.0)
     ) {
       const siphonAmt = Math.max(1, Math.round(finalDmg * 0.15));
       const shieldRoom = Math.max(0, state.shields.maxCapacity - state.shields.capacity);
@@ -864,13 +948,16 @@ export function executeActionPayload(
       state.activeMobilityStance === 'artillery_assist';
     const hasRecoilAnchorDeployed =
       isArtilleryAssistActive &&
-      equippedFeats.includes('recoil_anchor') &&
+      (equippedFeats.includes('recoil_anchor') || equippedFeats.includes('siege_outrigger')) &&
       (state.stationaryAnchorTimer || 0) >= 0.5;
-    const artilleryRecoilMult = !weaponInertiaSpec.isMelee && hasRecoilAnchorDeployed
-      ? 0
-      : isArtilleryAssistActive
-        ? 0.65
-        : 1.0;
+    const hasAnchoredAction =
+      equippedFeats.includes('anchored_action') && Math.hypot(state.vx || 0, state.vy || 0) < 4;
+    const artilleryRecoilMult =
+      !weaponInertiaSpec.isMelee && (hasRecoilAnchorDeployed || hasAnchoredAction)
+        ? 0
+        : isArtilleryAssistActive
+          ? 0.65
+          : 1.0;
     const recoilJ =
       (weaponInertiaSpec.isMelee
         ? weaponInertiaSpec.attackWeight * weaponInertiaSpec.attackSpeed * 0.55
@@ -4113,8 +4200,10 @@ export function activateResolvedCombatSkill(
   }
 
   const desc = getResolvedActionDescriptor(state, skill.id);
-  const equipped = state.equippedFeats || [];
-  const featMods = computeInterfaceFeatModifiers(equipped);
+  const equipped = (state.equippedFeats || [])
+    .map((fid) => normalizeCanonicalFeatId(fid))
+    .filter((fid) => doesPilotMeetFeatEquipmentRequirement(state, fid).met);
+  const featMods = computeInterfaceFeatModifiers(state.equippedFeats || [], state);
   const gemCombatMods = getWeaponGemCombatModifiers(state, skill.weaponId);
   const heatPenaltyMult = state.gates?.loadPenalty?.heatMult ?? 1.0;
 
@@ -4139,7 +4228,7 @@ export function activateResolvedCombatSkill(
     state.activeMobilityStance === 'artillery_assist';
   const hasRecoilAnchorDeployed =
     isArtilleryAssistActive &&
-    equipped.includes('recoil_anchor') &&
+    (equipped.includes('recoil_anchor') || equipped.includes('siege_outrigger')) &&
     (state.stationaryAnchorTimer || 0) >= 0.5;
   const artilleryTellMult = hasRecoilAnchorDeployed
     ? isHeavyWeapon

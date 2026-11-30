@@ -1316,11 +1316,11 @@ export function transitionViaAetherDoor(
     return fastTravelFromDeepDungeonToSafeSpot(rooms, state, ctx, activeDungeonChunkKey);
   }
 
-  // If transitioning into an authored M00 Bog Room node (e.g. walking West from '4,0' Border Town into '3,0'),
+  // If transitioning into an authored M00 Bog Room node (e.g. walking West from '4,0' Border Town into '3,2'),
   // place the pilot directly onto the Unified Bog Grid at that RoomDefinition's coordinates!
   const targetBogPlacement = getUnifiedBogRoomPlacement(targetNode.id);
   if (targetBogPlacement || targetNode.id === SUNKEN_BOG_EXPANSE_ROOM_ID) {
-    const placement = targetBogPlacement || getUnifiedBogRoomPlacement('3,0')!;
+    const placement = targetBogPlacement || getUnifiedBogRoomPlacement('3,2') || getUnifiedBogRoomPlacement('3,0')!;
     const authoredGrid =
       ROOM_REGISTRY[placement.roomCoord]?.grid || ORION_TUTORIAL_ROOMS[placement.roomCoord];
     const nextDim = getRoomDimensions(authoredGrid);
@@ -1859,15 +1859,18 @@ export function handleWorldRoomTransition(
   state: OrionState,
   ctx: OrionCombatContext
 ): void {
-  // On the Unified Bog Grid, walking East across the unsealed '3,0' Exit Gate (cx=22, cy=9..10)
+  // On the Unified Bog Grid, walking East across the unsealed '3,2' Dungeon Entrance (cx=25, cy=9..10)
   // transitions seamlessly into '4,0' (Camelot Border Town)!
   if (isChunkedExpanseRoom(state.room)) {
     const gateUnlocked = Boolean(
       state.unlockedGates?.['3,0'] ||
+        state.unlockedGates?.['3,2'] ||
+        state.unlockedGates?.['3,2:M'] ||
         state.unlockedGates?.[state.room] ||
+        state.flags?.bog_dungeon_open ||
         state.flags?.bog_exit_revealed
     );
-    const exitEastX = 23 * CHUNK_W_PX - 18;
+    const exitEastX = 26 * CHUNK_W_PX - 18;
     if (
       gateUnlocked &&
       !state.flags?.orc_raid_active &&
@@ -1877,9 +1880,9 @@ export function handleWorldRoomTransition(
     ) {
       hibernateAllActiveExpanseEnemies(state);
       const localY = Math.max(24, Math.min(168, state.y - 9 * CHUNK_H_PX));
-      state.room = '3,0';
+      state.room = '3,2';
       state.rx = 3;
-      state.ry = 0;
+      state.ry = 2;
       state.x = 240;
       state.y = localY;
       transitionViaAetherDoor(rooms, state, 'E', ctx);

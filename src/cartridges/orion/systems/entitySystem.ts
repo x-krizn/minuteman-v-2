@@ -9,8 +9,10 @@ import { getEnemyDefinition } from '../database/enemies';
 import { getItemDefinition } from '../database/items';
 import { resolveRoomEnemyTypeAtChar } from '../database/world';
 import {
+  doesPilotMeetFeatEquipmentRequirement,
   findHardwareItemByNameOrId,
   getWeaponGemCombatModifiers,
+  normalizeCanonicalFeatId,
   syncPostTutorialFrameLevel,
   unlockEquipmentItem,
   unlockLevel2SecondaryWeapon,
@@ -516,6 +518,61 @@ export function updateEnemies(
           state.armor.maxDurability,
           state.armor.durability + gemCombatMods.armorRestoreOnKill
         );
+      }
+
+      // Active Feat On-Kill Triggers (4.V1 Angel of Death, M-14 Quantum Assassin, 3.X1 Thermal Equilibrium, 2.A1 Attrition Guard)
+      if (e.faction !== 'poe' && e.faction !== 'npc') {
+        const activeKillFeats = (state.equippedFeats || [])
+          .map((fid) => normalizeCanonicalFeatId(fid))
+          .filter((fid) => doesPilotMeetFeatEquipmentRequirement(state, fid).met);
+
+        if (activeKillFeats.includes('angel_of_death')) {
+          state.darkMatterConcealmentTimer = Math.max(state.darkMatterConcealmentTimer || 0, 3.5);
+          state.stealthDrTimer = Math.max(state.stealthDrTimer || 0, 3.5);
+          state.revealedTimer = 0;
+          state.shields.overloaded = false;
+          state.shields.capacity = Math.min(state.shields.maxCapacity, state.shields.capacity + 35);
+          state.armor.durability = Math.min(
+            state.armor.maxDurability,
+            state.armor.durability + 20
+          );
+          for (const other of state.enemies) {
+            if (other.state === 'windup') {
+              other.state = 'patrol';
+            }
+          }
+          spawnParticles(
+            state,
+            state.x,
+            state.y,
+            state.z + 12,
+            10,
+            '#c084fc',
+            'ANGEL OF DEATH · RE-CLOAK!'
+          );
+        } else if (activeKillFeats.includes('quantum_assassin')) {
+          state.darkMatterConcealmentTimer = Math.max(state.darkMatterConcealmentTimer || 0, 2.0);
+          state.stealthDrTimer = Math.max(state.stealthDrTimer || 0, 2.0);
+          state.revealedTimer = 0;
+          state.boosterCooldown = 0;
+          spawnParticles(
+            state,
+            state.x,
+            state.y,
+            state.z + 10,
+            8,
+            '#38bdf8',
+            'QUANTUM ASSASSIN · RE-CLOAK!'
+          );
+        }
+
+        if (
+          activeKillFeats.includes('thermal_equilibrium') ||
+          activeKillFeats.includes('attrition_guard')
+        ) {
+          state.shields.capacity = Math.min(state.shields.maxCapacity, state.shields.capacity + 8);
+          state.heat = Math.max(0, state.heat - 6);
+        }
       }
 
       // Contextual Enemy -> Room -> Area -> Region Equipment & 2nd Copy Drop Roll

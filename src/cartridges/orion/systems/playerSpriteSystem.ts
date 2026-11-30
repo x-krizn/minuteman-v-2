@@ -1305,6 +1305,15 @@ function drawSinglePlayerEquipmentMount(
         cellH
       );
 
+      const isStealthedMount =
+        (state.darkMatterConcealmentTimer || 0) > 0 ||
+        (state.skillActiveTimers?.['util_cloak'] || 0) > 0;
+      const mountOutlineColor = isStealthedMount
+        ? (state.darkMatterConcealmentTimer || 0) > 0
+          ? 'stealth:#c084fc'
+          : 'stealth:#38bdf8'
+        : COMPONENT_OUTLINE_COLOR;
+
       const outlined = getOutlinedSpriteCanvas(
         spriteCfg.base64,
         src,
@@ -1312,7 +1321,7 @@ function drawSinglePlayerEquipmentMount(
         srcY,
         cellW,
         cellH,
-        COMPONENT_OUTLINE_COLOR
+        mountOutlineColor
       );
 
       if (outlined) {
@@ -2184,9 +2193,13 @@ function drawSingleMechLayerSlice(
   g: CanvasRenderingContext2D,
   slice: ResolvedLayerSlice,
   cx: number,
-  cy: number
+  cy: number,
+  overrideOutlineColor?: string
 ): void {
-  const outlinedPart = slice.needsPostOutline
+  const effectiveOutlineColor = overrideOutlineColor || COMPONENT_OUTLINE_COLOR;
+  const shouldUseOutlineCanvas =
+    slice.needsPostOutline || Boolean(overrideOutlineColor);
+  const outlinedPart = shouldUseOutlineCanvas
     ? getOutlinedSpriteCanvas(
         slice.sourceKey,
         slice.drawable,
@@ -2194,7 +2207,7 @@ function drawSingleMechLayerSlice(
         slice.srcY,
         slice.srcW,
         slice.srcH,
-        COMPONENT_OUTLINE_COLOR
+        effectiveOutlineColor
       )
     : null;
 
@@ -2318,9 +2331,28 @@ export function drawCompositePlayerMech(
   g.save();
   g.imageSmoothingEnabled = false;
 
-  // Subtle magic-current ground resonance ring when gliding, winding up, or boosting
+  const isStealthed =
+    !options?.hideWeaponMounts &&
+    ((state.darkMatterConcealmentTimer || 0) > 0 ||
+      (state.skillActiveTimers?.['util_cloak'] || 0) > 0);
+  const isRevealedLockout = !isStealthed && !options?.hideWeaponMounts && (state.revealedTimer || 0) > 0;
+  const stealthAccentHex =
+    (state.darkMatterConcealmentTimer || 0) > 0 ? '#c084fc' : '#38bdf8';
+  const stealthOutlineSpec = isStealthed ? `stealth:${stealthAccentHex}` : undefined;
+
+  // Subtle magic-current ground resonance ring when gliding, winding up, boosting, or stealthed
   const phase = state.glidePhase || 'idle';
-  if (activeFrameCol > 0 || phase !== 'idle') {
+  if (isStealthed) {
+    const pulse = 0.55 + 0.25 * Math.sin(timeSec * 9);
+    g.save();
+    g.strokeStyle = stealthAccentHex;
+    g.lineWidth = 1.4;
+    g.globalAlpha = pulse;
+    g.beginPath();
+    g.ellipse(cx, cy - 1, 7.5, 3.0, 0, 0, Math.PI * 2);
+    g.stroke();
+    g.restore();
+  } else if (activeFrameCol > 0 || phase !== 'idle') {
     const auraAlpha =
       activeFrameCol === 3 ? 0.42 : activeFrameCol === 2 ? 0.28 : 0.18;
     const auraRadiusX = activeFrameCol === 3 ? 6.5 : 5.2;
@@ -2340,7 +2372,7 @@ export function drawCompositePlayerMech(
   }
 
   // Pass 2: Torso & Legs Frame Plating Layer
-  drawSingleMechLayerSlice(g, platingSlice, cx, cy);
+  drawSingleMechLayerSlice(g, platingSlice, cx, cy, stealthOutlineSpec);
 
   // Pass 3: Between-Plating-And-Arms weapon mounts (far-side profile hand in East/West facings + Aux shoulder sling latch)
   if (!options?.hideWeaponMounts) {
@@ -2357,12 +2389,43 @@ export function drawCompositePlayerMech(
   }
 
   // Pass 4: Shoulders/Arms & Head/Optics Layers
-  drawSingleMechLayerSlice(g, armsSlice, cx, cy);
-  drawSingleMechLayerSlice(g, headSlice, cx, cy);
+  drawSingleMechLayerSlice(g, armsSlice, cx, cy, stealthOutlineSpec);
+  drawSingleMechLayerSlice(g, headSlice, cx, cy, stealthOutlineSpec);
 
   // Pass 5: Front-of-body weapon mounts + Gauntlet Knuckle Grip Clasps (sword handles tucked behind front hand)
   if (!options?.hideWeaponMounts) {
     drawPlayerWeaponMounts25D(g, state, cx, cy, cardinalDir, timeSec, 'inFrontOfBody', options);
+  }
+
+  // Pass 5.5: Active Stealth Phase-Outline Brackets / Revealed Lockout Flicker
+  if (isStealthed) {
+    g.save();
+    g.strokeStyle = stealthAccentHex;
+    g.lineWidth = 1.25;
+    g.globalAlpha = 0.92;
+    // Bold corner brackets framing the stealthed mech silhouette
+    g.beginPath();
+    g.moveTo(cx - 8, cy - 13);
+    g.lineTo(cx - 8, cy - 17);
+    g.lineTo(cx - 4, cy - 17);
+    g.moveTo(cx + 8, cy - 13);
+    g.lineTo(cx + 8, cy - 17);
+    g.lineTo(cx + 4, cy - 17);
+    g.moveTo(cx - 8, cy - 3);
+    g.lineTo(cx - 8, cy + 1);
+    g.lineTo(cx - 4, cy + 1);
+    g.moveTo(cx + 8, cy - 3);
+    g.lineTo(cx + 8, cy + 1);
+    g.lineTo(cx + 4, cy + 1);
+    g.stroke();
+    g.restore();
+  } else if (isRevealedLockout) {
+    g.save();
+    g.strokeStyle = '#fb923c';
+    g.lineWidth = 1.0;
+    g.globalAlpha = 0.55;
+    g.strokeRect(cx - 7, cy - 16, 14, 15);
+    g.restore();
   }
 
   // Pass 6: Fighting-Game / Souls Silhouette Flash-Frame Overlay

@@ -15,9 +15,12 @@ import {
 import {
   ACTION_MODIFICATION_CATALOG,
   computeInterfaceFeatModifiers,
+  doesPilotMeetFeatEquipmentRequirement,
   getActiveLegendaryEngineHooks,
   getWeaponGemCombatModifiers,
   getWeaponGemVisuals,
+  getWeaponInstanceEquipWeight,
+  normalizeCanonicalFeatId,
   resolveEquippedHardwareStats,
 } from '../../database/progression';
 import { OrionCombatContext, OrionState } from '../../types';
@@ -94,13 +97,15 @@ export function firePrimarySalvoShot(
     return false;
   }
 
-  const equipped = state.equippedFeats || [];
+  const equipped = (state.equippedFeats || [])
+    .map((fid) => normalizeCanonicalFeatId(fid))
+    .filter((fid) => doesPilotMeetFeatEquipmentRequirement(state, fid).met);
   const isArtilleryAssistActive =
     equipped.includes('artillery_assist') &&
     state.activeMobilityStance === 'artillery_assist';
   const hasRecoilAnchorDeployed =
     isArtilleryAssistActive &&
-    equipped.includes('recoil_anchor') &&
+    (equipped.includes('recoil_anchor') || equipped.includes('siege_outrigger')) &&
     (state.stationaryAnchorTimer || 0) >= 0.5;
   const artilleryTellMult = hasRecoilAnchorDeployed
     ? arch.weightClass === 'heavy'
@@ -210,13 +215,46 @@ export function executeBasicAttackShot(
   const isMeleeOrShield = Boolean(action?.noReload) || arch.isMeleeOrShield;
   const isBowWeapon = !isBurstVolleyBow && (arch.isBow || Boolean(action?.isChargeable));
   const gemVis = getWeaponGemVisuals(state, currentWeaponId);
-  const featMods = computeInterfaceFeatModifiers(state.equippedFeats || []);
+  const activeFeats = (state.equippedFeats || [])
+    .map((fid) => normalizeCanonicalFeatId(fid))
+    .filter((fid) => doesPilotMeetFeatEquipmentRequirement(state, fid).met);
+  const featMods = computeInterfaceFeatModifiers(state.equippedFeats || [], state);
   const loadPenalty = state.gates?.loadPenalty;
   const aim = getCombatAimVector(state);
+  const currentWpnWt = getWeaponInstanceEquipWeight(currentWeaponId, state);
+  const hasLightWpnFeat = currentWpnWt <= 8 && activeFeats.includes('tree1_light_weapons');
+  const hasMediumWpnFeat = currentWpnWt <= 14 && activeFeats.includes('tree1_medium_weapons');
+  const hasHeavyWpnFeat = currentWpnWt >= 15 && activeFeats.includes('tree1_heavy_weapons');
+  const hasSuperHeavyWpnFeat =
+    currentWpnWt >= 18 && activeFeats.includes('tree1_superheavy_weapons');
+
+  const isStealthAmbush =
+    (state.stealthDrTimer || 0) > 0 ||
+    (state.darkMatterConcealmentTimer || 0) > 0 ||
+    (state.skillActiveTimers?.['util_cloak'] || 0) > 0;
+  const stealthAmbushMult =
+    isStealthAmbush && activeFeats.includes('perfect_ambush')
+      ? 1.35
+      : isStealthAmbush &&
+          activeFeats.some((f) =>
+            ['phantom_strike', 'vital_strike', 'dimensional_strike', 'angel_of_death'].includes(f)
+          )
+        ? 1.18
+        : 1.0;
+  const twinLinkMult = activeFeats.includes('main_weapon_twin_link')
+    ? 1.22
+    : activeFeats.includes('sidearm_twin_link')
+      ? 1.14
+      : 1.0;
+  const martyrsMult =
+    activeFeats.includes('martyrs_resolve') && state.frame.integrity <= 80 ? 1.25 : 1.0;
   const overdriveMult =
     ((state.overdriveTimer || 0) > 0 ? 1.3 : 1.0) *
     featMods.damageMult *
-    gemCombatMods.damageMult;
+    gemCombatMods.damageMult *
+    stealthAmbushMult *
+    twinLinkMult *
+    martyrsMult;
 
   if (!action) return;
   if (!isMeleeOrShield && state.ammo <= 0) return;
@@ -247,17 +285,22 @@ export function executeBasicAttackShot(
   const bowHoldDrainMult = compStats?.bowDrawHoldDrainMultiplier ?? 1.0;
   const bowHeatMult = isBowWeapon ? 1.0 + 0.65 * bowChargeRatio * bowHoldDrainMult : 1.0;
   const bowDmgMult = isBowWeapon ? 1.0 + 0.85 * bowChargeRatio : 1.0;
+  const overloadCleaveMult =
+    isFinisherStep && activeFeats.includes('overload_cleave') && state.heat >= state.maxHeat * 0.5
+      ? 1.25
+      : 1.0;
   const stepSpecificMult = isStep1
     ? (compStats?.step1BcuMultiplier ?? 1.0)
     : isFinisherStep
-      ? (compStats?.finisherBcuMultiplier ?? 1.0)
+      ? (compStats?.finisherBcuMultiplier ?? 1.0) * overloadCleaveMult
       : 1.0;
   const comboDmgMult = (comboStep?.damageMult ?? 1.0) * stepSpecificMult;
 
   const baseActionHeat = Math.max(
     0,
     (action.heatCost + (compStats?.heatPerActionDelta ?? 0)) *
-      (compStats?.heatCostMultiplier ?? 1.0)
+      (compStats?.heatCostMultiplier ?? 1.0) *
+      (hasLightWpnFeat ? 0.85 : 1.0)
   );
   const shotHeat =
     baseActionHeat *
@@ -265,6 +308,9 @@ export function executeBasicAttackShot(
     (loadPenalty?.heatMult ?? 1.0) *
     featMods.heatGenMult;
   state.heat = Math.min(state.maxHeat, state.heat + shotHeat);
+  if (isFinisherStep && activeFeats.includes('overload_cleave') && state.heat >= state.maxHeat * 0.5) {
+    state.heat = Math.max(0, state.heat - 10);
+  }
   state.heatDecayDelayTimer = Math.max(state.heatDecayDelayTimer || 0, 0.45);
   if (isBowWeapon && bowChargeRatio > 0.15 && state.gates?.energySystemActive) {
     const energyCost = Math.round(4 * bowChargeRatio * bowHoldDrainMult);
@@ -272,8 +318,14 @@ export function executeBasicAttackShot(
   }
   const shotDmg = Math.max(1, Math.round(action.damage * overdriveMult * bowDmgMult * comboDmgMult));
   const effectiveAction1DamageType = modProfile?.effectiveDamageType || action.damageType;
-  const thrPierceDelta = compStats?.thrPierceDelta ?? 0;
-  const durShredMult = compStats?.durShredMultiplier ?? 1.0;
+  const thrPierceDelta =
+    (compStats?.thrPierceDelta ?? 0) +
+    (isStealthAmbush && activeFeats.includes('phantom_strike') ? 10 : 0);
+  const durShredMult =
+    (compStats?.durShredMultiplier ?? 1.0) *
+    (hasHeavyWpnFeat ? 1.18 : 1.0) *
+    (hasSuperHeavyWpnFeat ? 1.2 : 1.0) *
+    (isStealthAmbush && activeFeats.includes('vital_strike') ? 1.3 : 1.0);
   const shieldDmgMult = compStats?.shieldDamageMultiplier ?? 1.0;
 
   // Advance Melee Combo Step & set internal reset timer / deliberate finisher recovery
@@ -493,24 +545,29 @@ export function executeBasicAttackShot(
         : 1.0;
       const adaptiveMult = weapon?.adaptiveDamageTypes ? 1.12 : 1.0;
       const hasAssassinate =
-        (state.equippedFeats || []).some((f) =>
-          ['assassinate', 'executioners_gambit'].includes(f)
+        activeFeats.some((f) =>
+          ['angel_of_death', 'quantum_assassin', 'vital_strike'].includes(f)
         ) && e.frame.integrity <= e.frame.maxIntegrity * 0.4;
       const execMult = hasAssassinate ? 1.2 : 1.0;
       let backstabMult = 1.0;
       if (
-        (state.equippedFeats || []).some((f) =>
-          ['backstab_mastery', 'ambush_predator', 'surgical_precision'].includes(f)
+        activeFeats.some((f) =>
+          ['phantom_strike', 'perfect_ambush', 'vital_strike', 'dimensional_strike'].includes(f)
         )
       ) {
         const enemyFaceAng = e.attackAngle ?? 0;
         const toEnemyAng = Math.atan2(e.y - state.y, e.x - state.x);
         if (
+          isStealthAmbush ||
           Math.abs(normalizeAngleDiff(toEnemyAng, enemyFaceAng)) < Math.PI * 0.45 ||
           e.stun > 0
         ) {
           backstabMult = 1.2;
         }
+      }
+      if (activeFeats.includes('cleave_suppression')) {
+        e.vx = (e.vx || 0) * 0.65;
+        e.vy = (e.vy || 0) * 0.65;
       }
       const effDamage = Math.round(
         shotDmg *
@@ -527,17 +584,28 @@ export function executeBasicAttackShot(
           ? weapon.adaptiveDamageTypes[0]
           : weapon.adaptiveDamageTypes[1]
         : effectiveAction1DamageType;
+      const hasDimensionalBypass =
+        isStealthAmbush && activeFeats.includes('dimensional_strike');
+      const effectiveHitQuality =
+        isStealthAmbush && activeFeats.includes('perfect_ambush') ? 'sweet' : hitEval.quality;
       const layerOpts = {
         armorBypassRatio: hitEval.armorBypassRatio,
-        bypassShields: hasBypassLayer1Shields,
+        bypassShields: hasBypassLayer1Shields || hasDimensionalBypass,
         thrPierceDelta,
-        durShredMultiplier: durShredMult,
+        durShredMultiplier:
+          durShredMult *
+          (isLockedOrStaggered && activeFeats.includes('suppression_chainfire') ? 1.25 : 1.0),
         shieldDamageMultiplier: shieldDmgMult,
-        hitQuality: hitEval.quality,
+        hitQuality: effectiveHitQuality,
         onFlash: (color: string, dur: number, kind: string) =>
           triggerEntityFlash(e, color, dur, kind),
       };
-      if (!hasBypassLayer1Shields && shieldBypassRatio > 0 && e.shields.capacity > 0) {
+      if (
+        !hasBypassLayer1Shields &&
+        !hasDimensionalBypass &&
+        shieldBypassRatio > 0 &&
+        e.shields.capacity > 0
+      ) {
         const bypassed = Math.max(1, Math.round(effDamage * shieldBypassRatio));
         const normalPortion = Math.max(0, effDamage - bypassed);
         if (normalPortion > 0) {
@@ -575,6 +643,18 @@ export function executeBasicAttackShot(
         );
       }
 
+      if (
+        effDamage > 0 &&
+        activeFeats.includes('shadow_siphon') &&
+        (isStealthAmbush || backstabMult > 1.0)
+      ) {
+        const siphonAmt = Math.max(1, Math.round(effDamage * 0.15));
+        state.shields.capacity = Math.min(
+          state.shields.maxCapacity,
+          state.shields.capacity + siphonAmt
+        );
+      }
+
       // Fused Yawarakai-Te & Juuchi Yosamu: both blades strike simultaneously across the shared Katana choreography
       if (hasTwinBladeExecution) {
         applyDamageToLayers(
@@ -588,7 +668,7 @@ export function executeBasicAttackShot(
         );
       }
 
-      if (hitEval.quality === 'sweet') {
+      if (effectiveHitQuality === 'sweet') {
         soundSystem.playPowerup();
       }
       soundSystem.playHit();
@@ -733,6 +813,30 @@ export function executeBasicAttackShot(
       // Aegis of the Gorgon: Action 1 Shield Bash Finisher triggers Gorgon's Gaze petrify cone
       if (isFinisherStep && hasGorgonsGaze && arch.isShield) {
         triggerGorgonsGazeCone(state, ctx, aimAngle);
+      }
+
+      // M-06 Radiant Cleave: Melee combo finisher projects a 45px Wave/Pulse arc
+      if (isFinisherStep && activeFeats.includes('radiant_cleave')) {
+        state.projectiles.push({
+          x: state.x + aim.dx * 10,
+          y: state.y + aim.dy * 10,
+          z: state.z + 6,
+          vx: aim.dx * 124,
+          vy: aim.dy * 124,
+          vz: 0,
+          damage: Math.max(4, Math.round(shotDmg * 0.55)),
+          damageType: 'Wave',
+          isPlayer: true,
+          life: 0.45,
+          initialLife: 0.45,
+          radius: 6.4,
+          visualShape: 'wave',
+          waveSpanPx: 20,
+          pierceRemaining: 1,
+          color: '#38bdf8',
+          trailColor: '#fde047',
+          lightRadius: 24,
+        });
       }
 
       // Bespoke Secondary Projectile Payloads (Conduit-Vented Crossguard Wave slash, Seismic Anvil Head shockwave, Capacitor Rim Emitter shock-cone)
@@ -992,20 +1096,26 @@ export function executeBasicAttackShot(
       (compStats?.rangeMultiplier ?? 1.0);
     const rangedPlayerProf = resolvePlayerInertiaProfile(state);
     const rangedWeaponSpec = resolveWeaponAttackInertiaSpec(currentWeaponId, 0, state);
-    const equipped = state.equippedFeats || [];
+    const equipped = activeFeats;
     const isArtilleryAssistActive =
       equipped.includes('artillery_assist') &&
       state.activeMobilityStance === 'artillery_assist';
     const hasRecoilAnchorDeployed =
       isArtilleryAssistActive &&
-      equipped.includes('recoil_anchor') &&
+      (equipped.includes('recoil_anchor') || equipped.includes('siege_outrigger')) &&
       (state.stationaryAnchorTimer || 0) >= 0.5;
-    const artilleryRecoilMult = hasRecoilAnchorDeployed
-      ? 0
-      : isArtilleryAssistActive
-        ? 0.65
-        : 1.0;
-    const recoilScale = (compStats?.recoilMultiplier ?? 1.0) * artilleryRecoilMult;
+    const hasAnchoredAction =
+      equipped.includes('anchored_action') && Math.hypot(state.vx || 0, state.vy || 0) < 4;
+    const artilleryRecoilMult =
+      hasRecoilAnchorDeployed || hasAnchoredAction
+        ? 0
+        : isArtilleryAssistActive
+          ? 0.65
+          : 1.0;
+    const recoilScale =
+      (compStats?.recoilMultiplier ?? 1.0) *
+      artilleryRecoilMult *
+      (hasMediumWpnFeat ? 0.8 : 1.0);
     const rangedImpulseMult = compStats?.rangedImpulseMultiplier ?? 1.0;
     const recoilJ =
       computeRangedImpulse(rangedWeaponSpec.projectileWeight, baseProjSpeed) * recoilScale;
@@ -1344,33 +1454,46 @@ export function updateProjectiles(
             }
           }
 
-          const hasKnightsOath = state.equippedFeats.includes('knights_oath');
+          const activeProjFeats = (state.equippedFeats || [])
+            .map((fid) => normalizeCanonicalFeatId(fid))
+            .filter((fid) => doesPilotMeetFeatEquipmentRequirement(state, fid).met);
+          const hasKnightsOath = activeProjFeats.includes('knights_oath');
           const oathMult = hasKnightsOath && e.faction === 'camelot' ? 1.1 : 1.0;
           const opticMult = (state.opticMarkTimer || 0) > 0 ? 1.25 : 1.0;
           const isStationaryFocus = Math.hypot(state.vx || 0, state.vy || 0) < 6;
           const hasAnchoredFocus =
             (p.damageType === 'Beam' || p.damageType === 'Wave' || isStationaryFocus) &&
-            state.equippedFeats.some((f) =>
+            activeProjFeats.some((f) =>
               [
-                'anchored_focus',
-                'beam_focus',
-                'guarded_fire',
-                'sustained_channeling',
-                'solar_convergence',
+                'anchored_action',
+                'phase_beam',
+                'arcane_mastery',
+                'spectral_volley',
+                'arcane_annihilation',
+                'radiant_barrage',
+                'lightstorm_barrage',
               ].includes(f)
             );
           const beamMult = hasAnchoredFocus ? 1.15 : 1.0;
           const hasAssassinate =
-            state.equippedFeats.some((f) => ['assassinate', 'executioners_gambit'].includes(f)) &&
-            e.frame.integrity <= e.frame.maxIntegrity * 0.4;
+            activeProjFeats.some((f) =>
+              ['angel_of_death', 'quantum_assassin', 'vital_strike'].includes(f)
+            ) && e.frame.integrity <= e.frame.maxIntegrity * 0.4;
           const execMult = hasAssassinate ? 1.2 : 1.0;
+          if (activeProjFeats.includes('suppression_link')) {
+            e.vx = (e.vx || 0) * 0.65;
+            e.vy = (e.vy || 0) * 0.65;
+            e.stun = Math.max(e.stun, 0.35);
+          }
+          const isStealthShot =
+            (state.stealthDrTimer || 0) > 0 || (state.darkMatterConcealmentTimer || 0) > 0;
           const effDamage = Math.round(
             p.damage * hitEval.damageMult * oathMult * opticMult * beamMult * execMult
           );
           if (
             effDamage > 0 &&
-            state.equippedFeats.some((f) => ['shadow_siphon', 'mercy_in_shadow'].includes(f)) &&
-            (state.stealthDrTimer || 0) > 0
+            activeProjFeats.includes('shadow_siphon') &&
+            isStealthShot
           ) {
             const siphonAmt = Math.max(1, Math.round(effDamage * 0.15));
             const shieldRoom = Math.max(
@@ -1397,7 +1520,15 @@ export function updateProjectiles(
             (count, color) => ctx.spawnParticles(e.x, e.y, e.z + 8, count, color, ''),
             {
               armorBypassRatio: hitEval.armorBypassRatio,
-              hitQuality: hitEval.quality,
+              bypassShields: isStealthShot && activeProjFeats.includes('dimensional_strike'),
+              thrPierceDelta: isStealthShot && activeProjFeats.includes('phantom_strike') ? 10 : 0,
+              durShredMultiplier:
+                (e.stun > 0 && activeProjFeats.includes('suppression_chainfire') ? 1.25 : 1.0) *
+                (isStealthShot && activeProjFeats.includes('vital_strike') ? 1.3 : 1.0),
+              hitQuality:
+                isStealthShot && activeProjFeats.includes('perfect_ambush')
+                  ? 'sweet'
+                  : hitEval.quality,
               onFlash: (color, dur, kind) => triggerEntityFlash(e, color, dur, kind),
             }
           );

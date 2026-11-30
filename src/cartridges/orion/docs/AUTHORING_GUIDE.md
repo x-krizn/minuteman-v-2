@@ -32,8 +32,8 @@ Every critical registry, world-composer boundary, and engine hook in the codebas
 | `[ORION-ANCHOR: RENDER-POST-PROCESS]` | `src/cartridges/orion/systems/render/effectsRenderer.ts` | `drawDynamicLightingAndBloomPass()` 5-pass 2.5D lighting, water reflection, 1px outline, blade trail, and weather pipeline. |
 | `[ORION-ANCHOR: PROG-LEVEL-SEQUENCE]` | `src/cartridges/orion/database/progression/index.ts` | `LEVEL_UNLOCK_SEQUENCE` (`Levels 1–20`) onboarding & expression milestones. |
 | `[ORION-ANCHOR: PROG-SKILL-SCALING]` | `src/cartridges/orion/database/progression/index.ts` | `PILOT_SKILL_DEFINITIONS` (`6 Combat Discipline Skills`, `Lv 1–20`, funded by Discipline + Reactor Gemstones). |
-| `[ORION-ANCHOR: PROG-FEAT-SYNERGY]` | `src/cartridges/orion/database/progression/index.ts` | `doesPilotMeetFeatEquipmentRequirement()` classless hardware & weapon-family prerequisite verifier for all 113 Feats (including 22 Specialist Feats & Stances). |
-| `[ORION-ANCHOR: PROG-SPECIALIST-STANCES]` | `src/cartridges/orion/database/progression/specialistStances.ts` | `SPECIALIST_FEAT_DEFINITIONS`, `evaluateActiveSpecialistStance()`, `getEligibleSpecialistStances()`, `setActiveSpecialistStance()`, and `buildActionDefinitionFromStanceOverride()` for all 22 Specialist Feats & Stances. |
+| `[ORION-ANCHOR: PROG-FEAT-SYNERGY]` | `src/cartridges/orion/database/progression/index.ts` | `doesPilotMeetFeatEquipmentRequirement()` classless hardware, weapon-weight (`<= 8 WT`, `9–14 WT`, `15–18 WT`, `>= 18 WT`), and weapon-family prerequisite verifier for the `v2.0` Master Feats & Martial Codices catalog (`104` Nodes + `S-19` Legendary Override + `Knight's Oath`). |
+| `[ORION-ANCHOR: PROG-SPECIALIST-STANCES]` | `src/cartridges/orion/database/progression/specialistStances.ts` | `SPECIALIST_FEAT_DEFINITIONS`, `evaluateActiveSpecialistStance()`, `getEligibleSpecialistStances()`, `setActiveSpecialistStance()`, and `buildActionDefinitionFromStanceOverride()` for all `18+1` Specialist Martial Codices (`S-01..S-19`). |
 | `[ORION-ANCHOR: COMBAT-ACTION-PAYLOAD]` | `src/cartridges/orion/systems/combat/skillExecution.ts` | `executeActionPayload()` resolving multi-source `[L]`/`[R]` actions, weapon skills, adaptive damage types, and support pulses. |
 | `[ORION-ANCHOR: COMBAT-DEFENSE-MATH]` | `src/cartridges/orion/systems/combat/damageSystem.ts` | `applyDamageToLayers()` Three Defense Layers resolution (`Layer 1 Shields → Layer 2 Armor → Layer 3 200 Frame HP`). |
 | `[ORION-ANCHOR: INERTIA-PHYSICS-ENGINE]` | `src/cartridges/orion/systems/inertiaSystem.ts` | `resolveHitInertiaReaction()` & `applyRangedRecoilImpulse()` implementing `Δv = J / m_eff`, Stability `S` deadband/recovery, directional charge `μ`, and recoil restriction. |
@@ -50,7 +50,7 @@ src/cartridges/orion/
 │   ├── INDEX.md                  # Narrative worldbuilding, Belldor stages & doc index
 │   ├── CODE_RULES.md             # Engineering & AI authoring rules (commenting, modularity, memory/network safety)
 │   ├── AUTHORING_GUIDE.md        # Technical architecture & content authoring manual
-│   ├── EQUIPMENT_AND_FEATS.md    # 115 weapons (72 Custom + 37 Magitech + 6 Legendary across 8 Classes), 84 hardware items & 113 canonical feats (incl. 22 Specialist Stances)
+│   ├── EQUIPMENT_AND_FEATS.md    # 115 weapons (72 Custom + 37 Magitech + 6 Legendary across 8 Classes), 84 hardware items & v2.0 Master Feats & Martial Codices (104 nodes + S-19 + Knight's Oath)
 │   └── INERTIA_SYSTEM.md         # Inertia v0.1 physics & stability specification
 │
 ├── types/                        # Domain-Organized TypeScript Schemas
@@ -79,10 +79,10 @@ src/cartridges/orion/
 │   ├── items/                    # Consumables, 9 Gemstones, Currency & Quest Relics
 │   ├── equipment/                # Slot-organized Weapons, Hardware, Frame Plating, Reactors & Utilities
 │   ├── characters/               # 6 Classless Starting Loadout Kit profiles (Bastion, Fortress, Dawnforge, etc.)
-│   └── progression/              # [ORION-ANCHOR: PROG-FEAT-SYNERGY] 113 Canonical Feats, 18 Selective Chains & Equipment Handling
-│       ├── index.ts              # Canonical feats, gemstone economy, and progression helpers
-│       ├── specialistStances.ts  # [ORION-ANCHOR: PROG-SPECIALIST-STANCES] 22 Specialist Feats & Stances (active stance resolver, drop-down selector & skill overrides)
-│       └── featHandling.ts       # 113-node 6-sector progression metadata & hybrid equipment prerequisite/handling evaluator
+│   └── progression/              # [ORION-ANCHOR: PROG-FEAT-SYNERGY] v2.0 Master Feats & Martial Codices (Trees 0–5, M-01..M-15, S-01..S-19 & Equipment Weight Gating)
+│       ├── index.ts              # Canonical feats, weapon/armor weight requirement gates, gemstone economy, and progression helpers
+│       ├── specialistStances.ts  # [ORION-ANCHOR: PROG-SPECIALIST-STANCES] 18+1 Specialist Martial Codices (S-01..S-19 active stance resolver, drop-down selector & skill overrides)
+│       └── featHandling.ts       # v2.0 progression metadata (Trees 0–5, Bucket A, Bucket B) & hybrid equipment prerequisite/handling evaluator
 │
 ├── systems/                      # Modular Domain Engine Systems
 │   ├── combat/                   # Modular Combat Subsystem
@@ -92,9 +92,9 @@ src/cartridges/orion/
 │   │   ├── skillBehaviors.ts     # Enacted tactical skill movement, displacement (hook/bypass/shove), thrown/returning & lobbed mechanics
 │   │   └── skillExecution.ts     # [ORION-ANCHOR: COMBAT-ACTION-PAYLOAD] 5-action execution, 2H side-holstering & Back Launcher (`auxActive`) ownership
 │   ├── render/                   # Modular Render Subsystem
-│   │   ├── spriteAtlasCache.ts   # Base64 image decoding, 1px outline baking & directional transforms
+│   │   ├── spriteAtlasCache.ts   # Base64 image decoding, 1px outline baking, `'stealth:<hex>'` 8-neighbor bold perimeter outline + 36% translucent interior pass & directional transforms
 │   │   ├── worldRenderer.ts      # [ORION-ANCHOR: RENDER-CLUSTER-BAKE] 3x3 cluster auto-tiler, reflections & shadows
-│   │   ├── entityRenderer.ts     # Depth-sorted 2.5D entities, props, telegraphs & player mech rendering
+│   │   ├── entityRenderer.ts     # Depth-sorted 2.5D entities, props, telegraphs, player mech rendering & stealth phase-shroud contour/duration bar
 │   │   └── effectsRenderer.ts    # [ORION-ANCHOR: RENDER-POST-PROCESS] Blade trails, description-matched projectile/beam/arc rendering, weather & lighting
 │   ├── world/                    # Modular World Subsystem
 │   │   ├── roomLoader.ts         # [ORION-ANCHOR: WORLD-COMPOSER-INIT] & [ORION-ANCHOR: WORLD-KEY-ROUTES]
@@ -114,8 +114,8 @@ src/cartridges/orion/
 └── ui/                           # React HUD, Satchel & Menu overlays (operable via Keyboard, Gamepad, Virtual Controls & Mouse/Touch via UniversalMenuNavigator)
     ├── OrionHud.tsx              # Retro-Modern React HUD orchestrator (`Full Tactical` & `Compact Retro`), `[F3 / `]` Dev Mode hotkey & Planet/Æther Map modals
     ├── OrionGameMenu.tsx         # [START] Pause Menu & Roster/Mini-Map/Options subviews
-    ├── OrionSatchel.tsx          # Consolidated 5-tab Tactical Menu (STATUS, LOADOUT [Slots/Armory/Inventory], FEATS [113 · 3-Level Nested List & Stance Drop-Down], MAP [Local Mini-Map], CODEX)
-    ├── hud/                      # Modular HUD subcomponents (HudTitleModal, HudDefenseBars, HudSkillDeck)
+    ├── OrionSatchel.tsx          # Consolidated 5-tab Tactical Menu (STATUS, LOADOUT [Slots/Armory/Inventory], FEATS [v2.0 Trees 0–5, Martial Tech M & Codices S], MAP [Local Mini-Map], CODEX)
+    ├── hud/                      # Modular HUD subcomponents (HudTitleModal, HudDefenseBars, HudSkillDeck with Spell & Tactical State Helper Bar)
     ├── satchel/                  # Modular Satchel subcomponents (LocalMiniMapCanvas, PlanetMapModalView, AetherCosmosCanvas, SatchelWorldTab, SatchelStatusTab, SatchelLoadoutTab, SatchelArmoryTab, SatchelFeatsTab, SatchelCodexTab)
     └── settings/                 # Unified Controls, Graphics & Audio settings panel (OrionSettingsPanel)
 ```
@@ -243,3 +243,6 @@ Project Orion uses a **weight-vs-weight classical mechanics Inertia & Stability 
   - **Tier 3 (`text-[11px]`)**: Emphasized labels, toast copy, and interactive text `<input>` fields (Callsign, Pilot Name, Codex Search).
   - **Tier 4 (`text-[12px]`–`text-[13px]`)**: Section titles and modal header ceiling.
 - **Multi-Line Bottom-Center Toast Banner (`OrionHud.tsx`, `HudSkillDeck.tsx`)**: All gameplay toasts and story notifications anchor consistently at `bottom-11 left-1/2 -translate-x-1/2 text-center` using `whitespace-normal break-words leading-snug` (`10px`–`11px`) so multi-sentence lore and combat messages wrap cleanly and never truncate.
+- **Player Stealth Silhouette & HUD Spell State Helpers (`spriteAtlasCache.ts`, `playerSpriteSystem.ts`, `entityRenderer.ts`, `HudSkillDeck.tsx`)**:
+  - **Stealth Silhouette (`'stealth:<hex>'`)**: When `darkMatterShadowCloakTimer > 0` or `darkMatterShadowStepTimer > 0`, `getOutlinedSpriteCanvas` renders the player mech and equipped weapons with a bold 8-neighbor opaque perimeter outline (`#c084fc` violet for Dark Matter cloak, `#38bdf8` cyan for Phase/Aether stealth) over a `36%` translucent sprite interior, accompanied by a pulsed ground phase-ring, overhead stealth timer gauge, `-75%` enemy sight detection radius (`enemyHelpers.ts`), and a `0.65s` ambush strike window on attack break.
+  - **Skill Bar Spell & Tactical State Helper Bar (`HudSkillDeck.tsx`)**: Directly above the 5-slot skill deck, a compact `text-[9px]` tactical state strip displays up to 8 active buffs, stances/toggles (`[B] ARTILLERY`, `[B] DAMPEN`, `[B] OUTRIGGER`, `[Y] GUARD`, `[L] AUX`), stealth timers (`CLOAK`, `PHASE`), auras (`SLIPSTREAM`, `ECHO`, `RIFT`, `WARD`), and debuffs/hazards (`BOG ACID`, `OVERHEAT`, `DOWNED`, `STAGGER`, `RECOIL`) with live countdowns or stack indicators.

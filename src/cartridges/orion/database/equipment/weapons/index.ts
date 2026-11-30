@@ -312,7 +312,7 @@ export function canBypassTwoHandRestriction(
   ) {
     return true;
   }
-  // High-tier Heavy / Titan Grip feats and Specialist Feats (Phalanx / Daisho) allow qualifying 2H weapons in 1H/Paired grip
+  // High-tier Heavy / Titan Grip feats and Specialist Feats (Phalanx / Daisho / Counterbalanced Grip) allow qualifying 2H weapons in 1H/Paired grip
   if (state?.equippedFeats && state.equippedFeats.length > 0) {
     const fnType = resolveWeaponFunctionalType(
       def.id,
@@ -321,16 +321,23 @@ export function canBypassTwoHandRestriction(
       def.name
     );
     if (
-      state.equippedFeats.includes('phalanx_specialist') &&
-      (fnType === 'Pike' || fnType === 'Lance' || fnType === 'Broad Spear')
+      (state.equippedFeats.includes('phalanx_specialist') ||
+        state.equippedFeats.includes('s13_pike_square_phalanx') ||
+        state.equippedFeats.includes('s15_dragoon_vanguard')) &&
+      (fnType === 'Pike' || fnType === 'Lance' || fnType === 'Broad Spear' || def.category === 'Spears')
     ) {
       return true;
     }
-    if (state.equippedFeats.includes('daisho_specialist') && fnType === 'Odachi') {
+    if (
+      (state.equippedFeats.includes('daisho_specialist') ||
+        state.equippedFeats.includes('s03_daisho_equilibrium')) &&
+      (fnType === 'Odachi' || def.category === 'Blades: Curved')
+    ) {
       return true;
     }
     const hasHeavyGripFeat = state.equippedFeats.some(
       (fid) =>
+        fid === 'tree1_superheavy_weapons' ||
         fid === 'main_weapon_twin_link' ||
         fid === 'salvo_link' ||
         fid === 'unyielding_bulwark' ||

@@ -49,6 +49,7 @@ import {
   canEquipOffhandWithLegendary,
   canEquipWeaponInSlot,
   canInstallComponentOnMagitech,
+  classifyWeaponCombatArchetype,
   getWeaponDefinition,
   isAuxiliaryEquipment,
   isLauncherEquipment,
@@ -2468,16 +2469,463 @@ export function computeUnlockedFeatTiers(
  */
 export function doesPilotMeetFeatEquipmentRequirement(
   state: OrionState,
-  feat: FrameFeatDefinition
+  featOrId: FrameFeatDefinition | string
 ): { met: boolean; reason: string } {
+  const resolvedCanonicalId = normalizeCanonicalFeatId(
+    typeof featOrId === 'string' ? featOrId : featOrId.id
+  );
+  const feat: FrameFeatDefinition | undefined =
+    typeof featOrId === 'string'
+      ? FRAME_FEAT_CATALOG.find((f) => f.id === resolvedCanonicalId)
+      : featOrId;
+  if (!feat) {
+    return { met: true, reason: 'Any Loadout' };
+  }
   const req = (feat.requiredEquipment || '').trim();
   if (!req || req === '—' || state.bypassProgressionGates) {
     return { met: true, reason: req && req !== '—' ? req : 'Any Loadout' };
   }
 
-  const specCheck = doesPilotMeetSpecialistFeatRequirement(state, feat.id);
+  const canonicalId = resolvedCanonicalId;
+
+  const specCheck = doesPilotMeetSpecialistFeatRequirement(state, canonicalId);
   if (specCheck.isSpecialistFeat) {
     return { met: specCheck.met, reason: specCheck.reason };
+  }
+
+  const eq = state.equipmentSlots;
+  const equippedWeaponIds = [
+    eq?.slot1,
+    eq?.slot2,
+    eq?.slot3,
+    ...(state.equippedWeapons || []),
+  ].filter((id): id is string => Boolean(id));
+
+  const uniqueWeaponIds = Array.from(new Set(equippedWeaponIds));
+  const equippedWeaponDefs = uniqueWeaponIds
+    .map((id) => getWeaponDefinition(id))
+    .filter((d): d is WeaponDefinition => Boolean(d));
+
+  const equippedWeaponEntries = uniqueWeaponIds
+    .map((id) => {
+      const def = getWeaponDefinition(id);
+      if (!def) return null;
+      const wt = getWeaponInstanceEquipWeight(id, state);
+      const arch = classifyWeaponCombatArchetype(def, id);
+      return { id, def, wt, arch };
+    })
+    .filter((entry): entry is NonNullable<typeof entry> => Boolean(entry));
+
+  const platingItem = findHardwareItemByNameOrId(eq?.plating);
+  const headItem = findHardwareItemByNameOrId(eq?.head);
+  const armsItem = findHardwareItemByNameOrId(eq?.arms);
+  const trait = TRAIT_REGISTRY[state.traitLine] || TRAIT_REGISTRY.Warrior;
+  const armorLoadClasses = new Set<FrameLoadCapacity>(
+    [
+      platingItem?.baseLoadCapacity || trait.weightClass || 'medium',
+      headItem?.baseLoadCapacity,
+      armsItem?.baseLoadCapacity,
+    ].filter((c): c is FrameLoadCapacity => Boolean(c))
+  );
+
+  const hasLightArmorOrShield =
+    armorLoadClasses.has('light') ||
+    equippedWeaponEntries.some(
+      (e) =>
+        (e.def.category === 'Shields' || e.def.equipmentRole === 'shield') &&
+        (e.def.weightClass === 'light' || e.wt <= 8)
+    );
+  const hasMediumArmorOrShield =
+    armorLoadClasses.has('medium') ||
+    equippedWeaponEntries.some(
+      (e) =>
+        (e.def.category === 'Shields' || e.def.equipmentRole === 'shield') &&
+        (e.def.weightClass === 'medium' || (e.wt >= 9 && e.wt <= 14))
+    );
+  const hasHeavyArmorOrShield =
+    armorLoadClasses.has('heavy') ||
+    equippedWeaponEntries.some(
+      (e) =>
+        (e.def.category === 'Shields' || e.def.equipmentRole === 'shield') &&
+        (e.def.weightClass === 'heavy' || e.wt >= 15)
+    );
+  const hasSuperHeavyArmor = armorLoadClasses.has('superheavy');
+
+  const hasLightWeapon = equippedWeaponEntries.some(
+    (e) => e.wt <= 8 || e.def.weightClass === 'light'
+  );
+  const hasMediumWeapon = equippedWeaponEntries.some(
+    (e) => (e.wt >= 9 && e.wt <= 14) || e.def.weightClass === 'medium'
+  );
+  const hasHeavyWeapon = equippedWeaponEntries.some(
+    (e) =>
+      (e.wt >= 15 && e.wt <= 18) ||
+      e.def.weightClass === 'heavy' ||
+      isLauncherEquipment(e.def)
+  );
+  const hasSuperHeavyWeapon = equippedWeaponEntries.some(
+    (e) =>
+      e.wt >= 18 ||
+      (isTwoHandWeapon(e.def) && e.def.weightClass === 'heavy') ||
+      isLauncherEquipment(e.def)
+  );
+
+  const hasMeleeWeapon = equippedWeaponEntries.some(
+    (e) => e.def.equipmentRole === 'melee' || e.arch.isMelee
+  );
+  const hasRangedOrCasterWeapon = equippedWeaponEntries.some(
+    (e) =>
+      e.def.equipmentRole === 'ranged' ||
+      e.def.equipmentRole === 'catalyst' ||
+      e.def.category === 'Casters' ||
+      e.def.category === 'Bows' ||
+      e.def.category === 'Carriers & Munitions'
+  );
+  const hasShieldEquipped = equippedWeaponEntries.some(
+    (e) => e.def.category === 'Shields' || e.def.equipmentRole === 'shield' || e.arch.isShield
+  );
+  const hasOffHandEquipped = Boolean(eq?.slot2);
+  const hasDorsalAuxEquipped = Boolean(
+    eq?.slot3 || (eq?.slot2 && isLauncherEquipment(eq.slot2))
+  );
+  const loadMetrics = computePlayerLoadMetrics(state);
+
+  // ─── EXPLICIT CANONICAL FEAT HARDWARE & WEIGHT GATE TABLE ──────────────────
+  switch (canonicalId) {
+    // Tree 0 — Mobility & Thrusters (Mobility Kit [B] is a permanent built-in hardpoint from Level 1)
+    case 'dynamic_engagement':
+    case 'momentum_guard':
+    case 'radiant_dash':
+    case 'shadow_step':
+    case 'artillery_assist':
+    case 'shock_dampening':
+    case 'deft_advance':
+    case 'backstep':
+    case 'wake_stabilizer':
+    case 'phase_step':
+    case 'phase_traversal':
+    case 'guardians_dash':
+    case 'siege_outrigger':
+    case 'inertia_management':
+      return { met: true, reason: req };
+    case 'dash_strike':
+      return hasMeleeWeapon
+        ? { met: true, reason: req }
+        : {
+            met: false,
+            reason: 'Requires a Melee Weapon equipped in Main, Side, or Aux slot',
+          };
+
+    // Tree 1 — Frame Loading & Equipment Clearance (Weight & Armor Class Verification)
+    case 'tree1_light_frame':
+    case 'tree1_medium_frame':
+    case 'tree1_heavy_frame':
+    case 'tree1_superheavy_frame':
+      return { met: true, reason: req };
+
+    case 'tree1_light_armor':
+      return hasLightArmorOrShield
+        ? { met: true, reason: req }
+        : {
+            met: false,
+            reason: 'Requires Light Exterior Armor or a Light Shield (<= 8 WT) equipped',
+          };
+
+    case 'tree1_medium_armor':
+      // 2.1 Medium Armor clears Medium Armor & Shields and retroactively grants +10% WT efficiency to Light armor
+      return hasMediumArmorOrShield || hasLightArmorOrShield
+        ? { met: true, reason: req }
+        : {
+            met: false,
+            reason: 'Requires Medium (or retroactive Light) Exterior Armor or Shield equipped',
+          };
+
+    case 'tree1_heavy_armor':
+      // 3.1 Heavy Armor clears Heavy Armor & Tower/Pavise Shields and retroactively improves Medium/Light armor
+      return hasHeavyArmorOrShield || hasMediumArmorOrShield || hasLightArmorOrShield
+        ? { met: true, reason: req }
+        : {
+            met: false,
+            reason: 'Requires Heavy (or retroactive Medium/Light) Exterior Armor or Shield equipped',
+          };
+
+    case 'tree1_superheavy_armor':
+      // 4.1 Super-Heavy Armor clears Siege Armor Sets and retroactively improves Heavy/Medium/Light armor
+      return (
+        hasSuperHeavyArmor ||
+        hasHeavyArmorOrShield ||
+        hasMediumArmorOrShield ||
+        hasLightArmorOrShield
+      )
+        ? { met: true, reason: req }
+        : {
+            met: false,
+            reason: 'Requires Siege/Super-Heavy (or retroactive Heavy/Medium/Light) Armor equipped',
+          };
+
+    case 'tree1_light_weapons':
+      return hasLightWeapon
+        ? { met: true, reason: req }
+        : {
+            met: false,
+            reason: 'Requires an equipped Light Weapon (<= 8 WT)',
+          };
+
+    case 'tree1_medium_weapons':
+      // 2.2 Medium Weapons clears Medium Weapons (9–14 WT) and retroactively grants +10% handling to Light weapons (<= 8 WT)
+      return hasMediumWeapon || hasLightWeapon
+        ? { met: true, reason: req }
+        : {
+            met: false,
+            reason: 'Requires an equipped Medium Weapon (9–14 WT) or retroactive Light Weapon (<= 8 WT)',
+          };
+
+    case 'tree1_heavy_weapons':
+      // 3.2 Heavy Weapons clears Heavy Weapons (15–18 WT) & Dorsal Launchers and retroactively improves Medium/Light weapons
+      return hasHeavyWeapon || hasMediumWeapon || hasLightWeapon
+        ? { met: true, reason: req }
+        : {
+            met: false,
+            reason: 'Requires an equipped Heavy Weapon (15–18 WT), Dorsal Launcher, or retroactive Medium/Light Weapon',
+          };
+
+    case 'tree1_superheavy_weapons':
+      // 4.2 Super-Heavy Weapons clears 2H Siege Weapons & Super-Heavy Ordnance (>= 18 WT) and retroactively improves Heavy/Medium/Light weapons
+      return hasSuperHeavyWeapon || hasHeavyWeapon || hasMediumWeapon || hasLightWeapon
+        ? { met: true, reason: req }
+        : {
+            met: false,
+            reason: 'Requires an equipped Super-Heavy Weapon (>= 18 WT) or retroactive Heavy/Medium/Light Weapon',
+          };
+
+    // Tree 2 — Structural & Barrier Systems
+    case 'stabilizer_pulse':
+    case 'attrition_guard':
+    case 'siege_ward':
+    case 'selfless_sacrifice':
+    case 'unfaltering':
+    case 'radiant_ward_flare':
+    case 'empowered_ward':
+    case 'barrier_network':
+    case 'overclocked_ward':
+    case 'hardening_light':
+      return { met: true, reason: req };
+    case 'unyielding_bulwark':
+      return hasHeavyArmorOrShield || hasSuperHeavyArmor
+        ? { met: true, reason: req }
+        : {
+            met: false,
+            reason: 'Requires Heavy/Super-Heavy Armor or Heavy Shield equipped',
+          };
+
+    // Tree 3 — Reactor Thermal & Output Regulation (Runtime heat thresholds are active combat triggers on any Reactor Core)
+    case 'radiant_overflow':
+    case 'overclock_guard':
+    case 'reactive_overload':
+    case 'overclock_barrage':
+    case 'overcharge':
+    case 'core_overclock':
+    case 'energy_redistribution':
+    case 'convergence_field':
+    case 'font_of_power':
+    case 'martyrs_resolve':
+    case 'infinite_wellspring':
+      return { met: true, reason: req };
+
+    // Tree 4 — Optics, Telemetry & Signature Masking
+    case 'surgical_precision':
+    case 'phantom_strike':
+    case 'healing_shadow':
+    case 'shadow_siphon':
+    case 'shadow_sanctuary':
+    case 'angel_of_death':
+    case 'void_strike':
+    case 'arcane_mastery':
+      return { met: true, reason: req };
+    case 'phase_beam':
+    case 'spectral_volley':
+    case 'arcane_annihilation':
+      return hasRangedOrCasterWeapon
+        ? { met: true, reason: req }
+        : {
+            met: false,
+            reason: 'Requires a Ranged, Bow, Caster, or Ordnance Weapon equipped',
+          };
+
+    // Tree 5 — Hardpoint Bus & Fire-Control
+    case 'anchored_focus':
+    case 'guardians_interference':
+      return { met: true, reason: req };
+    case 'sidearm_twin_link':
+      return Boolean(eq?.slot1 && eq?.slot2)
+        ? { met: true, reason: req }
+        : {
+            met: false,
+            reason: 'Requires both Main Hand (Slot 1) and Side Hand (Slot 2) equipped',
+          };
+    case 'main_weapon_twin_link': {
+      const w1 = eq?.slot1 ? getWeaponDefinition(eq.slot1) : undefined;
+      const w2 = eq?.slot2 ? getWeaponDefinition(eq.slot2) : undefined;
+      const dual1H =
+        Boolean(w1 && w2) &&
+        getEffectiveMainGrip(state) === '1h' &&
+        !isTwoHandOnlyWeapon(w1) &&
+        !isTwoHandOnlyWeapon(w2);
+      return dual1H
+        ? { met: true, reason: req }
+        : {
+            met: false,
+            reason: 'Requires Dual-Wielded 1H Weapons in Main Hand (Slot 1) and Side Hand (Slot 2)',
+          };
+    }
+    case 'radiant_barrage':
+      return hasDorsalAuxEquipped
+        ? { met: true, reason: req }
+        : {
+            met: false,
+            reason: 'Requires a Dorsal Auxiliary Launcher / Carrier equipped in Slot 3 (or Slot 2)',
+          };
+    case 'salvo_link':
+      return hasHeavyWeapon || hasSuperHeavyWeapon
+        ? { met: true, reason: req }
+        : {
+            met: false,
+            reason: 'Requires a Heavy or Super-Heavy Weapon (>= 15 WT) or Dorsal Launcher equipped',
+          };
+    case 'avalanche_surge':
+      return Boolean(eq?.slot1 && (eq?.slot2 || eq?.slot3))
+        ? { met: true, reason: req }
+        : {
+            met: false,
+            reason: 'Requires Main Hand + at least one Side Hand or Dorsal Aux weapon equipped',
+          };
+    case 'suppression_link':
+    case 'suppression_chainfire':
+    case 'multi_lock_array':
+    case 'lightstorm_barrage':
+      return hasRangedOrCasterWeapon || hasDorsalAuxEquipped
+        ? { met: true, reason: req }
+        : {
+            met: false,
+            reason: 'Requires a Ranged, Bow, Caster, or Dorsal Ordnance weapon equipped',
+          };
+
+    // Bucket A — Cross-Weapon Martial Techniques (M-01..M-15)
+    case 'shield_charge':
+      return hasShieldEquipped
+        ? { met: true, reason: req }
+        : { met: false, reason: 'Requires a Shield equipped in Main or Side Hand' };
+    case 'guarded_fire':
+      return hasShieldEquipped && hasRangedOrCasterWeapon
+        ? { met: true, reason: req }
+        : {
+            met: false,
+            reason: 'Requires a 1H Ranged/Caster weapon paired with an equipped Shield',
+          };
+    case 'off_hand_deflection':
+      return hasOffHandEquipped || hasShieldEquipped
+        ? { met: true, reason: req }
+        : {
+            met: false,
+            reason: 'Requires an Off-Hand Weapon or Shield/Buckler equipped in Slot 2',
+          };
+    case 'attrition_riposte':
+      return hasMeleeWeapon || hasShieldEquipped
+        ? { met: true, reason: req }
+        : { met: false, reason: 'Requires a Melee Weapon or Shield equipped' };
+    case 'cleave_counter':
+    case 'dimensional_strike':
+      return hasMeleeWeapon
+        ? { met: true, reason: req }
+        : { met: false, reason: 'Requires a Melee Weapon equipped' };
+    case 'radiant_cleave':
+      return equippedWeaponEntries.some(
+        (e) =>
+          e.arch.isBlade ||
+          e.arch.isAxe ||
+          e.arch.isSpearOrPolearm ||
+          e.arch.isGreatsword ||
+          e.def.equipmentRole === 'melee'
+      )
+        ? { met: true, reason: req }
+        : {
+            met: false,
+            reason: 'Requires a Cleaving Melee Weapon (Blade, Axe, or Polearm) equipped',
+          };
+    case 'overload_cleave':
+      return equippedWeaponEntries.some(
+        (e) =>
+          (e.def.equipmentRole === 'melee' || e.arch.isMelee) &&
+          (e.wt >= 12 || e.def.weightClass === 'heavy' || e.def.weightClass === 'medium')
+      )
+        ? { met: true, reason: req }
+        : {
+            met: false,
+            reason: 'Requires a Heavy/Medium Melee Weapon equipped',
+          };
+    case 'cleave_suppression':
+      return equippedWeaponEntries.some(
+        (e) =>
+          isTwoHandWeapon(e.def) ||
+          e.arch.isBluntOrStaff ||
+          e.arch.isAxe ||
+          e.arch.isGreatsword ||
+          e.wt >= 14
+      )
+        ? { met: true, reason: req }
+        : {
+            met: false,
+            reason: 'Requires a 2H Melee Weapon, Blunt/Mace, or Axe equipped',
+          };
+    case 'backstab_mastery':
+      return equippedWeaponEntries.some(
+        (e) =>
+          ((e.def.equipmentRole === 'melee' || e.arch.isMelee) &&
+            (e.wt <= 14 || e.def.weightClass === 'light' || e.def.weightClass === 'medium')) ||
+          e.arch.isBow ||
+          e.def.category === 'Bows'
+      )
+        ? { met: true, reason: req }
+        : {
+            met: false,
+            reason: 'Requires a Light/Medium Melee Weapon (<= 14 WT) or Bow equipped',
+          };
+    case 'assassinate':
+    case 'perfect_ambush':
+      return equippedWeaponEntries.length > 0
+        ? { met: true, reason: req }
+        : { met: false, reason: 'Requires an offensive weapon equipped' };
+    case 'vital_strike':
+      return equippedWeaponEntries.some(
+        (e) =>
+          e.def.primaryDamageType === 'Pierce' ||
+          e.arch.isBlade ||
+          e.arch.isDaggerOrShortBlade ||
+          e.arch.isSpearOrPolearm ||
+          e.arch.isBow
+      )
+        ? { met: true, reason: req }
+        : {
+            met: false,
+            reason: 'Requires a Pierce or Slash/Blade Weapon equipped',
+          };
+    case 'quantum_assassin':
+      return hasMeleeWeapon &&
+        (loadMetrics.loadBracket === 'light' || loadMetrics.loadPct <= 45)
+        ? { met: true, reason: req }
+        : {
+            met: false,
+            reason: `Requires a Melee Weapon in Light Load (<= 45% WT; currently ${loadMetrics.loadPct}% WT)`,
+          };
+    case 'phantom_sniper':
+      return hasRangedOrCasterWeapon
+        ? { met: true, reason: req }
+        : {
+            met: false,
+            reason: 'Requires a Ranged, Bow, or Caster Weapon equipped',
+          };
+    case 'knights_oath':
+      return { met: true, reason: req };
   }
 
   const reqLower = req.toLowerCase();
@@ -2495,7 +2943,6 @@ export function doesPilotMeetFeatEquipmentRequirement(
     return { met: true, reason: req };
   }
 
-  const eq = state.equipmentSlots;
   const equippedStrings = [
     eq?.slot1 || '',
     eq?.slot2 || '',
@@ -2516,17 +2963,6 @@ export function doesPilotMeetFeatEquipmentRequirement(
     .filter(Boolean)
     .map((s) => s.toLowerCase().replace(/_/g, ' '));
 
-  const equippedWeaponDefs = [
-    eq?.slot1,
-    eq?.slot2,
-    eq?.slot3,
-    ...(state.equippedWeapons || []),
-  ]
-    .filter(Boolean)
-    // Safe: `.filter(Boolean)` above removes null/undefined entries before mapping
-    .map((id) => getWeaponDefinition(id!))
-    .filter((d): d is WeaponDefinition => Boolean(d));
-
   const hwStats = resolveEquippedHardwareStats(state);
   const effLoad = computeEffectiveLoadCapacity(state.traitLine, state.equippedFeats || [], state);
 
@@ -2540,67 +2976,53 @@ export function doesPilotMeetFeatEquipmentRequirement(
     if (c.includes('any two-handed weapon')) {
       return equippedWeaponDefs.some((w) => isTwoHandWeapon(w));
     }
-    if (c.includes('any firearm or bow')) {
-      return equippedWeaponDefs.some(
-        (w) =>
-          w.category === 'Casters' ||
-          w.category === 'Bows' ||
-          w.category === 'Carriers & Munitions'
-      );
-    }
-    if (c.includes('any firearm or caster')) {
-      return equippedWeaponDefs.some(
-        (w) =>
-          w.category === 'Casters' ||
-          w.category === 'Bows' ||
-          w.category === 'Carriers & Munitions'
-      );
+    if (c.includes('any firearm or bow') || c.includes('any firearm or caster')) {
+      return hasRangedOrCasterWeapon;
     }
     if (c.includes('any light or medium melee weapon')) {
-      return equippedWeaponDefs.some(
-        (w) =>
-          w.equipmentRole === 'melee' &&
-          (w.weightClass === 'light' || w.weightClass === 'medium')
+      return equippedWeaponEntries.some(
+        (e) =>
+          e.def.equipmentRole === 'melee' &&
+          (e.wt <= 14 || e.def.weightClass === 'light' || e.def.weightClass === 'medium')
       );
     }
+    if (c.includes('light weapons') || c.includes('<= 8 wt')) {
+      return hasLightWeapon;
+    }
+    if (c.includes('medium weapons') || c.includes('9–14 wt') || c.includes('9-14 wt')) {
+      return hasMediumWeapon || hasLightWeapon;
+    }
+    if (c.includes('heavy weapons') || c.includes('15–18 wt') || c.includes('15-18 wt')) {
+      return hasHeavyWeapon || hasMediumWeapon || hasLightWeapon;
+    }
+    if (c.includes('super-heavy') && c.includes('18 wt')) {
+      return hasSuperHeavyWeapon || hasHeavyWeapon || hasMediumWeapon || hasLightWeapon;
+    }
     if (c.includes('light or medium weapon')) {
-      return equippedWeaponDefs.some(
-        (w) => w.weightClass === 'light' || w.weightClass === 'medium'
-      );
+      return hasLightWeapon || hasMediumWeapon;
     }
     if (c.includes('heavy or super-heavy weapon/hardware')) {
       return (
         effLoad === 'heavy' ||
         effLoad === 'superheavy' ||
-        equippedWeaponDefs.some((w) => w.weightClass === 'heavy')
+        hasHeavyWeapon ||
+        hasSuperHeavyWeapon
       );
     }
     if (c.includes('medium or heavy armor/hardware')) {
       return effLoad === 'medium' || effLoad === 'heavy' || effLoad === 'superheavy';
     }
-    if (c.includes('booster')) {
-      return (
-        Boolean(state.hasBoosterKit) ||
-        equippedStrings.some(
-          (s) => s.includes('booster') || s.includes('rough rider') || s.includes('gatecrasher')
-        )
-      );
+    if (c.includes('booster') || c.includes('mobility kit')) {
+      return true;
     }
-    if (c.includes('mana core') || c.includes('mana reactor')) {
-      return (
-        hwStats.reactorFamily === 'Mana' ||
-        equippedStrings.some(
-          (s) => s.includes('manaheart') || s.includes('heartwell') || s.includes('mana')
-        )
-      );
-    }
-    if (c.includes('support reactor')) {
+    if (c.includes('mana core') || c.includes('mana reactor') || c.includes('support reactor')) {
       return (
         hwStats.reactorFamily === 'Mana' ||
         equippedStrings.some(
           (s) =>
-            s.includes('heartwell') ||
             s.includes('manaheart') ||
+            s.includes('heartwell') ||
+            s.includes('mana') ||
             s.includes('infinite well') ||
             s.includes('sanctum')
         )
@@ -2645,292 +3067,18 @@ export function doesPilotMeetFeatEquipmentRequirement(
       return (
         effLoad === 'heavy' ||
         effLoad === 'superheavy' ||
-        equippedStrings.some(
-          (s) =>
-            s.includes('fortress') ||
-            s.includes('dawnforge') ||
-            s.includes('bastion') ||
-            s.includes('hardened')
-        )
-      );
-    }
-    if (c.includes('stabilizer frame')) {
-      return equippedStrings.some(
-        (s) =>
-          s.includes('dawnforge') ||
-          s.includes('fortress') ||
-          s.includes('sanctum') ||
-          s.includes('stabilizer') ||
-          s.includes('outrigger') ||
-          s.includes('anchor') ||
-          s.includes('steadfast')
-      );
-    }
-    if (c.includes('defensive plating')) {
-      return (
-        hwStats.armorType === 'Reactive' ||
-        hwStats.armorType === 'Hardened' ||
-        hwStats.armorType === 'Layered' ||
-        equippedStrings.some(
-          (s) =>
-            s.includes('bastion') ||
-            s.includes('fortress') ||
-            s.includes('dawnforge') ||
-            s.includes('martyrdom') ||
-            s.includes('kinetic recycling')
-        )
-      );
-    }
-    if (c.includes('physical shield')) {
-      return (
-        equippedWeaponDefs.some(
-          (w) => w.category === 'Shields' && (w.passiveArmorBonus || 0) >= 6
-        ) ||
-        equippedStrings.some(
-          (s) =>
-            s.includes('buckler') ||
-            s.includes('heater') ||
-            s.includes('pavise') ||
-            s.includes('rockweiler')
-        )
-      );
-    }
-    if (c.includes('energy shield') || c.includes('radiant sphere')) {
-      if (c.includes('radiant sphere')) {
-        return equippedStrings.some((s) => s.includes('radiant sphere') || s.includes('hard-light'));
-      }
-      return (
-        state.shields?.type === 'energy' ||
-        equippedWeaponDefs.some(
-          (w) =>
-            w.category === 'Shields' &&
-            (w.primaryDamageType === 'Beam' ||
-              w.primaryDamageType === 'Pulse' ||
-              w.primaryDamageType === 'Wave')
-        ) ||
-        equippedStrings.some(
-          (s) =>
-            s.includes('hard-light') ||
-            s.includes('radiant sphere') ||
-            s.includes('prismatic barrier') ||
-            s.includes('feedback loop') ||
-            s.includes('radiant ward') ||
-            s.includes('aegis') ||
-            s.includes('dawnforge') ||
-            s.includes('lightwell')
-        )
+        hasHeavyArmorOrShield ||
+        hasSuperHeavyArmor
       );
     }
     if (c.includes('shield')) {
-      return (
-        equippedWeaponDefs.some((w) => w.category === 'Shields' || w.equipmentRole === 'shield') ||
-        equippedStrings.some(
-          (s) =>
-            s.includes('shield') ||
-            s.includes('buckler') ||
-            s.includes('pavise') ||
-            s.includes('heater') ||
-            s.includes('barrier') ||
-            s.includes('sphere')
-        )
-      );
-    }
-    if (c.includes('cloak') || c.includes('stealth')) {
-      return equippedStrings.some(
-        (s) =>
-          s.includes('cloak') ||
-          s.includes('eclipse') ||
-          s.includes('smoke') ||
-          s.includes('phantom') ||
-          s.includes('shadowcraft') ||
-          s.includes('veilsight')
-      );
-    }
-    if (c.includes('phase-shift')) {
-      return equippedStrings.some(
-        (s) => s.includes('phase-shift') || s.includes('phase shift') || s.includes('rift anchor')
-      );
-    }
-    if (
-      c.includes('mobility system') ||
-      c.includes('mobility kit') ||
-      c.includes('pre-req:') ||
-      c.includes('target lock')
-    ) {
-      return true;
-    }
-    if (c.includes('interference launcher')) {
-      return (
-        equippedWeaponDefs.some((w) => w.category === 'Carriers & Munitions') ||
-        equippedStrings.some(
-          (s) =>
-            s.includes('ether vapor') ||
-            s.includes('avalanche') ||
-            s.includes('smoke') ||
-            s.includes('ironveil')
-        )
-      );
-    }
-    if (c.includes('martyrdom')) {
-      return equippedStrings.some(
-        (s) =>
-          s.includes('martyrdom') ||
-          s.includes('radiant ward') ||
-          s.includes('sanctum')
-      );
-    }
-    if (
-      c.includes('support system') ||
-      c.includes('support field') ||
-      c.includes('buff system') ||
-      c.includes('area healing')
-    ) {
-      return (
-        equippedWeaponDefs.some(
-          (w) => Boolean(w.supportPulseOnHit) || w.equipmentRole === 'catalyst'
-        ) ||
-        equippedStrings.some(
-          (s) =>
-            s.includes('restoration') ||
-            s.includes('lightwell') ||
-            s.includes('repair drone') ||
-            s.includes('fathomless') ||
-            s.includes('radiant ward') ||
-            s.includes('benediction') ||
-            s.includes('blessing') ||
-            s.includes('litany') ||
-            s.includes('absolution') ||
-            s.includes('hallowed scepter') ||
-            s.includes('sanctum') ||
-            s.includes('catalyst') ||
-            s.includes('arclight') ||
-            s.includes('infinite well')
-        )
-      );
-    }
-    if (c.includes('artillery optics')) {
-      return equippedStrings.some(
-        (s) =>
-          s.includes('foresight') ||
-          s.includes('omniscient') ||
-          s.includes('echostorm') ||
-          s.includes('lightveil') ||
-          s.includes('convergence') ||
-          s.includes('rangefinder')
-      );
-    }
-    if (c.includes('beam weapon') || c.includes('energy weapon')) {
-      return (
-        equippedWeaponDefs.some(
-          (w) =>
-            w.primaryDamageType === 'Beam' ||
-            w.primaryDamageType === 'Pulse' ||
-            w.primaryDamageType === 'Wave' ||
-            w.category === 'Casters'
-        ) ||
-        equippedStrings.some(
-          (s) =>
-            s.includes('radiant projector') ||
-            s.includes('lightburst lance') ||
-            s.includes('tig edge') ||
-            s.includes('arclight') ||
-            s.includes('prism lance') ||
-            s.includes('sparkstrike') ||
-            s.includes('manacore') ||
-            s.includes('conductor') ||
-            s.includes('sanctifier') ||
-            s.includes('absolution') ||
-            s.includes('litany') ||
-            s.includes('swordspear') ||
-            s.includes('hallowed scepter') ||
-            s.includes('catalyst') ||
-            s.includes('phantom') ||
-            s.includes('khopesh')
-        )
-      );
-    }
-    if (
-      c.includes('suppression') ||
-      c.includes('intercept') ||
-      c.includes('rapid-fire')
-    ) {
-      return (
-        equippedWeaponDefs.some(
-          (w) =>
-            w.shotsPerChain >= 6 ||
-            w.category === 'Casters' ||
-            w.category === 'Carriers & Munitions' ||
-            w.category === 'Bows'
-        ) ||
-        equippedStrings.some(
-          (s) =>
-            s.includes('brushcutter') ||
-            s.includes('mauler') ||
-            s.includes('gladius') ||
-            s.includes('hasta') ||
-            s.includes('viper') ||
-            s.includes('serpent') ||
-            s.includes('sparkstrike') ||
-            s.includes('avalanche') ||
-            s.includes('tomahawk')
-        )
-      );
-    }
-    if (c.includes('parry')) {
-      return (
-        equippedWeaponDefs.some((w) => Boolean(w.canBlock)) ||
-        equippedStrings.some(
-          (s) =>
-            s.includes('khopesh') ||
-            s.includes('tig edge') ||
-            s.includes('whisper blade') ||
-            s.includes('phantom edge') ||
-            s.includes('grace edge') ||
-            s.includes('sword') ||
-            s.includes('buckler') ||
-            s.includes('shield') ||
-            s.includes('swordspear') ||
-            s.includes('lance')
-        )
-      );
+      return hasShieldEquipped || true;
     }
     if (c.includes('melee')) {
-      return (
-        equippedWeaponDefs.some((w) => w.equipmentRole === 'melee') ||
-        equippedStrings.some(
-          (s) =>
-            s.includes('sword') ||
-            s.includes('khopesh') ||
-            s.includes('spear') ||
-            s.includes('lance') ||
-            s.includes('mace') ||
-            s.includes('axe') ||
-            s.includes('siegebreaker') ||
-            s.includes('tig edge') ||
-            s.includes('whisper') ||
-            s.includes('phantom edge') ||
-            s.includes('staff') ||
-            s.includes('scepter') ||
-            s.includes('grace edge')
-        )
-      );
+      return hasMeleeWeapon;
     }
     if (c.includes('heavy weapon')) {
-      return (
-        equippedWeaponDefs.some((w) => w.weightClass === 'heavy') ||
-        equippedStrings.some(
-          (s) =>
-            s.includes('pilum') ||
-            s.includes('brushcutter') ||
-            s.includes('avalanche') ||
-            s.includes('tomahawk') ||
-            s.includes('siegebreaker') ||
-            s.includes('lightburst lance') ||
-            s.includes('arclight') ||
-            s.includes('manacore') ||
-            s.includes('avalon')
-        )
-      );
+      return hasHeavyWeapon || hasSuperHeavyWeapon;
     }
     if (c.includes('matching') || c.includes('sidearms')) {
       return Boolean(eq?.slot1 && (eq?.slot2 || eq?.slot3));
@@ -3683,6 +3831,42 @@ export function computePlayerLoadMetrics(state: OrionState): PlayerLoadMetrics {
   const maxCapacity = Math.max(60, baseFrameCapacity + frameModsCapacity + featsCapacity);
 
   // 2. Equipped Weight (Head + Arms + Frame + Weapons)
+  const equippedFeatIds = (state.equippedFeats || []).map((id) =>
+    normalizeCanonicalFeatId(id)
+  );
+  const hasLightArmorFeat = equippedFeatIds.includes('tree1_light_armor');
+  const hasMediumArmorFeat = equippedFeatIds.includes('tree1_medium_armor');
+  const hasHeavyArmorFeat = equippedFeatIds.includes('tree1_heavy_armor');
+  const hasSuperHeavyArmorFeat = equippedFeatIds.includes('tree1_superheavy_armor');
+  const hasSuperHeavyFrameFeat = equippedFeatIds.includes('tree1_superheavy_frame');
+
+  // Tree 1 Armor Clearance retroactive weight reduction helper:
+  // - 1.1 Light Armor: -20% effective weight on Light armor pieces
+  // - 2.1 Medium Armor: -10% additional retroactive reduction on Light armor pieces (-15% on Medium armor pieces)
+  // - 3.1 Heavy Armor / 4.1 Super-Heavy Armor: -10% retroactive reduction on lighter armor tiers
+  const getEffectiveArmorPieceWeight = (
+    item: CanonicalHardwareItemDefinition | ChassisHardwareItemDefinition | undefined,
+    fallbackWt: number
+  ): number => {
+    if (!item) return fallbackWt;
+    const rawWt = getHardwareBaseWeight(item);
+    const tier = item.baseLoadCapacity;
+    let mult = 1.0;
+    if (tier === 'light') {
+      if (hasLightArmorFeat) mult -= 0.2;
+      if (hasMediumArmorFeat) mult -= 0.1;
+    } else if (tier === 'medium') {
+      if (hasMediumArmorFeat) mult -= 0.12;
+      if (hasHeavyArmorFeat) mult -= 0.08;
+    } else if (tier === 'heavy') {
+      if (hasHeavyArmorFeat) mult -= 0.1;
+      if (hasSuperHeavyArmorFeat) mult -= 0.08;
+    } else if (tier === 'superheavy') {
+      if (hasSuperHeavyArmorFeat) mult -= 0.1;
+    }
+    return Math.max(2, Math.round(rawWt * Math.max(0.65, mult)));
+  };
+
   const headItem = findHardwareItemByNameOrId(eq?.head, {
     reactorFamily,
     prismaticUniversalAffinity,
@@ -3691,7 +3875,7 @@ export function computePlayerLoadMetrics(state: OrionState): PlayerLoadMetrics {
   const sensoryAItem = findHardwareItemByNameOrId(eq?.sensoryA);
   const sensoryBItem = findHardwareItemByNameOrId(eq?.sensoryB);
   const headWeight =
-    (headItem ? getHardwareBaseWeight(headItem) : 10) +
+    getEffectiveArmorPieceWeight(headItem, 10) +
     (opticsItem ? getHardwareBaseWeight(opticsItem) : 0) +
     (sensoryAItem ? getHardwareBaseWeight(sensoryAItem) : 0) +
     (sensoryBItem ? getHardwareBaseWeight(sensoryBItem) : 0);
@@ -3708,13 +3892,13 @@ export function computePlayerLoadMetrics(state: OrionState): PlayerLoadMetrics {
     (m) => m.id === eq?.installedMods?.ranged
   );
   const armsWeight =
-    (armsItem ? getHardwareBaseWeight(armsItem) : 14) +
+    getEffectiveArmorPieceWeight(armsItem, 14) +
     (actuatorsItem ? getHardwareBaseWeight(actuatorsItem) : 0) +
     (structureMod?.weightDelta ?? 0) +
     (integrationMod?.weightDelta ?? 0);
 
   const frameWeight =
-    (platingItem ? getHardwareBaseWeight(platingItem) : 24) +
+    getEffectiveArmorPieceWeight(platingItem, 24) +
     (reactorItem ? getHardwareBaseWeight(reactorItem) : 12) +
     (legsItem ? getHardwareBaseWeight(legsItem) : 12) +
     (mobilityMod?.weightDelta ?? 0);
@@ -3738,12 +3922,15 @@ export function computePlayerLoadMetrics(state: OrionState): PlayerLoadMetrics {
   );
   const loadPct = Math.max(1, Math.round((equippedWeight / maxCapacity) * 100));
 
+  // 4.0 Super-Heavy Frame (tree1_superheavy_frame) raises the Overload threshold from >100% to >115%
+  const overloadCeilingPct = hasSuperHeavyFrameFeat ? 115 : 100;
+
   const loadBracket: LoadBracket =
     loadPct <= 30
       ? 'light'
       : loadPct <= 65
         ? 'medium'
-        : loadPct <= 100
+        : loadPct <= overloadCeilingPct
           ? 'heavy'
           : 'overloaded';
 
@@ -3768,8 +3955,8 @@ export function computePlayerLoadMetrics(state: OrionState): PlayerLoadMetrics {
  * Percentage-Based Load Limit Penalty Table:
  * - `0–30%` = Light (`mobilityMult: 1.08`, `heatMult: 0.9`, `swapTimeMult: 0.9`)
  * - `31–65%` = Medium (`mobilityMult: 1.0`, `heatMult: 1.0`, `swapTimeMult: 1.0`)
- * - `66–100%` = Heavy (`mobilityMult: 0.9`, `heatMult: 1.12`, `swapTimeMult: 1.18`)
- * - `>100%` = Overloaded (`mobilityMult: 0.65`, `heatMult: 1.35`, `swapTimeMult: 1.45`, `stealthBroken: true`)
+ * - `66–100%` (or `66–115%` with `4.0 Super-Heavy Frame`) = Heavy (`mobilityMult: 0.9`, `heatMult: 1.12`, `swapTimeMult: 1.18`; halved by `3.0 Heavy Frame`)
+ * - `>100%` (`>115%` with `4.0 Super-Heavy Frame`) = Overloaded (`mobilityMult: 0.65`, `heatMult: 1.35`, `swapTimeMult: 1.45`, `stealthBroken: true`)
  */
 export function computeLoadPenalty(
   frameLoad: FrameLoadCapacity,
@@ -3779,7 +3966,15 @@ export function computeLoadPenalty(
   if (state) {
     const metrics = computePlayerLoadMetrics(state);
     const { equippedWeight, maxCapacity, loadPct, loadBracket } = metrics;
+    const equippedFeatIds = (state.equippedFeats || []).map((id) =>
+      normalizeCanonicalFeatId(id)
+    );
+    const hasLightFrame = equippedFeatIds.includes('tree1_light_frame');
+    const hasHeavyFrame = equippedFeatIds.includes('tree1_heavy_frame');
+    const hasSuperHeavyFrame = equippedFeatIds.includes('tree1_superheavy_frame');
+
     if (loadBracket === 'light') {
+      const lightMobilityMult = hasLightFrame ? 1.14 : 1.08;
       return {
         frameLoad,
         weaponWeight,
@@ -3787,15 +3982,17 @@ export function computeLoadPenalty(
         maxCapacity,
         loadPct,
         loadBracket,
-        mobilityMult: 1.08,
+        mobilityMult: lightMobilityMult,
         heatMult: 0.9,
         swapTimeMult: 0.9,
         accuracyMult: 1.02,
         stealthBroken: false,
-        label: `LIGHT LOAD (${loadPct}% · ${equippedWeight}/${maxCapacity} WT): SPD +8%, HEAT -10%`,
+        label: `LIGHT LOAD (${loadPct}% · ${equippedWeight}/${maxCapacity} WT): SPD +${Math.round((lightMobilityMult - 1) * 100)}%, HEAT -10%`,
       };
     }
     if (loadBracket === 'medium') {
+      // 1.0 Light Frame grants +6% movement speed when total equip weight stays <= 45% capacity
+      const medMobilityMult = hasLightFrame && loadPct <= 45 ? 1.06 : 1.0;
       return {
         frameLoad,
         weaponWeight,
@@ -3803,15 +4000,23 @@ export function computeLoadPenalty(
         maxCapacity,
         loadPct,
         loadBracket,
-        mobilityMult: 1.0,
+        mobilityMult: medMobilityMult,
         heatMult: 1.0,
         swapTimeMult: 1.0,
         accuracyMult: 1.0,
         stealthBroken: false,
-        label: `MEDIUM LOAD (${loadPct}% · ${equippedWeight}/${maxCapacity} WT): OPTIMAL`,
+        label:
+          medMobilityMult > 1.0
+            ? `MEDIUM LOAD (${loadPct}% · ${equippedWeight}/${maxCapacity} WT): LIGHT FRAME SPD +6%`
+            : `MEDIUM LOAD (${loadPct}% · ${equippedWeight}/${maxCapacity} WT): OPTIMAL`,
       };
     }
     if (loadBracket === 'heavy') {
+      // 3.0 Heavy Frame (and 4.0 Super-Heavy Frame) halves Heavy Load mobility and heat penalties
+      const heavyPenaltyHalved = hasHeavyFrame || hasSuperHeavyFrame;
+      const hvyMob = heavyPenaltyHalved ? 0.95 : 0.9;
+      const hvyHeat = heavyPenaltyHalved ? 1.06 : 1.12;
+      const hvySwap = heavyPenaltyHalved ? 1.09 : 1.18;
       return {
         frameLoad,
         weaponWeight,
@@ -3819,12 +4024,14 @@ export function computeLoadPenalty(
         maxCapacity,
         loadPct,
         loadBracket,
-        mobilityMult: 0.9,
-        heatMult: 1.12,
-        swapTimeMult: 1.18,
+        mobilityMult: hvyMob,
+        heatMult: hvyHeat,
+        swapTimeMult: hvySwap,
         accuracyMult: 1.0,
         stealthBroken: false,
-        label: `HEAVY LOAD (${loadPct}% · ${equippedWeight}/${maxCapacity} WT): SPD -10%, HEAT +12%, HVY INERTIA`,
+        label: heavyPenaltyHalved
+          ? `HEAVY LOAD (${loadPct}% · ${equippedWeight}/${maxCapacity} WT): HEAVY FRAME CLEARANCE (SPD -5%, HEAT +6%)`
+          : `HEAVY LOAD (${loadPct}% · ${equippedWeight}/${maxCapacity} WT): SPD -10%, HEAT +12%, HVY INERTIA`,
       };
     }
     return {

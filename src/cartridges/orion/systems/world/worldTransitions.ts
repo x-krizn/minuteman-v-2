@@ -113,13 +113,8 @@ export function ensureAetherFogGraph(state: OrionState): AetherFogGraphState {
 
     for (const [coord, meta] of Object.entries(ORION_ROOM_METADATA)) {
       if (coord.startsWith('fog:')) continue;
-      const isEnd = coord === '1,-1' || meta.nodeType === 'end';
+      const isEnd = meta.nodeType === 'end';
       const edges: Partial<Record<AetherCardinalDir, string>> = {};
-      if (coord === '1,0') {
-        edges.N = '1,-1';
-      } else if (coord === '1,-1') {
-        edges.S = '1,0';
-      }
       const parsed = parseCoordPair(coord);
 
       nodes[coord] = {
@@ -139,7 +134,7 @@ export function ensureAetherFogGraph(state: OrionState): AetherFogGraphState {
         biomeId: meta.biomeId,
         trueExitDir: meta.trueExitDir,
         returnDir: isEnd ? 'S' : undefined,
-        parentNodeId: isEnd ? '1,0' : undefined,
+        parentNodeId: undefined,
         edges,
         endFeature: meta.endFeature,
       };
@@ -1893,6 +1888,44 @@ export function handleWorldRoomTransition(
       state.x = 240;
       state.y = localY;
       transitionViaAetherDoor(rooms, state, 'E', ctx);
+      return;
+    }
+    // Walking South across the southern doorway of '2,2' (Drowned Lake Threshold, cx=18..19, cy=12..13)
+    // transitions seamlessly into the dedicated 40x30 Lady of the Lake Arena ('2,1')!
+    const lakeSouthY = 14 * CHUNK_H_PX - 18;
+    if (
+      state.x >= 18 * CHUNK_W_PX + 48 &&
+      state.x < 20 * CHUNK_W_PX - 48 &&
+      state.y >= lakeSouthY &&
+      state.y < 14 * CHUNK_H_PX + 16
+    ) {
+      hibernateAllActiveExpanseEnemies(state);
+      if (!rooms['2,1'] && ORION_TUTORIAL_ROOMS['2,1']) {
+        rooms['2,1'] = ORION_TUTORIAL_ROOMS['2,1'];
+      }
+      const graph = ensureAetherFogGraph(state);
+      state.room = '2,1';
+      state.rx = 2;
+      state.ry = 1;
+      state.x = 320;
+      state.y = 24;
+      state.z = 0;
+      state.vz = 0;
+      if (state.poeCompanion) {
+        state.poeCompanion.x = state.x - 10;
+        state.poeCompanion.y = state.y - 10;
+        state.poeCompanion.hoveringObjective = false;
+      }
+      state.projectiles = [];
+      state.pickups = [];
+      state.enemies = [];
+      graph.activeNodeId = '2,1';
+      graph.loopStage = 0;
+      graph.loopDepth = 0;
+      syncRoomHierarchyState(state);
+      spawnRoomEnemies(rooms, state);
+      soundSystem.playSelect();
+      notifyOrionStateChange();
       return;
     }
   }

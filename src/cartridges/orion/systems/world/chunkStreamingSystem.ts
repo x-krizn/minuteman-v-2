@@ -909,7 +909,7 @@ export function regenerateWorldEnemiesAndOffPathTiles(
 
   if (state.clearedRooms) {
     for (const key of Object.keys(state.clearedRooms)) {
-      if (!key.endsWith(':mini_boss')) {
+      if (!key.endsWith(':mini_boss') && !key.startsWith('relic_boss:')) {
         delete state.clearedRooms[key];
       }
     }
@@ -1049,6 +1049,33 @@ function spawnChunkInitialEnemies(
   const authoredMeta = ORION_ROOM_METADATA[authoredRoomCoord];
   const chunkCharCounts: Record<string, number> = {};
   let embeddedIndex = 0;
+  const RELIC_BOSS_BY_ROOM: Record<
+    string,
+    { flag: string; title: string; color: string; hpMult: number; dmgMult: number }
+  > = {
+    '-1,2': {
+      flag: 'bog_relic_boss_1',
+      title: 'Sunken Timber Goliath (Relic Guardian I)',
+      color: '#f59e0b',
+      hpMult: 1.35,
+      dmgMult: 1.15,
+    },
+    '1,2': {
+      flag: 'bog_relic_boss_2',
+      title: 'Drowned Cloister Warden (Relic Guardian II)',
+      color: '#38bdf8',
+      hpMult: 1.35,
+      dmgMult: 1.15,
+    },
+    '2,-2': {
+      flag: 'bog_relic_boss_3',
+      title: 'Mist-Fen Elder Leviathan (Relic Guardian III)',
+      color: '#a855f7',
+      hpMult: 1.4,
+      dmgMult: 1.2,
+    },
+  };
+
   for (let r = 0; r < CHUNK_ROWS; r++) {
     for (let c = 0; c < CHUNK_COLS; c++) {
       const ch = blueprint.grid10x9[r]?.[c];
@@ -1069,7 +1096,13 @@ function spawnChunkInitialEnemies(
       chunkCharCounts[ch] = charOccurrence + 1;
       const gx = startCol + c;
       const gy = startRow + r;
-      const enemySpawnKey = `${canonicalRoomKey}:enemy:${gx},${gy}`;
+      const relicBossSpec = ch === 'K' ? RELIC_BOSS_BY_ROOM[authoredRoomCoord] : undefined;
+      if (relicBossSpec && state.flags?.[relicBossSpec.flag]) {
+        continue;
+      }
+      const enemySpawnKey = relicBossSpec
+        ? `relic_boss:${relicBossSpec.flag}`
+        : `${canonicalRoomKey}:enemy:${gx},${gy}`;
       if (state.clearedRooms?.[enemySpawnKey]) continue;
 
       const def = getEnemyDefinition(charEnemyType);
@@ -1078,12 +1111,35 @@ function spawnChunkInitialEnemies(
       const px = gx * TILE_SIZE + 8;
       const py = gy * TILE_SIZE + 8;
       const customOverrides = def.customSpawnSetup?.(state, px, py, embeddedIndex++);
-      spawnEnemyByType(state, charEnemyType, px, py, {
+      const spawned = spawnEnemyByType(state, charEnemyType, px, py, {
         ...customOverrides,
+        ...(relicBossSpec
+          ? {
+              name: relicBossSpec.title,
+              emissiveColor: relicBossSpec.color,
+              isDungeonGuardian: true,
+            }
+          : {}),
         spawnKey: enemySpawnKey,
         fogDepth: metrics.distFromSetPath,
         fogIntensity: metrics.fogIntensity,
       });
+
+      if (spawned && relicBossSpec) {
+        spawned.shields.maxCapacity = Math.round(
+          spawned.shields.maxCapacity * relicBossSpec.hpMult
+        );
+        spawned.shields.capacity = spawned.shields.maxCapacity;
+        spawned.armor.maxDurability = Math.round(
+          spawned.armor.maxDurability * relicBossSpec.hpMult
+        );
+        spawned.armor.durability = spawned.armor.maxDurability;
+        spawned.frame.maxIntegrity = Math.round(
+          spawned.frame.maxIntegrity * relicBossSpec.hpMult
+        );
+        spawned.frame.integrity = spawned.frame.maxIntegrity;
+        spawned.damage = Math.round(spawned.damage * relicBossSpec.dmgMult);
+      }
 
       if (def.companionSpawnType) {
         const compKey = `${enemySpawnKey}:companion`;

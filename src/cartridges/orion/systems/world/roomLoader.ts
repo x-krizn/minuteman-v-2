@@ -567,14 +567,17 @@ function assembleNestedWorld(): void {
 
     const isCheatRoom = coord === '-4,0';
     const isChunked = Boolean(localRoom.isChunkedExpanse);
-    const isSecretEndRoom = coord === '1,-1' || localRoom.nodeType === 'end';
+    const isLadyArena = coord === '2,1';
+    const isSecretEndRoom = localRoom.nodeType === 'end';
     const nodeType: AetherNodeType = isSecretEndRoom ? 'end' : localRoom.nodeType || 'key';
     const openDirs: AetherCardinalDir[] =
       isCheatRoom || isChunked
         ? []
-        : isSecretEndRoom
-          ? ['S']
-          : ALL_CARDINAL_DIRS;
+        : isLadyArena
+          ? ['N']
+          : isSecretEndRoom
+            ? ['S']
+            : ALL_CARDINAL_DIRS;
     const borderlessGrid = isChunked
       ? [...localRoom.grid]
       : carveRoomCardinalDoors(localRoom.grid, openDirs);
@@ -644,7 +647,7 @@ function assembleNestedWorld(): void {
             template.biomeId ||
             'global_toxic_wetlands';
 
-          const isSlotEndRoom = slot.coord === '1,-1';
+          const isSlotEndRoom = false;
           const stitchedGrid = isSlotEndRoom
             ? decorateDynamicRoomGrid(template.grid, 'end', ['S'], 'S', 'loot_cache', 1)
             : carveRoomCardinalDoors(template.grid, ALL_CARDINAL_DIRS);

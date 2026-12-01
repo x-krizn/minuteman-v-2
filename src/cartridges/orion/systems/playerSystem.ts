@@ -1774,7 +1774,7 @@ export function updateCompanionPoe(
           isQuestTarget = true;
         } else if (ch === 'S' && !state.lootedCaches[`scout:${effRoom}`]) {
           isQuestTarget = true;
-        } else if (ch === '~' && canSummonLady) {
+        } else if (ch === '!' && canSummonLady) {
           isQuestTarget = true;
         } else if (ch === 'G' && isGateSealed) {
           isQuestTarget = true;

@@ -345,52 +345,46 @@ export function updateEnvironmentalHazards(
  */
 export function awakenLadyOfTheLake(state: OrionState, ctx?: OrionCombatContext): boolean {
   state.flags = state.flags || {};
+  const effRoom = getEffectiveRoomCoord(state);
+  if (effRoom !== '2,1' && state.room !== '2,1') {
+    return false;
+  }
   const existing = state.enemies.some((e) => e.type === 'lady_of_the_lake');
-  if (existing) return false;
+  if (existing || state.flags.lady_of_the_lake_defeated) return false;
 
-  // §3.1 Sequential Acquisition Contract (Arthur -> Lady of the Lake):
-  // If the pilot gathered Bedivere's list items before defeating King Arthur, display the seal message without spawning the encounter.
-  const canBypassArthurSeal = Boolean(
-    state.flags.arthur_defeated ||
-      state.bypassProgressionGates ||
-      state.room === '-4,0'
-  );
-  if (!canBypassArthurSeal) {
-    const sealMsg =
-      "THE DARK WATER STIRS BENEATH THE MIST, YET THE SOVEREIGN'S SEAL STILL HOLDS THE LAKE AT BAY...";
+  const relicCount = Number(state.flags.bedivere_list_items || 0);
+  if (relicCount < 3 && !state.bypassProgressionGates) {
+    const missing: string[] = [];
+    if (!state.flags.bog_relic_boss_1) missing.push('[-1,2] TIMBER GOLIATH');
+    if (!state.flags.bog_relic_boss_2) missing.push('[1,2] CLOISTER WARDEN');
+    if (!state.flags.bog_relic_boss_3) missing.push('[2,-2] MIST-FEN LEVIATHAN');
+    const missingText = missing.length > 0 ? ` · REMAINING: ${missing.join(', ')}` : '';
+    const msg = `THE LAKE SHRINE HAS THREE RECESSES (${relicCount}/3 RELICS RECOVERED)${missingText}`;
+    soundSystem.playMenuBeep();
     if (ctx) {
-      ctx.say(sealMsg);
+      ctx.say(msg);
     } else {
-      state.toastText = sealMsg;
-      state.toastTimer = 3.6;
+      state.toastText = msg;
+      state.toastTimer = 3.5;
     }
     notifyOrionStateChange();
     return true;
   }
 
-  if (isChunkedExpanseRoom(state.room)) {
-    const effRoom = getEffectiveRoomCoord(state);
-    const spawnPos =
-      effRoom === '2,1'
-        ? convertBogRoomPosToUnifiedPx('2,1', 128, 90, 16, 12)
-        : { x: Math.round(state.x), y: Math.max(48, Math.round(state.y - 24)) };
-    spawnEnemyByType(state, 'lady_of_the_lake', spawnPos.x, spawnPos.y);
-  } else {
-    const { widthPx, heightPx } = getRoomDimensions(ORION_TUTORIAL_ROOMS[state.room]);
-    spawnEnemyByType(
-      state,
-      'lady_of_the_lake',
-      Math.round(widthPx * 0.5),
-      Math.round(heightPx * 0.45)
-    );
-  }
+  // Spawn Lady of the Lake in the deep water just north of the 6x4 dry center island (320, 168 in the 640x480 arena)
+  const { widthPx, heightPx } = getRoomDimensions(ORION_TUTORIAL_ROOMS['2,1']);
+  const spawnX = Math.round((widthPx || 640) * 0.5);
+  const spawnY = Math.round((heightPx || 480) * 0.34);
+  spawnEnemyByType(state, 'lady_of_the_lake', spawnX, spawnY);
+
   soundSystem.playPowerup();
-  const msg = 'THE WATER ANSWERS BEDIVERE’S LIST — LADY OF THE LAKE AWAKENED!';
+  const msg =
+    'THE THREE RELICS RESONATE ON THE ISLAND SHRINE — THE LADY OF THE LAKE RISES FROM THE SURROUNDING WATERS!';
   if (ctx) {
     ctx.say(msg);
   } else {
     state.toastText = msg;
-    state.toastTimer = 3.2;
+    state.toastTimer = 3.4;
   }
   notifyOrionStateChange();
   return true;
@@ -545,6 +539,18 @@ export function checkWorldInteractivePrompt(
     if (state.room === '-4,0') {
       candidateKey = 'cheat_term:warp';
       candidateText = '[A] TERMINAL 4: WARP';
+    } else if (effectiveRoom === '2,1' || state.room === '2,1') {
+      if (
+        !state.flags.lady_of_the_lake_defeated &&
+        !state.enemies.some((e) => e.type === 'lady_of_the_lake')
+      ) {
+        const relicCount = Number(state.flags.bedivere_list_items || 0);
+        candidateKey = `2,1:lake_shrine:${relicCount}`;
+        candidateText =
+          relicCount >= 3 || state.bypassProgressionGates
+            ? '[A] OFFER RELICS (SUMMON LADY OF THE LAKE)'
+            : `[A] EXAMINE LAKE SHRINE (${relicCount}/3 RELICS)`;
+      }
     } else {
       const lx = facingTile === '!' ? ax : tx;
       const ly = facingTile === '!' ? ay : ty;
@@ -573,14 +579,6 @@ export function checkWorldInteractivePrompt(
       const status = evaluateCathedralDoorStatus(state);
       candidateText = status.canOpen ? '[A] OPEN DOOR' : '[A] EXAMINE SEAL';
     }
-  } else if (
-    (currentTile === '~' || facingTile === '~') &&
-    Number(state.flags.bedivere_list_items || 0) >= 3 &&
-    !state.flags.lady_of_the_lake_defeated &&
-    !state.enemies.some((e) => e.type === 'lady_of_the_lake')
-  ) {
-    candidateKey = `${effectiveRoom}:lady_of_the_lake`;
-    candidateText = '[A] APPROACH WATER';
   }
 
   if (candidateKey && candidateText) {
@@ -1135,10 +1133,6 @@ export function performDirectWorldInteraction(
         }
       }
 
-      if (Number(state.flags.bedivere_list_items || 0) < 3) {
-        state.flags.bedivere_list_items = Number(state.flags.bedivere_list_items || 0) + 1;
-        addOrionInventoryItem(state, 'bedivere_relic', 1);
-      }
       const baseToast = isChest
         ? `RELIQUARY OPENED: +${earnedScrap} SCRAP & ${traitGem.toUpperCase()}`
         : `FOUND +${earnedScrap} SCRAP & SUPPLIES`;
@@ -1196,6 +1190,8 @@ export function performDirectWorldInteraction(
         }
         state.salvageScrap += 200;
         state.flags.poe_lantern_gift = true;
+        state.flags.bedivere_list_items = 3;
+        addOrionInventoryItem(state, 'bedivere_relic', 3);
         for (const id of [
           'demantoid_flask',
           'grail_water',
@@ -1206,7 +1202,7 @@ export function performDirectWorldInteraction(
           addOrionInventoryItem(state, id, 1);
         }
         soundSystem.playPowerup();
-        ctx.say('GRANTED +5 ALL GEMSTONES, +200 SCRAP & RELIC KEYS');
+        ctx.say('GRANTED +5 ALL GEMSTONES, +200 SCRAP, 3 BEDIVERE RELICS & RELIC KEYS');
         notifyOrionStateChange();
         return true;
       }
@@ -1235,6 +1231,7 @@ export function performDirectWorldInteraction(
       const warpTargets = [
         { room: '0,0', x: 128, y: 88, label: 'FIRST CAMPFIRE SANCTUARY' },
         { room: '0,-2', x: 128, y: 88, label: 'POE LANTERN CLEARING' },
+        { room: '2,1', x: 320, y: 248, label: 'LADY OF THE LAKE ARENA (40x30)' },
         { room: '3,0', x: 120, y: 96, label: 'MAIN BOG GATEHOUSE' },
         { room: '3,2', x: 128, y: 88, label: 'BOG THRESHOLD CAMPFIRE & DUNGEON' },
         { room: '4,0', x: 72, y: 72, label: 'CAMELOT BORDER TOWN' },
@@ -1276,6 +1273,10 @@ export function performDirectWorldInteraction(
       ctx.say(`WARPED TO ${dest.label}`);
       notifyOrionStateChange();
       return true;
+    }
+
+    if (effectiveRoom === '2,1' || state.room === '2,1') {
+      return awakenLadyOfTheLake(state, ctx);
     }
 
     const lx = facingTile === '!' ? ax : tx;
@@ -1374,14 +1375,6 @@ export function performDirectWorldInteraction(
       );
       return true;
     }
-  }
-
-  if (
-    (currentTile === '~' || facingTile === '~') &&
-    Number(state.flags.bedivere_list_items || 0) >= 3 &&
-    !state.flags.lady_of_the_lake_defeated
-  ) {
-    return awakenLadyOfTheLake(state, ctx);
   }
 
   return false;
@@ -1787,6 +1780,31 @@ export function executeWorldInteraction(
       facingTile === '1' || facingTile === '2' || facingTile === '3' || facingTile === '!'
         ? ay
         : ty;
+    if ((facingTile === '!' || currentTile === '!') && (effectiveRoom === '2,1' || state.room === '2,1')) {
+      const relicCount = Number(state.flags.bedivere_list_items || 0);
+      state.contextMenu = {
+        title: 'LAKE SHRINE PEDESTAL',
+        targetType: 'water',
+        targetKey: '2,1:lady_of_the_lake_pedestal',
+        tx: sx,
+        ty: sy,
+        x: sx * TILE_SIZE + 8,
+        y: sy * TILE_SIZE + 8,
+        selectedIndex: 0,
+        options: [
+          {
+            id: 'primary',
+            label:
+              relicCount >= 3
+                ? 'Offer the Three Relics (Summon Lady of the Lake)'
+                : `Examine Relic Recesses (${relicCount}/3 Relics)`,
+          },
+          { id: 'inspect', label: 'Inspect' },
+          { id: 'leave', label: 'Step Back' },
+        ],
+      };
+      return true;
+    }
     state.contextMenu = {
       title: state.room === '-4,0' ? 'DIAGNOSTIC TERMINAL' : 'IRON COUNTERWEIGHT',
       targetType: 'switch',
@@ -1826,27 +1844,6 @@ export function executeWorldInteraction(
           id: 'primary',
           label: isCathedral ? 'Push the Great Doors' : 'Unbar the Gate',
         },
-        { id: 'inspect', label: 'Inspect' },
-        { id: 'leave', label: 'Step Back' },
-      ],
-    };
-    return true;
-  }
-
-  if (
-    (currentTile === '~' || facingTile === '~') &&
-    Number(state.flags.bedivere_list_items || 0) >= 3 &&
-    !state.flags.lady_of_the_lake_defeated
-  ) {
-    state.contextMenu = {
-      title: 'STILL SANCTUM WATERS',
-      targetType: 'water',
-      targetKey: `${effectiveRoom}:lady_of_the_lake`,
-      x: state.x,
-      y: state.y,
-      selectedIndex: 0,
-      options: [
-        { id: 'primary', label: 'Hold Relics Over the Water' },
         { id: 'inspect', label: 'Inspect' },
         { id: 'leave', label: 'Step Back' },
       ],

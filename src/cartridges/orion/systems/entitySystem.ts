@@ -234,7 +234,40 @@ export function spawnRoomEnemies(
         continue;
       }
 
-      const enemySpawnKey = `${canonicalRoomKey}:enemy:${x},${y}`;
+      const RELIC_BOSS_BY_ROOM: Record<
+        string,
+        { flag: string; title: string; color: string; hpMult: number; dmgMult: number }
+      > = {
+        '-1,2': {
+          flag: 'bog_relic_boss_1',
+          title: 'Sunken Timber Goliath (Relic Guardian I)',
+          color: '#f59e0b',
+          hpMult: 1.35,
+          dmgMult: 1.15,
+        },
+        '1,2': {
+          flag: 'bog_relic_boss_2',
+          title: 'Drowned Cloister Warden (Relic Guardian II)',
+          color: '#38bdf8',
+          hpMult: 1.35,
+          dmgMult: 1.15,
+        },
+        '2,-2': {
+          flag: 'bog_relic_boss_3',
+          title: 'Mist-Fen Elder Leviathan (Relic Guardian III)',
+          color: '#a855f7',
+          hpMult: 1.4,
+          dmgMult: 1.2,
+        },
+      };
+      const relicBossSpec = char === 'K' ? RELIC_BOSS_BY_ROOM[state.room] : undefined;
+      if (relicBossSpec && state.flags?.[relicBossSpec.flag]) {
+        continue;
+      }
+
+      const enemySpawnKey = relicBossSpec
+        ? `relic_boss:${relicBossSpec.flag}`
+        : `${canonicalRoomKey}:enemy:${x},${y}`;
       if (!isRepeatableBog && state.clearedRooms[enemySpawnKey]) {
         continue;
       }
@@ -247,8 +280,31 @@ export function spawnRoomEnemies(
       const customOverrides = def.customSpawnSetup?.(state, px, py, countOfType);
       const spawned = spawnEnemyByType(state, type, px, py, {
         ...customOverrides,
+        ...(relicBossSpec
+          ? {
+              name: relicBossSpec.title,
+              emissiveColor: relicBossSpec.color,
+              isDungeonGuardian: true,
+            }
+          : {}),
         spawnKey: enemySpawnKey,
       });
+
+      if (spawned && relicBossSpec) {
+        spawned.shields.maxCapacity = Math.round(
+          spawned.shields.maxCapacity * relicBossSpec.hpMult
+        );
+        spawned.shields.capacity = spawned.shields.maxCapacity;
+        spawned.armor.maxDurability = Math.round(
+          spawned.armor.maxDurability * relicBossSpec.hpMult
+        );
+        spawned.armor.durability = spawned.armor.maxDurability;
+        spawned.frame.maxIntegrity = Math.round(
+          spawned.frame.maxIntegrity * relicBossSpec.hpMult
+        );
+        spawned.frame.integrity = spawned.frame.maxIntegrity;
+        spawned.damage = Math.round(spawned.damage * relicBossSpec.dmgMult);
+      }
 
       // Scale Sunken Bog Crypts Looping Dungeon enemies by active Loop Cycle & Floor
       if (spawned && state.room.startsWith('dng_f')) {
@@ -652,6 +708,34 @@ export function updateEnemies(
       }
       state.enemies.splice(i, 1);
       state.flags = state.flags || {};
+
+      if (e.spawnKey?.startsWith('relic_boss:')) {
+        const relicFlag = e.spawnKey.replace('relic_boss:', '');
+        if (!state.flags[relicFlag]) {
+          state.flags[relicFlag] = true;
+          const nextCount = Math.min(3, Number(state.flags.bedivere_list_items || 0) + 1);
+          state.flags.bedivere_list_items = nextCount;
+          addOrionInventoryItem(state, 'bedivere_relic', 1);
+          spawnParticles(
+            state,
+            e.x,
+            e.y,
+            e.z + 12,
+            14,
+            '#fde047',
+            `BEDIVERE RELIC (${nextCount}/3)`
+          );
+          soundSystem.playPowerup();
+          const relicMsg =
+            relicFlag === 'bog_relic_boss_1'
+              ? `SUNKEN TIMBER GOLIATH VANQUISHED! · RECOVERED BEDIVERE RELIC I: CHALICE OF THE WEEPING WILLOW (${nextCount}/3)`
+              : relicFlag === 'bog_relic_boss_2'
+                ? `DROWNED CLOISTER WARDEN VANQUISHED! · RECOVERED BEDIVERE RELIC II: SILVER ASTROLABE OF AVALON (${nextCount}/3)`
+                : `MIST-FEN ELDER LEVIATHAN VANQUISHED! · RECOVERED BEDIVERE RELIC III: TARNISHED SCABBARD OF EXCALIBUR (${nextCount}/3)`;
+          ctx.say(relicMsg);
+          notifyOrionStateChange();
+        }
+      }
 
       def?.onDeath?.(state, e, ctx);
       syncPostTutorialFrameLevel(state, ctx);

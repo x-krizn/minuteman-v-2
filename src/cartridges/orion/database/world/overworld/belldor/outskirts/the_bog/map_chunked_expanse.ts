@@ -48,44 +48,87 @@ export const mapBogChunkedExpanse: MapDefinition = {
     { cx: 23, cy: 9, title: 'Dungeon Threshold Causeway (North)', orientation: 'H' },
     { cx: 23, cy: 10, title: 'Dungeon Threshold Causeway (South)', orientation: 'H' },
 
-    // North-South Campfire <-> Ruin <-> Poe Lantern & Southern Causeway (cx = 12..13)
-    { cx: 12, cy: 8, title: 'Monastic Ruin Steps (West)', orientation: 'V' },
-    { cx: 13, cy: 8, title: 'Monastic Ruin Steps (East)', orientation: 'V' },
+    // East-West Lower-Mid Bog Loop Corridors (cy = 12..13: -2,1 <-> -1,1 <-> 0,1 <-> 1,1 <-> 2,2)
+    { cx: 8, cy: 12, title: 'Fallen Root Bridge (North)', orientation: 'H' },
+    { cx: 8, cy: 13, title: 'Fallen Root Bridge (South)', orientation: 'H' },
+    { cx: 11, cy: 12, title: 'Timber Mire Crossing (North)', orientation: 'H' },
+    { cx: 11, cy: 13, title: 'Timber Mire Crossing (South)', orientation: 'H' },
+    { cx: 14, cy: 12, title: 'Southern Causeway Span (North)', orientation: 'H' },
+    { cx: 14, cy: 13, title: 'Southern Causeway Span (South)', orientation: 'H' },
+    { cx: 17, cy: 12, title: 'Lake Threshold Span (North)', orientation: 'H' },
+    { cx: 17, cy: 13, title: 'Lake Threshold Span (South)', orientation: 'H' },
+
+    // East-West Southern Relic Boss Loop Corridors (cy = 15..16: -1,2 <-> 0,2 <-> 1,2)
+    { cx: 11, cy: 15, title: 'Goliath Bell-Tower Causeway (North)', orientation: 'H' },
+    { cx: 11, cy: 16, title: 'Goliath Bell-Tower Causeway (South)', orientation: 'H' },
+    { cx: 14, cy: 15, title: 'Cloister Sanctum Causeway (North)', orientation: 'H' },
+    { cx: 14, cy: 16, title: 'Cloister Sanctum Causeway (South)', orientation: 'H' },
+
+    // East-West Upper-Mid Northern Loop Corridors (cy = 6..7: 0,-1 <-> 1,-1 <-> 2,-1 <-> 3,-1)
+    { cx: 14, cy: 6, title: 'Northern Reed Causeway (North)', orientation: 'H' },
+    { cx: 14, cy: 7, title: 'Northern Reed Causeway (South)', orientation: 'H' },
+    { cx: 17, cy: 6, title: 'Northern Mist Fen Trail (North)', orientation: 'H' },
+    { cx: 17, cy: 7, title: 'Northern Mist Fen Trail (South)', orientation: 'H' },
+    { cx: 20, cy: 6, title: 'Northern Mist Fen Trail (North)', orientation: 'H' },
+    { cx: 20, cy: 7, title: 'Northern Mist Fen Trail (South)', orientation: 'H' },
+
+    // East-West Northern Relic Boss #3 Corridors (cy = 3..4: 0,-2 <-> 2,-2 <-> 3,-2)
+    { cx: 14, cy: 3, title: 'Lantern Mist-Fen Causeway', orientation: 'H' },
+    { cx: 14, cy: 4, title: 'Lantern Mist-Fen Causeway', orientation: 'H' },
+    { cx: 15, cy: 3, title: 'Lantern Mist-Fen Causeway', orientation: 'H' },
+    { cx: 15, cy: 4, title: 'Lantern Mist-Fen Causeway', orientation: 'H' },
+    { cx: 16, cy: 3, title: 'Lantern Mist-Fen Causeway', orientation: 'H' },
+    { cx: 16, cy: 4, title: 'Lantern Mist-Fen Causeway', orientation: 'H' },
+    { cx: 17, cy: 3, title: 'Lantern Mist-Fen Causeway', orientation: 'H' },
+    { cx: 17, cy: 4, title: 'Lantern Mist-Fen Causeway', orientation: 'H' },
+    { cx: 20, cy: 3, title: 'Leviathan Watch Span (North)', orientation: 'H' },
+    { cx: 20, cy: 4, title: 'Leviathan Watch Span (South)', orientation: 'H' },
+
+    // North-South Connectors (cy = 5, 8, 11, 14)
+    { cx: 6, cy: 11, title: 'Hollow Root Descent (West)', orientation: 'V' },
+    { cx: 7, cy: 11, title: 'Hollow Root Descent (East)', orientation: 'V' },
+    { cx: 9, cy: 11, title: 'Rotting Timber Descent (West)', orientation: 'V' },
+    { cx: 10, cy: 11, title: 'Rotting Timber Descent (East)', orientation: 'V' },
+    { cx: 9, cy: 14, title: 'Timber Goliath Approach (West)', orientation: 'V' },
+    { cx: 10, cy: 14, title: 'Timber Goliath Approach (East)', orientation: 'V' },
+
     { cx: 12, cy: 5, title: 'Lantern Shrine Walk (West)', orientation: 'V' },
     { cx: 13, cy: 5, title: 'Lantern Shrine Walk (East)', orientation: 'V' },
+    { cx: 12, cy: 8, title: 'Monastic Ruin Steps (West)', orientation: 'V' },
+    { cx: 13, cy: 8, title: 'Monastic Ruin Steps (East)', orientation: 'V' },
     { cx: 12, cy: 11, title: 'Southern Causeway Steps (West)', orientation: 'V' },
     { cx: 13, cy: 11, title: 'Southern Causeway Steps (East)', orientation: 'V' },
+    { cx: 12, cy: 14, title: 'Bell-Tower Steps (West)', orientation: 'V' },
+    { cx: 13, cy: 14, title: 'Bell-Tower Steps (East)', orientation: 'V' },
 
-    // North-South Temple <-> Pylon Grove (cx = 15..16)
     { cx: 15, cy: 8, title: 'Pylon Sanctuary Walk (West)', orientation: 'V' },
     { cx: 16, cy: 8, title: 'Pylon Sanctuary Walk (East)', orientation: 'V' },
+    { cx: 15, cy: 11, title: 'Submerged Temple Steps (West)', orientation: 'V' },
+    { cx: 16, cy: 11, title: 'Submerged Temple Steps (East)', orientation: 'V' },
+    { cx: 15, cy: 14, title: 'Drowned Cloister Steps (West)', orientation: 'V' },
+    { cx: 16, cy: 14, title: 'Drowned Cloister Steps (East)', orientation: 'V' },
 
-    // North-South Marsh <-> Lady of the Lake Sanctum (cx = 18..19)
+    { cx: 18, cy: 5, title: 'Leviathan Basin Approach (West)', orientation: 'V' },
+    { cx: 19, cy: 5, title: 'Leviathan Basin Approach (East)', orientation: 'V' },
+    { cx: 18, cy: 8, title: 'Reed Hollow Steps (West)', orientation: 'V' },
+    { cx: 19, cy: 8, title: 'Reed Hollow Steps (East)', orientation: 'V' },
     { cx: 18, cy: 11, title: 'Drowned Sanctum Causeway (West)', orientation: 'V' },
     { cx: 19, cy: 11, title: 'Drowned Sanctum Causeway (East)', orientation: 'V' },
 
-    // North-South Northern Bog Hollow <-> Exit Gate (cx = 21..22)
+    { cx: 21, cy: 5, title: 'Fen Watch Steps (West)', orientation: 'V' },
+    { cx: 22, cy: 5, title: 'Fen Watch Steps (East)', orientation: 'V' },
     { cx: 21, cy: 8, title: 'Northern Bastion Path (West)', orientation: 'V' },
     { cx: 22, cy: 8, title: 'Northern Bastion Path (East)', orientation: 'V' },
-
-    // Northern Loop Causeway connecting Ruin/Pylon (0,-1 & 1,-1) <-> Northern Bog Hollow (3,-1)
-    { cx: 14, cy: 6, title: 'Northern Reed Causeway', orientation: 'H' },
-    { cx: 14, cy: 7, title: 'Northern Reed Causeway', orientation: 'H' },
-    { cx: 17, cy: 6, title: 'Northern Mist Fen Trail', orientation: 'H' },
-    { cx: 17, cy: 7, title: 'Northern Mist Fen Trail', orientation: 'H' },
-    { cx: 18, cy: 6, title: 'Northern Mist Fen Trail', orientation: 'H' },
-    { cx: 18, cy: 7, title: 'Northern Mist Fen Trail', orientation: 'H' },
-    { cx: 19, cy: 6, title: 'Northern Mist Fen Trail', orientation: 'H' },
-    { cx: 19, cy: 7, title: 'Northern Mist Fen Trail', orientation: 'H' },
-    { cx: 20, cy: 6, title: 'Northern Mist Fen Trail', orientation: 'H' },
-    { cx: 20, cy: 7, title: 'Northern Mist Fen Trail', orientation: 'H' },
   ],
   zoneFeatures: [
     { name: 'Drop-Pod Impact Crater (-3,0 · Chunks 3..4, 9..10)', status: 'LOCKED', coord: '-3,-1' },
+    { name: 'Hollow Timber Boss Lair (-1,2 · Relic Boss #1)', status: 'LOCKED', coord: '-3,-1' },
     { name: 'Bog Outskirts Campfire (0,0 · Chunks 12..13, 9..10)', status: 'LOCKED', coord: '-3,-1' },
     { name: 'Poe Lantern Clearing (0,-2 · Chunks 12..13, 3..4)', status: 'LOCKED', coord: '-3,-1' },
     { name: "Sir Bedivere's Temple (1,0 · Chunks 15..16, 9..10)", status: 'LOCKED', coord: '-3,-1' },
-    { name: 'Lady of the Lake Arena (2,1 · Chunks 18..19, 12..13)', status: 'LOCKED', coord: '-3,-1' },
+    { name: 'Drowned Cloister Boss Sanctum (1,2 · Relic Boss #2)', status: 'LOCKED', coord: '-3,-1' },
+    { name: 'Mist-Fen Leviathan Basin (2,-2 · Relic Boss #3)', status: 'LOCKED', coord: '-3,-1' },
+    { name: 'Drowned Lake Threshold -> 40x30 Lady of the Lake Arena (2,2 -> 2,1)', status: 'LOCKED', coord: '-3,-1' },
     { name: 'Main Bog Exit Gatehouse (3,0 · Chunks 21..22, 9..10)', status: 'LOCKED', coord: '-3,-1' },
     {
       name: 'Bog Threshold Campfire & Dungeon Entrance (3,2 · Chunks 24..25, 9..10)',

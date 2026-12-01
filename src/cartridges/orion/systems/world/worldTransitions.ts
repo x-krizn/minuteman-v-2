@@ -1529,11 +1529,18 @@ export function getRoomWorldInfo(state: OrionState): {
   const cleanRoomTitle = stripParentAreaDesignator(rawRoomTitle) || rawRoomTitle;
   const rawBannerTitle =
     activeNode?.bannerTitle || meta?.bannerTitle || cleanRoomTitle.toUpperCase();
-  const cleanBannerTitle =
+  const baseBannerTitle =
     stripParentAreaDesignator(rawBannerTitle) || cleanRoomTitle.toUpperCase();
+  const isSunkenCryptRoom = effRoom.startsWith('dng_f') || state.room.startsWith('dng_f');
+  const activeLoopCycle = Math.max(1, Number(state.flags?.bog_dungeon_loop || 1));
+  const cleanBannerTitle = isSunkenCryptRoom
+    ? `${baseBannerTitle} · LOOP ${activeLoopCycle}`
+    : baseBannerTitle;
 
   return {
-    roomTitle: cleanRoomTitle,
+    roomTitle: isSunkenCryptRoom
+      ? `${cleanRoomTitle} [Loop ${activeLoopCycle}]`
+      : cleanRoomTitle,
     roomScope: meta?.scope || 'local',
     nodeType: activeNode?.nodeType || meta?.nodeType || 'key',
     trueExitDir: activeNode?.trueExitDir || meta?.trueExitDir,

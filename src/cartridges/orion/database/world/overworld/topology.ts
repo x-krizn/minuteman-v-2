@@ -38,7 +38,19 @@ import {
   roomDownedTreesWest,
   roomDropPodCrater,
 } from './belldor/outskirts/the_bog/map_drop_zone';
+import {
+  BOG_SUNKEN_CRYPT_DUNGEON_ROOM_COORDS,
+  BOG_SUNKEN_CRYPT_DUNGEON_ROOMS,
+  isBogSunkenCryptDungeonRoom,
+  parseBogDungeonRoomCoord,
+} from './belldor/outskirts/the_bog/map_sunken_crypt_dungeon';
 import { room70TyrranusWaygateLanding } from './tyrranus/frontier/marble_gatehead/map_gatehead';
+
+export {
+  BOG_SUNKEN_CRYPT_DUNGEON_ROOM_COORDS,
+  isBogSunkenCryptDungeonRoom,
+  parseBogDungeonRoomCoord,
+};
 
 /**
  * Re-exported `KeyNodeRouteDescriptor`, `RoomChunkPlacementSpec`, and `SetPathCorridorSpec` types for overworld topology consumers.
@@ -84,6 +96,7 @@ const AUTHORED_OVERWORLD_ROOMS: RoomDefinition[] = [
   room3Neg1BogLoopHollow,
   room30BogExitPerimeter,
   room32BogDungeonCampfire,
+  ...BOG_SUNKEN_CRYPT_DUNGEON_ROOMS,
   room31OrcEncampmentSiege,
   room40BorderTownMarket,
   room4Neg1BorderTownBarracks,

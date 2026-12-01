@@ -25,7 +25,12 @@ export const mapBogChunkedExpanse: MapDefinition = {
     'Unified 260x162 tile (26x18 screen chunks, 4,160x2,592 px) seamless Bog sector where all authored M00 The Bog RoomDefinitions (-3,0 Drop Pod through 3,0 Exit Gate, 0,-2 Poe Lantern, and 2,1 Lady of the Lake) are placed directly onto the grid by coordinate and size, connected by Set-Path corridor chunks, and surrounded by dynamic off-path Aether Fog with Lantern Anchors and Fog Loop Dungeons.',
   localRoomCoords: ['-3,-1'],
   globalRoomSlots: [],
-  connectedMapIds: ['map_bog_drop_zone', 'map_deep_bog_maze', 'map_border_town_market'],
+  connectedMapIds: [
+    'map_bog_drop_zone',
+    'map_deep_bog_maze',
+    'map_bog_sunken_crypts',
+    'map_border_town_market',
+  ],
   corridorChunks: [
     // East-West Main Bog Trail Corridors (cy = 9..10)
     { cx: 5, cy: 9, title: 'Hollow Mire Causeway (North)', orientation: 'H' },

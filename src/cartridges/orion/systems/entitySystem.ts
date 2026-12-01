@@ -245,10 +245,37 @@ export function spawnRoomEnemies(
       spawnCountsByType[type] = countOfType + 1;
 
       const customOverrides = def.customSpawnSetup?.(state, px, py, countOfType);
-      spawnEnemyByType(state, type, px, py, {
+      const spawned = spawnEnemyByType(state, type, px, py, {
         ...customOverrides,
         spawnKey: enemySpawnKey,
       });
+
+      // Scale Sunken Bog Crypts Looping Dungeon enemies by active Loop Cycle & Floor
+      if (spawned && state.room.startsWith('dng_f')) {
+        const loopCycle = Math.max(1, Number(state.flags?.bog_dungeon_loop || 1));
+        const floorNum = Number(state.room[5]) || 1;
+        const isBossRoom = state.room.endsWith('_r4');
+        const hpScale =
+          (1 + (loopCycle - 1) * 0.35 + (floorNum - 1) * 0.15) *
+          (isBossRoom && char === 'K' ? 1.25 : 1.0);
+        const dmgScale = 1 + (loopCycle - 1) * 0.22 + (floorNum - 1) * 0.1;
+        spawned.shields.maxCapacity = Math.round(spawned.shields.maxCapacity * hpScale);
+        spawned.shields.capacity = spawned.shields.maxCapacity;
+        spawned.armor.maxDurability = Math.round(spawned.armor.maxDurability * hpScale);
+        spawned.armor.durability = spawned.armor.maxDurability;
+        spawned.frame.maxIntegrity = Math.round(spawned.frame.maxIntegrity * hpScale);
+        spawned.frame.integrity = spawned.frame.maxIntegrity;
+        spawned.damage = Math.round(spawned.damage * dmgScale);
+        if (isBossRoom && char === 'K') {
+          spawned.isDungeonGuardian = true;
+          spawned.name =
+            floorNum === 1
+              ? `Mire Warden (Loop ${loopCycle})`
+              : floorNum === 2
+                ? `Crypt Sentinel (Loop ${loopCycle})`
+                : `Abyssal Core Guardian (Loop ${loopCycle})`;
+        }
+      }
 
       if (def.companionSpawnType) {
         // Safe: short-circuited by `def.companionSpawnChar &&` before the `.some()` callback

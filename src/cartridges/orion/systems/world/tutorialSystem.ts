@@ -62,6 +62,10 @@ import {
   syncRoomHierarchyState,
 } from './worldTransitions';
 import {
+  isBogSunkenCryptDungeonRoom,
+  parseBogDungeonRoomCoord,
+} from '../../database/world/overworld/topology';
+import {
   computeChunkFogMetrics,
   fastTravelFromDeepDungeonToSafeSpot,
   hibernateAllActiveExpanseEnemies,
@@ -69,6 +73,176 @@ import {
   SUNKEN_BOG_EXPANSE_ROOM_ID,
   updateChunkedRoomStreaming,
 } from './chunkStreamingSystem';
+
+/**
+ * Clears all room clear flags and cache looted flags for the 12 Sunken Bog Crypts dungeon rooms
+ * so a new dungeon dive or Loop Cycle (`Cycle + 1`) repopulates all 3 floors, bosses, caches, and chests.
+ */
+export function resetBogSunkenCryptDungeonProgress(state: OrionState): void {
+  if (state.clearedRooms) {
+    for (const key of Object.keys(state.clearedRooms)) {
+      if (key.startsWith('dng_f')) {
+        delete state.clearedRooms[key];
+      }
+    }
+  }
+  if (state.lootedCaches) {
+    for (const key of Object.keys(state.lootedCaches)) {
+      if (key.startsWith('dng_f')) {
+        delete state.lootedCaches[key];
+      }
+    }
+  }
+}
+
+/**
+ * Enters or transitions to a target floor (`1..3`) of the Sunken Bog Crypts Looping Dungeon (`dng_f1_r1`, `dng_f2_r1`, `dng_f3_r1`).
+ * When `resetFloors` is true (on initial dive from `3,2` or when looping deeper into `Cycle + 1`), resets all 12 dungeon rooms.
+ */
+export function enterBogSunkenCryptFloor(
+  rooms: Record<string, string[]>,
+  state: OrionState,
+  targetFloor: 1 | 2 | 3,
+  loopCycle: number,
+  resetFloors: boolean,
+  ctx?: OrionCombatContext
+): boolean {
+  if (isChunkedExpanseRoom(state.room)) {
+    hibernateAllActiveExpanseEnemies(state);
+  }
+  state.flags = state.flags || {};
+  const clampedLoop = Math.max(1, Math.round(loopCycle));
+  state.flags.bog_dungeon_loop = clampedLoop;
+  state.flags.bog_dungeon_floor = targetFloor;
+  const prevMaxLoop = Number(state.flags.bog_dungeon_max_loop || 1);
+  if (clampedLoop > prevMaxLoop) {
+    state.flags.bog_dungeon_max_loop = clampedLoop;
+  }
+
+  if (resetFloors) {
+    resetBogSunkenCryptDungeonProgress(state);
+  }
+
+  const targetRoom = `dng_f${targetFloor}_r1`;
+  if (!rooms[targetRoom] && ORION_TUTORIAL_ROOMS[targetRoom]) {
+    rooms[targetRoom] = ORION_TUTORIAL_ROOMS[targetRoom];
+  }
+
+  state.frame.integrity = state.frame.maxIntegrity || 200;
+  state.frame.state = 'Operational';
+  state.armor.durability = state.armor.maxDurability;
+  state.shields.capacity = state.shields.maxCapacity;
+  state.shields.overloaded = false;
+  state.heat = 0;
+
+  state.room = targetRoom;
+  state.rx = 10 + targetFloor;
+  state.ry = 1;
+  state.x = 88;
+  state.y = 88;
+  state.z = 0;
+  state.vz = 0;
+  state.vx = 0;
+  state.vy = 0;
+  state.projectiles = [];
+  state.pickups = [];
+  state.enemies = [];
+  state.flickerTimer = 0.55;
+  state.spawnGraceTimer = 2.5;
+  if (state.poeCompanion) {
+    state.poeCompanion.x = state.x - 10;
+    state.poeCompanion.y = state.y - 10;
+    state.poeCompanion.hoveringObjective = false;
+  }
+
+  syncRoomHierarchyState(state);
+  spawnRoomEnemies(rooms, state);
+  soundSystem.playPowerup();
+
+  const floorTitle =
+    targetFloor === 1
+      ? 'B1F SUNKEN MIRE VESTIBULE'
+      : targetFloor === 2
+        ? 'B2F DROWNED RELIQUARY CATACOMBS'
+        : 'B3F ABYSSAL CONDUIT VAULTS';
+  const msg =
+    resetFloors && clampedLoop > 1
+      ? `ABYSSAL LOOP CYCLE ${clampedLoop} ENGAGED -> ${floorTitle} (THREAT & REWARDS ESCALATED)`
+      : `ENTERED SUNKEN BOG CRYPTS -> ${floorTitle} [LOOP ${clampedLoop}]`;
+  if (ctx) {
+    ctx.say(msg);
+  } else {
+    state.toastText = msg;
+    state.toastTimer = 3.0;
+  }
+  notifyOrionStateChange();
+  return true;
+}
+
+/**
+ * Extracts the pilot from the Sunken Bog Crypts Looping Dungeon back to the Bog Threshold Campfire & Waygate (`3,2`).
+ */
+export function extractFromBogSunkenCryptToCampfire(
+  rooms: Record<string, string[]>,
+  state: OrionState,
+  ctx?: OrionCombatContext
+): boolean {
+  const placement = getUnifiedBogRoomPlacement('3,2');
+  const unifiedPos = convertBogRoomPosToUnifiedPx('3,2', 168, 88, 18, 13);
+
+  state.frame.integrity = state.frame.maxIntegrity || 200;
+  state.frame.state = 'Operational';
+  state.armor.durability = state.armor.maxDurability;
+  state.shields.capacity = state.shields.maxCapacity;
+  state.shields.overloaded = false;
+  state.heat = 0;
+
+  if (placement) {
+    state.room = SUNKEN_BOG_EXPANSE_ROOM_ID;
+    state.rx = placement.rx;
+    state.ry = placement.ry;
+    state.x = unifiedPos.x;
+    state.y = unifiedPos.y;
+  } else {
+    state.room = '3,2';
+    state.rx = 3;
+    state.ry = 2;
+    state.x = 168;
+    state.y = 88;
+  }
+  state.z = 0;
+  state.vz = 0;
+  state.vx = 0;
+  state.vy = 0;
+  state.projectiles = [];
+  state.pickups = [];
+  state.enemies = [];
+  state.flickerTimer = 0.5;
+  state.spawnGraceTimer = 3.0;
+  if (state.poeCompanion) {
+    state.poeCompanion.x = state.x - 10;
+    state.poeCompanion.y = state.y - 10;
+    state.poeCompanion.hoveringObjective = false;
+  }
+
+  syncRoomHierarchyState(state);
+  if (isChunkedExpanseRoom(state.room)) {
+    updateChunkedRoomStreaming(rooms, state, true);
+  } else {
+    spawnRoomEnemies(rooms, state);
+  }
+  soundSystem.playPowerup();
+  const loopCycle = Math.max(1, Number(state.flags?.bog_dungeon_loop || 1));
+  const msg = `EXTRACTED VIA WAYGATE -> BOG THRESHOLD CAMPFIRE [3,2] (LOOP ${loopCycle} SPOILS SECURED)`;
+  if (ctx) {
+    ctx.say(msg);
+  } else {
+    state.toastText = msg;
+    state.toastTimer = 3.0;
+  }
+  notifyOrionStateChange();
+  return true;
+}
 
 // ─── ENVIRONMENTAL HAZARDS, ORC RAIDS, TRIALS & INTERACTIVE PROMPTS ──────────
 
@@ -311,7 +485,18 @@ export function checkWorldInteractivePrompt(
     }
   } else if (currentTile === 'Q' || facingTile === 'Q') {
     candidateKey = `${effectiveRoom}:Q`;
-    candidateText = '[A] WAYGATE';
+    const dngInfo = parseBogDungeonRoomCoord(effectiveRoom);
+    if (effectiveRoom === '3,2') {
+      candidateText = '[A] DUNGEON WAYGATE';
+    } else if (dngInfo) {
+      candidateText = dngInfo.isBossRoom
+        ? dngInfo.floor >= 3
+          ? '[A] LOOP / EXTRACT WAYGATE'
+          : '[A] DESCENT WAYGATE'
+        : '[A] EXTRACT WAYGATE';
+    } else {
+      candidateText = '[A] WAYGATE';
+    }
   } else if (nearScout) {
     candidateKey = `${effectiveRoom}:${scoutKey}:${state.flags.bedivere_ring_choice || 'none'}`;
     if (!state.lootedCaches[scoutKey]) {
@@ -703,6 +888,37 @@ export function performDirectWorldInteraction(
   }
 
   if (currentTile === 'Q' || facingTile === 'Q') {
+    if (effectiveRoom === '3,2') {
+      const currentLoop = Math.max(1, Number(state.flags?.bog_dungeon_loop || 1));
+      return enterBogSunkenCryptFloor(rooms, state, 1, currentLoop, true, ctx);
+    }
+
+    const dngInfo = parseBogDungeonRoomCoord(effectiveRoom);
+    if (dngInfo) {
+      const currentLoop = Math.max(1, Number(state.flags?.bog_dungeon_loop || 1));
+      const hostileRemaining = state.enemies.some(
+        (e) => e.faction !== 'poe' && e.faction !== 'npc'
+      );
+      if (dngInfo.isBossRoom && hostileRemaining) {
+        soundSystem.playMenuBeep();
+        ctx.say(
+          'THE FLOOR GUARDIAN’S ÆTHER SIGNATURE LOCKS THE WAYGATE CONDUIT — DEFEAT THE GUARDIAN FIRST!'
+        );
+        notifyOrionStateChange();
+        return true;
+      }
+      if (dngInfo.isBossRoom) {
+        if (dngInfo.floor === 1) {
+          return enterBogSunkenCryptFloor(rooms, state, 2, currentLoop, false, ctx);
+        }
+        if (dngInfo.floor === 2) {
+          return enterBogSunkenCryptFloor(rooms, state, 3, currentLoop, false, ctx);
+        }
+        return enterBogSunkenCryptFloor(rooms, state, 1, currentLoop + 1, true, ctx);
+      }
+      return extractFromBogSunkenCryptToCampfire(rooms, state, ctx);
+    }
+
     if (state.room === '-3,0' || state.room === '-4,0') {
       resetAetherFogGraph(rooms, state);
       state.frame.integrity = state.frame.maxIntegrity || 200;
@@ -862,7 +1078,10 @@ export function performDirectWorldInteraction(
       const fogMetrics = isChunkedExpanseRoom(state.room)
         ? computeChunkFogMetrics(state)
         : null;
-      const lootMult = fogMetrics ? fogMetrics.lootMultiplier : 1;
+      const dngLoopMult = isBogSunkenCryptDungeonRoom(effectiveRoom)
+        ? 1 + (Math.max(1, Number(state.flags?.bog_dungeon_loop || 1)) - 1) * 0.35
+        : 1;
+      const lootMult = (fogMetrics ? fogMetrics.lootMultiplier : 1) * dngLoopMult;
       const earnedScrap = Math.round(cacheDef.scrap * lootMult);
       state.salvageScrap += earnedScrap;
 
@@ -1353,6 +1572,114 @@ export function executeWorldInteraction(
   if (currentTile === 'Q' || facingTile === 'Q') {
     const qx = facingTile === 'Q' ? ax : tx;
     const qy = facingTile === 'Q' ? ay : ty;
+    const currentLoop = Math.max(1, Number(state.flags?.bog_dungeon_loop || 1));
+    const dngInfo = parseBogDungeonRoomCoord(effectiveRoom);
+
+    if (effectiveRoom === '3,2') {
+      state.contextMenu = {
+        title: `SUNKEN DUNGEON WAYGATE (LOOP ${currentLoop})`,
+        targetType: 'waygate',
+        targetKey: `${effectiveRoom}:Q:${qx},${qy}`,
+        tx: qx,
+        ty: qy,
+        x: qx * TILE_SIZE + 8,
+        y: qy * TILE_SIZE + 8,
+        selectedIndex: 0,
+        options: [
+          {
+            id: 'dungeon_enter',
+            label: `Step Through Gate (Enter Dungeon · Loop ${currentLoop})`,
+          },
+          { id: 'leave', label: 'Leave' },
+        ],
+      };
+      return true;
+    }
+
+    if (dngInfo) {
+      const hostileRemaining = state.enemies.some(
+        (e) => e.faction !== 'poe' && e.faction !== 'npc'
+      );
+      if (dngInfo.isBossRoom && hostileRemaining) {
+        soundSystem.playMenuBeep();
+        _ctx.say(
+          'THE FLOOR GUARDIAN’S ÆTHER SIGNATURE LOCKS THE WAYGATE CONDUIT — DEFEAT THE GUARDIAN FIRST!'
+        );
+        notifyOrionStateChange();
+        return true;
+      }
+
+      if (dngInfo.isBossRoom && dngInfo.floor >= 3) {
+        state.contextMenu = {
+          title: `ABYSSAL LOOP WAYGATE (LOOP ${currentLoop} COMPLETE)`,
+          targetType: 'waygate',
+          targetKey: `${effectiveRoom}:Q:${qx},${qy}`,
+          tx: qx,
+          ty: qy,
+          x: qx * TILE_SIZE + 8,
+          y: qy * TILE_SIZE + 8,
+          selectedIndex: 0,
+          options: [
+            {
+              id: 'dungeon_loop_deeper',
+              label: `Loop Deeper (Cycle ${currentLoop + 1} · Floor 1)`,
+            },
+            {
+              id: 'dungeon_extract',
+              label: 'Extract to Campfire [3,2]',
+            },
+            { id: 'leave', label: 'Leave' },
+          ],
+        };
+        return true;
+      }
+
+      if (dngInfo.isBossRoom) {
+        const nextFloor = dngInfo.floor + 1;
+        state.contextMenu = {
+          title: `DESCENT WAYGATE (B${dngInfo.floor}F CLEARED · LOOP ${currentLoop})`,
+          targetType: 'waygate',
+          targetKey: `${effectiveRoom}:Q:${qx},${qy}`,
+          tx: qx,
+          ty: qy,
+          x: qx * TILE_SIZE + 8,
+          y: qy * TILE_SIZE + 8,
+          selectedIndex: 0,
+          options: [
+            {
+              id: 'dungeon_next_floor',
+              label: `Step Through Gate (Descend to B${nextFloor}F)`,
+            },
+            {
+              id: 'dungeon_extract',
+              label: 'Extract to Campfire [3,2]',
+            },
+            { id: 'leave', label: 'Leave' },
+          ],
+        };
+        return true;
+      }
+
+      state.contextMenu = {
+        title: `RETURN WAYGATE (B${dngInfo.floor}F · LOOP ${currentLoop})`,
+        targetType: 'waygate',
+        targetKey: `${effectiveRoom}:Q:${qx},${qy}`,
+        tx: qx,
+        ty: qy,
+        x: qx * TILE_SIZE + 8,
+        y: qy * TILE_SIZE + 8,
+        selectedIndex: 0,
+        options: [
+          {
+            id: 'dungeon_extract',
+            label: 'Extract to Campfire [3,2]',
+          },
+          { id: 'leave', label: 'Leave' },
+        ],
+      };
+      return true;
+    }
+
     state.contextMenu = {
       title: 'COLOSSAL WAYGATE',
       targetType: 'waygate',
@@ -1660,6 +1987,27 @@ export function executeContextMenuOption(
     soundSystem.playSelect();
     notifyOrionStateChange();
     return true;
+  }
+
+  if (chosen.id === 'dungeon_enter') {
+    const currentLoop = Math.max(1, Number(state.flags?.bog_dungeon_loop || 1));
+    return enterBogSunkenCryptFloor(rooms, state, 1, currentLoop, true, ctx);
+  }
+
+  if (chosen.id === 'dungeon_next_floor') {
+    const currentLoop = Math.max(1, Number(state.flags?.bog_dungeon_loop || 1));
+    const dngInfo = parseBogDungeonRoomCoord(getEffectiveRoomCoord(state));
+    const nextFloor = (dngInfo && dngInfo.floor === 1 ? 2 : 3) as 2 | 3;
+    return enterBogSunkenCryptFloor(rooms, state, nextFloor, currentLoop, false, ctx);
+  }
+
+  if (chosen.id === 'dungeon_loop_deeper') {
+    const currentLoop = Math.max(1, Number(state.flags?.bog_dungeon_loop || 1));
+    return enterBogSunkenCryptFloor(rooms, state, 1, currentLoop + 1, true, ctx);
+  }
+
+  if (chosen.id === 'dungeon_extract') {
+    return extractFromBogSunkenCryptToCampfire(rooms, state, ctx);
   }
 
   if (chosen.id === 'world_map_waygate') {

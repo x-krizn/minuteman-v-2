@@ -244,11 +244,7 @@ function stampAuthoredRoomToChunk10x9(
     for (let r = 4; r <= 13; r++) {
       for (let c = offsetCol + rawCols; c < blockCols; c++) {
         block[r][c] =
-          placement.roomCoord === '3,0' && c === blockCols - 1
-            ? 'G'
-            : placement.roomCoord === '3,2' && c === blockCols - 1
-              ? 'M'
-              : ':';
+          placement.roomCoord === '3,0' && c === blockCols - 1 ? 'G' : ':';
       }
     }
     for (const r of [8, 9]) {
@@ -260,12 +256,6 @@ function stampAuthoredRoomToChunk10x9(
   if (placement.roomCoord === '3,0') {
     for (let r = 4; r <= 13; r++) {
       block[r][blockCols - 1] = 'G';
-    }
-  }
-  // For '3,2' (Bog Threshold Campfire & Dungeon Entrance), ensure Dungeon Entrance ('M') sits on the East doorway
-  if (placement.roomCoord === '3,2') {
-    for (let r = 7; r <= 10; r++) {
-      block[r][blockCols - 1] = 'M';
     }
   }
 

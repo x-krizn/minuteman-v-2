@@ -1087,6 +1087,12 @@ export const SatchelFeatsTab: React.FC<SatchelFeatsTabProps> = ({
             </div>
           </div>
 
+          {!progressionUnlocked && (
+            <div className="px-2 py-1 rounded-xs bg-amber-950/50 border border-amber-500/50 text-[9px] text-amber-200 font-bold">
+              CHARACTER LEVEL LOCKED AT CLVL 1 — FIND YOUR FIRST CAMPFIRE HEARTH TO UNLOCK FREE LEVELING
+            </div>
+          )}
+
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
             {PILOT_SKILL_DEFINITIONS.map((skill) => {
               const currentLv = skillsMap[skill.id]?.level || 1;

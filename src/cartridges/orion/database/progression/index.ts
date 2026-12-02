@@ -2387,46 +2387,65 @@ export function getLevelBand(level: number): LevelBand {
 
 /**
  * Executes `isStandardProgressionUnlocked` (is standard progression unlocked) in `index.ts`.
+ * Character leveling is locked at Level 1 until the pilot finds their first campfire hearth,
+ * after which they can level up freely from Level 1 to 20.
  */
 export function isStandardProgressionUnlocked(state: OrionState): boolean {
   if (state.bypassProgressionGates) return true;
   if (!state.tutorialActive) return true;
   if (state.tutorialStep === 'tutorial_complete') return true;
-  if (state.flags?.cathedral_door_open || state.level >= 6) return true;
+  if (
+    state.flags?.first_campfire_lit ||
+    state.flags?.campfire_unlocked ||
+    state.flags?.cathedral_door_open
+  ) {
+    return true;
+  }
   return false;
 }
 
 /**
- * Advances Frame Level from 6 up to 20 naturally as the pilot invests Gemstones into
- * Pilot Skills, sockets Feat Nodes, generates Equipment/Weapon Mods, and clears bosses/trials.
+ * Advances Frame Level freely from 1 up to 20 once the pilot has found their first campfire,
+ * scaling as the pilot invests Gemstones into Pilot Skills, sockets Feat Nodes, generates
+ * Equipment/Weapon Mods, and clears bosses/trials. While locked before the first campfire,
+ * enforces Level 1.
  */
 export function syncPostTutorialFrameLevel(
   state: OrionState,
   ctx?: { say: (text: string) => void }
 ): boolean {
-  if (!isStandardProgressionUnlocked(state)) return false;
+  if (!isStandardProgressionUnlocked(state)) {
+    if (!state.bypassProgressionGates && state.level > 1) {
+      state.level = 1;
+    }
+    return false;
+  }
 
   const skills = normalizePilotSkills(state.pilotSkills, state.traitLine);
   const totalSkillLevelsGained = Math.max(
     0,
     Object.values(skills).reduce((sum, s) => sum + Math.max(0, (s.level || 1) - 1), 0) - 1
   );
-  const socketedFeatsCount = Math.max(0, (state.equippedFeats || []).length - 2);
-  const unlockedModsList = state.equipmentSlots?.unlockedMods || [];
+  const socketedFeatsCount = Math.max(0, (state.equippedFeats || []).length - 1);
+  const unlockedModsList = (state.equipmentSlots?.unlockedMods || []).filter(
+    (m) => m !== 'mod_inertial_gyro_telemetry'
+  );
   const actionModsCount = unlockedModsList.filter((m) => !m.startsWith('wpn_gem:')).length;
   const weaponGemModsCount = unlockedModsList.filter((m) => m.startsWith('wpn_gem:')).length;
   const grailFragments = Number(state.flags?.grail_fragments || 0);
+  const relicBossesDefeated = Number(state.flags?.bedivere_list_items || 0);
   const ladyDefeatedBonus = state.flags?.lady_of_the_lake_defeated ? 2 : 0;
 
   const milestonePoints =
-    Math.floor((totalSkillLevelsGained + 1) / 2) +
+    totalSkillLevelsGained +
     socketedFeatsCount +
     actionModsCount +
     Math.floor((weaponGemModsCount + 1) / 2) +
-    Math.max(0, grailFragments - 1) +
+    grailFragments +
+    relicBossesDefeated +
     ladyDefeatedBonus;
 
-  const computedLevel = Math.min(20, 6 + milestonePoints);
+  const computedLevel = Math.min(20, 1 + milestonePoints);
   if (computedLevel > state.level) {
     state.level = computedLevel;
     const lvlInfo = LEVEL_UNLOCK_SEQUENCE.find((l) => l.level === state.level);
@@ -3223,7 +3242,7 @@ export function fundPilotSkillWithGem(
 
   if (!isStandardProgressionUnlocked(state)) {
     ctx?.say(
-      'PILOT SKILL LEVELING LOCKED UNTIL TUTORIAL CLEARED (LV 6) OR BYPASS ENABLED'
+      'CHARACTER LEVELING LOCKED — FIND YOUR FIRST CAMPFIRE HEARTH TO UNLOCK FREE LEVELING'
     );
     return false;
   }
@@ -3265,7 +3284,58 @@ export function fundPilotSkillWithGem(
       `CONSUMED 1 ${gemName.toUpperCase()} → ${skill.name.toUpperCase()} LV ${skill.level}/20`
     );
   }
-  syncPostTutorialFrameLevel(state);
+  syncPostTutorialFrameLevel(state, ctx);
+  return true;
+}
+
+/**
+ * Exchanges any 10 gemstones from the pilot's inventory (10:1 exchange rate)
+ * for 1 gemstone of the selected target type (`targetGemId`).
+ * Mutates `state: OrionState`.
+ */
+export function exchangeInventoryGemstones(
+  state: OrionState,
+  inputGemCounts: Partial<Record<GemId, number>>,
+  targetGemId: GemId,
+  ctx?: { say: (text: string) => void }
+): boolean {
+  if (!GEMSTONE_REGISTRY[targetGemId]) {
+    ctx?.say('INVALID TARGET GEMSTONE SELECTED');
+    return false;
+  }
+
+  let totalSelected = 0;
+  for (const [rawGemId, rawCount] of Object.entries(inputGemCounts)) {
+    const count = Math.floor(Number(rawCount) || 0);
+    if (count <= 0) continue;
+    const gemId = rawGemId as GemId;
+    if (!GEMSTONE_REGISTRY[gemId]) return false;
+    const owned = getInventoryGemCount(state, gemId);
+    if (owned < count) {
+      ctx?.say(
+        `INSUFFICIENT ${GEMSTONE_REGISTRY[gemId].name.toUpperCase()} (${owned}/${count} IN SATCHEL)`
+      );
+      return false;
+    }
+    totalSelected += count;
+  }
+
+  if (totalSelected !== 10) {
+    ctx?.say(`SELECT EXACTLY 10 GEMSTONES TO EXCHANGE (CURRENTLY ${totalSelected}/10)`);
+    return false;
+  }
+
+  for (const [rawGemId, rawCount] of Object.entries(inputGemCounts)) {
+    const count = Math.floor(Number(rawCount) || 0);
+    if (count <= 0) continue;
+    consumeInventoryGem(state, rawGemId as GemId, count);
+  }
+
+  refundInventoryGem(state, targetGemId, 1);
+  const targetDef = GEMSTONE_REGISTRY[targetGemId];
+  ctx?.say(
+    `TRANSMUTED 10 GEMSTONES → +1 ${targetDef.name.toUpperCase()} (10:1 EXCHANGE)`
+  );
   return true;
 }
 
@@ -3481,7 +3551,7 @@ export function toggleFeatNodeGemSocket(
 
   if (!isStandardProgressionUnlocked(state)) {
     ctx?.say(
-      'FEAT NODE SOCKETING LOCKED UNTIL LEVEL 6 (BORDER TOWN COMPLETE) OR BYPASS'
+      'CHARACTER LEVELING & FEAT SOCKETING LOCKED — FIND YOUR FIRST CAMPFIRE HEARTH FIRST'
     );
     return false;
   }
@@ -3626,7 +3696,7 @@ export function toggleFeatNodeGemSocket(
   ctx?.say(
     `SOCKETED ${socketedLabels.join(' + ').toUpperCase()} → ${feat.name.toUpperCase()} ${hwStatus.met ? 'ACTIVE' : 'DORMANT [RULE P-09]'} [${tierStatusLabel}]${hwStatus.met ? '' : ` (NEED: ${hwStatus.reason.toUpperCase()})`}`
   );
-  syncPostTutorialFrameLevel(state);
+  syncPostTutorialFrameLevel(state, ctx);
   return true;
 }
 
@@ -3644,7 +3714,7 @@ export function generateEquipmentModWithGems(
 
   if (!isStandardProgressionUnlocked(state)) {
     ctx?.say(
-      'EQUIPMENT MOD GENERATION LOCKED UNTIL LEVEL 6 (BORDER TOWN COMPLETE) OR BYPASS'
+      'EQUIPMENT MOD GENERATION LOCKED — FIND YOUR FIRST CAMPFIRE HEARTH FIRST'
     );
     return false;
   }

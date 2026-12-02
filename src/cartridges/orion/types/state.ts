@@ -366,6 +366,8 @@ export interface OrionState {
   titleMenuOptionCursor?: number; // Selected setting row inside the Options subview
   /** Active World Map modal access authority: 'menu' (view-only), 'campfire' (within world), or 'waygate' (world-to-world & within world) */
   worldMapModalMode?: 'none' | 'menu' | 'campfire' | 'waygate';
+  /** True when the Campfire Hearth 10:1 Gemstone Exchange modal is open */
+  campfireGemExchangeOpen?: boolean;
   /** Active Campfire Rest fade-out / full-black midpoint refresh / fade-in sequence state */
   restSequence?: OrionCampfireRestSequenceState | null;
 }

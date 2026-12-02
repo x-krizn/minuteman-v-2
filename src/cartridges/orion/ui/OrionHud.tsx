@@ -28,6 +28,7 @@ import {
   resolveToastPlacement,
 } from './hud/HudSkillDeck';
 import { HudTitleModal } from './hud/HudTitleModal';
+import { CampfireGemExchangeModal } from './hud/CampfireGemExchangeModal';
 import { SatchelWorldTab } from './satchel/SatchelWorldTab';
 
 /**
@@ -149,6 +150,18 @@ export const OrionHud: React.FC = () => {
         setShowPilotModal={setShowPilotModal}
         canResumeCockpit={showPilotModal}
         forceRerender={() => setTick((t) => t + 1)}
+      />
+    );
+  }
+
+  if (state.campfireGemExchangeOpen) {
+    return (
+      <CampfireGemExchangeModal
+        state={state}
+        onClose={() => {
+          state.campfireGemExchangeOpen = false;
+          setTick((t) => t + 1);
+        }}
       />
     );
   }

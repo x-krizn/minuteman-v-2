@@ -461,18 +461,9 @@ export function checkWorldInteractivePrompt(
     candidateText =
       state.room === '-4,0' ? '[A] RETURN TO WORLD' : '[A] ENTER TRAINING ROOM';
   } else if (currentTile === 'A' || facingTile === 'A') {
-    const isUnlocked = Boolean(
-      state.flags.campfire_unlocked ||
-        state.flags.poe_state === 'helped' ||
-        state.flags.poe_state === 'companion' ||
-        state.flags.poe_state === 'declined' ||
-        state.bypassProgressionGates
-    );
     const isFirstLit = Boolean(state.flags.first_campfire_lit);
-    candidateKey = `${effectiveRoom}:A:${isUnlocked ? 'u' : 'l'}:${isFirstLit ? 'lit' : 'unlit'}`;
-    if (effectiveRoom === '0,0' && !isUnlocked) {
-      candidateText = '[A] EXAMINE HEARTH';
-    } else if (effectiveRoom === '0,0' && !isFirstLit) {
+    candidateKey = `${effectiveRoom}:A:${isFirstLit ? 'lit' : 'unlit'}`;
+    if (effectiveRoom === '0,0' && !isFirstLit) {
       candidateText = '[A] KINDLE HEARTH';
     } else {
       candidateText = '[A] REST';
@@ -673,9 +664,6 @@ export function performDirectWorldInteraction(
       hoveringObjective: false,
     };
     state.enemies = state.enemies.filter((e) => e.type !== 'bog_poe');
-    if (state.level < 2) {
-      state.level = 2;
-    }
     unlockLevel2SecondaryWeapon(state);
     for (const e of state.enemies) {
       if (e.type === 'bog_wurm') e.isSubmerged = false;
@@ -705,9 +693,6 @@ export function performDirectWorldInteraction(
         vy: 0,
         hoveringObjective: false,
       };
-      if (state.level < 2) {
-        state.level = 2;
-      }
       unlockLevel2SecondaryWeapon(state);
       for (const e of state.enemies) {
         if (e.type === 'bog_wurm') e.isSubmerged = false;
@@ -855,22 +840,6 @@ export function performDirectWorldInteraction(
   }
 
   if (currentTile === 'A' || facingTile === 'A') {
-    const canUseCampfire = Boolean(
-      state.flags.campfire_unlocked ||
-        state.flags.poe_state === 'helped' ||
-        state.flags.poe_state === 'companion' ||
-        state.flags.poe_state === 'declined' ||
-        state.bypassProgressionGates
-    );
-    if (effectiveRoom === '0,0' && !canUseCampfire) {
-      soundSystem.playMenuBeep();
-      ctx.say(
-        'THE CHARRED STONES ARE DAMP AND COLD. A FAINT PALE GLOW TREMBLES BEHIND THE NORTHERN TREES.'
-      );
-      notifyOrionStateChange();
-      return true;
-    }
-
     const wasFirstCampfireUnlit = !state.flags.first_campfire_lit;
     const isFacingCampfire = facingTile === 'A';
     const cTx = isFacingCampfire ? ax : tx;
@@ -1023,9 +992,6 @@ export function performDirectWorldInteraction(
     if (!state.lootedCaches[scoutKey]) {
       state.lootedCaches[scoutKey] = true;
       state.hasBoosterKit = true;
-      if (state.level < 2) {
-        state.level = 2;
-      }
       unlockLevel2SecondaryWeapon(state);
       unlockEquipmentItem(state, 'khopesh');
       addOrionInventoryItem(state, 'bedivere_list', 1);
@@ -1186,7 +1152,7 @@ export function performDirectWorldInteraction(
       }
       if (facingTile === '3') {
         for (const g of GEMSTONE_CATALOG) {
-          refundInventoryGem(state, g.id, 5);
+          refundInventoryGem(state, g.id, 15);
         }
         state.salvageScrap += 200;
         state.flags.poe_lantern_gift = true;
@@ -1202,7 +1168,7 @@ export function performDirectWorldInteraction(
           addOrionInventoryItem(state, id, 1);
         }
         soundSystem.playPowerup();
-        ctx.say('GRANTED +5 ALL GEMSTONES, +200 SCRAP, 3 BEDIVERE RELICS & RELIC KEYS');
+        ctx.say('GRANTED +15 ALL GEMSTONES, +200 SCRAP, 3 BEDIVERE RELICS & RELIC KEYS');
         notifyOrionStateChange();
         return true;
       }
@@ -1516,35 +1482,27 @@ export function executeWorldInteraction(
   if (currentTile === 'A' || facingTile === 'A') {
     const cx = facingTile === 'A' ? ax : tx;
     const cy = facingTile === 'A' ? ay : ty;
-    const canUse = Boolean(
-      state.flags.campfire_unlocked ||
-        state.flags.poe_state === 'helped' ||
-        state.flags.poe_state === 'companion' ||
-        state.flags.poe_state === 'declined' ||
-        state.bypassProgressionGates
-    );
+    state.flags.campfire_unlocked = true;
     const isLit = Boolean(state.flags.first_campfire_lit);
     const options = [
       {
         id: 'primary',
         label:
-          effectiveRoom === '0,0' && !canUse
-            ? 'Touch the Cold Stones'
-            : effectiveRoom === '0,0' && !isLit
-              ? 'Kindle the Hearth'
-              : 'Rest by the Fire',
+          effectiveRoom === '0,0' && !isLit
+            ? 'Kindle the Hearth'
+            : 'Rest by the Fire',
       },
-    ];
-    if (canUse) {
-      options.push({
+      {
+        id: 'campfire_gem_exchange',
+        label: 'Transmute Gemstones (10:1 Exchange)',
+      },
+      {
         id: 'world_map_campfire',
         label: 'Open Planet Map (Travel)',
-      });
-    }
-    options.push(
+      },
       { id: 'inspect', label: 'Inspect' },
-      { id: 'leave', label: 'Step Back' }
-    );
+      { id: 'leave', label: 'Step Back' },
+    ];
     state.contextMenu = {
       title:
         effectiveRoom === '0,0' && !isLit
@@ -1900,9 +1858,6 @@ export function executeContextMenuOption(
         );
       }
     }
-    if (state.level < 2) {
-      state.level = 2;
-    }
     unlockLevel2SecondaryWeapon(state);
     for (const e of state.enemies) {
       if (e.type === 'bog_wurm') e.isSubmerged = false;
@@ -1923,9 +1878,6 @@ export function executeContextMenuOption(
     state.flags.campfire_unlocked = true;
     state.flags.bog_exit_revealed = true;
     state.poeCompanion = undefined;
-    if (state.level < 2) {
-      state.level = 2;
-    }
     unlockLevel2SecondaryWeapon(state);
     for (const e of state.enemies) {
       if (e.type === 'bog_wurm') e.isSubmerged = false;
@@ -1957,12 +1909,20 @@ export function executeContextMenuOption(
         'THE FRAGILE FLAME SHATTERS INTO COLD ASH, LEAVING A CRYSTALLINE SHARD IN THE MIRE.'
       );
     }
-    if (state.level < 2) {
-      state.level = 2;
-    }
     unlockLevel2SecondaryWeapon(state);
     syncStateGates(state);
     soundSystem.playExplosion();
+    notifyOrionStateChange();
+    return true;
+  }
+
+  if (chosen.id === 'campfire_gem_exchange') {
+    state.flags = state.flags || {};
+    state.flags.campfire_unlocked = true;
+    state.flags.first_campfire_lit = true;
+    state.campfireGemExchangeOpen = true;
+    syncStateGates(state);
+    soundSystem.playSelect();
     notifyOrionStateChange();
     return true;
   }

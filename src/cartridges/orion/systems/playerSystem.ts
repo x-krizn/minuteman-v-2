@@ -1625,70 +1625,58 @@ export function updateTutorialSystem(
     notifyOrionStateChange();
   }
 
-  // Level 2 Fixed Event: Poe Interaction or Fallen Scout salvage (silent unlock — no HUD popup banner)
+  // Finding the first campfire room ('0,0' or '3,2') unlocks character leveling freely from Lv 1..20
+  if (
+    (effRoom === '0,0' || effRoom === '3,2') &&
+    !state.flags?.campfire_unlocked
+  ) {
+    state.flags = state.flags || {};
+    state.flags.campfire_unlocked = true;
+    syncStateGates(state);
+    soundSystem.playPowerup();
+    _ctx.say(
+      'FIRST CAMPFIRE SANCTUARY DISCOVERED — CHARACTER LEVELING & GEMSTONE ATTUNEMENT UNLOCKED!'
+    );
+    notifyOrionStateChange();
+  }
+
+  // Poe Interaction or Fallen Scout salvage grants Booster Kit & Secondary Weapon (without forcing character level)
   const poeResolved = Boolean(state.flags?.poe_state && state.flags.poe_state !== 'unmet');
   const scoutSalvaged = Boolean(state.flags?.scout_salvaged);
-  if ((poeResolved || scoutSalvaged) && state.level < 2) {
-    state.level = 2;
+  if (
+    (poeResolved || scoutSalvaged) &&
+    state.tutorialStep !== 'traverse_sinkhole' &&
+    state.tutorialStep !== 'marsh_combat_trial' &&
+    state.tutorialStep !== 'unlock_perimeter_gate' &&
+    state.tutorialStep !== 'tutorial_complete'
+  ) {
     state.hasBoosterKit = true;
     unlockLevel2SecondaryWeapon(state);
     state.tutorialStep = 'traverse_sinkhole';
     syncStateGates(state);
-    soundSystem.playPowerup();
     notifyOrionStateChange();
   }
 
-  // Level 3 Fixed Event: Enter Border Town (or unseal Bog Gate)
+  // Enter Border Town (or unseal Bog Gate) advances tutorial step
   const enteredBorderTown =
     state.areaId === 'camelot_border_town' || Object.keys(state.unlockedGates).length > 0;
-  if (enteredBorderTown && state.level < 3) {
-    state.level = 3;
+  if (
+    enteredBorderTown &&
+    (state.tutorialStep === 'drop_pod_boot' ||
+      state.tutorialStep === 'locate_fallen_scout' ||
+      state.tutorialStep === 'traverse_sinkhole')
+  ) {
     state.tutorialStep = 'marsh_combat_trial';
     syncStateGates(state);
-    soundSystem.playPowerup();
     notifyOrionStateChange();
   }
 
-  // Level 4 Fixed Event: Border Town Midpoint (Switch, Raid, or Combat Clear after Lv 3)
-  const switches = Number(state.flags?.dungeon_switches || 0);
-  const fragments = Number(state.flags?.grail_fragments || 0);
-  const trust = Number(state.flags?.town_trust || 0);
-  const midpointReached =
-    switches >= 1 ||
-    fragments >= 1 ||
-    trust >= 1 ||
-    Boolean(state.flags?.orc_raid_active) ||
-    (state.areaId === 'camelot_border_town' && Object.keys(state.clearedRooms).length >= 2);
-  if (midpointReached && state.level < 4) {
-    state.level = 4;
-    state.tutorialStep = 'unlock_perimeter_gate';
-    syncStateGates(state);
-    soundSystem.playPowerup();
-    notifyOrionStateChange();
-  }
-
-  // Level 5 Fixed Event: Border Town Benchmark
-  const benchmarkReached =
-    Boolean(state.flags?.knights_pulled_together) ||
-    switches >= 2 ||
-    fragments >= 2 ||
-    trust >= 2;
-  if (benchmarkReached && state.level < 5) {
-    state.level = 5;
-    syncStateGates(state);
-    soundSystem.playPowerup();
-    notifyOrionStateChange();
-  }
-
-  // Level 6 Fixed Event: Border Town Complete (Cathedral Door Open) -> Unlocks Standard Progression!
+  // Border Town Complete (Cathedral Door Open) completes tutorial step
   if (
     Boolean(state.flags?.cathedral_door_open) &&
     state.tutorialStep !== 'tutorial_complete'
   ) {
     state.tutorialStep = 'tutorial_complete';
-    if (state.level < 6) {
-      state.level = 6;
-    }
     syncStateGates(state);
     soundSystem.playPowerup();
     notifyOrionStateChange();
@@ -2060,6 +2048,17 @@ export function updatePlayerSystem(
   const p = input.pressed;
   const h = input.held;
   const stick = input.stick;
+
+  // Intercept input if the Campfire Gemstone Exchange modal is currently open
+  if (state.campfireGemExchangeOpen) {
+    if (p.b) {
+      state.campfireGemExchangeOpen = false;
+      soundSystem.playMenuBeep();
+      notifyOrionStateChange();
+    }
+    updateParticles(state, dt);
+    return true;
+  }
 
   // Intercept input if the Cosmic World Map modal is currently open
   if (state.worldMapModalMode && state.worldMapModalMode !== 'none') {

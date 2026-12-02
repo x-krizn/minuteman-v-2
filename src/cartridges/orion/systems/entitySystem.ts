@@ -695,9 +695,6 @@ export function updateEnemies(
       }
 
       if (e.faction === 'poe') {
-        if (state.level < 2) {
-          state.level = 2;
-        }
         unlockLevel2SecondaryWeapon(state);
       }
 

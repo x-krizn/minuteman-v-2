@@ -132,10 +132,7 @@ export const WeaponStatReadout: React.FC<{
     if (w.passiveShieldBonus > 0) incBadges.push(`+${w.passiveShieldBonus} SHD`);
     else decBadges.push(`${w.passiveShieldBonus} SHD`);
   }
-  if (
-    w.passiveArmorBonus &&
-    (w.equipmentRole === 'shield' || w.id.includes('martyrdom_plating'))
-  ) {
+  if (w.passiveArmorBonus && w.equipmentRole === 'shield') {
     if (w.passiveArmorBonus > 0) incBadges.push(`+${w.passiveArmorBonus} ARM DUR`);
     else decBadges.push(`${w.passiveArmorBonus} ARM DUR`);
   }

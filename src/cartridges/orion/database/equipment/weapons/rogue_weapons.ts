@@ -562,72 +562,7 @@ export const sr440ShadowfangWeapon = buildMagitechWeapon({
   ],
 });
 
-// ─── BACKWARD-COMPATIBLE ALIAS EXPORTS & BASE CUSTOMIZABLE WEAPONS ──────────
-
-/**
- * Backward-compatible alias for `s2TurbineKhopeshWeapon`.
- */
-export const khopeshWeapon: WeaponDefinition = {
-  ...s2TurbineKhopeshWeapon,
-  id: 'khopesh',
-  name: 'Turbine Khopesh (S-2)',
-};
-
-/**
- * Backward-compatible alias for `m300CantabrianRecurveWeapon` (legacy `m300_hasta`).
- */
-export const m300HastaWeapon: WeaponDefinition = {
-  ...m300CantabrianRecurveWeapon,
-  id: 'm300_hasta',
-};
-
-/**
- * Backward-compatible alias for `sv22StilettoSpathaWeapon` (legacy `sv18_serpent`).
- */
-export const sv18SerpentWeapon: WeaponDefinition = {
-  ...sv22StilettoSpathaWeapon,
-  id: 'sv18_serpent',
-};
-
-/**
- * Backward-compatible alias for `s4WhisperWakizashiWeapon` (legacy `s4_whisper_blade`).
- */
-export const s4WhisperBladeWeapon: WeaponDefinition = {
-  ...s4WhisperWakizashiWeapon,
-  id: 's4_whisper_blade',
-};
-
-/**
- * Backward-compatible alias for `s6PhantomMesserWeapon` (legacy `s6_phantom_edge`).
- */
-export const s6PhantomEdgeWeapon: WeaponDefinition = {
-  ...s6PhantomMesserWeapon,
-  id: 's6_phantom_edge',
-};
-
-/**
- * Backward-compatible alias for `vx15GhostYebiraWeapon` (legacy `utility_phantom_shroud`).
- */
-export const utilityPhantomShroudAuxiliary: WeaponDefinition = {
-  ...vx15GhostYebiraWeapon,
-  id: 'utility_phantom_shroud',
-};
-
-/**
- * Backward-compatible alias for `vx10EclipseDiscWeapon` (legacy `aux3_vx_eclipse_cloak`).
- */
-export const aux3VxEclipseCloakAuxiliary: WeaponDefinition = {
-  ...vx10EclipseDiscWeapon,
-  id: 'aux3_vx_eclipse_cloak',
-};
-
-/**
- * Backward-compatible alias for `vx10EclipseDiscWeapon` (legacy `aux4_vx_phase_shift`).
- */
-export const aux4VxPhaseShiftAuxiliary: WeaponDefinition = {
-  ...vx10EclipseDiscWeapon,
-  id: 'aux4_vx_phase_shift',
-};
+// ─── BASE CUSTOMIZABLE WEAPONS ──────────────────────────────────────────────
 
 /**
  * Canonical database definition for `greatBowWeapon` (`Arclight Great Bow`, id `'great_bow'`, load `'heavy'`) — High-draw torsion great bow firing heavy armor-piercing sabot arrows across long sightlines.

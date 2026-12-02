@@ -1076,7 +1076,7 @@ export function resolveEquippedHardwareStats(state: OrionState): {
     if (equippedTorsoItem.stabilityBonus) stabilityBonus += equippedTorsoItem.stabilityBonus;
   }
 
-  // Only physical/ward shields or explicit sacrificial plating auxiliaries grant passiveArmorBonus
+  // Only physical/ward shields grant passiveArmorBonus
   for (const wpnSlotId of [
     state.equipmentSlots?.slot1,
     state.equipmentSlots?.slot2,
@@ -1084,10 +1084,7 @@ export function resolveEquippedHardwareStats(state: OrionState): {
   ]) {
     if (!wpnSlotId) continue;
     const wDef = getWeaponDefinition(wpnSlotId);
-    if (
-      wDef?.passiveArmorBonus &&
-      (wDef.equipmentRole === 'shield' || wDef.id.includes('martyrdom_plating'))
-    ) {
+    if (wDef?.passiveArmorBonus && wDef.equipmentRole === 'shield') {
       hardwareArmorBonus += wDef.passiveArmorBonus;
     }
   }

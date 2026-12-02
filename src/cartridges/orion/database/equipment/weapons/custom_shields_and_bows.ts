@@ -420,7 +420,7 @@ export const bow03FlatWeapon: WeaponDefinition = buildCustomizableWeapon({
     { slot: 1, name: 'Broad-Limb Release', description: 'Vibration-free flat-stave shot with pinpoint trajectory stability.', damageMultiplier: 1.0, rangeMultiplier: 1.0, cooldown: 0, energyCost: 0 },
     { slot: 2, name: 'Measured Twin-Shot', description: 'Two evenly spaced arrows placed along the same sightline.', damageMultiplier: 1.4, rangeMultiplier: 1.1, cooldown: 4.2, energyCost: 13 },
     { slot: 3, name: 'Broadhead Cutter', description: 'Heavy razor-tipped arrow that tears through unshielded plating.', damageMultiplier: 1.75, rangeMultiplier: 1.15, cooldown: 7.2, energyCost: 18 },
-    { slot: 4, name: 'Stave Deflect', description: 'Use the wide ash limbs to parry a close-quarters lunge and step clear.', damageMultiplier: 0.8, rangeMultiplier: 0.6, cooldown: 4.5, energyCost: 10 },
+    { slot: 4, name: 'Flat-Limb Counter-Step', description: 'Vault backward while loosing a stabilized flat-trajectory counter-shot to clear close-quarters rushers.', damageMultiplier: 0.85, rangeMultiplier: 0.8, cooldown: 4.5, energyCost: 10 },
     { slot: 5, name: 'Dead-Calm Anchor', description: 'Zero-sway full draw that threads an arrow through the smallest visor slit.', damageMultiplier: 2.2, rangeMultiplier: 1.35, cooldown: 11.5, energyCost: 25 },
   ],
 });

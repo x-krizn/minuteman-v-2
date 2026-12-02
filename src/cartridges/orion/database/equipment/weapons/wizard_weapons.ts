@@ -308,31 +308,7 @@ export const wz800ArclightCannonWeapon = buildMagitechWeapon({
   ],
 });
 
-// ─── BACKWARD-COMPATIBLE ALIAS EXPORTS & BASE CUSTOMIZABLE CATALYST ─────────
-
-/**
- * Backward-compatible alias for `arcConductorWeapon` (legacy `utility_arclight_capacitor`).
- */
-export const utilityArclightCapacitorAuxiliary: WeaponDefinition = {
-  ...arcConductorWeapon,
-  id: 'utility_arclight_capacitor',
-};
-
-/**
- * Backward-compatible alias for `wz650PrismLanceWeapon` (legacy `aux3_arc_prismatic_barrier`).
- */
-export const aux3ArcPrismaticBarrierAuxiliary: WeaponDefinition = {
-  ...wz650PrismLanceWeapon,
-  id: 'aux3_arc_prismatic_barrier',
-};
-
-/**
- * Backward-compatible alias for `wz450SparkstrikeWeapon` (legacy `aux4_arc_feedback_capacitor`).
- */
-export const aux4ArcFeedbackCapacitorAuxiliary: WeaponDefinition = {
-  ...wz450SparkstrikeWeapon,
-  id: 'aux4_arc_feedback_capacitor',
-};
+// ─── BASE CUSTOMIZABLE CATALYST ─────────────────────────────────────────────
 
 /**
  * Canonical database definition for `aetherCatalystWeapon` (`Sanctum Æther Catalyst`, id `'aether_catalyst'`, load `'light'`) — Resonant Grail-lattice catalyst auxiliary that channels reactor energy into Skill 4 & Skill 5 harmonic waves.

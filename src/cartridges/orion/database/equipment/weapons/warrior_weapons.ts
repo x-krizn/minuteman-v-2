@@ -355,48 +355,7 @@ export const s9TurbineOdachiWeapon = buildMagitechWeapon({
   ],
 });
 
-// ─── BACKWARD-COMPATIBLE ALIAS EXPORTS & BASE CUSTOMIZABLE LONGSWORD ────────
-
-/**
- * Backward-compatible alias for `n55GladiusWeapon`.
- */
-export const gladiusBoltcasterWeapon: WeaponDefinition = {
-  ...n55GladiusWeapon,
-  id: 'gladius_boltcaster',
-  name: 'Gladius Boltcaster (N-55)',
-};
-
-/**
- * Backward-compatible alias for `m450ArbalestGreatbowWeapon` (legacy `m450_pilum`).
- */
-export const m450PilumWeapon: WeaponDefinition = {
-  ...m450ArbalestGreatbowWeapon,
-  id: 'm450_pilum',
-};
-
-/**
- * Backward-compatible alias for `n20RotaryBandolierWeapon` (legacy `utility_ichor_surge`).
- */
-export const utilityIchorSurgeAuxiliary: WeaponDefinition = {
-  ...n20RotaryBandolierWeapon,
-  id: 'utility_ichor_surge',
-};
-
-/**
- * Backward-compatible alias for `n20RotaryBandolierWeapon` (legacy `aux3_pnsy_rockweiler_buckler`).
- */
-export const aux3PnsyRockweilerBucklerAuxiliary: WeaponDefinition = {
-  ...n20RotaryBandolierWeapon,
-  id: 'aux3_pnsy_rockweiler_buckler',
-};
-
-/**
- * Backward-compatible alias for `n12PlumbataPodWeapon` (legacy `aux4_pnsy_rough_rider_booster`).
- */
-export const aux4PnsyRoughRiderBoosterAuxiliary: WeaponDefinition = {
-  ...n12PlumbataPodWeapon,
-  id: 'aux4_pnsy_rough_rider_booster',
-};
+// ─── BASE CUSTOMIZABLE LONGSWORD ────────────────────────────────────────────
 
 /**
  * Canonical database definition for `longSwordWeapon` (`Camelot Longsword`, id `'long_sword'`, load `'medium'`) — Balanced double-edged knightly magitech broadsword with wide sweeping arcs and disciplined reach.

@@ -161,8 +161,7 @@ export function getWeaponDefinition(id: string): WeaponDefinition | undefined {
   if (!baseDef) return undefined;
   if (populatedSlotCount === 0 && installedGems.length === 0) return baseDef;
 
-  const allowsArmorBonus =
-    baseDef.equipmentRole === 'shield' || baseDef.id.includes('martyrdom_plating');
+  const allowsArmorBonus = baseDef.equipmentRole === 'shield';
   let extraShield = 0;
   let extraArmor = 0;
   let extraLight = 0;
@@ -307,7 +306,7 @@ export function canBypassTwoHandRestriction(
       baseId === 'm350_mauler' ||
       baseId === 'cl210_sanctum_mace' ||
       baseId === 'hallowed_scepter' ||
-      baseId === 'cl700_sanctifier' ||
+      baseId === 'cl500_absolution' ||
       baseId === 'wz650_prism_lance')
   ) {
     return true;
@@ -321,16 +320,13 @@ export function canBypassTwoHandRestriction(
       def.name
     );
     if (
-      (state.equippedFeats.includes('phalanx_specialist') ||
-        state.equippedFeats.includes('s13_pike_square_phalanx') ||
-        state.equippedFeats.includes('s15_dragoon_vanguard')) &&
+      state.equippedFeats.includes('phalanx_specialist') &&
       (fnType === 'Pike' || fnType === 'Lance' || fnType === 'Broad Spear' || def.category === 'Spears')
     ) {
       return true;
     }
     if (
-      (state.equippedFeats.includes('daisho_specialist') ||
-        state.equippedFeats.includes('s03_daisho_equilibrium')) &&
+      state.equippedFeats.includes('daisho_specialist') &&
       (fnType === 'Odachi' || def.category === 'Blades: Curved')
     ) {
       return true;
@@ -343,13 +339,7 @@ export function canBypassTwoHandRestriction(
         fid === 'unyielding_bulwark' ||
         fid === 'unfaltering' ||
         fid === 'artillery_assist' ||
-        fid === 'siege_outrigger' ||
-        fid === 'feat_marauder_3' ||
-        fid === 'feat_marauder_5' ||
-        fid === 'feat_warrior_5' ||
-        fid === 'feat_guardian_5' ||
-        fid.includes('titan') ||
-        fid.includes('colossus')
+        fid === 'siege_outrigger'
     );
     if (hasHeavyGripFeat) return true;
   }

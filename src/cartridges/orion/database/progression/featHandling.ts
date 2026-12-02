@@ -983,12 +983,12 @@ export const EMERGENT_META_CLASS_CATALOG: EmergentMetaClassDefinition[] = [
     primaryUmbrellas: ['Rogue', 'Scholar'],
     typicalLoadAndGear: 'Light · Wakizashi / Cinquedea + Mobility Kit [B] Phase/Concealment',
     historicalDoctrine:
-      'Phase-shifting infiltrator chaining dark-matter stealth ambushes, cover-piercing phase blinks, and phase echo returns.',
+      'Phase-shifting infiltrator chaining shadow-step ambushes, cover-piercing phase blinks, and phase echo returns.',
     signatureFeatIds: [
       'daisho_specialist',
       'dynamic_engagement',
-      'dark_matter_shift',
-      'dark_matter_collapse',
+      'shadow_step',
+      'shadow_sanctuary',
       'phase_step',
       'phase_traversal',
       'phase_echo',
@@ -1014,7 +1014,7 @@ export const EMERGENT_META_CLASS_CATALOG: EmergentMetaClassDefinition[] = [
       'repeating_arbalest_specialist',
       'dynamic_engagement',
       'backstep',
-      'dark_matter_shift',
+      'shadow_step',
       'arcane_ambush',
       'assassinate',
       'perfect_ambush',
@@ -1033,13 +1033,11 @@ export const EMERGENT_META_CLASS_CATALOG: EmergentMetaClassDefinition[] = [
     signatureFeatIds: [
       'pistol_cutlass_specialist',
       'rapier_dagger_specialist',
-      'dark_matter_shift',
-      'dark_matter_collapse',
-      'veil_of_mercy',
+      'shadow_step',
       'healing_shadow',
       'shadow_siphon',
       'shadow_sanctuary',
-      'merciful_execution',
+      'angel_of_death',
     ],
     preferredWeaponTypes: ['Spatha', 'Cinquedea', 'Falchion', 'Bolt Caster', 'Crossbow'],
   },
@@ -1363,7 +1361,7 @@ function getRelevantFeatIdsForWeapon(w: WeaponDefinition): string[] {
     case 'Blades: Curved':
       ids.push(
         'dynamic_engagement',
-        'dark_matter_shift',
+        'shadow_step',
         'deft_advance',
         'sidearm_twin_link',
         'off_hand_deflection',
@@ -1433,12 +1431,12 @@ function getRelevantFeatIdsForHardware(hw: CanonicalHardwareItemDefinition): str
   if (hw.reactorFamily === 'Mana') {
     ids.push('wake_stabilizer', 'sanctified_wake', 'protectors_aura', 'reactive_healing', 'radiant_overflow');
   } else if (hw.reactorFamily === 'Ether') {
-    ids.push('phase_step', 'dark_matter_shift', 'anchored_focus', 'overcharge', 'phantom_strike');
+    ids.push('phase_step', 'shadow_step', 'anchored_focus', 'overcharge', 'phantom_strike');
   } else if (hw.reactorFamily === 'Ichor') {
     ids.push('dynamic_engagement', 'artillery_assist', 'overclock_guard', 'core_overclock');
   }
   if (hw.slot === 'legs') {
-    ids.push('dynamic_engagement', 'dark_matter_shift', 'recoil_anchor');
+    ids.push('dynamic_engagement', 'shadow_step', 'recoil_anchor');
   }
   if (hw.slot === 'optics' || hw.slot === 'sensoryA' || hw.slot === 'sensoryB') {
     ids.push('surgical_precision', 'anchored_focus', 'multi_lock_array');

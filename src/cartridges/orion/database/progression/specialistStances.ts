@@ -1269,19 +1269,20 @@ export const SPECIALIST_STANCE_LIST: SpecialistStanceDefinition[] = [
       ammoCount: 1,
     },
     action4: {
-      name: 'Yugaeri Bow-Limb Deflection & Step',
-      shortLabel: 'BOW DEFLECT',
+      name: 'Yugaeri Backstep Snap-Release',
+      shortLabel: 'YUGAERI STEP',
       description:
-        'Uses the reinforced composite yumi limb to glance aside incoming strikes while sliding backward into draw posture.',
-      damage: 14,
-      damageType: 'Impact',
+        'Pivots backward out of melee reach while loosing a rapid yumi counter-arrow into pursuing targets.',
+      damage: 32,
+      damageType: 'Pierce',
       damageFamily: 'Kinetic',
       heatCost: 5,
-      cooldownSec: 0,
-      tellDurationSec: 0.06,
-      actionDurationSec: 0.3,
-      range: 24,
-      isBlock: true,
+      cooldownSec: 4.2,
+      tellDurationSec: 0.08,
+      actionDurationSec: 0.26,
+      range: 115,
+      ammoCount: 1,
+      isBlock: false,
     },
     action5: {
       name: 'Heki-Ryu Armor-Piercing Sky Volley',
@@ -1365,19 +1366,20 @@ export const SPECIALIST_STANCE_LIST: SpecialistStanceDefinition[] = [
       ammoCount: 2,
     },
     action4: {
-      name: 'Prod-Whip Deflection & Magazine Crank',
-      shortLabel: 'CRANK PARRY',
+      name: 'Skirmisher Pinning Crank-Shot',
+      shortLabel: 'PINNING BOLT',
       description:
-        'Checks close threats with the steel crossbow prod while cycling the magazine lever to vent 6 Heat.',
-      damage: 16,
-      damageType: 'Impact',
+        'Cycles the magazine lever on the move to fire a high-impulse pinning bolt that staggers advancing rushers.',
+      damage: 34,
+      damageType: 'Pierce',
       damageFamily: 'Kinetic',
-      heatCost: 4,
-      cooldownSec: 0,
-      tellDurationSec: 0.06,
-      actionDurationSec: 0.32,
-      range: 24,
-      isBlock: true,
+      heatCost: 5,
+      cooldownSec: 4.0,
+      tellDurationSec: 0.08,
+      actionDurationSec: 0.24,
+      range: 110,
+      ammoCount: 1,
+      isBlock: false,
     },
     action5: {
       name: 'Hopper-Dump Saturation Burst',
@@ -1470,19 +1472,20 @@ export const SPECIALIST_STANCE_LIST: SpecialistStanceDefinition[] = [
       ammoCount: 1,
     },
     action4: {
-      name: 'Pavise Ground-Spade Rampart',
-      shortLabel: 'PAVISE RAMPART',
+      name: 'Braced Flechette Canister Blast',
+      shortLabel: 'CANISTER BLAST',
       description:
-        'Deploys the grounded Pavise / blast shield (+0.06s window, +26 Stability) to absorb incoming artillery fire.',
-      damage: 22,
-      damageType: 'Impact',
+        'Fires a wide close-quarters flechette canister that shoves back encroaching hostiles and dents armor (+26 Stability).',
+      damage: 42,
+      damageType: 'Blast',
       damageFamily: 'Kinetic',
-      heatCost: 5,
-      cooldownSec: 0,
-      tellDurationSec: 0.06,
-      actionDurationSec: 0.38,
-      range: 32,
-      isBlock: true,
+      heatCost: 7,
+      cooldownSec: 4.5,
+      tellDurationSec: 0.1,
+      actionDurationSec: 0.28,
+      range: 84,
+      ammoCount: 2,
+      isBlock: false,
     },
     action5: {
       name: 'Synchronized Dorsal Salvo Barrage',
@@ -1569,19 +1572,20 @@ export const SPECIALIST_STANCE_LIST: SpecialistStanceDefinition[] = [
       range: 48,
     },
     action4: {
-      name: 'Refractive Mote Deflection Ward',
-      shortLabel: 'FLUX PARRY',
+      name: 'Refractive Mote Repulsion Pulse',
+      shortLabel: 'FLUX PULSE',
       description:
-        'Projects a localized kyanite barrier (+0.07s window) that converts deflected kinetic energy into Flux Charge.',
-      damage: 20,
+        'Detonates an off-hand kyanite mote pulse that shocks nearby enemies, strips shields, and builds 1 Flux Charge.',
+      damage: 36,
       damageType: 'Pulse',
       damageFamily: 'Energy',
-      heatCost: 4,
-      cooldownSec: 0,
-      tellDurationSec: 0.05,
-      actionDurationSec: 0.34,
-      range: 26,
-      isBlock: true,
+      heatCost: 6,
+      cooldownSec: 4.2,
+      tellDurationSec: 0.08,
+      actionDurationSec: 0.26,
+      range: 78,
+      ammoCount: 1,
+      isBlock: false,
     },
     action5: {
       name: 'Triple-Flux Conduit Discharge',
@@ -1664,19 +1668,20 @@ export const SPECIALIST_STANCE_LIST: SpecialistStanceDefinition[] = [
       ammoCount: 1,
     },
     action4: {
-      name: 'Harmonic Phase-Screen Ward',
-      shortLabel: 'PHASE SCREEN',
+      name: 'Harmonic Aether Shock-Wave',
+      shortLabel: 'AETHER WAVE',
       description:
-        'Pulses the staff resonator to project a refractive phase screen (+0.07s Perfect Block window).',
-      damage: 22,
-      damageType: 'Pulse',
+        'Pulses the staff resonator to unleash a refractive wave arc that repels encroaching targets and marks their optics.',
+      damage: 38,
+      damageType: 'Wave',
       damageFamily: 'Energy',
-      heatCost: 4,
-      cooldownSec: 0,
-      tellDurationSec: 0.06,
-      actionDurationSec: 0.34,
-      range: 28,
-      isBlock: true,
+      heatCost: 6,
+      cooldownSec: 4.4,
+      tellDurationSec: 0.08,
+      actionDurationSec: 0.28,
+      range: 96,
+      ammoCount: 1,
+      isBlock: false,
     },
     action5: {
       name: 'Singularity Convergence Purge',
@@ -2701,6 +2706,29 @@ export function resolveActiveAction4DefensiveMode(
     };
   }
 
+  // If the active Specialist Stance overrides Action 4 with a non-blocking ranged or caster tactical skill (S-13..S-17),
+  // [Y] Hold executes that stance's ranged/tactical Skill 4 rather than forcing Guard or Parry.
+  if (
+    activeStance.active &&
+    activeStance.stance &&
+    activeStance.stance.action4.isBlock === false
+  ) {
+    const s = activeStance.stance;
+    return {
+      mode: 'block',
+      available: false,
+      canManualSelect: false,
+      priorityTier: 3,
+      overrideKind: 'none',
+      isModeLocked: true,
+      badgeLabel: `STANCE SKILL 4 [${s.action4.shortLabel}]`,
+      statusReason: `${s.stanceName} binds Action 4 [Y] to ${s.action4.name}`,
+      summary: `${s.shortTag} Active: Action 4 [Y] Hold executes ${s.action4.name} (${s.action4.description}) instead of blocking.`,
+      canToggleReverseGripKatana,
+      reverseGripKatanaActive,
+    };
+  }
+
   const hasAegisShield =
     mainProfile?.baseId === 'leg_aegis' || sideProfile?.baseId === 'leg_aegis';
   if (
@@ -2748,7 +2776,7 @@ export function resolveActiveAction4DefensiveMode(
         (isMeleeCategory(activeSideProfile.category) || activeSideDef?.canBlock))
   );
   const hasOffHandDeflectionFeat = equippedFeats.some((f) =>
-    ['off_hand_deflection', 'cqc_deflection', 'feat_def_09', 'M-03'].includes(f)
+    ['off_hand_deflection', 'M-03'].includes(f)
   );
 
   // Restrictive Availability Check: Pure ranged loadouts without a shield, melee weapon, or M-03 Off-Hand Deflection have neither Guard nor Parry
@@ -2773,22 +2801,13 @@ export function resolveActiveAction4DefensiveMode(
   const MANUAL_GUARD_PARRY_FEAT_NAMES: Record<string, string> = {
     off_hand_deflection: 'M-03 Off-Hand Deflection',
     'M-03': 'M-03 Off-Hand Deflection',
-    cqc_deflection: 'M-03 Off-Hand Deflection',
-    feat_def_09: 'M-03 Off-Hand Deflection',
     attrition_riposte: 'M-04 Attrition Riposte',
     'M-04': 'M-04 Attrition Riposte',
-    feat_def_10: 'M-04 Attrition Riposte',
-    disruption_riposte: 'M-04 Attrition Riposte',
-    feat_def_11: 'M-04 Attrition Riposte',
     cleave_counter: 'M-05 Cleave Counter',
     'M-05': 'M-05 Cleave Counter',
-    feat_def_12: 'M-05 Cleave Counter',
     knightly_bastard_specialist: 'S-05 Knightly Bastard-Sword',
     viking_raider_specialist: 'S-09 Huscarl Shield-Breaker',
     halberdier_naginata_specialist: 'S-07 Halberdier / Naginata Hook-Sweep',
-    sword_buckler_specialist: 'S-05 Knightly Bastard-Sword',
-    spear_buckler_specialist: 'S-06 Hoplite Phalanx',
-    shield_breaker_specialist: 'S-07 Halberdier / Naginata Hook-Sweep',
   };
   const unlockingManualFeatId = equippedFeats.find(
     (f) => MANUAL_GUARD_PARRY_FEAT_NAMES[f] !== undefined

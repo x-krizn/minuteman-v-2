@@ -525,55 +525,7 @@ export const rs450RadiantProjectorWeapon = buildMagitechWeapon({
   ],
 });
 
-// ─── BACKWARD-COMPATIBLE ALIAS EXPORTS & BASE CUSTOMIZABLE WEAPONS ──────────
-
-/**
- * Backward-compatible alias for `s3ViperPartisanWeapon` (legacy `tig_edge`).
- */
-export const tigEdgeWeapon: WeaponDefinition = {
-  ...s3ViperPartisanWeapon,
-  id: 'tig_edge',
-};
-
-/**
- * Backward-compatible alias for `ti110AegisBucklerWeapon` (legacy `aegis_charge_buckler`).
- */
-export const aegisChargeBucklerWeapon: WeaponDefinition = {
-  ...ti110AegisBucklerWeapon,
-  id: 'aegis_charge_buckler',
-};
-
-/**
- * Backward-compatible alias for `ti110AegisBucklerWeapon` (legacy `buckler_shield`).
- */
-export const bucklerShieldWeapon: WeaponDefinition = {
-  ...ti110AegisBucklerWeapon,
-  id: 'buckler_shield',
-};
-
-/**
- * Backward-compatible alias for `ti350RadiantCoronaWeapon` (legacy `utility_aegis_pulse`).
- */
-export const utilityAegisPulseAuxiliary: WeaponDefinition = {
-  ...ti350RadiantCoronaWeapon,
-  id: 'utility_aegis_pulse',
-};
-
-/**
- * Backward-compatible alias for `ti400AegisScutumWeapon` (legacy `aux3_ti_aegis_hardlight`).
- */
-export const aux3TiAegisHardlightAuxiliary: WeaponDefinition = {
-  ...ti400AegisScutumWeapon,
-  id: 'aux3_ti_aegis_hardlight',
-};
-
-/**
- * Backward-compatible alias for `ti350RadiantCoronaWeapon` (legacy `aux4_ti_radiant_sphere`).
- */
-export const aux4TiRadiantSphereAuxiliary: WeaponDefinition = {
-  ...ti350RadiantCoronaWeapon,
-  id: 'aux4_ti_radiant_sphere',
-};
+// ─── BASE CUSTOMIZABLE WEAPONS ──────────────────────────────────────────────
 
 /**
  * Canonical database definition for `heaterShieldWeapon` (`Knightly Heater Shield`, id `'heater_shield'`, load `'medium'`) — Broad triangular heraldic heater shield (+28 Max Shield, +12 Armor Durability) optimized for reliable guard arcs.

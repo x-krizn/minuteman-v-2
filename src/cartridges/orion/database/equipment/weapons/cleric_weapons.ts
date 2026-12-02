@@ -3,7 +3,6 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { WeaponDefinition } from '../../../types';
 import { buildMagitechWeapon } from './builder';
 
 // ─── CLERIC / SANCTUM LINEAGE MAGITECH PURIST RELICS (§3.3 & §4) ────────────
@@ -165,61 +164,3 @@ export const cl500AbsolutionWeapon = buildMagitechWeapon({
     { name: 'Solar Benediction', dmg: 32, cd: 8.5, heat: 24, desc: 'High-output purification beam that fully stabilizes shield harmonics.' },
   ],
 });
-
-// ─── BACKWARD-COMPATIBLE ALIAS EXPORTS ──────────────────────────────────────
-
-/**
- * Backward-compatible alias for `cl210SanctumMaceWeapon` (legacy `hallowed_scepter`).
- */
-export const hallowedScepterWeapon: WeaponDefinition = {
-  ...cl210SanctumMaceWeapon,
-  id: 'hallowed_scepter',
-};
-
-/**
- * Backward-compatible alias for `cl500AbsolutionWeapon` (legacy `grace_edge`).
- */
-export const graceEdgeWeapon: WeaponDefinition = {
-  ...cl500AbsolutionWeapon,
-  id: 'grace_edge',
-};
-
-/**
- * Backward-compatible alias for `cl500AbsolutionWeapon` (legacy `cl700_sanctifier`).
- */
-export const cl700SanctifierWeapon: WeaponDefinition = {
-  ...cl500AbsolutionWeapon,
-  id: 'cl700_sanctifier',
-};
-
-/**
- * Backward-compatible alias for `cl210SanctumMaceWeapon` (legacy `cl350_litany`).
- */
-export const cl350LitanyWeapon: WeaponDefinition = {
-  ...cl210SanctumMaceWeapon,
-  id: 'cl350_litany',
-};
-
-/**
- * Backward-compatible alias for `cl150WardMoteWeapon` (legacy `utility_sanctum_font`).
- */
-export const utilitySanctumFontAuxiliary: WeaponDefinition = {
-  ...cl150WardMoteWeapon,
-  id: 'utility_sanctum_font',
-};
-
-/**
- * Backward-compatible alias for `cl150WardMoteWeapon` (legacy `aux3_sanc_restoration_field`).
- */
-export const aux3SancRestorationFieldAuxiliary: WeaponDefinition = {
-  ...cl150WardMoteWeapon,
-  id: 'aux3_sanc_restoration_field',
-};
-
-/**
- * Backward-compatible alias for `cl150WardMoteWeapon` (legacy `aux4_sanc_martyrdom_plating`).
- */
-export const aux4SancMartyrdomPlatingAuxiliary: WeaponDefinition = {
-  ...cl150WardMoteWeapon,
-  id: 'aux4_sanc_martyrdom_plating',
-};

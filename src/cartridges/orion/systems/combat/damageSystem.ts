@@ -403,7 +403,7 @@ export function resolveEnemyMeleeAttacks(
 
         if (
           (state.stealthDrTimer || 0) > 0 &&
-          (equipped.includes('veil_of_mercy') || equipped.includes('healing_shadow'))
+          equipped.includes('healing_shadow')
         ) {
           hitDamage = Math.max(1, Math.round(hitDamage * 0.82));
         }

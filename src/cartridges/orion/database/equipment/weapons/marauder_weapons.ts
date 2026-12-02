@@ -362,39 +362,7 @@ export const b25BrushcutterWeapon = buildMagitechWeapon({
   ],
 });
 
-// ─── BACKWARD-COMPATIBLE ALIAS EXPORTS & BASE CUSTOMIZABLE WEAPONS ──────────
-
-/**
- * Backward-compatible alias for `b55SkjaldborgAxeWeapon` (legacy `siegebreaker`).
- */
-export const siegebreakerWeapon: WeaponDefinition = {
-  ...b55SkjaldborgAxeWeapon,
-  id: 'siegebreaker',
-};
-
-/**
- * Backward-compatible alias for `ln1200AvalancheWeapon` (legacy `utility_siege_brace`).
- */
-export const utilitySiegeBraceAuxiliary: WeaponDefinition = {
-  ...ln1200AvalancheWeapon,
-  id: 'utility_siege_brace',
-};
-
-/**
- * Backward-compatible alias for `ln1200AvalancheWeapon` (legacy `aux3_rad_kinetic_recycling`).
- */
-export const aux3RadKineticRecyclingAuxiliary: WeaponDefinition = {
-  ...ln1200AvalancheWeapon,
-  id: 'aux3_rad_kinetic_recycling',
-};
-
-/**
- * Backward-compatible alias for `lg950TomahawkWeapon` (legacy `aux4_rad_ether_vapor`).
- */
-export const aux4RadEtherVaporAuxiliary: WeaponDefinition = {
-  ...lg950TomahawkWeapon,
-  id: 'aux4_rad_ether_vapor',
-};
+// ─── BASE CUSTOMIZABLE WEAPONS ──────────────────────────────────────────────
 
 /**
  * Canonical database definition for `maceWeapon` (`Sanctum Flange Mace`, id `'mace'`, load `'medium'`) — Weighted flanged morningstar mace engineered to dent heavy Ablative and Reactive armor.

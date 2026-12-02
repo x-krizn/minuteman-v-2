@@ -542,8 +542,7 @@ export function breakDarkMatterConcealmentOnAction(
 
   if (
     wasConcealed &&
-    (activeFeats.includes('dark_matter_collapse') ||
-      activeFeats.includes('inertia_management') ||
+    (activeFeats.includes('assassinate') ||
       activeFeats.includes('dimensional_strike'))
   ) {
     let interruptedCount = 0;
@@ -1133,6 +1132,7 @@ export function executeActionPayload(
       triggerEntityFlash(e, '#94a3b8', 0.08, 'armor_deflect');
       ctx.spawnParticles(e.x, e.y, e.z + 10, 3, '#94a3b8', '');
     } else if (inertiaRes.outcome === 'knockdown') {
+      const wasStaggeredBefore = e.state === 'stagger' || (e.knockdownTimer || 0) > 0;
       e.knockdownTimer = Math.max(e.knockdownTimer || 0, inertiaRes.knockdownSec);
       e.stun = Math.max(e.stun, inertiaRes.recoverySec);
       e.state = 'stagger';
@@ -1143,6 +1143,25 @@ export function executeActionPayload(
       const outFmt = formatInertiaOutcomeLabel('knockdown');
       triggerEntityFlash(e, outFmt.color, 0.22, 'stagger');
       ctx.spawnParticles(e.x, e.y, e.z + 12, 8, outFmt.color, outFmt.label);
+      if (!wasStaggeredBefore && equippedFeats.includes('angel_of_death')) {
+        state.darkMatterConcealmentTimer = Math.max(state.darkMatterConcealmentTimer || 0, 3.5);
+        state.stealthDrTimer = Math.max(state.stealthDrTimer || 0, 3.5);
+        state.revealedTimer = 0;
+        state.shields.overloaded = false;
+        state.shields.capacity = Math.min(state.shields.maxCapacity, state.shields.capacity + 35);
+        state.armor.durability = Math.min(
+          state.armor.maxDurability,
+          state.armor.durability + 20
+        );
+        ctx.spawnParticles(
+          state.x,
+          state.y,
+          state.z + 12,
+          8,
+          '#c084fc',
+          'ANGEL OF DEATH · STAGGER SHROUD!'
+        );
+      }
     } else {
       e.stun = Math.max(e.stun, inertiaRes.recoverySec);
       if (inertiaRes.outcome === 'stagger' || inertiaRes.outcome === 'knockback') {
@@ -1150,6 +1169,25 @@ export function executeActionPayload(
           e.state = 'stagger';
           e.stateTimer = inertiaRes.recoverySec;
           e.stateMaxTimer = inertiaRes.recoverySec;
+          if (equippedFeats.includes('angel_of_death')) {
+            state.darkMatterConcealmentTimer = Math.max(state.darkMatterConcealmentTimer || 0, 3.5);
+            state.stealthDrTimer = Math.max(state.stealthDrTimer || 0, 3.5);
+            state.revealedTimer = 0;
+            state.shields.overloaded = false;
+            state.shields.capacity = Math.min(state.shields.maxCapacity, state.shields.capacity + 35);
+            state.armor.durability = Math.min(
+              state.armor.maxDurability,
+              state.armor.durability + 20
+            );
+            ctx.spawnParticles(
+              state.x,
+              state.y,
+              state.z + 12,
+              8,
+              '#c084fc',
+              'ANGEL OF DEATH · STAGGER SHROUD!'
+            );
+          }
         }
         const outFmt = formatInertiaOutcomeLabel(inertiaRes.outcome);
         triggerEntityFlash(e, '#ffffff', 0.16, 'stagger');
@@ -2314,7 +2352,11 @@ export function executeActionPayload(
         return;
       }
 
-      if (action.isBlock || isBlockingWeapon(currentWeaponId)) {
+      const isBlockAction =
+        action.isBlock !== undefined
+          ? Boolean(action.isBlock)
+          : isBlockingWeapon(currentWeaponId);
+      if (isBlockAction) {
         const isShieldEquip = arch.isShield;
         const isParryMode = action4Profile.mode === 'parry';
         // Mode B (Timed Parry) triggers a discrete 0.34s deflection window and cannot hold sustained block
@@ -2350,7 +2392,8 @@ export function executeActionPayload(
       } else if (
         arch.isBow ||
         arch.isQuiverOrBandolier ||
-        arch.isCatalystOrBattery
+        arch.isCatalystOrBattery ||
+        action.isBlock === false
       ) {
         state.bladeTrails.push({
           x: state.x,
@@ -3009,12 +3052,6 @@ export function executeActionPayload(
         state.opticMarkTimer || 0,
         utilDef.grantsOpticMarkSec
       );
-    }
-    if (
-      (state.equippedFeats || []).includes('veil_of_mercy') &&
-      (state.revealedTimer || 0) <= 0
-    ) {
-      state.stealthDrTimer = 2.5;
     }
     soundSystem.playHeal();
     ctx.spawnParticles(

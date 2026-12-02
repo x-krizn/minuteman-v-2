@@ -2187,12 +2187,12 @@ export function updatePlayerSystem(
 
   updateTargetLock(state);
 
-  // Non-blocking [B] Overlap Check: determine whether [B] can execute concurrently with active [X] or [Y] actions
+      // Non-blocking [B] Overlap Check: determine whether [B] can execute concurrently with active [X] or [Y] actions
   const canOverlapActiveAttack = !isAttackingOrWindingUp && !state.isChargingBow
     ? true
     : activeArch.isMeleeOrShield
       ? mobProfile.canOverlapMelee ||
-        (equipped.includes('dark_matter_collapse') &&
+        (equipped.includes('dimensional_strike') &&
           (state.darkMatterConcealmentTimer || 0) > 0)
       : mobProfile.canOverlapRanged || (state.pendingPhaseArrivalOverlapTimer || 0) > 0;
   const canOverlapActiveBlock =
@@ -2251,10 +2251,7 @@ export function updatePlayerSystem(
       if (equipped.includes('phase_traversal')) {
         state.pendingPhaseArrivalOverlapTimer = 0.65;
       }
-      const baseBlinkHeat =
-        BOOSTER_HEAT_COST +
-        extraDashHeat +
-        (equipped.includes('dark_matter_shift') ? 3 : 0);
+      const baseBlinkHeat = BOOSTER_HEAT_COST + extraDashHeat;
       const echoReturnHeat =
         baseBlinkHeat * 2 * gates.loadPenalty.heatMult * featMods.heatGenMult;
       state.heat = Math.min(state.maxHeat, state.heat + echoReturnHeat);
@@ -2272,19 +2269,10 @@ export function updatePlayerSystem(
       notifyOrionStateChange();
     } else if (state.boosterCooldown <= 0) {
       state.bHoldTimer = 0;
-      const hasLegacyMobilityBonus = equipped.some((f) =>
-        ['radiant_step', 'aerodynamic_flow'].includes(f)
-      );
-      if (
-        equipped.includes('veil_of_mercy') &&
-        (state.revealedTimer || 0) <= 0
-      ) {
-        state.stealthDrTimer = 2.5;
-      }
 
       // Compute extra reactor heat from socketed Mobility Feats
       const featHeatDelta =
-        (equipped.includes('dark_matter_shift') ? 3 : 0) +
+        (equipped.includes('shadow_step') ? 2 : 0) +
         (equipped.includes('sanctified_wake') ? 3 : 0) +
         (equipped.includes('consecrated_slipstream') ? 4 : 0) +
         (equipped.includes('dash_strike') ? 4 : 0);
@@ -2359,19 +2347,19 @@ export function updatePlayerSystem(
         }
       }
 
-      // Apply 0.4 Shadow Step (1.5s stealth + lock break), 4.X1 Shadow Sanctuary (+2.0s stealth), and 0.15 Inertia Management / Dark Matter Shift (+2.2s stacking stealth up to 6.0s)
-      const hasStealthDashFeat =
+      // Apply 0.4 Shadow Step (1.5s stealth + lock break) and 4.X1 Shadow Sanctuary (+2.0s stealth extension ONLY while already concealed)
+      const prevStealth = state.darkMatterConcealmentTimer || 0;
+      const isCurrentlyConcealed =
+        prevStealth > 0 || (state.skillActiveTimers?.['util_cloak'] || 0) > 0;
+      const canTriggerDashStealth =
         equipped.includes('shadow_step') ||
-        equipped.includes('shadow_sanctuary') ||
-        equipped.includes('inertia_management') ||
-        equipped.includes('dark_matter_shift');
+        (equipped.includes('shadow_sanctuary') && isCurrentlyConcealed);
       if (
-        hasStealthDashFeat &&
+        canTriggerDashStealth &&
         gates.loadPenalty.loadBracket !== 'overloaded' &&
         !gates.loadPenalty.stealthBroken &&
         (state.revealedTimer || 0) <= 0
       ) {
-        const prevStealth = state.darkMatterConcealmentTimer || 0;
         let nextStealth = prevStealth;
         if (equipped.includes('shadow_step')) {
           nextStealth = Math.max(nextStealth, 1.5);
@@ -2383,11 +2371,13 @@ export function updatePlayerSystem(
             }
           }
         }
-        if (equipped.includes('shadow_sanctuary')) {
+        if (
+          equipped.includes('shadow_sanctuary') &&
+          (isCurrentlyConcealed || equipped.includes('shadow_step'))
+        ) {
           nextStealth = Math.min(6.0, nextStealth + 2.0);
-        }
-        if (equipped.includes('inertia_management') || equipped.includes('dark_matter_shift')) {
-          nextStealth = Math.min(6.0, nextStealth + 2.2);
+          // 4.X1 Shadow Sanctuary cleanses 1 movement-slow or tracking debuff on cloaked dash
+          state.recoilRestrictionTimer = 0;
         }
         state.darkMatterConcealmentTimer = Math.min(6.0, nextStealth);
         state.stealthDrTimer = Math.max(
@@ -2472,7 +2462,7 @@ export function updatePlayerSystem(
       }
 
       const dashHeat =
-        (BOOSTER_HEAT_COST * (hasLegacyMobilityBonus ? 0.75 : 1.0) +
+        (BOOSTER_HEAT_COST +
           extraDashHeat +
           featHeatDelta) *
         gates.loadPenalty.heatMult *
@@ -2603,11 +2593,8 @@ export function updatePlayerSystem(
         }
 
         state.isBoosterDashing = true;
-        state.boosterTimer =
-          (BOOSTER_DASH_DURATION + extraDashSec + (hasLegacyMobilityBonus ? 0.04 : 0)) *
-          dashDurationMult;
-        state.boosterCooldown =
-          BOOSTER_DASH_COOLDOWN * (hasLegacyMobilityBonus ? 0.78 : 1.0);
+        state.boosterTimer = (BOOSTER_DASH_DURATION + extraDashSec) * dashDurationMult;
+        state.boosterCooldown = BOOSTER_DASH_COOLDOWN;
         if (equipped.includes('dynamic_engagement')) {
           state.dashIFrameTimer = isBackstepDash ? 0.12 : 0.24;
         }
@@ -2628,7 +2615,7 @@ export function updatePlayerSystem(
             maxLife: 0.25,
             color: isBackstepDash
               ? '#fde047'
-              : equipped.includes('dark_matter_shift')
+              : equipped.includes('shadow_step')
                 ? '#c084fc'
                 : '#77c7ff',
             size: 2,

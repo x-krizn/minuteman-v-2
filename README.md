@@ -38,20 +38,21 @@
    - [7.2 All 61 Bespoke Weapon Modification Components (`28 Crafted` + `33 Looted`)](#72-all-61-bespoke-weapon-modification-components-28-crafted--33-looted)
    - [7.3 Core Frame Platings (`10 Coreplates`) & Cyclopean Dwarf Forge Armor Blueprints (`4 Blueprints` · `12 Recipes`)](#73-core-frame-platings-10-coreplates--cyclopean-dwarf-forge-armor-blueprints-4-blueprints--12-recipes)
    - [7.4 Core Systems, Reactors & Energy Storage (`11 Modules`)](#74-core-systems-reactors--energy-storage-11-modules)
-   - [7.5 Auxiliary, Tactical Utility & Active Hardware/Reactor Trigger Modules (`25 Modules`)](#75-auxiliary-tactical-utility--active-hardwarereactor-trigger-modules-25-modules)
+   - [7.5 Tactical Utility (`Action 6`), Assignable Hardware/Reactor Trigger Modules & Mobility Kit `[B]` (`13 Modules` + Built-In Mobility Kit)](#75-tactical-utility-action-6-assignable-hardwarereactor-trigger-modules--mobility-kit-b-13-modules--built-in-mobility-kit)
    - [7.6 Head Dome Plates (`10`), Optics (`9`) & Battlefield Sensory Arrays (`16`)](#76-head-dome-plates-10-optics-9--battlefield-sensory-arrays-16)
    - [7.7 Arm Aperture Plates (`10`), Arm Actuators (`9`) & Leg Striders (`9`)](#77-arm-aperture-plates-10-arm-actuators-9--leg-striders-9)
    - [7.8 The 9 Canonical Gemstones (Per-Slot Harmonics & 3-Tier Combos), Belt Flasks, Consumables, Currencies & Quest/Relic Items](#78-the-9-canonical-gemstones-per-slot-harmonics--3-tier-combos-belt-flasks-consumables-currencies--questrelic-items)
-8. **[Complete Canonical Feats Catalog (113-Node Constellation)](#8-complete-canonical-feats-catalog-113-node-constellation)**
-   - [8.0 Five Golden Rules (`P-01`–`P-05`), 3 Macro-Umbrellas & 18 Selective Chains](#80-five-golden-rules-p-01p-05-3-macro-umbrellas--18-selective-chains)
-   - [8.1 Tier I Core Feats (15 Nodes)](#81-tier-i-core-feats-15-nodes)
-   - [8.2 Tier II Core Feats (18 Nodes)](#82-tier-ii-core-feats-18-nodes)
-   - [8.3 Tier III Core Feats (20 Nodes)](#83-tier-iii-core-feats-20-nodes)
-   - [8.4 Tier IV Core Feats (20 Nodes)](#84-tier-iv-core-feats-20-nodes)
-   - [8.5 Tier V Apex Capstones (17 Nodes · Rule P-03 Max 2)](#85-tier-v-apex-capstones-17-nodes--rule-p-03-max-2)
-   - [8.6 Campaign Reward Feat (1 Node)](#86-campaign-reward-feat-1-node)
-   - [8.7 Specialist Martial Stances (22 Standalone Doctrines)](#87-specialist-martial-stances-22-standalone-doctrines)
-   - [8.8 Emergent Historical Meta-Classes (13 Archetypes)](#88-emergent-historical-meta-classes-13-archetypes)
+8. **[Complete Canonical Feats & Martial Codices Catalog (`v2.0` 104-Node Architecture)](#8-complete-canonical-feats--martial-codices-catalog-v20-104-node-architecture)**
+   - [8.0 Twelve Golden Rules (`P-01`–`P-12`), 4-Bucket Taxonomy & Explicit Stealth / Non-Blocking Ranged Policies](#80-twelve-golden-rules-p-01p-12-4-bucket-taxonomy--explicit-stealth--non-blocking-ranged-policies)
+   - [8.1 Tree 0: Foundational Systems & Universal Core (`15 Nodes`)](#81-tree-0-foundational-systems--universal-core-15-nodes)
+   - [8.2 Tree 1: Kinetic Assault, Thermal Overdrive & Suppression (`11 Nodes`)](#82-tree-1-kinetic-assault-thermal-overdrive--suppression-11-nodes)
+   - [8.3 Tree 2: Aegis Barrier, Outrigger Bracing & Vanguard Defense (`11 Nodes`)](#83-tree-2-aegis-barrier-outrigger-bracing--vanguard-defense-11-nodes)
+   - [8.4 Tree 3: Harmonic Triage, Sanctified Wards & Martyrdom (`11 Nodes`)](#84-tree-3-harmonic-triage-sanctified-wards--martyrdom-11-nodes)
+   - [8.5 Tree 4: Optical Camouflage, Phase Evasion & Ambush Precision (`12 Nodes`)](#85-tree-4-optical-camouflage-phase-evasion--ambush-precision-12-nodes)
+   - [8.6 Tree 5: Sustained Beams, Spatial Geometry & Artillery (`11 Nodes`)](#86-tree-5-sustained-beams-spatial-geometry--artillery-11-nodes)
+   - [8.7 Bucket A: Cross-Weapon Martial Techniques (`15 Nodes` · `M-01`–`M-15`)](#87-bucket-a-cross-weapon-martial-techniques-15-nodes--m-01m-15)
+   - [8.8 Bucket B: Specialist Martial Codices (`18 + 1 Nodes` · `S-01`–`S-19`) & Campaign Reward Feat](#88-bucket-b-specialist-martial-codices-18--1-nodes--s-01s-19--campaign-reward-feat)
+   - [8.9 Emergent Historical Meta-Classes (`13 Archetypes`)](#89-emergent-historical-meta-classes-13-archetypes)
 
 ---
 
@@ -74,7 +75,7 @@ Project Orion can be played using the on-screen virtual handheld pad, keyboard, 
 | **Move / Aim** | 8-Way D-Pad / Stick | `WASD` / `Arrow Keys` | 8-directional Magic-Current glide movement and directional facing. |
 | **A** | Face Button A | `Z` / `Space` | **Interact / Jump**: Context interaction at Waystations, Waygates, Caches, Switches, and NPCs; vertical jump over pitfalls and hazards when clear. |
 | **X** | Face Button X | `J` / `C` | **Action 1 / Action 2**: **Ranged**: Tap/hold for primary salvo (`2×` magazine capacity) and double-tap for tactical reload/vent (Basic Attack is the *only* skill that reloads). **Bows**: Hold `[X]` to draw & charge a single high-velocity arrow (scaling damage, range, and heat), release `[X]` to fire. **Melee & Shields**: Never reload—tap/hold `[X]` to chain through fluid weapon-unique 2-to-5 step combo sequences (`1.25×` tip/edge sweetspot spacing). |
-| **Y** | Face Button Y | `I` / `V` | **Action 3 / Action 4 (`Block` vs. `Parry` / Override)**: Tap for heavy tactical skill (`Action 3`); hold/press for `Action 4` defense governed by **`Rule P-10`** (`Mode A: Sustained Directional Block` vs. `Mode B: 0.34s Timed Parry` selected in `LOADOUT`, or Priority 1 *Balmung Gram Counter-Slash* / Priority 2 *Kaad Iron-Bind Grapple* & *Sanctified Palm*). |
+| **Y** | Face Button Y | `I` / `V` | **Action 3 / Action 4 (`Block` vs. `Parry` / Non-Blocking Ranged & Override)**: Tap for heavy tactical skill (`Action 3`); hold/press for `Action 4` governed by **`Rule P-10`** (`Mode A: Sustained Directional Block` vs. `Mode B: 0.34s Timed Parry` selected in `LOADOUT`, or Priority 1 *Balmung Gram Counter-Slash* / Priority 2 *Kaad Iron-Bind Grapple* & *Sanctified Palm*). **Pure Bows, Crossbows, and Casters never block on `Action 4`** (`isBlock: false`) and instead execute ranged or evasive counter-skills (*Flat-Limb Counter-Step*, *Stake-Line Backstep Volley*, *Cantabrian Snap-Vault*, *Pavise Bolt-Backstep*, *Astral Repulsion Pulse*, *Bombardier Blast-Backstep*). |
 | **R** | Right Trigger | `E` / `U` | **Action 5 / Utility (`Action 6`)**: Tap to trigger off-hand, paired, or Heavy Finisher (`Action 5`); hold to trigger equipped Class Utility (`Action 6`). |
 | **B** | Face Button B | `K` / `X` | **Booster Dash / Continuous Boost**: Tap for a high-impulse directional dash (`0.18s`); hold to sustain continuous boost (generates reactor heat). |
 | **L** | Left Trigger | `Q` | **Target Lock (Tap) / Bound Action or Weapon Swap (Long-Press)**: Tap to lock/cycle hostile targets (double-tap to clear lock); **Long-Press (`0.26s`)** defaults to toggling active Back-Mounted Launcher (`slot3`) skill ownership / Weapon Swap, or executes any unlocked Weapon, Hardware, Reactor, or Utility action bound in `LOADOUT`. |
@@ -118,7 +119,7 @@ Press **SELECT / SHIFT** (`Tab` / `Backspace`) at any time to open the Pilot Sat
 | :---: | :--- | :--- |
 | **1** | **STATUS** | Full diagnostic readout of your **Emergent Historical Meta-Class** (`Paladin / Hospitaller`, `Knight`, `Samurai / Bushi`, `Inquisitor`, etc.), 3 Macro-Umbrella synthesis (`Fighter`, `Scholar`, `Rogue`), 3 Defense Layers, Load Weight Bracket (`Light / Medium / Heavy / Overloaded`), Reactor thermal output, active Specialist Stance, and Inertia/Stability physics breakdown. |
 | **2** | **LOADOUT** | Consolidated single-focus equipment hub housing three quick-switch sub-views:<br>• **`SLOTS` (`Full-Width Hardpoint List & Mech Schematic Modal`)**: Scannable anatomical hardpoint list (`MAIN HAND [R]`, `SIDE HAND [L]`, `AUXILIARY [BACK]`, `L [Q] LONG-PRESS` bindable to Weapon Swap or any unlocked action, accurate live combat readouts for `X`, `Y`, `R`, and `B [Boost]`, and 9 Chassis Hardware slots) with an on-demand **Mech Schematic** overlay, a **`Rule P-10` `Action 4 [Y]` Block vs. Parry Mutual-Exclusion Toggle** (`MODE A: BLOCK` vs. `MODE B: PARRY`, plus *Balmung* / *Kaad* priority overrides and optional *Reverse-Grip Dual Katana*), and a two-line **Active Stance Drop-Down Selector (`<select>`)**.<br>• **`ARMORY` (`Workbench`)**: Install, swap, or remove Weapon Component Parts (`3` slots on `Custom` weapons), Internal Sub-Modules (`Optics`, `Sensory A/B`, `Actuators`, `Reactor Core`, `Leg Actuators`), Gem Sockets, and Action Modifications in any slot order.<br>• **`INVENTORY`**: Full-width filterable inventory list with pop-up item detail modal for Weapons, Hardware, Belt Flasks, Gemstones, Scrap currency, and Quest Relics. |
-| **3** | **FEATS** | Interactive full-width **3-Level Nested List Feat Navigator** (`113` total nodes = `59` Interface Systems [`40` in `1A Combat Records & Martial Mastery` + `19` in `1B Tactical Input & Link Protocols`] + `53` Frame Systems [`24` in `2A Defensive Architecture` + `29` in `2B Sub-System, Load & Reactor Tuning`] + `1` Campaign Reward Feat) organized by **Macro-Umbrella** (`Fighter`, `Scholar`, `Rogue`) ▸ **Discipline Sector** (`Warrior`, `Guardian`, `Wizard`, `Cleric`, `Marauder`, `Rogue` · `Lv 1–20`) ▸ **Selective Chains (`C-01..C-18`), Standalone Core Tiers (`I–V`), and Specialist Martial Stances**, with a two-line **Active Stance Drop-Down Selector (`<select>`)** and pop-up Feat Detail Inspector. Enforces the **Ten Golden Rules (`P-01`–`P-10`)** with `1 / 2 / 3` Gem socket costs by tier and 100% gem refunds on unsocket. |
+| **3** | **FEATS** | Interactive full-width **Feat & Martial Codex Navigator** (**`104` canonical `v2.0` nodes + `1` Bespoke Legendary Override `S-19` + `1` Campaign Reward Feat `Knight's Oath`** = `71` Shared System Tree Nodes across `Trees 0–5` + `15` Bucket A Cross-Weapon Martial Techniques `M-01..M-15` + `18+1` Bucket B Specialist Martial Codices `S-01..S-19` + `Knight's Oath`), with a two-line **Active Stance Drop-Down Selector (`<select>`)** and pop-up Feat Detail Inspector. Enforces the **Twelve Golden Rules (`P-01`–`P-12`)** with `1 / 2 / 3` Gem socket costs by tier and 100% gem refunds on unsocket. |
 | **4** | **MAP** | **Progressive Local Mini-Map**. Draws a tile-accurate local map as you explore rooms and `10×10`-tile chunks—plotting terrain, corrosive water, walls, cardinal doorways, and landmark icons (Drop-Pod, Campfires, Waygates, Caches, Poe Lanterns, and Boss Sanctums). *(Note: Planetary fast-travel opens at Campfires; Inter-world cosmic travel opens at Colossal Waygates).* |
 | **5** | **CODEX** | Discovery-gated field encyclopedia with live search (`11px` input). Lore, schematics, and combat profiles unlock automatically as you encounter new worlds, areas, enemies, weapons, hardware, and relics. |
 
@@ -222,14 +223,14 @@ You never need to read equations to master inertia—just remember the **Dynamic
 
 **Project Orion has no player-facing classes.** When you start a New Game, you choose one of six pre-configured **Starting Loadout Kits** so you enter the Bog with a coherent frame, reactor, weapon set, and two pre-socketed Tier I feats. None of these kits locks you in—any pilot can equip any weapon, coreplate, module, or feat as soon as they meet its hardware and gemstone requirements.
 
-| Starting Kit | Frame Model | Reactor | Starting Load Bracket | Lv.6 Tactical Utility (`Action 6`) | Starting Feats (`Tier I`) & Combat Identity |
+| Starting Kit | Frame Model | Reactor | Starting Load Bracket | Tactical Utility (`Action 6`) | Starting Pre-Socketed Feats (`Tier I`) & Combat Identity |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Bastion Striker** | `PNSY W416` | Ichor | Medium (`55%`, `76/138 WT`) | PNSY D-0g Repair Drone | `Booster Evasion` + `Momentum Guard` · Aggressive frontline striker; runs hot. |
-| **Fortress Siege** | `RAD HAU` | Ichor | Heavy (`81%`, `150/186 WT`) | RAD R463 Fathomless System | `Siege Stability` + `Anchored Action` · Heavy siege artillery; extreme stability. |
-| **Dawnforge Guardian** | `Trinity DE-14` | Mana | Medium (`59%`, `83/140 WT`) | TI Lightwell Recovery System | `Shield Charge` + `Stabilizer Pulse` · Defensive vanguard; shields & radiant cleave. |
-| **Phantom Recon** | `VX Phantom` | Ether | Light (`29%`, `39/136 WT`) | VX Smoke Dispersal System | `Shadow Step` + `Phantom Strike` · Ultralight stealth striker; ambush & burst. |
-| **Arclight Artillery** | `ARC Arclight` | Ether | Medium (`54%`, `75/140 WT`) | ARC Rift Anchor | `Anchored Focus` + `Radiant Overflow` · Long-range energy artillery; stationary focus & sustained beams. |
-| **Sanctum Support** | `SANC Sanctum` | Mana | Medium (`54%`, `76/140 WT`) | SANC Radiant Ward Projector | `Reactive Healing` + `Empowered Blessing` · Support anchor; barrier & ally triage. |
+| **Bastion Striker** | `PNSY W416` | Ichor | Medium (`55%`, `76/138 WT`) | PNSY D-0g Repair Drone | `0.1 Dynamic Engagement` + `4.0 Surgical Precision` · Aggressive frontline striker; runs hot. |
+| **Fortress Siege** | `RAD HAU` | Ichor | Heavy (`81%`, `150/186 WT`) | RAD R463 Fathomless System | `0.2 Momentum Guard` + `3.0 Radiant Overflow` · Heavy siege artillery; extreme stability. |
+| **Dawnforge Guardian** | `Trinity DE-14` | Mana | Medium (`59%`, `83/140 WT`) | TI Lightwell Recovery System | `0.2 Momentum Guard` + `M-01 Shield Charge` · Defensive vanguard; shields & radiant cleave. |
+| **Phantom Recon** | `VX Phantom` | Ether | Light (`29%`, `39/136 WT`) | VX Smoke Dispersal System | `0.1 Dynamic Engagement` + `4.0 Surgical Precision` · Ultralight stealth striker; ambush & burst. |
+| **Arclight Artillery** | `ARC Arclight` | Ether | Medium (`54%`, `75/140 WT`) | ARC Rift Anchor | `0.3 Radiant Dash` + `5.0 Anchored Focus` · Long-range energy artillery; stationary focus & sustained beams. |
+| **Sanctum Support** | `SANC Sanctum` | Mana | Medium (`54%`, `76/140 WT`) | SANC Radiant Ward Projector | `0.3 Radiant Dash` + `2.0 Stabilizer Pulse` · Support anchor; barrier & ally triage. |
 
 ---
 
@@ -237,15 +238,16 @@ You never need to read equations to master inertia—just remember the **Dynamic
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────┐
-│ 1. PILOT LAYER (3 Macro-Umbrellas · 6 Combat Disciplines · Levels 1–20) │
-│    • Invest Gemstones into Fighter (Warrior/Guardian), Scholar          │
-│      (Wizard/Cleric), or Rogue (Marauder/Rogue) to unlock Tiers I–V.    │
+│ 1. PILOT LAYER (First-Campfire Unlock · 6 Combat Disciplines · Lv 1–20) │
+│    • Locked at Level 1 until discovering your first Campfire Waystation │
+│      (first_campfire_found = true), then level freely 1–20 via Gems.    │
+│    • Exchange any 10 Gemstones -> 1 chosen Gemstone at any Campfire.    │
 ├─────────────────────────────────────────────────────────────────────────┤
-│ 2. FRAME LAYER (113-Node 3-Level Nested Feat Navigator · Rules P-01..05)│
+│ 2. FRAME LAYER (v2.0 104-Node Feats & Martial Codices · Rules P-01..12) │
+│    • 71 Shared System Tree Nodes (Trees 0–5) + 15 Cross-Weapon Martial  │
+│      Techniques (M-01..M-15) + 18+1 Specialist Codices (S-01..S-19).    │
 │    • Rule P-01: 1:1 Level-to-Feat Cap (Lv 1 = 1 feat .. Lv 20 = 20 max).│
-│    • Rule P-02 & P-03: Tiers I–IV uncapped; Tier V Apex Ceiling Max 2.  │
-│    • Rule P-04: 18 Selective Chains (C-01..C-18); 22 Stances standalone.│
-│    • Rule P-05: Weapon-agnostic physical event & geometry triggers.     │
+│    • Rule P-03: Tier V Apex Ceiling Max 2; Rule P-11: Max 1 Active S-XX.│
 ├─────────────────────────────────────────────────────────────────────────┤
 │ 3. EQUIPMENT LAYER (LOADOUT Mech Doll & ARMORY Workbench)               │
 │    • Exterior Plating & Shields -> Layer 2 Armor (DUR / RTG / THR).     │
@@ -307,7 +309,8 @@ Gemstones are a single unified resource with **three uses**:
 | **Hematite** | Black | Ichor Reactor Core · Turbine & kinetic-recycling cores | Ichor Core | `Warrior`, `Marauder` |
 
 > [!NOTE]
-> **Funding a Combat Discipline**: Each of the six disciplines accepts either its **Discipline Gem** or its paired **Reactor Core Gem** (for example, `Warrior` can be leveled with **Spinel** or **Hematite**; `Guardian` with **Titanite** or **Moonstone**).
+> - **Funding a Combat Discipline**: Each of the six disciplines accepts either its **Discipline Gem** or its paired **Reactor Core Gem** (for example, `Warrior` can be leveled with **Spinel** or **Hematite**; `Guardian` with **Titanite** or **Moonstone**).
+> - **10:1 Campfire Gemstone Exchange (`exchangeGemstonesAtCampfire`)**: While resting at any **Campfire / Æther Waystation (`A`)** hearth menu, pilots can transmute **any `10` gemstones** from their inventory (across any combination of types) into **`1` gemstone of a chosen target type**. This function is exclusively accessible inside the Campfire hearth menu and cannot be triggered from the field Satchel.
 
 ---
 
@@ -324,32 +327,24 @@ Every positive modification in Project Orion obeys the **Zero-Sum Trade-Off Law*
 
 ---
 
-### 4.6 Pilot Level 1–20 Unlock Sequence
+### 4.6 Pilot Level 1–20 Progression & First-Campfire Free Leveling Law
 
-During **Levels 1–5** (the Belldor onboarding road), your mech brings its subsystems online step by step as you survive real combat situations:
+- **First-Campfire Free Leveling Gate (`first_campfire_found`)**: Upon planetfall in The Bog, your pilot's character level (`clvl`) is locked at **Level 1** until you discover and interact with your **first Campfire / Æther Waystation (`A`)**, setting `state.flags.first_campfire_found = true`.
+- **Unrestricted Free Leveling (`Lv 1–20`)**: Once `first_campfire_found` is active, all subsequent zone milestone gates are removed—you can level up freely from **Level 1 to Level 20** at any time by investing Gemstones into your 6 Combat Disciplines and socketing Feats. Each character level unlocks its corresponding hardpoint slot, belt slot, and **`1:1` Feat Socket Cap (`Rule P-01`)**:
 
-| Level | Band | Milestone Event | Subsystem Unlocks | Tactical Focus |
+| Level | Band | Progression Gate | Subsystem & Hardpoint Unlocks | Tactical Focus |
 | :---: | :--- | :--- | :--- | :--- |
-| **1** | Lesson | Enter The Bog | Weapon Set 1 (`Action 1`), Basic Dash `[B]`, Belt Slots 1–2, Frame Plating | Glide movement, dash timing & primary combo chain |
-| **2** | Lesson | Poe / Fallen Scout | Weapon Set 1 (`Action 2`), Weapon Set 2 (`Action 1`), Weapon Swap `[L]`, Legs Slot, Belt Slots 3–4 | Weapon switching, leg striders & expanded belt |
-| **3** | Lesson | Enter Border Town | Weapon Set 1 (`Actions 3–5`), Weapon Set 2 (`Action 2`), Head Slot | Full primary weapon moveset, directional guard & optics |
-| **4** | Lesson | Border Town Midpoint | Reactor / Generator Slot, Weapon Set 2 (`Actions 3–5`), Aux Slots 1–2 | Reactor heat/energy management & full secondary weapon set |
-| **5** | Lesson | Border Town Benchmark | Arms Slot, Aux Slots 3–4 *(All 4 armor & 4 aux slots online)* | Full chassis hardware & auxiliary depth |
-| **6** | Challenge | Border Town Complete | **Tactical Utility Slot (`Action 6`)** + **Gem Skill Progression Unlocks** | Self-sustain utility & Gemstone → Discipline → Feat loop |
-| **7** | Challenge | Post-Belldor Calibration | Feat Tier I calibration (`System` & `Interface` Feat Nodes) | Socketing Discipline + Reactor Gems into Tier I Feats |
-| **8** | Challenge | Armory Calibration I | Action Modification Slot 1 | Crafting & slotting zero-sum equipment behavior mods |
-| **9** | Challenge | Skill Threshold (`Lv 5`) | **Feat Tier II** access via Combat Discipline `Lv 5` | Load capacity step-up (`+22 WT`) vs. interface synergies |
-| **10** | Challenge | Armory Calibration II | Action Modification Slot 2 & Auxiliary synergy | Multi-layer defense & auxiliary timing |
-| **11** | Challenge | Presence Calibration | Presence Force-Reaction Field calibration | Threat priority & reaction pressure |
-| **12** | Challenge | Skill Threshold (`Lv 9`) | **Feat Tier III** access via Combat Discipline `Lv 9` | Mid-tier frame specialization & parry/cleave counters |
-| **13** | Expression | Grip Mastery | Dual-Wield & Two-Handed Weapon Set 1–2 mastery | Mainhand (`Actions 1–2`) & Offhand (`Action 5`) expression |
-| **14** | Expression | Skill Threshold (`Lv 14`) | **Feat Tier IV** access via Combat Discipline `Lv 14` | High-commitment frame configurations |
-| **15** | Expression | Armory Calibration III | Action Modification Slot 3 & Reactor Overdrive tuning | High-heat commit mastery |
-| **16** | Expression | Heavy Clearance | Superheavy Load Capacity threshold via System Feats | Mounting heavy ordnance on lighter frames without penalty |
-| **17** | Expression | Core Resonance | Reactor Identity resonance (`Ichor` / `Mana` / `Ether`) | Core sustain & shield/armor harmony |
-| **18** | Expression | Skill Threshold (`Lv 18`) | **Feat Tier V** access via Combat Discipline `Lv 18` | Capstone System & Interface Feat Nodes |
-| **19** | Expression | Full Synthesis | Full Action Modification & 13-Slot Loadout synthesis | Zero-sum static budget optimization |
-| **20** | Expression | Master Pilot | All 6 Disciplines & Feat Tiers unconstrained | Complete build freedom across all Shattered Worlds |
+| **1** | Planetfall | Enter The Bog (`Locked until 1st Campfire`) | Weapon Set 1 (`Action 1`), Basic Dash `[B]`, Belt Slots 1–2, Frame Plating (`1` Feat Cap) | Glide movement, dash timing & reaching your first Campfire |
+| **2** | Free Leveling | `first_campfire_found` + Gem Investment | Weapon Set 1 (`Action 2`), Weapon Set 2 (`Action 1`), Weapon Swap `[L]`, Legs Slot, Belt Slots 3–4 | Weapon switching, leg striders & **Feat Tier I** (`Discipline Lv 2`) |
+| **3** | Free Leveling | Gem Investment / Feat Socketing | Weapon Set 1 (`Actions 3–5`), Weapon Set 2 (`Action 2`), Head Slot | Full primary weapon moveset, directional guard & optics |
+| **4** | Free Leveling | Gem Investment / Feat Socketing | Reactor / Generator Slot, Weapon Set 2 (`Actions 3–5`), Aux Slots 1–2 | Reactor heat/energy management & full secondary weapon set |
+| **5** | Free Leveling | Gem Investment / Feat Socketing | Arms Slot, Aux Slots 3–4 *(All chassis hardware slots online)* | Full chassis hardware & **Feat Tier II** (`Discipline Lv 5`) |
+| **6** | Free Leveling | Gem Investment / Feat Socketing | **Tactical Utility Slot (`Action 6`)** | Self-sustain class utility & active hardware/reactor trigger synergy |
+| **7–8** | Free Leveling | Gem Investment / Feat Socketing | Action Modification Slot 1 & Armory Workbench synthesis | Crafting & slotting zero-sum equipment behavior mods |
+| **9–11** | Free Leveling | Skill Threshold (`Discipline Lv 9`) | **Feat Tier III** access (`2G` cost) + Action Modification Slot 2 | Mid-tier frame specialization, parry/cleave counters & Specialist Codices |
+| **12–14** | Free Leveling | Skill Threshold (`Discipline Lv 14`) | **Feat Tier IV** access (`2G` cost) + Dual-Wield / 2H Grip mastery | High-commitment frame configurations & cross-tree synthesis |
+| **15–17** | Free Leveling | Gem Investment / Feat Socketing | Action Modification Slot 3 & Superheavy Load Capacity tuning | High-heat commit mastery & Reactor Core Harmonic Resonance |
+| **18–20** | Free Leveling | Skill Threshold (`Discipline Lv 18`) | **Feat Tier V Apex Capstones** (`3G` cost, `Rule P-03` Max 2) & `20` Feat Cap | Capstone System & Martial Feat Nodes across all Shattered Worlds |
 
 [↑ Back to Master Index](#-master-index-table-of-contents)
 
@@ -434,9 +429,10 @@ Beyond authored settlements and sanctums, Belldor frays into **Æther Fog**: shi
 - **Authored Places & Corridors**: Main roads connect key places (Drop-Pod, Towns, Boss Sanctums, Waystations, Waygates) through corridor rooms that advance your route progress.
 - **Side Branches**: Stepping off the main route leads into side pockets holding supply caches, ambushes, or hidden mechanisms without advancing or resetting your main road progress.
 - **Going Deeper**: Venturing into the deep fog increases **Fog Density** step by step—mist hangs thicker, vision tightens, and enemies grow more aggressive. At any depth *before* the bottom, you can turn around and retrace your steps safely. Reaching the deepest room triggers a **Fog Boss**; defeating it clears the local fog and returns you to your last anchor on the main path.
-- **Campfire Rest Lifecycle (`Fade-to-Black Restoration, World Refresh & Story Hooks`)**:
-  - Interacting `[A]` with an **Æther Waystation (`A`, Campfire)** opens a dedicated in-world menu separating **Rest at Campfire** from **Planet Map**.
+- **Campfire Rest Lifecycle (`Fade-to-Black Restoration, First-Campfire Level Unlock, 10:1 Gemstone Exchange & Story Hooks`)**:
+  - Interacting `[A]` with an **Æther Waystation (`A`, Campfire)** permanently unlocks **Free Character Leveling (`Lv 1–20`, `first_campfire_found = true`)** and opens a dedicated in-world hearth menu separating **Rest at Campfire**, **10:1 Gemstone Exchange**, and **Planet Map**.
   - **Rest Never Forces Fast Travel**: Choosing **Rest at Campfire** keeps you at your current campfire and initiates an immersive `1.3s` **fade-to-black / full-black midpoint / fade-in sequence**.
+  - **10:1 Gemstone Exchange**: While resting at the Campfire hearth menu, you can exchange **any `10` gemstones** across any combination of types for **`1` gemstone of a chosen target type** (`exchangeGemstonesAtCampfire`).
   - **Full-Black Midpoint Refresh & Story Hooks**: At the full-black midpoint—before the screen fades back in—your mech's **Layer 1 Shields**, **Layer 2 Armor Durability**, and **Layer 3 Frame Integrity (`200 HP`)** are fully restored, Reactor Heat is vented, non-boss enemy patrols across the local zone refresh/respawn, and location- and flag-driven **Post-Rest Story Hooks** (`CAMPFIRE_REST_STORY_HOOKS`) evaluate to introduce new atmospheric lore captions, ambient encounters, or world state shifts upon waking.
 
 [↑ Back to Master Index](#-master-index-table-of-contents)
@@ -447,18 +443,22 @@ Beyond authored settlements and sanctums, Belldor frays into **Æther Fog**: shi
 
 > **Belldor teaches you how to fight. Every other world tests whether you learned.**
 
-### 6.1 Stage 1: The Bog (Levels 1–2)
+### 6.1 Stage 1: The Bog (Levels 1–2 · 23-Room Interconnected Bog Loop)
 
-You make planetfall in a drowned maze of fallen trees and sunken temple ruins. Pitch-black darkness presses in beyond your mech's personal light halo, and the marsh water is **corrosive** to armor plating.
+You make planetfall in a drowned **23-room interconnected maze** (`22` loop and branch rooms plus the `40×30` **Lady of the Lake Arena** at `2,1`, entered via the southern doorway of `2,0` *The Whispering Reeds*). Pitch-black darkness presses in beyond your mech's personal light halo, and the marsh water is **corrosive** to armor plating.
 
 - **Bog Crawlers**: Armored arthropods lurking in the mire that ambush pilots who wander off the stone causeways.
 - **Orc Pairs**: Orcs hunt in coordinated pairs—a shield-bearing **Warrior** who charges in to pin you down, and a ranged **Scout** who fires from cover and slips away to heal when wounded. Focus the Scout, but never let the Warrior trap you in corrosive water.
-- **The Bog Wurm**: A submerged bio-mechanical serpent with glowing ætheric veins. It stalks invisible beneath the water, strikes from ambush, and dives back under to regenerate.
+- **The Bog Wurm & Three Branch-Boss Relic Guardians**: Submerged bio-mechanical serpents and corrupted wardens guard the outer branches of the Bog Loop:
+  - **Sunken Reliquary (`-2,1`)**: Guarded by the **Reliquary Wurm**, which drops the **Tarnished Grail Chalice** (`bedivere_relic_chalice`).
+  - **Drowned Chapel (`1,-2`)**: Guarded by the **Corrupted Chapel Warden**, which drops the **Broken Spur of Camlann** (`bedivere_relic_spur`).
+  - **Sunken Watchtower (`4,-1`)**: Guarded by **Mire Chieftain Gorgath**, which drops the **Vial of Avalon Dew** (`bedivere_relic_dew`).
 
 > [!TIP]
 > **Choices in the Mist (Spoiler-Free Hints)**:
-> - **The Poe**: Somewhere in the drowned maze floats a small lantern-spirit calling itself *"Poe."* Helping it back to its lantern earns a lasting gift that changes how you read the fog and what hides beneath the water—though ignoring or slaying it is also possible. Either way, the road out of the bog will not open until you resolve the encounter.
-> - **Bedivere's Wreckage**: Further on lies the fallen scout mech of a knight named **Bedivere**, carrying a **Signet Ring** and a cryptic **Numbered List**. Whether you take the ring or leave it with the dead has real consequences when you reach the next settlement. The game will not warn you which choice is wiser.
+> - **The First Campfire (`0,-1` *Sunken Causeway*)**: Discovering and kindling your first Campfire Waystation unlocks free character leveling from **Level 1 to Level 20** and opens the **10:1 Gemstone Exchange**.
+> - **The Poe (`1,-1` to `2,-1`)**: Somewhere in the drowned maze floats a small lantern-spirit calling itself *"Poe."* Helping it back to its lantern earns a lasting gift that changes how you read the fog and what hides beneath the water—though ignoring or slaying it is also possible. Either way, the road out of the bog will not open until you resolve the encounter.
+> - **Bedivere's Wreckage (`1,0`)**: Further on lies the fallen scout mech of a knight named **Bedivere**, carrying a **Signet Ring** and a cryptic **Numbered List**. Whether you take the ring or leave it with the dead has real consequences when you reach the next settlement. The game will not warn you which choice is wiser.
 
 ---
 
@@ -494,7 +494,7 @@ Three corrupted champions patrol the Barracks and Cathedral districts. You can d
 
 ### 6.4 Whispers, Rumors & What Lies Ahead
 
-- **The Numbered List & The Water**: The strange items written on Bedivere's list are scattered across more than one zone. Pilots who gather everything on that list and return to the deep bog water may awaken something ancient—half machine, half serpent—that answers to the **Lady of the Lake**.
+- **The Numbered List & The Sunken Avalon Pedestal (`2,1`)**: The three offerings written on Bedivere's list (*Tarnished Grail Chalice*, *Broken Spur of Camlann*, and *Vial of Avalon Dew*) are guarded by the three branch bosses of The Bog (`-2,1`, `1,-2`, and `4,-1`). Pilots who defeat **King Arthur** in Camelot, gather all three offerings, and step south from *The Whispering Reeds* (`2,0`) into the `40×30` **Lady of the Lake Arena (`2,1`)** can place them upon the **Sunken Avalon Pedestal (`^`)** on the center island to awaken **The Lady of the Lake** and claim **The Scabbard of Avalon** for **Excalibur**.
 - **Hidden Blueprints**: Phasing walls and tucked-away caches in Border Town conceal standalone hardware and weapon modifications for pilots who watch the desynchronization cycle closely.
 - **Beyond the Staircase**: The **Orc Encampment**, the **Deep Dungeon**, **Camelot's Interior**, the other worlds of `u00`, and opt-in **Æther Incursions** await past the borderlands.
 
@@ -535,7 +535,7 @@ Project Orion features **115 canonical weapons** organized into **8 Weapon Class
 | :---: | :--- | :--- | :--- | :---: | :---: | :--- |
 | `Custom` | `Self Bow` | **Self Bow** | Pierce | Light (`5 WT`) | `3S` (`CONTACT`/`DELIVERY`/`REGULATION`) | Primitive bow fashioned from a single continuous stave of conditioned hardwood |
 | `Custom` | `Short Bow` | **Short Bow** | Pierce | Light (`6 WT`) | `3S` (`CONTACT`/`DELIVERY`/`REGULATION`) | Lightweight, quick-drawing bow optimized for swift skirmishing and confined ambushes |
-| `Custom` | `Flat Bow` | **Flat Bow** | Pierce | Medium (`9 WT`) | `3S` (`CONTACT`/`DELIVERY`/`REGULATION`) | Broad-limbed stave engineered to distribute mechanical stress evenly |
+| `Custom` | `Flat Bow` | **Flat Bow** | Pierce | Medium (`9 WT`) | `3S` (`CONTACT`/`DELIVERY`/`REGULATION`) | Broad-limbed stave engineered to distribute mechanical stress evenly; Action 4 (`[Y] Hold`) is non-blocking *Flat-Limb Counter-Step* (`isBlock: false`) |
 | `Custom` | `Recurve Bow` | **Recurve Bow** | Pierce | Medium (`10 WT`) | `3S` (`CONTACT`/`DELIVERY`/`REGULATION`) | Bow with outward-curving limb tips that accelerate arrow velocity |
 | `Magitech` | `Recurve Bow` | **M-300 Cantabrian Recurve** | Pierce | Medium (`9 WT`) | `2S + 1G` (`CONTACT`, `REGULATION`) | Rogue gyro-stabilized outrider recurve (aliases legacy `M-300 Hasta`); paired with `Mounted Archer` (*Cantabrian Glide Draw*) |
 | `Custom` | `Reflex Bow` | **Reflex Bow** | Pierce | Light (`7 WT`) | `3S` (`CONTACT`/`DELIVERY`/`REGULATION`) | Aggressively pre-stressed limb profile delivering high-velocity snap-fire power |
@@ -668,7 +668,7 @@ Project Orion features **115 canonical weapons** organized into **8 Weapon Class
 #### 9. The 5 Canonical Legendary World Entries (`6` Playable Artifacts + `3` Lore-Bound Companion Relics)
 | Origin World | Weapon ID & Name | Transformed Title (with Companion) | Lore-Bound Companion Relic | Acquisition & Sequence Gate | Rule-Breaking Engine Hooks (`LegendaryEngineHook`) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Belldor** (`belldor`) | `leg_excalibur` — **Excalibur** *(aliases `avalon_siege_lance`)* | **Excalibur, Sheathed in Avalon** | **The Scabbard of Avalon** (`scabbard_of_avalon`) | Defeat **King Arthur** in Camelot's inner sanctum (`arthur_defeated`), then gather all 3 relics on **Bedivere's Numbered List** and defeat **The Lady of the Lake** in The Bog (`lady_of_the_lake_defeated`). | **`BYPASS_LAYER1_SHIELDS`**: Melee attacks bypass 100% of Layer 1 Energy Shields.<br>**`PREVENT_LETHAL_DOT`** *(with Scabbard)*: Periodic DoT ticks (bog acid, burn, bleed, poison) clamp Layer 3 Frame Integrity at `1 HP` and can never kill you. |
+| **Belldor** (`belldor`) | `leg_excalibur` — **Excalibur** *(aliases `avalon_siege_lance`)* | **Excalibur, Sheathed in Avalon** | **The Scabbard of Avalon** (`scabbard_of_avalon`) | Defeat **King Arthur** in Camelot's inner sanctum (`arthur_defeated`), gather the 3 branch-boss offerings on **Bedivere's Numbered List** (`-2,1` Reliquary Wurm → *Tarnished Grail Chalice*, `1,-2` Corrupted Chapel Warden → *Broken Spur of Camlann*, `4,-1` Mire Chieftain Gorgath → *Vial of Avalon Dew*), offer them at the **Sunken Avalon Pedestal (`^`)** on the center island of the `40×30` **Lady of the Lake Arena (`2,1`)**, and defeat **The Lady of the Lake** (`lady_of_the_lake_defeated`). | **`BYPASS_LAYER1_SHIELDS`**: Melee attacks bypass 100% of Layer 1 Energy Shields.<br>**`PREVENT_LETHAL_DOT`** *(with Scabbard)*: Periodic DoT ticks (bog acid, burn, bleed, poison) clamp Layer 3 Frame Integrity at `1 HP` and can never kill you. |
 | **New Novarin & Novarin** (`new_novarin` / `novarin`) | `leg_yawarakai_te` — **Yawarakai-Te** *(Masamune)* | **Yawarakai-Te & Juuchi Yosamu** | **Juuchi Yosamu** (`leg_juuchi_yosamu`, *Muramasa*) | Claim *Yawarakai-Te* on New Novarin (`new_novarin_shrine_cleared`) and *Juuchi Yosamu* from the Novarin war-forges (`novarin_warlord_defeated`). Slot *Juuchi Yosamu* into *Yawarakai-Te* at the Armory Workbench. | **`DR_OUTSIDE_ACTIVE_HIT_FRAMES`** (*Yawarakai-Te*): `20%` Damage Reduction outside active hit frames.<br>**`DR_DURING_ACTIVE_HIT_FRAMES`** (*Juuchi Yosamu*): `20%` Damage Reduction during active hit frames.<br>**`TWIN_BLADE_DUAL_EXECUTION`** *(Fused `16 WT`)*: Unbroken 100% all-phase `20%` DR, `2×` twin-blade strike execution, and paired *Daisho* off-hand eligibility. |
 | **Tyrranus** (`tyrranus`) | `leg_aegis` — **Aegis** | **Aegis of the Gorgon** | **Medusa's Head** (`medusas_head`) | Claim *Aegis* from the Pantheon Vault on Tyrranus (`tyrranus_pantheon_cleared`), defeat **Medusa** in the sunken marble labyrinth (`medusa_defeated`), and mount *Medusa's Head* at the Armory Workbench. | **`UNBREAKABLE_DIRECTIONAL_GUARD`**: Active frontal guard cannot be guard-broken or posture-collapsed.<br>**`BYPASS_BOSS_CC_IMMUNITY_PETRIFY`** *(with Medusa's Head, `14s` CD)*: Action 4 Perfect Block or Action 1 Shield Bash Finisher emits a `72px` frontal glare that petrifies enemies and bosses for `2.2s` (`+25%` Impact/Blast vulnerability, followed by `8s` *Stone-Hardened* immunity). |
 | **Golem** (`golem`) | `leg_lake_of_fire_knife` — **Knives of the Lake of Fire** *(up to `4` copies)* | *Dual-Wield Pair (`slot1 + slot2`)* | *None (`0` Slots)* | Recover up to `4` bronze flame-sickles from the gatekeeper wardens of Golem's subterranean Lake of Fire (`golem_lake_of_fire_cleared`). | **`PERMANENT_KILL_PREVENT_RESURRECT`**: Slain targets are soul-severed (`preventResurrection = true`) and cannot self-reassemble, spawn death-splits, or revive. Action 3 *Glance of the Gatekeeper* projects a frontal stun/blind flash (`1.2s` Stun + `2.5s` Blind; widened to `1.55 rad` and `1.6s` Stun + `3.2s` Blind when dual-wielded). |
@@ -836,29 +836,19 @@ All 11 Frame Mod 1 (`slot: 'reactor'`) items—comprising **6 `mech_unique_tech`
 
 ---
 
-### 7.5 Auxiliary, Tactical Utility & Active Hardware/Reactor Trigger Modules (`25 Modules`)
+### 7.5 Tactical Utility (`Action 6`), Assignable Hardware/Reactor Trigger Modules & Mobility Kit `[B]` (`13 Modules` + Built-In Mobility Kit)
 
-#### 1. Heritage Auxiliary (`Aux 3`, `Aux 4`) & Tactical Utility (`Action 6`) Systems (`18 Modules`)
-| System Name | Heritage | Slot | System Type | Tactical Function & Combat Profile |
-| :--- | :--- | :---: | :--- | :--- |
-| **PNSY R-11 Rockweiler Buckler** | Warrior | `Aux 3` | Physical Shield | Parrying buckler with reactive impact plating |
-| **PNSY UF-9 Rough Rider Booster** | Warrior | `Aux 4` | Mobility | Thruster engagement and evasion kit |
-| **PNSY D-0g Repair Drone** (`utility_ichor_surge`) | Warrior | `Utility` (`Action 6`) | Repair Drone | Restores `+35` Armor Durability, `+15` Shield, `+15` Energy, and grants `3.5s` Overdrive (`9.0s` CD, `+12` Heat) |
-| **RAD R-22 Bastion Kinetic Recycling** | Marauder | `Aux 3` | Armor Augment | Reactive plating absorbs kinetic hits and recycles power |
-| **RAD UF-12 Ether Vapor Launcher** | Marauder | `Aux 4` | Utility | Launches obscuring vapor clouds that scramble enemy targeting |
-| **RAD R463 Fathomless System** (`utility_siege_brace`) | Marauder | `Utility` (`Action 6`) | Self-Repair | Restores `+55` Armor Durability, `+10` Shield, `+10` Energy, and vents `-20` Reactor Heat (`10.0s` CD) |
-| **TI Aegis Hard-Light Shield** | Guardian | `Aux 3` | Energy Shield | Deployable frontal hard-light barrier (*Hardening Light*) |
-| **TI Radiant Sphere Generator** | Guardian | `Aux 4` | Energy Shield | Projects a protective dome barrier around nearby allies |
-| **TI Lightwell Recovery System** (`utility_aegis_pulse`) | Guardian | `Utility` (`Action 6`) | Shield & Core Repair | Restores `+50` Layer 1 Shield, clears Shield Overload, mends `+30` Armor Durability, and restores `+20` Energy (`8.5s` CD) |
-| **VX Eclipse Cloak Generator** | Rogue | `Aux 3` | Stealth | Active optical camouflage and thermal signature masking |
-| **VX Phase-Shift Module** | Rogue | `Aux 4` | Evasion | Grants a brief burst of phase intangibility |
-| **VX Smoke Dispersal System** (`utility_phantom_shroud`) | Rogue | `Utility` (`Action 6`) | Thermal Masking | Purges `-25` Heat, restores `+30` Shield & `+30` Energy, mends `+20` Armor, and marks hostiles with Optic Telemetry for `5.0s` (`8.0s` CD) |
-| **ARC Prismatic Barrier** | Wizard | `Aux 3` | Energy Shield | Refractive barrier that deflects incoming energy beams |
-| **ARC Feedback Loop Capacitor** | Wizard | `Aux 4` | Energy Shield | Absorbs incoming energy attacks and stores them for counter-discharge |
-| **ARC Rift Anchor** (`utility_arclight_capacitor`) | Wizard | `Utility` (`Action 6`) | Phase Escape | Vents `-35` Heat into `+45` Shield, `+15` Armor, `+35` Energy, and `4.0s` of Overdrive (`9.0s` CD) |
-| **SANC Aegis Restoration Field** | Cleric | `Aux 3` | Repair | Area-effect shield and armor restoration field |
-| **SANC Martyrdom Plating** | Cleric | `Aux 4` | Armor Augment | Reactive armor that redirects nearby ally damage to your own chassis |
-| **SANC Radiant Ward Projector** (`utility_sanctum_font`) | Cleric | `Utility` (`Action 6`) | Status Ward | Deployable barrier restoring `+40` Shield, `+40` Armor Durability, and `+25` Energy (`9.5s` CD, `+8` Heat) |
+*(Note: Legacy passive `Aux 3` and `Aux 4` sub-modules have been retired; active defensive barriers, cloaks, and recovery fields are consolidated into the 6 Class Tactical Utility systems on `Action 6` (`[R] Hold`) and the 7 Assignable Hardware & Reactor Trigger Modules bindable to `[L]` Long-Press or Weapon/Utility slots).*
+
+#### 1. Heritage Tactical Utility (`Action 6` · `[R] Hold`) Systems (`6 Modules`)
+| System Name | Action ID | Heritage | Slot | System Type | Tactical Function & Combat Profile |
+| :--- | :--- | :--- | :---: | :--- | :--- |
+| **PNSY D-0g Repair Drone** | `utility_ichor_surge` | Warrior | `Utility` (`Action 6`) | Repair Drone | Restores `+35` Armor Durability, `+15` Shield, `+15` Energy, and grants `3.5s` Overdrive (`9.0s` CD, `+12` Heat) |
+| **RAD R463 Fathomless System** | `utility_siege_brace` | Marauder | `Utility` (`Action 6`) | Self-Repair | Restores `+55` Armor Durability, `+10` Shield, `+10` Energy, and vents `-20` Reactor Heat (`10.0s` CD) |
+| **TI Lightwell Recovery System** | `utility_aegis_pulse` | Guardian | `Utility` (`Action 6`) | Shield & Core Repair | Restores `+50` Layer 1 Shield, clears Shield Overload, mends `+30` Armor Durability, and restores `+20` Energy (`8.5s` CD) |
+| **VX Smoke Dispersal System** | `utility_phantom_shroud` | Rogue | `Utility` (`Action 6`) | Thermal Masking | Purges `-25` Heat, restores `+30` Shield & `+30` Energy, mends `+20` Armor, and marks hostiles with Optic Telemetry for `5.0s` (`8.0s` CD) |
+| **ARC Rift Anchor** | `utility_arclight_capacitor` | Wizard | `Utility` (`Action 6`) | Phase Escape | Vents `-35` Heat into `+45` Shield, `+15` Armor, `+35` Energy, and `4.0s` of Overdrive (`9.0s` CD) |
+| **SANC Radiant Ward Projector** | `utility_sanctum_font` | Cleric | `Utility` (`Action 6`) | Status Ward | Deployable barrier restoring `+40` Shield, `+40` Armor Durability, and `+25` Energy (`9.5s` CD, `+8` Heat) |
 
 #### 2. Assignable Hardware & Reactor Trigger Modules (`7 Active Modules`)
 | Action ID | Module Name | Source Slot | Cooldown / Heat | Damage / Range | Active Tactical Effect |
@@ -870,6 +860,15 @@ All 11 Frame Mod 1 (`slot: 'reactor'`) items—comprising **6 `mech_unique_tech`
 | `reactor_thermal_vent` | **Thermal Vent Purge** | Reactor (`Thermal`) | `6.5s` CD · `-45` Heat | `14 Wave` (`34px`) | Opens emergency radiator baffles to immediately purge `-45` Reactor Heat while scorching adjacent hostiles. |
 | `reactor_overdrive` | **Reactor Overdrive** | Reactor (`Output`) | `10.0s` CD · `+20` Heat | Self Buff (`6.0s`) | Surges reactor output to grant `+30%` weapon and skill damage and rapid reload recovery for `6.0s`. |
 | `reactor_aegis_pulse` | **Aegis Barrier Pulse** | Reactor (`Shields`) | `7.5s` CD · `+18` Heat | Self Restore | Channels reactor energy into Layer 1 Shields, restoring `+35` Shield Capacity and clearing Shield Overload. |
+
+#### 3. Built-In `MOBILITY KIT [B]` Hardware Slot & Starting Kit Pre-Socketed Feats
+- **`MOBILITY KIT [B]`**: Every Starting Loadout Kit begins with the **Basic Booster Kit** (`booster_kit`, `0 WT`, `0.18s` vector dash, `1.4s` cooldown, `+8` Reactor Heat on tap / continuous boost on hold) pre-installed and visible as a dedicated hardware row in the `LOADOUT` tab, ensuring all `[B]` dash-synergy feats function out of the gate:
+  - **Bastion Striker**: `0.1 Dynamic Engagement` + `4.0 Surgical Precision`
+  - **Fortress Siege**: `0.2 Momentum Guard` + `3.0 Radiant Overflow`
+  - **Dawnforge Guardian**: `0.2 Momentum Guard` + `M-01 Shield Charge`
+  - **Phantom Recon**: `0.1 Dynamic Engagement` + `4.0 Surgical Precision`
+  - **Arclight Artillery**: `0.3 Radiant Dash` + `5.0 Anchored Focus`
+  - **Sanctum Support**: `0.3 Radiant Dash` + `2.0 Stabilizer Pulse`
 
 ---
 
@@ -1039,20 +1038,22 @@ Only **`reactor`** (`2G` on Mech-Unique Reactors with `[1.0, 0.7]` duplicate dim
 | **Large Coin** | `5 – 14 Scrap` | `LARGE_COIN_BASE64` (`16×16`) | Mid-tier salvage currency dropped by elite enemies and supply containers. |
 | **Coin Bag** | `15+ Scrap` | `COIN_BAG_BASE64` (`16×16`) | High-value salvage pouch recovered from boss sanctums, hidden caches, and raid rewards. |
 
-#### 5. Campaign Quest Items, Keys, Relics & Lore-Bound Attachments (`13 Items`)
+#### 5. Campaign Quest Items, Keys, Relics & Lore-Bound Attachments (`15 Items`)
 | Item ID | Item Name | Category | Origin / World | Passive / Narrative Function |
 | :--- | :--- | :---: | :--- | :--- |
-| `bedivere_ring` | **Bedivere's Signet Ring** | `key` | Belldor (`M00 The Bog`) | `0 WT` signet artifact (`+2` Light Resonance). Unlocks Camelot Vanguard dialogue gates; causes loyalist merchants in Border Town to treat you as a grave robber if taken. |
-| `bedivere_list` | **Bedivere's Numbered List** | `key` | Belldor (`M00 The Bog`) | Numbered scroll of 3 seemingly nonsensical curiosities scattered across Belldor. Required to summon **The Lady of the Lake** at the bog water after defeating King Arthur. |
-| `bedivere_relic` | **Grail Amulet (Bedivere List Relic)** | `key` | Belldor (`3/3` across zones) | `0 WT` sacred relic (`+3` Light Resonance). Collecting all `3/3` completes Bedivere's scroll ritual (`flags.bedivere_list_items = 3`). |
+| `bedivere_ring` | **Bedivere's Signet Ring** | `key` | Belldor (`M00 The Bog · 1,0`) | `0 WT` signet artifact (`+2` Light Resonance). Unlocks Camelot Vanguard dialogue gates; causes loyalist merchants in Border Town to treat you as a grave robber if taken. |
+| `bedivere_numbered_list` | **Bedivere's Numbered List** *(aliases `bedivere_list`)* | `key` | Belldor (`M00 The Bog · 1,0`) | Numbered parchment scroll listing the 3 sacred offerings guarded by the 3 Bog Loop branch bosses (`-2,1`, `1,-2`, `4,-1`). Required to awaken **The Lady of the Lake** at the **Sunken Avalon Pedestal (`^`)** in room `2,1` after defeating King Arthur. |
+| `bedivere_relic_chalice` | **Tarnished Grail Chalice** *(Offering #1)* | `key` | Belldor (`M00 The Bog · -2,1`) | Dropped by the **Reliquary Wurm** in the Sunken Reliquary (`-2,1`); `0 WT` (`+1` Light Resonance). |
+| `bedivere_relic_spur` | **Broken Spur of Camlann** *(Offering #2)* | `key` | Belldor (`M00 The Bog · 1,-2`) | Dropped by the **Corrupted Chapel Warden** in the Drowned Chapel (`1,-2`); `0 WT` (`+1` Light Resonance). |
+| `bedivere_relic_dew` | **Vial of Avalon Dew** *(Offering #3)* | `key` | Belldor (`M00 The Bog · 4,-1`) | Dropped by **Mire Chieftain Gorgath** in the Sunken Watchtower (`4,-1`); `0 WT` (`+1` Light Resonance). |
 | `rusted_gate_key` | **Rusted Gate Key** | `key` | Belldor (`M00 The Bog`) | Heavy iron key stamped with the Camelot border insignia; unlocks the perimeter gate connecting The Bog to Border Town. |
 | `sanctum_lock` | **Sanctum Padlock Seal** | `key` | Belldor (`Border Town`) | Heavy iron warden padlock sealing high-hazard desynchronization chambers and garrison vaults (`10g` sell value). |
 | `grail_fragment` | **Grail Fragment** | `key` | Belldor (`Percival, Tristan, Bors`) | Resonant Grail shard carried by each of the Three Knights; collecting all `3` forces open the Cathedral Dungeon Door. |
 | `dungeon_key` | **Camelot Waygate Key** | `key` | Belldor (`Cathedral Dungeon`) | Ancient Grail-stamped sanctum key that unlocks the Deep Dungeon and attunes to the colossal Camelot Waygate. |
 | `corrupted_shard` | **Corrupted Shard** | `valuable` | Belldor (`Corrupted Knights`) | `0 WT` desynchronized chrono-crystal (`50g` buy / `25g` sell); emits a `-1` Light distortion field. |
 | `knights_oath` | **Feat: Knight's Oath** | `equipment` | Belldor (`3 Knights Simultaneous`) | Earned by defeating Sir Percival, Sir Tristan, and Sir Bors simultaneously; unlocks the permanent **Knight's Oath** reward feat (`+10%` to `+25%` damage vs. Camelot enemies). |
-| `poe_lantern` | **Poe's Æther Lantern** *(Flag / Relic)* | `key` | Belldor (`M00 Poe Encounter`) | Earned by guiding the lantern-spirit Poe home (`poe_helped`); reveals submerged Bog Wurms and Æther Fog depth gradients. |
-| `scabbard_of_avalon` | **The Scabbard of Avalon** | `lore-bound` | Belldor (`Lady of the Lake`) | Mounts exclusively into **Excalibur** (`leg_excalibur`), transforming it into **Excalibur, Sheathed in Avalon** and granting **`PREVENT_LETHAL_DOT`**. |
+| `poe_lantern` | **Poe's Æther Lantern** *(Flag / Relic)* | `key` | Belldor (`M00 Poe Encounter · 2,-1`) | Earned by guiding the lantern-spirit Poe home (`poe_helped`); reveals submerged Bog Wurms and Æther Fog depth gradients. |
+| `scabbard_of_avalon` | **The Scabbard of Avalon** | `lore-bound` | Belldor (`Lady of the Lake · 2,1`) | Mounts exclusively into **Excalibur** (`leg_excalibur`), transforming it into **Excalibur, Sheathed in Avalon** and granting **`PREVENT_LETHAL_DOT`**. |
 | `leg_juuchi_yosamu` | **Juuchi Yosamu** | `legendary / lore-bound` | Novarin (`Muramasa War-Forge`) | Wielded standalone as a Legendary Katana (`DR_DURING_ACTIVE_HIT_FRAMES`) or mounted into **Yawarakai-Te** to fuse into **Yawarakai-Te & Juuchi Yosamu** (`TWIN_BLADE_DUAL_EXECUTION`). |
 | `medusas_head` | **Medusa's Head** (*Gorgoneion*) | `lore-bound` | Tyrranus (`Sunken Labyrinth`) | Mounts exclusively into **Aegis** (`leg_aegis`), transforming it into **Aegis of the Gorgon** and granting **`BYPASS_BOSS_CC_IMMUNITY_PETRIFY`** (*Gorgon's Gaze*). |
 
@@ -1060,217 +1061,229 @@ Only **`reactor`** (`2G` on Mech-Unique Reactors with `[1.0, 0.7]` duplicate dim
 
 ---
 
-## 8. Complete Canonical Feats Catalog (113-Node Constellation)
+## 8. Complete Canonical Feats & Martial Codices Catalog (`v2.0` 104-Node Architecture)
 
-Feats are organized in a collapsible **3-Level Nested List Navigator** (`FEATS` tab in the Satchel: `Macro-Umbrella ▸ Discipline Sector ▸ Selective Chains C-01..C-18 / Standalone Core Tiers I–V / Specialist Martial Stances`) with an **Active Stance Drop-Down Selector (`<select>`)** in the header bar, unlocked by leveling your **6 Combat Disciplines** (`Tier I` at `Lv 2`, `Tier II` at `Lv 5`, `Tier III` at `Lv 9`, `Tier IV` at `Lv 14`, `Tier V` at `Lv 18`). The 113 nodes comprise **90 Groomed Core Feats** (`15` Tier I, `18` Tier II, `20` Tier III, `20` Tier IV, `17` Tier V), **22 Standalone Historical Martial Specialist Stances**, and **1 Campaign Reward Feat (`Knight's Oath`)**.
+Feats are organized in the Satchel **`FEATS`** tab across **two master domains** (**Shared System Trees `0–5`** and **Martial Codices `Bucket A` & `Bucket B`**) with an **Active Stance Drop-Down Selector (`<select>`)** in the header bar, unlocked by leveling your **6 Combat Disciplines** (`Tier I` at `Lv 2`, `Tier II` at `Lv 5`, `Tier III` at `Lv 9`, `Tier IV` at `Lv 14`, `Tier V` at `Lv 18`) after discovering your first Campfire Waystation (`first_campfire_found = true`). The catalog comprises **`104` Canonical `v2.0` Nodes** (**`71` Shared System Tree Nodes** across `Trees 0–5`, **`15` Bucket A Cross-Weapon Martial Techniques `M-01..M-15`**, and **`18` Bucket B Specialist Martial Codices `S-01..S-18`**) plus **`1` Bespoke Legendary Override (`S-19` *Niten Ichi-Ryu: Masamune & Muramasa*)** and **`1` Campaign Reward Feat (`Knight's Oath`)**.
 
-### 8.0 Ten Golden Rules (`P-01`–`P-10`), `v2.3` Interface/Frame Taxonomy, 3 Macro-Umbrellas & 18 Selective Chains
+### 8.0 Twelve Golden Rules (`P-01`–`P-12`), 4-Bucket Taxonomy & Explicit Stealth / Non-Blocking Ranged Policies
 
 | Rule ID | Rule Name | Mechanical Contract |
 | :--- | :--- | :--- |
 | **`Rule P-01`** | **1:1 Level-to-Feat Cap & Gem Socket Costs** | Active socketed feats scale **`1:1` with Character Level** (`Lv 1 = 1 feat`, `Lv 13 = 13 feats`, `Lv 20 = 20 feats max`). Gem socket costs scale by tier: **Tier I & II = `1` Gem**, **Tier III & IV = `2` Gems**, **Tier V = `3` Gems** (`100%` refunded on unsocket). |
-| **`Rule P-02`** | **Tiers Measure Customization Depth** | Tiers `I–V` represent radial customization depth from the center of the hex chart, not rigid level gates. Tiers `I–IV` have **no per-tier slot caps**, and **tier-jumping is permitted** inside any chain (`Tier I → III` or `Tier I → IV` once any earlier step in that chain is socketed). |
-| **`Rule P-03`** | **Tier V Apex Ceiling (`Max = 2`)** | At most **`2` Tier V capstones** (`0`, `1`, or `2`) may be socketed per build. |
-| **`Rule P-04`** | **Selective Chain Links (No Spaghetti Web)** | Only **`18` mechanical chains (`C-01` through `C-18`)** draw prerequisite lines on the star chart. Standalone Core Feats and the `22` Specialist Martial Stances have **zero prerequisite lines**. |
-| **`Rule P-05`** | **Deterministic Event & Positional Geometry Triggers (Zero RNG)** | Core Feats trigger off **deterministic physical events and spatial geometry** (`μ = 0` stationary focus for `0.75s`, off-hand parries, melee cleaves, stealth strikes, high-impulse slams, and tip/edge sweetspot spacing at `1.25×` Melee / `1.20×` Ranged) with **zero random critical rolls (`0% RNG`)**. |
+| **`Rule P-02`** | **Tiers Measure Customization Depth** | Tiers `I–V` represent customization depth, not rigid level gates. Tiers `I–IV` have **no per-tier slot caps**, and **tier-jumping is permitted** inside any tree branch once an earlier prerequisite step is socketed. |
+| **`Rule P-03`** | **Tier V Apex Ceiling (`Max = 2`)** | At most **`2` Tier V capstones** (`0`, `1`, or `2`) may be socketed per build across all System Trees and Bucket A Martial Techniques. |
+| **`Rule P-04`** | **Clean Tree & Standalone Codex Topology** | Only explicit parent-child branches inside `Trees 1–5` and multi-step `Bucket A` chains require prerequisite links. **`Tree 0` Foundational nodes** and all **`Bucket B` Specialist Martial Codices (`S-01..S-19`)** are standalone (`0` prerequisite lines). |
+| **`Rule P-05`** | **Deterministic Event & Positional Geometry Triggers (Zero RNG)** | All feats trigger off **deterministic physical events and spatial geometry** (`μ = 0` stationary focus for `0.75s`, timed parries, melee cleaves, explicit stealth strikes, high-impulse slams, and tip/edge sweetspot spacing at `1.25×` Melee / `1.20×` Ranged) with **zero random critical rolls (`0% RNG`)**. |
 | **`Rule P-06`** | **100% Free Respec & Gem Refund** | Feats can be socketed and unsocketed freely in the Satchel `FEATS` tab (`100%` of socketed Gemstones return immediately to inventory). |
-| **`Rule P-07`** | **No Class Lock-In (`13` Emergent Historical Meta-Classes)** | Any pilot can socket any feat once its Discipline level and Gem requirements are met; your active combination of Umbrellas, Chains, and Stance automatically synthesizes one of **13 Emergent Historical Meta-Classes**. |
+| **`Rule P-07`** | **No Class Lock-In (`13` Emergent Historical Meta-Classes)** | Any pilot can socket any feat once its Discipline level and Gem requirements are met; your active combination of Trees, Martial Techniques, and Specialist Codex automatically synthesizes one of **13 Emergent Historical Meta-Classes**. |
 | **`Rule P-08`** | **`BCU = 54` & `±30%` Tempo Guardrails** | Cumulative sustained passive damage multipliers from feats are hard-capped at **`+35%` (`damageMult <= 1.35`)**, and cumulative attack cadence, skill cooldown, and glide speed multipliers are hard-clamped to **`[0.70×, 1.30×]` (`±30%`)**. |
 | **`Rule P-09`** | **Mandatory Min-Max Trade-Offs** | Every feat node pairs its tactical gain with an explicit **Min-Max Trade-Off** (`tradeOffDescription`: reactor heat, energy reserve, mobility commitment, or weight/slot opportunity cost). |
-| **`Rule P-10`** | **`Action 4` (`[Y]`) Block vs. Parry Mutual-Exclusion Law & Legendary Precedence** | On `Action 4` (`[Y]`), **Sustained Directional Block (`Mode A`)** and **Timed Parry (`Mode B`, `0.34s` active deflection window)** are **strictly mutually exclusive** and toggled in the `LOADOUT` header (`Action 4 [Y]: MODE A: BLOCK / MODE B: PARRY`). Legendary and Specialist overrides resolve in strict priority order: **Priority 1 (`Balmung` *Gram Counter-Slash*)** > **Priority 2 (`Kaad` *Iron-Bind Grapple* / *Sanctified Palm*)** > **Priority 3 (LOADOUT Block vs. Parry Toggle, with optional Dual Katana Reverse-Grip override)**. |
-
-- **2 Root Functional Domains (`113` Total Nodes = `59 Interface` + `53 Frame` + `1 Campaign Reward`)**:
-  - **Root Domain 1 — Interface Systems (`59` Nodes)**: **`1A Combat Records & Martial Mastery` (`40` Nodes = `22` Specialist Martial Stances + `18` Weapon/Positional Mastery Feats)** + **`1B Tactical Input & Link Protocols` (`19` Nodes = Twin-Link, Salvo/Suppression Fire-Control, Stealth/Phase Targeting)**.
-  - **Root Domain 2 — Frame Systems (`53` Nodes)**: **`2A Defensive Architecture` (`24` Nodes = Layer 1 Shields, Layer 2 Armor, Outrigger Bracing, Aegis/Radiant Wards, Martyrdom, Parry Deflection)** + **`2B Sub-System, Load & Reactor Tuning` (`29` Nodes = Booster Thrusters, Overclock Cycling, Radiant Cleave Waves, Cloak/Siphon, Harmonic Wellsprings)**.
-- **3 Macro-Umbrellas**:
-  - **`Fighter` Umbrella**: **`Warrior`** (Kinetic Assault, Dual-Wielding, Thermal Overclock, Rapid Ballistics) + **`Guardian`** (Aegis Shields, Radiant Barriers, Vanguard Charges, Cleave Waves)
-  - **`Scholar` Umbrella**: **`Wizard`** (Sustained Beams, Stationary Focus, Phase/Spatial Geometry, Energy Reactors) + **`Cleric`** (Harmonic Wards, Triage Pulses, Sanctified Zones, Self-Sacrifice)
-  - **`Rogue` Umbrella**: **`Marauder`** (Heavy Siege Ordnance, Outrigger Bracing, Kinetic Recycling, Area Suppression) + **`Rogue`** (Optical Camouflage, Backstab/Ambush Precision, Phase Evasion, Self-Only Siphon)
+| **`Rule P-10`** | **`Action 4` (`[Y]`) Block vs. Parry Mutual-Exclusion Law & Legendary Precedence** | On `Action 4` (`[Y]`), **Sustained Directional Block (`Mode A`)** and **Timed Parry (`Mode B`, `0.34s` active deflection window)** are **strictly mutually exclusive** and toggled in the `LOADOUT` header (`Action 4 [Y]: MODE A: BLOCK / MODE B: PARRY`). Pure Bows, Crossbows, and Casters never block on `Action 4` (`isBlock: false`). Legendary and Specialist overrides resolve in strict priority order: **Priority 1 (`Balmung` *Gram Counter-Slash*)** > **Priority 2 (`Kaad` *Iron-Bind Grapple* / *Sanctified Palm*)** > **Priority 3 (LOADOUT Block vs. Parry Toggle / Non-Blocking Ranged Action 4)**. |
+| **`Rule P-11`** | **Single Active Specialist Martial Codex (`S-01..S-19`)** | A pilot may socket multiple Specialist Martial Codices in `FEATS`, but only **one Specialist Codex (`S-01..S-19`)** (or `Base Weapon Moveset`) may be selected as the **Active Stance** at a time via the `LOADOUT` / `FEATS` drop-down selector. |
+| **`Rule P-12`** | **Explicit Stealth Trigger & Non-Blocking Ranged Law** | **Stealth never triggers accidentally** from generic dashes, inertia management (`0.15`), or standing still without an explicit stealth feat/utility: only explicit cloak utilities (`VX Smoke Dispersal System`) and dedicated Rogue stealth feats (**`0.4 Shadow Step`**, **`4.V1 Angel of Death`**, **`M-14 Quantum Assassin`**, with **`4.X1 Shadow Sanctuary`** extending *already active* stealth on dash) engage optical camouflage. **Pure Bows, Crossbows, and Casters never block on `Action 4` (`[Y] Hold`)** across base movesets or Specialist Codices `S-13..S-17`. |
 
 ---
 
-### 8.1 Tier I Core Feats (15 Nodes)
+### 8.1 Tree 0: Foundational Systems & Universal Core (`15 Nodes` · `0.1`–`0.15`)
 
-| Feat Name | Umbrella / Sector | Chain | Hardware / Event Trigger | Combat Effect |
+| Node Code & ID | Feat Name | Tier & Cost | Discipline / Umbrella | Mechanical Contract & Min-Max Trade-Off |
 | :--- | :--- | :---: | :--- | :--- |
-| **Booster Evasion** | Fighter (`Warrior`) | `C-01` (Step 1) | Booster kit | Grants brief `i-frames` during booster dash |
-| **Momentum Guard** | Fighter / Rogue (`Warrior/Marauder`) | `C-07` (Step 1) | Booster kit | Grants stagger resistance while boosting |
-| **Radiant Dash** | Fighter (`Warrior/Guardian`) | `C-08` (Step 1) | Booster kit + Mana core | Boost leaves a radiant shimmer (+Stagger Res) and blinds adjacent enemies (`1.0s`) |
-| **Siege Stability** | Rogue (`Marauder`) | `C-09` (Step 1) | Heavy / Super-heavy chassis | Outriggers grant stagger immunity while firing heavy weapons |
-| **Anchored Action** | Rogue / Fighter (`Marauder/Guardian`) | `C-09` (Step 2) | Stabilizer frame + Shield / Booster | While anchored, evasion or shield charge gains stagger immunity |
-| **Stabilizer Pulse** | Fighter / Rogue (`Guardian/Marauder`) | `C-14` (Step 1) | Stabilizer frame + Energy shield | Anchored shield emits a pulse reducing incoming ranged damage |
-| **Shield Charge** | Fighter (`Guardian`) | Standalone | Physical shield | Charge forward with shield raised; impact stuns target for `1.5s` |
-| **Shadow Step** | Rogue (`Rogue`) | `C-15` (Step 1) | Mobility system | Dash grants brief invisibility (capped at max stealth window) |
-| **Phantom Strike** | Rogue / Scholar (`Rogue/Wizard`) | `C-03` (Step 1) | Cloak + Ranged / Caster weapon | Attacks from stealth deal bonus energy/precision damage |
-| **Surgical Precision** | Rogue / Scholar (`Rogue/Cleric`) | Standalone | — | Critical hits restore a small amount of shield within `10m` |
-| **Veil of Mercy** | Rogue / Scholar (`Rogue/Cleric`) | `C-02` (Step 1) | Cloak / Stealth utility | Entering stealth grants **self-only** `-15%` incoming damage reduction for `2.5s` |
-| **Anchored Focus** | Scholar (`Wizard`) | `C-04` (Step 1) | Any Ranged / Caster weapon | Remaining stationary (`μ = 0` for `0.75s`) increases ranged/beam/spell damage by `+15%` |
-| **Radiant Overflow** | Scholar (`Wizard/Cleric`) | `C-18` (Step 1) | Energy reactor + Support system | Excess reactor energy creates a localized heal-over-time zone |
-| **Empowered Blessing** | Scholar (`Wizard/Cleric`) | Standalone | Buff / Support system | Weapon hits extend active buff durations by `+0.5s` |
-| **Reactive Healing** | Scholar (`Cleric`) | `C-18` (Step 1) | Support reactor | Self or ally within `15m` below `30%` HP auto-pulse heals `15%` HP (`20s` CD) |
+| `0.1` (`feat_booster_evasion`) | **Dynamic Engagement** *(aliases `Booster Evasion`)* | Tier I (`1G`) | Fighter (`Warrior`) | Booster Dash `[B]` grants brief `i-frames` (`0.18s`) and `+10%` post-dash strike tempo for `1.5s` / `+4` Reactor Heat per dash. |
+| `0.2` (`feat_momentum_guard`) | **Momentum Guard** | Tier I (`1G`) | Fighter / Rogue (`Warrior/Marauder`) | Grants `+18` Stability (`S`) and stagger resistance while boosting or charging forward (`μ > 0`) / `+3` Reactor Heat on impact. |
+| `0.3` (`feat_radiant_dash`) | **Radiant Dash** | Tier I (`1G`) | Fighter (`Guardian`) | Boosting with a Mana/Energy core leaves a radiant shimmer (`+12` Stability) and blinds adjacent enemies for `1.0s` / `+5` Energy cost per dash. |
+| `0.4` (`feat_shadow_step`) | **Shadow Step** | Tier I (`1G`) | Rogue (`Rogue`) | **Explicit Stealth Trigger**: Booster Dash `[B]` cloaks the mech in optical camouflage for `1.6s` (breaks on attack or Overload) / `+6` Reactor Heat per cloaked dash. |
+| `0.5` (`feat_off_hand_deflection`) | **Off-Hand Deflection** | Tier II (`1G`) | Fighter (`Warrior`) | Enables precision off-hand weapon / 2H timed parry (`Mode B`) with `+0.06s` wider Perfect Parry window / `-8%` sustained block mitigation (`Mode A`). |
+| `0.6` (`feat_attrition_riposte`) | **Attrition Riposte** | Tier II (`1G`) | Fighter / Rogue (`Warrior/Marauder`) | Successful Timed Parries (`Mode B`) or Perfect Blocks vent `-12` Reactor Heat and restore `+15` Energy (once per enemy attack cycle) / `+0.08s` post-parry recovery on whiff. |
+| `0.7` (`feat_empowered_blessing`) | **Harmonic Extension** *(aliases `Empowered Blessing`)* | Tier I (`1G`) | Scholar (`Cleric/Wizard`) | Weapon hits extend active self/ward buff durations by `+0.5s` (up to `+3.0s` max extension) / `+2` Reactor Heat per extended tick. |
+| `0.8` (`feat_shared_resonance`) | **Shared Resonance** | Tier II (`1G`) | Scholar (`Wizard/Cleric`) | While any shield ward or overdrive buff is active, weapon and skill heat/energy costs are reduced by `-12%` / `-6` base Layer 1 Shield capacity. |
+| `0.9` (`feat_frame_reinforcement_i`) | **Load Servo Reinforcement I** | Tier I (`1G`) | Universal (`System`) | Increases Frame Load Capacity by **`+22 WT`** (`+4` Stability `S`) / `+3%` base skill cooldown draw. |
+| `0.10` (`feat_frame_reinforcement_ii`) | **Load Servo Reinforcement II** | Tier II (`1G`) | Universal (`System`) | Increases Frame Load Capacity by **`+22 WT`** (`+6` Stability `S`) / `-2%` base glide speed. |
+| `0.11` (`feat_frame_reinforcement_iii`) | **Superheavy Load Clearance** | Tier III (`2G`) | Universal (`System`) | Increases Frame Load Capacity by **`+26 WT`** and reduces Heavy Load Bracket speed penalty by `50%` / `+5` base Reactor Heat floor. |
+| `0.12` (`feat_thermal_baffle_tuning`) | **Thermal Baffle Tuning** | Tier II (`1G`) | Universal (`System`) | Increases passive Reactor Heat venting by `+14%` and reduces Overheat lockout duration by `-25%` / `-5%` peak Overdrive damage bonus. |
+| `0.13` (`feat_sweetspot_calibration`) | **Sweetspot Rangefinder** | Tier II (`1G`) | Universal (`Interface`) | Increases tip/edge melee (`1.25×`) and optimal ranged (`1.20×`) sweetspot hit damage by `+10%` and impulse by `+12%` / `-10%` point-blank sour-spot damage. |
+| `0.14` (`feat_quick_draw_coupler`) | **Quick-Draw Magnetic Coupler** | Tier II (`1G`) | Universal (`Interface`) | Reduces `[L]` Weapon Swap time by `-35%` and grants `+12%` first-strike tempo for `1.2s` after swapping / `+3` Reactor Heat on swap. |
+| `0.15` (`feat_inertia_management`) | **Inertia Management** | Tier III (`2G`) | Universal (`System`) | Increases Directional Charge mass scaling (`μ` bonus `+20%`) and reduces slide/knockback displacement by `-25%` (**never triggers stealth**) / `+4%` dash heat cost. |
 
 ---
 
-### 8.2 Tier II Core Feats (18 Nodes)
+### 8.2 Tree 1: Kinetic Assault, Thermal Overdrive & Suppression (`11 Nodes` · `1.0`–`1.V2`)
 
-| Feat Name | Umbrella / Sector | Chain | Hardware / Event Trigger | Combat Effect |
+| Node Code & ID | Feat Name | Tier & Cost | Prereq | Mechanical Contract & Min-Max Trade-Off |
+| :--- | :--- | :---: | :---: | :--- |
+| `1.0` (`feat_suppression_chainfire`) | **Suppression Chainfire** | Tier I (`1G`) | — | Sustained rapid-fire or multi-hit melee chains build **Suppression** stacks on targets (`-4%` enemy move/attack tempo per stack, max `3`) / `+2` Heat per burst. |
+| `1.A1` (`feat_reactive_overload`) | **Reactive Overload** | Tier II (`1G`) | `1.0` | Taking damage reduces active weapon and utility skill cooldowns by `-0.6s` (internal `1.5s` ICD) / `+4` Reactor Heat when triggered. |
+| `1.A2` (`feat_overclock_guard`) | **Overclock Guard** | Tier III (`2G`) | `1.A1` | While Reactor Heat is above `50%`, gain `+2` Armor Rating (`RTG`) and `+12` Stability (`S`) / `-10%` passive heat venting while below `50%` Heat. |
+| `1.A3` (`feat_overclock_barrage`) | **Overclock Barrage** | Tier IV (`2G`) | `1.A2` | Activating a Tactical Utility (`Action 6`) or Reactor Overdrive resets `Action 3` & `Action 5` weapon cooldowns and grants `+18%` fire/strike cadence for `4.0s` / `+16` Reactor Heat. |
+| `1.B1` (`feat_suppression_link`) | **Suppression Link** | Tier II (`1G`) | `1.0` | Paired weapons or primary + dorsal carrier salvos apply `+1` bonus Suppression stack and `+10%` Ranged/Melee Impulse (`J`) / `+8%` reload/vent time. |
+| `1.B2` (`feat_attrition_guard`) | **Attrition Guard** | Tier III (`2G`) | `1.B1` | Absorbing hits on Layer 2 Armor converts `18%` of pre-mitigation damage into Reactor Energy and vents `-6` Heat / `-8` max Layer 1 Shield capacity. |
+| `1.B3` (`feat_disruption_riposte`) | **Disruption Riposte** | Tier IV (`2G`) | `1.B2` | Activating your `Action 6` Utility or `Action 4` Timed Parry emits a `36px` kinetic shockwave that staggers attackers and strips `15` enemy Shield / `+8` Heat. |
+| `1.X1` (`feat_overload_cleave`) | **Overload Cleave** | Tier III (`2G`) | `1.A1` or `2.A1` | Wide melee cleaves build **Overload** stacks (max `3`); your next Booster Dash `[B]` consumes stacks to restore `+12` Layer 1 Shield per stack / `+4` Heat per cleave. |
+| `1.X2` (`feat_multi_lock_array`) | **Multi-Lock Salvo Array** | Tier IV (`2G`) | `1.B2` | Dorsal carriers (`slot3`) and salvo casters lock onto up to `3` targets simultaneously with `+15%` blast/wave stagger impulse / `+18%` salvo cooldown. |
+| `1.V1` (`feat_core_overclock`) | **Core Overclock** *(Apex)* | Tier V (`3G`) | `1.A3` | **Apex Capstone**: Instantly purges cooldowns on all 6 Actions and grants `+25%` BCU output and `+20%` combat tempo for `6.0s` (`35s` ICD on `Action 6`) / Surges `+28` Reactor Heat. |
+| `1.V2` (`feat_avalanche_surge`) | **Avalanche Surge** *(Apex)* | Tier V (`3G`) | `1.B3` or `1.X2` | **Apex Capstone**: Paired or dorsal-linked salvos fire a follow-up `2×` twin-linked cascade at `0.65×` BCU that shreds `-25%` target Armor `DUR` / `+14` Heat per cascade. |
+
+---
+
+### 8.3 Tree 2: Aegis Barrier, Outrigger Bracing & Vanguard Defense (`11 Nodes` · `2.0`–`2.V2`)
+
+| Node Code & ID | Feat Name | Tier & Cost | Prereq | Mechanical Contract & Min-Max Trade-Off |
+| :--- | :--- | :---: | :---: | :--- |
+| `2.0` (`feat_stabilizer_pulse`) | **Stabilizer Pulse** | Tier I (`1G`) | — | Raising guard or anchoring (`μ = 0`) with a Shield/Mana core emits a harmonic pulse reducing incoming ranged damage by `-15%` for `3.0s` / `+4` Energy draw. |
+| `2.A1` (`feat_radiant_ward_flare`) | **Radiant Ward Flare** | Tier II (`1G`) | `2.0` | Timed Parries (`Mode B`) or Perfect Blocks emit a `42px` solar flare that blinds enemies for `1.2s` and deals `0.45× BCU` Wave damage / `+5` Heat per flare. |
+| `2.A2` (`feat_protectors_aura`) | **Protector's Aura** | Tier III (`2G`) | `2.A1` | Reserves `15%` Reactor Energy to reinforce Layer 1 Shields with `+20` capacity and `-15%` shield regen delay / `-15%` available active Energy pool. |
+| `2.A3` (`feat_overclocked_ward`) | **Overclocked Ward** | Tier IV (`2G`) | `2.A2` | When Layer 1 Shields are above `50%`, gain immunity to Flinch and Stagger reactions and `+25%` Shield recharge rate / `+10%` heat generated by shield skills. |
+| `2.B1` (`feat_siege_stability`) | **Siege Stability** | Tier II (`1G`) | `2.0` | Heavy frames (`>= 66%` load) or Shield-bearers gain `+22` Stability (`S`) and `-40%` ranged recoil while firing or swinging heavy weapons / `-5%` glide speed. |
+| `2.B2` (`feat_anchored_action`) | **Anchored Action** | Tier III (`2G`) | `2.B1` | While stationary (`μ = 0`) or executing a Shield Charge, gain complete Stagger immunity and `+15%` Armor Threshold (`THR`) / `-8%` dash distance. |
+| `2.B3` (`feat_unyielding_bulwark`) | **Unyielding Bulwark** | Tier IV (`2G`) | `2.B2` | Active directional block (`Mode A`) or heavy armor bracing grants Knockback & Knockdown immunity and reflects `20%` of melee impact force / `+12%` block heat cost. |
+| `2.X1` (`feat_guardians_dash`) | **Guardian's Dash** | Tier III (`2G`) | `2.A1` | Boosting `[B]` through an enemy discharges a shield shockwave (`1.2s` Stun, `+20` Shield restored, `8.0s` CD) / `+8` Reactor Heat on impact. |
+| `2.X2` (`feat_siege_ward`) | **Siege Ward Dome** | Tier IV (`2G`) | `2.B2` | Activating `Action 6` deploys a `56px` anchored Aegis Ward for `5.0s` granting `+3` Armor `RTG` and Stun immunity inside the dome / `+12` Heat. |
+| `2.V1` (`feat_hardening_light`) | **Hardening Light** *(Apex)* | Tier V (`3G`) | `2.A3` | **Apex Capstone**: Hits absorbed by Layer 1 Shields or directional guard reflect `30%` damage as `Beam` energy and restore `+8` Reactor Energy / `-10` base Frame Armor `DUR`. |
+| `2.V2` (`feat_radiant_convergence`) | **Radiant Convergence** *(Apex)* | Tier V (`3G`) | `2.B3` or `2.X2` | **Apex Capstone**: Executing `Action 3` or `Action 5` while shielded or inside a Siege Ward unleashes a `180°` Radiant Cleave Wave (`0.85× BCU`) / `+12` Heat. |
+
+---
+
+### 8.4 Tree 3: Harmonic Triage, Sanctified Wards & Martyrdom (`11 Nodes` · `3.0`–`3.V2`)
+
+| Node Code & ID | Feat Name | Tier & Cost | Prereq | Mechanical Contract & Min-Max Trade-Off |
+| :--- | :--- | :---: | :---: | :--- |
+| `3.0` (`feat_radiant_overflow`) | **Radiant Overflow** | Tier I (`1G`) | — | Venting heat or spending reactor energy above `70%` capacity creates a `40px` harmonic aura restoring `+6` Layer 1 Shield/s for `3.0s` / `+4` Heat floor. |
+| `3.A1` (`feat_reactive_healing`) | **Reactive Triage Pulse** *(aliases `Reactive Healing`)* | Tier II (`1G`) | `3.0` | Dropping below `35%` Frame Integrity or breaking Layer 1 Shields automatically triggers a triage pulse restoring `+35` Shield and `+20` Armor `DUR` (`18s` CD) / `+10` Heat. |
+| `3.A2` (`feat_convergence_field`) | **Convergence Field** | Tier III (`2G`) | `3.A1` | Increases passive Reactor Energy regeneration and Heat venting by `+22%` while stationary or inside a ward zone / `-6%` moving heat dissipation. |
+| `3.A3` (`feat_mass_restoration`) | **Mass Restoration** | Tier IV (`2G`) | `3.A2` | Doubles the radius of all `Action 6` recovery fields and Belt Flask pulses (`2.0×`) and increases Shield/Armor restoration by `+25%` / `+15%` utility cooldown. |
+| `3.B1` (`feat_purification_sweep`) | **Purification Sweep** | Tier II (`1G`) | `3.0` | Wide melee arcs, wave casters, and `Action 6` utilities cleanse `1` corrosive/burn/slow debuff and restore `+10` Armor `DUR` / `+4` Energy cost. |
+| `3.B2` (`feat_martyrs_resolve`) | **Martyr's Resolve** | Tier III (`2G`) | `3.B1` | Taking damage to Layer 2 Armor or Layer 3 Frame grants **`+20%` Damage Reduction** and `+15%` counter-strike BCU for `3.5s` / `-8%` base stride speed. |
+| `3.B3` (`feat_consecrated_ground`) | **Consecrated Ground** | Tier IV (`2G`) | `3.B2` | `Action 5` Finishers and `Action 6` utilities sanctify a `48px` zone for `6.0s` that mends `+8` Armor `DUR/s` and deals `10 Wave/s` to enemies / `+12` Heat. |
+| `3.X1` (`feat_empowered_ward`) | **Empowered Ward** | Tier III (`2G`) | `3.A1` or `2.A1` | While Layer 1 Shields hold, gain `+15%` Wave/Beam/Pulse damage and reflect `20%` of blocked damage back to attackers / `+6%` shield regen delay. |
+| `3.X2` (`feat_selfless_sacrifice`) | **Selfless Sacrifice** | Tier IV (`2G`) | `3.B2` | Fatal blows that would reduce Layer 3 Frame Integrity to `0` instead clamp HP at `15%`, grant `2.5s` of damage immunity, and restore `+60` Shield (`60s` CD) / `+25` Heat. |
+| `3.V1` (`feat_infinite_wellspring`) | **Infinite Wellspring** *(Apex)* | Tier V (`3G`) | `3.A3` | **Apex Capstone**: Sustains a permanent `44px` harmonic aura restoring `+8` Layer 1 Shield/s and venting `-6` Heat/s while Reactor Energy is above `25%` / `-12%` max weapon ammo capacity. |
+| `3.V2` (`feat_martyrdom_transcendent`) | **Martyrdom Transcendent** *(Apex)* | Tier V (`3G`) | `3.B3` or `3.X2` | **Apex Capstone**: Redirects `50%` of incoming damage into Layer 1 Shields first (`10%` Frame HP floor) and stores absorbed damage to empower your next `Action 3`/`Action 5` by up to `+45%` / `+15` Heat on discharge. |
+
+---
+
+### 8.5 Tree 4: Optical Camouflage, Phase Evasion & Ambush Precision (`12 Nodes` · `4.0`–`4.V2`)
+
+> [!IMPORTANT]
+> **Explicit Stealth Trigger Policy (`Rule P-12`)**: Optical camouflage (Stealth) is **never** triggered accidentally by basic movement, standing still without a stealth feat, or universal inertia feats (`0.15 Inertia Management`). Stealth only activates from:
+> 1. **`VX Smoke Dispersal System`** (`utility_phantom_shroud`, `Action 6`),
+> 2. **`0.4 Shadow Step`** (dash-triggered cloak),
+> 3. **`4.V1 Angel of Death`** (stealth-kill re-cloak), or
+> 4. **`M-14 Quantum Assassin`** (phase-blink ambush cloak),
+> while **`4.X1 Shadow Sanctuary`** only *extends* an already active stealth window by `+1.0s` on dash.
+
+| Node Code & ID | Feat Name | Tier & Cost | Prereq | Mechanical Contract & Min-Max Trade-Off |
+| :--- | :--- | :---: | :---: | :--- |
+| `4.0` (`feat_surgical_precision`) | **Surgical Precision** | Tier I (`1G`) | — | Tip/edge sweetspot hits and flank/backstab strikes restore `+8` Layer 1 Shield and deal `+10%` stagger damage / `-5` base Armor `DUR`. |
+| `4.A1` (`feat_veil_of_mercy`) | **Veil of Mercy** | Tier II (`1G`) | `4.0` | While cloaked in active Stealth (and for `2.0s` after breaking stealth), gain **self-only `-18%` incoming damage reduction** / `+4` Reactor Heat on cloak entry. |
+| `4.A2` (`feat_healing_shadow`) | **Healing Shadow** | Tier III (`2G`) | `4.A1` | While cloaked in active Stealth, your **own** Layer 1 Shield regenerates `+50%` faster and vents `-10` Reactor Heat/s / `-10%` uncloaked shield regen rate. |
+| `4.A3` (`feat_shadow_siphon`) | **Shadow Siphon** | Tier IV (`2G`) | `4.A2` | Ambush attacks that break active Stealth siphon `20%` of damage dealt into your **own** Layer 1 Shield (and `+10` Armor `DUR`) / `+6` Heat on ambush strike. |
+| `4.B1` (`feat_backstab_mastery`) | **Backstab Mastery** | Tier II (`1G`) | `4.0` | Strikes landed from behind a target's facing arc (`120°` rear cone) or from active Stealth deal **`+30%` bonus BCU damage** and `+25%` stagger / `-8%` frontal guard stability. |
+| `4.B2` (`feat_assassinate`) | **Assassinate** | Tier III (`2G`) | `4.B1` | Ambush strikes from active Stealth or against targets below `35%` Frame HP deal **`+35%` execution damage** and bypass `50%` of Armor `THR` / `+8` Heat. |
+| `4.B3` (`feat_perfect_ambush`) | **Perfect Ambush** | Tier IV (`2G`) | `4.B2` | The first attack breaking active Stealth guarantees **`1.35×` sweetspot precision scaling**, inflicts a `1.2s` stagger, and vents `-15` Heat / `+2.0s` stealth utility cooldown. |
+| `4.X1` (`feat_phantom_shroud`) | **Shadow Sanctuary** *(aliases `Phantom Shroud`)* | Tier III (`2G`) | `4.A1` or `0.4` | Dashing `[B]` **while already in active Stealth** extends remaining cloak duration by `+1.0s` (up to `5.0s` cap) and cleanses `1` movement/lock debuff *(does not trigger new stealth when uncloaked)* / `+5` Heat. |
+| `4.X2` (`feat_phase_shot`) | **Phase Shot** | Tier III (`2G`) | `4.B1` | Ranged bolts, arrows, and beam shots fired within `2.0s` of a Booster Dash or from Stealth pierce through cover and ignore `4` Armor `THR` / `+4` Heat per phase shot. |
+| `4.X3` (`feat_void_strike`) | **Void Strike** | Tier IV (`2G`) | `4.X2` | Attacks executed within `1.5s` after a Booster Dash or from active Stealth bypass `40%` of target Layer 1 Shields and Layer 2 Armor `RTG` / `-8` base Stability (`S`). |
+| `4.V1` (`feat_angel_of_death`) | **Angel of Death** *(Apex)* | Tier V (`3G`) | `4.A3` | **Apex Capstone · Explicit Stealth Trigger**: Defeating an enemy within `3.0s` of an ambush strike restores `+30` Layer 1 Shield, mends `+20` Armor `DUR`, and **re-engages optical camouflage (`2.5s` Stealth)** / `-15` base Armor `DUR`. |
+| `4.V2` (`feat_shadow_master`) | **Shadow Master** *(Apex)* | Tier V (`3G`) | `4.B3` | **Apex Capstone**: Increases active Stealth duration by `+50%` and allows your first **`2` attacks while cloaked** to maintain optical camouflage without breaking stealth / `+10` Heat on final reveal strike. |
+
+---
+
+### 8.6 Tree 5: Sustained Beams, Spatial Geometry & Artillery (`11 Nodes` · `5.0`–`5.V2`)
+
+| Node Code & ID | Feat Name | Tier & Cost | Prereq | Mechanical Contract & Min-Max Trade-Off |
+| :--- | :--- | :---: | :---: | :--- |
+| `5.0` (`feat_anchored_focus`) | **Anchored Focus** | Tier I (`1G`) | — | Remaining stationary (`μ = 0` for `0.75s`) engages **Artillery Focus**, increasing ranged, bow, and caster damage by **`+18%`** and effective range by `+15%` / Drops immediately upon moving. |
+| `5.A1` (`feat_sustained_channeling`) | **Sustained Channeling** | Tier II (`1G`) | `5.0` | Consecutive hits on the same target ramp BCU output by `+6%` per hit (up to **`+24%` max**) and strip `-1` Armor `RTG` at max stacks / Resets on target switch or miss. |
+| `5.A2` (`feat_overcharge`) | **Overcharge Capacitor** | Tier III (`2G`) | `5.A1` | Full-draw bow shots, `Action 3` salvos, and `Action 5` finishers consume `+14` Reactor Heat to deal **`+30%` BCU damage** and `+25%` Ranged Impulse (`J_ranged`) / `+14` Heat per overcharged shot. |
+| `5.A3` (`feat_arcane_mastery`) | **Arcane Penetration** *(aliases `Arcane Mastery`)* | Tier IV (`2G`) | `5.A2` | Stationary (`5.0`) or Overcharged (`5.A2`) attacks ignore **`50%` of enemy Layer 1 Shield resistance and Layer 2 Armor `RTG`** / `+10%` basic attack heat generation. |
+| `5.B1` (`feat_phantom_strike`) | **Telemetry Lock Strike** *(aliases `Phantom Strike`)* | Tier II (`1G`) | `5.0` | Ranged and caster hits against target-locked (`[L]`), Optic-Marked, or distant (`> 75px`) targets deal **`+16%` precision damage** / `-8%` point-blank melee damage. |
+| `5.B2` (`feat_arcane_ambush`) | **Focus Volley** *(aliases `Arcane Ambush`)* | Tier III (`2G`) | `5.B1` | Opening shots against full-shield targets or from stationary Artillery Focus (`5.0`) deal **`+28%` Layer 1 Shield damage** and vent `-8` Heat / `+0.15s` reload recovery. |
+| `5.B3` (`feat_phantom_barrage`) | **Zero-Heat Salvo** *(aliases `Phantom Barrage`)* | Tier IV (`2G`) | `5.B2` | After remaining stationary for `1.0s` or activating `Action 6`, your next `Action 3` or `Action 5` ranged salvo generates **`0` Reactor Heat** and fires `+20%` faster / `-6` Stability (`S`) while moving. |
+| `5.X1` (`feat_font_of_power`) | **Font of Power** | Tier III (`2G`) | `5.A1` or `3.A1` | While stationary (`μ = 0`), vents `-12` Reactor Heat/s and grants `+20%` Reactor Energy recovery / `-6%` stride speed for `1.0s` after breaking anchor. |
+| `5.X2` (`feat_spectral_volley`) | **Prism Refraction Volley** *(aliases `Spectral Volley`)* | Tier IV (`2G`) | `5.B2` | Ranged projectiles and beams refract on sweetspot impact, dealing `35%` splash `Wave`/`Beam` damage to a secondary target within `36px` / `+5` Heat per refraction. |
+| `5.V1` (`feat_arcane_annihilation`) | **Arcane Annihilation** *(Apex)* | Tier V (`3G`) | `5.A3` | **Apex Capstone**: While anchored (`5.0`), `Action 5` unleashes a hyper-collimated singularity beam/salvo dealing **`+35%` BCU damage** that pierces all targets in a line and shreds `-30` Armor `DUR` (`18s` ICD) / `+24` Reactor Heat. |
+| `5.V2` (`feat_phantom_sniper`) | **Horizon Deadeye** *(aliases `Phantom Sniper` · Apex)* | Tier V (`3G`) | `5.B3` | **Apex Capstone**: Stationary ranged shots at `> 80px` range gain **`+35%` BCU damage**, `+30%` projectile velocity, and guaranteed flinch/stagger penetration (**does not grant stealth**) / `-15%` damage within `32px`. |
+
+---
+
+### 8.7 Bucket A: Cross-Weapon Martial Techniques (`15 Nodes` · `M-01`–`M-15`)
+
+Cross-Weapon Martial Techniques enhance specific physical combat maneuvers across all qualifying weapons without consuming your single Active Specialist Codex slot (`Rule P-11`):
+
+| Code & ID | Technique Name | Tier & Cost | Qualifying Gear / Event | Mechanical Contract & Min-Max Trade-Off |
 | :--- | :--- | :---: | :--- | :--- |
-| **Sidearm Twin-Link** | Fighter (`Warrior`) | `C-06` (Step 1) | Dual 1H weapons / Matching sidearms | Executes synchronized dual-weapon strikes |
-| **Suppression Link** | Fighter / Rogue (`Warrior/Marauder`) | `C-10` (Step 2) | Paired rapid-fire / suppression weapons | Burst or sustained fire triggers twin-linked suppression volleys |
-| **Guarded Fire** | Fighter (`Warrior/Guardian`) | Standalone | Shield + 1H weapon / sidearm | Fire 1H weapons while maintaining active guard and build minor suppression |
-| **Radiant Ward Flare** | Fighter (`Warrior/Guardian`) | `C-08` (Step 2) | Parry / Block / Intercept + Mana core | Parries, blocks, or intercept shots emit a radiant flare that blinds nearby enemies (`1.2s`) |
-| **Suppression Chainfire** | Rogue (`Marauder`) | `C-10` (Step 1) | Rapid-fire / Suppression weapon | Sustained fire builds cumulative suppression stacks |
-| **Aura of Suppression** | Rogue / Fighter (`Marauder/Guardian`) | `C-11` (Step 1) | Mana core + Suppression weapon | Projects an aura that reduces nearby enemy accuracy and movement speed |
-| **Guardian's Interference** | Fighter / Rogue (`Guardian/Marauder`) | `C-11` (Step 1) | Mana core + Interference launcher | Aura scrambles enemy targeting locks |
-| **Protector's Aura** | Fighter (`Guardian`) | `C-14` (Step 2) | Mana core | Reserves energy as interference shielding that blocks ranged energy fire and deflects small arms |
-| **Backstab Mastery** | Rogue (`Rogue`) | `C-16` (Step 1) | — | Attacks from behind the target deal `+50%` damage |
-| **Arcane Ambush** | Rogue / Scholar (`Rogue/Wizard`) | `C-03` (Step 2) | Cloak + Ranged / Caster weapon | First attack from stealth overcharges projectile/beam for `+100%` damage |
-| **Phase Shot** | Rogue / Scholar (`Rogue/Wizard`) | `C-17` (Step 1) | Phase-shift module + Ranged weapon | Brief intangibility allows projectiles/beams to pierce cover obstacles |
-| **Healing Shadow** | Rogue / Scholar (`Rogue/Cleric`) | `C-02` (Step 2) | Cloak / Stealth utility | While cloaked, your **own** Layer 1 Shield regenerates `+50%` faster |
-| **Mercy Strike** | Rogue / Scholar (`Rogue/Cleric`) | Standalone | — | Critical hits grant a brief damage buff within `10m` |
-| **Sustained Channeling** | Scholar (`Wizard`) | `C-04` (Step 2) | Any Ranged / Caster weapon | Consecutive hits or sustained fire on the same target ramp damage by `+5%/s` (up to `+25%`) |
-| **Energy Redistribution** | Scholar (`Wizard/Cleric`) | Standalone | Support reactor | Taking damage transfers reactor energy into barrier/ally reserves |
-| **Shared Resonance** | Scholar (`Wizard/Cleric`) | Standalone | Buff system + Energy pool | Active buffs reduce your own energy/heat costs by `-10%` |
-| **Purification Sweep** | Scholar (`Cleric/Wizard`) | Standalone | Support reactor | Line attacks, beam sweeps, or wide melee arcs cleanse negative status effects along their path |
-| **Martyr's Resolve** | Scholar (`Cleric`) | `C-05` (Step 1) | Support reactor | Gain `+20%` damage reduction while redirecting or absorbing damage via Martyrdom systems |
+| `M-01` (`feat_shield_charge`) | **Shield Charge** | Tier I (`1G`) | Any Shield (`slot2`) | Sprinting or boosting into `Action 3` drives your shield boss forward, dealing `+25%` Impact impulse (`J`) and stunning the target for `1.4s` / `+6` Heat. |
+| `M-02` (`feat_guarded_fire`) | **Guarded Fire** | Tier II (`1G`) | Shield + 1H Weapon / Caster | Allows firing 1H Casters or thrusting 1H Spears/Blades while maintaining `50%` frontal directional guard mitigation / `-10%` move speed while firing. |
+| `M-03` (`feat_sidearm_twin_link`) | **Sidearm Twin-Link** | Tier II (`1G`) | Dual 1H Weapons (`slot1 + slot2`) | `Action 1` combo finishers and `Action 2` strikes trigger a synchronized off-hand follow-up hit at `0.45× BCU` / `+5` Reactor Heat per twin-link proc. |
+| `M-04` (`feat_main_weapon_twin_link`) | **Main Weapon Twin-Link** | Tier IV (`2G`) | Dual 1H or Main + Dorsal Carrier | Links `Action 3` and `Action 5` across `slot1` and `slot2`/`slot3`, firing both mounts simultaneously at `1.28×` combined BCU / `+14` Heat & `+15%` cooldown. |
+| `M-05` (`feat_salvo_link`) | **Salvo Link** *(Apex)* | Tier V (`3G`) | Heavy Caster / Bow + Dorsal Carrier | **Apex Technique**: `Action 5` Finisher triggers an automatic dorsal carrier bombardment (`3` munitions at `0.45× BCU` each) on locked targets / `+20` Heat. |
+| `M-06` (`feat_radiant_cleave`) | **Radiant Cleave** | Tier III (`2G`) | Melee Weapon + Mana/Energy Core | Melee combo finishers (`Action 1` final step) and `Action 5` project a `180°` crescent energy wave (`52px` reach, `0.55× BCU` Wave) / `+7` Energy/Heat. |
+| `M-07` (`feat_cleave_counter`) | **Cleave Counter** | Tier III (`2G`) | Parry Weapon / Shield (`Prereq: M-06`) | Successful `Action 4` Timed Parry (`Mode B`) or Perfect Block automatically retaliates with a free `180°` Radiant Cleave Wave / `+5` Heat on counter. |
+| `M-08` (`feat_cleave_suppression`) | **Cleave Suppression** | Tier III (`2G`) | Melee / Polearm (`Prereq: M-06`) | Wide melee sweeps and Radiant Cleave waves inflict `2` stacks of **Suppression** (`-8%` enemy attack/move tempo) and strip `-12` Shield / `+4` Heat. |
+| `M-09` (`feat_radiant_barrage`) | **Radiant Barrage** | Tier III (`2G`) | Melee + Ranged / Dorsal Hybrid | Landing a melee combo finisher or heavy slam empowers your next ranged or dorsal salvo within `4.0s` with `+25%` BCU and `-50%` heat cost / `+2 WT` coupler load. |
+| `M-10` (`feat_judgment_battery`) | **Judgment Battery** | Tier IV (`2G`) | Melee + Dorsal Carrier (`Prereq: M-09`) | Melee hits recharge dorsal carrier (`slot3`) cooldowns by `-0.5s` per hit and restore `+6` Reactor Energy / `-10%` passive out-of-combat energy regen. |
+| `M-11` (`feat_lightstorm_convergence`) | **Lightstorm Convergence** *(Apex)* | Tier V (`3G`) | Hybrid Melee/Salvo (`Prereq: M-10`) | **Apex Technique**: Dorsal salvos and `Action 5` finishers detonate a `48px` Radiant Shockwave on impact (`0.75× BCU` Wave + `2` Suppression stacks) / `+18` Heat. |
+| `M-12` (`feat_half_sword_leverage`) | **Half-Sword Leverage** | Tier II (`1G`) | Straight / Curved Blade or Polearm | Thrusts and `Action 3` strikes ignore `+5` Layer 2 Armor Threshold (`THR`) and deal `+20%` damage to staggered/knocked-down foes / `-10%` sweep arc width. |
+| `M-13` (`feat_pommel_bind_crush`) | **Pommel & Bind Crush** | Tier II (`1G`) | Any Melee Weapon or Shield | Point-blank strikes (`< 24px`) and guard-bashes deal `+25%` Melee Impulse (`J`) and inflict a `0.8s` daze against guarding enemies / `+3` Heat. |
+| `M-14` (`feat_quantum_assassin`) | **Quantum Assassin** *(Apex)* | Tier V (`3G`) | 1H Melee / Twin Blades | **Apex Technique · Explicit Stealth Trigger**: `Action 5` phase-blinks across up to `3` targets within `84px` (`0.75× BCU` per jump) and **cloaks the mech in Stealth for `2.0s`** on completion (`16s` ICD) / `+20` Heat. |
+| `M-15` (`feat_cantabrian_draw`) | **Cantabrian Glide Draw** | Tier II (`1G`) | Any Bow or Caster | Reduces movement speed penalty while drawing a Bow or channeling a Caster by **`-50%`** and reduces ranged recoil by `-25%` / `+3` Heat per moving salvo. |
 
 ---
 
-### 8.3 Tier III Core Feats (20 Nodes)
+### 8.8 Bucket B: Specialist Martial Codices (`18 + 1 Nodes` · `S-01`–`S-19`) & Campaign Reward Feat
 
-| Feat Name | Umbrella / Sector | Chain | Hardware / Event Trigger | Combat Effect |
-| :--- | :--- | :---: | :--- | :--- |
-| **Off-Hand Deflection** | Fighter (`Warrior`) | Standalone | Any non-shield off-hand / 2H parry | Enables precision off-hand weapon parry with `+0.06s` perfect parry window |
-| **Attrition Riposte** | Fighter / Rogue (`Warrior/Marauder`) | Standalone | Parry-capable weapon | Successful parries restore reactor energy / vent `-10` heat (once per enemy attack cycle) |
-| **Reactive Overload** | Fighter / Rogue (`Warrior/Marauder`) | `C-07` (Step 2) | Any weapon | Taking damage reduces active skill cooldowns (stacks decay after `5s`) |
-| **Overclock Guard** | Fighter / Rogue (`Warrior/Marauder`) | Standalone | Overclock core + Defensive plating | Overclock hardens plating and reduces damage at increased reactor heat |
-| **Overload Cleave** | Fighter (`Warrior/Guardian`) | `C-12` (Step 2) | Mana reactor + Melee weapon | Cleave strikes build overload stacks (up to `3`); next boost restores shield energy |
-| **Cleave Counter** | Fighter (`Warrior/Guardian`) | `C-12` (Step 2) | Mana reactor + Parry weapon | Successful parry automatically triggers a radiant cleave wave |
-| **Attrition Guard** | Rogue (`Marauder`) | Standalone | Defensive plating | Converts incoming damage into reactor energy with diminishing returns |
-| **Radiant Barrage** | Rogue / Fighter (`Marauder/Guardian`) | `C-13` (Step 1) | Mana reactor + Heavy weapon | Cleave or heavy slam triggers a rapid follow-up burst barrage |
-| **Cleave Suppression** | Fighter / Rogue (`Guardian/Marauder`) | `C-12` (Step 2) | Mana reactor + Melee / Suppression | Cleave strikes apply suppression stacks to hit enemies |
-| **Radiant Cleave** | Fighter (`Guardian`) | `C-12` (Step 1) | Mana reactor + Main-hand melee | Charged melee unleashes a `180°` mana-energy wave |
-| **Assassinate** | Rogue (`Rogue`) | `C-16` (Step 2) | — | Critical hits against targets above `90%` HP (or below `40%` execute threshold) deal massive bonus damage |
-| **Phantom Barrage** | Rogue / Scholar (`Rogue/Wizard`) | `C-03` (Step 3) | Cloak + Ranged weapon | Attacks from stealth trigger burst fire with zero reactor heat cost |
-| **Void Strike** | Rogue / Scholar (`Rogue/Wizard`) | `C-17` (Step 2) | Phase-shift + Any weapon | Attacks during phase intangibility bypass enemy shields and armor |
-| **Shadow Aegis** | Rogue / Scholar (`Rogue/Cleric`) | Standalone | Cloak | Breaking stealth with an attack converts `20%` of damage dealt into a temporary Layer 1 Overshield (`4s`) |
-| **Vital Strike** | Rogue / Scholar (`Rogue/Cleric`) | Standalone | — | Critical hits restore `10%` of damage dealt as integrity |
-| **Overcharge** | Scholar (`Wizard`) | `C-04` (Step 3) | Energy reactor | Spend `30%` of your energy pool (or `+22` heat) to boost your next attack by `+150%` |
-| **Convergence Field** | Scholar (`Wizard/Cleric`) | `C-18` (Step 2) | Energy overflow + Support system | Boosts nearby energy regeneration by `+25%` |
-| **Empowered Ward** | Scholar (`Wizard/Cleric`) | Standalone | Energy shield + Buff system | Active shields reflect `25%` of incoming damage back to the attacker |
-| **Benediction Pulse** | Scholar (`Cleric/Wizard`) | Standalone | Support system | Killing blows release a `20m` healing pulse |
-| **Mass Restoration** | Scholar (`Cleric`) | `C-18` (Step 2) | Support reactor + Area healing | Doubles healing field radius (`2×`) and increases restoration by `+25%` |
+All **18 Canonical Specialist Martial Codices (`S-01`–`S-18`)** plus the **Bespoke Legendary Dual-Katana Override (`S-19`)** are standalone weapon-mastery doctrines (`Rule P-04` — zero prerequisite lines; `Rule P-11` — select 1 active codex in the `LOADOUT` / `FEATS` drop-down). All **`Custom` (`72`)**, **`Magitech` (`37`)**, and **`Legendary` (`6`)** weapons qualify by their shared **Functional Weapon Type**. When active and paired with matching equipment and **Frame Load Bracket**, the codex overrides **Action 2**, **Action 4**, and **Action 5** with historical martial techniques.
 
----
+> [!NOTE]
+> **Non-Blocking Ranged Action 4 Policy (`S-13`–`S-17`)**: Every Bow, Crossbow, and Caster Specialist Codex (`S-13 Yeoman Longbow`, `S-14 Mounted Archer`, `S-15 Repeating Arbalest`, `S-16 Archmage Staff`, and `S-17 Siege Battery`) uses an evasive backstep, vault, or repulsion wave on **`Action 4` (`[Y] Hold`)** with **`isBlock: false`**—ranged weapons are never forced into stationary blocking.
 
-### 8.4 Tier IV Core Feats (20 Nodes)
+| Codex Code & ID | Specialist Martial Codex & Historical Stance | Tier & Cost | Sector | Qualifying Functional Weapon Pairing | Load Bracket | Action 2 / Action 4 (`[Y] Hold`) / Action 5 Overrides |
+| :--- | :--- | :---: | :--- | :--- | :---: | :--- |
+| `S-01` (`feat_sword_buckler_specialist`) | **Sword & Buckler Specialist** (*I.33 Ward & Bind*) | Tier I (`1G`) | Rogue (`Rogue`) | `Arming Sword` / `Spatha` / `Messer` / `Falchion` + `Buckler` / `Disc` / `Mote` | `Light` / `Medium` | `A2` *Schiltslac Rim-Punch* · `A4` *I.33 Half-Shield Bind Parry* · `A5` *Under-Arm Thrust Riposte* |
+| `S-02` (`feat_spear_buckler_specialist`) | **Spear & Buckler Specialist** (*Darting Viper*) | Tier I (`1G`) | Fighter (`Warrior`) | `Short` / `Winged Spear` / `Partisan` / `Spetum` + `Buckler` / `Disc` / `Mote` | `Light` / `Medium` | `A2` *Viper Dart Lunge* · `A4` *Rim-Deflect Counter-Poke* · `A5` *Whirling Shaft Sweep* |
+| `S-03` (`feat_boarder_specialist`) | **Boarder Specialist** (*Brace & Cutlass*) | Tier I (`1G`) | Rogue (`Rogue`) | `Falchion` / `Messer` / `Kilij` / `Dao` / `Khopesh` / `Wakizashi` ↔ `Bolt` / `Pulse` / `Blast` / `Arc Caster` | `Light` / `Medium` | `A2` *Point-Blank Brace Shot* · `A4` *Cutlass Guard-Hook* · `A5` *Gunwale Cleave & Salvo* |
+| `S-04` (`feat_knightly_bastard_specialist`) | **Knightly Bastard Specialist** (*Fiore Posta di Donna*) | Tier II (`1G`) | Fighter (`Guardian`) | `Bastard Sword` / `Arming Sword` / `Spatha` (+ optional `Heater` / `Norman` / `Corona` / `Rhom`) | `Medium` / `Heavy` | `A2` *Half-Sword Pommel Strike* · `A4` *Posta Frontale Master-Parry* · `A5` *Zornhau Wrath-Cleave* |
+| `S-05` (`feat_spear_shield_specialist`) | **Spear & Shield Specialist** (*Hoplite Othismos*) | Tier II (`1G`) | Fighter (`Guardian`) | `Short` / `Winged` / `Broad` / `Boar Spear` / `Partisan` + `Heater` / `Norman` / `Scutum` / `Tower` / `Corona` / `Rhom` | `Medium` / `Heavy` | `A2` *Overhand Rim-Thrust* · `A4` *Othismos Shield-Wall Brace* · `A5` *Sauroter Ground-Pin* |
+| `S-06` (`feat_legionary_specialist`) | **Legionary Specialist** (*Pilum & Scutum*) | Tier II (`1G`) | Fighter (`Guardian`) | `Spatha` / `Cinquedea` / `Arming Sword` + `Scutum` / `Tower` / `Norman` | `Medium` / `Heavy` | `A2` *Scutum Boss-Ram* · `A4` *Testudo Interlocked Guard* · `A5` *Hispania Low-Thrust* |
+| `S-07` (`feat_viking_raider_specialist`) | **Viking Raider Specialist** (*Huscarl Skjaldborg*) | Tier II (`1G`) | Rogue (`Marauder`) | `Battle Axe` / `Tomahawk` / `Parashu` / `Labrys` + `Norman` / `Heater` / `Buckler` / `Sheaf` / `Kaad` | `Medium` / `Heavy` | `A2` *Bearded Axe Shield-Hook* · `A4` *Skjaldborg Rim-Bind* · `A5` *Blood-Eagle Overhead Split* |
+| `S-08` (`feat_shield_breaker_specialist`) | **Shield-Breaker Specialist** (*Thracian Rhomphaia*) | Tier II (`1G`) | Rogue (`Marauder`) | `Shotel` / `Falx` / `Khopesh` (+ optional Shield, Blade, or Carrier) | `Light` / `Med` / `Heavy` | `A2` *Reach-Around Guard Hook* · `A4` *Sickle-Bind Twist* · `A5` *Rhomphaia Rim-Shatter* |
+| `S-09` (`feat_daisho_specialist`) | **Daisho Specialist** (*Niten Ichi-Ryu*) | Tier II (`1G`) | Rogue (`Rogue`) | `Katana` / `Odachi` / `Dao` / `Kilij` + `Wakizashi` / `Cinquedea` | `Light` / `Medium` | `A2` *Wakizashi Cross-Pin* · `A4` *Juji-Dome Twin-Blade Parry* · `A5` *Niten Flowing Double-Cut* |
+| `S-10` (`feat_odachi_specialist`) | **Odachi Specialist** (*Nodachi Battojutsu*) | Tier III (`2G`) | Fighter (`Warrior`) | `Odachi` / `Dadao` / `Katana` (`2H Grip`) | `Light` / `Medium` | `A2` *Iai Quick-Draw Horizon Cut* · `A4` *Mizu-Nagare Flowing Deflection* · `A5` *Tsubame Gaeshi Swallow-Turn* |
+| `S-11` (`feat_zweihander_specialist`) | **Zweihander Specialist** (*Landsknecht Doppelsöldner*) | Tier III (`2G`) | Rogue (`Marauder`) | `Zweihander` / `Flamberge` / `Executioner Sword` (`2H Grip`) | `Medium` / `Heavy` | `A2` *Ricasso Parierhaken Sweep* · `A4` *Whirling Pike-Break Guard* · `A5` *Doppelsöldner Figure-Eight Cleave* |
+| `S-12` (`feat_cataphract_specialist`) | **Cataphract & Phalanx Specialist** (*Contus & Sarissa*) | Tier III (`2G`) | Fighter (`Guardian`) | `Lance` / `Pike` / `Boar` / `Broad Spear` (+ optional Heavy Shield / Mace; *unlocks 1H Sarissa + Shield*) | `Medium` / `Heavy` | `A2` *Contus Full-Mass Trample* · `A4` *Syntagma Magnetic Counter-Brace* · `A5` *Clibanarii Skewering Charge* |
+| `S-13` (`feat_yeoman_longbow_specialist`) | **Yeoman Longbow Specialist** (*Agincourt Stake-Line*) | Tier II (`1G`) | Fighter (`Warrior`) | `Long` / `Great` / `Flat` / `Self` / `Compound Bow` (+ optional `Quiver` / `Sheaf` / `Bandolier`) | `Medium` / `Heavy` | `A2` *Bodkin Armor-Piercer* · **`A4` *Stake-Line Backstep Volley* (`Non-Blocking`)** · `A5` *Agincourt Sky-Arc Salvo* |
+| `S-14` (`feat_mounted_archer_specialist`) | **Mounted Archer Specialist** (*Parthian Cantabrian*) | Tier II (`1G`) | Rogue (`Rogue`) | `Recurve` / `Reflex` / `Composite` / `Short` / `Compound Bow` (+ optional `Quiver` / `Yebira`) | `Light` / `Medium` | `A2` *Cantabrian Snap-Loosed Trio* · **`A4` *Parthian Evasive Snap-Vault* (`Non-Blocking`)** · `A5` *Steppe Whirlwind Barrage* |
+| `S-15` (`feat_repeating_arbalest_specialist`) | **Repeating Arbalest Specialist** (*Chu-Ko-Nu Volley*) | Tier II (`1G`) | Fighter (`Warrior`) | `Bolt` / `Pulse` / `Blast Caster` + `Bandolier` / `Quiver` / `Rack` / `Battery` / `Plumbata` | `Light` / `Med` / `Heavy` | `A2` *Hopper-Fed Rapid Trio* · **`A4` *Pavise Bolt-Backstep* (`Non-Blocking`)** · `A5` *Chu-Ko-Nu Saturation Magazine* |
+| `S-16` (`feat_archmage_staff_specialist`) | **Archmage Staff Specialist** (*Astral Fulcrum*) | Tier III (`2G`) | Scholar (`Wizard`) | `Spetum` / `Partisan` / `Short Spear` / `Stellar` / `Beam` / `Wave Caster` (+ optional `Mote` / `Corona` / `Battery`) | `Light` / `Medium` | `A2` *Fulcrum Horizon Pulse* · **`A4` *Astral Repulsion Pulse* (`Non-Blocking`)** · `A5` *Grand Convergence Singularity* |
+| `S-17` (`feat_siege_battery_specialist`) | **Siege Battery Specialist** (*Bombardier Fire-Mission*) | Tier III (`2G`) | Rogue (`Marauder`) | `Blast` / `Meteoric` / `Nova` / `Stellar` / `Beam Caster` + `Rack` / `Battery` / `Pangao` / `Plumbata` | `Heavy` | `A2` *Shrapnel Canister Burst* · **`A4` *Bombardier Blast-Backstep* (`Non-Blocking`)** · `A5` *Walking Creeping Barrage* |
+| `S-18` (`feat_scepter_ward_specialist`) | **Scepter & Spellblade Specialist** (*Hierophant & Conduit*) | Tier II (`1G`) | Scholar (`Cleric/Wizard`) | `Mace` / `Cudgel` / `Hammer` / `Arming` / `Bastard Sword` / `Spatha` / `Katana` + `Corona` / `Mote` / `Rhom` / `Disc` / `Caster` | `Light` / `Med` / `Heavy` | `A2` *Conduit Edge / Choir Bell Pulse* · `A4` *Refractive Ward Deflection* · `A5` *Sanctified Judgment Discharge* |
+| `S-19` *(Bespoke Legendary)* | **Masamune & Muramasa Twin-Soul Stance** | Intrinsic (`0G`) | New Novarin / Novarin | **Yawarakai-Te & Juuchi Yosamu** (`leg_yawarakai_te` fused with `leg_juuchi_yosamu`) | Any | `A2` *Lotus-Current Twin Draw* · `A4` *Serene & Bloodlust Dual Counter* · `A5` *Ten-Thousand Cold Nights Eclipse* |
 
-| Feat Name | Umbrella / Sector | Chain | Hardware / Event Trigger | Combat Effect |
-| :--- | :--- | :---: | :--- | :--- |
-| **Main Weapon Twin-Link** | Fighter (`Warrior`) | `C-06` (Step 2) | Dual weapons / Aux rig | Fires linked primary and off-hand/aux weapon mounts simultaneously |
-| **Overclock Barrage** | Fighter / Rogue (`Warrior/Marauder`) | `C-07` (Step 3) | Overclock core | Resets weapon cooldowns and boosts fire/strike rate at reactor heat cost |
-| **Disruption Riposte** | Fighter / Rogue (`Warrior/Marauder`) | Standalone | Interference / Utility module | Activating utility/interference module grants a brief parry window |
-| **Guardian's Dash** | Fighter (`Warrior/Guardian`) | `C-01` (Step 2) | Booster kit + Energy shield | Boosting through enemies triggers a shield pulse that stuns for `1.5s` and restores shields (`10s` CD) |
-| **Overclocked Ward** | Fighter (`Warrior/Guardian`) | `C-08` (Step 3) | Overclock core + Energy shield | Boosts shield recharge rate and grants crowd-control immunity |
-| **Suppression Ward** | Fighter (`Warrior/Guardian`) | Standalone | Energy shield | Activating your shield projects suppression stacks onto nearby enemies |
-| **Disruption Field** | Rogue (`Marauder`) | `C-11` (Step 2) | Interference launcher | Doubles interference/suppression aura duration |
-| **Unyielding Bulwark** | Rogue / Fighter (`Marauder/Guardian`) | `C-09` (Step 3) | Heavy frame + Energy shield | Grants crowd-control immunity while shielding |
-| **Siege Ward** | Fighter / Rogue (`Guardian/Marauder`) | `C-14` (Step 3) | Heavy frame + Radiant sphere | Protective dome grants stagger and stun immunity inside its radius |
-| **Unfaltering** | Fighter (`Guardian`) | Standalone | Heavy / Super-heavy frame | Grants crowd-control immunity for the duration of active support buffs |
-| **Perfect Ambush** | Rogue (`Rogue`) | `C-16` (Step 3) | — | First attack from stealth is a guaranteed critical hit with `+100%` critical damage |
-| **Dimensional Strike** | Rogue / Scholar (`Rogue/Wizard`) | `C-17` (Step 3) | Phase-shift | Teleports behind target for a guaranteed critical strike before returning to origin |
-| **Spectral Volley** | Rogue / Scholar (`Rogue/Wizard`) | `C-03` (Step 4) | Cloak + Ranged weapon | Fire while cloaked without breaking stealth (`3s` window) |
-| **Shadow Siphon** | Rogue / Scholar (`Rogue/Cleric`) | `C-02` (Step 3) | — | Stealth attacks siphon `15%` of damage dealt directly into your **own** Shield / Frame integrity |
-| **Phantom Shroud** | Rogue / Scholar (`Rogue/Cleric`) | `C-15` (Step 2) | Mobility / Cloak system | Dashing through an enemy attack during `i-frames` triggers `2.0s` stealth and cleanses `1` debuff |
-| **Arcane Mastery** | Scholar (`Wizard`) | `C-04` (Step 4) | — | Sustained or charged attacks ignore `50%` of target energy/armor resistance |
-| **Font of Power** | Scholar (`Wizard/Cleric`) | `C-18` (Step 3) | Support reactor + Energy pool | Grants `+30%` energy regeneration and heat venting within `20m` |
-| **Barrier Network** | Scholar (`Wizard/Cleric`) | Standalone | Energy shield | Links active shields to distribute and share damage absorption |
-| **Consecrated Ground** | Scholar (`Cleric/Wizard`) | Standalone | — | Deploys a `10s` sanctified zone that heals allies and damages enemies inside it |
-| **Selfless Sacrifice** | Scholar (`Cleric`) | `C-05` (Step 2) | Martyrdom system | Intercepts lethal damage and grants `3s` of damage immunity on survival (`60s` CD) |
-
----
-
-### 8.5 Tier V Apex Capstones (17 Nodes · Rule P-03 Max 2)
-
-| Feat Name | Umbrella / Sector | Chain | Hardware / Event Trigger | Combat Effect |
-| :--- | :--- | :---: | :--- | :--- |
-| **Core Overclock** | Fighter (`Warrior`) | `C-07` (Step 4) | Overclock core | Resets all skill cooldowns at a volatile reactor heat trade-off |
-| **Salvo Link** | Fighter / Rogue (`Warrior/Marauder`) | `C-06` (Step 3) | Heavy / Dual weapons | Chains heavy or paired weapons into twin-linked salvo bursts |
-| **Avalanche Surge** | Fighter / Rogue (`Warrior/Marauder`) | `C-10` (Step 3) | Artillery optics | Overclocks salvos into rapid multi-target chains at escalating heat and energy cost |
-| **Multi-Lock Array** | Rogue (`Marauder`) | `C-11` (Step 3) | Artillery optics | Salvo missile/rocket systems lock onto multiple targets simultaneously |
-| **Judgment Battery** | Rogue / Fighter (`Marauder/Guardian`) | `C-13` (Step 2) | Mana reactor + Artillery optics | Cleave strikes restore reactor energy and accelerate salvo lock speed |
-| **Radiant Convergence** | Rogue / Fighter (`Marauder/Guardian`) | `C-14` (Step 4) | Mana reactor + Radiant sphere | Executing cleave or salvo inside your radiant sphere amplifies damage |
-| **Lightstorm Convergence** | Fighter / Rogue (`Guardian/Marauder`) | `C-12` (Step 3) | Mana reactor + Artillery optics | Radiant salvos unleash a `3.5m` cleave shockwave on impact and apply `2` suppression stacks |
-| **Hardening Light** | Fighter (`Guardian`) | `C-08` (Step 4) | Energy shield | Hits against your energy shield reflect damage and restore reactor energy |
-| **Shadow Master** | Rogue (`Rogue`) | `C-15` (Step 3) / `C-16` (Step 4) | — | Doubles cloak duration and allows up to `3` attacks without breaking stealth (`8s` cap) |
-| **Quantum Assassin** | Rogue / Scholar (`Rogue/Wizard`) | `C-17` (Step 4) | — | `3`-target chain teleport strike across up to `20m` per jump |
-| **Phantom Sniper** | Rogue / Scholar (`Rogue/Wizard`) | `C-03` (Step 5) | Cloak + Any Ranged / Caster weapon | Standing still for `1.25s` engages optical camo (`+120%` next ranged shot). *Balance Rule*: Charging any weapon prevents stealth; pressing or releasing an attack input applies a `0.75s` `Revealed` debuff blocking stealth. |
-| **Angel of Death** | Rogue / Scholar (`Rogue/Cleric`) | `C-02` (Step 4) | — | Stealth kills restore `25%` of your **own** max Shield + `15%` Frame Integrity and grant `+50%` damage for `6s` |
-| **Reaper's Shroud** | Rogue / Scholar (`Rogue/Cleric`) | Standalone | — | Dropping below `35%` Frame Integrity automatically triggers a `4.0s` personal cloak, cleanses all CC/status effects, and grants `+25%` move speed (`45s` CD) |
-| **Arcane Annihilation** | Scholar (`Wizard`) | `C-04` (Step 5) | — | `3s` immobile channeled charge unleashes an `800%` damage piercing discharge (`120s` CD) |
-| **Infinite Wellspring** | Scholar (`Wizard/Cleric`) | `C-18` (Step 4) | — | Sustained proximity restoration aura fueled by reactor energy per tick |
-| **Empowered Singularity** | Scholar (`Wizard/Cleric`) | Standalone | Energy reactor + Buff system | Deploys a `12s` singularity zone amplifying damage by `+60%` |
-| **Martyrdom Transcendent** | Scholar (`Cleric`) | `C-05` (Step 3) | — | Absorbs `60%` of nearby damage into your shields first (`10%` HP floor) for `8s`, then releases a restorative burst (`180s` CD) |
-
----
-
-### 8.6 Campaign Reward Feat (1 Node)
-
-| Feat Name | How It Is Earned | Permanent Effect |
+#### Campaign Reward Feat (`1 Node`)
+| Feat ID & Name | How It Is Earned | Permanent Effect |
 | :--- | :--- | :--- |
-| **Knight's Oath** | Defeat **Sir Percival**, **Sir Tristan**, and **Sir Bors** in a combined encounter in Camelot Border Town | **`+10%` permanent bonus damage** against all Camelot enemies (`0` prerequisite lines) |
+| `feat_knights_oath` — **Knight's Oath** | Defeat **Sir Percival**, **Sir Tristan**, and **Sir Bors** simultaneously in Camelot Border Town | **`+10%` permanent bonus damage** against all Camelot enemies (`+25%` vs. corrupted Grail Knights; `0` prerequisite lines). |
 
 ---
 
-### 8.7 Specialist Martial Stances (22 Standalone Doctrines)
+### 8.9 Emergent Historical Meta-Classes (`13 Archetypes`)
 
-All **22 Specialist Martial Stances** (`3` Tier I, `13` Tier II, `6` Tier III) are standalone weapon-mastery nodes (`Rule P-04` — zero prerequisite lines) distributed across the **3 Macro-Umbrellas** and **6 Combat Discipline sectors**. All **`Custom` (`72`)**, **`Magitech` (`37`)**, and **`Legendary` (`6`)** weapons qualify by their shared **Functional Weapon Type**. When socketed and paired with matching equipment and **Frame Load Bracket** (`Light`, `Medium`, or `Heavy`), the stance overrides **Action 2**, **Action 4**, and **Action 5** with historical martial techniques and applies passive BCU/Inertia modifiers:
+Without locking any pilot into a permanent class, the Satchel `STATUS` and `FEATS` tabs automatically recognize **13 Emergent Historical Meta-Classes** from your socketed System Trees (`0–5`), Bucket A Techniques (`M-01..M-15`), and active Specialist Codex (`S-01..S-19`):
 
-| Feat Name | Historical Martial Stance | Umbrella / Sector | Tier | Qualifying Functional Weapon Pairing (`Custom`, `Magitech`, or `Legendary`) | Required Load Bracket |
-| :--- | :--- | :---: | :---: | :--- | :---: |
-| **Spear & Buckler Specialist** | *Darting Viper Stance* | Fighter (`Warrior`) | I | `Short Spear` / `Winged Spear` / `Partisan` / `Spetum` + `Buckler` / `Disc` / `Mote` | `Light` / `Medium` |
-| **Sword & Buckler Specialist** | *I.33 Ward & Bind Stance* | Rogue (`Rogue`) | I | `Arming Sword` / `Spatha` / `Messer` / `Falchion` + `Buckler` / `Disc` / `Mote` | `Light` / `Medium` |
-| **Boarder Specialist** | *Brace & Cutlass Stance* | Rogue (`Rogue`) | I | `Falchion` / `Messer` / `Kilij` / `Dao` / `Khopesh` / `Wakizashi` ↔ `Bolt` / `Pulse` / `Blast` / `Arc Caster` | `Light` / `Medium` |
-| **Limitanei Specialist** | *Plumbata & Spatha Stance* | Fighter (`Warrior`) | II | `Spatha` / `Arming Sword` / `Falchion` + `Plumbata` / `Bandolier` | `Light` / `Medium` |
-| **Yeoman Longbow Specialist** | *Agincourt Stake-Line Stance* | Fighter (`Warrior`) | II | `Long Bow` / `Great Bow` / `Flat Bow` / `Self Bow` / `Compound Bow` + `Quiver` / `Sheaf` / `Bandolier` | `Medium` / `Heavy` |
-| **Repeating Arbalest Specialist** | *Chu-Ko-Nu Volley Stance* | Fighter (`Warrior`) | II | `Bolt Caster` / `Pulse Caster` / `Blast Caster` + `Bandolier` / `Quiver` / `Rack` / `Battery` | `Light` / `Medium` / `Heavy` |
-| **Legionary Specialist** | *Pilum & Scutum Stance* | Fighter (`Guardian`) | II | `Spatha` / `Cinquedea` / `Arming Sword` + `Scutum` / `Tower` / `Norman` | `Medium` / `Heavy` |
-| **Spear & Shield Specialist** | *Hoplite Othismos Stance* | Fighter (`Guardian`) | II | `Short` / `Winged` / `Broad` / `Boar Spear` / `Partisan` + `Heater` / `Norman` / `Scutum` / `Tower` / `Corona` / `Rhom` | `Medium` / `Heavy` |
-| **Knightly Bastard Specialist** | *Fiore Posta di Donna Stance* | Fighter (`Guardian`) | II | `Bastard Sword` / `Arming Sword` / `Spatha` + `Heater` / `Norman` / `Corona` / `Rhom` | `Medium` / `Heavy` |
-| **Daisho Specialist** | *Niten Ichi-Ryu Stance* | Rogue (`Rogue`) | II | `Katana` / `Odachi` / `Dao` / `Kilij` + `Wakizashi` / `Cinquedea` | `Light` / `Medium` |
-| **Rapier & Dagger Specialist** | *Destreza & Main-Gauche Stance* | Rogue (`Rogue`) | II | `Spatha` / `Arming Sword` / `Messer` + `Cinquedea` / `Wakizashi` | `Light` / `Medium` |
-| **Mounted Archer Specialist** | *Parthian Cantabrian Stance* | Rogue (`Rogue`) | II | `Recurve` / `Reflex` / `Composite` / `Short` / `Compound Bow` + `Quiver` / `Yebira` | `Light` / `Medium` |
-| **Shield-Breaker Specialist** | *Thracian Rhomphaia Stance* | Rogue (`Marauder`) | II | `Shotel` / `Falx` / `Khopesh` (+ optional Shield, Blade, or Carrier) | `Light` / `Medium` / `Heavy` |
-| **Viking Raider Specialist** | *Huscarl Skjaldborg Stance* | Rogue (`Marauder`) | II | `Battle Axe` / `Tomahawk` / `Parashu` / `Labrys` + `Norman` / `Heater` / `Buckler` / `Sheaf` / `Kaad` | `Medium` / `Heavy` |
-| **Spellblade Specialist** | *Aether-Conduit Edge Stance* | Scholar (`Wizard`) | II | `Arming` / `Bastard Sword` / `Spatha` / `Katana` / `Khopesh` ↔ `Beam` / `Arc` / `Wave` / `Pulse` / `Nova Caster` | `Light` / `Medium` |
-| **Scepter & Ward Specialist** | *Sanctum Hierophant Stance* | Scholar (`Cleric`) | II | `Mace` / `Cudgel` / `Hammer` / `Spike` + `Corona` / `Mote` / `Rhom` / `Disc` / `Buckler` | `Medium` / `Heavy` |
-| **Odachi Specialist** | *Nodachi Battojutsu Stance* | Fighter (`Warrior`) | III | `Odachi` / `Dadao` / `Katana` (`2H Grip`) | `Light` / `Medium` |
-| **Phalanx Specialist** | *Syntagma Sarissa Stance* | Fighter (`Guardian`) | III | `Pike` / `Lance` / `Broad Spear` + `Scutum` / `Tower` / `Norman` *(unlocks 1H sarissa + heavy shield)* | `Medium` / `Heavy` |
-| **Cataphract Specialist** | *Contus Clibanarii Stance* | Fighter (`Guardian`) | III | `Lance` / `Pike` / `Boar Spear` / `Mace` / `Hammer` (+ optional Shield or Mace) | `Heavy` |
-| **Zweihander Specialist** | *Landsknecht Doppelsöldner Stance* | Rogue (`Marauder`) | III | `Zweihander` / `Flamberge` / `Executioner Sword` (`2H Grip`) | `Medium` / `Heavy` |
-| **Siege Battery Specialist** | *Bombardier Fire-Mission Stance* | Rogue (`Marauder`) | III | `Blast` / `Meteoric` / `Nova` / `Stellar` / `Beam Caster` + `Rack` / `Battery` / `Pangao` / `Plumbata` | `Heavy` |
-| **Archmage Staff Specialist** | *Astral Fulcrum Stance* | Scholar (`Wizard`) | III | `Spetum` / `Partisan` / `Short Spear` / `Stellar` / `Beam` / `Wave Caster` (+ optional `Mote` / `Corona` / `Battery`) | `Light` / `Medium` |
-
----
-
-### 8.8 Emergent Historical Meta-Classes (13 Archetypes)
-
-Without locking any pilot into a permanent class, the Satchel `STATUS` and `FEATS` tabs automatically recognize **13 Emergent Historical Meta-Classes** from your socketed Umbrella distribution, active Specialist Stance, and signature chains:
-
-| Historical Class Title | Umbrella Synthesis | Defining Stance / Feat Combination | Historical & Mechanical Fantasy |
+| Historical Class Title | Tree & Discipline Synthesis | Defining Codex / Feat Combination (`v2.0` Codes) | Historical & Mechanical Fantasy |
 | :--- | :--- | :--- | :--- |
-| **Paladin / Hospitaller** | `Fighter` (`Guardian`) + `Scholar` (`Cleric`) | `Knightly Bastard` or `Scepter & Ward` + `Radiant Cleave` + `Consecrated Ground` / `Martyr's Resolve` | Sacred heavy vanguard who cleaves with radiant waves and sanctifies ground. |
-| **Knight** | Pure `Fighter` (`Guardian` + `Warrior`) | `Knightly Bastard` or `Cataphract` + `Shield Charge` + `Unyielding Bulwark` | Armored shock lancer and sword-and-heater duelist with high Stability (`S`). |
-| **Hoplite / Phalangite** | Pure `Fighter` (`Guardian`) | `Spear & Shield` or `Phalanx` + `Anchored Action` + `Protector's Aura` | Immovable spear-and-scutum shield wall with frontal guard speed. |
-| **Samurai / Bushi** | `Fighter` (`Warrior`) + `Rogue` (`Rogue`) | `Odachi` or `Daisho` + `Off-Hand Deflection` + `Backstab Mastery` | Master of the two-sword *Niten Ichi-Ryu* parry-riposte and *Nodachi* draw-cuts. |
-| **Landsknecht** | `Rogue` (`Marauder`) + `Fighter` (`Warrior`) | `Zweihander` + `Overload Cleave` + `Attrition Guard` | Frontline *Doppelsöldner* swinging wide figure-eight greatsword arcs through pike lines. |
-| **Huscarl / Viking Raider** | `Rogue` (`Marauder`) + `Fighter` (`Guardian`) | `Viking Raider` or `Shield-Breaker` + `Shield Charge` + `Attrition Riposte` | Bearded-axe shield-hooker who rips open enemy guards and vents heat on impact. |
-| **Yeoman / Marksman** | `Fighter` (`Warrior`) + `Rogue` (`Rogue`) | `Yeoman Longbow` or `Mounted Archer` + `Anchored Focus` + `Phantom Sniper` | Stationary stake-line longbowman or cantabrian horse-archer loosing armor-piercing volleys. |
-| **Corsair / Swashbuckler** | `Rogue` (`Rogue`) + `Fighter` (`Warrior`) | `Boarder` or `Rapier & Dagger` + `Sidearm Twin-Link` + `Shadow Step` | Cutlass-and-caster deck stormer or *Destreza* duelist weaving point-blank shots into blade combos. |
-| **Inquisitor** | `Scholar` (`Cleric`) + `Rogue` (`Rogue`) | `Veil of Mercy` → `Healing Shadow` → `Shadow Siphon` → `Angel of Death` (`C-02`) | Self-sustaining shadow executioner who cloaks, siphons shield energy on strike, and purges high-value targets. |
-| **Spellblade / Battlemage** | `Scholar` (`Wizard`) + `Fighter` (`Warrior`) | `Spellblade` + `Phase Shot` + `Void Strike` + `Overcharge` | Aether-conduit swordsman who charges his blade with reactor overflow and teleports through cover. |
-| **Hierophant / Cleric** | Pure `Scholar` (`Cleric`) | `Scepter & Ward` + `Reactive Healing` + `Mass Restoration` + `Martyrdom Transcendent` | Frontline harmonic anchor who absorbs damage into layered wards and pulses restorative waves. |
-| **Archmage / Artillerist** | Pure `Scholar` (`Wizard`) | `Archmage Staff` + `Anchored Focus` → `Sustained Channeling` → `Arcane Annihilation` (`C-04`) | High-output astral fulcrum channeling sustained, resistance-piercing beam and wave artillery. |
-| **Bombardier / Siegebreaker** | `Rogue` (`Marauder`) + `Scholar` (`Wizard`) | `Siege Battery` + `Siege Stability` + `Multi-Lock Array` + `Avalanche Surge` | Anchored heavy ordnance platform saturating the battlefield with multi-lock missile and blast salvos. |
+| **Paladin / Hospitaller** | `Tree 2` (`Guardian`) + `Tree 3` (`Cleric`) | `S-04 Knightly Bastard` or `S-18 Scepter & Ward` + `M-06 Radiant Cleave` + `3.B3 Consecrated Ground` / `3.B2 Martyr's Resolve` | Sacred heavy vanguard who cleaves with radiant waves and sanctifies ground. |
+| **Knight** | `Tree 2` (`Guardian`) + `Tree 1` (`Warrior`) | `S-04 Knightly Bastard` or `S-12 Cataphract` + `M-01 Shield Charge` + `2.B3 Unyielding Bulwark` | Armored shock lancer and sword-and-heater duelist with high Stability (`S`). |
+| **Hoplite / Phalangite** | Pure `Tree 2` (`Guardian`) | `S-05 Spear & Shield` or `S-12 Phalanx` + `2.B2 Anchored Action` + `2.A2 Protector's Aura` | Immovable spear-and-scutum shield wall with frontal guard speed. |
+| **Samurai / Bushi** | `Tree 1` (`Warrior`) + `Tree 4` (`Rogue`) | `S-10 Odachi`, `S-09 Daisho`, or `S-19 Twin-Soul` + `0.5 Off-Hand Deflection` + `4.B1 Backstab Mastery` | Master of the two-sword *Niten Ichi-Ryu* parry-riposte and *Nodachi* draw-cuts. |
+| **Landsknecht** | `Tree 1` (`Marauder` + `Warrior`) | `S-11 Zweihander` + `1.X1 Overload Cleave` + `1.B2 Attrition Guard` | Frontline *Doppelsöldner* swinging wide figure-eight greatsword arcs through pike lines. |
+| **Huscarl / Viking Raider** | `Tree 1` (`Marauder`) + `Tree 2` (`Guardian`) | `S-07 Viking Raider` or `S-08 Shield-Breaker` + `M-01 Shield Charge` + `0.6 Attrition Riposte` | Bearded-axe shield-hooker who rips open enemy guards and vents heat on impact. |
+| **Yeoman / Marksman** | `Tree 5` (`Wizard/Marksman`) + `Tree 1` (`Warrior`) | `S-13 Yeoman Longbow` or `S-14 Mounted Archer` + `5.0 Anchored Focus` + `5.V2 Horizon Deadeye` | Stationary stake-line longbowman or cantabrian horse-archer loosing armor-piercing volleys. |
+| **Corsair / Swashbuckler** | `Tree 4` (`Rogue`) + `Tree 1` (`Warrior`) | `S-03 Boarder` or `S-01 Sword & Buckler` + `M-03 Sidearm Twin-Link` + `0.4 Shadow Step` | Cutlass-and-caster deck stormer weaving point-blank shots into blade combos. |
+| **Inquisitor** | `Tree 3` (`Cleric`) + `Tree 4` (`Rogue`) | `4.A1 Veil of Mercy` → `4.A2 Healing Shadow` → `4.A3 Shadow Siphon` → `4.V1 Angel of Death` | Self-sustaining shadow executioner who cloaks via explicit stealth triggers, siphons shield energy on strike, and purges high-value targets. |
+| **Spellblade / Battlemage** | `Tree 5` (`Wizard`) + `Tree 1` (`Warrior`) | `S-18 Spellblade` + `4.X2 Phase Shot` + `4.X3 Void Strike` + `5.A2 Overcharge Capacitor` | Aether-conduit swordsman who charges his blade with reactor overflow and pierces cover. |
+| **Hierophant / Cleric** | Pure `Tree 3` (`Cleric`) | `S-18 Scepter & Ward` + `3.A1 Reactive Triage` + `3.A3 Mass Restoration` + `3.V2 Martyrdom Transcendent` | Frontline harmonic anchor who absorbs damage into layered wards and pulses restorative waves. |
+| **Archmage / Artillerist** | Pure `Tree 5` (`Wizard`) | `S-16 Archmage Staff` + `5.0 Anchored Focus` → `5.A1 Sustained Channeling` → `5.V1 Arcane Annihilation` | High-output astral fulcrum channeling sustained, resistance-piercing beam and wave artillery. |
+| **Bombardier / Siegebreaker** | `Tree 1` (`Marauder`) + `Tree 5` (`Artillery`) | `S-17 Siege Battery` + `2.B1 Siege Stability` + `1.X2 Multi-Lock Array` + `1.V2 Avalanche Surge` | Anchored heavy ordnance platform saturating the battlefield with multi-lock missile and blast salvos. |
 
 [↑ Back to Master Index](#-master-index-table-of-contents)
+

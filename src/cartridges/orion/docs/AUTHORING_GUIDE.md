@@ -48,7 +48,6 @@ All game data lives inside `src/cartridges/orion/database/`, domain types live i
 src/cartridges/orion/
 ├── docs/                         # Consolidated Canonical Design & Authoring Docs
 │   ├── INDEX.md                  # Narrative worldbuilding, Belldor stages & doc index
-│   ├── CODE_RULES.md             # Engineering & AI authoring rules (commenting, modularity, memory/network safety)
 │   ├── AUTHORING_GUIDE.md        # Technical architecture & content authoring manual
 │   ├── EQUIPMENT_AND_FEATS.md    # 115 weapons (72 Custom + 37 Magitech + 6 Legendary across 8 Classes), 84 hardware items & v2.0 Master Feats & Martial Codices (104 nodes + S-19 + Knight's Oath)
 │   └── INERTIA_SYSTEM.md         # Inertia v0.1 physics & stability specification
@@ -174,21 +173,22 @@ Every character in a `10 × 9` Room `grid` resolves through two passes:
 | `2` | `hidden_switch_2` | `global/biomes/general/tiles/hidden_switch.ts` | Layer 2 · Walkable | Secret exploration floor/wall switch #2 (`[A]` to toggle). |
 | `3` | `hidden_switch_3` | `global/biomes/general/tiles/hidden_switch.ts` | Layer 2 · Walkable | Secret exploration floor/wall switch #3 (`[A]` to toggle). |
 | `!` | `toggle_switch` | `global/biomes/general/tiles/hidden_switch.ts` | Layer 2 · Walkable | Room mechanism / desync lock lever (`[A]` to toggle). |
+| `^` | `avalon_pedestal` | `global/biomes/general/tiles/avalon_pedestal.ts` | Layer 2 · **Solid** | **Sunken Avalon Pedestal** on the center island of `2,1` (*Lady of the Lake Arena*); offering Bedivere's 3 Relics on `[A]` awakens **The Lady of the Lake**. |
 
 #### Table 2: Conserved Role-Based Enemy & NPC Spawn Characters (`database/enemies/belldor/`)
 | Char | Default Enemy Type ID | Entry File | Faction | Conserved Role & Contextual Override Rules |
 | :---: | :--- | :--- | :--- | :--- |
 | `E` | `bog_crawler` | `enemies/belldor/bog_crawler.ts` | `hostile` | **Generic Hostile Enemy** (defaults to `bog_crawler`; overridden to `orc_warrior` in `orc_siege_encampment`). |
-| `W` | `bog_wurm` | `enemies/belldor/bog_wurm.ts` | `hostile` | **Wurm / Serpent** (submerged bio-machine serpent mini-boss in `M00 The Bog`; reusable for non-Bog wurms). |
+| `W` | `bog_wurm` | `enemies/belldor/bog_wurm.ts` | `hostile` | **Wurm / Serpent** (submerged bio-machine serpent mini-boss in `M00 The Bog` including `-2,1` Sunken Reliquary Wurm; reusable for non-Bog wurms). |
 | `p` | `bog_poe` | `enemies/belldor/bog_poe.ts` | `poe` | **Primary Objective / Spirit Entity** (first Bog objective — Floating Lantern Spirit; uppercase `P` remains `pylon_pillar`). |
-| `K` | `camelot_knight` | `enemies/belldor/camelot_knight.ts` | `camelot` | **Knight** (spawns generic `camelot_knight` by default; overridden in `4,-1` and `5,0` via `enemySpawnTypes` to spawn named story knights below). |
-| `o` | `orc_warrior` | `enemies/belldor/orc_warrior.ts` | `orc` | **Heavy Raider / Brawler** (frontline Orc boarding-axe & shield raider; pairs with `s`). |
+| `K` | `camelot_knight` | `enemies/belldor/camelot_knight.ts` | `camelot` | **Knight** (spawns generic `camelot_knight` by default, including `1,-2` Drowned Chapel Warden; overridden in Border Town `4,-1` and `5,0` via `enemySpawnTypes` to spawn named story knights below). |
+| `o` | `orc_warrior` | `enemies/belldor/orc_warrior.ts` | `orc` | **Heavy Raider / Brawler** (frontline Orc boarding-axe & shield raider, including `4,-1` Mire Chieftain Gorgath in The Bog; pairs with `s`). |
 | `s` | `orc_scout` | `enemies/belldor/orc_scout.ts` | `orc` | **Ranged Scout / Skirmisher** (ranged Orc boltcaster skirmisher; pairs with `o`). |
 | `N` | `town_npc` | `enemies/belldor/town_npc.ts` | `npc` | **Settlement NPC / Citizen** (Border Town Survivor with `calm`, `linger`, or `feral` disposition). |
 | *(Override `K`)* | `percival_knight` | `enemies/belldor/percival_knight.ts` | `camelot` | Sir Percival (Grail Knight) — spawned via `enemySpawnTypes.K` in `map_border_town_barracks` (`4,-1`) & `map_border_town_cathedral` (`5,0`). |
 | *(Override `K`)* | `tristan_knight` | `enemies/belldor/tristan_knight.ts` | `camelot` | Sir Tristan (Corrupted Ranger) — spawned via `enemySpawnTypes.K` in `map_border_town_barracks` (`4,-1`) & `map_border_town_cathedral` (`5,0`). |
 | *(Override `K`)* | `bors_knight` | `enemies/belldor/bors_knight.ts` | `camelot` | Sir Bors (Berserk Striker) — spawned via `enemySpawnTypes.K` in `map_border_town_cathedral` (`5,0`). |
-| *(Event)*| `lady_of_the_lake`| `enemies/belldor/lady_of_the_lake.ts`| `hostile` | Awakened via `awakenLadyOfTheLake()` in `0,-2` when carrying Bedivere's items. |
+| *(Event)*| `lady_of_the_lake`| `enemies/belldor/lady_of_the_lake.ts`| `hostile` | Awakened via `awakenLadyOfTheLake()` at the Sunken Avalon Pedestal (`^`) in the `40×30` Lady of the Lake Arena (`2,1`, south of `2,0`) when offering Bedivere's 3 branch-boss relics (`bedivere_relic_chalice` from `-2,1`, `bedivere_relic_spur` from `1,-2`, `bedivere_relic_dew` from `4,-1`). |
 
 ---
 
@@ -229,10 +229,11 @@ Project Orion uses a **weight-vs-weight classical mechanics Inertia & Stability 
 - **Modernized Retro React HUD (`Full Tactical` vs. `Compact Retro`)**: Both HUD style modes (`hires` -> **Full Tactical Retro**, `pixel` -> **Compact Retro**) render crisp, high-DPI retro-styled React HUD panels (`OrionHud.tsx`, `HudDefenseBars.tsx`, `HudSkillDeck.tsx`) over the `160 × 144` pixel canvas rather than drawing low-resolution text onto the canvas.
 - **Developer Mode (`devModeEnabled`, Hotkey `[F3]` / `` [`] ``)**: Off by default so player-facing UI presents clean lore names (`formatOrionLoreLabel`) and segmented gauge bars with zero coordinate metadata on the gameplay HUD. When toggled on via `OrionSettingsPanel`, `OrionGameMenu`, `OrionSatchel`, or the `[F3]` / Backquote `` [`] `` shortcut, all engine testing telemetry is revealed: floating viewport `FULLSCREEN`/`PAD` controls, lantern & Poe status (`LANTERN LIT`, `☀5`, `POE LANTERN +1.0`), Æther Fog depth/loot gauges & 5-node topology diagnostics, set-path/off-path status (`SET PATH · SAFE`, `OFF-PATH · DIST`), numerical Shield/Armor/Frame/Heat/Enemy HP readouts, raw map/item/weapon/hardware/feat file IDs & internal prefixes (`M00`, `M01`, `u00`), and room/chunk/world coordinates (`[rx,ry]`, `CHK(x,y)`).
 
-### 4D. Three-Tier Map Architecture & Campfire Rest Lifecycle
+### 4D. Three-Tier Map Architecture, First-Campfire Level Unlock & 10:1 Gemstone Exchange
 - **Progressive Local Mini-Map (`[SELECT] -> MAP`, `ui/satchel/LocalMiniMapCanvas.tsx`)**: The Satchel `MAP` tab renders a tile-accurate progressive local mini-map drawn exclusively from rooms and `10×10`-tile chunks visited by the pilot (`exploredTiles`), plotting terrain, water/mud hazards, walls, cardinal doorways, and landmark icons (Drop-Pod, Campfire Waystations, Colossal Waygates, Caches, Poe Lanterns, and Boss Sanctums).
-- **Campfire Planet Map vs. Waygate Æther Map (`ui/satchel/PlanetMapModalView.tsx` & `ui/satchel/SatchelWorldTab.tsx`)**:
-  - Interacting with an **Æther Waystation (`A`, Campfire)** opens a context menu separating **Rest at Campfire** from **Planet Map** (`worldMapModalMode = 'campfire'`), which displays the planetary region/area atlas and allows fast travel between attuned Waystations on the current world.
+- **Campfire Hearth Menu, First-Campfire Free Leveling (`Lv 1–20`) & 10:1 Gemstone Exchange (`ui/OrionHud.tsx`, `ui/satchel/PlanetMapModalView.tsx` & `ui/satchel/SatchelWorldTab.tsx`)**:
+  - Discovering or interacting with an **Æther Waystation (`A`, Campfire)** for the first time sets `flags.first_campfire_found = true`, unlocking **free character leveling from Level 1 to Level 20** via Gemstone investment (`1:1` Gem-to-Skill XP) and Feat socketing (`1` Feat Slot per character level up to `20`).
+  - Interacting with an **Æther Waystation (`A`, Campfire)** opens the Campfire Hearth context menu providing **Rest at Campfire**, the **10:1 Gemstone Exchange** (`exchangeGemstonesAtCampfire`: exchange any `10` gemstones in inventory for `1` gemstone of any chosen canonical type), and **Planet Map** (`worldMapModalMode = 'campfire'`), which displays the planetary region/area atlas and allows fast travel between attuned Waystations on the current world.
   - Interacting with a **Colossal Waygate (`Q`)** opens the **Æther Map** (`worldMapModalMode = 'waygate'`), displaying the 20-world `u00` cosmic orb for inter-world and regional teleportation.
 - **Campfire Rest Fade-to-Black & Post-Rest Story Hook Registry (`systems/world/tutorialSystem.ts`)**: Selecting **Rest at Campfire** initiates a `1.3s` fade-to-black / full-black hold / fade-in sequence (`startCampfireRestSequence`, `updateCampfireRestSequence`, `drawCampfireRestFadeOverlay`) without opening a fast-travel modal. At the full-black midpoint (`midpointTriggered`), the engine restores all Three Defense Layers (Shields, Armor Durability, and `200` Frame HP), vents Reactor Heat, resets enemy patrols across the local zone, and evaluates `CAMPFIRE_REST_STORY_HOOKS` (location- and flag-gated post-rest narrative events, spawns, and lore captions).
 
@@ -243,6 +244,7 @@ Project Orion uses a **weight-vs-weight classical mechanics Inertia & Stability 
   - **Tier 3 (`text-[11px]`)**: Emphasized labels, toast copy, and interactive text `<input>` fields (Callsign, Pilot Name, Codex Search).
   - **Tier 4 (`text-[12px]`–`text-[13px]`)**: Section titles and modal header ceiling.
 - **Multi-Line Bottom-Center Toast Banner (`OrionHud.tsx`, `HudSkillDeck.tsx`)**: All gameplay toasts and story notifications anchor consistently at `bottom-11 left-1/2 -translate-x-1/2 text-center` using `whitespace-normal break-words leading-snug` (`10px`–`11px`) so multi-sentence lore and combat messages wrap cleanly and never truncate.
-- **Player Stealth Silhouette & HUD Spell State Helpers (`spriteAtlasCache.ts`, `playerSpriteSystem.ts`, `entityRenderer.ts`, `HudSkillDeck.tsx`)**:
+- **Player Stealth Silhouette, Explicit Stealth Triggers & HUD Spell State Helpers (`spriteAtlasCache.ts`, `playerSpriteSystem.ts`, `entityRenderer.ts`, `HudSkillDeck.tsx`)**:
+  - **Explicit Stealth Trigger Policy**: Stealth never triggers accidentally from generic dashes or non-stealth nodes (`0.15 Inertia Management` does not grant stealth). Concealment is entered strictly via explicit cloak utility skills (`VX Smoke Dispersal System`) and dedicated Rogue stealth feats (`0.4 Shadow Step` `1.5s` on dash, `4.V1 Angel of Death` `3.5s` on kill/stagger break, and `M-14 Quantum Assassin` `2.0s` on kill, while `4.X1 Shadow Sanctuary` extends active concealment by `+2.0s` up to `6.0s` when dashing while already concealed).
   - **Stealth Silhouette (`'stealth:<hex>'`)**: When `darkMatterShadowCloakTimer > 0` or `darkMatterShadowStepTimer > 0`, `getOutlinedSpriteCanvas` renders the player mech and equipped weapons with a bold 8-neighbor opaque perimeter outline (`#c084fc` violet for Dark Matter cloak, `#38bdf8` cyan for Phase/Aether stealth) over a `36%` translucent sprite interior, accompanied by a pulsed ground phase-ring, overhead stealth timer gauge, `-75%` enemy sight detection radius (`enemyHelpers.ts`), and a `0.65s` ambush strike window on attack break.
   - **Skill Bar Spell & Tactical State Helper Bar (`HudSkillDeck.tsx`)**: Directly above the 5-slot skill deck, a compact `text-[9px]` tactical state strip displays up to 8 active buffs, stances/toggles (`[B] ARTILLERY`, `[B] DAMPEN`, `[B] OUTRIGGER`, `[Y] GUARD`, `[L] AUX`), stealth timers (`CLOAK`, `PHASE`), auras (`SLIPSTREAM`, `ECHO`, `RIFT`, `WARD`), and debuffs/hazards (`BOG ACID`, `OVERHEAT`, `DOWNED`, `STAGGER`, `RECOIL`) with live countdowns or stack indicators.

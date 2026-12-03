@@ -1406,36 +1406,153 @@ export function computeRayLightTransmission(
   return centerHit * 0.6 + (leftHit + rightHit) * 0.2;
 }
 
+/**
+ * Applies a configurable high-contrast S-curve transfer function to a normalized light intensity `[0..1]`.
+ * Higher `contrast` (`> 1.0`) keeps the inner core hot and punchy while steepening the penumbra drop-off
+ * and crushing outer shadow tails into deep abyssal black.
+ */
+export function applyLightingContrastSCurve(alpha: number, contrast: number = 1.25): number {
+  const clamped = Math.max(0, Math.min(1, alpha));
+  if (clamped <= 0 || clamped >= 1) return clamped;
+  const k = Math.max(0.85, Math.pow(Math.max(0.5, Math.min(1.6, contrast)), 1.75) * 1.38);
+  const aPow = Math.pow(clamped, k);
+  const invPow = Math.pow(1 - clamped, k);
+  return aPow / (aPow + invPow);
+}
+
 let darknessOverlayCanvas: HTMLCanvasElement | null = null;
 let darknessOverlayCtx: CanvasRenderingContext2D | null = null;
 let penumbraTintCanvas: HTMLCanvasElement | null = null;
 let penumbraTintCtx: CanvasRenderingContext2D | null = null;
 
-function getDarknessOverlayContext(): {
+// Precomputed 8x8 ordered Bayer stipple dither tile & 4-frame 64x64 gritty film grain atlas
+let bayerDitherTileCanvas: HTMLCanvasElement | null = null;
+const grittyGrainFrameCanvases: HTMLCanvasElement[] = [];
+
+const BAYER_8X8: readonly number[] = [
+  0, 48, 12, 60, 3, 51, 15, 63,
+  32, 16, 44, 28, 35, 19, 47, 31,
+  8, 56, 4, 52, 11, 59, 7, 55,
+  40, 24, 36, 20, 43, 27, 39, 23,
+  2, 50, 14, 62, 1, 49, 13, 61,
+  34, 18, 46, 30, 33, 17, 45, 29,
+  10, 58, 6, 54, 9, 57, 5, 53,
+  42, 26, 38, 22, 41, 25, 37, 21,
+];
+
+function ensureGrittyDitherAndGrainAtlases(): void {
+  if (typeof document === 'undefined') return;
+
+  if (!bayerDitherTileCanvas) {
+    const cvs = document.createElement('canvas');
+    cvs.width = 8;
+    cvs.height = 8;
+    const ctx = cvs.getContext('2d');
+    if (ctx) {
+      const img = ctx.createImageData(8, 8);
+      for (let y = 0; y < 8; y++) {
+        for (let x = 0; x < 8; x++) {
+          const idx = (y * 8 + x) * 4;
+          const bayerVal = BAYER_8X8[y * 8 + x]; // 0..63
+          // Keep stipple pores concentrated on upper Bayer thresholds for a crisp cross-hatch dither
+          const poreAlpha = bayerVal >= 28 ? Math.round(((bayerVal - 24) / 39) * 235) : 0;
+          img.data[idx] = 255;
+          img.data[idx + 1] = 255;
+          img.data[idx + 2] = 255;
+          img.data[idx + 3] = poreAlpha;
+        }
+      }
+      ctx.putImageData(img, 0, 0);
+    }
+    bayerDitherTileCanvas = cvs;
+  }
+
+  if (grittyGrainFrameCanvases.length === 0) {
+    const size = 64;
+    for (let f = 0; f < 4; f++) {
+      const cvs = document.createElement('canvas');
+      cvs.width = size;
+      cvs.height = size;
+      const ctx = cvs.getContext('2d');
+      if (ctx) {
+        const img = ctx.createImageData(size, size);
+        for (let y = 0; y < size; y++) {
+          for (let x = 0; x < size; x++) {
+            const idx = (y * size + x) * 4;
+            // Deterministic spatial hash for organic monochrome salt-and-soot gritty grain
+            const h1 = Math.sin((x * 12.9898 + y * 78.233 + f * 43.17) * 43758.5453);
+            const n1 = h1 - Math.floor(h1);
+            const h2 = Math.sin(((x >> 1) * 19.13 + (y >> 1) * 47.71 + f * 17.89) * 15731.743);
+            const n2 = h2 - Math.floor(h2);
+            const grain = n1 * 0.72 + n2 * 0.28;
+
+            if (grain > 0.66) {
+              // Dark gritty soot / iron grain clump
+              const a = Math.min(255, Math.round(((grain - 0.66) / 0.34) * 220));
+              img.data[idx] = 4;
+              img.data[idx + 1] = 6;
+              img.data[idx + 2] = 14;
+              img.data[idx + 3] = a;
+            } else if (grain < 0.24) {
+              // Subtle cold silver-slate highlight speck in mid-tones
+              const a = Math.min(210, Math.round(((0.24 - grain) / 0.24) * 165));
+              img.data[idx] = 176;
+              img.data[idx + 1] = 196;
+              img.data[idx + 2] = 216;
+              img.data[idx + 3] = a;
+            } else {
+              img.data[idx + 3] = 0;
+            }
+          }
+        }
+        ctx.putImageData(img, 0, 0);
+      }
+      grittyGrainFrameCanvases.push(cvs);
+    }
+  }
+}
+
+function getDarknessOverlayContext(scale: number = 1): {
   canvas: HTMLCanvasElement;
   ctx: CanvasRenderingContext2D;
 } | null {
   if (typeof document === 'undefined') return null;
+  const targetW = SCREEN_W * scale;
+  const targetH = SCREEN_H * scale;
   if (!darknessOverlayCanvas) {
     darknessOverlayCanvas = document.createElement('canvas');
-    darknessOverlayCanvas.width = SCREEN_W;
-    darknessOverlayCanvas.height = SCREEN_H;
+    darknessOverlayCanvas.width = targetW;
+    darknessOverlayCanvas.height = targetH;
     darknessOverlayCtx = darknessOverlayCanvas.getContext('2d');
+  } else if (
+    darknessOverlayCanvas.width !== targetW ||
+    darknessOverlayCanvas.height !== targetH
+  ) {
+    darknessOverlayCanvas.width = targetW;
+    darknessOverlayCanvas.height = targetH;
   }
   if (!darknessOverlayCtx) return null;
   return { canvas: darknessOverlayCanvas, ctx: darknessOverlayCtx };
 }
 
-function getPenumbraTintContext(): {
+function getPenumbraTintContext(scale: number = 1): {
   canvas: HTMLCanvasElement;
   ctx: CanvasRenderingContext2D;
 } | null {
   if (typeof document === 'undefined') return null;
+  const targetW = SCREEN_W * scale;
+  const targetH = SCREEN_H * scale;
   if (!penumbraTintCanvas) {
     penumbraTintCanvas = document.createElement('canvas');
-    penumbraTintCanvas.width = SCREEN_W;
-    penumbraTintCanvas.height = SCREEN_H;
+    penumbraTintCanvas.width = targetW;
+    penumbraTintCanvas.height = targetH;
     penumbraTintCtx = penumbraTintCanvas.getContext('2d');
+  } else if (
+    penumbraTintCanvas.width !== targetW ||
+    penumbraTintCanvas.height !== targetH
+  ) {
+    penumbraTintCanvas.width = targetW;
+    penumbraTintCanvas.height = targetH;
   }
   if (!penumbraTintCtx) return null;
   return { canvas: penumbraTintCanvas, ctx: penumbraTintCtx };
@@ -1476,7 +1593,7 @@ export function getPointVisibilityFactor(
   const effPlayerR = visionR * directionalBonus;
 
   let bestVis = 0;
-  // Steep multi-stop visibility matching the 5-tile (80px) base vision halo and steep falloff
+  // Steep multi-stop visibility matching the 5-tile (80px) base vision halo and S-curve falloff
   if (distToPlayer <= effPlayerR * 0.24) {
     bestVis = playerLos;
   } else if (distToPlayer <= effPlayerR * 0.56) {
@@ -1520,13 +1637,16 @@ export function getPointVisibilityFactor(
     }
   }
 
-  return Math.max(0, Math.min(1, bestVis));
+  return applyLightingContrastSCurve(
+    Math.max(0, Math.min(1, bestVis)),
+    gfx.lightingContrast ?? 1.25
+  );
 }
 
 /**
- * Projects soft, feathered radial shadow cones onto `dg` (`source-over`) behind opaque bog trees (`P`),
+ * Projects high-contrast radial shadow cones onto `dg` (`source-over`) behind opaque bog trees (`P`),
  * walls (`#`, `%`), and closed gates (`G`, `M`) relative to a light emitter at `(lightWorldX, lightWorldY)`.
- * Front faces of trees and walls remain illuminated while casting oppressive shadow wedges behind them.
+ * Front faces of trees and walls remain illuminated while casting harsh, dramatic shadow wedges behind them.
  */
 function projectSoftOccluderShadowCones(
   dg: CanvasRenderingContext2D,
@@ -1537,7 +1657,8 @@ function projectSoftOccluderShadowCones(
   lightRadiusPx: number,
   camX: number,
   camY: number,
-  maxShadowAlpha: number
+  maxShadowAlpha: number,
+  contrast: number = 1.25
 ): void {
   const tileRange = Math.ceil(lightRadiusPx / TILE_SIZE) + 1;
   const centerTx = Math.floor(lightWorldX / TILE_SIZE);
@@ -1549,6 +1670,7 @@ function projectSoftOccluderShadowCones(
 
   const lSx = lightWorldX - camX;
   const lSy = lightWorldY - camY;
+  const contrastBoost = Math.max(0.75, Math.min(1.5, contrast));
 
   for (let ty = minTy; ty <= maxTy; ty++) {
     const row = room[ty];
@@ -1564,17 +1686,20 @@ function projectSoftOccluderShadowCones(
       const dy = occWorldY - lightWorldY;
       const dist = Math.hypot(dx, dy);
 
-      if (dist < 8 || dist > lightRadiusPx * 0.96) continue;
+      if (dist < 8 || dist > lightRadiusPx * 0.98) continue;
 
-      const occRadius = ch === 'P' ? 4.8 : 6.4;
+      const occRadius = ch === 'P' ? 5.1 : 6.7;
       const centerAngle = Math.atan2(dy, dx);
-      const baseHalfAngle = Math.min(Math.PI * 0.25, Math.atan2(occRadius, Math.max(9, dist)));
+      const baseHalfAngle = Math.min(Math.PI * 0.26, Math.atan2(occRadius, Math.max(8.5, dist)));
 
       // Begin the shadow behind the obstacle so the front face stays readable while umbra swallows the rear
-      const shadowStartDist = Math.max(14, dist + (ch === 'P' ? 3.5 : 5.0));
-      const shadowEndDist = Math.max(shadowStartDist + 16, lightRadiusPx + 12);
+      const shadowStartDist = Math.max(13, dist + (ch === 'P' ? 3.2 : 4.6));
+      const shadowEndDist = Math.max(shadowStartDist + 18, lightRadiusPx + 14);
       const distRatio = Math.max(0, Math.min(1, 1 - dist / lightRadiusPx));
-      const coneAlpha = maxShadowAlpha * (0.56 + 0.38 * distRatio);
+      const coneAlpha = Math.min(
+        0.99,
+        maxShadowAlpha * (0.62 + 0.36 * distRatio) * Math.min(1.12, 0.88 + contrastBoost * 0.18)
+      );
 
       const startX = lSx + Math.cos(centerAngle) * shadowStartDist;
       const startY = lSy + Math.sin(centerAngle) * shadowStartDist;
@@ -1582,16 +1707,21 @@ function projectSoftOccluderShadowCones(
       const endY = lSy + Math.sin(centerAngle) * shadowEndDist;
 
       const grad = dg.createLinearGradient(startX, startY, endX, endY);
-      grad.addColorStop(0, `rgba(2, 3, 9, ${(coneAlpha * 0.28).toFixed(3)})`);
-      grad.addColorStop(0.25, `rgba(2, 3, 9, ${(coneAlpha * 0.76).toFixed(3)})`);
-      grad.addColorStop(1, `rgba(2, 3, 9, ${(coneAlpha * 0.96).toFixed(3)})`);
+      const nearStopAlpha = Math.min(0.95, coneAlpha * (0.34 * contrastBoost));
+      const midStopAlpha = Math.min(0.98, coneAlpha * Math.min(0.96, 0.78 * contrastBoost));
+      grad.addColorStop(0, `rgba(1, 2, 7, ${nearStopAlpha.toFixed(3)})`);
+      grad.addColorStop(0.18, `rgba(1, 2, 7, ${midStopAlpha.toFixed(3)})`);
+      grad.addColorStop(1, `rgba(1, 2, 6, ${Math.min(0.99, coneAlpha * 0.98).toFixed(3)})`);
 
       dg.fillStyle = grad;
 
-      // 2-lobe feathered shadow cone (soft penumbra -> deep abyssal umbra)
+      // 3-lobe high-contrast shadow cone (tight penumbra edge -> harsh umbra core -> deep spine)
+      const penumbraSpread = Math.max(1.02, 1.18 - (contrastBoost - 1.0) * 0.22);
+      const umbraSpread = Math.max(0.76, 0.86 - (contrastBoost - 1.0) * 0.12);
       const lobes: Array<{ spread: number; weight: number }> = [
-        { spread: 1.18, weight: 0.32 },
-        { spread: 0.82, weight: 0.56 },
+        { spread: penumbraSpread, weight: Math.min(0.55, 0.34 * contrastBoost) },
+        { spread: umbraSpread, weight: Math.min(0.85, 0.62 * contrastBoost) },
+        { spread: 0.56, weight: Math.min(0.92, 0.48 * contrastBoost) },
       ];
 
       for (const lobe of lobes) {
@@ -1613,6 +1743,245 @@ function projectSoftOccluderShadowCones(
       dg.globalAlpha = 1.0;
     }
   }
+}
+
+/**
+ * Renders punchy directional specular rim highlights at upscaled post-FX resolution along the
+ * light-facing edges of opaque masonry walls (`#`, `G`, `M`, `%`), bog trees (`P`), and lit entities
+ * (player mech, enemies, and companion Poe) within active light pools.
+ */
+export function drawLitOccluderAndEntitySpecularRims(
+  g: CanvasRenderingContext2D,
+  room: string[] | undefined,
+  state: OrionState,
+  camX: number,
+  camY: number
+): void {
+  if (!room || state.room === '-4,0') return;
+  const gfx = getOrionGraphicsSettings();
+  if (!gfx.dynamicLighting) return;
+
+  const contrast = gfx.lightingContrast ?? 1.25;
+  const scale = gfx.effectsScale || 1;
+  // Crisp sub-texel specular rim stroke width in 160x144 logical world coordinates
+  const rimLineWidth = Math.max(0.35, 1.0 / scale);
+
+  const roomLighting = resolveRoomLightingProfile(state, room);
+  const playerLightY = state.y - state.z * Z_SCALE - 6;
+  const playerRadius = Math.max(48, roomLighting.effectiveVisionRadiusPx);
+
+  const activeEmitters: Array<{
+    x: number;
+    y: number;
+    radius: number;
+    color: string;
+    strength: number;
+  }> = [
+    {
+      x: state.x,
+      y: playerLightY,
+      radius: playerRadius * 0.78,
+      color: '#fde68a',
+      strength: 1.0,
+    },
+  ];
+
+  for (const anchor of roomLighting.staticLightAnchors) {
+    if (
+      anchor.x + anchor.radius < camX - 16 ||
+      anchor.x - anchor.radius > camX + SCREEN_W + 16 ||
+      anchor.y + anchor.radius < camY - 16 ||
+      anchor.y - anchor.radius > camY + SCREEN_H + 16
+    ) {
+      continue;
+    }
+    activeEmitters.push({
+      x: anchor.x,
+      y: anchor.y,
+      radius: anchor.radius * 0.95,
+      color: anchor.color,
+      strength: 0.92,
+    });
+  }
+
+  for (const p of state.projectiles) {
+    if (p.lightRadius && p.lightRadius >= 14) {
+      activeEmitters.push({
+        x: p.x,
+        y: p.y - p.z * Z_SCALE,
+        radius: p.lightRadius * 0.9,
+        color: p.color,
+        strength: 0.85,
+      });
+    }
+  }
+
+  g.save();
+  g.translate(-camX, -camY);
+  g.globalCompositeOperation = 'lighter';
+  g.lineCap = 'round';
+
+  // 1. Directional Specular Rim Bevels on Lit Occluder Tiles (Walls '#', Gates 'G'/'M', Trees 'P')
+  const { minTx, maxTx, minTy, maxTy } = getVisibleTileBounds(room, camX, camY, 2);
+  for (let ty = minTy; ty <= maxTy; ty++) {
+    const row = room[ty];
+    if (!row) continue;
+    for (let tx = minTx; tx <= maxTx; tx++) {
+      if (!isTileOpaqueToLight(room, tx, ty, state)) continue;
+      const ch = row[tx];
+      const tileCx = tx * TILE_SIZE + 8;
+      const tileCy = ty * TILE_SIZE + 8;
+
+      // Pick the strongest unobstructed emitter illuminating this occluder tile
+      let bestEmitter: (typeof activeEmitters)[number] | null = null;
+      let bestScore = 0;
+
+      for (const em of activeEmitters) {
+        const dist = Math.hypot(tileCx - em.x, tileCy - em.y);
+        if (dist < 6 || dist > em.radius) continue;
+        const falloff = applyLightingContrastSCurve(1 - dist / em.radius, contrast) * em.strength;
+        if (falloff <= bestScore) continue;
+        const los = traceSingleRayTransmission(room, state, em.x, em.y, tileCx, tileCy);
+        const score = falloff * los;
+        if (score > bestScore) {
+          bestScore = score;
+          bestEmitter = em;
+        }
+      }
+
+      if (!bestEmitter || bestScore <= 0.14) continue;
+
+      const dx = bestEmitter.x - tileCx;
+      const dy = bestEmitter.y - tileCy;
+      const angleToLight = Math.atan2(dy, dx);
+      const rimAlpha = Math.min(0.72, bestScore * 0.42 * Math.pow(contrast, 0.85));
+
+      if (ch === 'P') {
+        // Bog tree canopy & trunk rim crescent facing the light emitter
+        const treeR = 6.2;
+        g.strokeStyle = bestEmitter.color;
+        g.globalAlpha = rimAlpha * 0.85;
+        g.lineWidth = rimLineWidth * 1.45;
+        g.beginPath();
+        g.arc(tileCx, tileCy - 3, treeR, angleToLight - 0.85, angleToLight + 0.85);
+        g.stroke();
+
+        // Hot specular center glint
+        g.strokeStyle = '#fffbeb';
+        g.globalAlpha = rimAlpha * 0.95;
+        g.lineWidth = rimLineWidth * 0.85;
+        g.beginPath();
+        g.arc(tileCx, tileCy - 3, treeR - 0.3, angleToLight - 0.42, angleToLight + 0.42);
+        g.stroke();
+      } else {
+        // Masonry wall / gate edge bevels on exposed faces pointing toward the light emitter
+        const x0 = tx * TILE_SIZE + 0.5;
+        const y0 = ty * TILE_SIZE + 0.5;
+        const x1 = (tx + 1) * TILE_SIZE - 0.5;
+        const y1 = (ty + 1) * TILE_SIZE - 0.5;
+
+        g.lineWidth = rimLineWidth * 1.25;
+
+        // North face exposed & facing light
+        if (dy < -2 && !isTileOpaqueToLight(room, tx, ty - 1, state)) {
+          const faceWeight = Math.min(1, Math.abs(dy) / Math.hypot(dx, dy));
+          g.strokeStyle = bestEmitter.color;
+          g.globalAlpha = rimAlpha * faceWeight;
+          g.beginPath();
+          g.moveTo(x0 + 1, y0);
+          g.lineTo(x1 - 1, y0);
+          g.stroke();
+        }
+        // South face exposed & facing light
+        if (dy > 2 && !isTileOpaqueToLight(room, tx, ty + 1, state)) {
+          const faceWeight = Math.min(1, Math.abs(dy) / Math.hypot(dx, dy));
+          g.strokeStyle = '#fff7ed';
+          g.globalAlpha = rimAlpha * faceWeight * 0.92;
+          g.beginPath();
+          g.moveTo(x0 + 1, y1);
+          g.lineTo(x1 - 1, y1);
+          g.stroke();
+        }
+        // West face exposed & facing light
+        if (dx < -2 && !isTileOpaqueToLight(room, tx - 1, ty, state)) {
+          const faceWeight = Math.min(1, Math.abs(dx) / Math.hypot(dx, dy));
+          g.strokeStyle = bestEmitter.color;
+          g.globalAlpha = rimAlpha * faceWeight * 0.88;
+          g.beginPath();
+          g.moveTo(x0, y0 + 1);
+          g.lineTo(x0, y1 - 1);
+          g.stroke();
+        }
+        // East face exposed & facing light
+        if (dx > 2 && !isTileOpaqueToLight(room, tx + 1, ty, state)) {
+          const faceWeight = Math.min(1, Math.abs(dx) / Math.hypot(dx, dy));
+          g.strokeStyle = bestEmitter.color;
+          g.globalAlpha = rimAlpha * faceWeight * 0.88;
+          g.beginPath();
+          g.moveTo(x1, y0 + 1);
+          g.lineTo(x1, y1 - 1);
+          g.stroke();
+        }
+      }
+    }
+  }
+
+  // 2. Directional Specular Rim Highlights on Lit Entities (Player Mech & Visible Enemies)
+  if (!state.isFallingIntoPit) {
+    const py = state.y - state.z * Z_SCALE - 7;
+    const dirInfo = DIR_VECTORS[state.dir] || DIR_VECTORS.S;
+    const facingAngle = Math.atan2(dirInfo.dy, dirInfo.dx);
+    const rimAlpha = Math.min(0.68, 0.36 * contrast);
+
+    g.strokeStyle = '#fef3c7';
+    g.globalAlpha = rimAlpha;
+    g.lineWidth = rimLineWidth * 1.15;
+    g.beginPath();
+    g.arc(state.x, py, 6.2, facingAngle - 0.72, facingAngle + 0.72);
+    g.stroke();
+  }
+
+  for (const e of state.enemies) {
+    if (e.isSubmerged || e.frame.integrity <= 0) continue;
+    const vis = getPointVisibilityFactor(e.x, e.y, state, room);
+    if (vis <= 0.16) continue;
+
+    // Determine dominant light angle on this enemy
+    let domEmitter = activeEmitters[0];
+    let bestEmScore = 0;
+    for (const em of activeEmitters) {
+      const d = Math.hypot(e.x - em.x, e.y - em.y);
+      if (d < em.radius) {
+        const sc = (1 - d / em.radius) * em.strength;
+        if (sc > bestEmScore) {
+          bestEmScore = sc;
+          domEmitter = em;
+        }
+      }
+    }
+
+    const ey = e.y - e.z * Z_SCALE - 6;
+    const angToLight = Math.atan2(domEmitter.y - ey, domEmitter.x - e.x);
+    const eRadius = Math.max(4.8, Math.min(8.5, (e.tellRadius || 12) * 0.45));
+    const eRimAlpha = Math.min(0.75, vis * 0.48 * contrast);
+
+    g.strokeStyle = e.state === 'windup' ? '#fde047' : domEmitter.color;
+    g.globalAlpha = eRimAlpha;
+    g.lineWidth = rimLineWidth * 1.25;
+    g.beginPath();
+    g.arc(e.x, ey, eRadius, angToLight - 0.78, angToLight + 0.78);
+    g.stroke();
+
+    // Hot white specular pinpoint on the armor/carapace crest facing the light
+    g.strokeStyle = '#ffffff';
+    g.globalAlpha = eRimAlpha * 0.9;
+    g.lineWidth = rimLineWidth * 0.85;
+    g.beginPath();
+    g.arc(e.x, ey, eRadius - 0.2, angToLight - 0.32, angToLight + 0.32);
+    g.stroke();
+  }
+
+  g.restore();
 }
 
 // [ORION-ANCHOR: RENDER-POST-PROCESS]
@@ -1788,7 +2157,7 @@ export function drawDynamicLightingAndBloomPass(
     });
   }
 
-  // Cursed-Land Multi-Depth Lighting: Desaturated Corpse-Slate, Abyssal Indigo, Sickly Mire & 92-97% Void
+  // Cursed-Land Multi-Depth Gritty Lighting: S-Curve Falloff, Harsher Shadow Cones, Bayer Penumbra Dither & Film Grain
   if (room && state.room !== '-4,0') {
     state.exploredTiles = state.exploredTiles || {};
     const roomExplored =
@@ -1833,6 +2202,10 @@ export function drawDynamicLightingAndBloomPass(
     }
 
     const gfx = getOrionGraphicsSettings();
+    const scale = gfx.effectsScale || 1;
+    const contrast = gfx.lightingContrast ?? 1.25;
+    const grainIntensity = gfx.grittyGrainIntensity ?? 1.0;
+
     if (gfx.dynamicLighting) {
       const playerLightY = state.y - state.z * Z_SCALE - 6;
       // Base 5-tile personal halo (80px at base Light = 5)
@@ -1843,18 +2216,19 @@ export function drawDynamicLightingAndBloomPass(
       const dirInfo = DIR_VECTORS[state.dir] || DIR_VECTORS.S;
 
       // PASS 1: Cursed Land Color Grading (Desaturated Corpse-Slate, Abyssal Indigo & Sickly Mire)
-      // Even inside the inner lantern core, we retain ~48% of the cursed grade so grass and trees
-      // look withered, cold, and blighted rather than a pleasant sunny forest.
-      const tintOverlay = getPenumbraTintContext();
+      // Rendered at upscaled post-FX resolution (160*scale x 144*scale, 10:9 aspect locked)
+      const tintOverlay = getPenumbraTintContext(scale);
       if (tintOverlay) {
         const { canvas: tintCvs, ctx: tg } = tintOverlay;
         tg.save();
+        tg.setTransform(scale, 0, 0, scale, 0, 0);
         tg.globalCompositeOperation = 'source-over';
         tg.globalAlpha = 1.0;
         tg.clearRect(0, 0, SCREEN_W, SCREEN_H);
 
         // Base corpse-slate & sickly-mire wash across the viewport
-        tg.fillStyle = `rgba(14, 21, 24, ${(0.56 * gfx.ambientDarknessScale).toFixed(3)})`;
+        const gradeAlpha = Math.min(0.75, 0.56 * gfx.ambientDarknessScale * Math.pow(contrast, 0.35));
+        tg.fillStyle = `rgba(12, 19, 23, ${gradeAlpha.toFixed(3)})`;
         tg.fillRect(0, 0, SCREEN_W, SCREEN_H);
 
         // Deep abyssal indigo radial wash toward the penumbra and outer perimeter
@@ -1863,19 +2237,18 @@ export function drawDynamicLightingAndBloomPass(
         const indigoGrad = tg.createRadialGradient(
           pSx,
           pSy,
-          playerOuterR * 0.22,
+          playerOuterR * 0.2,
           pSx,
           pSy,
-          playerOuterR * 1.45
+          playerOuterR * 1.42
         );
-        indigoGrad.addColorStop(0, 'rgba(18, 28, 25, 0.14)'); // sickly mire undertone in near-penumbra
-        indigoGrad.addColorStop(0.55, 'rgba(16, 22, 32, 0.34)'); // cold corpse-slate mid-ring
-        indigoGrad.addColorStop(1, 'rgba(8, 6, 18, 0.52)'); // abyssal indigo outer shroud
+        indigoGrad.addColorStop(0, 'rgba(18, 28, 25, 0.12)'); // sickly mire undertone in near-penumbra
+        indigoGrad.addColorStop(0.5, 'rgba(15, 22, 34, 0.38)'); // cold iron-slate mid-ring
+        indigoGrad.addColorStop(1, 'rgba(6, 5, 16, 0.58)'); // abyssal indigo outer shroud
         tg.fillStyle = indigoGrad;
         tg.fillRect(0, 0, SCREEN_W, SCREEN_H);
 
-        // Partially soften the grade only in the immediate personal core (strength <= 0.54)
-        // so the world never reverts to raw ungraded forest greens
+        // Partially punch out the cold grade in the hot inner core so warm torch/lantern highlights pop
         tg.globalCompositeOperation = 'destination-out';
         const punchCursedCore = (wx: number, wy: number, coreR: number, strength: number) => {
           const sx = wx - camX;
@@ -1888,9 +2261,10 @@ export function drawDynamicLightingAndBloomPass(
           ) {
             return;
           }
+          const punchStr = Math.min(0.82, strength * Math.pow(contrast, 0.45));
           const cGrad = tg.createRadialGradient(sx, sy, coreR * 0.06, sx, sy, coreR);
-          cGrad.addColorStop(0, `rgba(0, 0, 0, ${strength.toFixed(2)})`);
-          cGrad.addColorStop(0.5, `rgba(0, 0, 0, ${(strength * 0.48).toFixed(2)})`);
+          cGrad.addColorStop(0, `rgba(0, 0, 0, ${punchStr.toFixed(3)})`);
+          cGrad.addColorStop(0.45, `rgba(0, 0, 0, ${(punchStr * 0.52).toFixed(3)})`);
           cGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
           tg.fillStyle = cGrad;
           tg.beginPath();
@@ -1898,48 +2272,57 @@ export function drawDynamicLightingAndBloomPass(
           tg.fill();
         };
 
-        punchCursedCore(state.x, playerLightY, playerOuterR * 0.42, 0.52);
+        punchCursedCore(state.x, playerLightY, playerOuterR * 0.44, 0.58);
         for (const anchor of roomLighting.staticLightAnchors) {
-          punchCursedCore(anchor.x, anchor.y, anchor.radius * 0.48, 0.56);
+          punchCursedCore(anchor.x, anchor.y, anchor.radius * 0.5, 0.62);
         }
         tg.restore();
 
         g.save();
         g.globalCompositeOperation = 'source-over';
-        g.drawImage(tintCvs, 0, 0);
+        g.drawImage(tintCvs, 0, 0, tintCvs.width, tintCvs.height, 0, 0, SCREEN_W, SCREEN_H);
         g.restore();
       }
 
-      // PASS 2: Pitch-Black Abyss (92%-97% Dark) with 5-Tile Base Halo (80px) & Steep Falloff
-      const overlay = getDarknessOverlayContext();
+      // PASS 2: High-Contrast S-Curve Darkness Buffer (160*scale x 144*scale)
+      const overlay = getDarknessOverlayContext(scale);
       const effectiveDarkness = Math.min(
-        0.97,
-        Math.max(0.25, roomLighting.ambientDarkness * gfx.ambientDarknessScale)
+        0.985,
+        Math.max(
+          0.25,
+          roomLighting.ambientDarkness *
+            gfx.ambientDarknessScale *
+            (0.95 + (contrast - 1.0) * 0.08)
+        )
       );
 
       if (overlay) {
         const { canvas: darkCvs, ctx: dg } = overlay;
         dg.save();
+        dg.setTransform(scale, 0, 0, scale, 0, 0);
         dg.globalCompositeOperation = 'source-over';
         dg.globalAlpha = 1.0;
         dg.clearRect(0, 0, SCREEN_W, SCREEN_H);
-        // Abyssal indigo-black void outside light pools
-        dg.fillStyle = `rgba(3, 3, 9, ${effectiveDarkness.toFixed(3)})`;
+        // Crushed abyssal obsidian-indigo void outside light pools
+        dg.fillStyle = `rgba(2, 2, 7, ${effectiveDarkness.toFixed(3)})`;
         dg.fillRect(0, 0, SCREEN_W, SCREEN_H);
 
-        // Carve steep-falloff light pools: tight personal core -> steep mid-ring drop -> pitch-black abyss
+        // Carve high-contrast S-curve light pools: hot inner core -> steep S-curve mid-ring drop -> crushed abyss
         dg.globalCompositeOperation = 'destination-out';
+
+        const activePenumbraPools: Array<{ sx: number; sy: number; outerR: number }> = [];
 
         const punchMultiStopLightPool = (
           worldX: number,
           worldY: number,
           radiusPx: number,
-          strength: number = 1.0
+          strength: number = 1.0,
+          trackForDither: boolean = false
         ) => {
           const sx = worldX - camX;
           const sy = worldY - camY;
           const outerR = Math.max(18, radiusPx);
-          const innerR = outerR * 0.08;
+          const innerR = outerR * 0.07;
           if (
             sx + outerR < 0 ||
             sx - outerR > SCREEN_W ||
@@ -1948,12 +2331,24 @@ export function drawDynamicLightingAndBloomPass(
           ) {
             return;
           }
+          if (trackForDither) {
+            activePenumbraPools.push({ sx, sy, outerR });
+          }
+
           const grad = dg.createRadialGradient(sx, sy, innerR, sx, sy, outerR);
           const s = Math.min(1, strength);
-          grad.addColorStop(0, `rgba(0, 0, 0, ${(s * 0.94).toFixed(3)})`);
-          grad.addColorStop(0.24, `rgba(0, 0, 0, ${(s * 0.80).toFixed(3)})`);
-          grad.addColorStop(0.50, `rgba(0, 0, 0, ${(s * 0.38).toFixed(3)})`);
-          grad.addColorStop(0.74, `rgba(0, 0, 0, ${(s * 0.12).toFixed(3)})`);
+          // Evaluate S-curve contrast stops so higher contrast produces a hotter core and steeper mid-ring cliff
+          const stop00 = Math.min(0.985, s * applyLightingContrastSCurve(0.94, contrast));
+          const stop24 = Math.min(0.96, s * applyLightingContrastSCurve(0.81, contrast));
+          const stop44 = s * applyLightingContrastSCurve(0.52, contrast);
+          const stop64 = s * applyLightingContrastSCurve(0.24, contrast);
+          const stop82 = s * applyLightingContrastSCurve(0.08, contrast);
+
+          grad.addColorStop(0, `rgba(0, 0, 0, ${stop00.toFixed(3)})`);
+          grad.addColorStop(0.24, `rgba(0, 0, 0, ${stop24.toFixed(3)})`);
+          grad.addColorStop(0.44, `rgba(0, 0, 0, ${stop44.toFixed(3)})`);
+          grad.addColorStop(0.64, `rgba(0, 0, 0, ${stop64.toFixed(3)})`);
+          grad.addColorStop(0.82, `rgba(0, 0, 0, ${stop82.toFixed(3)})`);
           grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
           dg.fillStyle = grad;
           dg.beginPath();
@@ -1962,12 +2357,13 @@ export function drawDynamicLightingAndBloomPass(
         };
 
         // Primary player Light stat radial pool + tight forward-facing beam lobe
-        punchMultiStopLightPool(state.x, playerLightY, playerOuterR, 1.0);
+        punchMultiStopLightPool(state.x, playerLightY, playerOuterR, 1.0, true);
         punchMultiStopLightPool(
           state.x + dirInfo.dx * (playerOuterR * 0.15),
           playerLightY + dirInfo.dy * (playerOuterR * 0.15),
           playerOuterR * 0.62,
-          0.45
+          0.48,
+          false
         );
 
         // Static world light anchors (campfires, Poe lanterns, shrines, beacons)
@@ -1980,12 +2376,13 @@ export function drawDynamicLightingAndBloomPass(
             anchor.x,
             anchor.y
           );
-          const anchorStrength = 0.64 + 0.24 * anchorLos;
+          const anchorStrength = 0.68 + 0.26 * anchorLos;
           punchMultiStopLightPool(
             anchor.x,
             anchor.y,
             anchor.radius * 1.05 * radiusBreathMult,
-            anchorStrength
+            anchorStrength,
+            true
           );
         }
 
@@ -1995,11 +2392,12 @@ export function drawDynamicLightingAndBloomPass(
             light.x,
             light.y,
             light.radius * 0.95,
-            Math.min(0.76, 0.30 + light.intensity)
+            Math.min(0.82, 0.34 + light.intensity * 1.1),
+            light.radius >= 20
           );
         }
 
-        // PASS 3: Project Oppressive Radial Shadow Cones Behind Bog Trees ('P') and Ruin Walls ('#', 'G', 'M', '%')
+        // PASS 3: Project Harsh Radial Shadow Cones Behind Bog Trees ('P') and Ruin Walls ('#', 'G', 'M', '%')
         dg.globalCompositeOperation = 'source-over';
         projectSoftOccluderShadowCones(
           dg,
@@ -2010,30 +2408,109 @@ export function drawDynamicLightingAndBloomPass(
           playerOuterR,
           camX,
           camY,
-          effectiveDarkness * 0.92
+          effectiveDarkness * 0.94,
+          contrast
         );
 
-        // Re-punch only a tight personal footing core around the pilot after shadow projection
+        // Also cast local shadow cones from nearby high-intensity static light anchors (campfires & lit lanterns)
+        for (const anchor of roomLighting.staticLightAnchors) {
+          if (anchor.radius >= 34) {
+            const distToCam = Math.hypot(
+              anchor.x - (camX + SCREEN_W * 0.5),
+              anchor.y - (camY + SCREEN_H * 0.5)
+            );
+            if (distToCam <= anchor.radius + 96) {
+              projectSoftOccluderShadowCones(
+                dg,
+                room,
+                state,
+                anchor.x,
+                anchor.y,
+                anchor.radius * 0.92,
+                camX,
+                camY,
+                effectiveDarkness * 0.65,
+                contrast
+              );
+            }
+          }
+        }
+
+        // Re-punch a tight personal footing core around the pilot after shadow projection
         dg.globalCompositeOperation = 'destination-out';
-        punchMultiStopLightPool(state.x, playerLightY, Math.max(18, playerOuterR * 0.32), 0.84);
+        punchMultiStopLightPool(state.x, playerLightY, Math.max(18, playerOuterR * 0.32), 0.88);
+
+        // PASS 3.5: Ordered Bayer Penumbra Stipple Dither & Gritty Mid-Tone Film Grain
+        if (grainIntensity > 0.01) {
+          ensureGrittyDitherAndGrainAtlases();
+
+          // 1) Ordered Bayer cross-hatch stipple across each light pool's mid-tone penumbra ring
+          if (bayerDitherTileCanvas && activePenumbraPools.length > 0) {
+            const ditherPattern = dg.createPattern(bayerDitherTileCanvas, 'repeat');
+            if (ditherPattern) {
+              dg.save();
+              // Clip to the mid-tone penumbra rings of active light sources so outer abyss stays crushed black
+              dg.beginPath();
+              for (const pool of activePenumbraPools) {
+                const rOut = pool.outerR * 0.86;
+                const rIn = pool.outerR * 0.25;
+                dg.moveTo(pool.sx + rOut, pool.sy);
+                dg.arc(pool.sx, pool.sy, rOut, 0, Math.PI * 2, false);
+                dg.moveTo(pool.sx + rIn, pool.sy);
+                dg.arc(pool.sx, pool.sy, rIn, 0, Math.PI * 2, true);
+              }
+              dg.clip();
+
+              // Render Bayer stipple at native post-FX pixel resolution (world-space anchored to avoid swimming)
+              dg.setTransform(1, 0, 0, 1, -Math.round(camX * scale) % 8, -Math.round(camY * scale) % 8);
+              dg.globalCompositeOperation = 'destination-out';
+              dg.globalAlpha = Math.min(0.28, 0.135 * grainIntensity * Math.pow(contrast, 0.6));
+              dg.fillStyle = ditherPattern;
+              dg.fillRect(-16, -16, darkCvs.width + 32, darkCvs.height + 32);
+              dg.restore();
+            }
+          }
+
+          // 2) Animated monochrome gritty film grain (weighted in penumbra & shadow transitions via source-atop)
+          if (grittyGrainFrameCanvases.length > 0) {
+            const tick = Math.floor((state.t || 0) * 18);
+            const grainFrame = grittyGrainFrameCanvases[tick % grittyGrainFrameCanvases.length];
+            const grainPattern = dg.createPattern(grainFrame, 'repeat');
+            if (grainPattern) {
+              const jitterX = (tick * 19) % 64;
+              const jitterY = (tick * 37) % 64;
+              dg.save();
+              dg.setTransform(1, 0, 0, 1, -jitterX, -jitterY);
+              dg.globalCompositeOperation = 'source-atop';
+              dg.globalAlpha = Math.min(0.24, 0.11 * grainIntensity);
+              dg.fillStyle = grainPattern;
+              dg.fillRect(0, 0, darkCvs.width + 64, darkCvs.height + 64);
+              dg.restore();
+            }
+          }
+        }
 
         // PASS 4: Heavy Claustrophobic Abyssal Vignette on the Darkness Buffer
+        dg.setTransform(scale, 0, 0, scale, 0, 0);
         dg.globalCompositeOperation = 'source-over';
-        const vigR = Math.hypot(SCREEN_W, SCREEN_H) * (0.50 + flickerWave * 0.25);
+        const vigR = Math.hypot(SCREEN_W, SCREEN_H) * (0.49 + flickerWave * 0.25);
         const vigGrad = dg.createRadialGradient(
           SCREEN_W * 0.5,
           SCREEN_H * 0.5,
-          SCREEN_W * 0.18,
+          SCREEN_W * 0.17,
           SCREEN_W * 0.5,
           SCREEN_H * 0.5,
           vigR
         );
         const cornerAlpha = Math.min(
-          0.92,
-          roomLighting.cornerShadowIntensity * 0.76 * gfx.ambientDarknessScale
+          0.95,
+          roomLighting.cornerShadowIntensity *
+            0.78 *
+            gfx.ambientDarknessScale *
+            Math.pow(contrast, 0.35)
         );
         vigGrad.addColorStop(0, 'rgba(2, 2, 7, 0)');
-        vigGrad.addColorStop(0.55, `rgba(3, 3, 10, ${(cornerAlpha * 0.46).toFixed(3)})`);
+        vigGrad.addColorStop(0.52, `rgba(3, 3, 10, ${(cornerAlpha * 0.48).toFixed(3)})`);
         vigGrad.addColorStop(1, `rgba(1, 1, 5, ${cornerAlpha.toFixed(3)})`);
         dg.fillStyle = vigGrad;
         dg.fillRect(0, 0, SCREEN_W, SCREEN_H);
@@ -2041,15 +2518,16 @@ export function drawDynamicLightingAndBloomPass(
         dg.restore();
         g.save();
         g.globalCompositeOperation = 'source-over';
-        g.drawImage(darkCvs, 0, 0);
+        g.drawImage(darkCvs, 0, 0, darkCvs.width, darkCvs.height, 0, 0, SCREEN_W, SCREEN_H);
         g.restore();
       }
     }
   }
 
-  // PASS 5: Restrained Flickering Ember & Spirit Bloom (localized so it never washes out the cursed mire)
+  // PASS 5: High-Contrast Specular Ember & Spirit Bloom (hot pinpoint center + tight halo)
   if (pp.bloomIntensity > 0 && lights.length > 0) {
     const gfx = getOrionGraphicsSettings();
+    const contrast = gfx.lightingContrast ?? 1.25;
     g.save();
     g.translate(-camX, -camY);
     g.globalCompositeOperation = 'lighter';
@@ -2059,10 +2537,15 @@ export function drawDynamicLightingAndBloomPass(
           ? computeRayLightTransmission(room, state, state.x, state.y, light.x, light.y)
           : 1.0;
       if (sourceLos <= 0.05) continue;
-      const alpha = Math.min(0.28, light.intensity * pp.bloomIntensity * 0.58 * sourceLos);
-      const grad = g.createRadialGradient(light.x, light.y, 1, light.x, light.y, light.radius);
-      grad.addColorStop(0, light.color);
-      grad.addColorStop(0.45, light.color);
+      const alpha = Math.min(
+        0.36,
+        light.intensity * pp.bloomIntensity * 0.62 * sourceLos * Math.pow(contrast, 0.45)
+      );
+      const grad = g.createRadialGradient(light.x, light.y, 0.5, light.x, light.y, light.radius);
+      // Punchier hot specular core with steeper S-curve bloom falloff
+      grad.addColorStop(0, '#fffbeb');
+      grad.addColorStop(0.18, light.color);
+      grad.addColorStop(0.46, light.color);
       grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
       g.globalAlpha = alpha;
       g.fillStyle = grad;
@@ -2091,7 +2574,7 @@ export function drawDynamicLightingAndBloomPass(
 
   if (pp.scanlines) {
     g.save();
-    g.fillStyle = 'rgba(0, 0, 0, 0.14)';
+    g.fillStyle = 'rgba(0, 0, 0, 0.16)';
     for (let y = 0; y < SCREEN_H; y += 2) {
       g.fillRect(0, y, SCREEN_W, 1);
     }

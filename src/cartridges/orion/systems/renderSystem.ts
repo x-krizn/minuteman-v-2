@@ -18,6 +18,7 @@ import {
   drawBiomeWeatherLayer,
   drawDynamicLightingAndBloomPass,
   drawEnhancedProjectilesAndBladeTrails,
+  drawLitOccluderAndEntitySpecularRims,
   drawParticlesPass,
 } from './render/effectsRenderer';
 import { renderDepthSortedEntitiesAndProps } from './render/entityRenderer';
@@ -35,18 +36,80 @@ export * from './render/effectsRenderer';
 export * from './render/entityRenderer';
 export { drawAetherFogWayfindingTells, drawCanonicalHud, drawOutlinedCanvasText };
 
+// ─── 1X PIXEL-ART BASE BUFFER FOR HYBRID ASPECT-LOCKED POST-FX UPSCALING ─────
+
+let basePixelArtCanvas: HTMLCanvasElement | null = null;
+let basePixelArtCtx: CanvasRenderingContext2D | null = null;
+let lastBoundMainCanvas: HTMLCanvasElement | null = null;
+
+function disableCanvasSmoothing(ctx: CanvasRenderingContext2D): void {
+  ctx.imageSmoothingEnabled = false;
+  const vendorCtx = ctx as unknown as Record<string, boolean>;
+  if ('webkitImageSmoothingEnabled' in vendorCtx) vendorCtx.webkitImageSmoothingEnabled = false;
+  if ('mozImageSmoothingEnabled' in vendorCtx) vendorCtx.mozImageSmoothingEnabled = false;
+  if ('msImageSmoothingEnabled' in vendorCtx) vendorCtx.msImageSmoothingEnabled = false;
+}
+
+function getBasePixelArtContext(): {
+  canvas: HTMLCanvasElement;
+  ctx: CanvasRenderingContext2D;
+} | null {
+  if (typeof document === 'undefined') return null;
+  if (!basePixelArtCanvas) {
+    basePixelArtCanvas = document.createElement('canvas');
+    basePixelArtCanvas.width = SCREEN_W;
+    basePixelArtCanvas.height = SCREEN_H;
+    basePixelArtCtx = basePixelArtCanvas.getContext('2d', { alpha: false });
+    if (basePixelArtCtx) {
+      disableCanvasSmoothing(basePixelArtCtx);
+    }
+  }
+  if (!basePixelArtCtx) return null;
+  return { canvas: basePixelArtCanvas, ctx: basePixelArtCtx };
+}
+
+/**
+ * Restores the shared display canvas back to native `160x144` resolution when exiting Project Orion.
+ */
+export function resetOrionCanvasResolution(g?: CanvasRenderingContext2D): void {
+  const targetCanvas = g?.canvas ?? lastBoundMainCanvas;
+  if (!targetCanvas) return;
+  if (targetCanvas.width !== SCREEN_W || targetCanvas.height !== SCREEN_H) {
+    targetCanvas.width = SCREEN_W;
+    targetCanvas.height = SCREEN_H;
+    const ctx = targetCanvas.getContext('2d');
+    if (ctx) {
+      disableCanvasSmoothing(ctx);
+    }
+  }
+}
+
 // ─── 2.5D DEPTH-SORTED SCENE RENDERER (`drawOrionGame`) ──────────────────────
 
 /**
- * Top-level per-frame canvas render orchestrator for Project Orion (`160x144` `px` viewport), drawing terrain, 2.5D entities, lighting/occlusion, weather, and optional pixel canvas HUD.
+ * Top-level per-frame canvas render orchestrator for Project Orion (`10:9` `160:144` aspect-locked viewport).
+ * Keeps world terrain, 2.5D sprites, entities, and pixel particles at authentic nearest-neighbor `1x` (`160x144`)
+ * pixel art resolution while upscaling lighting, shadow cones, specular rim glints, blade trails, weather,
+ * Bayer penumbra dithering, and gritty film grain to `1x–4x` (`160x144` up to `640x576`).
  */
 export function drawOrionGame(
   g: CanvasRenderingContext2D,
   rooms: Record<string, string[]>,
   state: OrionState
 ): void {
-  g.fillStyle = '#030309';
-  g.fillRect(0, 0, SCREEN_W, SCREEN_H);
+  const gfx = getOrionGraphicsSettings();
+  const scale = gfx.effectsScale || 1;
+  const outW = SCREEN_W * scale; // 160, 320, 480, or 640
+  const outH = SCREEN_H * scale; // 144, 288, 432, or 576 (strict 10:9 aspect lock)
+
+  if (g.canvas) {
+    lastBoundMainCanvas = g.canvas;
+    if (g.canvas.width !== outW || g.canvas.height !== outH) {
+      g.canvas.width = outW;
+      g.canvas.height = outH;
+    }
+  }
+  disableCanvasSmoothing(g);
 
   if (isChunkedExpanseRoom(state.room)) {
     const { cx, cy } = getChunkCoordsFromPx(state.x, state.y);
@@ -83,7 +146,6 @@ export function drawOrionGame(
     state.camY += (targetCamY - state.camY) * 0.22;
   }
 
-  const gfx = getOrionGraphicsSettings();
   let shakeOffsetX = 0;
   let shakeOffsetY = 0;
   if (
@@ -98,33 +160,62 @@ export function drawOrionGame(
   const camX = Math.round(state.camX) + shakeOffsetX;
   const camY = Math.round(state.camY) + shakeOffsetY;
 
+  // PASS A: Crisp 1x Pixel-Art World, Entities, Props & Pixel Particles (160x144 Native Texel Grid)
+  const baseBuffer = scale > 1 ? getBasePixelArtContext() : null;
+  const pixelCtx = baseBuffer ? baseBuffer.ctx : g;
+
+  pixelCtx.save();
+  pixelCtx.setTransform(1, 0, 0, 1, 0, 0);
+  disableCanvasSmoothing(pixelCtx);
+  pixelCtx.fillStyle = '#030309';
+  pixelCtx.fillRect(0, 0, SCREEN_W, SCREEN_H);
+  pixelCtx.translate(-camX, -camY);
+
+  // 1 & 2. LAYER 0 & 1: Ground, Water Reflections, Shadows, Landmarks & Walls (Crisp 1x Pixel Art)
+  renderWorldLayer0And1(pixelCtx, room, activeBiome, state);
+
+  // 3. LAYER 2: Collect & Depth-Sort Entities, Pickups, Props & Player Mech (Crisp 1x Pixel Art)
+  renderDepthSortedEntitiesAndProps(pixelCtx, room, activeBiome, state);
+
+  // 3B. Crisp 1x Pixel Particles
+  drawParticlesPass(pixelCtx, state);
+  pixelCtx.restore();
+
+  if (baseBuffer) {
+    // Integer nearest-neighbor blit of the 160x144 pixel-art base buffer onto the (160*scale x 144*scale) main surface
+    g.save();
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    disableCanvasSmoothing(g);
+    g.drawImage(baseBuffer.canvas, 0, 0, SCREEN_W, SCREEN_H, 0, 0, outW, outH);
+    g.restore();
+  }
+
+  // PASS B: Aspect-Locked Upscaled Post-FX, Specular Rims, Blade Trails, Weather & Gritty S-Curve Lighting
+  g.save();
+  g.setTransform(scale, 0, 0, scale, 0, 0);
+
+  // 4A. LAYER 2.8: Directional Specular Rim Highlights on Lit Masonry Walls, Trees & Entities
+  drawLitOccluderAndEntitySpecularRims(g, room, state, camX, camY);
+
+  // 4B. LAYER 3: High-Res Sweeping Weapon Blade Trails & Enhanced Projectiles
   g.save();
   g.translate(-camX, -camY);
-
-  // 1 & 2. LAYER 0 & 1: Ground, Water Reflections, Shadows, Landmarks & Walls
-  renderWorldLayer0And1(g, room, activeBiome, state);
-
-  // 3. LAYER 2: Collect & Depth-Sort Entities, Pickups, Props & Player Mech
-  renderDepthSortedEntitiesAndProps(g, room, activeBiome, state);
-
-  // 4. LAYER 3: Post-Processed Projectiles, Sweeping Blade Trails & Particles
   drawEnhancedProjectilesAndBladeTrails(g, state);
-  drawParticlesPass(g, state);
-
-  // End world-space camera translation before screen-space weather, vignette & HUD
   g.restore();
 
-  // 4B. LAYER 3.5: Aether Fog Threshold Environmental Tells & Poe Lantern Resonance
+  // 4C. LAYER 3.5: Aether Fog Threshold Environmental Tells & Poe Lantern Resonance
   drawAetherFogWayfindingTells(g, state, room, camX, camY);
 
   // 5. LAYER 4: Biome Atmospheric Weather & Cursed-Bog Miasma/Spore Pass
   drawBiomeWeatherLayer(g, activeBiome, state, room);
 
-  // 6. LAYER 5: Dynamic Light Sources, Radial Bloom, Ambient Vignette & Desync Glitch Pass
+  // 6. LAYER 5: Gritty S-Curve Dynamic Lighting, Harsh Shadow Cones, Bayer Dither, Film Grain & Bloom
   drawDynamicLightingAndBloomPass(g, room, activeBiome, state, camX, camY);
 
   // 7. LAYER 6: Campfire Rest Fade-Out / Full-Black Midpoint / Fade-In Immersion Curtain
   drawCampfireRestFadeOverlay(g, state, camX, camY);
+
+  g.restore();
 }
 
 /**

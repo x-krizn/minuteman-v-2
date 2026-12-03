@@ -9,10 +9,18 @@
 export type OrionGraphicsPreset = 'low' | 'medium' | 'high' | 'retro' | 'custom';
 
 /**
+ * Aspect-locked post-processing & lighting resolution multiplier (`1x` = `160x144`, `2x` = `320x288`, `3x` = `480x432`, `4x` = `640x576`).
+ */
+export type OrionEffectsScale = 1 | 2 | 3 | 4;
+
+/**
  * Persistent graphics & post-processing settings for the Project Orion 2.5D render pipeline.
  */
 export interface OrionGraphicsSettings {
   preset: OrionGraphicsPreset;
+  effectsScale: OrionEffectsScale;
+  lightingContrast: number;
+  grittyGrainIntensity: number;
   bloomEnabled: boolean;
   bloomIntensity: number;
   dynamicLighting: boolean;
@@ -28,16 +36,20 @@ export interface OrionGraphicsSettings {
   devModeEnabled: boolean;
 }
 
-const STORAGE_KEY = 'orion_graphics_settings_v1';
+const STORAGE_KEY = 'orion_graphics_settings_v2';
 
 /**
  * Predefined visual configurations for the four quick presets (`low`, `medium`, `high`, `retro`).
+ * `high` defaults to the Gritty High-Contrast profile (`3x` `480x432` post-FX over crisp `1x` pixel art).
  */
 export const ORION_GRAPHICS_PRESETS: Record<
   Exclude<OrionGraphicsPreset, 'custom'>,
   Omit<OrionGraphicsSettings, 'preset' | 'devModeEnabled'>
 > = {
   low: {
+    effectsScale: 1,
+    lightingContrast: 1.0,
+    grittyGrainIntensity: 0,
     bloomEnabled: false,
     bloomIntensity: 0,
     dynamicLighting: true,
@@ -52,12 +64,15 @@ export const ORION_GRAPHICS_PRESETS: Record<
     hudResolution: 'hires',
   },
   medium: {
+    effectsScale: 2,
+    lightingContrast: 1.08,
+    grittyGrainIntensity: 0.65,
     bloomEnabled: true,
-    bloomIntensity: 0.75,
+    bloomIntensity: 0.85,
     dynamicLighting: true,
-    ambientDarknessScale: 0.95,
+    ambientDarknessScale: 0.96,
     weatherEnabled: true,
-    weatherIntensityScale: 0.7,
+    weatherIntensityScale: 0.75,
     liquidReflections: true,
     bladeTrails: true,
     outlinePass: true,
@@ -66,10 +81,13 @@ export const ORION_GRAPHICS_PRESETS: Record<
     hudResolution: 'hires',
   },
   high: {
+    effectsScale: 3,
+    lightingContrast: 1.25,
+    grittyGrainIntensity: 1.0,
     bloomEnabled: true,
-    bloomIntensity: 1.0,
+    bloomIntensity: 1.15,
     dynamicLighting: true,
-    ambientDarknessScale: 1.0,
+    ambientDarknessScale: 1.05,
     weatherEnabled: true,
     weatherIntensityScale: 1.0,
     liquidReflections: true,
@@ -80,10 +98,13 @@ export const ORION_GRAPHICS_PRESETS: Record<
     hudResolution: 'hires',
   },
   retro: {
+    effectsScale: 1,
+    lightingContrast: 1.3,
+    grittyGrainIntensity: 1.15,
     bloomEnabled: true,
     bloomIntensity: 1.15,
     dynamicLighting: true,
-    ambientDarknessScale: 1.0,
+    ambientDarknessScale: 1.05,
     weatherEnabled: true,
     weatherIntensityScale: 1.0,
     liquidReflections: true,
@@ -96,13 +117,20 @@ export const ORION_GRAPHICS_PRESETS: Record<
 };
 
 /**
- * Default graphics configuration (`high` preset with `devModeEnabled: false`).
+ * Default graphics configuration (`high` Gritty preset with `devModeEnabled: false`).
  */
 export const DEFAULT_ORION_GRAPHICS_SETTINGS: OrionGraphicsSettings = {
   preset: 'high',
   ...ORION_GRAPHICS_PRESETS.high,
   devModeEnabled: false,
 };
+
+function sanitizeEffectsScale(val: unknown, fallback: OrionEffectsScale): OrionEffectsScale {
+  if (val === 1 || val === 2 || val === 3 || val === 4) {
+    return val;
+  }
+  return fallback;
+}
 
 function sanitizeSettings(raw: Partial<OrionGraphicsSettings>): OrionGraphicsSettings {
   const preset: OrionGraphicsPreset =
@@ -116,6 +144,18 @@ function sanitizeSettings(raw: Partial<OrionGraphicsSettings>): OrionGraphicsSet
 
   return {
     preset,
+    effectsScale: sanitizeEffectsScale(
+      raw.effectsScale,
+      DEFAULT_ORION_GRAPHICS_SETTINGS.effectsScale
+    ),
+    lightingContrast:
+      typeof raw.lightingContrast === 'number'
+        ? Math.max(0.5, Math.min(1.5, Number(raw.lightingContrast.toFixed(2))))
+        : DEFAULT_ORION_GRAPHICS_SETTINGS.lightingContrast,
+    grittyGrainIntensity:
+      typeof raw.grittyGrainIntensity === 'number'
+        ? Math.max(0, Math.min(1.5, Number(raw.grittyGrainIntensity.toFixed(2))))
+        : DEFAULT_ORION_GRAPHICS_SETTINGS.grittyGrainIntensity,
     bloomEnabled:
       typeof raw.bloomEnabled === 'boolean'
         ? raw.bloomEnabled

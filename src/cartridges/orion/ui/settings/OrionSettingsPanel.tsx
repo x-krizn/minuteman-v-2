@@ -803,7 +803,7 @@ export const OrionSettingsPanel: React.FC<OrionSettingsPanelProps> = ({
                 [
                   { id: 'low', label: 'LOW' },
                   { id: 'medium', label: 'MEDIUM' },
-                  { id: 'high', label: 'HIGH' },
+                  { id: 'high', label: 'HIGH (GRITTY)' },
                   { id: 'retro', label: 'RETRO CRT' },
                 ] as const
               ).map((p) => {
@@ -839,7 +839,7 @@ export const OrionSettingsPanel: React.FC<OrionSettingsPanelProps> = ({
                   activeState.useStandardResolutionHud = true;
                   notifyOrionStateChange();
                 }
-                triggerFeedback('GRAPHICS RESET TO HIGH PRESET');
+                triggerFeedback('GRAPHICS RESET TO GRITTY HIGH PRESET');
               }}
               className="px-2 py-0.5 bg-slate-900 hover:bg-slate-800 text-amber-300 border border-slate-700 rounded-xs font-bold text-[9px] whitespace-nowrap shrink-0 cursor-pointer"
             >
@@ -849,15 +849,59 @@ export const OrionSettingsPanel: React.FC<OrionSettingsPanelProps> = ({
 
           {/* Single-Scroll Granular Visual Controls */}
           <div className="flex-1 min-h-0 overflow-y-auto pr-1 space-y-1.5">
-            {/* 1. Dynamic Lighting & Darkness Scale */}
+            {/* 0. Aspect-Locked Lighting & Post-FX Resolution Upscale (Over Crisp 1x Pixel Art) */}
+            <div className="p-2 bg-slate-900/90 border border-slate-800 rounded-xs space-y-1.5">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div>
+                  <div className="font-bold text-slate-100 text-[10px]">
+                    LIGHTING &amp; POST-FX UPSCALE (10:9 ASPECT LOCKED)
+                  </div>
+                  <div className="text-[9px] text-slate-400">
+                    Upscales lighting, shadow cones, specular rims &amp; dither over crisp 1x (160×144) pixel art
+                  </div>
+                </div>
+                <div className="flex items-center gap-1 shrink-0 tabular-nums">
+                  {(
+                    [
+                      { scale: 1, label: '1× (160×144)' },
+                      { scale: 2, label: '2× (320×288)' },
+                      { scale: 3, label: '3× (480×432)' },
+                      { scale: 4, label: '4× (640×576)' },
+                    ] as const
+                  ).map((opt) => {
+                    const isSel = graphics.effectsScale === opt.scale;
+                    return (
+                      <button
+                        key={opt.scale}
+                        type="button"
+                        onClick={() => {
+                          soundSystem.playSelect();
+                          updateOrionGraphicsSettings({ effectsScale: opt.scale });
+                          triggerFeedback(`POST-FX & LIGHTING RESOLUTION: ${opt.label}`);
+                        }}
+                        className={`px-1.5 py-0.5 rounded-xs font-bold text-[9px] whitespace-nowrap cursor-pointer border transition-colors ${
+                          isSel
+                            ? 'bg-sky-500/20 text-sky-300 border-sky-400'
+                            : 'bg-slate-950 text-slate-400 border-slate-800 hover:text-slate-200'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            {/* 1. Dynamic Lighting, S-Curve Contrast, Gritty Grain & Darkness Scale */}
             <div className="p-2 bg-slate-900/90 border border-slate-800 rounded-xs space-y-1.5">
               <div className="flex items-center justify-between gap-2">
                 <div>
                   <div className="font-bold text-slate-100 text-[10px]">
-                    DYNAMIC LIGHTING & SHADOW OCCLUSION
+                    GRITTY DYNAMIC LIGHTING &amp; SHADOW OCCLUSION
                   </div>
                   <div className="text-[9px] text-slate-400">
-                    Raycast line-of-sight shadow cones behind trees, walls, and gates
+                    High-contrast S-curve falloff, harsh shadow cones, specular rims &amp; Bayer penumbra dither
                   </div>
                 </div>
                 <button
@@ -879,26 +923,76 @@ export const OrionSettingsPanel: React.FC<OrionSettingsPanelProps> = ({
               </div>
 
               {graphics.dynamicLighting && (
-                <div className="space-y-0.5 pt-1 border-t border-slate-800/70">
-                  <div className="flex items-center justify-between text-[9px] tabular-nums">
-                    <span className="text-slate-300">AMBIENT ABYSS DARKNESS DEPTH</span>
-                    <span className="text-amber-300 font-bold">
-                      {Math.round(graphics.ambientDarknessScale * 100)}%
-                    </span>
+                <div className="space-y-1.5 pt-1 border-t border-slate-800/70">
+                  <div className="space-y-0.5">
+                    <div className="flex items-center justify-between text-[9px] tabular-nums">
+                      <span className="text-slate-300">
+                        LIGHTING CONTRAST &amp; S-CURVE FALLOFF
+                      </span>
+                      <span className="text-amber-300 font-bold">
+                        {Math.round(graphics.lightingContrast * 100)}%
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min="0.50"
+                      max="1.50"
+                      step="0.05"
+                      value={graphics.lightingContrast}
+                      onChange={(e) => {
+                        updateOrionGraphicsSettings({
+                          lightingContrast: parseFloat(e.target.value),
+                        });
+                      }}
+                      className="w-full accent-amber-400 h-1.5 bg-slate-950 rounded-xs cursor-pointer"
+                    />
                   </div>
-                  <input
-                    type="range"
-                    min="0.30"
-                    max="1.20"
-                    step="0.05"
-                    value={graphics.ambientDarknessScale}
-                    onChange={(e) => {
-                      updateOrionGraphicsSettings({
-                        ambientDarknessScale: parseFloat(e.target.value),
-                      });
-                    }}
-                    className="w-full accent-amber-400 h-1.5 bg-slate-950 rounded-xs cursor-pointer"
-                  />
+
+                  <div className="space-y-0.5">
+                    <div className="flex items-center justify-between text-[9px] tabular-nums">
+                      <span className="text-slate-300">
+                        GRITTY FILM GRAIN &amp; PENUMBRA STIPPLE DITHER
+                      </span>
+                      <span className="text-amber-300 font-bold">
+                        {Math.round(graphics.grittyGrainIntensity * 100)}%
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min="0"
+                      max="1.50"
+                      step="0.05"
+                      value={graphics.grittyGrainIntensity}
+                      onChange={(e) => {
+                        updateOrionGraphicsSettings({
+                          grittyGrainIntensity: parseFloat(e.target.value),
+                        });
+                      }}
+                      className="w-full accent-amber-400 h-1.5 bg-slate-950 rounded-xs cursor-pointer"
+                    />
+                  </div>
+
+                  <div className="space-y-0.5">
+                    <div className="flex items-center justify-between text-[9px] tabular-nums">
+                      <span className="text-slate-300">AMBIENT ABYSS DARKNESS DEPTH</span>
+                      <span className="text-amber-300 font-bold">
+                        {Math.round(graphics.ambientDarknessScale * 100)}%
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min="0.30"
+                      max="1.20"
+                      step="0.05"
+                      value={graphics.ambientDarknessScale}
+                      onChange={(e) => {
+                        updateOrionGraphicsSettings({
+                          ambientDarknessScale: parseFloat(e.target.value),
+                        });
+                      }}
+                      className="w-full accent-amber-400 h-1.5 bg-slate-950 rounded-xs cursor-pointer"
+                    />
+                  </div>
                 </div>
               )}
             </div>

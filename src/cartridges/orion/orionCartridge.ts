@@ -24,6 +24,7 @@ import {
   loadPilotFromRoster,
   loadPilotRoster,
   ORION_TUTORIAL_ROOMS,
+  resetOrionCanvasResolution,
   setOrionRoomsRef,
   setOrionStateRef,
   spawnParticles,
@@ -91,6 +92,7 @@ export function createOrionCartridge(): Cartridge {
     },
 
     destroy() {
+      resetOrionCanvasResolution();
       currentMenuMode = 'none';
       state.isContinuousBoosting = false;
       state.bHoldTimer = 0;

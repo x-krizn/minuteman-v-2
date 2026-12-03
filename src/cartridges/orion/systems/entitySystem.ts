@@ -59,20 +59,48 @@ export function spawnParticles(
   color: string,
   label?: string
 ): void {
+  const cLower = (color || '').toLowerCase();
+  const isCombatBloodOrHit =
+    cLower.includes('e879f9') ||
+    cLower.includes('ef4444') ||
+    cLower.includes('f43f5e') ||
+    cLower.includes('fb7185') ||
+    cLower.includes('dc2626') ||
+    cLower.includes('991b1b') ||
+    cLower.includes('f97316') ||
+    cLower.includes('fb923c') ||
+    cLower.includes('cbd5e1') ||
+    cLower.includes('f8fafc');
+
   for (let i = 0; i < count; i++) {
     const angle = Math.random() * Math.PI * 2;
-    const speed = 20 + Math.random() * 35;
+    const isFastSpark = i % 3 === 0;
+    const speed = isFastSpark ? 48 + Math.random() * 64 : 24 + Math.random() * 44;
+    let pColor = color;
+    if (isCombatBloodOrHit) {
+      if (i % 4 === 0) {
+        pColor = '#f59e0b'; // White-hot metal friction spark
+      } else if (i % 4 === 1) {
+        pColor = '#991b1b'; // Arterial crimson spatter
+      } else if (i % 4 === 2) {
+        pColor = '#450a0a'; // Dark clotted ichor / oil spatter
+      } else {
+        pColor = '#64748b'; // Gunmetal armor splinter
+      }
+    }
+
+    const life = isFastSpark ? 0.18 + Math.random() * 0.14 : 0.24 + Math.random() * 0.18;
     state.particles.push({
       x,
       y,
       z,
       vx: Math.cos(angle) * speed,
       vy: Math.sin(angle) * speed,
-      vz: 15 + Math.random() * 25,
-      life: 0.35 + Math.random() * 0.2,
-      maxLife: 0.5,
-      color,
-      size: 2 + Math.random() * 2,
+      vz: isFastSpark ? 22 + Math.random() * 34 : 12 + Math.random() * 22,
+      life,
+      maxLife: life,
+      color: pColor,
+      size: isFastSpark ? 1.1 + Math.random() * 0.9 : 1.4 + Math.random() * 1.3,
       label: i === 0 ? label : undefined,
       fade: true,
     });

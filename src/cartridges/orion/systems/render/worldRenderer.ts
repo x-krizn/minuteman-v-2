@@ -6,7 +6,6 @@
 import {
   getRoomDimensions,
   getVisibleTileBounds,
-  hasPoeLanternGuidance,
   TILE_SIZE,
   Z_SCALE,
 } from '../../constants';
@@ -1716,34 +1715,19 @@ export function drawDirectionalCastShadowsAndLandmarks(
         g.ellipse(cx + 6, cy + 4, 22, 14, -0.15, 0, Math.PI * 2);
         g.stroke();
       } else if (ch === 'A') {
-        const isLit =
-          state.room === '0,0' || state.rx === 0 && state.ry === 0
-            ? Boolean(state.flags?.first_campfire_lit)
-            : true;
-        if (isLit) {
-          const hearthPulse = 26 + Math.sin(state.t * 3.5) * 2;
-          const hearthGrad = g.createRadialGradient(cx, cy, 4, cx, cy, hearthPulse);
-          hearthGrad.addColorStop(0, 'rgba(251, 191, 36, 0.28)');
-          hearthGrad.addColorStop(0.6, 'rgba(249, 115, 22, 0.12)');
-          hearthGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-          g.fillStyle = hearthGrad;
-          g.beginPath();
-          g.arc(cx, cy, hearthPulse, 0, Math.PI * 2);
-          g.fill();
-        }
+        // Crisp 1x pixel-art charred soot ring & ember bed (no blurry 1x radial gradient wash)
+        const bx = tx * TILE_SIZE;
+        const by = ty * TILE_SIZE;
+        g.fillStyle = 'rgba(2, 6, 23, 0.55)';
+        g.fillRect(bx + 2, by + 3, 12, 11);
+        g.fillStyle = 'rgba(15, 23, 42, 0.45)';
+        g.fillRect(bx + 1, by + 5, 14, 7);
       } else if (ch === 'L') {
-        const isLit = state.flags?.poe_state === 'helped' || hasPoeLanternGuidance(state);
-        const lRadius = (isLit ? 28 : 18) + Math.sin(state.t * 3) * 2;
-        const lGrad = g.createRadialGradient(cx, cy, 3, cx, cy, lRadius);
-        lGrad.addColorStop(
-          0,
-          isLit ? 'rgba(34, 211, 238, 0.28)' : 'rgba(251, 191, 36, 0.2)'
-        );
-        lGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-        g.fillStyle = lGrad;
-        g.beginPath();
-        g.arc(cx, cy, lRadius, 0, Math.PI * 2);
-        g.fill();
+        // Crisp 1x pixel-art iron lantern plinth base shadow (no blurry 1x radial gradient wash)
+        const bx = tx * TILE_SIZE;
+        const by = ty * TILE_SIZE;
+        g.fillStyle = 'rgba(2, 6, 23, 0.52)';
+        g.fillRect(bx + 3, by + 5, 10, 8);
       } else if (ch === 'S') {
         g.strokeStyle = 'rgba(148, 163, 184, 0.26)';
         g.lineWidth = 1;

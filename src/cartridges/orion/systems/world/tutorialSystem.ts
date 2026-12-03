@@ -433,6 +433,9 @@ export function checkWorldInteractivePrompt(
 
   let candidateKey: string | null = null;
   let candidateText: string | null = null;
+  const isFacingTargetTile = (ch: string) => facingTile === ch;
+  let candidateWx: number = state.x;
+  let candidateWy: number = state.y;
 
   const nearbyPoe = state.enemies.find(
     (e) => e.type === 'bog_poe' && Math.hypot(e.x - state.x, e.y - state.y) < 26
@@ -447,7 +450,13 @@ export function checkWorldInteractivePrompt(
   if (nearbyPoe) {
     candidateKey = `${effectiveRoom}:poe:${state.flags.poe_state || 'unmet'}`;
     candidateText = '[A] SPEAK';
+    candidateWx = nearbyPoe.x;
+    candidateWy = nearbyPoe.y;
   } else if ((facingTile === 'L' || currentTile === 'L') && isCheatModeActive(state)) {
+    const lTx = isFacingTargetTile('L') ? ax : tx;
+    const lTy = isFacingTargetTile('L') ? ay : ty;
+    candidateWx = lTx * TILE_SIZE + 8;
+    candidateWy = lTy * TILE_SIZE + 8;
     candidateKey = `${effectiveRoom}:lantern:cheat`;
     candidateText =
       state.flags.poe_state === 'helped' || state.flags.poe_state === 'companion'
@@ -456,11 +465,21 @@ export function checkWorldInteractivePrompt(
   } else if (nearbyCalmNpc) {
     candidateKey = `${effectiveRoom}:npc:${nearbyCalmNpc.id}`;
     candidateText = nearbyCalmNpc.isLoyalist ? '[A] SPEAK' : '[A] TRADE';
+    candidateWx = nearbyCalmNpc.x;
+    candidateWy = nearbyCalmNpc.y;
   } else if (currentTile === 'D' || facingTile === 'D') {
+    const dTx = isFacingTargetTile('D') ? ax : tx;
+    const dTy = isFacingTargetTile('D') ? ay : ty;
+    candidateWx = dTx * TILE_SIZE + 8;
+    candidateWy = dTy * TILE_SIZE + 8;
     candidateKey = `${state.room}:D`;
     candidateText =
       state.room === '-4,0' ? '[A] RETURN TO WORLD' : '[A] ENTER TRAINING ROOM';
   } else if (currentTile === 'A' || facingTile === 'A') {
+    const aTx = isFacingTargetTile('A') ? ax : tx;
+    const aTy = isFacingTargetTile('A') ? ay : ty;
+    candidateWx = aTx * TILE_SIZE + 8;
+    candidateWy = aTy * TILE_SIZE + 8;
     const isFirstLit = Boolean(state.flags.first_campfire_lit);
     candidateKey = `${effectiveRoom}:A:${isFirstLit ? 'lit' : 'unlit'}`;
     if (effectiveRoom === '0,0' && !isFirstLit) {
@@ -469,6 +488,10 @@ export function checkWorldInteractivePrompt(
       candidateText = '[A] REST';
     }
   } else if (currentTile === 'Q' || facingTile === 'Q') {
+    const qTx = isFacingTargetTile('Q') ? ax : tx;
+    const qTy = isFacingTargetTile('Q') ? ay : ty;
+    candidateWx = qTx * TILE_SIZE + 8;
+    candidateWy = qTy * TILE_SIZE + 8;
     candidateKey = `${effectiveRoom}:Q`;
     const dngInfo = parseBogDungeonRoomCoord(effectiveRoom);
     if (effectiveRoom === '3,2') {
@@ -483,6 +506,10 @@ export function checkWorldInteractivePrompt(
       candidateText = '[A] WAYGATE';
     }
   } else if (nearScout) {
+    const sTx = isFacingTargetTile('S') ? ax : tx;
+    const sTy = isFacingTargetTile('S') ? ay : ty;
+    candidateWx = sTx * TILE_SIZE + 8;
+    candidateWy = sTy * TILE_SIZE + 8;
     candidateKey = `${effectiveRoom}:${scoutKey}:${state.flags.bedivere_ring_choice || 'none'}`;
     if (!state.lootedCaches[scoutKey]) {
       candidateText = '[A] EXAMINE';
@@ -503,6 +530,8 @@ export function checkWorldInteractivePrompt(
     const isFacingCache = facingTile === 'C' || facingTile === 'V';
     const cx = isFacingCache ? ax : tx;
     const cy = isFacingCache ? ay : ty;
+    candidateWx = cx * TILE_SIZE + 8;
+    candidateWy = cy * TILE_SIZE + 8;
     const tileChar = isFacingCache ? facingTile : currentTile;
     const isChest = tileChar === 'V';
     const looted = isRoomCacheLooted(state, cx, cy);
@@ -513,6 +542,8 @@ export function checkWorldInteractivePrompt(
       candidateText = null;
     }
   } else if (facingTile === '1' || facingTile === '2' || facingTile === '3') {
+    candidateWx = ax * TILE_SIZE + 8;
+    candidateWy = ay * TILE_SIZE + 8;
     if (state.room === '-4,0') {
       candidateKey = `cheat_term:${facingTile}`;
       candidateText =
@@ -527,6 +558,10 @@ export function checkWorldInteractivePrompt(
       candidateText = state.lootedCaches[switchKey] ? null : '[A] PULL LEVER';
     }
   } else if (facingTile === '!' || currentTile === '!') {
+    const lx = facingTile === '!' ? ax : tx;
+    const ly = facingTile === '!' ? ay : ty;
+    candidateWx = lx * TILE_SIZE + 8;
+    candidateWy = ly * TILE_SIZE + 8;
     if (state.room === '-4,0') {
       candidateKey = 'cheat_term:warp';
       candidateText = '[A] TERMINAL 4: WARP';
@@ -543,13 +578,15 @@ export function checkWorldInteractivePrompt(
             : `[A] EXAMINE LAKE SHRINE (${relicCount}/3 RELICS)`;
       }
     } else {
-      const lx = facingTile === '!' ? ax : tx;
-      const ly = facingTile === '!' ? ay : ty;
       const toggleKey = `switch:${state.room}:toggle:${lx},${ly}`;
       candidateKey = `${toggleKey}:${state.lootedCaches[toggleKey] ? 'on' : 'off'}`;
       candidateText = '[A] PULL LEVER';
     }
   } else if (facingTile === 'G' || currentTile === 'G') {
+    const gTx = isFacingTargetTile('G') ? ax : tx;
+    const gTy = isFacingTargetTile('G') ? ay : ty;
+    candidateWx = gTx * TILE_SIZE + 8;
+    candidateWy = gTy * TILE_SIZE + 8;
     if (state.flags.orc_raid_active) {
       candidateKey = `${effectiveRoom}:gate:raid`;
       candidateText = 'GATE BARRED';
@@ -560,6 +597,10 @@ export function checkWorldInteractivePrompt(
       candidateText = hasKey || poeResolved ? '[A] UNSEAL GATE' : '[A] EXAMINE GATE';
     }
   } else if (facingTile === 'M' || currentTile === 'M') {
+    const mTx = isFacingTargetTile('M') ? ax : tx;
+    const mTy = isFacingTargetTile('M') ? ay : ty;
+    candidateWx = mTx * TILE_SIZE + 8;
+    candidateWy = mTy * TILE_SIZE + 8;
     if (effectiveRoom === '3,2') {
       if (!state.flags.bog_dungeon_open && !state.unlockedGates['3,2:M']) {
         candidateKey = '3,2:bog_dungeon_door';
@@ -583,6 +624,8 @@ export function checkWorldInteractivePrompt(
       state.flags.__active_prompt_key = candidateKey;
       state.flags.__active_prompt_t = state.t;
     }
+    state.flags.__active_prompt_wx = candidateWx;
+    state.flags.__active_prompt_wy = candidateWy;
     const elapsed = state.t - Number(state.flags.__active_prompt_t || state.t);
     if (elapsed > 2.6) {
       state.promptText = null;

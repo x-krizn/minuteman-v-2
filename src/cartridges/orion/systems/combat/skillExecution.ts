@@ -797,8 +797,8 @@ export function executeActionPayload(
   const gemVis = getWeaponGemVisuals(state, rawWeaponId);
   const trailColor = gemVis.gemId
     ? gemVis.color
-    : weapon?.bladeTrailColor || (isMeleeOrShield ? '#e879f9' : '#77c7ff');
-  const coreColor = gemVis.gemId ? gemVis.coreColor : '#ffffff';
+    : weapon?.bladeTrailColor || (isMeleeOrShield ? '#cbd5e1' : '#38bdf8');
+  const coreColor = gemVis.gemId ? gemVis.coreColor : '#fffbeb';
 
   const featMods = computeInterfaceFeatModifiers(state.equippedFeats || [], state);
   const gemCombatMods = getWeaponGemCombatModifiers(state, rawWeaponId);
@@ -1124,8 +1124,29 @@ export function executeActionPayload(
     } else {
       state.hitstopTimer = Math.max(
         state.hitstopTimer || 0,
-        inertiaRes.hitstopSec + hitEval.extraHitstopSec
+        Math.max(0.026, inertiaRes.hitstopSec + hitEval.extraHitstopSec)
       );
+    }
+
+    // Directional high-velocity impact shrapnel, friction sparks, and crimson spatter cone along strike vector
+    const impactAngle = Math.atan2(impDy, impDx);
+    for (let s = 0; s < 5; s++) {
+      const spreadAng = impactAngle + (Math.random() - 0.5) * 0.85;
+      const spd = 55 + Math.random() * 68;
+      const spLife = 0.16 + Math.random() * 0.12;
+      state.particles.push({
+        x: e.x - impDx * 3,
+        y: e.y - impDy * 3,
+        z: e.z + 8,
+        vx: Math.cos(spreadAng) * spd,
+        vy: Math.sin(spreadAng) * spd,
+        vz: 18 + Math.random() * 26,
+        life: spLife,
+        maxLife: spLife,
+        color: s % 2 === 0 ? '#f59e0b' : '#991b1b',
+        size: s % 2 === 0 ? 1.2 : 1.6,
+        fade: true,
+      });
     }
 
     if (inertiaRes.outcome === 'none') {

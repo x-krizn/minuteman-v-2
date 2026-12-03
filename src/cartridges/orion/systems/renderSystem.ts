@@ -176,9 +176,6 @@ export function drawOrionGame(
 
   // 3. LAYER 2: Collect & Depth-Sort Entities, Pickups, Props & Player Mech (Crisp 1x Pixel Art)
   renderDepthSortedEntitiesAndProps(pixelCtx, room, activeBiome, state);
-
-  // 3B. Crisp 1x Pixel Particles
-  drawParticlesPass(pixelCtx, state);
   pixelCtx.restore();
 
   if (baseBuffer) {
@@ -190,23 +187,24 @@ export function drawOrionGame(
     g.restore();
   }
 
-  // PASS B: Aspect-Locked Upscaled Post-FX, Specular Rims, Blade Trails, Weather & Gritty S-Curve Lighting
+  // PASS B: Aspect-Locked Upscaled World FX, Specular Rims, Weather & Gritty S-Curve Lighting
   g.save();
   g.setTransform(scale, 0, 0, scale, 0, 0);
 
   // 4A. LAYER 2.8: Directional Specular Rim Highlights on Lit Masonry Walls, Trees & Entities
   drawLitOccluderAndEntitySpecularRims(g, room, state, camX, camY);
 
-  // 4B. LAYER 3: High-Res Sweeping Weapon Blade Trails & Enhanced Projectiles
+  // 4B. LAYER 3: Violent Weapon Blade Cuts, Projectiles & Directional Spark/Spatter Particles (Below Lighting Layer)
   g.save();
   g.translate(-camX, -camY);
   drawEnhancedProjectilesAndBladeTrails(g, state);
+  drawParticlesPass(g, state);
   g.restore();
 
-  // 4C. LAYER 3.5: Aether Fog Threshold Environmental Tells & Poe Lantern Resonance
+  // 4C. LAYER 3.5: Aether Fog Threshold Environmental Tells & Poe Lantern Resonance (Below Lighting Layer)
   drawAetherFogWayfindingTells(g, state, room, camX, camY);
 
-  // 5. LAYER 4: Biome Atmospheric Weather & Cursed-Bog Miasma/Spore Pass
+  // 5. LAYER 4: Biome Atmospheric Weather & Cursed-Bog Miasma/Spore Pass (Below Lighting Layer)
   drawBiomeWeatherLayer(g, activeBiome, state, room);
 
   // 6. LAYER 5: Gritty S-Curve Dynamic Lighting, Harsh Shadow Cones, Bayer Dither, Film Grain & Bloom
@@ -259,23 +257,38 @@ export function drawCampfireRestFadeOverlay(
     g.fillRect(0, 0, SCREEN_W, SCREEN_H);
   }
 
-  // Subtle hearth divider rule & status cue during the full-black midpoint hold
+  // Centered compact hearth banner & status cue during the full-black midpoint hold
   if (curtainAlpha > 0.72) {
     const textAlpha = Math.min(1, (curtainAlpha - 0.72) / 0.28);
-    g.globalAlpha = textAlpha * 0.9;
-    g.strokeStyle = 'rgba(245, 158, 11, 0.45)';
-    g.lineWidth = 1;
-    g.beginPath();
-    g.moveTo(28, Math.floor(SCREEN_H * 0.5) + 6);
-    g.lineTo(SCREEN_W - 28, Math.floor(SCREEN_H * 0.5) + 6);
-    g.stroke();
+    const centerX = Math.floor(SCREEN_W * 0.5);
+    const centerY = Math.floor(SCREEN_H * 0.5);
+    const label = seq.midpointTriggered ? 'HEARTH RESTORED' : 'RESTING BY THE FIRE';
 
+    g.globalAlpha = textAlpha * 0.94;
+    // Compact obsidian plaque behind the centered hearth caption
+    const plaqueW = 96;
+    const plaqueH = 14;
+    g.fillStyle = 'rgba(7, 10, 18, 0.88)';
+    g.fillRect(centerX - plaqueW / 2, centerY - plaqueH / 2, plaqueW, plaqueH);
+    g.strokeStyle = 'rgba(245, 158, 11, 0.55)';
+    g.lineWidth = 0.75;
+    g.strokeRect(
+      centerX - plaqueW / 2 + 0.5,
+      centerY - plaqueH / 2 + 0.5,
+      plaqueW - 1,
+      plaqueH - 1
+    );
+
+    g.font = '5px "orion-font", monospace';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
     drawOutlinedCanvasText(
       g,
-      seq.midpointTriggered ? 'HEARTH RESTORED' : 'RESTING BY THE FIRE',
-      Math.floor(SCREEN_W * 0.5),
-      Math.floor(SCREEN_H * 0.5) - 2,
-      '#fde68a',
+      label,
+      centerX,
+      centerY,
+      seq.midpointTriggered ? '#fef08a' : '#fde68a',
+      '#020617',
       'center'
     );
   }

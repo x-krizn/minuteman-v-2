@@ -565,8 +565,8 @@ export function updateCombat(
     const gemVis = getWeaponGemVisuals(state, currentWeaponId);
     const trailColor = gemVis.gemId
       ? gemVis.color
-      : weapon?.bladeTrailColor || (isMeleeOrShield ? '#e879f9' : '#77c7ff');
-    const coreColor = gemVis.gemId ? gemVis.coreColor : '#ffffff';
+      : weapon?.bladeTrailColor || (isMeleeOrShield ? '#cbd5e1' : '#38bdf8');
+    const coreColor = gemVis.gemId ? gemVis.coreColor : '#fffbeb';
 
     if (state.skillTellTimer > 0) {
       state.skillTellTimer -= dt;

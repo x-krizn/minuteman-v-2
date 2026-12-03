@@ -16,7 +16,6 @@ import {
   isChunkedExpanseRoom,
   SCREEN_H,
   SCREEN_W,
-  Z_SCALE,
 } from '../constants';
 import { getWeaponDefinition } from '../database/equipment/weapons';
 import { getItemDefinition } from '../database/items';
@@ -154,15 +153,16 @@ export function drawAetherFogWayfindingTells(
           const distFromDoor = (1 - phase) * Math.min(28, 12 + nextDepth * 3);
           const mx = doorX - flowDx * distFromDoor + perpDx * spread;
           const my = doorY - flowDy * distFromDoor + perpDy * spread;
-          const alpha = Math.sin(phase * Math.PI) * Math.min(0.85, 0.38 + nextDepth * 0.1);
+          const alpha = Math.sin(phase * Math.PI) * Math.min(0.92, 0.44 + nextDepth * 0.1);
+          const size = nextDepth >= maxDepth ? 2 : 1.5;
 
+          // High-contrast obsidian rim + vivid aura + hot pinpoint core
+          g.fillStyle = `rgba(2, 6, 23, ${(alpha * 0.85).toFixed(2)})`;
+          g.fillRect(mx - 0.5, my - 0.5, size + 1, size + 1);
           g.fillStyle = `rgba(${rgb}, ${alpha.toFixed(2)})`;
-          g.fillRect(
-            Math.round(mx),
-            Math.round(my),
-            nextDepth >= maxDepth ? 2 : 1.5,
-            nextDepth >= maxDepth ? 2 : 1.5
-          );
+          g.fillRect(mx, my, size, size);
+          g.fillStyle = `rgba(255, 251, 235, ${(alpha * 0.9).toFixed(2)})`;
+          g.fillRect(mx + size * 0.25, my + size * 0.25, size * 0.5, size * 0.5);
         }
       } else if (isPoeLoopEntranceReveal) {
         // Poe Lamp reveals Æther Loop entrance in a Safe room (cyan-violet lantern resonance)
@@ -173,13 +173,17 @@ export function drawAetherFogWayfindingTells(
           const distFromDoor = (1 - phase) * 15;
           const mx = doorX - flowDx * distFromDoor + perpDx * spread;
           const my = doorY - flowDy * distFromDoor + perpDy * spread;
-          const alpha = Math.sin(phase * Math.PI) * 0.52;
+          const alpha = Math.sin(phase * Math.PI) * 0.68;
 
+          g.fillStyle = `rgba(2, 6, 23, ${(alpha * 0.85).toFixed(2)})`;
+          g.fillRect(mx - 0.5, my - 0.5, 2.5, 2.5);
           g.fillStyle =
             i % 2 === 0
               ? `rgba(34, 211, 238, ${alpha.toFixed(2)})`
               : `rgba(192, 132, 252, ${alpha.toFixed(2)})`;
-          g.fillRect(Math.round(mx), Math.round(my), 1.5, 1.5);
+          g.fillRect(mx, my, 1.5, 1.5);
+          g.fillStyle = `rgba(255, 251, 235, ${(alpha * 0.85).toFixed(2)})`;
+          g.fillRect(mx + 0.35, my + 0.35, 0.8, 0.8);
         }
       }
     }
@@ -192,6 +196,7 @@ export function drawAetherFogWayfindingTells(
 
 /**
  * Draws 1px outlined pixel text onto a 2D canvas context.
+ * Supports optional `textAlign` and gracefully handles callers that pass an alignment string as the 6th argument.
  * Does not mutate `state: OrionState`.
  */
 export function drawOutlinedCanvasText(
@@ -200,8 +205,24 @@ export function drawOutlinedCanvasText(
   x: number,
   y: number,
   fillColor: string,
-  outlineColor: string = '#020617'
+  outlineColorOrAlign: string = '#020617',
+  textAlign?: CanvasTextAlign
 ): void {
+  const isAlignArg =
+    outlineColorOrAlign === 'center' ||
+    outlineColorOrAlign === 'left' ||
+    outlineColorOrAlign === 'right' ||
+    outlineColorOrAlign === 'start' ||
+    outlineColorOrAlign === 'end';
+  const outlineColor = isAlignArg ? '#020617' : outlineColorOrAlign;
+  const resolvedAlign =
+    textAlign ?? (isAlignArg ? (outlineColorOrAlign as CanvasTextAlign) : undefined);
+
+  const prevAlign = g.textAlign;
+  if (resolvedAlign) {
+    g.textAlign = resolvedAlign;
+  }
+
   g.fillStyle = outlineColor;
   g.fillText(text, x - 1, y);
   g.fillText(text, x + 1, y);
@@ -209,6 +230,10 @@ export function drawOutlinedCanvasText(
   g.fillText(text, x, y + 1);
   g.fillStyle = fillColor;
   g.fillText(text, x, y);
+
+  if (resolvedAlign) {
+    g.textAlign = prevAlign;
+  }
 }
 
 /**
@@ -342,12 +367,7 @@ export function drawCanonicalHud(g: CanvasRenderingContext2D, state: OrionState)
     }
   }
 
-  // Contextual Outlined Pop-ups (no background container)
-  const camX = Math.round(state.camX || 0);
-  const camY = Math.round(state.camY || 0);
-  const px = Math.max(24, Math.min(SCREEN_W - 24, state.x - camX));
-  const py = Math.max(18, Math.min(SCREEN_H - 22, state.y - state.z * Z_SCALE - camY - 16));
-
+  // Contextual Outlined Pop-ups (centered HUD banner)
   if (state.contextMenu && state.contextMenu.options.length > 0) {
     const menu = state.contextMenu;
     const boxW = 128;
@@ -380,12 +400,27 @@ export function drawCanonicalHud(g: CanvasRenderingContext2D, state: OrionState)
       );
     }
   } else if (state.promptText) {
-    g.textAlign = 'center';
-    drawOutlinedCanvasText(g, state.promptText, px, py, '#fef08a');
+    const promptY = state.toastText && state.toastTimer > 0 ? SCREEN_H - 28 : SCREEN_H - 18;
+    drawOutlinedCanvasText(
+      g,
+      `[A] ${state.promptText}`,
+      Math.floor(SCREEN_W * 0.5),
+      promptY,
+      '#fef08a',
+      '#020617',
+      'center'
+    );
   }
 
   if (state.toastText && state.toastTimer > 0) {
-    g.textAlign = 'center';
-    drawOutlinedCanvasText(g, state.toastText, SCREEN_W / 2, 18, '#7dd3fc');
+    drawOutlinedCanvasText(
+      g,
+      state.toastText,
+      Math.floor(SCREEN_W * 0.5),
+      18,
+      '#7dd3fc',
+      '#020617',
+      'center'
+    );
   }
 }

@@ -22,7 +22,6 @@ import {
 } from '../systems';
 import { HudDefenseBars } from './hud/HudDefenseBars';
 import {
-  getWorldRelativeClasses,
   HudSkillDeck,
   OUTLINED_TEXT,
   resolveToastPlacement,
@@ -230,9 +229,10 @@ export const OrionHud: React.FC = () => {
       ? resolveToastPlacement(state, state.toastText)
       : null;
 
-  const promptPositionClass = state.promptText
-    ? getWorldRelativeClasses(state, state.x, state.y, state.z)
-    : '';
+  const hasActiveToast = Boolean(state.toastText && state.toastTimer > 0 && toastPlacement);
+  const promptPositionClass = hasActiveToast
+    ? 'bottom-20 left-1/2 -translate-x-1/2 text-center'
+    : 'bottom-12 left-1/2 -translate-x-1/2 text-center';
 
   const contextMenu = state.contextMenu;
 
@@ -345,9 +345,9 @@ export const OrionHud: React.FC = () => {
       {!contextMenu && state.promptText && (
         <div
           aria-live="polite"
-          className={`pointer-events-none absolute z-30 px-2 py-0.5 bg-[#05070a]/85 border border-[#facc15]/90 text-[#fef08a] rounded-xs text-[10px] font-extrabold tracking-wider uppercase whitespace-nowrap shadow-[2px_2px_0_#020617] ${OUTLINED_TEXT} ${promptPositionClass}`}
+          className={`pointer-events-none absolute z-30 px-2.5 py-0.5 bg-[#05070a]/92 border border-[#f59e0b]/90 text-[#fef08a] rounded-xs text-[10px] font-extrabold tracking-wider uppercase whitespace-nowrap shadow-[2px_2px_0_#020617] ${OUTLINED_TEXT} ${promptPositionClass}`}
         >
-          {formatOrionLoreLabel(formatPromptControlLabels(state.promptText), devMode)}
+          [A] {formatOrionLoreLabel(formatPromptControlLabels(state.promptText), devMode)}
         </div>
       )}
 

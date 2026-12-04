@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { soundSystem } from '../../../../engine/core/soundSystem';
 import { DEFAULT_CALLSIGNS, TRAIT_LIST, TRAIT_REGISTRY } from '../../database/characters';
 import { getClassUtilityDefinition } from '../../database/equipment';
@@ -15,15 +15,18 @@ import {
   applyTraitLineProfile,
   createNewPilotGame,
   deletePilotFromRoster,
+  exportOrionPilotSaveFile,
   formatOrionLoreLabel,
+  formatOrionSaveFilename,
   getOrionGraphicsSettings,
   getOrionRoomsRef,
+  importOrionPilotSaveJson,
   loadPilotFromRoster,
   loadPilotRoster,
   notifyOrionStateChange,
   toggleTrainingSandboxRoom,
 } from '../../systems';
-import { OrionState } from '../../types';
+import { OrionSavedPilotEntry, OrionState } from '../../types';
 import { OrionSettingsPanel } from '../settings/OrionSettingsPanel';
 import { ORION_LOGO_BASE64, ORION_MENU_BG_BASE64 } from './titleMenuAssets';
 
@@ -79,6 +82,8 @@ export const HudTitleModal: React.FC<HudTitleModalProps> = ({
   forceRerender,
 }) => {
   const bgCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const saveImportInputRef = useRef<HTMLInputElement | null>(null);
+  const [saveFeedback, setSaveFeedback] = useState<string | null>(null);
 
   const subView: TitleMenuView = state.titleMenuSubView || 'root';
   const setSubView = (nextView: TitleMenuView) => {
@@ -96,6 +101,46 @@ export const HudTitleModal: React.FC<HudTitleModalProps> = ({
     0,
     Math.min(Math.max(0, roster.length - 1), state.titleMenuLoadCursor ?? 0)
   );
+
+  const showSaveFeedback = (msg: string) => {
+    setSaveFeedback(msg);
+    window.setTimeout(() => {
+      setSaveFeedback((prev) => (prev === msg ? null : prev));
+    }, 2600);
+  };
+
+  const handleExportPilotEntry = (entry: OrionSavedPilotEntry) => {
+    soundSystem.playSelect();
+    const filename = exportOrionPilotSaveFile(entry);
+    if (filename) {
+      showSaveFeedback(`EXPORTED ${filename}`);
+    } else {
+      showSaveFeedback('EXPORT FAILED');
+    }
+  };
+
+  const handleImportSaveFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const content = typeof reader.result === 'string' ? reader.result : '';
+      const res = importOrionPilotSaveJson(content, state, false);
+      if (res.ok && res.entry) {
+        soundSystem.playPowerup();
+        state.titleMenuLoadCursor = 0;
+        showSaveFeedback(
+          `IMPORTED "${res.entry.pilotName.toUpperCase()}" (${formatOrionSaveFilename(res.entry.pilotName)})`
+        );
+        forceRerender();
+      } else {
+        soundSystem.playMenuBeep();
+        showSaveFeedback(res.error || 'FAILED TO IMPORT .SAVE / .JSON FILE');
+      }
+    };
+    reader.readAsText(file);
+  };
 
   // Paint the menu-example-001_6511d310.png backdrop onto a pixel canvas and seamlessly
   // reconstruct the dithered moonlit sky behind the static example text column (x: 21%..45%)
@@ -209,14 +254,28 @@ export const HudTitleModal: React.FC<HudTitleModalProps> = ({
     <aside
       data-universal-menu="true"
       aria-label="Project Orion Main Menu"
-      className="absolute inset-0 z-40 pointer-events-auto bg-[#120b18] flex flex-col justify-between select-none font-mono text-[#e2e8f0] overflow-hidden"
+      className="absolute inset-0 z-40 pointer-events-auto bg-[#05070a] flex flex-col justify-between select-none font-mono text-[#e2e8f0] overflow-hidden"
     >
-      {/* Dithered Moonlit Tree Backdrop */}
-      <canvas
-        ref={bgCanvasRef}
-        aria-hidden="true"
-        className="absolute inset-0 w-full h-full object-cover object-[58%_center] pointer-events-none [image-rendering:pixelated]"
+      {/* Hidden File Input for .save / .json Save Import */}
+      <input
+        ref={saveImportInputRef}
+        type="file"
+        accept=".save,.json,application/json"
+        onChange={handleImportSaveFileChange}
+        className="hidden"
       />
+
+      {/* Dithered Moonlit Tree Backdrop — Fitted inside frame with letterbox bars */}
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 flex items-center justify-center bg-[#05070a] pointer-events-none"
+      >
+        <canvas
+          ref={bgCanvasRef}
+          aria-hidden="true"
+          className="w-full h-auto max-h-full aspect-[690/294] object-contain object-center pointer-events-none [image-rendering:pixelated] shadow-[0_0_24px_rgba(0,0,0,0.85)]"
+        />
+      </div>
 
       {/* Subtle dark vignette for legibility when in subviews */}
       {subView !== 'root' && (
@@ -338,7 +397,7 @@ export const HudTitleModal: React.FC<HudTitleModalProps> = ({
           }`}
         >
           {/* Subview Top Bar */}
-          <div className="border-b border-[#334155] pb-2 mb-2 flex items-center justify-between gap-2">
+          <div className="border-b border-[#334155] pb-2 mb-2 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <button
                 type="button"
@@ -359,6 +418,21 @@ export const HudTitleModal: React.FC<HudTitleModalProps> = ({
                     : 'SETTINGS — CONTROLS, GRAPHICS & AUDIO'}
               </span>
             </div>
+            {subView === 'load' && (
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundSystem.playSelect();
+                    saveImportInputRef.current?.click();
+                  }}
+                  className="px-2.5 py-0.5 bg-[#0f172a] hover:bg-[#1e293b] text-[#38bdf8] border border-[#38bdf8]/60 rounded-xs text-[10px] font-bold cursor-pointer"
+                  title="Import an ORION_Character_name.save or .json file"
+                >
+                  📥 IMPORT .SAVE / .JSON
+                </button>
+              </div>
+            )}
           </div>
 
           {subView === 'new' && (
@@ -523,21 +597,38 @@ export const HudTitleModal: React.FC<HudTitleModalProps> = ({
           {subView === 'load' && (
             <div className="flex-1 flex flex-col justify-between space-y-2 text-[10px]">
               <div className="space-y-1.5">
+                {saveFeedback && (
+                  <div className="py-1 px-2.5 bg-[#0f172a] border border-[#38bdf8] text-[#7dd3fc] text-center font-bold text-[10px] rounded-xs">
+                    {saveFeedback}
+                  </div>
+                )}
                 {roster.length === 0 ? (
                   <div className="p-6 bg-[#0b111e]/95 border border-[#1e293b] rounded-xs text-center space-y-2">
                     <div className="text-[#94a3b8]">
                       No saved pilots found in localStorage roster yet.
                     </div>
-                    <button
-                      type="button"
-                      data-menu-autofocus="true"
-                      onClick={() => {
-                        setSubView('new');
-                      }}
-                      className="px-3 py-1 bg-[#2563eb] text-white border border-[#93c5fd] font-bold rounded-xs text-[10px] cursor-pointer"
-                    >
-                      + CREATE YOUR FIRST PILOT
-                    </button>
+                    <div className="flex items-center justify-center gap-2 flex-wrap">
+                      <button
+                        type="button"
+                        data-menu-autofocus="true"
+                        onClick={() => {
+                          setSubView('new');
+                        }}
+                        className="px-3 py-1 bg-[#2563eb] text-white border border-[#93c5fd] font-bold rounded-xs text-[10px] cursor-pointer"
+                      >
+                        + CREATE YOUR FIRST PILOT
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          soundSystem.playSelect();
+                          saveImportInputRef.current?.click();
+                        }}
+                        className="px-3 py-1 bg-[#0f172a] hover:bg-[#1e293b] text-[#38bdf8] border border-[#38bdf8]/60 font-bold rounded-xs text-[10px] cursor-pointer"
+                      >
+                        📥 IMPORT .SAVE / .JSON
+                      </button>
+                    </div>
                   </div>
                 ) : (
                   <div className="space-y-1.5 max-h-[250px] overflow-y-auto pr-1">
@@ -553,6 +644,7 @@ export const HudTitleModal: React.FC<HudTitleModalProps> = ({
                               : 'The Bog';
                       const zoneLabel = formatOrionLoreLabel(rawZoneLabel, devMode);
                       const kitProfile = TRAIT_REGISTRY[entry.traitLine];
+                      const saveFileName = formatOrionSaveFilename(entry.pilotName);
                       return (
                         <div
                           key={entry.pilotId}
@@ -567,7 +659,7 @@ export const HudTitleModal: React.FC<HudTitleModalProps> = ({
                           }`}
                         >
                           <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-1.5">
+                            <div className="flex items-center gap-1.5 flex-wrap">
                               <span className="font-bold text-[11px] text-[#ffd27d] truncate">
                                 {entry.pilotName}
                               </span>
@@ -578,10 +670,10 @@ export const HudTitleModal: React.FC<HudTitleModalProps> = ({
                                 [{entry.frameModel} · {entry.reactor}]
                               </span>
                             </div>
-                            <div className="text-[9px] text-[#94a3b8] mt-0.5">
+                            <div className="text-[9px] text-[#94a3b8] mt-0.5 truncate">
                               Zone: <span className="text-[#cbd5e1]">{zoneLabel}</span>
                               {devMode ? ` (${entry.room})` : ''} ·{' '}
-                              {entry.tutorialActive ? 'Tutorial Onboarding' : 'Standard Progression'}
+                              <span className="text-[#64748b]">{saveFileName}</span>
                             </div>
                           </div>
                           <div className="flex items-center gap-1.5 shrink-0">
@@ -607,6 +699,17 @@ export const HudTitleModal: React.FC<HudTitleModalProps> = ({
                               className="px-2.5 py-1 bg-[#2563eb] hover:bg-[#1d4ed8] text-white border border-[#93c5fd] font-bold rounded-xs text-[10px] cursor-pointer"
                             >
                               ▶ LOAD [A]
+                            </button>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleExportPilotEntry(entry);
+                              }}
+                              className="px-2 py-1 bg-[#0f172a] hover:bg-[#1e293b] text-[#4ade80] font-bold rounded-xs text-[9px] border border-[#22c55e]/50 cursor-pointer"
+                              title={`Export ${saveFileName}`}
+                            >
+                              📤 .SAVE
                             </button>
                             <button
                               type="button"

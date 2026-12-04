@@ -31,7 +31,11 @@ import {
   WeaponCategory,
   WeaponDefinition,
 } from '../../types';
-import { SpriteCanvasIcon } from './SatchelCanvases';
+import {
+  CodexEntryArtCanvas,
+  HighResEquipmentArtCanvas,
+  WeaponShapeIconCanvas,
+} from './SatchelCanvases';
 
 /**
  * Category tab identifier for the in-game Pilot Codex (`SatchelCodexTab`).
@@ -515,20 +519,17 @@ export const SatchelCodexTab: React.FC<SatchelCodexTabProps> = ({ state }) => {
                 onClick={() => openEntryInspector(enemy.type)}
                 className="w-full px-2.5 py-2 hover:bg-[#1e293b]/70 flex items-center justify-between gap-2 text-left transition-colors cursor-pointer"
               >
-                <div className="flex items-center gap-2 min-w-0">
-                  {enemy.sprite?.base64 ? (
-                    <SpriteCanvasIcon
-                      base64={enemy.sprite.base64}
-                      cellWidth={enemy.sprite.cellWidth || 16}
-                      cellHeight={enemy.sprite.cellHeight || 16}
-                      sizeClass="w-5 h-5 shrink-0"
-                    />
-                  ) : (
-                    <span
-                      className="w-3.5 h-3.5 rounded-xs inline-block border border-black/40 shrink-0"
-                      style={{ backgroundColor: enemy.emissiveColor || '#f43f5e' }}
-                    />
-                  )}
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <CodexEntryArtCanvas
+                    kind="enemy"
+                    title={enemy.name}
+                    accentColor={enemy.emissiveColor || '#f43f5e'}
+                    spriteBase64={enemy.sprite?.base64}
+                    spriteCellWidth={enemy.sprite?.cellWidth || 16}
+                    spriteCellHeight={enemy.sprite?.cellHeight || 16}
+                    subKind={enemy.faction || enemy.type}
+                    sizeClass="w-7 h-7"
+                  />
                   <div className="min-w-0 truncate">
                     <span className="font-bold text-[#f8fafc] text-[11px]">{enemy.name}</span>
                     <span className="text-[#64748b] mx-1.5">·</span>
@@ -567,17 +568,12 @@ export const SatchelCodexTab: React.FC<SatchelCodexTabProps> = ({ state }) => {
                   onClick={() => openEntryInspector(w.id)}
                   className="w-full px-2.5 py-2 hover:bg-[#1e293b]/70 flex items-center justify-between gap-2 text-left transition-colors cursor-pointer"
                 >
-                  <div className="flex items-center gap-2 min-w-0">
-                    {w.iconSprite?.base64 && (
-                      <SpriteCanvasIcon
-                        base64={w.iconSprite.base64}
-                        col={w.iconSprite.col || 0}
-                        row={w.iconSprite.row || 0}
-                        cellWidth={w.iconSprite.cellWidth || 16}
-                        cellHeight={w.iconSprite.cellHeight || 16}
-                        sizeClass="w-5 h-5 shrink-0"
-                      />
-                    )}
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <WeaponShapeIconCanvas
+                      weaponId={w.id}
+                      state={state}
+                      sizeClass="w-7 h-7"
+                    />
                     <div className="min-w-0 truncate">
                       <span className="font-bold text-[#ffd27d] text-[11px]">{w.name}</span>
                       <span className="text-[#64748b] mx-1.5">·</span>
@@ -616,20 +612,19 @@ export const SatchelCodexTab: React.FC<SatchelCodexTabProps> = ({ state }) => {
                   onClick={() => openEntryInspector(item.id)}
                   className="w-full px-2.5 py-2 hover:bg-[#1e293b]/70 flex items-center justify-between gap-2 text-left transition-colors cursor-pointer"
                 >
-                  <div className="flex items-center gap-2 min-w-0">
-                    {item.iconSprite?.base64 ? (
-                      <SpriteCanvasIcon
-                        base64={item.iconSprite.base64}
-                        cellWidth={item.iconSprite.cellWidth || 16}
-                        cellHeight={item.iconSprite.cellHeight || 16}
-                        sizeClass="w-5 h-5 shrink-0"
-                      />
-                    ) : (
-                      <span
-                        className="w-3.5 h-3.5 rounded-xs inline-block border border-black/40 shrink-0"
-                        style={{ backgroundColor: item.iconColor }}
-                      />
-                    )}
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <CodexEntryArtCanvas
+                      kind="item"
+                      title={item.name}
+                      accentColor={item.iconColor || '#50fa7b'}
+                      spriteBase64={item.iconSprite?.base64}
+                      spriteCol={item.iconSprite?.col || 0}
+                      spriteRow={item.iconSprite?.row || 0}
+                      spriteCellWidth={item.iconSprite?.cellWidth || 16}
+                      spriteCellHeight={item.iconSprite?.cellHeight || 16}
+                      subKind={isGem ? 'gemstone' : item.category}
+                      sizeClass="w-7 h-7"
+                    />
                     <div className="min-w-0 truncate">
                       <span className="font-bold text-[#50fa7b] text-[11px]">{item.name}</span>
                       <span className="text-[#64748b] mx-1.5">·</span>
@@ -666,12 +661,21 @@ export const SatchelCodexTab: React.FC<SatchelCodexTabProps> = ({ state }) => {
                 onClick={() => openEntryInspector(entry.id)}
                 className="w-full px-2.5 py-2 hover:bg-[#1e293b]/70 flex items-center justify-between gap-2 text-left transition-colors cursor-pointer"
               >
-                <div className="min-w-0 truncate">
-                  <span className="font-bold text-[11px]" style={{ color: entry.badgeColor }}>
-                    {entry.title}
-                  </span>
-                  <span className="text-[#64748b] mx-1.5">·</span>
-                  <span className="text-[9px] text-[#94a3b8]">{entry.subtitle}</span>
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <CodexEntryArtCanvas
+                    kind="chronicle"
+                    title={entry.title}
+                    accentColor={entry.badgeColor}
+                    subKind={entry.kind}
+                    sizeClass="w-7 h-7"
+                  />
+                  <div className="min-w-0 truncate">
+                    <span className="font-bold text-[11px]" style={{ color: entry.badgeColor }}>
+                      {entry.title}
+                    </span>
+                    <span className="text-[#64748b] mx-1.5">·</span>
+                    <span className="text-[9px] text-[#94a3b8]">{entry.subtitle}</span>
+                  </div>
                 </div>
                 <div className="flex items-center gap-2 shrink-0 text-[9px] text-[#94a3b8]">
                   <span className="uppercase">{entry.kind}</span>
@@ -707,15 +711,17 @@ export const SatchelCodexTab: React.FC<SatchelCodexTabProps> = ({ state }) => {
               {activeEnemy && (
                 <>
                   <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2.5">
-                      {activeEnemy.sprite?.base64 && (
-                        <SpriteCanvasIcon
-                          base64={activeEnemy.sprite.base64}
-                          cellWidth={activeEnemy.sprite.cellWidth || 16}
-                          cellHeight={activeEnemy.sprite.cellHeight || 16}
-                          sizeClass="w-8 h-8"
-                        />
-                      )}
+                    <div className="flex items-center gap-3">
+                      <CodexEntryArtCanvas
+                        kind="enemy"
+                        title={activeEnemy.name}
+                        accentColor={activeEnemy.emissiveColor || '#f43f5e'}
+                        spriteBase64={activeEnemy.sprite?.base64}
+                        spriteCellWidth={activeEnemy.sprite?.cellWidth || 16}
+                        spriteCellHeight={activeEnemy.sprite?.cellHeight || 16}
+                        subKind={activeEnemy.faction || activeEnemy.type}
+                        sizeClass="w-14 h-14"
+                      />
                       <div>
                         <div className="text-[13px] font-bold text-[#f8fafc]">
                           {activeEnemy.name}
@@ -788,17 +794,12 @@ export const SatchelCodexTab: React.FC<SatchelCodexTabProps> = ({ state }) => {
                     return (
                       <>
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex items-center gap-2.5">
-                            {activeWeapon.iconSprite?.base64 && (
-                              <SpriteCanvasIcon
-                                base64={activeWeapon.iconSprite.base64}
-                                col={activeWeapon.iconSprite.col || 0}
-                                row={activeWeapon.iconSprite.row || 0}
-                                cellWidth={activeWeapon.iconSprite.cellWidth || 16}
-                                cellHeight={activeWeapon.iconSprite.cellHeight || 16}
-                                sizeClass="w-8 h-8"
-                              />
-                            )}
+                          <div className="flex items-center gap-3">
+                            <HighResEquipmentArtCanvas
+                              state={state}
+                              itemIdOrName={activeWeapon.id}
+                              sizeClass="w-16 h-16"
+                            />
                             <div>
                               <div className="text-[13px] font-bold text-[#ffd27d]">
                                 {activeWeapon.name}
@@ -889,20 +890,19 @@ export const SatchelCodexTab: React.FC<SatchelCodexTabProps> = ({ state }) => {
                     return (
                       <>
                         <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2.5">
-                            {activeItem.iconSprite?.base64 ? (
-                              <SpriteCanvasIcon
-                                base64={activeItem.iconSprite.base64}
-                                cellWidth={activeItem.iconSprite.cellWidth || 16}
-                                cellHeight={activeItem.iconSprite.cellHeight || 16}
-                                sizeClass="w-8 h-8"
-                              />
-                            ) : (
-                              <span
-                                className="w-5 h-5 rounded-xs inline-block border border-black/40"
-                                style={{ backgroundColor: activeItem.iconColor }}
-                              />
-                            )}
+                          <div className="flex items-center gap-3">
+                            <CodexEntryArtCanvas
+                              kind="item"
+                              title={activeItem.name}
+                              accentColor={activeItem.iconColor || '#50fa7b'}
+                              spriteBase64={activeItem.iconSprite?.base64}
+                              spriteCol={activeItem.iconSprite?.col || 0}
+                              spriteRow={activeItem.iconSprite?.row || 0}
+                              spriteCellWidth={activeItem.iconSprite?.cellWidth || 16}
+                              spriteCellHeight={activeItem.iconSprite?.cellHeight || 16}
+                              subKind={isGem ? 'gemstone' : activeItem.category}
+                              sizeClass="w-14 h-14"
+                            />
                             <div>
                               <div className="text-[13px] font-bold text-[#50fa7b]">
                                 {activeItem.name}
@@ -943,15 +943,24 @@ export const SatchelCodexTab: React.FC<SatchelCodexTabProps> = ({ state }) => {
 
               {activeChronicle && (
                 <>
-                  <div>
-                    <div
-                      className="text-[13px] font-bold"
-                      style={{ color: activeChronicle.badgeColor }}
-                    >
-                      {activeChronicle.title}
-                    </div>
-                    <div className="text-[9px] text-[#94a3b8]">
-                      {activeChronicle.kind.toUpperCase()} · {activeChronicle.subtitle}
+                  <div className="flex items-center gap-3">
+                    <CodexEntryArtCanvas
+                      kind="chronicle"
+                      title={activeChronicle.title}
+                      accentColor={activeChronicle.badgeColor}
+                      subKind={activeChronicle.kind}
+                      sizeClass="w-14 h-14"
+                    />
+                    <div>
+                      <div
+                        className="text-[13px] font-bold"
+                        style={{ color: activeChronicle.badgeColor }}
+                      >
+                        {activeChronicle.title}
+                      </div>
+                      <div className="text-[9px] text-[#94a3b8]">
+                        {activeChronicle.kind.toUpperCase()} · {activeChronicle.subtitle}
+                      </div>
                     </div>
                   </div>
 

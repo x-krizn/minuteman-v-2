@@ -2007,7 +2007,7 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
     chainStep: 1,
     prerequisiteLabel: 'None',
     cat: 'Frame Plating & Defense',
-    reqEq: 'Any Shield equipped',
+    reqEq: 'Shields: Buckler, Heater, Tower, Norman, Scutum, Corona, Mote, Disc, Rhom',
     effect:
       'Forward dash/sprint while holding Block (`[Y]`) slams into targets with `1.4x` directional charge mass (`m_eff`), dealing Impact damage and +35% Stagger.',
     tradeOff: '+4 Heat on impact',
@@ -2031,7 +2031,8 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
     prerequisiteFeatId: 'shield_charge',
     prerequisiteLabel: 'M-01 Shield Charge',
     cat: 'Frame Plating & Defense',
-    reqEq: '1H Ranged/Caster + Shield',
+    reqEq:
+      '1H Caster / Bow (Bolt Caster, Beam Caster, Arc Caster, Pulse Caster, Wave Caster, Blast Caster, Self Bow, Short Bow) + Shield (Buckler, Heater, Tower, Norman, Scutum, Corona, Mote, Disc, Rhom)',
     effect:
       'Allows firing 1H Ranged/Caster weapons while maintaining Sustained Directional Block (`Mode A`) at 70% mitigation.',
     tradeOff: '+20% weapon spread & +3 Heat per guarded shot',
@@ -2054,7 +2055,8 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
     chainStep: 3,
     prerequisiteLabel: 'None',
     cat: 'Melee & CQC',
-    reqEq: 'Any Off-Hand Weapon or Buckler',
+    reqEq:
+      'Off-Hand Blade, Shield, or Sidearm (Wakizashi, Cinquedea, Katana, Buckler, Heater, Norman, Scutum, Disc, Mote, Rhom, Kaad, Pangao)',
     effect:
       'Unlocks manual `Mode A (Block)` / `Mode B (Parry)` switching on `LOADOUT` (`Rule P-10`); expands Parry window by `+0.08s` (`0.42s` total) and allows deflecting ranged projectiles.',
     tradeOff: '-15% sustained Mode A Block mitigation',
@@ -2078,7 +2080,8 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
     anyPrerequisiteFeatIds: ['off_hand_deflection', 'shield_charge'],
     prerequisiteLabel: 'M-03 Off-Hand Deflection or M-01 Shield Charge',
     cat: 'Melee & CQC',
-    reqEq: 'Melee Weapon or Shield',
+    reqEq:
+      'Any Melee Weapon (Blades, Spears, Impact & Axes, Kaad, Pangao) or Shield (Buckler, Heater, Tower, Norman, Scutum, Corona, Mote, Disc, Rhom)',
     effect:
       'Successful Parry or Perfect Block vents 14 Heat, restores +15 Shield, and empowers your next attack within `2.0s` with +35% BCU and +50% DUR Shred.',
     tradeOff: '+0.15s recovery on whiffed Parry',
@@ -2102,7 +2105,8 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
     prerequisiteFeatId: 'attrition_riposte',
     prerequisiteLabel: 'M-04 Attrition Riposte',
     cat: 'Melee & CQC',
-    reqEq: 'Any Melee Weapon',
+    reqEq:
+      'Any Melee Weapon (Blades: Straight, Blades: Curved, Spears, Impact & Axes, Kaad, Pangao)',
     effect:
       'Landing a Parry or Perfect Block can immediately cancel into a 180-degree sweeping counter-cleave with Hyper-Armor and +25% range.',
     tradeOff: '+6 Heat on counter-cleave',
@@ -2127,7 +2131,8 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
     chainStep: 1,
     prerequisiteLabel: 'None',
     cat: 'Melee & CQC',
-    reqEq: 'Any Cleaving Melee Weapon (Blades, Axes, Polearms)',
+    reqEq:
+      'Blades, Axes, or Polearms (Arming Sword, Bastard Sword, Zweihander, Flamberge, Executioner Sword, Katana, Odachi, Falx, Dadao, Battle Axe, Labrys, Parashu, Partisan, Spetum, Broad Spear, Winged Spear)',
     effect:
       'Melee combo finishers and Action 2 cleaves project a 4.5m crescent arclight wave dealing +25% bonus Wave damage along the swing arc.',
     tradeOff: '+5 Heat per finisher wave',
@@ -2151,7 +2156,8 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
     prerequisiteFeatId: 'radiant_cleave',
     prerequisiteLabel: 'M-06 Radiant Cleave',
     cat: 'Melee & CQC',
-    reqEq: 'Heavy Melee Weapon or Reactor Heat > 50%',
+    reqEq:
+      'Any Melee Weapon (Blades: Straight, Blades: Curved, Spears, Impact & Axes, Kaad, Pangao)',
     effect:
       'Consumes 12 Reactor Heat on heavy melee swings to ignite the blade/head, dealing +35% Blast/Burn damage and +40% Armor Durability (`DUR`) Shred.',
     tradeOff: 'Cannot trigger below 15 Heat',
@@ -2175,7 +2181,8 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
     prerequisiteFeatId: 'radiant_cleave',
     prerequisiteLabel: 'M-06 Radiant Cleave',
     cat: 'Melee & CQC',
-    reqEq: '2H Melee Weapon or Blunt/Axe',
+    reqEq:
+      'Impact & Axes, Polearms, or Greatswords (Cudgel, Mace, Spike, Hammer, Mallet, Tomahawk, Parashu, Labrys, Battle Axe, Zweihander, Flamberge, Executioner Sword, Bastard Sword, Odachi, Dadao, Falx, Partisan, Spetum, Pike, Broad Spear, Boar Spear, Lance)',
     effect:
       'Hitting 2 or more targets—or landing a heavy finisher—inflicts `Concussive Suppression` (-30% target attack tempo and -25% accuracy for `4s`).',
     tradeOff: '-8% base swing speed',
@@ -2200,7 +2207,8 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
     chainStep: 1,
     prerequisiteLabel: 'None',
     cat: 'Melee & CQC',
-    reqEq: 'Light / Medium Melee or Bow',
+    reqEq:
+      'Any Melee Weapon or Bow (Blades: Curved, Blades: Straight, Spears, Impact & Axes, Kaad, Pangao, Self Bow, Short Bow, Flat Bow, Recurve Bow, Reflex Bow, Composite Bow, Long Bow, Compound Bow, Great Bow)',
     effect:
       'Attacks striking a target’s rear or flank 120-degree arc deal +30% bonus damage and ignore 25% of Armor Threshold (`THR`).',
     tradeOff: '-5% frontal clash impulse',
@@ -2224,7 +2232,7 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
     prerequisiteFeatId: 'backstab_mastery',
     prerequisiteLabel: 'M-09 Backstab Mastery',
     cat: 'Melee & CQC',
-    reqEq: 'Active Stealth / Unaware Target',
+    reqEq: 'Any Melee Weapon, Bow, or Caster (Active Stealth / Unaware Target)',
     effect:
       'First strike breaking Stealth is a guaranteed Critical Hit (+50% crit damage bonus) and silences target active skills for `2.5s`.',
     tradeOff: 'Applies 0.75s Revealed lockout after strike',
@@ -2248,7 +2256,7 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
     prerequisiteFeatId: 'assassinate',
     prerequisiteLabel: 'M-10 Assassinate',
     cat: 'Ballistics & Ordnance',
-    reqEq: 'Stealth or >= 10m Range',
+    reqEq: 'Any Melee Weapon, Bow, Caster, or Carrier (Stealth or >= 10m Range)',
     effect:
       'Opening strikes against targets above 80% HP bypass 60% of Layer 1 Shields and deal +40% Stagger damage.',
     tradeOff: '8s cooldown per target',
@@ -2272,7 +2280,8 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
     prerequisiteFeatId: 'backstab_mastery',
     prerequisiteLabel: 'M-09 Backstab Mastery',
     cat: 'Melee & CQC',
-    reqEq: 'Pierce / Slash Weapons',
+    reqEq:
+      'Blades, Spears, Spike, or Bows (Wakizashi, Katana, Khopesh, Shotel, Odachi, Kilij, Falx, Dao, Dadao, Cinquedea, Spatha, Falchion, Arming Sword, Bastard Sword, Messer, Zweihander, Flamberge, Executioner Sword, Short Spear, Winged Spear, Javelin, Spetum, Broad Spear, Partisan, Pike, Boar Spear, Lance, Spike, Self Bow, Short Bow, Flat Bow, Recurve Bow, Reflex Bow, Composite Bow, Long Bow, Compound Bow, Great Bow)',
     effect:
       'Critical hits and sweet-spot tip strikes sever actuator lines, inflicting `Internal Bleed / Flux Leak` (`18` damage/sec for `4s` and -20% target turn rate).',
     tradeOff: 'Ineffective against unbroken Layer 1 Shields',
@@ -2297,7 +2306,8 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
     prerequisiteFeatIds: ['assassinate', 'phase_step'],
     prerequisiteLabel: 'M-10 Assassinate + 0.10 Phase Step',
     cat: 'Melee & CQC',
-    reqEq: 'Melee Weapon + 0.10 Phase Step',
+    reqEq:
+      'Any Melee Weapon (Blades: Curved, Blades: Straight, Spears, Impact & Axes, Kaad, Pangao) + 0.10 Phase Step',
     effect:
       'Triggering a melee attack within `0.8s` of a `Phase Step` blink warps you directly behind the locked target’s rear arc and grants +30% BCU.',
     tradeOff: '+6 Heat on warp-strike',
@@ -2321,10 +2331,11 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
     prerequisiteFeatId: 'dimensional_strike',
     prerequisiteLabel: 'M-13 Dimensional Strike',
     cat: 'Melee & CQC',
-    reqEq: 'Light Load + Melee Weapon',
+    reqEq:
+      'Any Melee Weapon (Blades: Curved, Blades: Straight, Spears, Impact & Axes, Kaad, Pangao)',
     effect:
       'Capstone: Action 5 executes a 3-step phase-blink chain strike across up to 3 targets (`100%` BCU per hit, full i-frames during blinks) and returns you to stealth for `2.0s` on kill.',
-    tradeOff: 'Requires Light Load (`<= 45% WT`); +18 Heat',
+    tradeOff: '+18 Heat on phase-blink chain; counts toward Rule P-03 Tier V cap',
     gems: ['charoite', 'kyanite', 'spinel'],
     modifiers: { damageMult: 1.32, moveSpeedMult: 1.15, cooldownMult: 0.85 },
   },
@@ -2345,7 +2356,8 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
     prerequisiteFeatId: 'perfect_ambush',
     prerequisiteLabel: 'M-11 Perfect Ambush',
     cat: 'Ballistics & Ordnance',
-    reqEq: 'Stationary (μ = 0) + Stealth + Ranged Weapon',
+    reqEq:
+      'Bows or Casters (Self Bow, Short Bow, Flat Bow, Recurve Bow, Reflex Bow, Composite Bow, Long Bow, Compound Bow, Great Bow, Bolt Caster, Beam Caster, Arc Caster, Pulse Caster, Wave Caster, Blast Caster, Nova Caster, Meteoric Caster, Stellar Caster)',
     effect:
       'Capstone: Stationary (`μ = 0`) stealth attacks with any ranged weapon deal +125% precision damage and bypass 100% of Armor Threshold (`THR`).',
     tradeOff: 'Applies 0.75s Revealed debuff on shot release; charging prevents stealth',

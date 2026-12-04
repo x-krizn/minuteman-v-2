@@ -529,6 +529,146 @@ export function deletePilotFromRoster(pilotId: string): OrionSavedPilotEntry[] {
 }
 
 /**
+ * Formats the canonical save filename `ORION_<Character_name>.save` for a pilot callsign.
+ */
+export function formatOrionSaveFilename(pilotName: string): string {
+  const cleaned = (pilotName || 'Pilot')
+    .trim()
+    .replace(/[^a-zA-Z0-9_-]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+  return `ORION_${cleaned || 'Pilot'}.save`;
+}
+
+/**
+ * Exports either a saved roster entry (`OrionSavedPilotEntry`) or the live `OrionState`
+ * as a JSON-formatted `.save` file named `ORION_<Character_name>.save`.
+ */
+export function exportOrionPilotSaveFile(
+  target: OrionSavedPilotEntry | OrionState
+): string | null {
+  try {
+    let pilotName = 'Pilot';
+    let jsonPayload = '';
+
+    if ('savedDataJson' in target && typeof target.savedDataJson === 'string') {
+      pilotName = target.pilotName || 'Pilot';
+      try {
+        const parsed = JSON.parse(target.savedDataJson);
+        pilotName = parsed.pilotName || pilotName;
+        jsonPayload = JSON.stringify(parsed, null, 2);
+      } catch {
+        jsonPayload = target.savedDataJson;
+      }
+    } else {
+      const state = target as OrionState;
+      saveOrionGame(state);
+      const serialized = serializeOrionSaveData(state);
+      pilotName = serialized.pilotName || 'Pilot';
+      jsonPayload = JSON.stringify(serialized, null, 2);
+    }
+
+    const filename = formatOrionSaveFilename(pilotName);
+    if (typeof document !== 'undefined' && typeof Blob !== 'undefined') {
+      const blob = new Blob([jsonPayload], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+    }
+    return filename;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Imports a `.save` or `.json` save file (treating `.save` identically to `.json`),
+ * validates and normalizes the pilot payload, upserts the pilot into the saved roster,
+ * and optionally loads the pilot immediately into `activeState`.
+ */
+export function importOrionPilotSaveJson(
+  rawText: string,
+  activeState?: OrionState | null,
+  autoLoadIntoState: boolean = false
+): { ok: boolean; entry?: OrionSavedPilotEntry; error?: string } {
+  try {
+    const trimmed = (rawText || '').trim();
+    if (!trimmed) {
+      return { ok: false, error: 'SAVE FILE IS EMPTY' };
+    }
+    const parsed = JSON.parse(trimmed);
+    const candidate = Array.isArray(parsed) ? parsed[0] : parsed;
+    if (!candidate || typeof candidate !== 'object') {
+      return { ok: false, error: 'INVALID SAVE FORMAT' };
+    }
+
+    // Support both raw serialized save payloads and roster wrapper objects with `savedDataJson`
+    const saveData =
+      typeof candidate.savedDataJson === 'string'
+        ? JSON.parse(candidate.savedDataJson)
+        : candidate;
+
+    if (!saveData || typeof saveData !== 'object') {
+      return { ok: false, error: 'UNRECOGNIZED SAVE PAYLOAD' };
+    }
+
+    const rawTrait = saveData.traitLine as TraitLine;
+    const validTrait: TraitLine =
+      rawTrait && rawTrait in TRAIT_REGISTRY ? rawTrait : 'Warrior';
+    const trait = TRAIT_REGISTRY[validTrait] || TRAIT_REGISTRY.Warrior;
+    const pilotName =
+      typeof saveData.pilotName === 'string' && saveData.pilotName.trim()
+        ? saveData.pilotName.trim().slice(0, 22)
+        : `Pilot ${validTrait}`;
+    const pilotId =
+      typeof saveData.pilotId === 'string' && saveData.pilotId.trim()
+        ? saveData.pilotId.trim()
+        : `pilot_${validTrait.toLowerCase()}_${pilotName
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '_')}_${Date.now().toString(36)}`;
+
+    saveData.pilotId = pilotId;
+    saveData.pilotName = pilotName;
+    saveData.traitLine = validTrait;
+
+    const canonicalJson = JSON.stringify(saveData);
+    const entry: OrionSavedPilotEntry = {
+      pilotId,
+      pilotName,
+      traitLine: validTrait,
+      frameModel: trait.frameModel || 'PNSY W416',
+      reactor: saveData.reactor || trait.reactor,
+      level: typeof saveData.level === 'number' ? Math.max(1, saveData.level) : 1,
+      areaId: saveData.areaId || 'm00_the_bog',
+      room: saveData.room || '0,0',
+      tutorialActive: Boolean(saveData.tutorialActive ?? false),
+      updatedAt: Date.now(),
+      savedDataJson: canonicalJson,
+    };
+
+    const roster = loadPilotRoster();
+    const nextRoster = [
+      entry,
+      ...roster.filter((r) => r.pilotId !== entry.pilotId),
+    ].slice(0, 16);
+    localStorage.setItem(ORION_PILOT_ROSTER_KEY, JSON.stringify(nextRoster));
+    localStorage.setItem(ORION_ACTIVE_SAVE_KEY, canonicalJson);
+
+    if (autoLoadIntoState && activeState) {
+      loadPilotFromRoster(activeState, entry.pilotId);
+    }
+    notifyOrionStateChange();
+    return { ok: true, entry };
+  } catch {
+    return { ok: false, error: 'INVALID .SAVE / .JSON FILE' };
+  }
+}
+
+/**
  * §2.4 Pilot Creation (LOCKED):
  * Created at New Game: trait line selection, then pilot name, then start at Level 1
  * in the starting zone (M00 The Bog 0,0) with that trait line's default loadout.

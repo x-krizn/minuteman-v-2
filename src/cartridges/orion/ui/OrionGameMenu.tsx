@@ -10,9 +10,12 @@ import { getClassUtilityDefinition } from '../database/equipment';
 import {
   createNewPilotGame,
   deletePilotFromRoster,
+  exportOrionPilotSaveFile,
   formatOrionLoreLabel,
+  formatOrionSaveFilename,
   getOrionGraphicsSettings,
   getOrionStateRef,
+  importOrionPilotSaveJson,
   loadOrionGame,
   loadPilotFromRoster,
   loadPilotRoster,
@@ -79,6 +82,7 @@ export const OrionGameMenu: React.FC<OrionGameMenuProps> = ({
 
   const toastTimerRef = useRef<number | null>(null);
   const resumeTimerRef = useRef<number | null>(null);
+  const saveImportInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     const unsubGfx = subscribeOrionGraphicsSettings((next) => {
@@ -162,6 +166,52 @@ export const OrionGameMenu: React.FC<OrionGameMenuProps> = ({
     const updated = deletePilotFromRoster(pilotId);
     setRoster(updated);
     showToast(`REMOVED "${pilotName.toUpperCase()}" FROM ROSTER`);
+  };
+
+  const handleExportActivePilot = () => {
+    const state = getOrionStateRef();
+    if (!state) return;
+    const filename = exportOrionPilotSaveFile(state);
+    setRoster(loadPilotRoster());
+    if (filename) {
+      soundSystem.playSelect();
+      showToast(`EXPORTED ${filename}`);
+    } else {
+      showToast('EXPORT FAILED');
+    }
+  };
+
+  const handleExportPilotEntry = (entry: OrionSavedPilotEntry) => {
+    const filename = exportOrionPilotSaveFile(entry);
+    if (filename) {
+      soundSystem.playSelect();
+      showToast(`EXPORTED ${filename}`);
+    } else {
+      showToast('EXPORT FAILED');
+    }
+  };
+
+  const handleImportSaveFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const content = typeof reader.result === 'string' ? reader.result : '';
+      const state = getOrionStateRef();
+      const res = importOrionPilotSaveJson(content, state, false);
+      if (res.ok && res.entry) {
+        setRoster(loadPilotRoster());
+        soundSystem.playPowerup();
+        showToast(
+          `IMPORTED "${res.entry.pilotName.toUpperCase()}" (${formatOrionSaveFilename(res.entry.pilotName)})`
+        );
+      } else {
+        soundSystem.playMenuBeep();
+        showToast(res.error || 'FAILED TO IMPORT .SAVE / .JSON FILE');
+      }
+    };
+    reader.readAsText(file);
   };
 
   const handleCreateNewPilot = () => {
@@ -339,19 +389,49 @@ export const OrionGameMenu: React.FC<OrionGameMenuProps> = ({
           </div>
         </div>
       ) : subView === 'load_roster' ? (
-        /* Subview 2: PILOT ROSTER (SAVE / LOAD / NEW PILOT) */
+        /* Subview 2: PILOT ROSTER (SAVE / LOAD / EXPORT / IMPORT / NEW PILOT) */
         <div className="flex-1 overflow-y-auto space-y-2 pr-1 text-[10px] leading-snug">
+          <input
+            ref={saveImportInputRef}
+            type="file"
+            accept=".save,.json,application/json"
+            onChange={handleImportSaveFileChange}
+            className="hidden"
+          />
           <div className="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-[#334155]">
             <span className="font-bold text-[#facc15] text-[11px]">
               PILOT ROSTER ({roster.length} SAVED)
             </span>
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 flex-wrap">
               <button
                 type="button"
                 onClick={handleSave}
                 className="px-2.5 py-1 bg-[#065f46] hover:bg-[#047857] text-[#a7f3d0] border border-[#10b981]/50 font-bold text-[10px] rounded-xs cursor-pointer"
               >
-                💾 Save Active Pilot
+                💾 Save Active
+              </button>
+              <button
+                type="button"
+                onClick={handleExportActivePilot}
+                className="px-2.5 py-1 bg-[#0f172a] hover:bg-[#1e293b] text-[#4ade80] border border-[#22c55e]/50 font-bold text-[10px] rounded-xs cursor-pointer"
+                title={
+                  activeState
+                    ? `Export ${formatOrionSaveFilename(activeState.pilotName)}`
+                    : 'Export Active Pilot (.save)'
+                }
+              >
+                📤 Export .save
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  soundSystem.playSelect();
+                  saveImportInputRef.current?.click();
+                }}
+                className="px-2.5 py-1 bg-[#0f172a] hover:bg-[#1e293b] text-[#38bdf8] border border-[#38bdf8]/60 font-bold text-[10px] rounded-xs cursor-pointer"
+                title="Import an ORION_Character_name.save or .json file"
+              >
+                📥 Import .save/.json
               </button>
               <button
                 type="button"
@@ -369,13 +449,23 @@ export const OrionGameMenu: React.FC<OrionGameMenuProps> = ({
           {roster.length === 0 ? (
             <div className="p-6 bg-[#0b111e] border border-[#1e293b] rounded-xs text-center space-y-2">
               <div className="text-[#94a3b8] text-[10px]">No saved pilots in roster yet.</div>
-              <div className="flex justify-center gap-2">
+              <div className="flex justify-center gap-2 flex-wrap">
                 <button
                   type="button"
                   onClick={() => setSubView('new_pilot')}
                   className="px-3 py-1 bg-[#facc15] text-[#05070a] font-bold rounded-xs text-[10px] cursor-pointer"
                 >
                   + Create New Pilot
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundSystem.playSelect();
+                    saveImportInputRef.current?.click();
+                  }}
+                  className="px-3 py-1 bg-[#0f172a] border border-[#38bdf8]/60 text-[#38bdf8] font-bold rounded-xs text-[10px] cursor-pointer"
+                >
+                  📥 Import .save / .json
                 </button>
                 <button
                   type="button"
@@ -398,6 +488,7 @@ export const OrionGameMenu: React.FC<OrionGameMenuProps> = ({
                       : 'M00 The Bog';
                 const zoneLabel = formatOrionLoreLabel(rawZoneLabel, devMode);
                 const kitProfile = TRAIT_REGISTRY[entry.traitLine];
+                const saveFileName = formatOrionSaveFilename(entry.pilotName);
                 return (
                   <div
                     key={entry.pilotId}
@@ -416,6 +507,9 @@ export const OrionGameMenu: React.FC<OrionGameMenuProps> = ({
                         <span className="text-[9px] text-[#94a3b8]">
                           · {entry.frameModel} · {zoneLabel}
                         </span>
+                        <span className="text-[9px] text-[#64748b] font-mono">
+                          ({saveFileName})
+                        </span>
                         {isCurrent && (
                           <span className="text-[9px] text-[#4ade80] font-bold">· ACTIVE</span>
                         )}
@@ -428,6 +522,14 @@ export const OrionGameMenu: React.FC<OrionGameMenuProps> = ({
                         className="px-2.5 py-1 bg-[#0284c7] hover:bg-[#0369a1] text-white font-bold text-[10px] rounded-xs cursor-pointer"
                       >
                         Load
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleExportPilotEntry(entry)}
+                        className="px-2 py-1 bg-[#0f172a] hover:bg-[#1e293b] text-[#4ade80] font-bold text-[9px] rounded-xs border border-[#22c55e]/50 cursor-pointer"
+                        title={`Export ${saveFileName}`}
+                      >
+                        📤 .save
                       </button>
                       <button
                         type="button"

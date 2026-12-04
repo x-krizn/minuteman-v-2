@@ -491,14 +491,14 @@ export const SatchelArmoryTab: React.FC<SatchelArmoryTabProps> = ({
                   <div className="text-[9px] text-[#cbd5e1] mt-0.5 leading-snug">
                     {boundRelicSlot.mechanicSummary}
                   </div>
-                  <div className="text-[8px] text-[#94a3b8] mt-1">
+                  <div className="text-[9px] text-[#94a3b8] mt-1">
                     <b className="text-[#ffd27d]">RELIC SOURCE:</b>{' '}
                     {boundRelicSlot.acquisitionSource}
                   </div>
                 </div>
 
                 <div className="flex items-center justify-between gap-1 pt-1 border-t border-[#1e293b]">
-                  <span className="text-[8px] text-[#7dd3fc] font-mono">
+                  <span className="text-[9px] text-[#7dd3fc] font-mono">
                     HOOK: {boundRelicSlot.grantedEngineHooks.join(' · ')}
                   </span>
                   {installedRelic ? (
@@ -570,7 +570,7 @@ export const SatchelArmoryTab: React.FC<SatchelArmoryTabProps> = ({
                         : 'Balmung is a strict two-handed singularity Zweihander (20 WT). Equipping Balmung locks Side Hand (Slot 2) while leaving the dorsal Aux Launcher mount (Slot 3) free.'}
                   </div>
                 </div>
-                <div className="text-[8px] text-[#7dd3fc] font-mono pt-1 border-t border-[#1e293b]">
+                <div className="text-[9px] text-[#7dd3fc] font-mono pt-1 border-t border-[#1e293b]">
                   ACTIVE ENGINE HOOKS: {modProfile.activeLegendaryHooks.join(' · ')}
                 </div>
               </div>
@@ -689,7 +689,7 @@ export const SatchelArmoryTab: React.FC<SatchelArmoryTabProps> = ({
                     )}
                   </div>
                   <span
-                    className={`px-1.5 py-0.2 rounded-[2px] text-[8px] font-bold border ${
+                    className={`px-1.5 py-0.2 rounded-[2px] text-[9px] font-bold border ${
                       modProfile.puristResonanceActive
                         ? 'bg-[#052e16] text-[#86efac] border-[#22c55e]/50'
                         : 'bg-[#2e1065] text-[#ddd6fe] border-[#a855f7]/50'
@@ -702,7 +702,7 @@ export const SatchelArmoryTab: React.FC<SatchelArmoryTabProps> = ({
                 </div>
                 {modProfile.puristResonance && (
                   <>
-                    <div className="text-[8px] text-[#7dd3fc] font-bold">
+                    <div className="text-[9px] text-[#7dd3fc] font-bold">
                       PAIRED DOCTRINE: {modProfile.puristResonanceTargetLabel}
                     </div>
                     <div className="text-[9px] text-[#86efac] leading-tight">
@@ -711,7 +711,7 @@ export const SatchelArmoryTab: React.FC<SatchelArmoryTabProps> = ({
                   </>
                 )}
                 {wDef.action1Signature && (
-                  <div className="text-[8px] text-[#cbd5e1] leading-tight pt-0.5 border-t border-[#1e293b]">
+                  <div className="text-[9px] text-[#cbd5e1] leading-tight pt-0.5 border-t border-[#1e293b]">
                     <b className="text-[#fde047]">Action 1 Signature:</b> {wDef.action1Signature}
                   </div>
                 )}
@@ -750,13 +750,13 @@ export const SatchelArmoryTab: React.FC<SatchelArmoryTabProps> = ({
                             notifyOrionStateChange();
                           }
                         }}
-                        className="px-1.5 py-0.2 bg-[#450a0a] hover:bg-[#7f1d1d] text-[#fca5a5] border border-[#ef4444]/50 rounded-xs text-[8px] font-bold cursor-pointer"
+                        className="px-1.5 py-0.2 bg-[#450a0a] hover:bg-[#7f1d1d] text-[#fca5a5] border border-[#ef4444]/50 rounded-xs text-[9px] font-bold cursor-pointer"
                       >
                         UNSOCKET
                       </button>
                     </div>
                   ) : (
-                    <span className="text-[8px] px-1.5 py-0.2 rounded-[2px] bg-[#1e293b] text-[#94a3b8] font-bold">
+                    <span className="text-[9px] px-1.5 py-0.2 rounded-[2px] bg-[#1e293b] text-[#94a3b8] font-bold">
                       EMPTY (0/1G)
                     </span>
                   )}
@@ -797,7 +797,7 @@ export const SatchelArmoryTab: React.FC<SatchelArmoryTabProps> = ({
                         }`}
                       >
                         <span
-                          className="font-bold text-[8px] flex items-center gap-1 truncate"
+                          className="font-bold text-[9px] flex items-center gap-1 truncate"
                           style={{ color: gem.hexColor }}
                         >
                           <SpriteCanvasIcon
@@ -806,7 +806,7 @@ export const SatchelArmoryTab: React.FC<SatchelArmoryTabProps> = ({
                           />
                           {gem.name}
                         </span>
-                        <span className="text-[8px] text-[#94a3b8] font-bold shrink-0">
+                        <span className="text-[9px] text-[#94a3b8] font-bold shrink-0">
                           {isCurrent ? 'ACTIVE' : isCheatMode ? '∞' : `×${invCount}`}
                         </span>
                       </button>
@@ -846,14 +846,14 @@ export const SatchelArmoryTab: React.FC<SatchelArmoryTabProps> = ({
                       <span className="text-[9px] font-bold text-[#c4b5fd]">
                         {fixedDomain} · [{domainLabels[fixedDomain].toUpperCase()}]
                       </span>
-                      <span className="text-[8px] px-1.5 py-0.2 rounded-[2px] font-bold bg-[#2e1065] text-[#e9d5ff] border border-[#a855f7]/50">
+                      <span className="text-[9px] px-1.5 py-0.2 rounded-[2px] font-bold bg-[#2e1065] text-[#e9d5ff] border border-[#a855f7]/50">
                         SEALED ASSEMBLY
                       </span>
                     </div>
-                    <div className="text-[8px] text-[#cbd5e1] leading-snug">
+                    <div className="text-[9px] text-[#cbd5e1] leading-snug">
                       {sealedSpecText}
                     </div>
-                    <div className="text-[8px] text-[#a78bfa] italic pt-0.5 border-t border-[#1e1b4b]">
+                    <div className="text-[9px] text-[#a78bfa] italic pt-0.5 border-t border-[#1e1b4b]">
                       Factory-sealed Magitech hardware domain — physical aftermarket mods locked.
                     </div>
                   </div>
@@ -913,16 +913,16 @@ export const SatchelArmoryTab: React.FC<SatchelArmoryTabProps> = ({
                           </div>
                           <div className="flex flex-wrap items-center gap-1 pt-0.5">
                             <span
-                              className={`text-[8px] px-1 py-0.2 rounded-[2px] font-bold border ${domainBadgeClass}`}
+                              className={`text-[9px] px-1 py-0.2 rounded-[2px] font-bold border ${domainBadgeClass}`}
                             >
                               {comp.domain}
                             </span>
                             {comp.damageTypeOverride && (
-                              <span className="text-[8px] px-1 py-0.2 rounded-[2px] font-bold bg-[#450a0a] text-[#fca5a5] border border-[#ef4444]/50">
+                              <span className="text-[9px] px-1 py-0.2 rounded-[2px] font-bold bg-[#450a0a] text-[#fca5a5] border border-[#ef4444]/50">
                                 DMG → {comp.damageTypeOverride.toUpperCase()}
                               </span>
                             )}
-                            <span className="text-[8px] text-[#94a3b8]">
+                            <span className="text-[9px] text-[#94a3b8]">
                               {(comp.statModifiers.weightDelta ?? 0) >= 0
                                 ? `+${comp.statModifiers.weightDelta ?? 0}`
                                 : (comp.statModifiers.weightDelta ?? 0)}{' '}
@@ -953,16 +953,16 @@ export const SatchelArmoryTab: React.FC<SatchelArmoryTabProps> = ({
                         </button>
                       </div>
 
-                      <div className="text-[8px] text-[#86efac] leading-tight">
+                      <div className="text-[9px] text-[#86efac] leading-tight">
                         + {comp.effectSummary}
                       </div>
-                      <div className="text-[8px] text-[#f87171] leading-tight">
+                      <div className="text-[9px] text-[#f87171] leading-tight">
                         − {comp.tradeOffSummary}
                       </div>
 
                       {/* Nested Component Gem Sockets (1G on Crafted, 1-3G on Looted) */}
                       <div className="pt-1 border-t border-[#1e293b] space-y-1">
-                        <div className="text-[8px] font-bold text-[#c084fc]">
+                        <div className="text-[9px] font-bold text-[#c084fc]">
                           COMPONENT GEM SOCKETS (
                           {slotState.socketedGems.filter(Boolean).length}/{comp.maxGemSlots}G):
                         </div>
@@ -983,7 +983,7 @@ export const SatchelArmoryTab: React.FC<SatchelArmoryTabProps> = ({
                                   setSelectedModSlotIndex(idx);
                                   setSelectedComponentGemSocketIdx(gIdx);
                                 }}
-                                className={`px-1.5 py-0.5 rounded-xs border text-[8px] font-bold flex items-center gap-1 cursor-pointer ${
+                                className={`px-1.5 py-0.5 rounded-xs border text-[9px] font-bold flex items-center gap-1 cursor-pointer ${
                                   isActiveSocket
                                     ? 'bg-[#3b0764] border-[#fde047] text-[#fde047]'
                                     : gDef
@@ -1060,7 +1060,7 @@ export const SatchelArmoryTab: React.FC<SatchelArmoryTabProps> = ({
                         soundSystem.playSelect();
                         setSelectedComponentGemSocketIdx(gIdx);
                       }}
-                      className={`px-1.5 py-0.5 rounded-xs text-[8px] font-bold border cursor-pointer ${
+                      className={`px-1.5 py-0.5 rounded-xs text-[9px] font-bold border cursor-pointer ${
                         clampedGemIdx === gIdx
                           ? 'bg-[#c084fc] text-[#05070a] border-[#fde047]'
                           : 'bg-[#05070a] text-[#cbd5e1] border-[#334155]'
@@ -1124,7 +1124,7 @@ export const SatchelArmoryTab: React.FC<SatchelArmoryTabProps> = ({
                           {isCheatMode ? '∞' : `×${invCount}`} ({wtDelta >= 0 ? `+${wtDelta}` : wtDelta} WT)
                         </span>
                       </div>
-                      <div className="text-[8px] text-[#cbd5e1] leading-tight">
+                      <div className="text-[9px] text-[#cbd5e1] leading-tight">
                         {bonusDesc}
                       </div>
                     </button>
@@ -1154,7 +1154,7 @@ export const SatchelArmoryTab: React.FC<SatchelArmoryTabProps> = ({
                         soundSystem.playSelect();
                         setComponentDomainFilter(domOpt);
                       }}
-                      className={`px-1.5 py-0.5 rounded-xs text-[8px] font-bold border cursor-pointer ${
+                      className={`px-1.5 py-0.5 rounded-xs text-[9px] font-bold border cursor-pointer ${
                         componentDomainFilter === domOpt
                           ? 'bg-[#38bdf8] text-[#05070a] border-[#7dd3fc]'
                           : 'bg-[#05070a] text-[#94a3b8] border-[#1e293b] hover:border-[#38bdf8]/60'
@@ -1173,7 +1173,7 @@ export const SatchelArmoryTab: React.FC<SatchelArmoryTabProps> = ({
                         soundSystem.playSelect();
                         setComponentSourceFilter(srcOpt);
                       }}
-                      className={`px-1.5 py-0.5 rounded-xs text-[8px] font-bold border cursor-pointer ${
+                      className={`px-1.5 py-0.5 rounded-xs text-[9px] font-bold border cursor-pointer ${
                         componentSourceFilter === srcOpt
                           ? 'bg-[#fde047] text-[#05070a] border-[#ffd27d]'
                           : 'bg-[#05070a] text-[#94a3b8] border-[#1e293b] hover:border-[#fde047]/60'
@@ -1249,7 +1249,7 @@ export const SatchelArmoryTab: React.FC<SatchelArmoryTabProps> = ({
                             {devMode ? ` [${part.id}]` : ''}
                           </span>
                           <span
-                            className={`text-[8px] px-1 py-0.2 rounded-[2px] font-bold shrink-0 ${
+                            className={`text-[9px] px-1 py-0.2 rounded-[2px] font-bold shrink-0 ${
                               part.domain === 'CONTACT'
                                 ? 'bg-[#431407] text-[#fdba74]'
                                 : part.domain === 'DELIVERY'
@@ -1261,7 +1261,7 @@ export const SatchelArmoryTab: React.FC<SatchelArmoryTabProps> = ({
                           </span>
                         </div>
                         <span
-                          className={`text-[8px] px-1 py-0.2 rounded-[2px] font-bold shrink-0 ${
+                          className={`text-[9px] px-1 py-0.2 rounded-[2px] font-bold shrink-0 ${
                             part.acquisitionSource === 'LOOTED'
                               ? 'bg-[#052e16] text-[#86efac] border border-[#22c55e]/40'
                               : 'bg-[#3b0764] text-[#e9d5ff] border border-[#c084fc]/40'
@@ -1274,7 +1274,7 @@ export const SatchelArmoryTab: React.FC<SatchelArmoryTabProps> = ({
                       <div className="text-[9px] text-[#86efac]">
                         + {part.effectSummary}
                         {part.damageTypeOverride ? (
-                          <span className="ml-1 px-1 py-0.2 rounded-[2px] bg-[#450a0a] text-[#fde047] font-bold text-[8px]">
+                          <span className="ml-1 px-1 py-0.2 rounded-[2px] bg-[#450a0a] text-[#fde047] font-bold text-[9px]">
                             ACTION 1 → {part.damageTypeOverride.toUpperCase()}
                           </span>
                         ) : null}
@@ -1288,7 +1288,7 @@ export const SatchelArmoryTab: React.FC<SatchelArmoryTabProps> = ({
                       </div>
 
                       <div className="flex items-center justify-between gap-1 pt-1 border-t border-[#1e293b]/80">
-                        <span className="text-[8px] text-[#cbd5e1]">
+                        <span className="text-[9px] text-[#cbd5e1]">
                           {part.acquisitionSource === 'CRAFTED' ? 'Recipe: ' : ''}
                           <b className="text-[#ffd27d]">{costLabel}</b>
                         </span>
@@ -1315,7 +1315,7 @@ export const SatchelArmoryTab: React.FC<SatchelArmoryTabProps> = ({
                               soundSystem.playMenuBeep();
                             }
                           }}
-                          className={`px-2 py-0.5 rounded-xs text-[8px] font-bold border cursor-pointer shrink-0 ${
+                          className={`px-2 py-0.5 rounded-xs text-[9px] font-bold border cursor-pointer shrink-0 ${
                             isInstalledHere
                               ? 'bg-[#1e293b] text-[#fde047] border-[#fde047]/50 cursor-default'
                               : isDomainSealedOnRelic
@@ -1374,7 +1374,7 @@ export const SatchelArmoryTab: React.FC<SatchelArmoryTabProps> = ({
             <span className="text-[10px] font-bold text-[#7dd3fc]">
               ⚙ 0G PURE MECHANICAL / ELECTRONIC HARDWARE ({hwItem?.canonicalSlotLabel.toUpperCase() || 'SUB-MODULE'})
             </span>
-            <span className="px-1.5 py-0.5 rounded-xs bg-[#1e293b] text-[#94a3b8] text-[8px] font-bold">
+            <span className="px-1.5 py-0.5 rounded-xs bg-[#1e293b] text-[#94a3b8] text-[9px] font-bold">
               0 GEMSTONE SOCKETS (0G)
             </span>
           </div>
@@ -1472,38 +1472,38 @@ export const SatchelArmoryTab: React.FC<SatchelArmoryTabProps> = ({
                   ACTIVE HARMONIC RESONANCE:
                 </span>
                 {socketEval.activeCombo?.tier === 3 ? (
-                  <span className="px-1.5 py-0.5 rounded-xs bg-[#3b0764] text-[#e9d5ff] border border-[#c084fc]/60 text-[8px] font-bold">
+                  <span className="px-1.5 py-0.5 rounded-xs bg-[#3b0764] text-[#e9d5ff] border border-[#c084fc]/60 text-[9px] font-bold">
                     ✦ TIER 3 TRIAD · {socketEval.activeCombo.name.toUpperCase()} (+
                     {Math.round(socketEval.activeCombo.positiveBoost * 100)}% GEM POSITIVES ·{' '}
                     {formatStatDeltaBadges(socketEval.activeCombo.flatBonus).join(', ') ||
                       '+10% Universal Gem Affinity'})
                   </span>
                 ) : socketEval.activeCombo?.tier === 2 ? (
-                  <span className="px-1.5 py-0.5 rounded-xs bg-[#082f49] text-[#7dd3fc] border border-[#38bdf8]/60 text-[8px] font-bold">
+                  <span className="px-1.5 py-0.5 rounded-xs bg-[#082f49] text-[#7dd3fc] border border-[#38bdf8]/60 text-[9px] font-bold">
                     ✦ TIER 2 PAIR · {socketEval.activeCombo.name.toUpperCase()} (+
                     {Math.round(socketEval.activeCombo.positiveBoost * 100)}% PAIRED GEM
                     POSITIVES · {formatStatDeltaBadges(socketEval.activeCombo.flatBonus).join(', ')})
                   </span>
                 ) : (
-                  <span className="text-[8px] text-[#64748b] italic">
+                  <span className="text-[9px] text-[#64748b] italic">
                     No Tier 2 Pair or Tier 3 Triad active on this piece — socket distinct paired or
                     triad gemstones to unlock +25% to +35% resonance.
                   </span>
                 )}
               </div>
               {prismaticUniversalAffinity && hwItem?.slot !== 'plating' && (
-                <span className="px-1.5 py-0.5 rounded-xs bg-[#052e16] text-[#86efac] border border-[#22c55e]/50 text-[8px] font-bold">
+                <span className="px-1.5 py-0.5 rounded-xs bg-[#052e16] text-[#86efac] border border-[#22c55e]/50 text-[9px] font-bold">
                   PRISMATIC CORE AFFINITY: +10% ALL GEM POSITIVES
                 </span>
               )}
             </div>
             {formatStatDeltaBadges(socketEval.totalGemAndComboDelta).length > 0 && (
               <div className="flex flex-wrap items-center gap-1 pt-0.5 border-t border-[#1e293b]">
-                <span className="text-[8px] font-bold text-[#94a3b8]">NET SOCKET DELTAS:</span>
+                <span className="text-[9px] font-bold text-[#94a3b8]">NET SOCKET DELTAS:</span>
                 {formatStatDeltaBadges(socketEval.totalGemAndComboDelta).map((badge, bIdx) => (
                   <span
                     key={`delta-badge-${bIdx}`}
-                    className={`px-1.5 py-0.2 rounded-[2px] text-[8px] font-bold ${
+                    className={`px-1.5 py-0.2 rounded-[2px] text-[9px] font-bold ${
                       badge.startsWith('-') &&
                       !badge.includes('CD') &&
                       !badge.includes('Delay') &&
@@ -1556,7 +1556,7 @@ export const SatchelArmoryTab: React.FC<SatchelArmoryTabProps> = ({
                   <div className="flex items-center gap-1">
                     {socketDetail && (
                       <span
-                        className="text-[8px] px-1 py-0.2 rounded-[2px] font-mono font-bold bg-[#1e1b4b] text-[#c4b5fd] border border-[#818cf8]/40"
+                        className="text-[9px] px-1 py-0.2 rounded-[2px] font-mono font-bold bg-[#1e1b4b] text-[#c4b5fd] border border-[#818cf8]/40"
                         title={`Duplicate Curve: ${Math.round(socketDetail.duplicateScalar * 100)}% | Positive Multiplier: ${Math.round(socketDetail.positiveMultiplier * 100)}%`}
                       >
                         {Math.round(socketDetail.duplicateScalar * 100)}% DUP →{' '}
@@ -1589,7 +1589,7 @@ export const SatchelArmoryTab: React.FC<SatchelArmoryTabProps> = ({
                         {`${gemInfo.name} Socket`}
                       </span>
                       {socketDetail && socketDetail.reactorBoost > 0 && (
-                        <span className="text-[8px] px-1 py-0.2 rounded-[2px] bg-[#052e16] text-[#86efac] font-bold shrink-0">
+                        <span className="text-[9px] px-1 py-0.2 rounded-[2px] bg-[#052e16] text-[#86efac] font-bold shrink-0">
                           +20% {activeReactorFamily.toUpperCase()}
                         </span>
                       )}
@@ -1694,7 +1694,7 @@ export const SatchelArmoryTab: React.FC<SatchelArmoryTabProps> = ({
                       />
                       {gem.name}
                       {isReactorHarmonic && (
-                        <span className="px-1 py-0.2 rounded-[2px] bg-[#052e16] text-[#86efac] text-[8px] font-bold">
+                        <span className="px-1 py-0.2 rounded-[2px] bg-[#052e16] text-[#86efac] text-[9px] font-bold">
                           +20% {activeReactorFamily.toUpperCase()}
                         </span>
                       )}
@@ -2038,7 +2038,7 @@ export const SatchelArmoryTab: React.FC<SatchelArmoryTabProps> = ({
                             : 'Utility'}
                         </span>
                         {isConverted && (
-                          <span className="px-1 py-0.1 rounded-[2px] bg-[#431407] text-[#fdba74] text-[8px]">
+                          <span className="px-1 py-0.1 rounded-[2px] bg-[#431407] text-[#fdba74] text-[9px]">
                             CONTACT CONV
                           </span>
                         )}
@@ -2426,7 +2426,7 @@ export const SatchelArmoryTab: React.FC<SatchelArmoryTabProps> = ({
                                 {piece.name}
                               </span>
                               <span
-                                className={`text-[8px] px-1.5 py-0.2 rounded-[2px] font-bold shrink-0 ${
+                                className={`text-[9px] px-1.5 py-0.2 rounded-[2px] font-bold shrink-0 ${
                                   bpUnlocked
                                     ? 'bg-[#052e16] text-[#86efac] border border-[#22c55e]/40'
                                     : 'bg-[#450a0a] text-[#fca5a5] border border-[#ef4444]/40'
@@ -2436,7 +2436,7 @@ export const SatchelArmoryTab: React.FC<SatchelArmoryTabProps> = ({
                               </span>
                             </div>
 
-                            <div className="text-[8px] text-[#7dd3fc] font-bold">
+                            <div className="text-[9px] text-[#7dd3fc] font-bold">
                               Set {piece.setId} · {piece.weight} WT
                               {piece.baseLoadCapacity
                                 ? ` · Cap ${piece.baseLoadCapacity} WT`
@@ -2447,12 +2447,12 @@ export const SatchelArmoryTab: React.FC<SatchelArmoryTabProps> = ({
                               {piece.gemSockets}G
                             </div>
 
-                            <div className="text-[8px] text-[#cbd5e1] leading-snug">
+                            <div className="text-[9px] text-[#cbd5e1] leading-snug">
                               {formatStatDeltaBadges(piece.baseModifiers).join(' · ')}
                             </div>
 
                             <div className="flex items-center justify-between gap-1 pt-1 border-t border-[#1e293b]">
-                              <div className="text-[8px] text-[#ffd27d]">
+                              <div className="text-[9px] text-[#ffd27d]">
                                 <div>
                                   BP: <b className="text-[#e2e8f0]">{bpDef?.name || recipe.blueprintId}</b>
                                 </div>
@@ -2487,7 +2487,7 @@ export const SatchelArmoryTab: React.FC<SatchelArmoryTabProps> = ({
                                   );
                                   notifyOrionStateChange();
                                 }}
-                                className={`px-2 py-0.5 rounded-xs text-[8px] font-bold border cursor-pointer shrink-0 ${
+                                className={`px-2 py-0.5 rounded-xs text-[9px] font-bold border cursor-pointer shrink-0 ${
                                   isEquipped
                                     ? 'bg-[#1e293b] text-[#fde047] border-[#fde047]/50 cursor-default'
                                     : alreadyOwned
@@ -2518,7 +2518,7 @@ export const SatchelArmoryTab: React.FC<SatchelArmoryTabProps> = ({
                       INSTALL OR CRAFT [{activeHardwareSlot.toUpperCase()}] HARDWARE / SUB-MODULE:
                     </div>
                     {!isExteriorArmor && (
-                      <span className="px-1.5 py-0.5 rounded-xs bg-[#1e293b] text-[#ffd27d] text-[8px] font-bold">
+                      <span className="px-1.5 py-0.5 rounded-xs bg-[#1e293b] text-[#ffd27d] text-[9px] font-bold">
                         SCRAP POUCH: {isCheatMode ? '∞' : state.salvageScrap} SCRAP
                       </span>
                     )}
@@ -2572,7 +2572,7 @@ export const SatchelArmoryTab: React.FC<SatchelArmoryTabProps> = ({
                               </span>
                               {originBadgeLabel && (
                                 <span
-                                  className={`text-[8px] px-1 py-0.2 rounded-[2px] font-bold shrink-0 ${
+                                  className={`text-[9px] px-1 py-0.2 rounded-[2px] font-bold shrink-0 ${
                                     hw.subSystemOrigin === 'mech_unique_tech'
                                       ? 'bg-[#1e1b4b] text-[#c4b5fd] border border-[#818cf8]/40'
                                       : hw.subSystemOrigin === 'material_looted'

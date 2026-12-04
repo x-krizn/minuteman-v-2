@@ -793,7 +793,7 @@ export const SatchelLoadoutTab: React.FC<SatchelLoadoutTabProps> = ({
                         {cand.equippedSourceNames.join(' + ')}
                       </span>
                       {cand.availableSourceCount > 1 && (
-                        <span className="px-1.5 py-0.2 rounded-xs bg-[#052e16] text-[#86efac] border border-[#22c55e]/50 text-[8px] font-bold">
+                        <span className="px-1.5 py-0.2 rounded-xs bg-[#052e16] text-[#86efac] border border-[#22c55e]/50 text-[9px] font-bold">
                           MULTI-SOURCE ×{cand.availableSourceCount}
                         </span>
                       )}
@@ -1235,17 +1235,17 @@ export const SatchelLoadoutTab: React.FC<SatchelLoadoutTabProps> = ({
               </span>
               <div className="flex items-center gap-1 flex-wrap">
                 {mobilityProfile.overlaps.ranged && (
-                  <span className="px-1.5 py-0.5 rounded-xs bg-[#052e16] text-[#86efac] border border-[#22c55e]/50 text-[8px] font-bold">
+                  <span className="px-1.5 py-0.5 rounded-xs bg-[#052e16] text-[#86efac] border border-[#22c55e]/50 text-[9px] font-bold">
                     [B]+[X] RANGED OVERLAP
                   </span>
                 )}
                 {mobilityProfile.overlaps.melee && (
-                  <span className="px-1.5 py-0.5 rounded-xs bg-[#052e16] text-[#86efac] border border-[#22c55e]/50 text-[8px] font-bold">
+                  <span className="px-1.5 py-0.5 rounded-xs bg-[#052e16] text-[#86efac] border border-[#22c55e]/50 text-[9px] font-bold">
                     [B]+[X] MELEE OVERLAP
                   </span>
                 )}
                 {mobilityProfile.overlaps.guardParry && (
-                  <span className="px-1.5 py-0.5 rounded-xs bg-[#172554] text-[#7dd3fc] border border-[#38bdf8]/50 text-[8px] font-bold">
+                  <span className="px-1.5 py-0.5 rounded-xs bg-[#172554] text-[#7dd3fc] border border-[#38bdf8]/50 text-[9px] font-bold">
                     [B]+[Y] GUARD/PARRY OVERLAP
                   </span>
                 )}
@@ -1963,17 +1963,17 @@ export const SatchelLoadoutTab: React.FC<SatchelLoadoutTabProps> = ({
                     · {mobilityProfile.activeModeLabel}
                   </span>
                   {mobilityProfile.overlaps.ranged && (
-                    <span className="px-1.5 py-0.2 rounded-xs bg-[#052e16] text-[#86efac] border border-[#22c55e]/50 text-[8px] font-bold">
+                    <span className="px-1.5 py-0.2 rounded-xs bg-[#052e16] text-[#86efac] border border-[#22c55e]/50 text-[9px] font-bold">
                       [B]+[X] RANGED OVERLAP
                     </span>
                   )}
                   {mobilityProfile.overlaps.melee && (
-                    <span className="px-1.5 py-0.2 rounded-xs bg-[#052e16] text-[#86efac] border border-[#22c55e]/50 text-[8px] font-bold">
+                    <span className="px-1.5 py-0.2 rounded-xs bg-[#052e16] text-[#86efac] border border-[#22c55e]/50 text-[9px] font-bold">
                       [B]+[X] MELEE OVERLAP
                     </span>
                   )}
                   {mobilityProfile.overlaps.guardParry && (
-                    <span className="px-1.5 py-0.2 rounded-xs bg-[#172554] text-[#7dd3fc] border border-[#38bdf8]/50 text-[8px] font-bold">
+                    <span className="px-1.5 py-0.2 rounded-xs bg-[#172554] text-[#7dd3fc] border border-[#38bdf8]/50 text-[9px] font-bold">
                       [B]+[Y] GUARD/PARRY OVERLAP
                     </span>
                   )}

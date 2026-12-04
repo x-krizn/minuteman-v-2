@@ -203,12 +203,13 @@ export const SPECIALIST_STANCE_LIST: SpecialistStanceDefinition[] = [
     tier: 'II',
     synergyCategory: 'Melee & CQC',
     gemSockets: [{ gemId: 'spinel', count: 1 }],
-    requiredEquipmentLabel: 'Dual Katana or Katana + Wakizashi · Light/Medium Load',
+    requiredEquipmentLabel:
+      'Main: Katana, Wakizashi · Off-Hand: Wakizashi, Katana, Cinquedea',
     doctrineSummary:
       '+18% attack tempo, +0.10s Parry window, and +35% flank/backstab damage (-20% melee reach; locks Action 4 to Mode B Parry).',
     mainFunctionalTypes: ['Katana', 'Wakizashi'],
-    offhandFunctionalTypes: ['Wakizashi', 'Katana', 'Dagger'],
-    allowedLoadBrackets: ['light', 'medium'],
+    offhandFunctionalTypes: ['Wakizashi', 'Katana', 'Cinquedea'],
+    allowedLoadBrackets: ['light', 'medium', 'heavy'],
     passiveModifiers: {
       damageMult: 1.18,
       armorThresholdBypassRatio: 0.35,
@@ -281,13 +282,14 @@ export const SPECIALIST_STANCE_LIST: SpecialistStanceDefinition[] = [
     tier: 'II',
     synergyCategory: 'Melee & CQC',
     gemSockets: [{ gemId: 'titanite', count: 1 }],
-    requiredEquipmentLabel: '2H Greatsword (Zweihander / Claymore) · Medium/Heavy Load',
+    requiredEquipmentLabel:
+      '2H Main: Zweihander, Flamberge, Executioner Sword, Bastard Sword',
     doctrineSummary:
       'Unlocks Mordhau / Half-Swording: converts Action 2 to an Armor-Piercing Pommel/Point Thrust (+35% THR pierce, -25% cleave arc).',
-    mainFunctionalTypes: ['Zweihander', 'Claymore', 'Bastard Sword', 'Rhomphaia'],
+    mainFunctionalTypes: ['Zweihander', 'Flamberge', 'Executioner Sword', 'Bastard Sword'],
     requiresTwoHandMainOnly: true,
     offhandFunctionalTypes: [],
-    allowedLoadBrackets: ['medium', 'heavy'],
+    allowedLoadBrackets: ['light', 'medium', 'heavy'],
     passiveModifiers: {
       damageMult: 1.22,
       armorThresholdBypassRatio: 0.35,
@@ -363,13 +365,13 @@ export const SPECIALIST_STANCE_LIST: SpecialistStanceDefinition[] = [
       { gemId: 'spinel', count: 1 },
       { gemId: 'titanite', count: 1 },
     ],
-    requiredEquipmentLabel: '2H Odachi (Curved Great-Blade) · Light/Medium Load',
+    requiredEquipmentLabel: '2H Main: Odachi, Dadao, Falx, Katana',
     doctrineSummary:
       'Step 1 & Charge Slash gain +35% lunge reach and +40% BCU if executed after 0.6s without attacking (+20% recovery on whiff).',
-    mainFunctionalTypes: ['Odachi', 'Rhomphaia', 'Falx', 'Katana'],
+    mainFunctionalTypes: ['Odachi', 'Dadao', 'Falx', 'Katana'],
     requiresTwoHandMainOnly: true,
     offhandFunctionalTypes: [],
-    allowedLoadBrackets: ['light', 'medium'],
+    allowedLoadBrackets: ['light', 'medium', 'heavy'],
     passiveModifiers: {
       damageMult: 1.24,
       armorThresholdBypassRatio: 0.38,
@@ -445,13 +447,14 @@ export const SPECIALIST_STANCE_LIST: SpecialistStanceDefinition[] = [
       { gemId: 'carnelian', count: 1 },
       { gemId: 'titanite', count: 1 },
     ],
-    requiredEquipmentLabel: '2H Greatsword (Zweihander / Claymore) · Medium/Heavy Load',
+    requiredEquipmentLabel:
+      '2H Main: Zweihander, Flamberge, Executioner Sword, Bastard Sword',
     doctrineSummary:
       'Continuous figure-eight swings grant Hyper-Armor during active frames and +30% cleave width (+3 Heat per swing).',
-    mainFunctionalTypes: ['Zweihander', 'Claymore', 'Bastard Sword', 'Rhomphaia'],
+    mainFunctionalTypes: ['Zweihander', 'Flamberge', 'Executioner Sword', 'Bastard Sword'],
     requiresTwoHandMainOnly: true,
     offhandFunctionalTypes: [],
-    allowedLoadBrackets: ['medium', 'heavy'],
+    allowedLoadBrackets: ['light', 'medium', 'heavy'],
     passiveModifiers: {
       damageMult: 1.24,
       armorThresholdBypassRatio: 0.25,
@@ -524,13 +527,14 @@ export const SPECIALIST_STANCE_LIST: SpecialistStanceDefinition[] = [
     tier: 'II',
     synergyCategory: 'Melee & CQC',
     gemSockets: [{ gemId: 'titanite', count: 1 }],
-    requiredEquipmentLabel: 'Bastard Sword (1H+Shield or 2H Grip) · Medium/Heavy Load',
+    requiredEquipmentLabel:
+      'Main (1H/2H): Bastard Sword, Arming Sword, Spatha, Zweihander, Flamberge · Off-Hand (if 1H): Heater, Norman, Scutum, Tower, Buckler',
     doctrineSummary:
       'Versatile Mastery: 1H+Shield grants +15% Guard Mitigation; 2H Grip grants +20% Finisher BCU & Pommel Strike Stagger (-10% swap speed).',
-    mainFunctionalTypes: ['Bastard Sword', 'Arming Sword', 'Spatha', 'Claymore', 'Zweihander'],
+    mainFunctionalTypes: ['Bastard Sword', 'Arming Sword', 'Spatha', 'Zweihander', 'Flamberge'],
     allowsSingleOrTwoHandMain: true,
-    offhandFunctionalTypes: ['Heater Shield', 'Kite Shield', 'Round Shield', 'Buckler', 'Aegis'],
-    allowedLoadBrackets: ['medium', 'heavy'],
+    offhandFunctionalTypes: ['Heater', 'Norman', 'Scutum', 'Tower', 'Buckler'],
+    allowedLoadBrackets: ['light', 'medium', 'heavy'],
     passiveModifiers: {
       damageMult: 1.2,
       armorThresholdBypassRatio: 0.32,
@@ -607,29 +611,23 @@ export const SPECIALIST_STANCE_LIST: SpecialistStanceDefinition[] = [
     tier: 'II',
     synergyCategory: 'Frame Plating & Defense',
     gemSockets: [{ gemId: 'demantoid', count: 1 }],
-    requiredEquipmentLabel: '1H Spear/Lance + Medium/Heavy Shield · Medium/Heavy Load',
+    requiredEquipmentLabel:
+      'Main: Short Spear, Winged Spear, Broad Spear, Partisan, Spetum, Pike, Boar Spear, Lance · Off-Hand: Heater, Norman, Scutum, Tower, Corona',
     doctrineSummary:
       'Allows Action 1 Spear Thrusts while holding Block (Mode A) at 60% movement speed (+25% Heat generation while guarded).',
     mainFunctionalTypes: [
-      'Winged Spear',
       'Short Spear',
+      'Winged Spear',
+      'Broad Spear',
       'Partisan',
       'Spetum',
       'Pike',
-      'Greatspear',
-      'Halberd',
+      'Boar Spear',
       'Lance',
     ],
     allowsSingleOrTwoHandMain: true,
-    offhandFunctionalTypes: [
-      'Round Shield',
-      'Kite Shield',
-      'Heater Shield',
-      'Pavise',
-      'Tower Shield',
-      'Aegis',
-    ],
-    allowedLoadBrackets: ['medium', 'heavy'],
+    offhandFunctionalTypes: ['Heater', 'Norman', 'Scutum', 'Tower', 'Corona'],
+    allowedLoadBrackets: ['light', 'medium', 'heavy'],
     passiveModifiers: {
       damageMult: 1.22,
       armorThresholdBypassRatio: 0.35,
@@ -705,22 +703,24 @@ export const SPECIALIST_STANCE_LIST: SpecialistStanceDefinition[] = [
       { gemId: 'titanite', count: 1 },
       { gemId: 'hematite', count: 1 },
     ],
-    requiredEquipmentLabel: '2H Halberd / Glaive / Naginata / Partisan · Medium/Heavy Load',
+    requiredEquipmentLabel:
+      '2H Main: Partisan, Spetum, Pike, Broad Spear, Winged Spear, Boar Spear, Falx, Dadao, Labrys',
     doctrineSummary:
       'Finisher pulls target 1.5m inward, strips 100% directional momentum (μ = 0), and deals +25% DUR Shred (-10% thrust speed).',
     mainFunctionalTypes: [
-      'Halberd',
       'Partisan',
       'Spetum',
-      'Greatspear',
       'Pike',
+      'Broad Spear',
       'Winged Spear',
-      'Bardiche',
-      'Dane Axe',
+      'Boar Spear',
+      'Falx',
+      'Dadao',
+      'Labrys',
     ],
     requiresTwoHandMainOnly: true,
     offhandFunctionalTypes: [],
-    allowedLoadBrackets: ['medium', 'heavy'],
+    allowedLoadBrackets: ['light', 'medium', 'heavy'],
     passiveModifiers: {
       damageMult: 1.22,
       armorThresholdBypassRatio: 0.32,
@@ -793,13 +793,14 @@ export const SPECIALIST_STANCE_LIST: SpecialistStanceDefinition[] = [
     tier: 'II',
     synergyCategory: 'Melee & CQC',
     gemSockets: [{ gemId: 'carnelian', count: 1 }],
-    requiredEquipmentLabel: 'Solo or Paired Kaad (Cestus / Brawling Wraps) · Light/Medium Load',
+    requiredEquipmentLabel:
+      'Main: Kaad, Pangao, Mote · Off-Hand (optional): Kaad, Pangao, Mote, Buckler',
     doctrineSummary:
       'Priority 2 Action 4 Override: replaces Block with Iron-Bind Clinch (grapple pull + 1.2s root) or Sanctified Palm (concussive wave + +18 Shield); cannot sustain directional Block.',
     mainFunctionalTypes: ['Kaad', 'Pangao', 'Mote'],
     allowsSingleOrTwoHandMain: true,
     offhandFunctionalTypes: ['Kaad', 'Pangao', 'Mote', 'Buckler'],
-    allowedLoadBrackets: ['light', 'medium'],
+    allowedLoadBrackets: ['light', 'medium', 'heavy'],
     passiveModifiers: {
       damageMult: 1.2,
       armorThresholdBypassRatio: 0.3,
@@ -872,13 +873,14 @@ export const SPECIALIST_STANCE_LIST: SpecialistStanceDefinition[] = [
     tier: 'II',
     synergyCategory: 'Melee & CQC',
     gemSockets: [{ gemId: 'carnelian', count: 1 }],
-    requiredEquipmentLabel: '1H Battleaxe + Round Shield OR 2H Dane Axe / Bardiche · Medium/Heavy Load',
+    requiredEquipmentLabel:
+      'Main (1H/2H): Battle Axe, Labrys, Parashu, Tomahawk, Spike · Off-Hand (if 1H): Norman, Heater, Scutum, Buckler, Tomahawk',
     doctrineSummary:
       'Bearded Hook: hitting a blocking target strips their guard for 1.5s and deals +45% Shield & DUR damage (+12% swing recovery).',
-    mainFunctionalTypes: ['Battleaxe', 'Dane Axe', 'Bardiche', 'Tomahawk', 'Pick', 'Halberd'],
+    mainFunctionalTypes: ['Battle Axe', 'Labrys', 'Parashu', 'Tomahawk', 'Spike'],
     allowsSingleOrTwoHandMain: true,
-    offhandFunctionalTypes: ['Round Shield', 'Kite Shield', 'Heater Shield', 'Buckler', 'Tomahawk'],
-    allowedLoadBrackets: ['medium', 'heavy'],
+    offhandFunctionalTypes: ['Norman', 'Heater', 'Scutum', 'Buckler', 'Tomahawk'],
+    allowedLoadBrackets: ['light', 'medium', 'heavy'],
     passiveModifiers: {
       damageMult: 1.2,
       armorThresholdBypassRatio: 0.3,
@@ -954,28 +956,14 @@ export const SPECIALIST_STANCE_LIST: SpecialistStanceDefinition[] = [
       { gemId: 'titanite', count: 1 },
       { gemId: 'demantoid', count: 1 },
     ],
-    requiredEquipmentLabel: '1H Warhammer/Mace/Pick OR 2H Great Mallet · Medium/Heavy Load',
+    requiredEquipmentLabel:
+      'Main (1H/2H): Hammer, Mallet, Mace, Spike, Cudgel, Lance · Off-Hand (if 1H): Heater, Norman, Scutum, Tower, Buckler',
     doctrineSummary:
       'Ignores 45% of Armor Threshold (`THR`) and deals 2.0x Armor Durability (`DUR`) Shred vs Heavy/Super-Heavy targets (-15% attack tempo).',
-    mainFunctionalTypes: [
-      'Warhammer',
-      'Great Mallet',
-      'Flanged Mace',
-      'Pick',
-      'Morningstar',
-      'Flail',
-      'Lance',
-    ],
+    mainFunctionalTypes: ['Hammer', 'Mallet', 'Mace', 'Spike', 'Cudgel', 'Lance'],
     allowsSingleOrTwoHandMain: true,
-    offhandFunctionalTypes: [
-      'Heater Shield',
-      'Kite Shield',
-      'Round Shield',
-      'Pavise',
-      'Tower Shield',
-      'Buckler',
-    ],
-    allowedLoadBrackets: ['medium', 'heavy'],
+    offhandFunctionalTypes: ['Heater', 'Norman', 'Scutum', 'Tower', 'Buckler'],
+    allowedLoadBrackets: ['light', 'medium', 'heavy'],
     passiveModifiers: {
       damageMult: 1.24,
       armorThresholdBypassRatio: 0.45,
@@ -1052,32 +1040,32 @@ export const SPECIALIST_STANCE_LIST: SpecialistStanceDefinition[] = [
     tier: 'II',
     synergyCategory: 'Ballistics & Ordnance',
     gemSockets: [{ gemId: 'carnelian', count: 1 }],
-    requiredEquipmentLabel: '1H Curved Blade (Cutlass / Sabre) + 1H Ranged Sidearm · Light/Medium Load',
+    requiredEquipmentLabel:
+      'Main: Falchion, Messer, Khopesh, Shotel, Kilij, Dao, Tomahawk · Off-Hand / Aux: Bolt Caster, Pulse Caster, Arc Caster, Blast Caster, Wave Caster, Bandolier, Plumbata',
     doctrineSummary:
       'Point-Blank Follow-Up: Melee Finisher immediately reloads 1 round in off-hand sidearm and grants +30% point-blank shot BCU (-20% sidearm max range).',
     mainFunctionalTypes: [
-      'Cutlass',
-      'Sabre',
-      'Scimitar',
       'Falchion',
       'Messer',
-      'Tomahawk',
       'Khopesh',
       'Shotel',
+      'Kilij',
+      'Dao',
+      'Tomahawk',
     ],
     offhandFunctionalTypes: [
-      'Hand Crossbow',
-      'Repeating Crossbow',
+      'Bolt Caster',
       'Pulse Caster',
-      'Beam Caster',
       'Arc Caster',
+      'Blast Caster',
       'Wave Caster',
-      'Throwing Knife',
-      'Chakram',
+      'Beam Caster',
+      'Bandolier',
+      'Plumbata',
     ],
     offhandCategories: ['Bows', 'Casters', 'Carriers & Munitions'],
     allowAuxSlot3Match: true,
-    allowedLoadBrackets: ['light', 'medium'],
+    allowedLoadBrackets: ['light', 'medium', 'heavy'],
     passiveModifiers: {
       damageMult: 1.18,
       armorThresholdBypassRatio: 0.24,
@@ -1151,12 +1139,13 @@ export const SPECIALIST_STANCE_LIST: SpecialistStanceDefinition[] = [
     tier: 'II',
     synergyCategory: 'Melee & CQC',
     gemSockets: [{ gemId: 'spinel', count: 1 }],
-    requiredEquipmentLabel: 'Rapier / Estoc + Parrying Dagger / Buckler · Light/Medium Load',
+    requiredEquipmentLabel:
+      'Main: Spatha, Arming Sword, Cinquedea, Falchion · Off-Hand: Cinquedea, Wakizashi, Buckler, Plumbata',
     doctrineSummary:
       'Bind & Riposte: Successful Parry (Mode B) guarantees an instant-crit Pierce Riposte that ignores 50% THR (-25% cleave damage vs multiple enemies).',
-    mainFunctionalTypes: ['Rapier', 'Estoc', 'Arming Sword', 'Spatha'],
-    offhandFunctionalTypes: ['Dagger', 'Wakizashi', 'Buckler', 'Throwing Knife'],
-    allowedLoadBrackets: ['light', 'medium'],
+    mainFunctionalTypes: ['Spatha', 'Arming Sword', 'Cinquedea', 'Falchion'],
+    offhandFunctionalTypes: ['Cinquedea', 'Wakizashi', 'Buckler', 'Plumbata'],
+    allowedLoadBrackets: ['light', 'medium', 'heavy'],
     passiveModifiers: {
       damageMult: 1.18,
       armorThresholdBypassRatio: 0.5,
@@ -1229,15 +1218,16 @@ export const SPECIALIST_STANCE_LIST: SpecialistStanceDefinition[] = [
     tier: 'II',
     synergyCategory: 'Ballistics & Ordnance',
     gemSockets: [{ gemId: 'charoite', count: 1 }],
-    requiredEquipmentLabel: '2H Longbow / Warbow / Greatbow (+ Quiver) · Light/Medium Load',
+    requiredEquipmentLabel:
+      'Main: Long Bow, Great Bow, Compound Bow, Composite Bow, Recurve Bow · Off-Hand / Aux (optional): Quiver, Yebira, Sheaf, Cinquedea',
     doctrineSummary:
       'Full-Draw Release within 0.25s of peak charge deals +35% BCU, pierces 1 additional target, and vents 8 Heat (-25% movement speed while drawing).',
-    mainFunctionalTypes: ['Longbow', 'Greatbow', 'Recurve Bow', 'Shortbow', 'Compound Bow'],
+    mainFunctionalTypes: ['Long Bow', 'Great Bow', 'Compound Bow', 'Composite Bow', 'Recurve Bow'],
     requiresTwoHandMainOnly: false,
     allowsSingleOrTwoHandMain: true,
-    offhandFunctionalTypes: ['Quiver', 'Munitions', 'Throwing Knife', 'Dagger'],
+    offhandFunctionalTypes: ['Quiver', 'Yebira', 'Sheaf', 'Cinquedea'],
     allowAuxSlot3Match: true,
-    allowedLoadBrackets: ['light', 'medium'],
+    allowedLoadBrackets: ['light', 'medium', 'heavy'],
     passiveModifiers: {
       damageMult: 1.25,
       armorThresholdBypassRatio: 0.4,
@@ -1315,28 +1305,30 @@ export const SPECIALIST_STANCE_LIST: SpecialistStanceDefinition[] = [
     tier: 'II',
     synergyCategory: 'Ballistics & Ordnance',
     gemSockets: [{ gemId: 'hematite', count: 1 }],
-    requiredEquipmentLabel: 'Shortbow / Recurve Bow / Repeating Crossbow · Light/Medium Load',
+    requiredEquipmentLabel:
+      'Main: Self Bow, Short Bow, Flat Bow, Recurve Bow, Reflex Bow, Composite Bow, Bolt Caster · Off-Hand / Aux (optional): Quiver, Yebira, Bandolier, Plumbata, Buckler, Disc',
     doctrineSummary:
       'Firing within 0.8s of a Dash (`[B]`) fires a free bonus projectile at 50% BCU with zero extra heat (-15% max effective range).',
     mainFunctionalTypes: [
-      'Shortbow',
+      'Self Bow',
+      'Short Bow',
+      'Flat Bow',
       'Recurve Bow',
-      'Repeating Crossbow',
-      'Hand Crossbow',
-      'Arbalest',
-      'Compound Bow',
+      'Reflex Bow',
+      'Composite Bow',
+      'Bolt Caster',
     ],
     allowsSingleOrTwoHandMain: true,
     offhandFunctionalTypes: [
       'Quiver',
-      'Munitions',
+      'Yebira',
+      'Bandolier',
+      'Plumbata',
       'Buckler',
       'Disc',
-      'Hand Crossbow',
-      'Throwing Knife',
     ],
     allowAuxSlot3Match: true,
-    allowedLoadBrackets: ['light', 'medium'],
+    allowedLoadBrackets: ['light', 'medium', 'heavy'],
     passiveModifiers: {
       damageMult: 1.2,
       armorThresholdBypassRatio: 0.25,
@@ -1415,15 +1407,16 @@ export const SPECIALIST_STANCE_LIST: SpecialistStanceDefinition[] = [
       { gemId: 'titanite', count: 1 },
       { gemId: 'hematite', count: 1 },
     ],
-    requiredEquipmentLabel: 'Heavy Crossbow / Arbalest / Siege Bow + Dorsal Carrier or Pavise · Medium/Heavy Load',
+    requiredEquipmentLabel:
+      'Main: Great Bow, Compound Bow, Long Bow, Blast Caster, Meteoric Caster, Nova Caster, Stellar Caster, Beam Caster, Wave Caster · Off-Hand / Aux: Rack, Battery, Bandolier, Sheaf, Quiver, Tower, Scutum, Corona',
     doctrineSummary:
       'While stationary (`μ = 0`), eliminates recoil, grants +30% Projectile Impulse, and auto-feeds Dorsal Carrier ammo (-35% weapon swap speed).',
     mainFunctionalTypes: [
-      'Arbalest',
-      'Heavy Crossbow',
-      'Greatbow',
-      'Longbow',
+      'Great Bow',
       'Compound Bow',
+      'Long Bow',
+      'Blast Caster',
+      'Meteoric Caster',
       'Nova Caster',
       'Stellar Caster',
       'Beam Caster',
@@ -1432,17 +1425,18 @@ export const SPECIALIST_STANCE_LIST: SpecialistStanceDefinition[] = [
     mainCategories: ['Bows', 'Casters', 'Carriers & Munitions'],
     allowsSingleOrTwoHandMain: true,
     offhandFunctionalTypes: [
-      'Ordnance',
+      'Rack',
       'Battery',
-      'Munitions',
+      'Bandolier',
+      'Sheaf',
       'Quiver',
-      'Pavise',
-      'Tower Shield',
+      'Tower',
+      'Scutum',
       'Corona',
     ],
     offhandCategories: ['Carriers & Munitions', 'Shields'],
     allowAuxSlot3Match: true,
-    allowedLoadBrackets: ['medium', 'heavy'],
+    allowedLoadBrackets: ['light', 'medium', 'heavy'],
     passiveModifiers: {
       damageMult: 1.24,
       armorThresholdBypassRatio: 0.35,
@@ -1518,32 +1512,34 @@ export const SPECIALIST_STANCE_LIST: SpecialistStanceDefinition[] = [
     tier: 'II',
     synergyCategory: 'Reactor & Thermal',
     gemSockets: [{ gemId: 'kyanite', count: 1 }],
-    requiredEquipmentLabel: '1H Melee Blade + 1H Caster / Focus Mote · Light/Medium Load',
+    requiredEquipmentLabel:
+      'Main: Arming Sword, Spatha, Bastard Sword, Katana, Falchion, Messer, Khopesh · Off-Hand / Aux: Bolt Caster, Beam Caster, Arc Caster, Pulse Caster, Wave Caster, Mote, Disc, Corona, Rhom, Battery',
     doctrineSummary:
       'Melee hits build Flux Charges (up to 3); next Caster shot consumes all charges for +20% BCU per charge and -25% Heat cost (-15% physical Armor Rating).',
     mainFunctionalTypes: [
       'Arming Sword',
       'Spatha',
-      'Rapier',
-      'Estoc',
-      'Katana',
-      'Sabre',
-      'Cutlass',
       'Bastard Sword',
+      'Katana',
+      'Falchion',
+      'Messer',
+      'Khopesh',
     ],
     offhandFunctionalTypes: [
+      'Bolt Caster',
+      'Beam Caster',
+      'Arc Caster',
+      'Pulse Caster',
+      'Wave Caster',
       'Mote',
       'Disc',
       'Corona',
-      'Pulse Caster',
-      'Beam Caster',
-      'Wave Caster',
-      'Arc Caster',
       'Rhom',
+      'Battery',
     ],
     offhandCategories: ['Casters', 'Carriers & Munitions'],
     allowAuxSlot3Match: true,
-    allowedLoadBrackets: ['light', 'medium'],
+    allowedLoadBrackets: ['light', 'medium', 'heavy'],
     passiveModifiers: {
       damageMult: 1.2,
       armorThresholdBypassRatio: 0.28,
@@ -1621,24 +1617,27 @@ export const SPECIALIST_STANCE_LIST: SpecialistStanceDefinition[] = [
       { gemId: 'kyanite', count: 1 },
       { gemId: 'charoite', count: 1 },
     ],
-    requiredEquipmentLabel: '2H Staff Caster / Heavy Beam Caster · Light/Medium Load',
+    requiredEquipmentLabel:
+      'Main: Beam Caster, Wave Caster, Arc Caster, Pulse Caster, Blast Caster, Nova Caster, Meteoric Caster, Stellar Caster, Partisan, Spetum · Off-Hand / Aux (optional): Mote, Corona, Disc, Rhom, Battery, Kaad, Pangao',
     doctrineSummary:
       'Sustained Beam/Wave channeling ramps damage by +12% per 0.5s (up to +48%) and pierces all targets in line (-40% movement speed while channeling).',
     mainFunctionalTypes: [
-      'Stellar Caster',
       'Beam Caster',
       'Wave Caster',
       'Arc Caster',
+      'Pulse Caster',
+      'Blast Caster',
       'Nova Caster',
-      'Spetum',
+      'Meteoric Caster',
+      'Stellar Caster',
       'Partisan',
-      'Short Spear',
+      'Spetum',
     ],
     mainCategories: ['Casters', 'Spears'],
     allowsSingleOrTwoHandMain: true,
-    offhandFunctionalTypes: ['Mote', 'Corona', 'Battery', 'Kaad', 'Pangao', 'Disc', 'Rhom'],
+    offhandFunctionalTypes: ['Mote', 'Corona', 'Disc', 'Rhom', 'Battery', 'Kaad', 'Pangao'],
     allowAuxSlot3Match: true,
-    allowedLoadBrackets: ['light', 'medium'],
+    allowedLoadBrackets: ['light', 'medium', 'heavy'],
     passiveModifiers: {
       damageMult: 1.26,
       armorThresholdBypassRatio: 0.35,
@@ -1714,22 +1713,32 @@ export const SPECIALIST_STANCE_LIST: SpecialistStanceDefinition[] = [
     tier: 'II',
     synergyCategory: 'Optics & Support',
     gemSockets: [{ gemId: 'moonstone', count: 1 }],
-    requiredEquipmentLabel: '1H Mace / Scepter + Shield or Focus Orb/Mote · Medium/Heavy Load',
+    requiredEquipmentLabel:
+      'Main: Mace, Hammer, Cudgel, Mallet, Pulse Caster, Wave Caster, Beam Caster · Off-Hand / Aux: Mote, Disc, Corona, Rhom, Heater, Norman, Scutum, Buckler, Battery',
     doctrineSummary:
       'Melee Finisher and Perfect Blocks emit a 4m Sanctum Pulse restoring +22 Shield Capacity and venting 8 Heat (-12% direct attack BCU).',
-    mainFunctionalTypes: ['Flanged Mace', 'Morningstar', 'Warhammer', 'Flail', 'Pulse Caster', 'Wave Caster'],
+    mainFunctionalTypes: [
+      'Mace',
+      'Hammer',
+      'Cudgel',
+      'Mallet',
+      'Pulse Caster',
+      'Wave Caster',
+      'Beam Caster',
+    ],
     offhandFunctionalTypes: [
       'Mote',
       'Disc',
       'Corona',
-      'Heater Shield',
-      'Kite Shield',
-      'Round Shield',
-      'Buckler',
       'Rhom',
+      'Heater',
+      'Norman',
+      'Scutum',
+      'Buckler',
+      'Battery',
     ],
     allowAuxSlot3Match: true,
-    allowedLoadBrackets: ['medium', 'heavy'],
+    allowedLoadBrackets: ['light', 'medium', 'heavy'],
     passiveModifiers: {
       damageMult: 1.14,
       armorThresholdBypassRatio: 0.25,
@@ -1809,10 +1818,10 @@ export const BALMUNG_OVERDRIVE_CODEX_STANCE: SpecialistStanceDefinition = {
   gemSockets: [],
   isBespokeOverride: true,
   requiredWeaponBaseId: 'leg_balmung',
-  requiredEquipmentLabel: 'PNSY Balmung Greatsword (2H Legendary Greatsword)',
+  requiredEquipmentLabel: 'PNSY Balmung Greatsword (2H Legendary Zweihander)',
   doctrineSummary:
     'Priority 1 Action 4 (`[Y]`) Override — Gram Counter-Slash: 0.34s Perfect Block window negates 100% of melee damage and auto-triggers a 180 BCU counter-slash with 1.5x Stagger (cannot be manually overridden; strict 2H grip).',
-  mainFunctionalTypes: ['Zweihander', 'Claymore', 'Bastard Sword'],
+  mainFunctionalTypes: ['Zweihander', 'Flamberge', 'Executioner Sword', 'Bastard Sword'],
   requiresTwoHandMainOnly: true,
   offhandFunctionalTypes: [],
   allowedLoadBrackets: ['light', 'medium', 'heavy'],
@@ -1913,22 +1922,22 @@ export const SPECIALIST_V23_ID_BY_FEAT_ID: Record<string, string> = {
 export const SPECIALIST_TRADEOFF_BY_FEAT_ID: Record<string, string> = {
   daisho_specialist: '-20% melee reach; locks Action 4 to Mode B (Parry)',
   zweihander_specialist: '-25% cleave arc on Action 2; requires 2H grip',
-  odachi_specialist: '+20% recovery time on whiff; requires 2H grip in Light/Medium Load',
-  landsknecht_doppelsoldner_specialist: '+3 Heat per swing; requires 2H grip in Medium/Heavy Load',
-  knightly_bastard_specialist: '-10% weapon swap speed; inactive in Light Load',
-  phalanx_specialist: '+25% Heat generation while guarded; inactive in Light Load',
-  halberdier_naginata_specialist: '-10% thrust speed; requires 2H grip in Medium/Heavy Load',
+  odachi_specialist: '+20% recovery time on whiff; requires 2H grip',
+  landsknecht_doppelsoldner_specialist: '+3 Heat per swing; requires 2H grip',
+  knightly_bastard_specialist: '-10% weapon swap speed',
+  phalanx_specialist: '+25% Heat generation while guarded',
+  halberdier_naginata_specialist: '-10% thrust speed; requires 2H grip',
   kaad_chuek_specialist: 'Cannot sustain directional Block (Action 4 locked to Priority 2 override)',
-  viking_raider_specialist: '+12% swing recovery; inactive in Light Load',
-  cataphract_specialist: '-15% attack tempo; inactive in Light Load',
-  pistol_cutlass_specialist: '-20% sidearm max range; inactive in Heavy Load',
+  viking_raider_specialist: '+12% swing recovery',
+  cataphract_specialist: '-15% attack tempo',
+  pistol_cutlass_specialist: '-20% sidearm max range',
   rapier_dagger_specialist: '-25% cleave damage vs multiple enemies; locks Action 4 to Mode B (Parry)',
-  longbow_specialist: '-25% movement speed while drawing; inactive in Heavy Load',
-  repeating_arbalest_specialist: '-15% max effective range; inactive in Heavy Load',
+  longbow_specialist: '-25% movement speed while drawing',
+  repeating_arbalest_specialist: '-15% max effective range',
   artillery_battery_specialist: '-35% weapon swap speed; requires stationary brace (μ = 0)',
-  battlemage_specialist: '-15% physical Armor Rating; inactive in Heavy Load',
-  manacore_staff_specialist: '-40% movement speed while channeling; inactive in Heavy Load',
-  scepter_orb_specialist: '-12% direct attack BCU; inactive in Light Load',
+  battlemage_specialist: '-15% physical Armor Rating',
+  manacore_staff_specialist: '-40% movement speed while channeling',
+  scepter_orb_specialist: '-12% direct attack BCU',
   balmung_overdrive_codex: 'Cannot be manually overridden; enforces strict 2H grip (no Side Hand weapon)',
 };
 
@@ -2158,14 +2167,13 @@ function matchesWeaponRequirement(
 }
 
 /**
- * Evaluates whether the pilot's currently equipped weapons (`slot1`, `slot2`, `slot3`) and load bracket
- * satisfy a specific Specialist Stance definition.
+ * Evaluates whether the pilot's currently equipped weapons (`slot1`, `slot2`, `slot3`)
+ * satisfy a specific Specialist Stance definition by canonical functional weapon name.
  * Does not mutate `state: OrionState`.
  */
 export function doesLoadoutMatchSpecialistStance(
   state: OrionState,
-  stance: SpecialistStanceDefinition,
-  currentLoadBracket?: LoadBracket
+  stance: SpecialistStanceDefinition
 ): { matched: boolean; reason: string } {
   const eq = state.equipmentSlots;
   const slot1Id = eq?.slot1 || state.equippedWeapons?.[0] || null;
@@ -2245,18 +2253,6 @@ export function doesLoadoutMatchSpecialistStance(
         reason: `Off-Hand / Aux requires ${stance.offhandFunctionalTypes.join(' / ')}`,
       };
     }
-  }
-
-  const effectiveBracket: LoadBracket =
-    currentLoadBracket || state.gates?.loadPenalty?.loadBracket || 'medium';
-  if (
-    !state.bypassProgressionGates &&
-    !stance.allowedLoadBrackets.includes(effectiveBracket)
-  ) {
-    return {
-      matched: false,
-      reason: `Requires ${stance.allowedLoadBrackets.map((b) => b.toUpperCase()).join('/')} Load (currently ${effectiveBracket.toUpperCase()}).`,
-    };
   }
 
   return {

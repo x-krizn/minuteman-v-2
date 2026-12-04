@@ -311,134 +311,19 @@ export const HighResEquipmentArtCanvas: React.FC<{
       const accentColor = primaryGemColor || gemVis.color || '#38bdf8';
       const compSlots = getWeaponComponentSlots(baseId);
 
-      // Draw high-resolution vector weapon schematic silhouette in background
+      // Draw shape-accurate vector weapon illustration matching the exact functional weapon type
       ctx.save();
       ctx.translate(W / 2, 52);
-      ctx.strokeStyle = accentColor;
-      ctx.fillStyle = `${accentColor}26`;
-      ctx.lineWidth = 2;
-
-      const sub = stInfo.subtype.toLowerCase();
-      if (sub.includes('shield')) {
-        // High-res shield crest schematic
-        ctx.beginPath();
-        ctx.moveTo(0, -30);
-        ctx.lineTo(26, -18);
-        ctx.lineTo(22, 14);
-        ctx.lineTo(0, 32);
-        ctx.lineTo(-22, 14);
-        ctx.lineTo(-26, -18);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.strokeStyle = '#e2e8f0';
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.arc(0, -2, 10, 0, Math.PI * 2);
-        ctx.stroke();
-      } else if (sub.includes('bow')) {
-        // High-res compound great-bow arc
-        ctx.beginPath();
-        ctx.arc(-8, 0, 32, -Math.PI * 0.42, Math.PI * 0.42);
-        ctx.stroke();
-        ctx.strokeStyle = '#94a3b8';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(0, -30);
-        ctx.lineTo(0, 30);
-        ctx.stroke();
-        ctx.strokeStyle = accentColor;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(-14, 0);
-        ctx.lineTo(26, 0);
-        ctx.stroke();
-      } else if (sub.includes('polearm') || sub.includes('lance')) {
-        // High-res lance / polearm schematic
-        ctx.rotate(-Math.PI / 5);
-        ctx.beginPath();
-        ctx.moveTo(-38, 0);
-        ctx.lineTo(18, 0);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.moveTo(14, -9);
-        ctx.lineTo(38, 0);
-        ctx.lineTo(14, 9);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-      } else if (sub.includes('axe') || sub.includes('blunt')) {
-        // High-res great-axe / mace schematic
-        ctx.rotate(-Math.PI / 5);
-        ctx.beginPath();
-        ctx.moveTo(-34, 0);
-        ctx.lineTo(24, 0);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.moveTo(6, -18);
-        ctx.quadraticCurveTo(28, -22, 26, 0);
-        ctx.quadraticCurveTo(28, 22, 6, 18);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-      } else if (sub.includes('blade') || sub.includes('dagger')) {
-        // High-res sword / khopesh schematic
-        ctx.rotate(-Math.PI / 4);
-        ctx.beginPath();
-        ctx.moveTo(-34, 0);
-        ctx.lineTo(-16, 0);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.moveTo(-16, -11);
-        ctx.lineTo(-16, 11);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.moveTo(-15, -5);
-        ctx.lineTo(28, -3);
-        ctx.lineTo(36, 0);
-        ctx.lineTo(28, 3);
-        ctx.lineTo(-15, 5);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-      } else if (sub.includes('quiver') || sub.includes('catalyst')) {
-        // High-res auxiliary pod / catalyst core
-        ctx.beginPath();
-        ctx.roundRect(-20, -24, 40, 48, 6);
-        ctx.fill();
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.arc(0, 0, 11, 0, Math.PI * 2);
-        ctx.stroke();
-      } else {
-        // High-res ranged rifle / bolter / cannon schematic
-        ctx.beginPath();
-        ctx.roundRect(-34, -8, 48, 14, 2);
-        ctx.fill();
-        ctx.stroke();
-        // Barrel assembly
-        ctx.beginPath();
-        ctx.moveTo(14, -4);
-        ctx.lineTo(38, -4);
-        ctx.moveTo(14, 2);
-        ctx.lineTo(38, 2);
-        ctx.stroke();
-        // Grip & magazine
-        ctx.beginPath();
-        ctx.moveTo(-18, 6);
-        ctx.lineTo(-24, 20);
-        ctx.moveTo(-2, 6);
-        ctx.lineTo(2, 22);
-        ctx.stroke();
-        // Sight rail
-        ctx.beginPath();
-        ctx.rect(-14, -14, 20, 5);
-        ctx.stroke();
-      }
+      drawFunctionalWeaponShape(
+        ctx,
+        stInfo.category,
+        stInfo.functionalType,
+        accentColor,
+        stInfo.variantSubtype
+      );
       ctx.restore();
 
-      // Overlay crisp 4x sprite icon if present
+      // Top-right corner gem/variant badge (14x14) so it doesn't obscure the weapon shape
       const strip = wDef.variantStripBase64 || wDef.hardpointSprite?.base64;
       if (strip) {
         const dataUri = strip.startsWith('data:image/')
@@ -448,8 +333,6 @@ export const HighResEquipmentArtCanvas: React.FC<{
         img.onload = () => {
           ctx.save();
           ctx.imageSmoothingEnabled = false;
-          ctx.shadowColor = accentColor;
-          ctx.shadowBlur = 10;
           const defaultRow = !gemVis.gemId ? (wDef.hardpointSprite?.row ?? 0) : 0;
           const { srcX, srcY } = resolveSpriteStripSliceCoords(
             img.naturalWidth || img.width,
@@ -459,17 +342,7 @@ export const HighResEquipmentArtCanvas: React.FC<{
             16,
             16
           );
-          ctx.drawImage(
-            img,
-            srcX,
-            srcY,
-            16,
-            16,
-            W / 2 - 28,
-            52 - 28,
-            56,
-            56
-          );
+          ctx.drawImage(img, srcX, srcY, 16, 16, W - 21, 5, 14, 14);
           ctx.restore();
         };
         img.src = dataUri;
@@ -479,7 +352,7 @@ export const HighResEquipmentArtCanvas: React.FC<{
       ctx.fillStyle = '#94a3b8';
       ctx.font = 'bold 7.5px monospace';
       ctx.textAlign = 'left';
-      ctx.fillText(stInfo.subtype.toUpperCase().slice(0, 22), 8, 13);
+      ctx.fillText(stInfo.functionalType.toUpperCase().slice(0, 18), 8, 13);
 
       drawModSlotNodes(compSlots);
       return;
@@ -864,4 +737,1567 @@ export const HighResMechDollCanvas: React.FC<{
   );
 };
 
+/**
+ * Draws a distinct, shape-accurate vector weapon silhouette centered at (0, 0) within a ~76x76 coordinate space
+ * for all 72 canonical functional weapon types across the 8 weapon categories.
+ */
+export function drawFunctionalWeaponShape(
+  ctx: CanvasRenderingContext2D,
+  category: string,
+  functionalType: string,
+  accentColor: string,
+  variantSubtype: string = 'Custom'
+): void {
+  const ft = functionalType.trim().toLowerCase();
+  const cat = category.trim().toLowerCase();
+  const isLegendary = variantSubtype === 'Legendary';
+  const isMagitech = variantSubtype === 'Magitech';
+  const edgeColor = isLegendary ? '#fde047' : '#e2e8f0';
+  const steelFill = `${accentColor}38`;
+  const haftColor = '#94a3b8';
 
+  ctx.save();
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = accentColor;
+  ctx.fillStyle = steelFill;
+  ctx.lineWidth = 2;
+
+  if (isLegendary || isMagitech) {
+    ctx.save();
+    ctx.strokeStyle = isLegendary ? 'rgba(253, 224, 71, 0.28)' : `${accentColor}44`;
+    ctx.lineWidth = 1;
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath();
+    ctx.arc(0, 0, 32, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // =========================================================================
+  // 1. SHIELDS (Buckler, Heater, Tower, Norman, Scutum, Corona, Mote, Disc, Rhom)
+  // =========================================================================
+  if (cat.includes('shield')) {
+    if (ft === 'buckler') {
+      // Compact round dueling buckler with raised central umbo boss
+      ctx.beginPath();
+      ctx.arc(0, 0, 18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = edgeColor;
+      ctx.beginPath();
+      ctx.arc(0, 0, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    } else if (ft === 'tower') {
+      // Tall rectangular heavy siege pavise / tower shield
+      ctx.beginPath();
+      ctx.roundRect(-20, -30, 40, 60, 3);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = edgeColor;
+      ctx.lineWidth = 1.4;
+      ctx.strokeRect(-14, -24, 28, 48);
+      ctx.beginPath();
+      ctx.moveTo(0, -24);
+      ctx.lineTo(0, 24);
+      ctx.moveTo(-14, -6);
+      ctx.lineTo(14, -6);
+      ctx.stroke();
+    } else if (ft === 'norman') {
+      // Elongated teardrop kite shield
+      ctx.beginPath();
+      ctx.moveTo(0, -30);
+      ctx.quadraticCurveTo(22, -30, 20, -10);
+      ctx.quadraticCurveTo(16, 14, 0, 32);
+      ctx.quadraticCurveTo(-16, 14, -20, -10);
+      ctx.quadraticCurveTo(-22, -30, 0, -30);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = edgeColor;
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.moveTo(0, -22);
+      ctx.lineTo(0, 24);
+      ctx.moveTo(-13, -10);
+      ctx.lineTo(13, -10);
+      ctx.stroke();
+    } else if (ft === 'scutum') {
+      // Curved Roman rectangular legionary scutum with winged central boss
+      ctx.beginPath();
+      ctx.moveTo(-21, -26);
+      ctx.quadraticCurveTo(0, -31, 21, -26);
+      ctx.lineTo(21, 26);
+      ctx.quadraticCurveTo(0, 31, -21, 26);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = edgeColor;
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.arc(0, 0, 6, 0, Math.PI * 2);
+      ctx.moveTo(-15, -12);
+      ctx.lineTo(-6, -3);
+      ctx.moveTo(15, -12);
+      ctx.lineTo(6, -3);
+      ctx.moveTo(-15, 12);
+      ctx.lineTo(-6, 3);
+      ctx.moveTo(15, 12);
+      ctx.lineTo(6, 3);
+      ctx.stroke();
+    } else if (ft === 'corona') {
+      // Radiant halo ring emitter shield with solar vanes
+      ctx.beginPath();
+      ctx.arc(0, 0, 25, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 0, 14, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = edgeColor;
+      for (let i = 0; i < 8; i++) {
+        const a = (i * Math.PI) / 4;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * 15, Math.sin(a) * 15);
+        ctx.lineTo(Math.cos(a) * 30, Math.sin(a) * 30);
+        ctx.stroke();
+      }
+    } else if (ft === 'mote') {
+      // Floating arcane ward focus with orbiting diamond satellites
+      ctx.beginPath();
+      ctx.moveTo(0, -14);
+      ctx.lineTo(12, 0);
+      ctx.lineTo(0, 14);
+      ctx.lineTo(-12, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = edgeColor;
+      for (const [ox, oy] of [
+        [0, -26],
+        [24, 0],
+        [0, 26],
+        [-24, 0],
+      ]) {
+        ctx.beginPath();
+        ctx.arc(ox, oy, 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+    } else if (ft === 'disc') {
+      // Bladed chakram-rimmed circular targe disc
+      ctx.beginPath();
+      ctx.arc(0, 0, 24, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = edgeColor;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(0, 0, 17, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 0, 5, 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (ft === 'rhom') {
+      // Angular rhomboid prismatic lattice barrier
+      ctx.beginPath();
+      ctx.moveTo(0, -30);
+      ctx.lineTo(24, 0);
+      ctx.lineTo(0, 30);
+      ctx.lineTo(-24, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = edgeColor;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(0, -18);
+      ctx.lineTo(14, 0);
+      ctx.lineTo(0, 18);
+      ctx.lineTo(-14, 0);
+      ctx.closePath();
+      ctx.stroke();
+    } else {
+      // Classic Heater crest shield
+      ctx.beginPath();
+      ctx.moveTo(-22, -24);
+      ctx.lineTo(22, -24);
+      ctx.lineTo(20, 2);
+      ctx.quadraticCurveTo(14, 22, 0, 30);
+      ctx.quadraticCurveTo(-14, 22, -20, 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = edgeColor;
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.moveTo(0, -18);
+      ctx.lineTo(0, 22);
+      ctx.moveTo(-14, -4);
+      ctx.lineTo(14, -4);
+      ctx.stroke();
+    }
+    ctx.restore();
+    return;
+  }
+
+  // =========================================================================
+  // 2. BOWS (Self, Short, Flat, Recurve, Reflex, Composite, Long, Compound, Great Bow)
+  // =========================================================================
+  if (cat.includes('bow')) {
+    const drawArrow = (len: number) => {
+      ctx.save();
+      ctx.strokeStyle = edgeColor;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(-14, 0);
+      ctx.lineTo(len, 0);
+      ctx.stroke();
+      // Arrowhead
+      ctx.fillStyle = accentColor;
+      ctx.beginPath();
+      ctx.moveTo(len + 6, 0);
+      ctx.lineTo(len - 3, -4);
+      ctx.lineTo(len - 3, 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    };
+
+    if (ft === 'short bow') {
+      ctx.beginPath();
+      ctx.moveTo(-6, -21);
+      ctx.quadraticCurveTo(14, 0, -6, 21);
+      ctx.stroke();
+      ctx.strokeStyle = haftColor;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(-6, -21);
+      ctx.lineTo(-6, 21);
+      ctx.stroke();
+      drawArrow(18);
+    } else if (ft === 'flat bow') {
+      // Wide-limb flatbow
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(-8, -28);
+      ctx.quadraticCurveTo(15, 0, -8, 28);
+      ctx.stroke();
+      ctx.strokeStyle = haftColor;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(-8, -28);
+      ctx.lineTo(-8, 28);
+      ctx.stroke();
+      drawArrow(22);
+    } else if (ft === 'recurve bow' || ft === 'reflex bow' || ft === 'composite bow') {
+      const deep = ft === 'reflex bow' ? 22 : 16;
+      ctx.beginPath();
+      ctx.moveTo(-10, -28);
+      ctx.quadraticCurveTo(-18, -24, -4, -14);
+      ctx.quadraticCurveTo(deep, 0, -4, 14);
+      ctx.quadraticCurveTo(-18, 24, -10, 28);
+      ctx.stroke();
+      if (ft === 'composite bow') {
+        ctx.strokeStyle = edgeColor;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(3, -7);
+        ctx.lineTo(3, 7);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = haftColor;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(-10, -28);
+      ctx.lineTo(-10, 28);
+      ctx.stroke();
+      drawArrow(23);
+    } else if (ft === 'compound bow') {
+      // Eccentric pulley cams + twin cables
+      ctx.beginPath();
+      ctx.moveTo(-6, -26);
+      ctx.lineTo(10, -14);
+      ctx.lineTo(10, 14);
+      ctx.lineTo(-6, 26);
+      ctx.stroke();
+      ctx.fillStyle = edgeColor;
+      ctx.beginPath();
+      ctx.arc(-6, -26, 4, 0, Math.PI * 2);
+      ctx.arc(-6, 26, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = haftColor;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(-8, -26);
+      ctx.lineTo(-8, 26);
+      ctx.moveTo(-4, -26);
+      ctx.lineTo(6, 14);
+      ctx.moveTo(-4, 26);
+      ctx.lineTo(6, -14);
+      ctx.stroke();
+      drawArrow(24);
+    } else if (ft === 'great bow') {
+      // Massive siege greatbow with heavy stabilizer fins
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(-12, -34);
+      ctx.quadraticCurveTo(22, 0, -12, 34);
+      ctx.stroke();
+      ctx.strokeStyle = edgeColor;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(6, -16);
+      ctx.lineTo(18, -22);
+      ctx.moveTo(6, 16);
+      ctx.lineTo(18, 22);
+      ctx.stroke();
+      ctx.strokeStyle = haftColor;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(-12, -34);
+      ctx.lineTo(-12, 34);
+      ctx.stroke();
+      drawArrow(28);
+    } else if (ft === 'long bow') {
+      // Tall 2H warbow
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(-10, -33);
+      ctx.quadraticCurveTo(18, 0, -10, 33);
+      ctx.stroke();
+      ctx.strokeStyle = haftColor;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(-10, -33);
+      ctx.lineTo(-10, 33);
+      ctx.stroke();
+      drawArrow(25);
+    } else {
+      // Self Bow simple D-stave
+      ctx.beginPath();
+      ctx.moveTo(-8, -26);
+      ctx.quadraticCurveTo(14, 0, -8, 26);
+      ctx.stroke();
+      ctx.strokeStyle = haftColor;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(-8, -26);
+      ctx.lineTo(-8, 26);
+      ctx.stroke();
+      drawArrow(20);
+    }
+    ctx.restore();
+    return;
+  }
+
+  // =========================================================================
+  // 3. CASTERS (Bolt, Beam, Arc, Pulse, Wave, Blast, Nova, Meteoric, Stellar Caster)
+  // =========================================================================
+  if (cat.includes('caster')) {
+    if (ft === 'bolt caster') {
+      // Compact 1H repeating crossbow/bolter pistol with prod arms
+      ctx.beginPath();
+      ctx.roundRect(-22, -6, 32, 10, 2);
+      ctx.fill();
+      ctx.stroke();
+      // Grip
+      ctx.beginPath();
+      ctx.moveTo(-12, 4);
+      ctx.lineTo(-18, 18);
+      ctx.lineTo(-10, 18);
+      ctx.lineTo(-6, 4);
+      ctx.fill();
+      ctx.stroke();
+      // Crossbow prod fins at muzzle
+      ctx.strokeStyle = edgeColor;
+      ctx.beginPath();
+      ctx.moveTo(8, -18);
+      ctx.quadraticCurveTo(18, 0, 8, 18);
+      ctx.moveTo(10, -2);
+      ctx.lineTo(24, -2);
+      ctx.stroke();
+    } else if (ft === 'beam caster') {
+      // Long precision collimated focal-lens rifle
+      ctx.beginPath();
+      ctx.roundRect(-34, -5, 38, 10, 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(4, -2);
+      ctx.lineTo(34, -2);
+      ctx.moveTo(4, 2);
+      ctx.lineTo(34, 2);
+      ctx.stroke();
+      // Focusing lens rings along barrel
+      ctx.strokeStyle = edgeColor;
+      for (const rx of [12, 20, 28]) {
+        ctx.beginPath();
+        ctx.moveTo(rx, -7);
+        ctx.lineTo(rx, 7);
+        ctx.stroke();
+      }
+      // Scope & grip
+      ctx.strokeRect(-18, -11, 16, 4);
+      ctx.beginPath();
+      ctx.moveTo(-20, 5);
+      ctx.lineTo(-26, 17);
+      ctx.stroke();
+    } else if (ft === 'arc caster') {
+      // Twin-prong Tesla fork lightning projector
+      ctx.beginPath();
+      ctx.roundRect(-28, -7, 32, 14, 3);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = edgeColor;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(4, -6);
+      ctx.lineTo(28, -11);
+      ctx.moveTo(4, 6);
+      ctx.lineTo(28, 11);
+      ctx.stroke();
+      // Arcing bolt between prongs
+      ctx.strokeStyle = accentColor;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(24, -9);
+      ctx.lineTo(19, -2);
+      ctx.lineTo(26, 2);
+      ctx.lineTo(24, 9);
+      ctx.stroke();
+    } else if (ft === 'pulse caster') {
+      // Compact bullpup carbine with under-slung drum resonator
+      ctx.beginPath();
+      ctx.roundRect(-26, -7, 42, 11, 2);
+      ctx.fill();
+      ctx.stroke();
+      // Drum chamber
+      ctx.fillStyle = `${edgeColor}33`;
+      ctx.strokeStyle = edgeColor;
+      ctx.beginPath();
+      ctx.arc(-2, 10, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      // Short muzzle shroud
+      ctx.beginPath();
+      ctx.rect(16, -5, 10, 7);
+      ctx.stroke();
+    } else if (ft === 'wave caster') {
+      // Wide crescent acoustic/aether wave dish emitter
+      ctx.beginPath();
+      ctx.roundRect(-28, -6, 34, 12, 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = edgeColor;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(8, 0, 14, -Math.PI * 0.45, Math.PI * 0.45);
+      ctx.stroke();
+      ctx.strokeStyle = accentColor;
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.arc(15, 0, 18, -Math.PI * 0.35, Math.PI * 0.35);
+      ctx.stroke();
+    } else if (ft === 'blast caster') {
+      // Heavy large-bore breach mortar / scatter-cannon
+      ctx.beginPath();
+      ctx.roundRect(-30, -9, 34, 18, 3);
+      ctx.fill();
+      ctx.stroke();
+      // Wide flared bombard barrel
+      ctx.beginPath();
+      ctx.moveTo(4, -7);
+      ctx.lineTo(28, -12);
+      ctx.lineTo(28, 12);
+      ctx.lineTo(4, 7);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = edgeColor;
+      ctx.beginPath();
+      ctx.moveTo(-16, 9);
+      ctx.lineTo(-22, 22);
+      ctx.stroke();
+    } else if (ft === 'nova caster') {
+      // Multi-barrel rotary star-core projector
+      ctx.beginPath();
+      ctx.roundRect(-30, -8, 32, 16, 3);
+      ctx.fill();
+      ctx.stroke();
+      // Star core + tri-barrel cluster
+      ctx.strokeStyle = edgeColor;
+      ctx.beginPath();
+      ctx.arc(-8, 0, 6, 0, Math.PI * 2);
+      ctx.moveTo(2, -6);
+      ctx.lineTo(28, -6);
+      ctx.moveTo(2, 0);
+      ctx.lineTo(32, 0);
+      ctx.moveTo(2, 6);
+      ctx.lineTo(28, 6);
+      ctx.stroke();
+    } else if (ft === 'meteoric caster') {
+      // Massive shoulder-mounted siege bombard artillery cannon
+      ctx.beginPath();
+      ctx.roundRect(-34, -12, 46, 22, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = edgeColor;
+      ctx.lineWidth = 2.4;
+      ctx.strokeRect(12, -10, 22, 18);
+      // Vent slots
+      ctx.lineWidth = 1.3;
+      for (const vx of [-22, -12, -2]) {
+        ctx.beginPath();
+        ctx.moveTo(vx, -7);
+        ctx.lineTo(vx, 5);
+        ctx.stroke();
+      }
+    } else {
+      // Stellar Caster: Long astral lance-staff caster with floating gimbal rings
+      ctx.rotate(-Math.PI / 6);
+      ctx.beginPath();
+      ctx.moveTo(-36, 0);
+      ctx.lineTo(20, 0);
+      ctx.stroke();
+      ctx.strokeStyle = edgeColor;
+      ctx.beginPath();
+      ctx.arc(24, 0, 9, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = accentColor;
+      ctx.beginPath();
+      ctx.arc(24, 0, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+    return;
+  }
+
+  // =========================================================================
+  // 4. SPEARS (Short Spear, Winged Spear, Javelin, Spetum, Broad Spear, Partisan, Pike, Boar Spear, Lance)
+  // =========================================================================
+  if (cat.includes('spear')) {
+    ctx.rotate(-Math.PI / 4);
+    if (ft === 'lance') {
+      // Fluted heavy cavalry jousting lance with conical hand-vamplate
+      ctx.strokeStyle = haftColor;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(-36, 0);
+      ctx.lineTo(-14, 0);
+      ctx.stroke();
+      // Vamplate guard cone
+      ctx.strokeStyle = edgeColor;
+      ctx.fillStyle = steelFill;
+      ctx.beginPath();
+      ctx.moveTo(-14, -11);
+      ctx.lineTo(-6, -4);
+      ctx.lineTo(-6, 4);
+      ctx.lineTo(-14, 11);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // Long tapered lance cone
+      ctx.strokeStyle = accentColor;
+      ctx.beginPath();
+      ctx.moveTo(-6, -6);
+      ctx.lineTo(36, 0);
+      ctx.lineTo(-6, 6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else if (ft === 'javelin') {
+      // Slender throwing pilum with long thin iron shank and pyramidal tip
+      ctx.strokeStyle = haftColor;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-32, 0);
+      ctx.lineTo(4, 0);
+      ctx.stroke();
+      ctx.strokeStyle = edgeColor;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(4, 0);
+      ctx.lineTo(26, 0);
+      ctx.stroke();
+      ctx.strokeStyle = accentColor;
+      ctx.beginPath();
+      ctx.moveTo(22, -4);
+      ctx.lineTo(34, 0);
+      ctx.lineTo(22, 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else if (ft === 'winged spear' || ft === 'boar spear') {
+      // Spear with prominent cross-lugs behind a leaf/barbed head
+      ctx.strokeStyle = haftColor;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(-36, 0);
+      ctx.lineTo(14, 0);
+      ctx.stroke();
+      // Cross lugs
+      ctx.strokeStyle = edgeColor;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(11, -11);
+      ctx.lineTo(15, 0);
+      ctx.lineTo(11, 11);
+      ctx.stroke();
+      // Spearhead
+      ctx.strokeStyle = accentColor;
+      ctx.lineWidth = 2;
+      const w = ft === 'boar spear' ? 8 : 5.5;
+      ctx.beginPath();
+      ctx.moveTo(14, -w);
+      ctx.lineTo(35, 0);
+      ctx.lineTo(14, w);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else if (ft === 'spetum' || ft === 'partisan') {
+      // Long central blade with sweeping side-flukes / wings
+      ctx.strokeStyle = haftColor;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(-36, 0);
+      ctx.lineTo(10, 0);
+      ctx.stroke();
+      // Swept side wings
+      ctx.strokeStyle = edgeColor;
+      ctx.beginPath();
+      ctx.moveTo(10, 0);
+      ctx.quadraticCurveTo(14, -14, 22, -12);
+      ctx.lineTo(16, -3);
+      ctx.moveTo(10, 0);
+      ctx.quadraticCurveTo(14, 14, 22, 12);
+      ctx.lineTo(16, 3);
+      ctx.stroke();
+      // Central blade
+      ctx.strokeStyle = accentColor;
+      ctx.beginPath();
+      ctx.moveTo(10, -5);
+      ctx.lineTo(36, 0);
+      ctx.lineTo(10, 5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else if (ft === 'broad spear') {
+      // Heavy wide-bladed swordspear / hewing spear
+      ctx.strokeStyle = haftColor;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(-36, 0);
+      ctx.lineTo(6, 0);
+      ctx.stroke();
+      ctx.strokeStyle = accentColor;
+      ctx.beginPath();
+      ctx.moveTo(6, -9);
+      ctx.quadraticCurveTo(22, -8, 36, 0);
+      ctx.quadraticCurveTo(22, 8, 6, 9);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else if (ft === 'pike') {
+      // Extra-long infantry pike shaft with compact diamond bodkin tip and butt-spike
+      ctx.strokeStyle = haftColor;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-38, 0);
+      ctx.lineTo(24, 0);
+      ctx.stroke();
+      ctx.strokeStyle = accentColor;
+      ctx.beginPath();
+      ctx.moveTo(22, -4);
+      ctx.lineTo(38, 0);
+      ctx.lineTo(22, 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      // Short Spear: balanced shaft + classic leaf head
+      ctx.strokeStyle = haftColor;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(-32, 0);
+      ctx.lineTo(14, 0);
+      ctx.stroke();
+      ctx.strokeStyle = accentColor;
+      ctx.beginPath();
+      ctx.moveTo(14, -6);
+      ctx.lineTo(32, 0);
+      ctx.lineTo(14, 6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+    return;
+  }
+
+  // =========================================================================
+  // 5. IMPACT & AXES (Cudgel, Mace, Spike, Hammer, Mallet, Tomahawk, Parashu, Labrys, Battle Axe)
+  // =========================================================================
+  if (cat.includes('impact') || cat.includes('axe')) {
+    ctx.rotate(-Math.PI / 4);
+    // Shaft
+    ctx.strokeStyle = haftColor;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(-34, 0);
+    ctx.lineTo(24, 0);
+    ctx.stroke();
+
+    ctx.strokeStyle = accentColor;
+    ctx.fillStyle = steelFill;
+    ctx.lineWidth = 2;
+
+    if (ft === 'cudgel') {
+      // Heavy tapered studded club / kanabo
+      ctx.beginPath();
+      ctx.moveTo(-8, -3);
+      ctx.lineTo(28, -8);
+      ctx.quadraticCurveTo(34, 0, 28, 8);
+      ctx.lineTo(-8, 3);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = edgeColor;
+      for (const sx of [4, 14, 23]) {
+        ctx.beginPath();
+        ctx.arc(sx, -7, 1.6, 0, Math.PI * 2);
+        ctx.arc(sx, 7, 1.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (ft === 'mace') {
+      // Flanged radial mace head with top finial spike
+      ctx.beginPath();
+      ctx.arc(18, 0, 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = edgeColor;
+      for (const ang of [-Math.PI / 2, -Math.PI / 4, 0, Math.PI / 4, Math.PI / 2]) {
+        ctx.beginPath();
+        ctx.moveTo(18, 0);
+        ctx.lineTo(18 + Math.cos(ang) * 14, Math.sin(ang) * 14);
+        ctx.stroke();
+      }
+    } else if (ft === 'spike') {
+      // Crow's-beak armor-piercing war pick (bec de corbin)
+      ctx.beginPath();
+      ctx.moveTo(14, -4);
+      ctx.quadraticCurveTo(18, -22, 6, -24);
+      ctx.quadraticCurveTo(12, -10, 10, -4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // Small counter-hammer poll + top spike
+      ctx.strokeRect(10, 3, 7, 7);
+      ctx.beginPath();
+      ctx.moveTo(24, 0);
+      ctx.lineTo(34, 0);
+      ctx.stroke();
+    } else if (ft === 'hammer') {
+      // Warhammer: square striking poll on one side + curved armor beak on the other
+      ctx.beginPath();
+      ctx.roundRect(10, -16, 12, 13, 1.5);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(12, 3);
+      ctx.quadraticCurveTo(16, 18, 6, 20);
+      ctx.lineTo(18, 6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // Top thrusting spike
+      ctx.strokeStyle = edgeColor;
+      ctx.beginPath();
+      ctx.moveTo(24, 0);
+      ctx.lineTo(33, 0);
+      ctx.stroke();
+    } else if (ft === 'mallet') {
+      // Massive two-handed siege maul / cylindrical block mallet
+      ctx.beginPath();
+      ctx.roundRect(6, -20, 18, 40, 3);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = edgeColor;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(6, -13);
+      ctx.lineTo(24, -13);
+      ctx.moveTo(6, 13);
+      ctx.lineTo(24, 13);
+      ctx.stroke();
+    } else if (ft === 'tomahawk') {
+      // Compact 1H bearded throwing axe head
+      ctx.beginPath();
+      ctx.moveTo(12, -3);
+      ctx.lineTo(22, -16);
+      ctx.quadraticCurveTo(26, -8, 12, -18);
+      ctx.closePath();
+      ctx.beginPath();
+      ctx.moveTo(12, -2);
+      ctx.lineTo(22, -16);
+      ctx.quadraticCurveTo(18, -22, 6, -18);
+      ctx.lineTo(10, -2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else if (ft === 'parashu') {
+      // Broad crescent ritual war-axe with top spike
+      ctx.beginPath();
+      ctx.moveTo(10, -3);
+      ctx.quadraticCurveTo(28, -24, 28, -2);
+      ctx.quadraticCurveTo(24, -14, 4, -20);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = edgeColor;
+      ctx.beginPath();
+      ctx.moveTo(24, 0);
+      ctx.lineTo(34, 0);
+      ctx.stroke();
+    } else if (ft === 'labrys') {
+      // Symmetrical double-bitted Minoan great-axe
+      ctx.beginPath();
+      ctx.moveTo(8, -18);
+      ctx.quadraticCurveTo(28, -22, 24, 0);
+      ctx.quadraticCurveTo(28, 22, 8, 18);
+      ctx.quadraticCurveTo(14, 0, 8, -18);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      // Battle Axe: broad single-bit bearded Dane/Huscarl axe head
+      ctx.beginPath();
+      ctx.moveTo(12, -3);
+      ctx.lineTo(24, -20);
+      ctx.quadraticCurveTo(12, -26, 2, -16);
+      ctx.lineTo(10, -3);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+    return;
+  }
+
+  // =========================================================================
+  // 6. BLADES: CURVED (Wakizashi, Katana, Khopesh, Shotel, Odachi, Kilij, Falx, Dao, Dadao)
+  // =========================================================================
+  if (cat.includes('curved')) {
+    ctx.rotate(-Math.PI / 4);
+    if (ft === 'khopesh') {
+      // Egyptian sickle-sword: straight base then dramatic crescent hook
+      ctx.strokeStyle = haftColor;
+      ctx.beginPath();
+      ctx.moveTo(-32, 0);
+      ctx.lineTo(-16, 0);
+      ctx.stroke();
+      ctx.strokeStyle = edgeColor;
+      ctx.beginPath();
+      ctx.moveTo(-16, -7);
+      ctx.lineTo(-16, 7);
+      ctx.stroke();
+      ctx.strokeStyle = accentColor;
+      ctx.beginPath();
+      ctx.moveTo(-16, 0);
+      ctx.lineTo(0, 0);
+      ctx.quadraticCurveTo(18, -18, 32, 0);
+      ctx.quadraticCurveTo(18, -8, 0, 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else if (ft === 'shotel') {
+      // Deep semicircular shield-hook sickle blade
+      ctx.strokeStyle = haftColor;
+      ctx.beginPath();
+      ctx.moveTo(-30, 6);
+      ctx.lineTo(-16, 6);
+      ctx.stroke();
+      ctx.strokeStyle = accentColor;
+      ctx.beginPath();
+      ctx.moveTo(-16, 6);
+      ctx.quadraticCurveTo(8, -24, 30, 8);
+      ctx.quadraticCurveTo(8, -14, -16, 10);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else if (ft === 'falx') {
+      // Dacian 2H pole-hilted forward-curving reaper blade
+      ctx.strokeStyle = haftColor;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(-36, 2);
+      ctx.lineTo(-8, 2);
+      ctx.stroke();
+      ctx.strokeStyle = accentColor;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-8, 0);
+      ctx.quadraticCurveTo(18, 2, 34, -14);
+      ctx.quadraticCurveTo(20, 8, -8, 5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else if (ft === 'dadao' || ft === 'dao' || ft === 'kilij') {
+      // Heavy clipped/flared-tip war cleaver or yelman sabre with ring pommel
+      ctx.strokeStyle = haftColor;
+      ctx.beginPath();
+      ctx.moveTo(-30, 0);
+      ctx.lineTo(-16, 0);
+      ctx.stroke();
+      if (ft === 'dadao') {
+        ctx.strokeStyle = edgeColor;
+        ctx.beginPath();
+        ctx.arc(-33, 0, 3.5, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      // S-guard
+      ctx.strokeStyle = edgeColor;
+      ctx.beginPath();
+      ctx.moveTo(-16, -9);
+      ctx.lineTo(-16, 9);
+      ctx.stroke();
+      // Broad flared curved blade
+      const flare = ft === 'dadao' ? -13 : -9;
+      ctx.strokeStyle = accentColor;
+      ctx.beginPath();
+      ctx.moveTo(-15, -3);
+      ctx.quadraticCurveTo(10, -4, 24, flare);
+      ctx.lineTo(34, -2);
+      ctx.quadraticCurveTo(12, 5, -15, 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      // Wakizashi (compact), Katana (balanced), Odachi (extra-long sweeping curve)
+      const len = ft === 'wakizashi' ? 20 : ft === 'odachi' ? 38 : 31;
+      const hiltStart = ft === 'odachi' ? -38 : -30;
+      ctx.strokeStyle = haftColor;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(hiltStart, 2);
+      ctx.lineTo(-14, 0);
+      ctx.stroke();
+      // Circular Tsuba guard
+      ctx.strokeStyle = edgeColor;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-14, -7);
+      ctx.lineTo(-14, 7);
+      ctx.stroke();
+      // Graceful curved single-edge katana/odachi blade
+      ctx.strokeStyle = accentColor;
+      ctx.beginPath();
+      ctx.moveTo(-13, -2.5);
+      ctx.quadraticCurveTo(len * 0.4, -7, len, -4);
+      ctx.lineTo(len - 3, 1);
+      ctx.quadraticCurveTo(len * 0.4, -2, -13, 2.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+    return;
+  }
+
+  // =========================================================================
+  // 7. BLADES: STRAIGHT (Cinquedea, Spatha, Falchion, Arming Sword, Bastard Sword, Messer, Zweihander, Flamberge, Executioner Sword)
+  // =========================================================================
+  if (cat.includes('straight') || cat.includes('blade')) {
+    ctx.rotate(-Math.PI / 4);
+    if (ft === 'cinquedea') {
+      // Short wide-base triangular Italian five-finger dagger with arched guard
+      ctx.strokeStyle = haftColor;
+      ctx.beginPath();
+      ctx.moveTo(-26, 0);
+      ctx.lineTo(-14, 0);
+      ctx.stroke();
+      ctx.strokeStyle = edgeColor;
+      ctx.beginPath();
+      ctx.arc(-11, 0, 9, Math.PI * 0.6, Math.PI * 1.4);
+      ctx.stroke();
+      ctx.strokeStyle = accentColor;
+      ctx.beginPath();
+      ctx.moveTo(-12, -9);
+      ctx.lineTo(22, 0);
+      ctx.lineTo(-12, 9);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else if (ft === 'flamberge') {
+      // Undulating flame-wave greatsword with ricasso parrying lugs
+      ctx.strokeStyle = haftColor;
+      ctx.beginPath();
+      ctx.moveTo(-36, 0);
+      ctx.lineTo(-18, 0);
+      ctx.stroke();
+      ctx.strokeStyle = edgeColor;
+      ctx.beginPath();
+      ctx.moveTo(-18, -13);
+      ctx.lineTo(-18, 13);
+      ctx.moveTo(-8, -7);
+      ctx.lineTo(-8, 7);
+      ctx.stroke();
+      ctx.strokeStyle = accentColor;
+      ctx.beginPath();
+      ctx.moveTo(-17, -3);
+      ctx.lineTo(-4, -5);
+      ctx.lineTo(6, -2);
+      ctx.lineTo(16, -6);
+      ctx.lineTo(26, -2);
+      ctx.lineTo(37, 0);
+      ctx.lineTo(26, 2);
+      ctx.lineTo(16, 6);
+      ctx.lineTo(6, 2);
+      ctx.lineTo(-4, 5);
+      ctx.lineTo(-17, 3);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else if (ft === 'zweihander') {
+      // Massive 2H greatsword with wide swept quillons and ricasso parrying hooks
+      ctx.strokeStyle = haftColor;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(-38, 0);
+      ctx.lineTo(-18, 0);
+      ctx.stroke();
+      ctx.strokeStyle = edgeColor;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-18, -14);
+      ctx.lineTo(-15, 0);
+      ctx.lineTo(-18, 14);
+      // Parrying lugs ahead of ricasso
+      ctx.moveTo(-6, -7);
+      ctx.lineTo(-4, 0);
+      ctx.lineTo(-6, 7);
+      ctx.stroke();
+      ctx.strokeStyle = accentColor;
+      ctx.beginPath();
+      ctx.moveTo(-16, -3.5);
+      ctx.lineTo(30, -3.5);
+      ctx.lineTo(38, 0);
+      ctx.lineTo(30, 3.5);
+      ctx.lineTo(-16, 3.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else if (ft === 'executioner sword') {
+      // Heavy wide flat-tipped square/blunt decapitation greatsword (no thrusting point)
+      ctx.strokeStyle = haftColor;
+      ctx.beginPath();
+      ctx.moveTo(-34, 0);
+      ctx.lineTo(-16, 0);
+      ctx.stroke();
+      ctx.strokeStyle = edgeColor;
+      ctx.beginPath();
+      ctx.moveTo(-16, -11);
+      ctx.lineTo(-16, 11);
+      ctx.stroke();
+      ctx.strokeStyle = accentColor;
+      ctx.beginPath();
+      ctx.rect(-15, -6, 48, 12);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = edgeColor;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(-10, 0);
+      ctx.lineTo(26, 0);
+      ctx.stroke();
+    } else if (ft === 'falchion' || ft === 'messer') {
+      // Single-edged cleaving blade with clipped point (and Nagel side-lug for Messer)
+      ctx.strokeStyle = haftColor;
+      ctx.beginPath();
+      ctx.moveTo(-32, 0);
+      ctx.lineTo(-16, 0);
+      ctx.stroke();
+      ctx.strokeStyle = edgeColor;
+      ctx.beginPath();
+      ctx.moveTo(-16, -10);
+      ctx.lineTo(-16, 10);
+      if (ft === 'messer') {
+        ctx.moveTo(-16, 0);
+        ctx.lineTo(-11, -7);
+      }
+      ctx.stroke();
+      ctx.strokeStyle = accentColor;
+      ctx.beginPath();
+      ctx.moveTo(-15, -3);
+      ctx.lineTo(24, -8);
+      ctx.lineTo(34, 2);
+      ctx.lineTo(-15, 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      // Spatha, Arming Sword, Bastard Sword
+      const hiltStart = ft === 'bastard sword' ? -35 : -29;
+      const bladeEnd = ft === 'bastard sword' ? 35 : 30;
+      ctx.strokeStyle = haftColor;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(hiltStart, 0);
+      ctx.lineTo(-16, 0);
+      ctx.stroke();
+      ctx.strokeStyle = edgeColor;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-16, -11);
+      ctx.lineTo(-16, 11);
+      ctx.stroke();
+      ctx.strokeStyle = accentColor;
+      ctx.beginPath();
+      ctx.moveTo(-15, -4.5);
+      ctx.lineTo(bladeEnd - 7, -3.5);
+      ctx.lineTo(bladeEnd, 0);
+      ctx.lineTo(bladeEnd - 7, 3.5);
+      ctx.lineTo(-15, 4.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // Fuller line
+      ctx.strokeStyle = edgeColor;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(-12, 0);
+      ctx.lineTo(bladeEnd - 10, 0);
+      ctx.stroke();
+    }
+    ctx.restore();
+    return;
+  }
+
+  // =========================================================================
+  // 8. CARRIERS & MUNITIONS (Bandolier, Quiver, Yebira, Battery, Sheaf, Rack, Plumbata, Kaad, Pangao)
+  // =========================================================================
+  if (ft === 'bandolier') {
+    // Diagonal cross-chest ammunition / charge-cell belt
+    ctx.beginPath();
+    ctx.moveTo(-24, -24);
+    ctx.lineTo(24, 24);
+    ctx.lineWidth = 8;
+    ctx.stroke();
+    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = edgeColor;
+    for (const t of [-14, -5, 5, 14]) {
+      ctx.save();
+      ctx.translate(t, t);
+      ctx.rotate(-Math.PI / 4);
+      ctx.fillRect(-3, -6, 6, 12);
+      ctx.strokeRect(-3, -6, 6, 12);
+      ctx.restore();
+    }
+  } else if (ft === 'quiver' || ft === 'yebira') {
+    // Cylindrical quiver or open-frame Japanese Yebira arrow box with fletched shafts
+    ctx.save();
+    ctx.rotate(-Math.PI / 7);
+    ctx.beginPath();
+    if (ft === 'yebira') {
+      ctx.rect(-10, -8, 20, 32);
+    } else {
+      ctx.roundRect(-9, -6, 18, 30, 4);
+    }
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = edgeColor;
+    for (const ax of [-5, 0, 5]) {
+      ctx.beginPath();
+      ctx.moveTo(ax, -6);
+      ctx.lineTo(ax, -26);
+      ctx.moveTo(ax - 3, -22);
+      ctx.lineTo(ax, -26);
+      ctx.lineTo(ax + 3, -22);
+      ctx.stroke();
+    }
+    ctx.restore();
+  } else if (ft === 'battery') {
+    // Armored dorsal reactor capacitor cell pack with glowing coils
+    ctx.beginPath();
+    ctx.roundRect(-18, -24, 36, 48, 5);
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = edgeColor;
+    for (const cy of [-12, 0, 12]) {
+      ctx.beginPath();
+      ctx.roundRect(-11, cy - 3.5, 22, 7, 2);
+      ctx.stroke();
+    }
+  } else if (ft === 'sheaf' || ft === 'plumbata') {
+    // Bundled throwing javelins (Sheaf) or lead-weighted war-darts (Plumbata)
+    for (const [ang, offset] of [
+      [-0.35, -6],
+      [0, 0],
+      [0.35, 6],
+    ]) {
+      ctx.save();
+      ctx.translate(offset * 0.4, 0);
+      ctx.rotate(ang);
+      ctx.strokeStyle = haftColor;
+      ctx.beginPath();
+      ctx.moveTo(0, 24);
+      ctx.lineTo(0, -18);
+      ctx.stroke();
+      if (ft === 'plumbata') {
+        ctx.fillStyle = edgeColor;
+        ctx.beginPath();
+        ctx.ellipse(0, -8, 3.5, 6, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = accentColor;
+      ctx.strokeStyle = accentColor;
+      ctx.beginPath();
+      ctx.moveTo(-4, -16);
+      ctx.lineTo(0, -28);
+      ctx.lineTo(4, -16);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+  } else if (ft === 'rack') {
+    // Dorsal multi-tube micro-missile / ordnance pod rack
+    ctx.beginPath();
+    ctx.roundRect(-22, -20, 44, 40, 4);
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = edgeColor;
+    for (const rx of [-11, 0, 11]) {
+      for (const ry of [-9, 9]) {
+        ctx.beginPath();
+        ctx.arc(rx, ry, 4, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+  } else if (ft === 'kaad' || ft === 'pangao') {
+    // Hemp-bound Muay Boran striking knuckle wraps (Kaad) or armored talon cestus (Pangao)
+    ctx.beginPath();
+    ctx.roundRect(-16, -18, 32, 34, 6);
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = edgeColor;
+    if (ft === 'pangao') {
+      // Striking claws at top knuckles
+      for (const kx of [-10, -3, 4, 11]) {
+        ctx.beginPath();
+        ctx.moveTo(kx, -18);
+        ctx.lineTo(kx, -28);
+        ctx.stroke();
+      }
+    } else {
+      // Crossed hemp bindings
+      ctx.beginPath();
+      ctx.moveTo(-14, -10);
+      ctx.lineTo(14, 4);
+      ctx.moveTo(-14, 4);
+      ctx.lineTo(14, -10);
+      ctx.moveTo(-14, 12);
+      ctx.lineTo(14, 12);
+      ctx.stroke();
+    }
+  } else {
+    // Fallback auxiliary carrier pod
+    ctx.beginPath();
+    ctx.roundRect(-20, -24, 40, 48, 6);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, 0, 10, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+/**
+ * Compact shape-matched weapon icon canvas (default 28x28 / w-7 h-7) for weapon lists in Codex, Loadout, and Armory.
+ */
+export const WeaponShapeIconCanvas: React.FC<{
+  weaponId: string;
+  state?: OrionState;
+  sizeClass?: string;
+}> = ({ weaponId, state, sizeClass = 'w-6 h-6' }) => {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const W = 40;
+    const H = 40;
+    ctx.clearRect(0, 0, W, H);
+
+    ctx.fillStyle = '#070b12';
+    ctx.fillRect(0, 0, W, H);
+
+    const { baseId } = parseEquipmentInstanceId(weaponId);
+    const stInfo = getWeaponSubtypeInfo(baseId);
+    const gemVis = state ? getWeaponGemVisuals(state, weaponId) : null;
+    const accentColor =
+      gemVis?.color ||
+      (stInfo.variantSubtype === 'Legendary'
+        ? '#fde047'
+        : stInfo.variantSubtype === 'Magitech'
+          ? '#c084fc'
+          : '#38bdf8');
+
+    ctx.strokeStyle = `${accentColor}55`;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(0.5, 0.5, W - 1, H - 1);
+
+    ctx.save();
+    ctx.translate(W / 2, H / 2);
+    ctx.scale(0.5, 0.5);
+    drawFunctionalWeaponShape(
+      ctx,
+      stInfo.category,
+      stInfo.functionalType,
+      accentColor,
+      stInfo.variantSubtype
+    );
+    ctx.restore();
+  }, [weaponId, state]);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      width={40}
+      height={40}
+      className={`${sizeClass} inline-block rounded-xs shrink-0`}
+    />
+  );
+};
+
+/**
+ * Renders a rich, guaranteed specimen / chronicle illustration for any Codex entry
+ * (`Bestiary`, `Relics & Items`, or `Chronicles` Frame Chassis / Region / Zone / Landmark).
+ */
+export const CodexEntryArtCanvas: React.FC<{
+  kind: 'enemy' | 'item' | 'chronicle';
+  title: string;
+  accentColor?: string;
+  spriteBase64?: string;
+  spriteCol?: number;
+  spriteRow?: number;
+  spriteCellWidth?: number;
+  spriteCellHeight?: number;
+  subKind?: string;
+  sizeClass?: string;
+}> = ({
+  kind,
+  title,
+  accentColor = '#38bdf8',
+  spriteBase64,
+  spriteCol = 0,
+  spriteRow = 0,
+  spriteCellWidth = 16,
+  spriteCellHeight = 16,
+  subKind = '',
+  sizeClass = 'w-12 h-12',
+}) => {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const W = 64;
+    const H = 64;
+    ctx.clearRect(0, 0, W, H);
+
+    const bgGrad = ctx.createRadialGradient(W / 2, H / 2, 4, W / 2, H / 2, 42);
+    bgGrad.addColorStop(0, '#0f172a');
+    bgGrad.addColorStop(1, '#04070d');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, W, H);
+
+    // Subtle blueprint grid
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.08)';
+    ctx.lineWidth = 1;
+    for (let x = 16; x < W; x += 16) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, H);
+      ctx.stroke();
+    }
+    for (let y = 16; y < H; y += 16) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(W, y);
+      ctx.stroke();
+    }
+
+    // Outer frame
+    ctx.strokeStyle = `${accentColor}66`;
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(1, 1, W - 2, H - 2);
+
+    const drawVectorFallback = () => {
+      ctx.save();
+      ctx.translate(W / 2, H / 2);
+      ctx.strokeStyle = accentColor;
+      ctx.fillStyle = `${accentColor}30`;
+      ctx.lineWidth = 2;
+
+      const sk = subKind.toLowerCase();
+      if (kind === 'chronicle') {
+        if (sk.includes('chassis') || sk.includes('frame')) {
+          // Mech Chassis Head + Shoulders Silhouette
+          ctx.beginPath();
+          ctx.moveTo(-18, 16);
+          ctx.lineTo(-20, -2);
+          ctx.lineTo(-10, -14);
+          ctx.lineTo(10, -14);
+          ctx.lineTo(20, -2);
+          ctx.lineTo(18, 16);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          // Visor slit
+          ctx.fillStyle = '#fde047';
+          ctx.fillRect(-8, -6, 16, 4);
+        } else if (sk.includes('region')) {
+          // Planetary Sector / Compass Rose
+          ctx.beginPath();
+          ctx.arc(0, 0, 18, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(0, -22);
+          ctx.lineTo(5, -5);
+          ctx.lineTo(22, 0);
+          ctx.lineTo(5, 5);
+          ctx.lineTo(0, 22);
+          ctx.lineTo(-5, 5);
+          ctx.lineTo(-22, 0);
+          ctx.lineTo(-5, -5);
+          ctx.closePath();
+          ctx.stroke();
+        } else if (sk.includes('zone')) {
+          // Topographical Zone Hex Contour
+          for (const r of [19, 11]) {
+            ctx.beginPath();
+            for (let i = 0; i < 6; i++) {
+              const a = (i * Math.PI) / 3 - Math.PI / 6;
+              const px = Math.cos(a) * r;
+              const py = Math.sin(a) * r;
+              if (i === 0) ctx.moveTo(px, py);
+              else ctx.lineTo(px, py);
+            }
+            ctx.closePath();
+            if (r === 19) ctx.fill();
+            ctx.stroke();
+          }
+        } else {
+          // Landmark Monolith / Beacon Tower
+          ctx.beginPath();
+          ctx.moveTo(-12, 20);
+          ctx.lineTo(-6, -16);
+          ctx.lineTo(0, -22);
+          ctx.lineTo(6, -16);
+          ctx.lineTo(12, 20);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#fde047';
+          ctx.beginPath();
+          ctx.arc(0, -10, 3.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (kind === 'enemy') {
+        // Hostile Target Reticle + Core Silhouette
+        ctx.beginPath();
+        ctx.arc(0, 0, 17, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(0, -12);
+        ctx.lineTo(11, 2);
+        ctx.lineTo(6, 13);
+        ctx.lineTo(-6, 13);
+        ctx.lineTo(-11, 2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      } else {
+        // Relic / Gemstone / Field Supply Icon
+        ctx.beginPath();
+        ctx.moveTo(0, -18);
+        ctx.lineTo(16, -4);
+        ctx.lineTo(10, 18);
+        ctx.lineTo(-10, 18);
+        ctx.lineTo(-16, -4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+    };
+
+    if (spriteBase64) {
+      const dataUri = spriteBase64.startsWith('data:image/')
+        ? spriteBase64
+        : `data:image/png;base64,${spriteBase64}`;
+      const img = new Image();
+      img.onload = () => {
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        ctx.shadowColor = accentColor;
+        ctx.shadowBlur = 8;
+        const { srcX, srcY } = resolveSpriteStripSliceCoords(
+          img.naturalWidth || img.width,
+          img.naturalHeight || img.height,
+          spriteCol,
+          spriteRow,
+          spriteCellWidth,
+          spriteCellHeight
+        );
+        ctx.drawImage(
+          img,
+          srcX,
+          srcY,
+          spriteCellWidth,
+          spriteCellHeight,
+          10,
+          10,
+          44,
+          44
+        );
+        ctx.restore();
+      };
+      img.onerror = drawVectorFallback;
+      img.src = dataUri;
+    } else {
+      drawVectorFallback();
+    }
+  }, [
+    kind,
+    title,
+    accentColor,
+    spriteBase64,
+    spriteCol,
+    spriteRow,
+    spriteCellWidth,
+    spriteCellHeight,
+    subKind,
+  ]);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      width={64}
+      height={64}
+      className={`${sizeClass} inline-block rounded-xs shrink-0`}
+    />
+  );
+};

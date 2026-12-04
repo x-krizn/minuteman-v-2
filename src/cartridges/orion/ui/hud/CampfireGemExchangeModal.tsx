@@ -15,6 +15,10 @@ import { notifyOrionStateChange, syncStateGates } from '../../systems';
 import { GemId, OrionState } from '../../types';
 import { SpriteCanvasIcon } from '../satchel/SatchelCanvases';
 
+/**
+ * Props for `CampfireGemExchangeModal`, the Waystation Hearth 10:1 Gemstone Exchange overlay.
+ * Supports the React overlay HUD and mutates `state: OrionState` when transmuting gemstones.
+ */
 export interface CampfireGemExchangeModalProps {
   state: OrionState;
   onClose: () => void;
@@ -320,7 +324,7 @@ export const CampfireGemExchangeModal: React.FC<CampfireGemExchangeModalProps> =
                         Owned: <b className="text-[#f8fafc]">{owned}</b>
                       </span>
                     </div>
-                    <div className="text-[8px] text-[#94a3b8] truncate">
+                    <div className="text-[9px] text-[#94a3b8] truncate">
                       {gem.assignment}
                     </div>
                   </button>

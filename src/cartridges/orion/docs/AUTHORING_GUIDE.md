@@ -29,10 +29,10 @@ Every critical registry, world-composer boundary, and engine hook in the codebas
 | `[ORION-ANCHOR: ENTITY-SPAWN-ROOM]` | `src/cartridges/orion/systems/entitySystem.ts` | `spawnRoomEnemies()` parsing `10 × 9` room ASCII grids using 5-tier `resolveRoomEnemyTypeAtChar(char, context, occurrenceIndex)`. |
 | `[ORION-ANCHOR: RENDER-CLUSTER-BAKE]` | `src/cartridges/orion/systems/render/worldRenderer.ts` | `bakeBiomeClusterTileset()` offscreen sub-tile micro-composer baking 20 separated `3×3` biome clusters (`ruins_tileset` & `bog_tileset`). |
 | `[ORION-ANCHOR: RENDER-VISION-LIGHTING]` | `src/cartridges/orion/systems/render/effectsRenderer.ts` | `resolveRoomLightingProfile()` dynamic vision radius (`baseLight` tiles), raycast wall/tree shadow occlusion, and static campfire/lantern light anchors. |
-| `[ORION-ANCHOR: RENDER-POST-PROCESS]` | `src/cartridges/orion/systems/render/effectsRenderer.ts` | `drawDynamicLightingAndBloomPass()` 5-pass 2.5D lighting, water reflection, 1px outline, blade trail, and weather pipeline. |
+| `[ORION-ANCHOR: RENDER-POST-PROCESS]` | `src/cartridges/orion/systems/render/effectsRenderer.ts` | `drawDynamicLightingAndBloomPass()` 2.5D lighting & darkness pass rendered above razor-sharp cold-steel blade cuts, friction sparks, shrapnel streaks, crimson/oil spatter, and weather particles. |
 | `[ORION-ANCHOR: PROG-LEVEL-SEQUENCE]` | `src/cartridges/orion/database/progression/index.ts` | `LEVEL_UNLOCK_SEQUENCE` (`Levels 1–20`) onboarding & expression milestones. |
 | `[ORION-ANCHOR: PROG-SKILL-SCALING]` | `src/cartridges/orion/database/progression/index.ts` | `PILOT_SKILL_DEFINITIONS` (`6 Combat Discipline Skills`, `Lv 1–20`, funded by Discipline + Reactor Gemstones). |
-| `[ORION-ANCHOR: PROG-FEAT-SYNERGY]` | `src/cartridges/orion/database/progression/index.ts` | `doesPilotMeetFeatEquipmentRequirement()` classless hardware, weapon-weight (`<= 8 WT`, `9–14 WT`, `15–18 WT`, `>= 18 WT`), and weapon-family prerequisite verifier for the `v2.0` Master Feats & Martial Codices catalog (`104` Nodes + `S-19` Legendary Override + `Knight's Oath`). |
+| `[ORION-ANCHOR: PROG-FEAT-SYNERGY]` | `src/cartridges/orion/database/progression/index.ts` | `doesPilotMeetFeatEquipmentRequirement()` classless hardware and canonical functional weapon name verifier (with zero weight/load-bracket gates on `M-01..M-15` and `S-01..S-19`) for the `v2.0` Master Feats & Martial Codices catalog (`104` Nodes + `S-19` Legendary Override + `Knight's Oath`). |
 | `[ORION-ANCHOR: PROG-SPECIALIST-STANCES]` | `src/cartridges/orion/database/progression/specialistStances.ts` | `SPECIALIST_FEAT_DEFINITIONS`, `evaluateActiveSpecialistStance()`, `getEligibleSpecialistStances()`, `setActiveSpecialistStance()`, and `buildActionDefinitionFromStanceOverride()` for all `18+1` Specialist Martial Codices (`S-01..S-19`). |
 | `[ORION-ANCHOR: COMBAT-ACTION-PAYLOAD]` | `src/cartridges/orion/systems/combat/skillExecution.ts` | `executeActionPayload()` resolving multi-source `[L]`/`[R]` actions, weapon skills, adaptive damage types, and support pulses. |
 | `[ORION-ANCHOR: COMBAT-DEFENSE-MATH]` | `src/cartridges/orion/systems/combat/damageSystem.ts` | `applyDamageToLayers()` Three Defense Layers resolution (`Layer 1 Shields → Layer 2 Armor → Layer 3 200 Frame HP`). |
@@ -105,17 +105,17 @@ src/cartridges/orion/
 │   ├── renderHudAndFogTells.ts   # In-world Aether Fog wayfinding tells (`drawAetherFogWayfindingTells`) & legacy canvas HUD helper
 │   ├── playerSpriteSystem.ts     # 3-pass anatomical Mech & Weapon layerer, class-tailored 2.5D N/S perspective projection & hip-holster/gauntlet overlays
 │   ├── worldSystem.ts            # World barrel re-export
-│   ├── playerSystem.ts           # State store, save/load, 2.5D physics, player controller & state gates
+│   ├── playerSystem.ts           # State store, save/load, ORION_<Character_name>.save (.save/.json) export/import, 2.5D physics, player controller & state gates
 │   ├── graphicsSettingsStore.ts  # Persistent Graphics, HUD & Developer Mode settings store (`devModeEnabled`, `toggleOrionDevMode`, `formatOrionLoreLabel`)
 │   ├── inertiaSystem.ts          # [ORION-ANCHOR: INERTIA-PHYSICS-ENGINE] Inertia v0.1 physics & stability engine
 │   └── entitySystem.ts           # [ORION-ANCHOR: ENTITY-SPAWN-ROOM] Enemy spawning/AI, pickups & particles
 │
 └── ui/                           # React HUD, Satchel & Menu overlays (operable via Keyboard, Gamepad, Virtual Controls & Mouse/Touch via UniversalMenuNavigator)
     ├── OrionHud.tsx              # Retro-Modern React HUD orchestrator (`Full Tactical` & `Compact Retro`), `[F3 / `]` Dev Mode hotkey & Planet/Æther Map modals
-    ├── OrionGameMenu.tsx         # [START] Pause Menu & Roster/Mini-Map/Options subviews
-    ├── OrionSatchel.tsx          # Consolidated 5-tab Tactical Menu (STATUS, LOADOUT [Slots/Armory/Inventory], FEATS [v2.0 Trees 0–5, Martial Tech M & Codices S], MAP [Local Mini-Map], CODEX)
-    ├── hud/                      # Modular HUD subcomponents (HudTitleModal, HudDefenseBars, HudSkillDeck with Spell & Tactical State Helper Bar)
-    ├── satchel/                  # Modular Satchel subcomponents (LocalMiniMapCanvas, PlanetMapModalView, AetherCosmosCanvas, SatchelWorldTab, SatchelStatusTab, SatchelLoadoutTab, SatchelArmoryTab, SatchelFeatsTab, SatchelCodexTab)
+    ├── OrionGameMenu.tsx         # [START] Pause Menu & Pilot Roster (.save/.json export & import)/Mini-Map/Options subviews
+    ├── OrionSatchel.tsx          # Consolidated 5-tab Tactical Menu (STATUS, LOADOUT [Slots/Armory/Inventory], FEATS [v2.0 Trees 0–5, Martial Tech M & Codices S ordered by Tier I..V], MAP [Local Mini-Map], CODEX)
+    ├── hud/                      # Modular HUD subcomponents (HudTitleModal with letterboxed 690x294 art & .save/.json import/export, HudDefenseBars, HudSkillDeck with Spell & Tactical State Helper Bar)
+    ├── satchel/                  # Modular Satchel subcomponents (LocalMiniMapCanvas, PlanetMapModalView, AetherCosmosCanvas, SatchelCanvases [drawFunctionalWeaponShape, WeaponShapeIconCanvas, CodexEntryArtCanvas], SatchelWorldTab, SatchelStatusTab, SatchelLoadoutTab, SatchelArmoryTab, SatchelFeatsTab, SatchelCodexTab)
     └── settings/                 # Unified Controls, Graphics & Audio settings panel (OrionSettingsPanel)
 ```
 

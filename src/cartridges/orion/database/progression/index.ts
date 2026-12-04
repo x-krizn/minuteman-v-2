@@ -2607,7 +2607,6 @@ export function doesPilotMeetFeatEquipmentRequirement(
   const hasDorsalAuxEquipped = Boolean(
     eq?.slot3 || (eq?.slot2 && isLauncherEquipment(eq.slot2))
   );
-  const loadMetrics = computePlayerLoadMetrics(state);
 
   // ─── EXPLICIT CANONICAL FEAT HARDWARE & WEIGHT GATE TABLE ──────────────────
   switch (canonicalId) {
@@ -2872,15 +2871,11 @@ export function doesPilotMeetFeatEquipmentRequirement(
             reason: 'Requires a Cleaving Melee Weapon (Blade, Axe, or Polearm) equipped',
           };
     case 'overload_cleave':
-      return equippedWeaponEntries.some(
-        (e) =>
-          (e.def.equipmentRole === 'melee' || e.arch.isMelee) &&
-          (e.wt >= 12 || e.def.weightClass === 'heavy' || e.def.weightClass === 'medium')
-      )
+      return hasMeleeWeapon
         ? { met: true, reason: req }
         : {
             met: false,
-            reason: 'Requires a Heavy/Medium Melee Weapon equipped',
+            reason: 'Requires a Melee Weapon equipped',
           };
     case 'cleave_suppression':
       return equippedWeaponEntries.some(
@@ -2889,25 +2884,27 @@ export function doesPilotMeetFeatEquipmentRequirement(
           e.arch.isBluntOrStaff ||
           e.arch.isAxe ||
           e.arch.isGreatsword ||
-          e.wt >= 14
+          e.arch.isSpearOrPolearm ||
+          e.def.category === 'Impact & Axes' ||
+          e.def.category === 'Spears'
       )
         ? { met: true, reason: req }
         : {
             met: false,
-            reason: 'Requires a 2H Melee Weapon, Blunt/Mace, or Axe equipped',
+            reason: 'Requires an Impact & Axe, Polearm, or Greatsword equipped',
           };
     case 'backstab_mastery':
       return equippedWeaponEntries.some(
         (e) =>
-          ((e.def.equipmentRole === 'melee' || e.arch.isMelee) &&
-            (e.wt <= 14 || e.def.weightClass === 'light' || e.def.weightClass === 'medium')) ||
+          e.def.equipmentRole === 'melee' ||
+          e.arch.isMelee ||
           e.arch.isBow ||
           e.def.category === 'Bows'
       )
         ? { met: true, reason: req }
         : {
             met: false,
-            reason: 'Requires a Light/Medium Melee Weapon (<= 14 WT) or Bow equipped',
+            reason: 'Requires a Melee Weapon or Bow equipped',
           };
     case 'assassinate':
     case 'perfect_ambush':
@@ -2926,22 +2923,21 @@ export function doesPilotMeetFeatEquipmentRequirement(
         ? { met: true, reason: req }
         : {
             met: false,
-            reason: 'Requires a Pierce or Slash/Blade Weapon equipped',
+            reason: 'Requires a Blade, Spear, Spike, or Bow equipped',
           };
     case 'quantum_assassin':
-      return hasMeleeWeapon &&
-        (loadMetrics.loadBracket === 'light' || loadMetrics.loadPct <= 45)
+      return hasMeleeWeapon
         ? { met: true, reason: req }
         : {
             met: false,
-            reason: `Requires a Melee Weapon in Light Load (<= 45% WT; currently ${loadMetrics.loadPct}% WT)`,
+            reason: 'Requires a Melee Weapon equipped',
           };
     case 'phantom_sniper':
       return hasRangedOrCasterWeapon
         ? { met: true, reason: req }
         : {
             met: false,
-            reason: 'Requires a Ranged, Bow, or Caster Weapon equipped',
+            reason: 'Requires a Bow or Caster Weapon equipped',
           };
     case 'knights_oath':
       return { met: true, reason: req };

@@ -45,12 +45,31 @@ import {
 } from '../../systems';
 import {
   FeatCatalogGroupId,
+  FeatTier,
   GemId,
   OrionState,
   PilotSkillId,
 } from '../../types';
 import { ORION_HEX_BLUEPRINT_BASE64 } from '../hud/titleMenuAssets';
 import { SpriteCanvasIcon } from './SatchelCanvases';
+
+const FEAT_TIER_ORDER: FeatTier[] = ['I', 'II', 'III', 'IV', 'V'];
+
+const FEAT_TIER_SORT_RANK: Record<FeatTier, number> = {
+  I: 1,
+  II: 2,
+  III: 3,
+  IV: 4,
+  V: 5,
+};
+
+const FEAT_TIER_SECTION_LABELS: Record<FeatTier, string> = {
+  I: 'Tier I — Foundation (Skill Lv 2 · 1 Gem)',
+  II: 'Tier II — Doctrine (Skill Lv 5 · 1 Gem)',
+  III: 'Tier III — Specialization (Skill Lv 9 · 2 Gems)',
+  IV: 'Tier IV — High-Commitment (Skill Lv 14 · 2 Gems)',
+  V: 'Tier V — Apex Capstone (Skill Lv 18 · 3 Gems · Max 2 Total)',
+};
 
 /**
  * Props for `SatchelFeatsTab`, the interactive 104-Node + 1 Bespoke Override Feat Navigator & Stance Selector.
@@ -290,31 +309,54 @@ export const SatchelFeatsTab: React.FC<SatchelFeatsTabProps> = ({
       ),
     [normalizedEquippedFeats]
   );
+  const sortStanceByTier = (
+    a: (typeof SPECIALIST_STANCE_LIST)[number],
+    b: (typeof SPECIALIST_STANCE_LIST)[number]
+  ) => {
+    const featA = FRAME_FEAT_CATALOG.find((f) => f.id === a.featId);
+    const featB = FRAME_FEAT_CATALOG.find((f) => f.id === b.featId);
+    const rankA = featA ? FEAT_TIER_SORT_RANK[featA.tier] : 99;
+    const rankB = featB ? FEAT_TIER_SORT_RANK[featB.tier] : 99;
+    if (rankA !== rankB) return rankA - rankB;
+    return (featA?.nodeCode || a.featId).localeCompare(featB?.nodeCode || b.featId, undefined, {
+      numeric: true,
+    });
+  };
+
   const filteredReadyStances = useMemo(
     () =>
-      eligibleStances.filter(
-        (st) =>
-          stanceDisciplineFilter === 'ALL' ||
-          st.skillId === stanceDisciplineFilter
-      ),
+      eligibleStances
+        .filter(
+          (st) =>
+            stanceDisciplineFilter === 'ALL' ||
+            st.skillId === stanceDisciplineFilter
+        )
+        .slice()
+        .sort(sortStanceByTier),
     [eligibleStances, stanceDisciplineFilter]
   );
   const filteredSocketedUnmetStances = useMemo(
     () =>
-      socketedUnmetStances.filter(
-        (st) =>
-          stanceDisciplineFilter === 'ALL' ||
-          st.skillId === stanceDisciplineFilter
-      ),
+      socketedUnmetStances
+        .filter(
+          (st) =>
+            stanceDisciplineFilter === 'ALL' ||
+            st.skillId === stanceDisciplineFilter
+        )
+        .slice()
+        .sort(sortStanceByTier),
     [socketedUnmetStances, stanceDisciplineFilter]
   );
   const filteredCatalogUnsocketedStances = useMemo(
     () =>
-      catalogUnsocketedStances.filter(
-        (st) =>
-          stanceDisciplineFilter === 'ALL' ||
-          st.skillId === stanceDisciplineFilter
-      ),
+      catalogUnsocketedStances
+        .filter(
+          (st) =>
+            stanceDisciplineFilter === 'ALL' ||
+            st.skillId === stanceDisciplineFilter
+        )
+        .slice()
+        .sort(sortStanceByTier),
     [catalogUnsocketedStances, stanceDisciplineFilter]
   );
   const activeStanceEval = useMemo(
@@ -431,6 +473,12 @@ export const SatchelFeatsTab: React.FC<SatchelFeatsTabProps> = ({
         canSocketNow,
         isVisible: matchesMode && matchesSearch,
       };
+    }).sort((a, b) => {
+      const tierDiff = FEAT_TIER_SORT_RANK[a.tier] - FEAT_TIER_SORT_RANK[b.tier];
+      if (tierDiff !== 0) return tierDiff;
+      const codeA = a.feat.nodeCode || a.feat.id;
+      const codeB = b.feat.nodeCode || b.feat.id;
+      return codeA.localeCompare(codeB, undefined, { numeric: true });
     });
   }, [
     state,
@@ -1211,12 +1259,12 @@ export const SatchelFeatsTab: React.FC<SatchelFeatsTabProps> = ({
                   ? resolveMobilityKitProfile(state)
                   : null;
 
-              const branches = Array.from(
-                new Set(
-                  (isFilteringActive ? visibleGroupNodes : groupNodes).map(
-                    (n) => n.feat.branchLabel || 'Core Nodes'
-                  )
-                )
+              const activeGroupList = isFilteringActive
+                ? visibleGroupNodes
+                : groupNodes;
+
+              const tiersInGroup = FEAT_TIER_ORDER.filter((tierKey) =>
+                activeGroupList.some((n) => n.tier === tierKey)
               );
 
               return (
@@ -1288,21 +1336,18 @@ export const SatchelFeatsTab: React.FC<SatchelFeatsTabProps> = ({
 
                   {isGroupOpen && (
                     <div className="p-2 space-y-2">
-                      {branches.map((branchName) => {
-                        const branchNodes = (
-                          isFilteringActive ? visibleGroupNodes : groupNodes
-                        ).filter(
-                          (n) =>
-                            (n.feat.branchLabel || 'Core Nodes') === branchName
+                      {tiersInGroup.map((tierKey) => {
+                        const tierNodes = activeGroupList.filter(
+                          (n) => n.tier === tierKey
                         );
-                        if (branchNodes.length === 0) return null;
-                        const activeBranchCount = branchNodes.filter(
+                        if (tierNodes.length === 0) return null;
+                        const activeTierCount = tierNodes.filter(
                           (n) => n.isEquipped
                         ).length;
 
                         return (
                           <div
-                            key={`${groupMeta.id}-${branchName}`}
+                            key={`${groupMeta.id}-tier-${tierKey}`}
                             className="rounded-xs border border-[#1e293b] bg-[#05080f] p-2 space-y-1"
                           >
                             <div className="flex items-center justify-between gap-2 text-[9px] px-0.5">
@@ -1310,14 +1355,14 @@ export const SatchelFeatsTab: React.FC<SatchelFeatsTabProps> = ({
                                 className="font-bold"
                                 style={{ color: groupMeta.accentColor }}
                               >
-                                {branchName}
+                                {FEAT_TIER_SECTION_LABELS[tierKey]}
                               </span>
                               <span className="font-mono tabular-nums text-[#94a3b8]">
-                                {activeBranchCount}/{branchNodes.length} Socketed
+                                {activeTierCount}/{tierNodes.length} Socketed
                               </span>
                             </div>
                             <div className="space-y-1">
-                              {branchNodes.map((bNode) => renderFeatRow(bNode))}
+                              {tierNodes.map((tNode) => renderFeatRow(tNode))}
                             </div>
                           </div>
                         );

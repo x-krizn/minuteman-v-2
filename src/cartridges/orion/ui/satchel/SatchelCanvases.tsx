@@ -14,13 +14,45 @@ import {
   getWeaponSubtypeInfo,
   parseEquipmentInstanceId,
 } from '../../database/progression';
+import { LOCAL_ROOM_REGISTRY } from '../../database/world';
+import {
+  DOODAD_CELLS,
+  DOODADS_01_BASE64,
+} from '../../database/world/global/biomes/general/tiles/doodads_atlas';
 import {
   computePlayerWeightRecoveryProfile,
   drawCompositePlayerMech,
+  drawHardwarePartSpritePreview,
   resolveSpriteStripSliceCoords,
   subscribeToMechSpriteLoad,
 } from '../../systems';
 import { GemId, OrionDir, OrionGlidePhase, OrionState, TraitLine } from '../../types';
+
+const satchelSpriteImageCache = new Map<string, HTMLImageElement>();
+
+function getOrLoadSatchelSpriteImage(
+  base64: string,
+  onReady: (img: HTMLImageElement) => void,
+  onError?: () => void
+): void {
+  const dataUri = base64.startsWith('data:image/')
+    ? base64
+    : `data:image/png;base64,${base64}`;
+  const cached = satchelSpriteImageCache.get(dataUri);
+  if (cached && cached.complete && cached.naturalWidth > 0) {
+    onReady(cached);
+    return;
+  }
+  const img = new Image();
+  img.onload = () => {
+    satchelSpriteImageCache.set(dataUri, img);
+    onReady(img);
+  };
+  if (onError) {
+    img.onerror = onError;
+  }
+  img.src = dataUri;
+}
 
 /** Ordered list of all 6 Starting Loadout Kit trait identifiers (`v0.8`). */
 export const ALL_TRAIT_LINES: TraitLine[] = [
@@ -310,51 +342,62 @@ export const HighResEquipmentArtCanvas: React.FC<{
       const stInfo = getWeaponSubtypeInfo(baseId);
       const accentColor = primaryGemColor || gemVis.color || '#38bdf8';
       const compSlots = getWeaponComponentSlots(baseId);
+      const strip =
+        wDef.variantStripBase64 ||
+        wDef.hardpointSprite?.base64 ||
+        wDef.iconSprite?.base64;
 
-      // Draw shape-accurate vector weapon illustration matching the exact functional weapon type
-      ctx.save();
-      ctx.translate(W / 2, 52);
-      drawFunctionalWeaponShape(
-        ctx,
-        stInfo.category,
-        stInfo.functionalType,
-        accentColor,
-        stInfo.variantSubtype
-      );
-      ctx.restore();
+      const drawChromeAndNodes = () => {
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = 'bold 7.5px monospace';
+        ctx.textAlign = 'left';
+        ctx.fillText(stInfo.functionalType.toUpperCase().slice(0, 18), 8, 13);
+        drawModSlotNodes(compSlots);
+      };
 
-      // Top-right corner gem/variant badge (14x14) so it doesn't obscure the weapon shape
-      const strip = wDef.variantStripBase64 || wDef.hardpointSprite?.base64;
+      const drawVectorPreRenderFallback = () => {
+        ctx.save();
+        ctx.translate(W / 2, 52);
+        drawFunctionalWeaponShape(
+          ctx,
+          stInfo.category,
+          stInfo.functionalType,
+          accentColor,
+          stInfo.variantSubtype
+        );
+        ctx.restore();
+        drawChromeAndNodes();
+      };
+
       if (strip) {
-        const dataUri = strip.startsWith('data:image/')
-          ? strip
-          : `data:image/png;base64,${strip}`;
-        const img = new Image();
-        img.onload = () => {
-          ctx.save();
-          ctx.imageSmoothingEnabled = false;
-          const defaultRow = !gemVis.gemId ? (wDef.hardpointSprite?.row ?? 0) : 0;
-          const { srcX, srcY } = resolveSpriteStripSliceCoords(
-            img.naturalWidth || img.width,
-            img.naturalHeight || img.height,
-            gemVis.colIndex,
-            defaultRow,
-            16,
-            16
-          );
-          ctx.drawImage(img, srcX, srcY, 16, 16, W - 21, 5, 14, 14);
-          ctx.restore();
-        };
-        img.src = dataUri;
+        getOrLoadSatchelSpriteImage(
+          strip,
+          (img) => {
+            ctx.save();
+            ctx.imageSmoothingEnabled = false;
+            ctx.shadowColor = accentColor;
+            ctx.shadowBlur = 10;
+            const cellW = wDef.hardpointSprite?.cellWidth || 16;
+            const cellH = wDef.hardpointSprite?.cellHeight || 16;
+            const defaultRow = !gemVis.gemId ? (wDef.hardpointSprite?.row ?? 0) : 0;
+            const { srcX, srcY } = resolveSpriteStripSliceCoords(
+              img.naturalWidth || img.width,
+              img.naturalHeight || img.height,
+              gemVis.colIndex,
+              defaultRow,
+              cellW,
+              cellH
+            );
+            // Render actual pixel-art weapon asset centered at 4x crisp scale (64x64)
+            ctx.drawImage(img, srcX, srcY, cellW, cellH, W / 2 - 32, 20, 64, 64);
+            ctx.restore();
+            drawChromeAndNodes();
+          },
+          drawVectorPreRenderFallback
+        );
+      } else {
+        drawVectorPreRenderFallback();
       }
-
-      // Top classification header inside schematic
-      ctx.fillStyle = '#94a3b8';
-      ctx.font = 'bold 7.5px monospace';
-      ctx.textAlign = 'left';
-      ctx.fillText(stInfo.functionalType.toUpperCase().slice(0, 18), 8, 13);
-
-      drawModSlotNodes(compSlots);
       return;
     }
 
@@ -379,119 +422,120 @@ export const HighResEquipmentArtCanvas: React.FC<{
         hwDef.spriteTheme?.legColor ||
         '#334155';
 
-      ctx.save();
-      ctx.translate(W / 2, 54);
-      ctx.fillStyle = `${baseColor}88`;
-      ctx.strokeStyle = accentColor;
-      ctx.lineWidth = 2;
+      // Tier 1: Render actual in-game 16x16 pixel-art part asset first (Head, Frame Plating, Arms, Legs)
+      const drewActualHardwareSprite = drawHardwarePartSpritePreview(
+        ctx,
+        slot,
+        hwDef,
+        W / 2 - 32,
+        22,
+        64,
+        64
+      );
 
-      if (slot === 'head') {
-        // High-res Command Dome helmet schematic
-        ctx.beginPath();
-        ctx.moveTo(-24, 16);
-        ctx.lineTo(-26, -6);
-        ctx.quadraticCurveTo(-24, -28, 0, -30);
-        ctx.quadraticCurveTo(24, -28, 26, -6);
-        ctx.lineTo(24, 16);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
+      // Tier 2 (Fallback): Pre-rendered vector technical schematic when no pixel-art part sprite applies
+      if (!drewActualHardwareSprite) {
+        ctx.save();
+        ctx.translate(W / 2, 54);
+        ctx.fillStyle = `${baseColor}88`;
+        ctx.strokeStyle = accentColor;
+        ctx.lineWidth = 2;
 
-        // Visor slit
-        ctx.fillStyle = accentColor;
-        ctx.fillRect(-16, -6, 32, 7);
-        // Crest fin
-        ctx.beginPath();
-        ctx.moveTo(0, -34);
-        ctx.lineTo(-5, -18);
-        ctx.lineTo(5, -18);
-        ctx.closePath();
-        ctx.fill();
-      } else if (slot === 'plating') {
-        // High-res Frame Plating cuirass + pauldrons + core aperture
-        ctx.beginPath();
-        ctx.moveTo(-32, -22);
-        ctx.lineTo(32, -22);
-        ctx.lineTo(26, 24);
-        ctx.lineTo(0, 30);
-        ctx.lineTo(-26, 24);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-
-        // Reactor chest core ring
-        ctx.strokeStyle = '#fde047';
-        ctx.beginPath();
-        ctx.arc(0, -2, 10, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.fillStyle = `${accentColor}aa`;
-        ctx.beginPath();
-        ctx.arc(0, -2, 5, 0, Math.PI * 2);
-        ctx.fill();
-      } else if (slot === 'arms') {
-        // High-res Twin Aperture Gauntlets & Spaulders
-        for (const dir of [-1, 1]) {
+        if (slot === 'head') {
           ctx.beginPath();
-          ctx.roundRect(dir * 18 - 11, -24, 22, 46, 4);
+          ctx.moveTo(-24, 16);
+          ctx.lineTo(-26, -6);
+          ctx.quadraticCurveTo(-24, -28, 0, -30);
+          ctx.quadraticCurveTo(24, -28, 26, -6);
+          ctx.lineTo(24, 16);
+          ctx.closePath();
           ctx.fill();
           ctx.stroke();
           ctx.fillStyle = accentColor;
-          ctx.fillRect(dir * 18 - 7, -4, 14, 5);
-          ctx.fillStyle = `${baseColor}88`;
-        }
-      } else if (slot === 'legs') {
-        // High-res Strider Greaves & Hydraulic Pistons
-        for (const dir of [-1, 1]) {
+          ctx.fillRect(-16, -6, 32, 7);
           ctx.beginPath();
-          ctx.roundRect(dir * 15 - 9, -24, 18, 48, 3);
+          ctx.moveTo(0, -34);
+          ctx.lineTo(-5, -18);
+          ctx.lineTo(5, -18);
+          ctx.closePath();
+          ctx.fill();
+        } else if (slot === 'plating') {
+          ctx.beginPath();
+          ctx.moveTo(-32, -22);
+          ctx.lineTo(32, -22);
+          ctx.lineTo(26, 24);
+          ctx.lineTo(0, 30);
+          ctx.lineTo(-26, 24);
+          ctx.closePath();
           ctx.fill();
           ctx.stroke();
-          // Knee thruster vent
-          ctx.fillStyle = accentColor;
-          ctx.fillRect(dir * 15 - 6, -6, 12, 4);
-          ctx.fillStyle = `${baseColor}88`;
-        }
-      } else if (slot === 'reactor') {
-        // High-res Reactor Core containment torus
-        ctx.beginPath();
-        ctx.arc(0, 0, 26, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-        ctx.strokeStyle = '#e2e8f0';
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.arc(0, 0, 18, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.fillStyle = accentColor;
-        ctx.beginPath();
-        ctx.arc(0, 0, 9, 0, Math.PI * 2);
-        ctx.fill();
-      } else if (slot === 'actuators') {
-        // High-res Servo & Gyro Actuator schematic
-        ctx.beginPath();
-        ctx.arc(-12, -6, 14, 0, Math.PI * 2);
-        ctx.arc(12, 8, 12, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-        ctx.strokeStyle = '#fde047';
-        ctx.beginPath();
-        ctx.moveTo(-12, -6);
-        ctx.lineTo(12, 8);
-        ctx.stroke();
-      } else {
-        // Optics & Sensory Array multi-lens scanner schematic
-        ctx.beginPath();
-        ctx.roundRect(-28, -18, 56, 36, 8);
-        ctx.fill();
-        ctx.stroke();
-        for (const lx of [-14, 0, 14]) {
+          ctx.strokeStyle = '#fde047';
+          ctx.beginPath();
+          ctx.arc(0, -2, 10, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.fillStyle = `${accentColor}aa`;
+          ctx.beginPath();
+          ctx.arc(0, -2, 5, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (slot === 'arms') {
+          for (const dir of [-1, 1]) {
+            ctx.beginPath();
+            ctx.roundRect(dir * 18 - 11, -24, 22, 46, 4);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = accentColor;
+            ctx.fillRect(dir * 18 - 7, -4, 14, 5);
+            ctx.fillStyle = `${baseColor}88`;
+          }
+        } else if (slot === 'legs') {
+          for (const dir of [-1, 1]) {
+            ctx.beginPath();
+            ctx.roundRect(dir * 15 - 9, -24, 18, 48, 3);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = accentColor;
+            ctx.fillRect(dir * 15 - 6, -6, 12, 4);
+            ctx.fillStyle = `${baseColor}88`;
+          }
+        } else if (slot === 'reactor') {
+          ctx.beginPath();
+          ctx.arc(0, 0, 26, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.strokeStyle = '#e2e8f0';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.arc(0, 0, 18, 0, Math.PI * 2);
+          ctx.stroke();
           ctx.fillStyle = accentColor;
           ctx.beginPath();
-          ctx.arc(lx, 0, 5, 0, Math.PI * 2);
+          ctx.arc(0, 0, 9, 0, Math.PI * 2);
           ctx.fill();
+        } else if (slot === 'actuators') {
+          ctx.beginPath();
+          ctx.arc(-12, -6, 14, 0, Math.PI * 2);
+          ctx.arc(12, 8, 12, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.strokeStyle = '#fde047';
+          ctx.beginPath();
+          ctx.moveTo(-12, -6);
+          ctx.lineTo(12, 8);
+          ctx.stroke();
+        } else {
+          ctx.beginPath();
+          ctx.roundRect(-28, -18, 56, 36, 8);
+          ctx.fill();
+          ctx.stroke();
+          for (const lx of [-14, 0, 14]) {
+            ctx.fillStyle = accentColor;
+            ctx.beginPath();
+            ctx.arc(lx, 0, 5, 0, Math.PI * 2);
+            ctx.fill();
+          }
         }
+        ctx.restore();
       }
-      ctx.restore();
 
       ctx.fillStyle = '#94a3b8';
       ctx.font = 'bold 7.5px monospace';
@@ -2017,7 +2061,8 @@ export function drawFunctionalWeaponShape(
 }
 
 /**
- * Compact shape-matched weapon icon canvas (default 28x28 / w-7 h-7) for weapon lists in Codex, Loadout, and Armory.
+ * Compact weapon icon canvas (default 28x28 / w-7 h-7) for weapon lists in Codex, Loadout, and Armory.
+ * Renders the actual in-game `16x16` pixel-art sprite slice first, with `drawFunctionalWeaponShape` as fallback.
  */
 export const WeaponShapeIconCanvas: React.FC<{
   weaponId: string;
@@ -2040,6 +2085,7 @@ export const WeaponShapeIconCanvas: React.FC<{
     ctx.fillRect(0, 0, W, H);
 
     const { baseId } = parseEquipmentInstanceId(weaponId);
+    const wDef = getWeaponDefinition(weaponId);
     const stInfo = getWeaponSubtypeInfo(baseId);
     const gemVis = state ? getWeaponGemVisuals(state, weaponId) : null;
     const accentColor =
@@ -2054,17 +2100,51 @@ export const WeaponShapeIconCanvas: React.FC<{
     ctx.lineWidth = 1;
     ctx.strokeRect(0.5, 0.5, W - 1, H - 1);
 
-    ctx.save();
-    ctx.translate(W / 2, H / 2);
-    ctx.scale(0.5, 0.5);
-    drawFunctionalWeaponShape(
-      ctx,
-      stInfo.category,
-      stInfo.functionalType,
-      accentColor,
-      stInfo.variantSubtype
-    );
-    ctx.restore();
+    const drawVectorPreRenderFallback = () => {
+      ctx.save();
+      ctx.translate(W / 2, H / 2);
+      ctx.scale(0.5, 0.5);
+      drawFunctionalWeaponShape(
+        ctx,
+        stInfo.category,
+        stInfo.functionalType,
+        accentColor,
+        stInfo.variantSubtype
+      );
+      ctx.restore();
+    };
+
+    const strip =
+      wDef?.variantStripBase64 ||
+      wDef?.hardpointSprite?.base64 ||
+      wDef?.iconSprite?.base64;
+
+    if (strip) {
+      getOrLoadSatchelSpriteImage(
+        strip,
+        (img) => {
+          ctx.save();
+          ctx.imageSmoothingEnabled = false;
+          const cellW = wDef?.hardpointSprite?.cellWidth || 16;
+          const cellH = wDef?.hardpointSprite?.cellHeight || 16;
+          const col = gemVis ? gemVis.colIndex : (wDef?.hardpointSprite?.col ?? 0);
+          const row = !gemVis?.gemId ? (wDef?.hardpointSprite?.row ?? 0) : 0;
+          const { srcX, srcY } = resolveSpriteStripSliceCoords(
+            img.naturalWidth || img.width,
+            img.naturalHeight || img.height,
+            col,
+            row,
+            cellW,
+            cellH
+          );
+          ctx.drawImage(img, srcX, srcY, cellW, cellH, 4, 4, 32, 32);
+          ctx.restore();
+        },
+        drawVectorPreRenderFallback
+      );
+    } else {
+      drawVectorPreRenderFallback();
+    }
   }, [weaponId, state]);
 
   return (
@@ -2072,14 +2152,15 @@ export const WeaponShapeIconCanvas: React.FC<{
       ref={canvasRef}
       width={40}
       height={40}
-      className={`${sizeClass} inline-block rounded-xs shrink-0`}
+      className={`${sizeClass} inline-block rounded-xs shrink-0 [image-rendering:pixelated]`}
     />
   );
 };
 
 /**
- * Renders a rich, guaranteed specimen / chronicle illustration for any Codex entry
- * (`Bestiary`, `Relics & Items`, or `Chronicles` Frame Chassis / Region / Zone / Landmark).
+ * Renders the actual in-game sprite asset for any Codex entry
+ * (`Bestiary`, `Relics & Items`, or `Chronicles` Frame Chassis / Region / Zone / Landmark),
+ * using the procedural vector pre-render strictly as a fallback when no pixel-art asset is available.
  */
 export const CodexEntryArtCanvas: React.FC<{
   kind: 'enemy' | 'item' | 'chronicle';
@@ -2091,6 +2172,8 @@ export const CodexEntryArtCanvas: React.FC<{
   spriteCellWidth?: number;
   spriteCellHeight?: number;
   subKind?: string;
+  chronicleEntryId?: string;
+  state?: OrionState;
   sizeClass?: string;
 }> = ({
   kind,
@@ -2102,6 +2185,8 @@ export const CodexEntryArtCanvas: React.FC<{
   spriteCellWidth = 16,
   spriteCellHeight = 16,
   subKind = '',
+  chronicleEntryId = '',
+  state,
   sizeClass = 'w-12 h-12',
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -2153,7 +2238,6 @@ export const CodexEntryArtCanvas: React.FC<{
       const sk = subKind.toLowerCase();
       if (kind === 'chronicle') {
         if (sk.includes('chassis') || sk.includes('frame')) {
-          // Mech Chassis Head + Shoulders Silhouette
           ctx.beginPath();
           ctx.moveTo(-18, 16);
           ctx.lineTo(-20, -2);
@@ -2164,11 +2248,9 @@ export const CodexEntryArtCanvas: React.FC<{
           ctx.closePath();
           ctx.fill();
           ctx.stroke();
-          // Visor slit
           ctx.fillStyle = '#fde047';
           ctx.fillRect(-8, -6, 16, 4);
         } else if (sk.includes('region')) {
-          // Planetary Sector / Compass Rose
           ctx.beginPath();
           ctx.arc(0, 0, 18, 0, Math.PI * 2);
           ctx.fill();
@@ -2185,7 +2267,6 @@ export const CodexEntryArtCanvas: React.FC<{
           ctx.closePath();
           ctx.stroke();
         } else if (sk.includes('zone')) {
-          // Topographical Zone Hex Contour
           for (const r of [19, 11]) {
             ctx.beginPath();
             for (let i = 0; i < 6; i++) {
@@ -2200,7 +2281,6 @@ export const CodexEntryArtCanvas: React.FC<{
             ctx.stroke();
           }
         } else {
-          // Landmark Monolith / Beacon Tower
           ctx.beginPath();
           ctx.moveTo(-12, 20);
           ctx.lineTo(-6, -16);
@@ -2216,7 +2296,6 @@ export const CodexEntryArtCanvas: React.FC<{
           ctx.fill();
         }
       } else if (kind === 'enemy') {
-        // Hostile Target Reticle + Core Silhouette
         ctx.beginPath();
         ctx.arc(0, 0, 17, 0, Math.PI * 2);
         ctx.stroke();
@@ -2230,7 +2309,6 @@ export const CodexEntryArtCanvas: React.FC<{
         ctx.fill();
         ctx.stroke();
       } else {
-        // Relic / Gemstone / Field Supply Icon
         ctx.beginPath();
         ctx.moveTo(0, -18);
         ctx.lineTo(16, -4);
@@ -2244,39 +2322,128 @@ export const CodexEntryArtCanvas: React.FC<{
       ctx.restore();
     };
 
-    if (spriteBase64) {
-      const dataUri = spriteBase64.startsWith('data:image/')
-        ? spriteBase64
-        : `data:image/png;base64,${spriteBase64}`;
-      const img = new Image();
-      img.onload = () => {
+    // Tier 1A: Live composite player mech sprite for Frame Chassis chronicles
+    if (
+      kind === 'chronicle' &&
+      (subKind.toLowerCase().includes('chassis') || chronicleEntryId.startsWith('frame:')) &&
+      state
+    ) {
+      const off = document.createElement('canvas');
+      off.width = 32;
+      off.height = 32;
+      const offCtx = off.getContext('2d');
+      if (offCtx) {
+        offCtx.imageSmoothingEnabled = false;
+        drawCompositePlayerMech(offCtx, state, 16, 26, state.t || 0, {
+          dir: 'S',
+          overrideFrame: 0,
+        });
         ctx.save();
         ctx.imageSmoothingEnabled = false;
-        ctx.shadowColor = accentColor;
-        ctx.shadowBlur = 8;
-        const { srcX, srcY } = resolveSpriteStripSliceCoords(
-          img.naturalWidth || img.width,
-          img.naturalHeight || img.height,
-          spriteCol,
-          spriteRow,
-          spriteCellWidth,
-          spriteCellHeight
-        );
-        ctx.drawImage(
-          img,
-          srcX,
-          srcY,
-          spriteCellWidth,
-          spriteCellHeight,
-          10,
-          10,
-          44,
-          44
-        );
+        ctx.drawImage(off, 0, 0, 32, 32, 8, 8, 48, 48);
         ctx.restore();
-      };
-      img.onerror = drawVectorFallback;
-      img.src = dataUri;
+        return;
+      }
+    }
+
+    // Tier 1B: Live in-game room tile & doodad atlas sprite for Region, Zone, and Landmark chronicles
+    if (kind === 'chronicle' && !spriteBase64) {
+      const sk = subKind.toLowerCase();
+      let doodadCell: { col: number; row: number } = DOODAD_CELLS.WAYGATE_TOP;
+      let floorColor = '#14261c';
+      let brickColor = '#334155';
+
+      if (sk.includes('region')) {
+        doodadCell = DOODAD_CELLS.WAYGATE_TOP;
+        floorColor = '#1b1429';
+        brickColor = '#4c1d95';
+      } else if (sk.includes('zone')) {
+        doodadCell = DOODAD_CELLS.CAMPFIRE_UNLIT;
+        floorColor = '#112218';
+        brickColor = '#1e3a2f';
+      } else if (chronicleEntryId.startsWith('room:')) {
+        const roomCoord = chronicleEntryId.slice(5);
+        const rm = LOCAL_ROOM_REGISTRY[roomCoord];
+        const mapStr = rm ? (rm.grid || []).join('') : '';
+        if (mapStr.includes('W')) {
+          doodadCell = DOODAD_CELLS.WAYGATE_BASE;
+        } else if (mapStr.includes('C') || mapStr.includes('S')) {
+          doodadCell = DOODAD_CELLS.CAMPFIRE_UNLIT;
+        } else if (mapStr.includes('P')) {
+          doodadCell = DOODAD_CELLS.POE_LANTERN_UNLIT;
+        } else if (mapStr.includes('L')) {
+          doodadCell = DOODAD_CELLS.LEVER_POS_2_NEUTRAL;
+        } else {
+          doodadCell = DOODAD_CELLS.CHEST_CLOSED;
+        }
+        if (mapStr.includes('~')) {
+          floorColor = '#132a1e';
+          brickColor = '#1e3a2a';
+        }
+      }
+
+      getOrLoadSatchelSpriteImage(
+        DOODADS_01_BASE64,
+        (img) => {
+          ctx.save();
+          ctx.imageSmoothingEnabled = false;
+          // Draw crisp pixel-art 3x3 tile floor vignette behind the in-game doodad sprite
+          ctx.fillStyle = floorColor;
+          ctx.fillRect(8, 8, 48, 48);
+          ctx.fillStyle = brickColor;
+          ctx.fillRect(12, 12, 18, 18);
+          ctx.fillRect(34, 12, 18, 18);
+          ctx.fillRect(12, 34, 18, 18);
+          ctx.fillRect(34, 34, 18, 18);
+
+          const { srcX, srcY } = resolveSpriteStripSliceCoords(
+            img.naturalWidth || img.width,
+            img.naturalHeight || img.height,
+            doodadCell.col,
+            doodadCell.row,
+            16,
+            16
+          );
+          ctx.drawImage(img, srcX, srcY, 16, 16, 12, 12, 40, 40);
+          ctx.restore();
+        },
+        drawVectorFallback
+      );
+      return;
+    }
+
+    // Tier 1C: Actual enemy sprite sheet or item icon sprite sheet
+    if (spriteBase64) {
+      getOrLoadSatchelSpriteImage(
+        spriteBase64,
+        (img) => {
+          ctx.save();
+          ctx.imageSmoothingEnabled = false;
+          ctx.shadowColor = accentColor;
+          ctx.shadowBlur = 8;
+          const { srcX, srcY } = resolveSpriteStripSliceCoords(
+            img.naturalWidth || img.width,
+            img.naturalHeight || img.height,
+            spriteCol,
+            spriteRow,
+            spriteCellWidth,
+            spriteCellHeight
+          );
+          ctx.drawImage(
+            img,
+            srcX,
+            srcY,
+            spriteCellWidth,
+            spriteCellHeight,
+            10,
+            10,
+            44,
+            44
+          );
+          ctx.restore();
+        },
+        drawVectorFallback
+      );
     } else {
       drawVectorFallback();
     }
@@ -2290,6 +2457,8 @@ export const CodexEntryArtCanvas: React.FC<{
     spriteCellWidth,
     spriteCellHeight,
     subKind,
+    chronicleEntryId,
+    state,
   ]);
 
   return (
@@ -2297,7 +2466,7 @@ export const CodexEntryArtCanvas: React.FC<{
       ref={canvasRef}
       width={64}
       height={64}
-      className={`${sizeClass} inline-block rounded-xs shrink-0`}
+      className={`${sizeClass} inline-block rounded-xs shrink-0 [image-rendering:pixelated]`}
     />
   );
 };

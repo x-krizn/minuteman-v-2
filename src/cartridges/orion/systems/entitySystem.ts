@@ -8,6 +8,7 @@ import { GRAVITY, TILE_SIZE } from '../constants';
 import { getEnemyDefinition } from '../database/enemies';
 import { getItemDefinition } from '../database/items';
 import { resolveRoomEnemyTypeAtChar } from '../database/world';
+import { parseBogDungeonRoomCoord } from '../database/world/overworld/topology';
 import {
   doesPilotMeetFeatEquipmentRequirement,
   findHardwareItemByNameOrId,
@@ -334,15 +335,23 @@ export function spawnRoomEnemies(
         spawned.damage = Math.round(spawned.damage * relicBossSpec.dmgMult);
       }
 
-      // Scale Sunken Bog Crypts Looping Dungeon enemies by active Loop Cycle & Floor
-      if (spawned && state.room.startsWith('dng_f')) {
-        const loopCycle = Math.max(1, Number(state.flags?.bog_dungeon_loop || 1));
-        const floorNum = Number(state.room[5]) || 1;
-        const isBossRoom = state.room.endsWith('_r4');
+      // Scale Multi-Floor Dungeon enemies (Looping, Linear, Roundhouse) by active Dungeon Depth & Floor
+      const dngCell = parseBogDungeonRoomCoord(state.room);
+      if (spawned && dngCell) {
+        const depthTier = Math.max(
+          1,
+          Number(
+            state.flags?.[`dng_depth_${dngCell.dungeonId}`] ||
+              state.flags?.bog_dungeon_loop ||
+              1
+          )
+        );
+        const floorNum = dngCell.floor;
+        const isBossRoom = Boolean(dngCell.isBossRoom);
         const hpScale =
-          (1 + (loopCycle - 1) * 0.35 + (floorNum - 1) * 0.15) *
+          (1 + (depthTier - 1) * 0.35 + (floorNum - 1) * 0.15) *
           (isBossRoom && char === 'K' ? 1.25 : 1.0);
-        const dmgScale = 1 + (loopCycle - 1) * 0.22 + (floorNum - 1) * 0.1;
+        const dmgScale = 1 + (depthTier - 1) * 0.22 + (floorNum - 1) * 0.1;
         spawned.shields.maxCapacity = Math.round(spawned.shields.maxCapacity * hpScale);
         spawned.shields.capacity = spawned.shields.maxCapacity;
         spawned.armor.maxDurability = Math.round(spawned.armor.maxDurability * hpScale);
@@ -352,12 +361,13 @@ export function spawnRoomEnemies(
         spawned.damage = Math.round(spawned.damage * dmgScale);
         if (isBossRoom && char === 'K') {
           spawned.isDungeonGuardian = true;
-          spawned.name =
-            floorNum === 1
-              ? `Mire Warden (Loop ${loopCycle})`
-              : floorNum === 2
-                ? `Crypt Sentinel (Loop ${loopCycle})`
-                : `Abyssal Core Guardian (Loop ${loopCycle})`;
+          if (dngCell.coord === 'dng_f4_r3') {
+            spawned.name = `B4F Key-Warden Guardian (Depth ${depthTier})`;
+          } else if (dngCell.isFinalRoom) {
+            spawned.name = `Abyssal Core Sovereign (Depth ${depthTier})`;
+          } else {
+            spawned.name = `B${floorNum}F Floor Warden (Depth ${depthTier})`;
+          }
         }
       }
 
@@ -797,6 +807,22 @@ export function updateEnemies(
       if (remainingHostiles.length === 0 && defeatedFaction !== 'poe' && !isChunkedExpanseRoom(state.room)) {
         state.clearedRooms[state.room] = true;
         state.clearedRooms[getCanonicalRoomPersistenceKey(state, state.room)] = true;
+      }
+
+      // Looping Dungeon Task Step 1: Defeating the Floor 4 Boss in `dng_f4_r3` grants the key to the sealed room on Floor 2 (`dng_f2_r5` / cell `e`)
+      if (
+        state.room === 'dng_f4_r3' &&
+        (e.isDungeonGuardian || remainingHostiles.length === 0) &&
+        !state.flags.dng_loop_f4_boss_key
+      ) {
+        state.flags.dng_loop_f4_boss_key = true;
+        addOrionInventoryItem(state, 'rusted_gate_key', 1);
+        spawnParticles(state, e.x, e.y, e.z + 12, 16, '#fde047', 'B2F VAULT KEY');
+        soundSystem.playPowerup();
+        ctx.say(
+          'FLOOR 4 KEY-WARDEN VANQUISHED! OBTAINED THE B2F VAULT KEY — ASCEND TO FLOOR 2 TO UNLOCK ROOM [e]!'
+        );
+        notifyOrionStateChange();
       }
 
       // Check if defeating this enemy cleared a Deep-Fog Dungeon in the chunked expanse

@@ -3,800 +3,1143 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { MapDefinition, RoomDefinition } from '../../../../../../types';
+import {
+  AetherCardinalDir,
+  DungeonFloorDefinition,
+  DungeonMapSpec,
+  DungeonRoomCellSpec,
+  KeyNodeRouteDescriptor,
+  MapDefinition,
+  RoomDefinition,
+} from '../../../../../../types';
 
-/**
- * Ordered list of all 12 room coordinates across the 3-floor Sunken Bog Crypts Looping Dungeon.
- */
-export const BOG_SUNKEN_CRYPT_DUNGEON_ROOM_COORDS: readonly string[] = [
-  'dng_f1_r1',
-  'dng_f1_r2',
-  'dng_f1_r3',
-  'dng_f1_r4',
-  'dng_f2_r1',
-  'dng_f2_r2',
-  'dng_f2_r3',
-  'dng_f2_r4',
-  'dng_f3_r1',
-  'dng_f3_r2',
-  'dng_f3_r3',
-  'dng_f3_r4',
+// ─── 1. COMPACT PROCEDURAL & BESPOKE DUNGEON ROOM BUILDER ────────────────────
+
+interface BuildDungeonRoomArgs {
+  coord: string;
+  mapId: string;
+  dungeonId: string;
+  floor: number;
+  cellLabel: string;
+  floorCol: number;
+  floorRow: number;
+  title: string;
+  bannerTitle: string;
+  landmarkLabel: string;
+  routes: Partial<Record<AetherCardinalDir, string>>;
+  grid: string[];
+  ambientTintColor: string;
+  safetyTier?: 'hazard' | 'abyss';
+  enemySpawnTypes?: Record<string, string>;
+  equipmentIds: string[];
+  gemIds: string[];
+  equipmentDropChance: number;
+  scrap: number;
+  isEntryRoom?: boolean;
+  isBossRoom?: boolean;
+  isFinalRoom?: boolean;
+  isKeyLockedRoom?: boolean;
+  isPuzzleRoom?: boolean;
+  ascendTargetCoord?: string;
+  descendTargetCoord?: string;
+  requiredGateFlag?: string;
+  requiredGateHint?: string;
+}
+
+function buildRouteTable(
+  routes: Partial<Record<AetherCardinalDir, string>>
+): Partial<Record<AetherCardinalDir, KeyNodeRouteDescriptor>> {
+  const out: Partial<Record<AetherCardinalDir, KeyNodeRouteDescriptor>> = {};
+  for (const [dir, targetKeyCoord] of Object.entries(routes)) {
+    if (targetKeyCoord) {
+      out[dir as AetherCardinalDir] = { targetKeyCoord, routeTotal: 0 };
+    }
+  }
+  return out;
+}
+
+function createDungeonRoomAndCell(args: BuildDungeonRoomArgs): {
+  room: RoomDefinition;
+  cell: DungeonRoomCellSpec;
+} {
+  const doorDirs = Object.keys(args.routes) as AetherCardinalDir[];
+  const cols = args.grid[0]?.length || 16;
+  const rows = args.grid.length || 12;
+  const room: RoomDefinition = {
+    id: `room_${args.coord}`,
+    scope: 'local',
+    nodeType: 'key',
+    coord: args.coord,
+    mapId: args.mapId,
+    areaId: 'm00_the_bog',
+    regionId: 'region_belldor_outskirts',
+    biomeId: 'belldor_bog',
+    title: args.title,
+    bannerTitle: args.bannerTitle,
+    landmarkLabel: args.landmarkLabel,
+    cols,
+    rows,
+    doorDirs,
+    lighting: {
+      safetyTier: args.safetyTier || (args.isBossRoom ? 'abyss' : 'hazard'),
+      ambientDarkness: Math.min(0.7, 0.54 + (args.floor - 1) * 0.04),
+      cornerShadowIntensity: Math.min(0.9, 0.76 + (args.floor - 1) * 0.03),
+      playerVisionRadiusPx: args.isBossRoom ? 84 : 78,
+      ambientTintColor: args.ambientTintColor,
+    },
+    ...(args.enemySpawnTypes ? { enemySpawnTypes: args.enemySpawnTypes } : {}),
+    lootPool: {
+      equipmentIds: args.equipmentIds,
+      gemIds: args.gemIds,
+      equipmentDropChance: args.equipmentDropChance,
+    },
+    routes: buildRouteTable(args.routes),
+    grid: args.grid,
+    cache: {
+      scrap: args.scrap,
+      items: [
+        { itemId: 'demantoid_flask', count: 1 },
+        ...(args.isBossRoom || args.isKeyLockedRoom
+          ? [{ itemId: 'grail_water', count: 1 }]
+          : []),
+      ],
+      toast: `LOOTED ${args.title.toUpperCase()}: +${args.scrap} SCRAP & SUPPLIES`,
+    },
+  };
+
+  const cell: DungeonRoomCellSpec = {
+    coord: args.coord,
+    dungeonId: args.dungeonId,
+    floor: args.floor,
+    cellLabel: args.cellLabel,
+    floorCol: args.floorCol,
+    floorRow: args.floorRow,
+    title: args.title,
+    isEntryRoom: args.isEntryRoom,
+    isBossRoom: args.isBossRoom,
+    isFinalRoom: args.isFinalRoom,
+    isKeyLockedRoom: args.isKeyLockedRoom,
+    isPuzzleRoom: args.isPuzzleRoom,
+    ascendTargetCoord: args.ascendTargetCoord,
+    descendTargetCoord: args.descendTargetCoord,
+    requiredGateFlag: args.requiredGateFlag,
+    requiredGateHint: args.requiredGateHint,
+  };
+
+  return { room, cell };
+}
+
+// Shared 16x12 dungeon chamber templates (carveRoomCardinalDoors seals outer borders & opens only defined route directions)
+const TPL_ENTRY_CONDUIT: string[] = [
+  '################',
+  '#,,P,::::::,P,,#',
+  '#,..::L::L::..,#',
+  '#,..::::::::..,#',
+  '#,P.::Q::::s.P,#',
+  '#,..::::::::..,#',
+  '#,..::::::::..,#',
+  '#,P.:::::::E.P,#',
+  '#,..::::::::..,#',
+  '#,..::L::L::C.,#',
+  '#,,P,::::::,P,,#',
+  '################',
 ];
 
-/**
- * Checks whether a room coordinate belongs to the 3-floor Sunken Bog Crypts Looping Dungeon (`dng_f1_r1`..`dng_f3_r4`).
- */
-export function isBogSunkenCryptDungeonRoom(roomCoord: string | undefined): boolean {
-  if (!roomCoord) return false;
-  return roomCoord.startsWith('dng_f');
-}
+const TPL_CORRIDOR_CHAMBER: string[] = [
+  '################',
+  '#,,~~~::::~~~,,#',
+  '#,P,~~:L::~~,P,#',
+  '#,;;..o:::s.;;,#',
+  '#,;;..::::..;;,#',
+  '#,..::P::P::..,#',
+  '#,..::....::..,#',
+  '#,;;..::::..;;,#',
+  '#,;;..W:::E.;;,#',
+  '#,P,~~:L::~~,P,#',
+  '#,,~~~::::~~~,,#',
+  '################',
+];
 
-/**
- * Parses the floor (`1..3`) and room number (`1..4`) from a Sunken Bog Crypts room coordinate (`dng_f1_r1`..`dng_f3_r4`).
- */
-export function parseBogDungeonRoomCoord(
-  roomCoord: string | undefined
-): { floor: number; roomNum: number; isBossRoom: boolean; isEntryRoom: boolean } | null {
-  if (!roomCoord) return null;
-  const match = /^dng_f([1-3])_r([1-4])$/.exec(roomCoord);
-  if (!match) return null;
-  const floor = Number(match[1]);
-  const roomNum = Number(match[2]);
-  return {
-    floor,
-    roomNum,
-    isBossRoom: roomNum === 4,
-    isEntryRoom: roomNum === 1,
-  };
-}
+const TPL_VAULT_CHAMBER: string[] = [
+  '################',
+  '#,,P,.::::.,P,,#',
+  '#,~~~.::::.~~~,#',
+  '#,~~~o::::s~~~,#',
+  '#,..::::::::..,#',
+  '#,..::P::P::..,#',
+  '#,..:::V::::..,#',
+  '#,..::L::L::C.,#',
+  '#,~~~..W...~~~,#',
+  '#,P,~~::::~~,P,#',
+  '#,,,..::::..,,,#',
+  '################',
+];
 
-/**
- * Canonical database definition for `mapBogSunkenCrypts` (`Sunken Bog Crypts — Multi-Floor Looping Dungeon`, id `'map_bog_sunken_crypts'`, scope `'local'`).
- */
-export const mapBogSunkenCrypts: MapDefinition = {
-  id: 'map_bog_sunken_crypts',
-  name: 'Sunken Bog Crypts (Looping Dungeon)',
-  title: '3-Floor Multi-Room Progressive Looping Dungeon Beneath the Bog Threshold (3,2)',
-  scope: 'local',
-  areaId: 'm00_the_bog',
-  biomeId: 'belldor_bog',
-  specStatus: 'LOCKED',
-  docRef: 'bog-v2.md',
-  openDesignId: 'OD-BOG-DNG-01',
-  description:
-    'A progressive 3-floor, 12-room looping dungeon accessed via the Colossal Waygate at the Bog Threshold Campfire (3,2). Each floor spans three interconnected chambers and a Floor Boss Sanctum with a Waygate conduit.',
-  localRoomCoords: [...BOG_SUNKEN_CRYPT_DUNGEON_ROOM_COORDS],
-  globalRoomSlots: [],
-  connectedMapIds: ['map_deep_bog_maze', 'map_bog_chunked_expanse'],
-  zoneFeatures: [
-    {
-      name: 'B1F Sunken Mire Vestibule (Rooms 1–3 & Mire Warden Boss Chamber)',
-      status: 'LOCKED',
-      coord: 'dng_f1_r1',
-    },
-    {
-      name: 'B2F Drowned Reliquary Catacombs (Rooms 1–3 & Crypt Sentinel Boss Chamber)',
-      status: 'LOCKED',
-      coord: 'dng_f2_r1',
-    },
-    {
-      name: 'B3F Abyssal Conduit Vaults (Rooms 1–3 & Abyssal Loop Waygate Boss Sanctum)',
-      status: 'LOCKED',
-      coord: 'dng_f3_r4',
-    },
-  ],
-};
+const TPL_BOSS_CONDUIT_CHAMBER: string[] = [
+  '################',
+  '#,,P,::::::,P,,#',
+  '#,~~~:L::L:~~~,#',
+  '#,~~~::::::~~~,#',
+  '#,..::o::::..V,#',
+  '#,..::P::P::..,#',
+  '#,..:::K::Q:..,#',
+  '#,..::P::P::..,#',
+  '#,..::W::::..C,#',
+  '#,~~~::::::~~~,#',
+  '#,,P,::::::,P,,#',
+  '################',
+];
 
-// ─── FLOOR 1: SUNKEN MIRE VESTIBULE (B1F) ────────────────────────────────────
+const TPL_GATE_SOUTH_CONDUIT: string[] = [
+  '################',
+  '#,,P,::::::,P,,#',
+  '#,~~~:L::L:~~~,#',
+  '#,..::::::::..,#',
+  '#,P.::Q::::o.P,#',
+  '#,..::::::::..,#',
+  '#,..::P::P::..,#',
+  '#,P.::s::::W.P,#',
+  '#,..::::::::..,#',
+  '#,..::L::L::C.,#',
+  '#,,P,::GG::,P,,#',
+  '#######GG#######',
+];
 
-/**
- * Canonical database definition for `roomDngF1R1` (`B1F Entry Vestibule`, id `'room_dng_f1_r1'`, coord `'dng_f1_r1'`, scope `'local'`).
- */
-export const roomDngF1R1: RoomDefinition = {
-  id: 'room_dng_f1_r1',
-  scope: 'local',
-  nodeType: 'key',
-  coord: 'dng_f1_r1',
-  mapId: 'map_bog_sunken_crypts',
-  areaId: 'm00_the_bog',
-  regionId: 'region_belldor_outskirts',
-  biomeId: 'belldor_bog',
-  title: 'B1F Sunken Mire Entry Hall',
-  bannerTitle: 'SUNKEN CRYPT · B1F ENTRY VESTIBULE',
-  landmarkLabel: 'B1F RETURN WAYGATE & FLOODED COLONNADE',
-  cols: 16,
-  rows: 12,
-  lighting: {
-    safetyTier: 'hazard',
-    ambientDarkness: 0.56,
-    cornerShadowIntensity: 0.78,
-    playerVisionRadiusPx: 84,
+const TPL_GATE_EAST_CONDUIT: string[] = [
+  '################',
+  '#,,P,::::::,P,,#',
+  '#,~~~:L::L:~~~,#',
+  '#,..::::::::..,#',
+  '#,P.::Q::::o.P,#',
+  '#,..::::::::..GG',
+  '#,..::::::::..GG',
+  '#,P.::s::::W.P,#',
+  '#,..::::::::..,#',
+  '#,..::L::L::C.,#',
+  '#,,P,::::::,P,,#',
+  '################',
+];
+
+const TPL_GATE_EAST_CHAMBER: string[] = [
+  '################',
+  '#,,~~~::::~~~,,#',
+  '#,P,~~:L::~~,P,#',
+  '#,;;..o:::s.;;,#',
+  '#,;;..::::..;;,#',
+  '#,..::P::P::..GG',
+  '#,..::....::..GG',
+  '#,;;..::::..;;,#',
+  '#,;;..W:::E.;;,#',
+  '#,P,~~:L::~~,P,#',
+  '#,,~~~::::~~~,,#',
+  '################',
+];
+
+const TPL_KEY_LOCKED_VAULT_F2E: string[] = [
+  '#######GG#######',
+  '#,,P,::GG::,P,,#',
+  '#,~~~:L::L:~~~,#',
+  '#,..::::::::..,#',
+  '#,..::P::P::V.,#',
+  'GG..:::!::::..,#',
+  'GG..::::::::..,#',
+  '#,..::P::P::C.,#',
+  '#,..::o::s::..,#',
+  '#,~~~:L::L:~~~,#',
+  '#,,P,::::::,P,,#',
+  '################',
+];
+
+const TPL_PUZZLE_CHAMBER_F3R4: string[] = [
+  '################',
+  '#,,P,::::::,P,,#',
+  '#,~~~:L::L:~~~,#',
+  '#,..:::1::::..,#',
+  '#,..::P::P::V.,#',
+  'GG..:::2::::..,#',
+  'GG..::::::::..,#',
+  '#,..::P::P::C.,#',
+  '#,..:::3::::..,#',
+  '#,~~~:L::L:~~~,#',
+  '#,,P,::::::,P,,#',
+  '################',
+];
+
+const TPL_BOSS_GATE_WEST_F4R3: string[] = [
+  '################',
+  '#,,P,::::::,P,,#',
+  '#,~~~:L::L:~~~,#',
+  '#,~~~::::::~~~,#',
+  '#,..::o::::..V,#',
+  'GG..::P::P::..,#',
+  'GG..:::K::Q:..,#',
+  '#,..::P::P::..,#',
+  '#,..::W::::..C,#',
+  '#,~~~::::::~~~,#',
+  '#,,P,::::::,P,,#',
+  '################',
+];
+
+const TPL_FINAL_SANCTUM_F4R4: string[] = [
+  '################',
+  '#,,P,::::::,P,,#',
+  '#,~~~:L::L:~~~,#',
+  '#,~~~o::::o~~~,#',
+  '#,..::::::::.V,#',
+  '#,..::P::P::..GG',
+  '#,..::Q::K::..GG',
+  '#,..::P::P::..,#',
+  '#,..:::W::::.C,#',
+  '#,~~~:L::L:~~~,#',
+  '#,,P,::::::,P,,#',
+  '################',
+];
+
+// ─── 2. LOOPING DUNGEON (4 FLOORS: HYBRID LINEAR + ROUNDHOUSE + TASK GATES) ──
+// Combines both linear and roundhouse floors, gated by task completions:
+// Killing the boss on Floor 4 (`dng_f4_r3`) grants the key (`dng_loop_f4_boss_key`) to the room on Floor 2 (`dng_f2_r5` / cell `e`)
+// that allows access (`dng_loop_f2_room_unlocked`) to the puzzle on Floor 3 (`dng_f3_r4` / cell `4`)
+// which unlocks (`dng_loop_f3_puzzle_solved`) the path to the final room on Floor 4 (`dng_f4_r4` / cell `4`).
+
+const loopingEntries = [
+  // Floor 1: Linear (1 2 3 4)
+  createDungeonRoomAndCell({
+    coord: 'dng_f1_r1',
+    mapId: 'map_bog_sunken_crypts',
+    dungeonId: 'dng_looping',
+    floor: 1,
+    cellLabel: '1',
+    floorCol: 0,
+    floorRow: 0,
+    title: 'B1F Sunken Mire Entry [1]',
+    bannerTitle: 'LOOPING CRYPT · B1F LINEAR [1/4]',
+    landmarkLabel: 'B1F SURFACE RETURN CONDUIT',
+    routes: { E: 'dng_f1_r2' },
+    grid: TPL_ENTRY_CONDUIT,
     ambientTintColor: '#38bdf8',
-  },
-  lootPool: {
     equipmentIds: ['s2_turbine_khopesh', 'n55_gladius', 'm300_hasta', 'sv12_viper'],
     gemIds: ['spinel', 'hematite', 'moonstone'],
     equipmentDropChance: 0.5,
-  },
-  routes: {
-    E: { targetKeyCoord: 'dng_f1_r2', routeTotal: 0 },
-  },
-  grid: [
-    '################',
-    '#,,P,::::::,P,,#',
-    '#,..::L::L::..,#',
-    '#,..::::::::..,#',
-    '#,P.::Q::::s.P,#',
-    '#,..:::::::::::.' ,
-    '#,..:::::::::::.',
-    '#,P.:::::::E.P,#',
-    '#,..::::::::..,#',
-    '#,..::L::L::C.,#',
-    '#,,P,::::::,P,,#',
-    '################',
-  ],
-  cache: {
     scrap: 24,
-    items: [{ itemId: 'demantoid_flask', count: 1 }],
-    toast: 'LOOTED B1F ENTRY CACHE: +24 SCRAP & DEMANTOID FLASK',
-  },
-};
-
-/**
- * Canonical database definition for `roomDngF1R2` (`B1F Flooded Causeway Junction`, id `'room_dng_f1_r2'`, coord `'dng_f1_r2'`, scope `'local'`).
- */
-export const roomDngF1R2: RoomDefinition = {
-  id: 'room_dng_f1_r2',
-  scope: 'local',
-  nodeType: 'key',
-  coord: 'dng_f1_r2',
-  mapId: 'map_bog_sunken_crypts',
-  areaId: 'm00_the_bog',
-  regionId: 'region_belldor_outskirts',
-  biomeId: 'belldor_bog',
-  title: 'B1F Flooded Causeway Junction',
-  bannerTitle: 'SUNKEN CRYPT · B1F FLOODED CAUSEWAY',
-  landmarkLabel: 'B1F CROSSROADS & MIRE BASIN',
-  cols: 16,
-  rows: 12,
-  lighting: {
-    safetyTier: 'hazard',
-    ambientDarkness: 0.6,
-    cornerShadowIntensity: 0.8,
-    playerVisionRadiusPx: 80,
+    isEntryRoom: true,
+  }),
+  createDungeonRoomAndCell({
+    coord: 'dng_f1_r2',
+    mapId: 'map_bog_sunken_crypts',
+    dungeonId: 'dng_looping',
+    floor: 1,
+    cellLabel: '2',
+    floorCol: 1,
+    floorRow: 0,
+    title: 'B1F Flooded Causeway [2]',
+    bannerTitle: 'LOOPING CRYPT · B1F LINEAR [2/4]',
+    landmarkLabel: 'B1F CAUSEWAY GALLERY',
+    routes: { W: 'dng_f1_r1', E: 'dng_f1_r3' },
+    grid: TPL_CORRIDOR_CHAMBER,
     ambientTintColor: '#38bdf8',
-  },
-  lootPool: {
     equipmentIds: ['m300_hasta', 'ls900_swordspear', 'sv12_viper', 'aegis_charge_buckler'],
     gemIds: ['spinel', 'hematite', 'charoite'],
     equipmentDropChance: 0.55,
-  },
-  routes: {
-    W: { targetKeyCoord: 'dng_f1_r1', routeTotal: 0 },
-    S: { targetKeyCoord: 'dng_f1_r3', routeTotal: 0 },
-    E: { targetKeyCoord: 'dng_f1_r4', routeTotal: 0 },
-  },
-  grid: [
-    '################',
-    '#,,~~~::::~~~,,#',
-    '#,P,~~:L::~~,P,#',
-    '#,;;..o:::s.;;,#',
-    '#,;;..::::..;;,#',
-    '.:::::P::P:::::.',
-    '.:::::....:::::.',
-    '#,;;..::::..;;,#',
-    '#,;;..W:::E.;;,#',
-    '#,P,~~::::~~,P,#',
-    '#,,~~~::::~~~,,#',
-    '######....######',
-  ],
-};
-
-/**
- * Canonical database definition for `roomDngF1R3` (`B1F Sunken Reliquary Vault`, id `'room_dng_f1_r3'`, coord `'dng_f1_r3'`, scope `'local'`).
- */
-export const roomDngF1R3: RoomDefinition = {
-  id: 'room_dng_f1_r3',
-  scope: 'local',
-  nodeType: 'key',
-  coord: 'dng_f1_r3',
-  mapId: 'map_bog_sunken_crypts',
-  areaId: 'm00_the_bog',
-  regionId: 'region_belldor_outskirts',
-  biomeId: 'belldor_bog',
-  title: 'B1F Sunken Reliquary Vault',
-  bannerTitle: 'SUNKEN CRYPT · B1F RELIQUARY VAULT',
-  landmarkLabel: 'B1F RELIQUARY CHEST & MIRE POOL',
-  cols: 16,
-  rows: 12,
-  lighting: {
-    safetyTier: 'hazard',
-    ambientDarkness: 0.62,
-    cornerShadowIntensity: 0.82,
-    playerVisionRadiusPx: 78,
+    scrap: 28,
+  }),
+  createDungeonRoomAndCell({
+    coord: 'dng_f1_r3',
+    mapId: 'map_bog_sunken_crypts',
+    dungeonId: 'dng_looping',
+    floor: 1,
+    cellLabel: '3',
+    floorCol: 2,
+    floorRow: 0,
+    title: 'B1F Reliquary Colonade [3]',
+    bannerTitle: 'LOOPING CRYPT · B1F LINEAR [3/4]',
+    landmarkLabel: 'B1F RELIQUARY ALCOVE',
+    routes: { W: 'dng_f1_r2', E: 'dng_f1_r4' },
+    grid: TPL_VAULT_CHAMBER,
     ambientTintColor: '#38bdf8',
-  },
-  lootPool: {
     equipmentIds: ['b25_brushcutter', 'm350_mauler', 'ls900_swordspear', 'arc_conductor'],
     gemIds: ['moonstone', 'rubellite', 'spinel'],
-    equipmentDropChance: 0.75,
-  },
-  routes: {
-    N: { targetKeyCoord: 'dng_f1_r2', routeTotal: 0 },
-  },
-  grid: [
-    '######....######',
-    '#,,P,.::::.,P,,#',
-    '#,~~~.::::.~~~,#',
-    '#,~~~o::::s~~~,#',
-    '#,..::::::::..,#',
-    '#,..::P::P::..,#',
-    '#,..:::V::::..,#',
-    '#,..::L::L::C.,#',
-    '#,~~~..W...~~~,#',
-    '#,P,~~~~~~~~,P,#',
-    '#,,,........,,,#',
-    '################',
-  ],
-  cache: {
+    equipmentDropChance: 0.65,
     scrap: 35,
-    items: [
-      { itemId: 'grail_water', count: 1 },
-      { itemId: 'demantoid_flask', count: 1 },
-    ],
-    toast: 'LOOTED B1F RELIQUARY VAULT: +35 SCRAP, GRAIL WATER & DEMANTOID FLASK',
-  },
-};
-
-/**
- * Canonical database definition for `roomDngF1R4` (`B1F Mire Warden Sanctum`, id `'room_dng_f1_r4'`, coord `'dng_f1_r4'`, scope `'local'`).
- */
-export const roomDngF1R4: RoomDefinition = {
-  id: 'room_dng_f1_r4',
-  scope: 'local',
-  nodeType: 'key',
-  coord: 'dng_f1_r4',
-  mapId: 'map_bog_sunken_crypts',
-  areaId: 'm00_the_bog',
-  regionId: 'region_belldor_outskirts',
-  biomeId: 'belldor_bog',
-  title: 'B1F Mire Warden Boss Sanctum',
-  bannerTitle: 'SUNKEN CRYPT · B1F MIRE WARDEN SANCTUM',
-  landmarkLabel: 'B1F BOSS ARENA & DESCENT WAYGATE',
-  cols: 18,
-  rows: 13,
-  lighting: {
-    safetyTier: 'abyss',
-    ambientDarkness: 0.62,
-    cornerShadowIntensity: 0.84,
-    playerVisionRadiusPx: 84,
+  }),
+  createDungeonRoomAndCell({
+    coord: 'dng_f1_r4',
+    mapId: 'map_bog_sunken_crypts',
+    dungeonId: 'dng_looping',
+    floor: 1,
+    cellLabel: '4',
+    floorCol: 3,
+    floorRow: 0,
+    title: 'B1F Mire Warden Sanctum [4]',
+    bannerTitle: 'LOOPING CRYPT · B1F WARDEN SANCTUM [4/4]',
+    landmarkLabel: 'B1F BOSS ARENA & B2F DESCENT CONDUIT',
+    routes: { W: 'dng_f1_r3' },
+    grid: TPL_BOSS_CONDUIT_CHAMBER,
     ambientTintColor: '#a855f7',
-  },
-  enemySpawnTypes: {
-    K: 'bors_knight',
-    o: 'orc_warrior',
-    W: 'bog_wurm',
-  },
-  lootPool: {
+    enemySpawnTypes: { K: 'bors_knight', o: 'orc_warrior', W: 'bog_wurm' },
     equipmentIds: ['b25_brushcutter', 'm350_mauler', 'siegebreaker', 'm450_pilum'],
     gemIds: ['carnelian', 'titanite', 'spinel', 'moonstone'],
     equipmentDropChance: 0.85,
-  },
-  routes: {
-    W: { targetKeyCoord: 'dng_f1_r2', routeTotal: 0 },
-  },
-  grid: [
-    '##################',
-    '#,,P,::::::::,P,,#',
-    '#,~~~::L::L::~~~,#',
-    '#,~~~::::::::~~~,#',
-    '#,..:::o:::::...V#',
-    '.::::::P::P::::::#',
-    '.::::::::K:::Q:::#',
-    '.::::::P::P::::::#',
-    '#,..:::W:::::...C#',
-    '#,~~~::::::::~~~,#',
-    '#,~~~::L::L::~~~,#',
-    '#,,P,::::::::,P,,#',
-    '##################',
-  ],
-  cache: {
     scrap: 45,
-    items: [
-      { itemId: 'demantoid_flask', count: 1 },
-      { itemId: 'grail_water', count: 1 },
-    ],
-    toast: 'LOOTED B1F WARDEN SANCTUM: +45 SCRAP, DEMANTOID FLASK & GRAIL WATER',
-  },
-};
+    isBossRoom: true,
+    descendTargetCoord: 'dng_f2_r1',
+  }),
 
-// ─── FLOOR 2: DROWNED RELIQUARY CATACOMBS (B2F) ──────────────────────────────
-
-/**
- * Canonical database definition for `roomDngF2R1` (`B2F Catacomb Landing`, id `'room_dng_f2_r1'`, coord `'dng_f2_r1'`, scope `'local'`).
- */
-export const roomDngF2R1: RoomDefinition = {
-  id: 'room_dng_f2_r1',
-  scope: 'local',
-  nodeType: 'key',
-  coord: 'dng_f2_r1',
-  mapId: 'map_bog_sunken_crypts',
-  areaId: 'm00_the_bog',
-  regionId: 'region_belldor_outskirts',
-  biomeId: 'belldor_bog',
-  title: 'B2F Drowned Catacomb Landing',
-  bannerTitle: 'SUNKEN CRYPT · B2F CATACOMB LANDING',
-  landmarkLabel: 'B2F RETURN CONDUIT & DROWNED STEPS',
-  cols: 16,
-  rows: 12,
-  lighting: {
-    safetyTier: 'hazard',
-    ambientDarkness: 0.62,
-    cornerShadowIntensity: 0.82,
-    playerVisionRadiusPx: 80,
+  // Floor 2: Roundhouse 3x3 (abc / h d / gfe) with Locked Room `e` (`dng_f2_r5`)
+  createDungeonRoomAndCell({
+    coord: 'dng_f2_r1',
+    mapId: 'map_bog_sunken_crypts',
+    dungeonId: 'dng_looping',
+    floor: 2,
+    cellLabel: 'a',
+    floorCol: 0,
+    floorRow: 0,
+    title: 'B2F Ring North-West Landing [a]',
+    bannerTitle: 'LOOPING CRYPT · B2F ROUNDHOUSE [a]',
+    landmarkLabel: 'B2F ASCEND CONDUIT TO B1F',
+    routes: { E: 'dng_f2_r2', S: 'dng_f2_r8' },
+    grid: TPL_ENTRY_CONDUIT,
     ambientTintColor: '#818cf8',
-  },
-  lootPool: {
     equipmentIds: ['b25_brushcutter', 'm350_mauler', 'wz450_sparkstrike', 'cl350_litany'],
     gemIds: ['charoite', 'rubellite', 'kyanite'],
     equipmentDropChance: 0.6,
-  },
-  routes: {
-    E: { targetKeyCoord: 'dng_f2_r2', routeTotal: 0 },
-  },
-  grid: [
-    '################',
-    '#,,P,~~~~~~,P,,#',
-    '#,..::L::L::..,#',
-    '#,..::::::::..,#',
-    '#,P.::Q::::o.P,#',
-    '#,..:::::::::::.',
-    '#,..:::::::::::.',
-    '#,P.:::::::s.P,#',
-    '#,..::::::::..,#',
-    '#,..::L::L::C.,#',
-    '#,,P,~~~~~~,P,,#',
-    '################',
-  ],
-  cache: {
     scrap: 32,
-    items: [{ itemId: 'demantoid_flask', count: 1 }],
-    toast: 'LOOTED B2F CATACOMB LANDING: +32 SCRAP & DEMANTOID FLASK',
-  },
-};
-
-/**
- * Canonical database definition for `roomDngF2R2` (`B2F Drowned Reliquary Nave`, id `'room_dng_f2_r2'`, coord `'dng_f2_r2'`, scope `'local'`).
- */
-export const roomDngF2R2: RoomDefinition = {
-  id: 'room_dng_f2_r2',
-  scope: 'local',
-  nodeType: 'key',
-  coord: 'dng_f2_r2',
-  mapId: 'map_bog_sunken_crypts',
-  areaId: 'm00_the_bog',
-  regionId: 'region_belldor_outskirts',
-  biomeId: 'belldor_bog',
-  title: 'B2F Drowned Reliquary Nave',
-  bannerTitle: 'SUNKEN CRYPT · B2F DROWNED NAVE',
-  landmarkLabel: 'B2F PILLARED NAVE & CATACOMB CROSSING',
-  cols: 16,
-  rows: 12,
-  lighting: {
-    safetyTier: 'hazard',
-    ambientDarkness: 0.64,
-    cornerShadowIntensity: 0.84,
-    playerVisionRadiusPx: 78,
+    isEntryRoom: true,
+    ascendTargetCoord: 'dng_f1_r4',
+  }),
+  createDungeonRoomAndCell({
+    coord: 'dng_f2_r2',
+    mapId: 'map_bog_sunken_crypts',
+    dungeonId: 'dng_looping',
+    floor: 2,
+    cellLabel: 'b',
+    floorCol: 1,
+    floorRow: 0,
+    title: 'B2F Ring North Nave [b]',
+    bannerTitle: 'LOOPING CRYPT · B2F ROUNDHOUSE [b]',
+    landmarkLabel: 'B2F NORTHERN RING GALLERY',
+    routes: { W: 'dng_f2_r1', E: 'dng_f2_r3' },
+    grid: TPL_CORRIDOR_CHAMBER,
     ambientTintColor: '#818cf8',
-  },
-  lootPool: {
-    equipmentIds: ['m450_pilum', 'rs450_radiant_projector', 'wz450_sparkstrike', 's4_whisper_blade'],
-    gemIds: ['kyanite', 'rubellite', 'charoite', 'hematite'],
+    equipmentIds: ['m450_pilum', 'rs450_radiant_projector', 'wz450_sparkstrike'],
+    gemIds: ['kyanite', 'rubellite', 'charoite'],
     equipmentDropChance: 0.65,
-  },
-  routes: {
-    W: { targetKeyCoord: 'dng_f2_r1', routeTotal: 0 },
-    N: { targetKeyCoord: 'dng_f2_r3', routeTotal: 0 },
-    E: { targetKeyCoord: 'dng_f2_r4', routeTotal: 0 },
-  },
-  grid: [
-    '######....######',
-    '#,,~~~::::~~~,,#',
-    '#,P,~~::::~~,P,#',
-    '#,;;.o::::W.;;,#',
-    '#,;;..:L::..;;,#',
-    '.:::::P::P:::::.',
-    '.:::::....:::::.',
-    '#,;;..:L::..;;,#',
-    '#,;;.s::::o.;;,#',
-    '#,P,~~::::~~,P,#',
-    '#,,~~~::::~~~,,#',
-    '################',
-  ],
-};
-
-/**
- * Canonical database definition for `roomDngF2R3` (`B2F Northern Ossuary Treasury`, id `'room_dng_f2_r3'`, coord `'dng_f2_r3'`, scope `'local'`).
- */
-export const roomDngF2R3: RoomDefinition = {
-  id: 'room_dng_f2_r3',
-  scope: 'local',
-  nodeType: 'key',
-  coord: 'dng_f2_r3',
-  mapId: 'map_bog_sunken_crypts',
-  areaId: 'm00_the_bog',
-  regionId: 'region_belldor_outskirts',
-  biomeId: 'belldor_bog',
-  title: 'B2F Northern Ossuary Treasury',
-  bannerTitle: 'SUNKEN CRYPT · B2F OSSUARY TREASURY',
-  landmarkLabel: 'B2F SUNKEN OSSUARY RELIQUARY',
-  cols: 16,
-  rows: 12,
-  lighting: {
-    safetyTier: 'hazard',
-    ambientDarkness: 0.65,
-    cornerShadowIntensity: 0.85,
-    playerVisionRadiusPx: 76,
+    scrap: 34,
+  }),
+  createDungeonRoomAndCell({
+    coord: 'dng_f2_r3',
+    mapId: 'map_bog_sunken_crypts',
+    dungeonId: 'dng_looping',
+    floor: 2,
+    cellLabel: 'c',
+    floorCol: 2,
+    floorRow: 0,
+    title: 'B2F Ring North-East Corner [c]',
+    bannerTitle: 'LOOPING CRYPT · B2F ROUNDHOUSE [c]',
+    landmarkLabel: 'B2F OSSUARY CORNER',
+    routes: { W: 'dng_f2_r2', S: 'dng_f2_r4' },
+    grid: TPL_VAULT_CHAMBER,
     ambientTintColor: '#818cf8',
-  },
-  lootPool: {
     equipmentIds: ['siegebreaker', 'm450_pilum', 'rs450_radiant_projector', 'grace_edge'],
-    gemIds: ['titanite', 'demantoid', 'kyanite', 'moonstone'],
-    equipmentDropChance: 0.85,
-  },
-  routes: {
-    S: { targetKeyCoord: 'dng_f2_r2', routeTotal: 0 },
-  },
-  grid: [
-    '################',
-    '#,,,........,,,#',
-    '#,P,~~~~~~~~,P,#',
-    '#,~~~..W...~~~,#',
-    '#,..::L::L::C.,#',
-    '#,..:::V::::..,#',
-    '#,..::P::P::..,#',
-    '#,..::::::::..,#',
-    '#,~~~o::::o~~~,#',
-    '#,~~~.::::.~~~,#',
-    '#,,P,.::::.,P,,#',
-    '######....######',
-  ],
-  cache: {
-    scrap: 48,
-    items: [
-      { itemId: 'grail_water', count: 2 },
-      { itemId: 'demantoid_flask', count: 1 },
-    ],
-    toast: 'LOOTED B2F OSSUARY TREASURY: +48 SCRAP, 2x GRAIL WATER & DEMANTOID FLASK',
-  },
-};
-
-/**
- * Canonical database definition for `roomDngF2R4` (`B2F Crypt Sentinel Arena`, id `'room_dng_f2_r4'`, coord `'dng_f2_r4'`, scope `'local'`).
- */
-export const roomDngF2R4: RoomDefinition = {
-  id: 'room_dng_f2_r4',
-  scope: 'local',
-  nodeType: 'key',
-  coord: 'dng_f2_r4',
-  mapId: 'map_bog_sunken_crypts',
-  areaId: 'm00_the_bog',
-  regionId: 'region_belldor_outskirts',
-  biomeId: 'belldor_bog',
-  title: 'B2F Crypt Sentinel Boss Arena',
-  bannerTitle: 'SUNKEN CRYPT · B2F CRYPT SENTINEL ARENA',
-  landmarkLabel: 'B2F BOSS ARENA & ABYSSAL DESCENT WAYGATE',
-  cols: 18,
-  rows: 13,
-  lighting: {
-    safetyTier: 'abyss',
-    ambientDarkness: 0.66,
-    cornerShadowIntensity: 0.86,
-    playerVisionRadiusPx: 82,
+    gemIds: ['titanite', 'demantoid', 'kyanite'],
+    equipmentDropChance: 0.75,
+    scrap: 40,
+  }),
+  createDungeonRoomAndCell({
+    coord: 'dng_f2_r4',
+    mapId: 'map_bog_sunken_crypts',
+    dungeonId: 'dng_looping',
+    floor: 2,
+    cellLabel: 'd',
+    floorCol: 2,
+    floorRow: 1,
+    title: 'B2F East Conduit & Vault Gate [d]',
+    bannerTitle: 'LOOPING CRYPT · B2F ROUNDHOUSE [d]',
+    landmarkLabel: 'B3F DESCENT CONDUIT & SEALED ROOM [e] GATE',
+    routes: { N: 'dng_f2_r3', S: 'dng_f2_r5' },
+    grid: TPL_GATE_SOUTH_CONDUIT,
     ambientTintColor: '#c084fc',
-  },
-  enemySpawnTypes: {
-    K: 'tristan_knight',
-    o: 'orc_warrior',
-    W: 'bog_wurm',
-  },
-  lootPool: {
-    equipmentIds: [
-      'siegebreaker',
-      'm450_pilum',
-      'rs450_radiant_projector',
-      'wz650_prism_lance',
-      'grace_edge',
-    ],
-    gemIds: ['kyanite', 'rubellite', 'charoite', 'titanite', 'demantoid'],
-    equipmentDropChance: 0.9,
-  },
-  routes: {
-    W: { targetKeyCoord: 'dng_f2_r2', routeTotal: 0 },
-  },
-  grid: [
-    '##################',
-    '#,,P,::::::::,P,,#',
-    '#,~~~::L::L::~~~,#',
-    '#,~~~::o:::::~~~,#',
-    '#,..:::::::::...V#',
-    '.::::::P::P::::::#',
-    '.::::::::K:::Q:::#',
-    '.::::::P::P::::::#',
-    '#,..:::W::o::...C#',
-    '#,~~~::::::::~~~,#',
-    '#,~~~::L::L::~~~,#',
-    '#,,P,::::::::,P,,#',
-    '##################',
-  ],
-  cache: {
-    scrap: 58,
-    items: [
-      { itemId: 'demantoid_flask', count: 1 },
-      { itemId: 'grail_water', count: 2 },
-    ],
-    toast: 'LOOTED B2F SENTINEL ARENA: +58 SCRAP, 2x GRAIL WATER & DEMANTOID FLASK',
-  },
-};
+    equipmentIds: ['siegebreaker', 'm450_pilum', 'rs450_radiant_projector', 'wz650_prism_lance'],
+    gemIds: ['kyanite', 'rubellite', 'charoite', 'titanite'],
+    equipmentDropChance: 0.8,
+    scrap: 46,
+    descendTargetCoord: 'dng_f3_r1',
+    requiredGateFlag: 'dng_loop_f4_boss_key',
+    requiredGateHint: 'LOCKED: REQUIRES B4F BOSS KEY (DEFEAT THE BOSS ON FLOOR 4 TO UNLOCK B2F ROOM [e])',
+  }),
+  createDungeonRoomAndCell({
+    coord: 'dng_f2_r5',
+    mapId: 'map_bog_sunken_crypts',
+    dungeonId: 'dng_looping',
+    floor: 2,
+    cellLabel: 'e',
+    floorCol: 2,
+    floorRow: 2,
+    title: 'B2F Key-Locked Sigil Vault [e]',
+    bannerTitle: 'LOOPING CRYPT · B2F SEALED VAULT [e]',
+    landmarkLabel: 'B3F PUZZLE ACCESS MECHANISM [!]',
+    routes: { N: 'dng_f2_r4', W: 'dng_f2_r6' },
+    grid: TPL_KEY_LOCKED_VAULT_F2E,
+    ambientTintColor: '#f59e0b',
+    equipmentIds: ['wz650_prism_lance', 'hallowed_scepter', 'grace_edge', 'siegebreaker'],
+    gemIds: ['moonstone', 'rubellite', 'demantoid', 'kyanite'],
+    equipmentDropChance: 0.95,
+    scrap: 65,
+    isKeyLockedRoom: true,
+    requiredGateFlag: 'dng_loop_f4_boss_key',
+    requiredGateHint: 'LOCKED: REQUIRES B4F BOSS KEY (DEFEAT THE BOSS ON FLOOR 4 TO UNLOCK B2F ROOM [e])',
+  }),
+  createDungeonRoomAndCell({
+    coord: 'dng_f2_r6',
+    mapId: 'map_bog_sunken_crypts',
+    dungeonId: 'dng_looping',
+    floor: 2,
+    cellLabel: 'f',
+    floorCol: 1,
+    floorRow: 2,
+    title: 'B2F Ring South Arcade [f]',
+    bannerTitle: 'LOOPING CRYPT · B2F ROUNDHOUSE [f]',
+    landmarkLabel: 'B2F SOUTHERN RING GALLERY & VAULT GATE',
+    routes: { E: 'dng_f2_r5', W: 'dng_f2_r7' },
+    grid: TPL_GATE_EAST_CHAMBER,
+    ambientTintColor: '#818cf8',
+    equipmentIds: ['m450_pilum', 'rs450_radiant_projector', 'wz450_sparkstrike'],
+    gemIds: ['kyanite', 'rubellite', 'charoite'],
+    equipmentDropChance: 0.65,
+    scrap: 36,
+    requiredGateFlag: 'dng_loop_f4_boss_key',
+    requiredGateHint: 'LOCKED: REQUIRES B4F BOSS KEY (DEFEAT THE BOSS ON FLOOR 4 TO UNLOCK B2F ROOM [e])',
+  }),
+  createDungeonRoomAndCell({
+    coord: 'dng_f2_r7',
+    mapId: 'map_bog_sunken_crypts',
+    dungeonId: 'dng_looping',
+    floor: 2,
+    cellLabel: 'g',
+    floorCol: 0,
+    floorRow: 2,
+    title: 'B2F Ring South-West Corner [g]',
+    bannerTitle: 'LOOPING CRYPT · B2F ROUNDHOUSE [g]',
+    landmarkLabel: 'B2F SOUTHWEST CATACOMB',
+    routes: { E: 'dng_f2_r6', N: 'dng_f2_r8' },
+    grid: TPL_VAULT_CHAMBER,
+    ambientTintColor: '#818cf8',
+    equipmentIds: ['b25_brushcutter', 'm350_mauler', 'wz450_sparkstrike'],
+    gemIds: ['charoite', 'rubellite', 'titanite'],
+    equipmentDropChance: 0.7,
+    scrap: 38,
+  }),
+  createDungeonRoomAndCell({
+    coord: 'dng_f2_r8',
+    mapId: 'map_bog_sunken_crypts',
+    dungeonId: 'dng_looping',
+    floor: 2,
+    cellLabel: 'h',
+    floorCol: 0,
+    floorRow: 1,
+    title: 'B2F Ring West Cloister [h]',
+    bannerTitle: 'LOOPING CRYPT · B2F ROUNDHOUSE [h]',
+    landmarkLabel: 'B2F WESTERN RING PASSAGE',
+    routes: { S: 'dng_f2_r7', N: 'dng_f2_r1' },
+    grid: TPL_CORRIDOR_CHAMBER,
+    ambientTintColor: '#818cf8',
+    equipmentIds: ['m350_mauler', 'wz450_sparkstrike', 'cl350_litany'],
+    gemIds: ['charoite', 'rubellite', 'kyanite'],
+    equipmentDropChance: 0.65,
+    scrap: 34,
+  }),
 
-// ─── FLOOR 3: ABYSSAL CONDUIT VAULTS (B3F) ───────────────────────────────────
-
-/**
- * Canonical database definition for `roomDngF3R1` (`B3F Abyssal Vault Threshold`, id `'room_dng_f3_r1'`, coord `'dng_f3_r1'`, scope `'local'`).
- */
-export const roomDngF3R1: RoomDefinition = {
-  id: 'room_dng_f3_r1',
-  scope: 'local',
-  nodeType: 'key',
-  coord: 'dng_f3_r1',
-  mapId: 'map_bog_sunken_crypts',
-  areaId: 'm00_the_bog',
-  regionId: 'region_belldor_outskirts',
-  biomeId: 'belldor_bog',
-  title: 'B3F Abyssal Conduit Entry',
-  bannerTitle: 'SUNKEN CRYPT · B3F ABYSSAL ENTRY',
-  landmarkLabel: 'B3F RETURN CONDUIT & ABYSSAL THRESHOLD',
-  cols: 16,
-  rows: 12,
-  lighting: {
-    safetyTier: 'abyss',
-    ambientDarkness: 0.66,
-    cornerShadowIntensity: 0.86,
-    playerVisionRadiusPx: 78,
+  // Floor 3: Linear (1 2 3 4) with Room 3 hosting Descent to Floor 4 & Gate to Room 4 (B3F Puzzle Chamber)
+  createDungeonRoomAndCell({
+    coord: 'dng_f3_r1',
+    mapId: 'map_bog_sunken_crypts',
+    dungeonId: 'dng_looping',
+    floor: 3,
+    cellLabel: '1',
+    floorCol: 0,
+    floorRow: 0,
+    title: 'B3F Abyssal Conduit Entry [1]',
+    bannerTitle: 'LOOPING CRYPT · B3F LINEAR [1/4]',
+    landmarkLabel: 'B3F ASCEND CONDUIT TO B2F',
+    routes: { E: 'dng_f3_r2' },
+    grid: TPL_ENTRY_CONDUIT,
     ambientTintColor: '#22d3ee',
-  },
-  lootPool: {
-    equipmentIds: [
-      'wz650_prism_lance',
-      'hallowed_scepter',
-      'grace_edge',
-      'hl220_lightburst_lance',
-    ],
+    equipmentIds: ['wz650_prism_lance', 'hallowed_scepter', 'grace_edge', 'hl220_lightburst_lance'],
     gemIds: ['moonstone', 'rubellite', 'demantoid', 'kyanite'],
     equipmentDropChance: 0.7,
-  },
-  routes: {
-    E: { targetKeyCoord: 'dng_f3_r2', routeTotal: 0 },
-  },
-  grid: [
-    '################',
-    '#,,P,~~~~~~,P,,#',
-    '#,..::L::L::..,#',
-    '#,..::::::::..,#',
-    '#,P.::Q::::o.P,#',
-    '#,..:::::::::::.',
-    '#,..:::::::::::.',
-    '#,P.:::::::W.P,#',
-    '#,..::::::::..,#',
-    '#,..::L::L::C.,#',
-    '#,,P,~~~~~~,P,,#',
-    '################',
-  ],
-  cache: {
     scrap: 42,
-    items: [
-      { itemId: 'demantoid_flask', count: 1 },
-      { itemId: 'grail_water', count: 1 },
-    ],
-    toast: 'LOOTED B3F ABYSSAL THRESHOLD: +42 SCRAP, DEMANTOID FLASK & GRAIL WATER',
-  },
-};
-
-/**
- * Canonical database definition for `roomDngF3R2` (`B3F Abyssal Conduit Bridge`, id `'room_dng_f3_r2'`, coord `'dng_f3_r2'`, scope `'local'`).
- */
-export const roomDngF3R2: RoomDefinition = {
-  id: 'room_dng_f3_r2',
-  scope: 'local',
-  nodeType: 'key',
-  coord: 'dng_f3_r2',
-  mapId: 'map_bog_sunken_crypts',
-  areaId: 'm00_the_bog',
-  regionId: 'region_belldor_outskirts',
-  biomeId: 'belldor_bog',
-  title: 'B3F Abyssal Conduit Bridge',
-  bannerTitle: 'SUNKEN CRYPT · B3F CONDUIT BRIDGE',
-  landmarkLabel: 'B3F SUNKEN BRIDGE & CORROSIVE CHASM',
-  cols: 16,
-  rows: 12,
-  lighting: {
-    safetyTier: 'abyss',
-    ambientDarkness: 0.68,
-    cornerShadowIntensity: 0.88,
-    playerVisionRadiusPx: 76,
+    isEntryRoom: true,
+    ascendTargetCoord: 'dng_f2_r4',
+  }),
+  createDungeonRoomAndCell({
+    coord: 'dng_f3_r2',
+    mapId: 'map_bog_sunken_crypts',
+    dungeonId: 'dng_looping',
+    floor: 3,
+    cellLabel: '2',
+    floorCol: 1,
+    floorRow: 0,
+    title: 'B3F Abyssal Conduit Bridge [2]',
+    bannerTitle: 'LOOPING CRYPT · B3F LINEAR [2/4]',
+    landmarkLabel: 'B3F SUNKEN BRIDGE & CORROSIVE CHASM',
+    routes: { W: 'dng_f3_r1', E: 'dng_f3_r3' },
+    grid: TPL_CORRIDOR_CHAMBER,
     ambientTintColor: '#22d3ee',
-  },
-  lootPool: {
-    equipmentIds: [
-      'wz650_prism_lance',
-      'wz200_manacore_staff',
-      'hallowed_scepter',
-      'grace_edge',
-      'hl220_lightburst_lance',
-    ],
+    equipmentIds: ['wz650_prism_lance', 'wz200_manacore_staff', 'hallowed_scepter', 'grace_edge'],
     gemIds: ['moonstone', 'rubellite', 'demantoid', 'kyanite', 'charoite'],
     equipmentDropChance: 0.75,
-  },
-  routes: {
-    W: { targetKeyCoord: 'dng_f3_r1', routeTotal: 0 },
-    S: { targetKeyCoord: 'dng_f3_r3', routeTotal: 0 },
-    E: { targetKeyCoord: 'dng_f3_r4', routeTotal: 0 },
-  },
-  grid: [
-    '################',
-    '#,,~~~~::::~~~~#',
-    '#,P,~~~:L::~~~P#',
-    '#,;;..o::::W.;;#',
-    '#,;;..::::::.;;#',
-    '.:::::P::::P:::.',
-    '.:::::......:::.',
-    '#,;;..::::::.;;#',
-    '#,;;..W::::o.;;#',
-    '#,P,~~~::::~~~P#',
-    '#,,~~~~::::~~~~#',
-    '######....######',
-  ],
-};
-
-/**
- * Canonical database definition for `roomDngF3R3` (`B3F High Reliquary Vault`, id `'room_dng_f3_r3'`, coord `'dng_f3_r3'`, scope `'local'`).
- */
-export const roomDngF3R3: RoomDefinition = {
-  id: 'room_dng_f3_r3',
-  scope: 'local',
-  nodeType: 'key',
-  coord: 'dng_f3_r3',
-  mapId: 'map_bog_sunken_crypts',
-  areaId: 'm00_the_bog',
-  regionId: 'region_belldor_outskirts',
-  biomeId: 'belldor_bog',
-  title: 'B3F High Reliquary Vault',
-  bannerTitle: 'SUNKEN CRYPT · B3F HIGH RELIQUARY',
-  landmarkLabel: 'B3F ABYSSAL RELIQUARY SANCTUM',
-  cols: 16,
-  rows: 12,
-  lighting: {
-    safetyTier: 'abyss',
-    ambientDarkness: 0.68,
-    cornerShadowIntensity: 0.88,
-    playerVisionRadiusPx: 76,
+    scrap: 48,
+  }),
+  createDungeonRoomAndCell({
+    coord: 'dng_f3_r3',
+    mapId: 'map_bog_sunken_crypts',
+    dungeonId: 'dng_looping',
+    floor: 3,
+    cellLabel: '3',
+    floorCol: 2,
+    floorRow: 0,
+    title: 'B3F Descent Nexus & Puzzle Gate [3]',
+    bannerTitle: 'LOOPING CRYPT · B3F NEXUS [3/4]',
+    landmarkLabel: 'B4F DESCENT CONDUIT & B3F PUZZLE GATE',
+    routes: { W: 'dng_f3_r2', E: 'dng_f3_r4' },
+    grid: TPL_GATE_EAST_CONDUIT,
     ambientTintColor: '#22d3ee',
-  },
-  lootPool: {
-    equipmentIds: [
-      'wz650_prism_lance',
-      'hallowed_scepter',
-      'grace_edge',
-      'hl220_lightburst_lance',
-      'siegebreaker',
-    ],
+    equipmentIds: ['wz650_prism_lance', 'hallowed_scepter', 'grace_edge', 'siegebreaker'],
+    gemIds: ['moonstone', 'rubellite', 'demantoid', 'kyanite', 'titanite'],
+    equipmentDropChance: 0.85,
+    scrap: 55,
+    descendTargetCoord: 'dng_f4_r1',
+    requiredGateFlag: 'dng_loop_f2_room_unlocked',
+    requiredGateHint: 'LOCKED: ACTIVATE THE MECHANISM IN B2F LOCKED ROOM [e] TO UNSEAL THE B3F PUZZLE CHAMBER',
+  }),
+  createDungeonRoomAndCell({
+    coord: 'dng_f3_r4',
+    mapId: 'map_bog_sunken_crypts',
+    dungeonId: 'dng_looping',
+    floor: 3,
+    cellLabel: '4',
+    floorCol: 3,
+    floorRow: 0,
+    title: 'B3F Tri-Counterweight Puzzle Sanctum [4]',
+    bannerTitle: 'LOOPING CRYPT · B3F PUZZLE SANCTUM [4/4]',
+    landmarkLabel: 'ENGAGE ALL 3 LEVERS [1·2·3] TO UNLOCK B4F FINAL ROOM',
+    routes: { W: 'dng_f3_r3' },
+    grid: TPL_PUZZLE_CHAMBER_F3R4,
+    ambientTintColor: '#f59e0b',
+    equipmentIds: ['wz650_prism_lance', 'wz200_manacore_staff', 'hallowed_scepter', 'grace_edge'],
     gemIds: ['moonstone', 'rubellite', 'demantoid', 'kyanite', 'titanite', 'carnelian'],
     equipmentDropChance: 0.95,
-  },
-  routes: {
-    N: { targetKeyCoord: 'dng_f3_r2', routeTotal: 0 },
-  },
-  grid: [
-    '######....######',
-    '#,,P,.::::.,P,,#',
-    '#,~~~.::::.~~~,#',
-    '#,~~~o::::o~~~,#',
-    '#,..::::::::..,#',
-    '#,..::P::P::..,#',
-    '#,..:::V::::..,#',
-    '#,..::L::L::C.,#',
-    '#,~~~..W...~~~,#',
-    '#,P,~~~~~~~~,P,#',
-    '#,,,........,,,#',
-    '################',
-  ],
-  cache: {
-    scrap: 65,
-    items: [
-      { itemId: 'grail_water', count: 2 },
-      { itemId: 'demantoid_flask', count: 1 },
-      { itemId: 'corrupted_shard', count: 1 },
-    ],
-    toast: 'LOOTED B3F HIGH RELIQUARY: +65 SCRAP, 2x GRAIL WATER, FLASK & CORRUPTED SHARD',
-  },
-};
+    scrap: 70,
+    isPuzzleRoom: true,
+    requiredGateFlag: 'dng_loop_f2_room_unlocked',
+    requiredGateHint: 'LOCKED: ACTIVATE THE MECHANISM IN B2F LOCKED ROOM [e] TO UNSEAL THE B3F PUZZLE CHAMBER',
+  }),
 
-/**
- * Canonical database definition for `roomDngF3R4` (`B3F Abyssal Core Sanctum & Loop Waygate`, id `'room_dng_f3_r4'`, coord `'dng_f3_r4'`, scope `'local'`).
- */
-export const roomDngF3R4: RoomDefinition = {
-  id: 'room_dng_f3_r4',
-  scope: 'local',
-  nodeType: 'key',
-  coord: 'dng_f3_r4',
-  mapId: 'map_bog_sunken_crypts',
-  areaId: 'm00_the_bog',
-  regionId: 'region_belldor_outskirts',
-  biomeId: 'belldor_bog',
-  title: 'B3F Abyssal Core Sanctum (Final Boss & Loop Waygate)',
-  bannerTitle: 'SUNKEN CRYPT · B3F ABYSSAL CORE SANCTUM',
-  landmarkLabel: 'B3F FINAL BOSS ARENA & ABYSSAL LOOP WAYGATE',
-  cols: 20,
-  rows: 15,
-  lighting: {
-    safetyTier: 'abyss',
-    ambientDarkness: 0.68,
-    cornerShadowIntensity: 0.88,
-    playerVisionRadiusPx: 86,
+  // Floor 4: Linear Reverse (4 3 2 1) where Room 3 Boss drops B2F Key & Room 4 Final Sanctum is unlocked by B3F Puzzle
+  createDungeonRoomAndCell({
+    coord: 'dng_f4_r1',
+    mapId: 'map_bog_sunken_crypts',
+    dungeonId: 'dng_looping',
+    floor: 4,
+    cellLabel: '1',
+    floorCol: 3,
+    floorRow: 0,
+    title: 'B4F Abyssal East Landing [1]',
+    bannerTitle: 'LOOPING CRYPT · B4F LINEAR [1/4]',
+    landmarkLabel: 'B4F ASCEND CONDUIT TO B3F',
+    routes: { W: 'dng_f4_r2' },
+    grid: TPL_ENTRY_CONDUIT,
     ambientTintColor: '#e879f9',
-  },
-  enemySpawnTypes: {
-    K: 'gawain_knight',
-    o: 'bors_knight',
-    W: 'bog_wurm',
-  },
-  lootPool: {
-    equipmentIds: [
-      'wz650_prism_lance',
-      'wz200_manacore_staff',
-      'hallowed_scepter',
-      'grace_edge',
-      'hl220_lightburst_lance',
-      'siegebreaker',
-    ],
+    safetyTier: 'abyss',
+    equipmentIds: ['wz650_prism_lance', 'hallowed_scepter', 'grace_edge', 'hl220_lightburst_lance'],
+    gemIds: ['moonstone', 'rubellite', 'demantoid', 'kyanite'],
+    equipmentDropChance: 0.8,
+    scrap: 52,
+    isEntryRoom: true,
+    ascendTargetCoord: 'dng_f3_r3',
+  }),
+  createDungeonRoomAndCell({
+    coord: 'dng_f4_r2',
+    mapId: 'map_bog_sunken_crypts',
+    dungeonId: 'dng_looping',
+    floor: 4,
+    cellLabel: '2',
+    floorCol: 2,
+    floorRow: 0,
+    title: 'B4F Sovereign Approach [2]',
+    bannerTitle: 'LOOPING CRYPT · B4F LINEAR [2/4]',
+    landmarkLabel: 'B4F ABYSSAL CAUSEWAY',
+    routes: { E: 'dng_f4_r1', W: 'dng_f4_r3' },
+    grid: TPL_CORRIDOR_CHAMBER,
+    ambientTintColor: '#e879f9',
+    safetyTier: 'abyss',
+    equipmentIds: ['wz650_prism_lance', 'wz200_manacore_staff', 'hallowed_scepter', 'siegebreaker'],
+    gemIds: ['moonstone', 'rubellite', 'demantoid', 'kyanite', 'titanite'],
+    equipmentDropChance: 0.85,
+    scrap: 58,
+  }),
+  createDungeonRoomAndCell({
+    coord: 'dng_f4_r3',
+    mapId: 'map_bog_sunken_crypts',
+    dungeonId: 'dng_looping',
+    floor: 4,
+    cellLabel: '3',
+    floorCol: 1,
+    floorRow: 0,
+    title: 'B4F Key-Warden Boss Arena [3]',
+    bannerTitle: 'LOOPING CRYPT · B4F KEY-WARDEN BOSS [3/4]',
+    landmarkLabel: 'DEFEAT B4F BOSS FOR B2F KEY · WEST GATE REQUIRES B3F PUZZLE',
+    routes: { E: 'dng_f4_r2', W: 'dng_f4_r4' },
+    grid: TPL_BOSS_GATE_WEST_F4R3,
+    ambientTintColor: '#e879f9',
+    safetyTier: 'abyss',
+    enemySpawnTypes: { K: 'tristan_knight', o: 'bors_knight', W: 'bog_wurm' },
+    equipmentIds: ['wz650_prism_lance', 'wz200_manacore_staff', 'hallowed_scepter', 'grace_edge', 'siegebreaker'],
+    gemIds: ['moonstone', 'rubellite', 'demantoid', 'kyanite', 'titanite', 'carnelian'],
+    equipmentDropChance: 0.95,
+    scrap: 75,
+    isBossRoom: true,
+    ascendTargetCoord: 'dng_f2_r1',
+    requiredGateFlag: 'dng_loop_f3_puzzle_solved',
+    requiredGateHint: 'SEALED: SOLVE THE TRI-COUNTERWEIGHT PUZZLE ON B3F ROOM [4] TO UNLOCK THE B4F FINAL SANCTUM',
+  }),
+  createDungeonRoomAndCell({
+    coord: 'dng_f4_r4',
+    mapId: 'map_bog_sunken_crypts',
+    dungeonId: 'dng_looping',
+    floor: 4,
+    cellLabel: '4',
+    floorCol: 0,
+    floorRow: 0,
+    title: 'B4F Final Abyssal Core Sanctum [4]',
+    bannerTitle: 'LOOPING CRYPT · B4F FINAL ABYSSAL SANCTUM [4/4]',
+    landmarkLabel: 'B4F FINAL BOSS & DEPTH ADVANCE CONDUIT',
+    routes: { E: 'dng_f4_r3' },
+    grid: TPL_FINAL_SANCTUM_F4R4,
+    ambientTintColor: '#f43f5e',
+    safetyTier: 'abyss',
+    enemySpawnTypes: { K: 'percival_knight', o: 'bors_knight', W: 'bog_wurm' },
+    equipmentIds: ['wz650_prism_lance', 'wz200_manacore_staff', 'hallowed_scepter', 'grace_edge', 'hl220_lightburst_lance', 'siegebreaker'],
     gemIds: ['moonstone', 'rubellite', 'demantoid', 'kyanite', 'titanite', 'carnelian'],
     equipmentDropChance: 1.0,
-  },
-  routes: {
-    W: { targetKeyCoord: 'dng_f3_r2', routeTotal: 0 },
-  },
-  grid: [
-    '####################',
-    '#,,,P::::::::::P,,,#',
-    '#,,..::L::::L::..,,#',
-    '#,..~~~::::::~~~..,#',
-    '#,~~~~~~o:::~~~~~~,#',
-    '#,~~~P::::::::P~V~,#',
-    '.:::~~::::::::~~:::#',
-    '.:::::::K:::Q::::::#',
-    '.:::~~::::::::~~:::#',
-    '#,~~~P::::::::P~C~,#',
-    '#,~~~~~~W:::~~~~~~,#',
-    '#,..~~~::::::~~~..,#',
-    '#,,..::L::::L::..,,#',
-    '#,,,P,,......,,P,,,#',
-    '####################',
-  ],
-  cache: {
-    scrap: 85,
-    items: [
-      { itemId: 'grail_water', count: 2 },
-      { itemId: 'demantoid_flask', count: 2 },
-      { itemId: 'corrupted_shard', count: 1 },
-    ],
-    toast: 'LOOTED B3F ABYSSAL CORE SANCTUM: +85 SCRAP, 2x GRAIL WATER, 2x FLASK & SHARD',
-  },
+    scrap: 110,
+    isBossRoom: true,
+    isFinalRoom: true,
+    requiredGateFlag: 'dng_loop_f3_puzzle_solved',
+    requiredGateHint: 'SEALED: SOLVE THE TRI-COUNTERWEIGHT PUZZLE ON B3F ROOM [4] TO UNLOCK THE B4F FINAL SANCTUM',
+  }),
+];
+
+// ─── 3. LINEAR DUNGEON (4 FLOORS: F1 1234, F2 4/3/2/1, F3 1234, F4 4321) ─────
+
+const linearEntries = [
+  // Floor 1: 1234 (Horizontal 4x1 West -> East)
+  ...[1, 2, 3, 4].map((n) =>
+    createDungeonRoomAndCell({
+      coord: `dng_lin_f1_${n}`,
+      mapId: 'map_bog_linear_spire',
+      dungeonId: 'dng_linear',
+      floor: 1,
+      cellLabel: String(n),
+      floorCol: n - 1,
+      floorRow: 0,
+      title: `Linear B1F Chamber [${n}]`,
+      bannerTitle: `SUNKEN SPIRE (LINEAR) · B1F [${n}/4]`,
+      landmarkLabel: n === 1 ? 'B1F ENTRY & EXTRACT CONDUIT' : n === 4 ? 'B1F GUARDIAN & B2F DESCENT' : `B1F LINEAR GALLERY [${n}]`,
+      routes: {
+        ...(n > 1 ? { W: `dng_lin_f1_${n - 1}` } : {}),
+        ...(n < 4 ? { E: `dng_lin_f1_${n + 1}` } : {}),
+      },
+      grid: n === 1 ? TPL_ENTRY_CONDUIT : n === 4 ? TPL_BOSS_CONDUIT_CHAMBER : n === 3 ? TPL_VAULT_CHAMBER : TPL_CORRIDOR_CHAMBER,
+      ambientTintColor: '#38bdf8',
+      ...(n === 4 ? { enemySpawnTypes: { K: 'bors_knight', o: 'orc_warrior', W: 'bog_wurm' } } : {}),
+      equipmentIds: ['s2_turbine_khopesh', 'n55_gladius', 'm300_hasta', 'b25_brushcutter'],
+      gemIds: ['spinel', 'hematite', 'moonstone'],
+      equipmentDropChance: n === 4 ? 0.85 : 0.55,
+      scrap: 24 + n * 6,
+      isEntryRoom: n === 1,
+      isBossRoom: n === 4,
+      descendTargetCoord: n === 4 ? 'dng_lin_f2_1' : undefined,
+    })
+  ),
+  // Floor 2: Vertical 1x4 (4 at top row 0, 3 at row 1, 2 at row 2, 1 at bottom row 3)
+  ...[1, 2, 3, 4].map((n) =>
+    createDungeonRoomAndCell({
+      coord: `dng_lin_f2_${n}`,
+      mapId: 'map_bog_linear_spire',
+      dungeonId: 'dng_linear',
+      floor: 2,
+      cellLabel: String(n),
+      floorCol: 0,
+      floorRow: 4 - n,
+      title: `Linear B2F Shaft [${n}]`,
+      bannerTitle: `SUNKEN SPIRE (LINEAR) · B2F VERTICAL [${n}/4]`,
+      landmarkLabel: n === 1 ? 'B2F ASCEND CONDUIT TO B1F' : n === 4 ? 'B2F GUARDIAN & B3F DESCENT' : `B2F NORTHWARD SHAFT [${n}]`,
+      routes: {
+        ...(n > 1 ? { S: `dng_lin_f2_${n - 1}` } : {}),
+        ...(n < 4 ? { N: `dng_lin_f2_${n + 1}` } : {}),
+      },
+      grid: n === 1 ? TPL_ENTRY_CONDUIT : n === 4 ? TPL_BOSS_CONDUIT_CHAMBER : n === 3 ? TPL_VAULT_CHAMBER : TPL_CORRIDOR_CHAMBER,
+      ambientTintColor: '#818cf8',
+      ...(n === 4 ? { enemySpawnTypes: { K: 'tristan_knight', o: 'orc_warrior', W: 'bog_wurm' } } : {}),
+      equipmentIds: ['m350_mauler', 'wz450_sparkstrike', 'm450_pilum', 'rs450_radiant_projector'],
+      gemIds: ['charoite', 'rubellite', 'kyanite'],
+      equipmentDropChance: n === 4 ? 0.88 : 0.6,
+      scrap: 32 + n * 7,
+      isEntryRoom: n === 1,
+      isBossRoom: n === 4,
+      ascendTargetCoord: n === 1 ? 'dng_lin_f1_4' : undefined,
+      descendTargetCoord: n === 4 ? 'dng_lin_f3_1' : undefined,
+    })
+  ),
+  // Floor 3: 1234 (Horizontal 4x1 West -> East)
+  ...[1, 2, 3, 4].map((n) =>
+    createDungeonRoomAndCell({
+      coord: `dng_lin_f3_${n}`,
+      mapId: 'map_bog_linear_spire',
+      dungeonId: 'dng_linear',
+      floor: 3,
+      cellLabel: String(n),
+      floorCol: n - 1,
+      floorRow: 0,
+      title: `Linear B3F Conduit [${n}]`,
+      bannerTitle: `SUNKEN SPIRE (LINEAR) · B3F [${n}/4]`,
+      landmarkLabel: n === 1 ? 'B3F ASCEND CONDUIT TO B2F' : n === 4 ? 'B3F GUARDIAN & B4F DESCENT' : `B3F CONDUIT SPAN [${n}]`,
+      routes: {
+        ...(n > 1 ? { W: `dng_lin_f3_${n - 1}` } : {}),
+        ...(n < 4 ? { E: `dng_lin_f3_${n + 1}` } : {}),
+      },
+      grid: n === 1 ? TPL_ENTRY_CONDUIT : n === 4 ? TPL_BOSS_CONDUIT_CHAMBER : n === 3 ? TPL_VAULT_CHAMBER : TPL_CORRIDOR_CHAMBER,
+      ambientTintColor: '#22d3ee',
+      ...(n === 4 ? { enemySpawnTypes: { K: 'bors_knight', o: 'orc_warrior', W: 'bog_wurm' } } : {}),
+      equipmentIds: ['wz650_prism_lance', 'hallowed_scepter', 'grace_edge', 'siegebreaker'],
+      gemIds: ['moonstone', 'rubellite', 'demantoid', 'kyanite'],
+      equipmentDropChance: n === 4 ? 0.92 : 0.7,
+      scrap: 42 + n * 8,
+      isEntryRoom: n === 1,
+      isBossRoom: n === 4,
+      ascendTargetCoord: n === 1 ? 'dng_lin_f2_4' : undefined,
+      descendTargetCoord: n === 4 ? 'dng_lin_f4_1' : undefined,
+    })
+  ),
+  // Floor 4: 4321 (Horizontal 4x1 East -> West: col 0 is '4', col 1 is '3', col 2 is '2', col 3 is '1')
+  ...[1, 2, 3, 4].map((n) =>
+    createDungeonRoomAndCell({
+      coord: `dng_lin_f4_${n}`,
+      mapId: 'map_bog_linear_spire',
+      dungeonId: 'dng_linear',
+      floor: 4,
+      cellLabel: String(n),
+      floorCol: 4 - n,
+      floorRow: 0,
+      title: `Linear B4F Sanctum [${n}]`,
+      bannerTitle: `SUNKEN SPIRE (LINEAR) · B4F REVERSE [${n}/4]`,
+      landmarkLabel: n === 1 ? 'B4F ASCEND CONDUIT TO B3F' : n === 4 ? 'B4F FINAL BOSS & DEPTH CONDUIT' : `B4F WESTWARD APPROACH [${n}]`,
+      routes: {
+        ...(n > 1 ? { E: `dng_lin_f4_${n - 1}` } : {}),
+        ...(n < 4 ? { W: `dng_lin_f4_${n + 1}` } : {}),
+      },
+      grid: n === 1 ? TPL_ENTRY_CONDUIT : n === 4 ? TPL_BOSS_CONDUIT_CHAMBER : n === 3 ? TPL_VAULT_CHAMBER : TPL_CORRIDOR_CHAMBER,
+      ambientTintColor: '#e879f9',
+      safetyTier: 'abyss',
+      ...(n === 4 ? { enemySpawnTypes: { K: 'percival_knight', o: 'bors_knight', W: 'bog_wurm' } } : {}),
+      equipmentIds: ['wz650_prism_lance', 'wz200_manacore_staff', 'hallowed_scepter', 'grace_edge', 'siegebreaker'],
+      gemIds: ['moonstone', 'rubellite', 'demantoid', 'kyanite', 'titanite', 'carnelian'],
+      equipmentDropChance: n === 4 ? 1.0 : 0.8,
+      scrap: 54 + n * 10,
+      isEntryRoom: n === 1,
+      isBossRoom: n === 4,
+      isFinalRoom: n === 4,
+      ascendTargetCoord: n === 1 ? 'dng_lin_f3_4' : undefined,
+    })
+  ),
+];
+
+// ─── 4. ROUNDHOUSE DUNGEON (2 FLOORS: F1 3x3 RING a..h, F2 4x4 RING a..l) ────
+
+const ROUNDHOUSE_F1_SPECS: Array<{
+  label: string;
+  col: number;
+  row: number;
+  routes: Partial<Record<AetherCardinalDir, string>>;
+}> = [
+  { label: 'a', col: 0, row: 0, routes: { E: 'dng_rnd_f1_b', S: 'dng_rnd_f1_h' } },
+  { label: 'b', col: 1, row: 0, routes: { W: 'dng_rnd_f1_a', E: 'dng_rnd_f1_c' } },
+  { label: 'c', col: 2, row: 0, routes: { W: 'dng_rnd_f1_b', S: 'dng_rnd_f1_d' } },
+  { label: 'd', col: 2, row: 1, routes: { N: 'dng_rnd_f1_c', S: 'dng_rnd_f1_e' } },
+  { label: 'e', col: 2, row: 2, routes: { N: 'dng_rnd_f1_d', W: 'dng_rnd_f1_f' } },
+  { label: 'f', col: 1, row: 2, routes: { E: 'dng_rnd_f1_e', W: 'dng_rnd_f1_g' } },
+  { label: 'g', col: 0, row: 2, routes: { E: 'dng_rnd_f1_f', N: 'dng_rnd_f1_h' } },
+  { label: 'h', col: 0, row: 1, routes: { S: 'dng_rnd_f1_g', N: 'dng_rnd_f1_a' } },
+];
+
+const ROUNDHOUSE_F2_SPECS: Array<{
+  label: string;
+  col: number;
+  row: number;
+  routes: Partial<Record<AetherCardinalDir, string>>;
+}> = [
+  // Floor 2:
+  // bcde (row 0)
+  // a  f (row 1)
+  // l  g (row 2)
+  // kjih (row 3)
+  { label: 'a', col: 0, row: 1, routes: { N: 'dng_rnd_f2_b', S: 'dng_rnd_f2_l' } },
+  { label: 'b', col: 0, row: 0, routes: { S: 'dng_rnd_f2_a', E: 'dng_rnd_f2_c' } },
+  { label: 'c', col: 1, row: 0, routes: { W: 'dng_rnd_f2_b', E: 'dng_rnd_f2_d' } },
+  { label: 'd', col: 2, row: 0, routes: { W: 'dng_rnd_f2_c', E: 'dng_rnd_f2_e' } },
+  { label: 'e', col: 3, row: 0, routes: { W: 'dng_rnd_f2_d', S: 'dng_rnd_f2_f' } },
+  { label: 'f', col: 3, row: 1, routes: { N: 'dng_rnd_f2_e', S: 'dng_rnd_f2_g' } },
+  { label: 'g', col: 3, row: 2, routes: { N: 'dng_rnd_f2_f', S: 'dng_rnd_f2_h' } },
+  { label: 'h', col: 3, row: 3, routes: { N: 'dng_rnd_f2_g', W: 'dng_rnd_f2_i' } },
+  { label: 'i', col: 2, row: 3, routes: { E: 'dng_rnd_f2_h', W: 'dng_rnd_f2_j' } },
+  { label: 'j', col: 1, row: 3, routes: { E: 'dng_rnd_f2_i', W: 'dng_rnd_f2_k' } },
+  { label: 'k', col: 0, row: 3, routes: { E: 'dng_rnd_f2_j', N: 'dng_rnd_f2_l' } },
+  { label: 'l', col: 0, row: 2, routes: { S: 'dng_rnd_f2_k', N: 'dng_rnd_f2_a' } },
+];
+
+const roundhouseEntries = [
+  ...ROUNDHOUSE_F1_SPECS.map((s, idx) =>
+    createDungeonRoomAndCell({
+      coord: `dng_rnd_f1_${s.label}`,
+      mapId: 'map_bog_roundhouse_catacombs',
+      dungeonId: 'dng_roundhouse',
+      floor: 1,
+      cellLabel: s.label,
+      floorCol: s.col,
+      floorRow: s.row,
+      title: `Roundhouse B1F Ring [${s.label}]`,
+      bannerTitle: `ROUNDHOUSE CATACOMBS · B1F RING [${s.label.toUpperCase()}]`,
+      landmarkLabel:
+        s.label === 'a'
+          ? 'B1F RING ENTRY & SURFACE CONDUIT'
+          : s.label === 'e'
+            ? 'B1F RING GUARDIAN & B2F DESCENT CONDUIT'
+            : `B1F PERIMETER RING CHAMBER [${s.label.toUpperCase()}]`,
+      routes: s.routes,
+      grid:
+        s.label === 'a'
+          ? TPL_ENTRY_CONDUIT
+          : s.label === 'e'
+            ? TPL_BOSS_CONDUIT_CHAMBER
+            : idx % 2 === 1
+              ? TPL_VAULT_CHAMBER
+              : TPL_CORRIDOR_CHAMBER,
+      ambientTintColor: '#38bdf8',
+      ...(s.label === 'e'
+        ? { enemySpawnTypes: { K: 'bors_knight', o: 'orc_warrior', W: 'bog_wurm' } }
+        : {}),
+      equipmentIds: ['m300_hasta', 'ls900_swordspear', 'b25_brushcutter', 'm350_mauler'],
+      gemIds: ['spinel', 'hematite', 'moonstone', 'charoite'],
+      equipmentDropChance: s.label === 'e' ? 0.85 : 0.6,
+      scrap: 28 + idx * 4,
+      isEntryRoom: s.label === 'a',
+      isBossRoom: s.label === 'e',
+      descendTargetCoord: s.label === 'e' ? 'dng_rnd_f2_a' : undefined,
+    })
+  ),
+  ...ROUNDHOUSE_F2_SPECS.map((s, idx) =>
+    createDungeonRoomAndCell({
+      coord: `dng_rnd_f2_${s.label}`,
+      mapId: 'map_bog_roundhouse_catacombs',
+      dungeonId: 'dng_roundhouse',
+      floor: 2,
+      cellLabel: s.label,
+      floorCol: s.col,
+      floorRow: s.row,
+      title: `Roundhouse B2F Outer Ring [${s.label}]`,
+      bannerTitle: `ROUNDHOUSE CATACOMBS · B2F 4×4 RING [${s.label.toUpperCase()}]`,
+      landmarkLabel:
+        s.label === 'a'
+          ? 'B2F ASCEND CONDUIT TO B1F'
+          : s.label === 'h'
+            ? 'B2F FINAL BOSS & DEPTH ADVANCE CONDUIT'
+            : `B2F OUTER RING GALLERY [${s.label.toUpperCase()}]`,
+      routes: s.routes,
+      grid:
+        s.label === 'a'
+          ? TPL_ENTRY_CONDUIT
+          : s.label === 'h'
+            ? TPL_BOSS_CONDUIT_CHAMBER
+            : idx % 3 === 0
+              ? TPL_VAULT_CHAMBER
+              : TPL_CORRIDOR_CHAMBER,
+      ambientTintColor: '#c084fc',
+      safetyTier: s.label === 'h' ? 'abyss' : 'hazard',
+      ...(s.label === 'h'
+        ? { enemySpawnTypes: { K: 'percival_knight', o: 'tristan_knight', W: 'bog_wurm' } }
+        : {}),
+      equipmentIds: ['wz650_prism_lance', 'rs450_radiant_projector', 'hallowed_scepter', 'grace_edge', 'siegebreaker'],
+      gemIds: ['kyanite', 'rubellite', 'demantoid', 'titanite', 'moonstone'],
+      equipmentDropChance: s.label === 'h' ? 1.0 : 0.72,
+      scrap: 38 + idx * 5,
+      isEntryRoom: s.label === 'a',
+      isBossRoom: s.label === 'h',
+      isFinalRoom: s.label === 'h',
+      ascendTargetCoord: s.label === 'a' ? 'dng_rnd_f1_e' : undefined,
+    })
+  ),
+];
+
+// ─── 5. ASSEMBLED DUNGEON SPECS, MAP DEFINITIONS & LOOKUP HELPERS ────────────
+
+function groupCellsIntoFloors(
+  cells: DungeonRoomCellSpec[],
+  floorMeta: Array<{
+    floor: number;
+    title: string;
+    floorLayout: DungeonFloorDefinition['floorLayout'];
+    gridCols: number;
+    gridRows: number;
+  }>
+): DungeonFloorDefinition[] {
+  return floorMeta.map((fm) => ({
+    ...fm,
+    rooms: cells.filter((c) => c.floor === fm.floor),
+  }));
+}
+
+/**
+ * Canonical `DungeonMapSpec` for the 4-floor Hybrid Looping Dungeon (`dng_looping`).
+ */
+export const LOOPING_DUNGEON_SPEC: DungeonMapSpec = {
+  dungeonId: 'dng_looping',
+  name: 'Sunken Bog Crypts (Looping Dungeon)',
+  layout: 'looping',
+  surfaceRoomCoord: '3,2',
+  floors: groupCellsIntoFloors(
+    loopingEntries.map((e) => e.cell),
+    [
+      {
+        floor: 1,
+        title: 'B1F Linear Vestibule (1234)',
+        floorLayout: 'linear_h_lr',
+        gridCols: 4,
+        gridRows: 1,
+      },
+      {
+        floor: 2,
+        title: 'B2F Roundhouse Catacombs (3×3 Ring · Locked Room [e])',
+        floorLayout: 'roundhouse_3x3',
+        gridCols: 3,
+        gridRows: 3,
+      },
+      {
+        floor: 3,
+        title: 'B3F Conduit & Counterweight Puzzle (1234)',
+        floorLayout: 'linear_h_lr',
+        gridCols: 4,
+        gridRows: 1,
+      },
+      {
+        floor: 4,
+        title: 'B4F Reverse Abyssal Core (4321 · Key Boss [3] & Final Room [4])',
+        floorLayout: 'linear_h_rl',
+        gridCols: 4,
+        gridRows: 1,
+      },
+    ]
+  ),
 };
 
 /**
- * List of all 12 `RoomDefinition` entries in the 3-floor Sunken Bog Crypts Looping Dungeon.
+ * Canonical `DungeonMapSpec` for the 4-floor Linear Dungeon (`dng_linear`).
+ */
+export const LINEAR_DUNGEON_SPEC: DungeonMapSpec = {
+  dungeonId: 'dng_linear',
+  name: 'Sunken Spire Gauntlet (Linear Dungeon)',
+  layout: 'linear',
+  surfaceRoomCoord: '3,2',
+  floors: groupCellsIntoFloors(
+    linearEntries.map((e) => e.cell),
+    [
+      {
+        floor: 1,
+        title: 'B1F Eastward Gallery (1234)',
+        floorLayout: 'linear_h_lr',
+        gridCols: 4,
+        gridRows: 1,
+      },
+      {
+        floor: 2,
+        title: 'B2F Northward Shaft (4/3/2/1)',
+        floorLayout: 'linear_v_bt',
+        gridCols: 1,
+        gridRows: 4,
+      },
+      {
+        floor: 3,
+        title: 'B3F Eastward Conduit (1234)',
+        floorLayout: 'linear_h_lr',
+        gridCols: 4,
+        gridRows: 1,
+      },
+      {
+        floor: 4,
+        title: 'B4F Westward Sanctum (4321)',
+        floorLayout: 'linear_h_rl',
+        gridCols: 4,
+        gridRows: 1,
+      },
+    ]
+  ),
+};
+
+/**
+ * Canonical `DungeonMapSpec` for the 2-floor Roundhouse Dungeon (`dng_roundhouse`).
+ */
+export const ROUNDHOUSE_DUNGEON_SPEC: DungeonMapSpec = {
+  dungeonId: 'dng_roundhouse',
+  name: 'Cathedral Ring Catacombs (Roundhouse Dungeon)',
+  layout: 'roundhouse',
+  surfaceRoomCoord: '3,2',
+  floors: groupCellsIntoFloors(
+    roundhouseEntries.map((e) => e.cell),
+    [
+      {
+        floor: 1,
+        title: 'B1F Inner Ring Cloister (3×3 Ring · a..h)',
+        floorLayout: 'roundhouse_3x3',
+        gridCols: 3,
+        gridRows: 3,
+      },
+      {
+        floor: 2,
+        title: 'B2F Outer Ring Nave (4×4 Ring · a..l)',
+        floorLayout: 'roundhouse_4x4',
+        gridCols: 4,
+        gridRows: 4,
+      },
+    ]
+  ),
+};
+
+/**
+ * Registry of all 3 multi-floor dungeon specifications (`dng_looping`, `dng_linear`, `dng_roundhouse`).
+ */
+export const ALL_DUNGEON_MAP_SPECS: Record<string, DungeonMapSpec> = {
+  dng_looping: LOOPING_DUNGEON_SPEC,
+  dng_linear: LINEAR_DUNGEON_SPEC,
+  dng_roundhouse: ROUNDHOUSE_DUNGEON_SPEC,
+};
+
+/**
+ * Ordered list of all 20 room coordinates across the 4-floor Sunken Bog Crypts Looping Dungeon.
+ */
+export const BOG_SUNKEN_CRYPT_DUNGEON_ROOM_COORDS: readonly string[] = loopingEntries.map(
+  (e) => e.room.coord
+);
+
+/**
+ * Ordered list of all 56 dungeon `RoomDefinition` entries across Looping (`20`), Linear (`16`), and Roundhouse (`20`) dungeons.
  */
 export const BOG_SUNKEN_CRYPT_DUNGEON_ROOMS: readonly RoomDefinition[] = [
+  ...loopingEntries.map((e) => e.room),
+  ...linearEntries.map((e) => e.room),
+  ...roundhouseEntries.map((e) => e.room),
+];
+
+// Named room exports for direct imports & auto-discovery
+export const [
   roomDngF1R1,
   roomDngF1R2,
   roomDngF1R3,
@@ -805,8 +1148,193 @@ export const BOG_SUNKEN_CRYPT_DUNGEON_ROOMS: readonly RoomDefinition[] = [
   roomDngF2R2,
   roomDngF2R3,
   roomDngF2R4,
+  roomDngF2R5,
+  roomDngF2R6,
+  roomDngF2R7,
+  roomDngF2R8,
   roomDngF3R1,
   roomDngF3R2,
   roomDngF3R3,
   roomDngF3R4,
-];
+  roomDngF4R1,
+  roomDngF4R2,
+  roomDngF4R3,
+  roomDngF4R4,
+] = loopingEntries.map((e) => e.room);
+
+export const [
+  roomDngLinF1R1,
+  roomDngLinF1R2,
+  roomDngLinF1R3,
+  roomDngLinF1R4,
+  roomDngLinF2R1,
+  roomDngLinF2R2,
+  roomDngLinF2R3,
+  roomDngLinF2R4,
+  roomDngLinF3R1,
+  roomDngLinF3R2,
+  roomDngLinF3R3,
+  roomDngLinF3R4,
+  roomDngLinF4R1,
+  roomDngLinF4R2,
+  roomDngLinF4R3,
+  roomDngLinF4R4,
+] = linearEntries.map((e) => e.room);
+
+export const [
+  roomDngRndF1A,
+  roomDngRndF1B,
+  roomDngRndF1C,
+  roomDngRndF1D,
+  roomDngRndF1E,
+  roomDngRndF1F,
+  roomDngRndF1G,
+  roomDngRndF1H,
+  roomDngRndF2A,
+  roomDngRndF2B,
+  roomDngRndF2C,
+  roomDngRndF2D,
+  roomDngRndF2E,
+  roomDngRndF2F,
+  roomDngRndF2G,
+  roomDngRndF2H,
+  roomDngRndF2I,
+  roomDngRndF2J,
+  roomDngRndF2K,
+  roomDngRndF2L,
+] = roundhouseEntries.map((e) => e.room);
+
+const DUNGEON_CELL_BY_COORD: Record<string, DungeonRoomCellSpec> = Object.fromEntries(
+  [...loopingEntries, ...linearEntries, ...roundhouseEntries].map((e) => [e.cell.coord, e.cell])
+);
+
+/**
+ * Checks whether a room coordinate belongs to any multi-floor dungeon (`dng_looping`, `dng_linear`, or `dng_roundhouse`).
+ */
+export function isBogSunkenCryptDungeonRoom(roomCoord: string | undefined): boolean {
+  if (!roomCoord) return false;
+  return Boolean(DUNGEON_CELL_BY_COORD[roomCoord]) || roomCoord.startsWith('dng_');
+}
+
+/**
+ * Returns the `DungeonRoomCellSpec` and parent `DungeonMapSpec` for a dungeon room coordinate, or `null` if not in a dungeon.
+ */
+export function parseBogDungeonRoomCoord(
+  roomCoord: string | undefined
+): (DungeonRoomCellSpec & { maxFloors: number; layout: DungeonMapSpec['layout']; dungeonName: string }) | null {
+  if (!roomCoord) return null;
+  const cell = DUNGEON_CELL_BY_COORD[roomCoord];
+  if (!cell) return null;
+  const spec = ALL_DUNGEON_MAP_SPECS[cell.dungeonId] || LOOPING_DUNGEON_SPEC;
+  return {
+    ...cell,
+    maxFloors: spec.floors.length,
+    layout: spec.layout,
+    dungeonName: spec.name,
+  };
+}
+
+/**
+ * Returns the `DungeonMapSpec` for a given `dungeonId` (`'dng_looping' | 'dng_linear' | 'dng_roundhouse'`).
+ */
+export function getDungeonMapSpec(dungeonId: string | undefined): DungeonMapSpec {
+  if (dungeonId && ALL_DUNGEON_MAP_SPECS[dungeonId]) {
+    return ALL_DUNGEON_MAP_SPECS[dungeonId];
+  }
+  return LOOPING_DUNGEON_SPEC;
+}
+
+/**
+ * Canonical database definition for `mapBogSunkenCrypts` (`Sunken Bog Crypts — 4-Floor Task-Gated Looping Dungeon`, id `'map_bog_sunken_crypts'`, scope `'local'`).
+ */
+export const mapBogSunkenCrypts: MapDefinition = {
+  id: 'map_bog_sunken_crypts',
+  name: 'Sunken Bog Crypts (Looping Dungeon)',
+  title: '4-Floor Hybrid Linear & Roundhouse Task-Gated Looping Dungeon (3,2)',
+  scope: 'local',
+  areaId: 'm00_the_bog',
+  biomeId: 'belldor_bog',
+  specStatus: 'LOCKED',
+  docRef: 'bog-v2.md',
+  openDesignId: 'OD-BOG-DNG-01',
+  description:
+    'A 4-floor, 20-room task-gated Looping Dungeon combining Linear and Roundhouse floors. Defeating the Floor 4 Key-Warden grants the key to the sealed room on Floor 2 [e], which unlocks access to the Counterweight Puzzle on Floor 3 [4], which unbars the Final Room on Floor 4 [4].',
+  localRoomCoords: loopingEntries.map((e) => e.room.coord),
+  globalRoomSlots: [],
+  connectedMapIds: ['map_deep_bog_maze', 'map_bog_chunked_expanse'],
+  dungeonSpec: LOOPING_DUNGEON_SPEC,
+  zoneFeatures: [
+    {
+      name: 'B1F Linear Vestibule (Rooms 1–4)',
+      status: 'LOCKED',
+      coord: 'dng_f1_r1',
+    },
+    {
+      name: 'B2F Roundhouse Catacombs (3×3 Ring a..h & Key-Locked Room [e])',
+      status: 'LOCKED',
+      coord: 'dng_f2_r1',
+    },
+    {
+      name: 'B3F Conduit & Counterweight Puzzle Sanctum (Rooms 1–4)',
+      status: 'LOCKED',
+      coord: 'dng_f3_r4',
+    },
+    {
+      name: 'B4F Reverse Abyssal Core (4321 · Key-Warden Boss [3] & Final Sanctum [4])',
+      status: 'LOCKED',
+      coord: 'dng_f4_r4',
+    },
+  ],
+};
+
+/**
+ * Canonical database definition for `mapBogLinearSpire` (`Sunken Spire Gauntlet — 4-Floor Linear Dungeon`, id `'map_bog_linear_spire'`, scope `'local'`).
+ */
+export const mapBogLinearSpire: MapDefinition = {
+  id: 'map_bog_linear_spire',
+  name: 'Sunken Spire Gauntlet (Linear Dungeon)',
+  title: '4-Floor Alternating Linear Dungeon (F1: 1234 · F2: 4/3/2/1 · F3: 1234 · F4: 4321)',
+  scope: 'local',
+  areaId: 'm00_the_bog',
+  biomeId: 'belldor_bog',
+  specStatus: 'LOCKED',
+  docRef: 'bog-v2.md',
+  openDesignId: 'OD-BOG-DNG-02',
+  description:
+    'A 4-floor, 16-room Linear Dungeon with defined floor borders: Floor 1 progresses West-to-East (1234), Floor 2 ascends South-to-North (4/3/2/1), Floor 3 progresses West-to-East (1234), and Floor 4 reverses East-to-West (4321).',
+  localRoomCoords: linearEntries.map((e) => e.room.coord),
+  globalRoomSlots: [],
+  connectedMapIds: ['map_deep_bog_maze', 'map_bog_sunken_crypts'],
+  dungeonSpec: LINEAR_DUNGEON_SPEC,
+  zoneFeatures: [
+    { name: 'B1F Eastward Gallery (1234)', status: 'LOCKED', coord: 'dng_lin_f1_1' },
+    { name: 'B2F Northward Shaft (4/3/2/1)', status: 'LOCKED', coord: 'dng_lin_f2_1' },
+    { name: 'B3F Eastward Conduit (1234)', status: 'LOCKED', coord: 'dng_lin_f3_1' },
+    { name: 'B4F Westward Sanctum (4321)', status: 'LOCKED', coord: 'dng_lin_f4_4' },
+  ],
+};
+
+/**
+ * Canonical database definition for `mapBogRoundhouseCatacombs` (`Cathedral Ring Catacombs — 2-Floor Roundhouse Dungeon`, id `'map_bog_roundhouse_catacombs'`, scope `'local'`).
+ */
+export const mapBogRoundhouseCatacombs: MapDefinition = {
+  id: 'map_bog_roundhouse_catacombs',
+  name: 'Cathedral Ring Catacombs (Roundhouse Dungeon)',
+  title: '2-Floor Concentric Ring Roundhouse Dungeon (F1: 3×3 a..h · F2: 4×4 a..l)',
+  scope: 'local',
+  areaId: 'm00_the_bog',
+  biomeId: 'belldor_bog',
+  specStatus: 'LOCKED',
+  docRef: 'bog-v2.md',
+  openDesignId: 'OD-BOG-DNG-03',
+  description:
+    'A 2-floor, 20-room Roundhouse Dungeon featuring hollow central courtyards and defined outer borders: Floor 1 forms an 8-room 3×3 ring (abc / h d / gfe) and Floor 2 expands into a 12-room 4×4 ring (bcde / a  f / l  g / kjih).',
+  localRoomCoords: roundhouseEntries.map((e) => e.room.coord),
+  globalRoomSlots: [],
+  connectedMapIds: ['map_deep_bog_maze', 'map_bog_sunken_crypts'],
+  dungeonSpec: ROUNDHOUSE_DUNGEON_SPEC,
+  zoneFeatures: [
+    { name: 'B1F 3×3 Ring Cloister (a..h)', status: 'LOCKED', coord: 'dng_rnd_f1_a' },
+    { name: 'B2F 4×4 Ring Nave (a..l)', status: 'LOCKED', coord: 'dng_rnd_f2_h' },
+  ],
+};

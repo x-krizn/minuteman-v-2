@@ -16,6 +16,10 @@ import {
   UNIFIED_BOG_ROOM_PLACEMENTS,
 } from '../../constants';
 import {
+  getDungeonMapSpec,
+  parseBogDungeonRoomCoord,
+} from '../../database/world/overworld/topology';
+import {
   formatOrionLoreLabel,
   getActiveChunkLandmarkLabel,
   getOrionGraphicsSettings,
@@ -67,6 +71,8 @@ interface ExploredSectorZone {
 
 const CANVAS_W = 360;
 const CANVAS_H = 224;
+const DUNGEON_ROOM_COLS = 16;
+const DUNGEON_ROOM_ROWS = 12;
 
 function resolveTileTerrainColor(ch: string): { fill: string; ridge?: string } {
   switch (ch) {
@@ -117,10 +123,35 @@ function resolveLandmarkForTile(
   tx: number,
   ty: number,
   state: OrionState,
-  devMode: boolean
+  devMode: boolean,
+  overrideRoomCoord?: string,
+  localTx: number = tx,
+  localTy: number = ty
 ): DiscoveredLandmarkMarker | null {
-  const effectiveRoom = getEffectiveRoomCoord(state);
+  const effectiveRoom = overrideRoomCoord || getEffectiveRoomCoord(state);
+  const dngCell = parseBogDungeonRoomCoord(effectiveRoom);
   if (ch === 'A') {
+    if (dngCell) {
+      const actionLabel = dngCell.isFinalRoom
+        ? 'Depth Conduit (Advance Depth / Extract)'
+        : dngCell.descendTargetCoord
+          ? `Descend to B${dngCell.floor + 1}F`
+          : dngCell.ascendTargetCoord
+            ? dngCell.ascendTargetCoord === '3,2'
+              ? 'Surface Extraction Conduit'
+              : `Ascend to B${Math.max(1, dngCell.floor - 1)}F`
+            : 'Floor Conduit';
+      return {
+        id: `lm:A:${effectiveRoom}:${tx},${ty}`,
+        char: 'A',
+        tx,
+        ty,
+        label: `Floor Conduit [${dngCell.cellLabel.toUpperCase()}]`,
+        category: 'campfire',
+        statusLabel: actionLabel,
+        color: '#38bdf8',
+      };
+    }
     const isLit = Boolean(state.flags?.first_campfire_lit || state.flags?.campfire_unlocked);
     return {
       id: `lm:A:${tx},${ty}`,
@@ -158,16 +189,16 @@ function resolveLandmarkForTile(
     };
   }
   if (ch === 'L') {
-    const cx = Math.floor(tx / CHUNK_COLS);
-    const cy = Math.floor(ty / CHUNK_ROWS);
-    const chunkKey = makeChunkPersistenceKey(state.room, cx, cy);
+    const cx = Math.floor(localTx / CHUNK_COLS);
+    const cy = Math.floor(localTy / CHUNK_ROWS);
+    const chunkKey = makeChunkPersistenceKey(effectiveRoom, cx, cy);
     const isLit = Boolean(
       state.litChunkLanterns?.[chunkKey] ||
         state.flags?.poe_state === 'companion' ||
         state.flags?.poe_state === 'helped'
     );
     return {
-      id: `lm:L:${tx},${ty}`,
+      id: `lm:L:${effectiveRoom}:${tx},${ty}`,
       char: 'L',
       tx,
       ty,
@@ -179,18 +210,28 @@ function resolveLandmarkForTile(
   }
   if (ch === 'G' || ch === 'M') {
     const isCathedral = ch === 'M';
-    const isOpen = Boolean(
-      state.unlockedGates?.[effectiveRoom] ||
-        state.unlockedGates?.[`${effectiveRoom}:${tx},${ty}`] ||
-        (isCathedral && state.flags?.cathedral_door_opened) ||
-        (!isCathedral && state.flags?.bog_gate_opened)
-    );
+    const isOpen = dngCell
+      ? Boolean(
+          state.unlockedGates?.[effectiveRoom] ||
+            state.unlockedGates?.[`${effectiveRoom}:${localTx},${localTy}`] ||
+            (dngCell.requiredGateFlag && state.flags?.[dngCell.requiredGateFlag])
+        )
+      : Boolean(
+          state.unlockedGates?.[effectiveRoom] ||
+            state.unlockedGates?.[`${effectiveRoom}:${localTx},${localTy}`] ||
+            (isCathedral && state.flags?.cathedral_door_opened) ||
+            (!isCathedral && state.flags?.bog_gate_opened)
+        );
     return {
-      id: `lm:${ch}:${tx},${ty}`,
+      id: `lm:${ch}:${effectiveRoom}:${tx},${ty}`,
       char: ch,
       tx,
       ty,
-      label: isCathedral ? 'Cathedral Great Doors' : 'Iron Perimeter Gate',
+      label: dngCell
+        ? `Dungeon Task Gate [${dngCell.cellLabel.toUpperCase()}]`
+        : isCathedral
+          ? 'Cathedral Great Doors'
+          : 'Iron Perimeter Gate',
       category: 'gate',
       statusLabel: isOpen ? 'Unbarred' : 'Sealed',
       color: isOpen ? '#4ade80' : '#f43f5e',
@@ -198,9 +239,15 @@ function resolveLandmarkForTile(
   }
   if (ch === 'C' || ch === 'V') {
     const isChest = ch === 'V';
-    const isLooted = isRoomCacheLooted(state, tx, ty);
+    const isLooted =
+      effectiveRoom === state.room
+        ? isRoomCacheLooted(state, localTx, localTy)
+        : Boolean(
+            state.lootedCaches?.[`${effectiveRoom}:${localTx},${localTy}`] ||
+              state.lootedCaches?.[effectiveRoom]
+          );
     return {
-      id: `lm:${ch}:${tx},${ty}`,
+      id: `lm:${ch}:${effectiveRoom}:${tx},${ty}`,
       char: ch,
       tx,
       ty,
@@ -212,11 +259,11 @@ function resolveLandmarkForTile(
   }
   if (ch === '1' || ch === '2' || ch === '3' || ch === '!') {
     return {
-      id: `lm:sw:${tx},${ty}`,
+      id: `lm:sw:${effectiveRoom}:${tx},${ty}`,
       char: ch,
       tx,
       ty,
-      label: 'Counterweight Lever',
+      label: ch === '!' ? 'Floor Mechanism Lever' : `Counterweight Lever #${ch}`,
       category: 'switch',
       statusLabel: 'Mechanism',
       color: '#fb923c',
@@ -225,7 +272,7 @@ function resolveLandmarkForTile(
   if (ch === 'S') {
     const looted = Boolean(state.lootedCaches?.[`scout:${effectiveRoom}`]);
     return {
-      id: `lm:S:${tx},${ty}`,
+      id: `lm:S:${effectiveRoom}:${tx},${ty}`,
       char: 'S',
       tx,
       ty,
@@ -242,6 +289,8 @@ function resolveLandmarkForTile(
  * Renders the progressive, tile-accurate Local Mini-Map on the `[SELECT]` screen `MAP` tab.
  * Draws only tiles revealed in `state.exploredTiles[state.room]` along with discovered landmarks,
  * explored sector outlines, and the pilot's live position and facing chevron.
+ * When inside a multi-floor dungeon (`linear`, `roundhouse`, or `looping`), renders the coherent
+ * floor layout inside a defined outer border with floor switcher tabs (`B1F`..`B4F`) and Depth telemetry.
  * Supports both Full Tactical and Compact Retro React HUD modes. Does not mutate `state: OrionState`.
  * Wiring: Imported by `src/cartridges/orion/ui/satchel/SatchelWorldTab.tsx`.
  * Removal: Delete this file and remove `<LocalMiniMapCanvas />` from `SatchelWorldTab.tsx`.
@@ -253,12 +302,66 @@ export const LocalMiniMapCanvas: React.FC<LocalMiniMapCanvasProps> = ({ state })
   const roomGrid = rooms?.[state.room];
   const worldInfo = getRoomWorldInfo(state);
   const isExpanse = isChunkedExpanseRoom(state.room);
-  const { cols, rows } = getRoomDimensions(roomGrid);
+  const activeDungeonCell = useMemo(() => parseBogDungeonRoomCoord(state.room), [state.room]);
+  const activeDungeonSpec = useMemo(
+    () => (activeDungeonCell ? getDungeonMapSpec(activeDungeonCell.dungeonId) : null),
+    [activeDungeonCell]
+  );
 
-  const playerTx = Math.max(0, Math.min(cols - 1, Math.floor(state.x / TILE_SIZE)));
-  const playerTy = Math.max(0, Math.min(rows - 1, Math.floor(state.y / TILE_SIZE)));
+  const [viewedDungeonFloor, setViewedDungeonFloor] = useState<number>(
+    activeDungeonCell?.floor || 1
+  );
 
-  const [zoomLevel, setZoomLevel] = useState<1 | 2 | 4>(isExpanse ? 2 : 4);
+  useEffect(() => {
+    if (activeDungeonCell) {
+      setViewedDungeonFloor(activeDungeonCell.floor);
+    }
+  }, [activeDungeonCell?.floor, activeDungeonCell?.dungeonId]);
+
+  const activeFloorDef = useMemo(() => {
+    if (!activeDungeonSpec) return null;
+    return (
+      activeDungeonSpec.floors.find((f) => f.floor === viewedDungeonFloor) ||
+      activeDungeonSpec.floors[0] ||
+      null
+    );
+  }, [activeDungeonSpec, viewedDungeonFloor]);
+
+  const rawRoomDims = getRoomDimensions(roomGrid);
+  const cols = activeFloorDef
+    ? activeFloorDef.gridCols * DUNGEON_ROOM_COLS
+    : rawRoomDims.cols;
+  const rows = activeFloorDef
+    ? activeFloorDef.gridRows * DUNGEON_ROOM_ROWS
+    : rawRoomDims.rows;
+
+  const localPlayerTx = Math.max(
+    0,
+    Math.min(rawRoomDims.cols - 1, Math.floor(state.x / TILE_SIZE))
+  );
+  const localPlayerTy = Math.max(
+    0,
+    Math.min(rawRoomDims.rows - 1, Math.floor(state.y / TILE_SIZE))
+  );
+
+  const isViewingPilotFloor = Boolean(
+    activeDungeonCell && activeFloorDef && activeFloorDef.floor === activeDungeonCell.floor
+  );
+
+  const playerTx = activeDungeonCell
+    ? isViewingPilotFloor
+      ? activeDungeonCell.floorCol * DUNGEON_ROOM_COLS + localPlayerTx
+      : Math.floor(cols * 0.5)
+    : localPlayerTx;
+  const playerTy = activeDungeonCell
+    ? isViewingPilotFloor
+      ? activeDungeonCell.floorRow * DUNGEON_ROOM_ROWS + localPlayerTy
+      : Math.floor(rows * 0.5)
+    : localPlayerTy;
+
+  const [zoomLevel, setZoomLevel] = useState<1 | 2 | 4>(
+    activeDungeonCell ? 1 : isExpanse ? 2 : 4
+  );
   const [panOffsetTiles, setPanOffsetTiles] = useState<{ dx: number; dy: number }>({
     dx: 0,
     dy: 0,
@@ -280,6 +383,128 @@ export const LocalMiniMapCanvas: React.FC<LocalMiniMapCanvasProps> = ({ state })
 
   // Build effective explored tile lookup (merging persistent exploredTiles with immediate player vision halo)
   const exploredSnapshot = useMemo(() => {
+    // Coherent Multi-Room Dungeon Floor Snapshot
+    if (activeDungeonCell && activeFloorDef && rooms) {
+      const compositeGrid: string[] = Array.from({ length: rows }, () =>
+        ' '.repeat(cols)
+      );
+      const rowChars: string[][] = compositeGrid.map((r) => r.split(''));
+      const merged: Record<string, boolean> = {};
+      const landmarks: DiscoveredLandmarkMarker[] = [];
+      const seenGateCategories = new Set<string>();
+      const exploredZones: ExploredSectorZone[] = [];
+      let exploredCount = 0;
+
+      for (const cell of activeFloorDef.rooms) {
+        const cellGrid = rooms[cell.coord];
+        const baseTx = cell.floorCol * DUNGEON_ROOM_COLS;
+        const baseTy = cell.floorRow * DUNGEON_ROOM_ROWS;
+        const cellExplored = state.exploredTiles?.[cell.coord] || {};
+        let cellHasExplored = cell.coord === state.room;
+
+        if (cellGrid) {
+          for (let ly = 0; ly < DUNGEON_ROOM_ROWS; ly++) {
+            const line = cellGrid[ly] || '';
+            for (let lx = 0; lx < DUNGEON_ROOM_COLS; lx++) {
+              const ftx = baseTx + lx;
+              const fty = baseTy + ly;
+              if (fty < rows && ftx < cols) {
+                rowChars[fty][ftx] = line[lx] || '.';
+              }
+              if (cellExplored[`${lx},${ly}`]) {
+                merged[`${ftx},${fty}`] = true;
+                cellHasExplored = true;
+              }
+            }
+          }
+        }
+
+        // Apply live vision halo in the pilot's active room
+        if (cell.coord === state.room) {
+          const haloRadius = 4;
+          for (let dy = -haloRadius; dy <= haloRadius; dy++) {
+            for (let dx = -haloRadius; dx <= haloRadius; dx++) {
+              if (dx * dx + dy * dy <= haloRadius * haloRadius) {
+                const lx = localPlayerTx + dx;
+                const ly = localPlayerTy + dy;
+                if (
+                  lx >= 0 &&
+                  lx < DUNGEON_ROOM_COLS &&
+                  ly >= 0 &&
+                  ly < DUNGEON_ROOM_ROWS
+                ) {
+                  merged[`${baseTx + lx},${baseTy + ly}`] = true;
+                }
+              }
+            }
+          }
+        }
+
+        if (cellHasExplored) {
+          exploredZones.push({
+            roomCoord: cell.coord,
+            title: `Room [${cell.cellLabel.toUpperCase()}] · ${cell.title}`,
+            minTx: baseTx,
+            maxTx: baseTx + DUNGEON_ROOM_COLS - 1,
+            minTy: baseTy,
+            maxTy: baseTy + DUNGEON_ROOM_ROWS - 1,
+            centerTx: baseTx + Math.floor(DUNGEON_ROOM_COLS * 0.5),
+            centerTy: baseTy + Math.floor(DUNGEON_ROOM_ROWS * 0.5),
+          });
+        }
+
+        // Collect discovered landmarks inside this floor room cell
+        if (cellGrid) {
+          for (let ly = 0; ly < DUNGEON_ROOM_ROWS; ly++) {
+            for (let lx = 0; lx < DUNGEON_ROOM_COLS; lx++) {
+              const ftx = baseTx + lx;
+              const fty = baseTy + ly;
+              if (!merged[`${ftx},${fty}`]) continue;
+              exploredCount++;
+              const ch = cellGrid[ly]?.[lx];
+              if (
+                !ch ||
+                ch === '.' ||
+                ch === ',' ||
+                ch === '#' ||
+                ch === ':' ||
+                ch === ';' ||
+                ch === '~'
+              ) {
+                continue;
+              }
+              const lm = resolveLandmarkForTile(
+                ch,
+                ftx,
+                fty,
+                state,
+                devMode,
+                cell.coord,
+                lx,
+                ly
+              );
+              if (lm) {
+                if (lm.category === 'gate') {
+                  const clusterKey = `${cell.coord}:${lm.char}:${Math.floor(lx / 4)},${Math.floor(ly / 4)}`;
+                  if (seenGateCategories.has(clusterKey)) continue;
+                  seenGateCategories.add(clusterKey);
+                }
+                landmarks.push(lm);
+              }
+            }
+          }
+        }
+      }
+
+      return {
+        merged,
+        exploredCount,
+        landmarks,
+        exploredZones,
+        compositeFloorGrid: rowChars.map((r) => r.join('')),
+      };
+    }
+
     const rawExplored = state.exploredTiles?.[state.room] || {};
     const merged: Record<string, boolean> = { ...rawExplored };
     const haloRadius = 4;
@@ -362,8 +587,12 @@ export const LocalMiniMapCanvas: React.FC<LocalMiniMapCanvasProps> = ({ state })
       exploredCount,
       landmarks,
       exploredZones,
+      compositeFloorGrid: null,
     };
   }, [
+    activeDungeonCell,
+    activeFloorDef,
+    rooms,
     state,
     state.room,
     state.exploredTiles,
@@ -375,19 +604,30 @@ export const LocalMiniMapCanvas: React.FC<LocalMiniMapCanvasProps> = ({ state })
     rows,
     playerTx,
     playerTy,
+    localPlayerTx,
+    localPlayerTy,
     isExpanse,
     devMode,
   ]);
 
   const tilePixelSize = useMemo(() => {
+    if (activeFloorDef) {
+      return zoomLevel === 1 ? 4 : zoomLevel === 2 ? 6 : 10;
+    }
     if (!isExpanse) {
       return zoomLevel === 1 ? 6 : zoomLevel === 2 ? 9 : 13;
     }
     return zoomLevel === 1 ? 2 : zoomLevel === 2 ? 4 : 7;
-  }, [isExpanse, zoomLevel]);
+  }, [activeFloorDef, isExpanse, zoomLevel]);
 
-  const centerTileX = playerTx + panOffsetTiles.dx;
-  const centerTileY = playerTy + panOffsetTiles.dy;
+  // At 1x inside a dungeon floor, center the coherent floor in the canvas unless panned
+  const baseCenterTileX =
+    activeFloorDef && zoomLevel === 1 ? cols * 0.5 : playerTx;
+  const baseCenterTileY =
+    activeFloorDef && zoomLevel === 1 ? rows * 0.5 : playerTy;
+
+  const centerTileX = baseCenterTileX + panOffsetTiles.dx;
+  const centerTileY = baseCenterTileY + panOffsetTiles.dy;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -420,7 +660,8 @@ export const LocalMiniMapCanvas: React.FC<LocalMiniMapCanvasProps> = ({ state })
       g.stroke();
     }
 
-    if (!roomGrid) return;
+    const effectiveGrid = exploredSnapshot.compositeFloorGrid || roomGrid;
+    if (!effectiveGrid) return;
 
     // 1. Draw all explored tiles with tile-accurate terrain colors
     const { merged, landmarks, exploredZones } = exploredSnapshot;
@@ -432,11 +673,12 @@ export const LocalMiniMapCanvas: React.FC<LocalMiniMapCanvasProps> = ({ state })
     const maxVisTy = Math.min(rows - 1, Math.ceil(centerTileY + halfTilesH));
 
     for (let ty = minVisTy; ty <= maxVisTy; ty++) {
-      const rowStr = roomGrid[ty] || '';
+      const rowStr = effectiveGrid[ty] || '';
       const sy = Math.floor(CANVAS_H * 0.5 + (ty - centerTileY) * tilePixelSize);
       for (let tx = minVisTx; tx <= maxVisTx; tx++) {
         if (!merged[`${tx},${ty}`]) continue;
         const ch = rowStr[tx] || '.';
+        if (ch === ' ') continue;
         const sx = Math.floor(CANVAS_W * 0.5 + (tx - centerTileX) * tilePixelSize);
         const { fill, ridge } = resolveTileTerrainColor(ch);
         g.fillStyle = fill;
@@ -448,27 +690,134 @@ export const LocalMiniMapCanvas: React.FC<LocalMiniMapCanvasProps> = ({ state })
       }
     }
 
-    // 2. Draw subtle outlines around explored sector zones in the Unified Bog Expanse
-    for (const zone of exploredZones) {
-      const zx = Math.floor(CANVAS_W * 0.5 + (zone.minTx - centerTileX) * tilePixelSize);
-      const zy = Math.floor(CANVAS_H * 0.5 + (zone.minTy - centerTileY) * tilePixelSize);
-      const zw = (zone.maxTx - zone.minTx + 1) * tilePixelSize;
-      const zh = (zone.maxTy - zone.minTy + 1) * tilePixelSize;
-      if (zx + zw < 0 || zx > CANVAS_W || zy + zh < 0 || zy > CANVAS_H) continue;
+    // 2. If inside a Dungeon Floor, draw the Defined Floor Outer Border, Roundhouse Courtyard Border, and Room Cell Grids
+    if (activeFloorDef) {
+      const floorScreenX = Math.floor(CANVAS_W * 0.5 + (0 - centerTileX) * tilePixelSize);
+      const floorScreenY = Math.floor(CANVAS_H * 0.5 + (0 - centerTileY) * tilePixelSize);
+      const floorScreenW = cols * tilePixelSize;
+      const floorScreenH = rows * tilePixelSize;
 
-      g.strokeStyle = 'rgba(56, 189, 248, 0.32)';
-      g.lineWidth = 1;
-      g.strokeRect(zx + 0.5, zy + 0.5, zw - 1, zh - 1);
+      // Draw each Room Cell frame & cell label (`1..4` or `a..l`)
+      for (const cell of activeFloorDef.rooms) {
+        const rx =
+          floorScreenX + cell.floorCol * DUNGEON_ROOM_COLS * tilePixelSize;
+        const ry =
+          floorScreenY + cell.floorRow * DUNGEON_ROOM_ROWS * tilePixelSize;
+        const rw = DUNGEON_ROOM_COLS * tilePixelSize;
+        const rh = DUNGEON_ROOM_ROWS * tilePixelSize;
+        const isCurrentRoom = cell.coord === state.room;
+        const isVisitedRoom = Boolean(
+          isCurrentRoom ||
+            (state.exploredTiles?.[cell.coord] &&
+              Object.keys(state.exploredTiles[cell.coord]).length > 0)
+        );
 
-      if (tilePixelSize >= 3) {
-        g.font = 'bold 8px monospace';
-        g.textAlign = 'center';
-        g.fillStyle = 'rgba(5, 7, 10, 0.85)';
-        const labelX = Math.max(44, Math.min(CANVAS_W - 44, zx + zw * 0.5));
-        const labelY = Math.max(12, Math.min(CANVAS_H - 6, zy + 10));
-        g.fillText(zone.title, labelX + 1, labelY + 1);
-        g.fillStyle = '#bae6fd';
-        g.fillText(zone.title, labelX, labelY);
+        if (!isVisitedRoom) {
+          g.fillStyle = 'rgba(15, 23, 42, 0.55)';
+          g.fillRect(rx + 1, ry + 1, rw - 2, rh - 2);
+        }
+
+        g.strokeStyle = isCurrentRoom
+          ? '#38bdf8'
+          : isVisitedRoom
+            ? 'rgba(56, 189, 248, 0.45)'
+            : 'rgba(71, 85, 105, 0.45)';
+        g.lineWidth = isCurrentRoom ? 1.5 : 1;
+        g.strokeRect(rx + 0.5, ry + 0.5, rw - 1, rh - 1);
+
+        // Draw open doorway ticks between adjacent connected rooms on the floor
+        g.fillStyle = '#38bdf8';
+        const hasEastNeighbor = activeFloorDef.rooms.some(
+          (other) =>
+            other.floorCol === cell.floorCol + 1 && other.floorRow === cell.floorRow
+        );
+        const hasSouthNeighbor = activeFloorDef.rooms.some(
+          (other) =>
+            other.floorCol === cell.floorCol && other.floorRow === cell.floorRow + 1
+        );
+        if (hasEastNeighbor) {
+          g.fillRect(rx + rw - 2, ry + Math.floor(rh * 0.5) - 2, 4, 4);
+        }
+        if (hasSouthNeighbor) {
+          g.fillRect(rx + Math.floor(rw * 0.5) - 2, ry + rh - 2, 4, 4);
+        }
+
+        // Room Cell Label Badge (`1..4` or `a..l` + special tag)
+        g.font = 'bold 9px monospace';
+        g.textAlign = 'left';
+        const tagSuffix = cell.isBossRoom
+          ? '·BOSS'
+          : cell.isFinalRoom
+            ? '·FINAL'
+            : cell.descendTargetCoord
+              ? `·B${activeFloorDef.floor + 1}F▼`
+              : cell.ascendTargetCoord && activeFloorDef.floor > 1
+                ? `·B${activeFloorDef.floor - 1}F▲`
+                : '';
+        const cellBadge = `[${cell.cellLabel.toUpperCase()}]${tagSuffix}`;
+        g.fillStyle = 'rgba(2, 6, 23, 0.85)';
+        g.fillRect(rx + 2, ry + 2, Math.min(rw - 4, cellBadge.length * 5.6 + 4), 11);
+        g.fillStyle = isCurrentRoom
+          ? '#38bdf8'
+          : cell.isBossRoom
+            ? '#fda4af'
+            : cell.isFinalRoom
+              ? '#fde047'
+              : '#cbd5e1';
+        g.fillText(cellBadge, rx + 4, ry + 10);
+      }
+
+      // Draw Roundhouse hollow inner courtyard defined border (1x1 for 3x3 ring, 2x2 for 4x4 ring)
+      if (
+        activeFloorDef.floorLayout === 'roundhouse_3x3' ||
+        activeFloorDef.floorLayout === 'roundhouse_4x4'
+      ) {
+        const innerCols = activeFloorDef.floorLayout === 'roundhouse_4x4' ? 2 : 1;
+        const innerRows = activeFloorDef.floorLayout === 'roundhouse_4x4' ? 2 : 1;
+        const ix = floorScreenX + 1 * DUNGEON_ROOM_COLS * tilePixelSize;
+        const iy = floorScreenY + 1 * DUNGEON_ROOM_ROWS * tilePixelSize;
+        const iw = innerCols * DUNGEON_ROOM_COLS * tilePixelSize;
+        const ih = innerRows * DUNGEON_ROOM_ROWS * tilePixelSize;
+
+        g.fillStyle = '#020617';
+        g.fillRect(ix, iy, iw, ih);
+        g.strokeStyle = '#f59e0b';
+        g.lineWidth = 2;
+        g.strokeRect(ix + 1, iy + 1, iw - 2, ih - 2);
+      }
+
+      // Draw Coherent Floor Defined Outer Border
+      g.strokeStyle = '#38bdf8';
+      g.lineWidth = 2;
+      g.strokeRect(
+        floorScreenX - 1,
+        floorScreenY - 1,
+        floorScreenW + 2,
+        floorScreenH + 2
+      );
+    } else {
+      // 2b. Draw subtle outlines around explored sector zones in the Unified Bog Expanse
+      for (const zone of exploredZones) {
+        const zx = Math.floor(CANVAS_W * 0.5 + (zone.minTx - centerTileX) * tilePixelSize);
+        const zy = Math.floor(CANVAS_H * 0.5 + (zone.minTy - centerTileY) * tilePixelSize);
+        const zw = (zone.maxTx - zone.minTx + 1) * tilePixelSize;
+        const zh = (zone.maxTy - zone.minTy + 1) * tilePixelSize;
+        if (zx + zw < 0 || zx > CANVAS_W || zy + zh < 0 || zy > CANVAS_H) continue;
+
+        g.strokeStyle = 'rgba(56, 189, 248, 0.32)';
+        g.lineWidth = 1;
+        g.strokeRect(zx + 0.5, zy + 0.5, zw - 1, zh - 1);
+
+        if (tilePixelSize >= 3) {
+          g.font = 'bold 8px monospace';
+          g.textAlign = 'center';
+          g.fillStyle = 'rgba(5, 7, 10, 0.85)';
+          const labelX = Math.max(44, Math.min(CANVAS_W - 44, zx + zw * 0.5));
+          const labelY = Math.max(12, Math.min(CANVAS_H - 6, zy + 10));
+          g.fillText(zone.title, labelX + 1, labelY + 1);
+          g.fillStyle = '#bae6fd';
+          g.fillText(zone.title, labelX, labelY);
+        }
       }
     }
 
@@ -497,10 +846,18 @@ export const LocalMiniMapCanvas: React.FC<LocalMiniMapCanvasProps> = ({ state })
       g.fillRect(lx - markerR, ly - markerR, markerR * 2, markerR * 2);
     }
 
-    // 4. Draw Companion Poe orb if active
-    if (state.flags?.poe_state === 'companion' && state.poeCompanion) {
-      const poeTx = state.poeCompanion.x / TILE_SIZE;
-      const poeTy = state.poeCompanion.y / TILE_SIZE;
+    // 4. Draw Companion Poe orb if active on the viewed floor
+    if (
+      (!activeDungeonCell || isViewingPilotFloor) &&
+      state.flags?.poe_state === 'companion' &&
+      state.poeCompanion
+    ) {
+      const poeTx =
+        (activeDungeonCell ? activeDungeonCell.floorCol * DUNGEON_ROOM_COLS : 0) +
+        state.poeCompanion.x / TILE_SIZE;
+      const poeTy =
+        (activeDungeonCell ? activeDungeonCell.floorRow * DUNGEON_ROOM_ROWS : 0) +
+        state.poeCompanion.y / TILE_SIZE;
       const px = Math.floor(CANVAS_W * 0.5 + (poeTx - centerTileX) * tilePixelSize);
       const py = Math.floor(CANVAS_H * 0.5 + (poeTy - centerTileY) * tilePixelSize);
       g.fillStyle = '#22d3ee';
@@ -509,43 +866,54 @@ export const LocalMiniMapCanvas: React.FC<LocalMiniMapCanvasProps> = ({ state })
       g.fill();
     }
 
-    // 5. Draw Pilot Mech directional chevron at live position
-    const pilotScreenX = Math.floor(
-      CANVAS_W * 0.5 + (state.x / TILE_SIZE - centerTileX) * tilePixelSize
-    );
-    const pilotScreenY = Math.floor(
-      CANVAS_H * 0.5 + (state.y / TILE_SIZE - centerTileY) * tilePixelSize
-    );
-    const angle = getFacingAngleRad(state.dir || 'S');
+    // 5. Draw Pilot Mech directional chevron at live position (when viewing the pilot's active floor)
+    if (!activeDungeonCell || isViewingPilotFloor) {
+      const livePilotTileX =
+        (activeDungeonCell ? activeDungeonCell.floorCol * DUNGEON_ROOM_COLS : 0) +
+        state.x / TILE_SIZE;
+      const livePilotTileY =
+        (activeDungeonCell ? activeDungeonCell.floorRow * DUNGEON_ROOM_ROWS : 0) +
+        state.y / TILE_SIZE;
+      const pilotScreenX = Math.floor(
+        CANVAS_W * 0.5 + (livePilotTileX - centerTileX) * tilePixelSize
+      );
+      const pilotScreenY = Math.floor(
+        CANVAS_H * 0.5 + (livePilotTileY - centerTileY) * tilePixelSize
+      );
+      const angle = getFacingAngleRad(state.dir || 'S');
 
-    g.save();
-    g.translate(pilotScreenX, pilotScreenY);
-    g.rotate(angle);
+      g.save();
+      g.translate(pilotScreenX, pilotScreenY);
+      g.rotate(angle);
 
-    // Outer tactical beacon ring
-    g.strokeStyle = 'rgba(56, 189, 248, 0.75)';
-    g.lineWidth = 1.2;
-    g.beginPath();
-    g.arc(0, 0, 6.5, 0, Math.PI * 2);
-    g.stroke();
+      // Outer tactical beacon ring
+      g.strokeStyle = 'rgba(56, 189, 248, 0.75)';
+      g.lineWidth = 1.2;
+      g.beginPath();
+      g.arc(0, 0, 6.5, 0, Math.PI * 2);
+      g.stroke();
 
-    // Directional pilot chevron
-    g.fillStyle = '#38bdf8';
-    g.strokeStyle = '#020617';
-    g.lineWidth = 1.2;
-    g.beginPath();
-    g.moveTo(6, 0);
-    g.lineTo(-4.5, -4);
-    g.lineTo(-2.5, 0);
-    g.lineTo(-4.5, 4);
-    g.closePath();
-    g.fill();
-    g.stroke();
+      // Directional pilot chevron
+      g.fillStyle = '#38bdf8';
+      g.strokeStyle = '#020617';
+      g.lineWidth = 1.2;
+      g.beginPath();
+      g.moveTo(6, 0);
+      g.lineTo(-4.5, -4);
+      g.lineTo(-2.5, 0);
+      g.lineTo(-4.5, 4);
+      g.closePath();
+      g.fill();
+      g.stroke();
 
-    g.fillStyle = '#ffffff';
-    g.fillRect(-1, -1, 2, 2);
-    g.restore();
+      g.fillStyle = '#ffffff';
+      g.fillRect(-1, -1, 2, 2);
+      g.restore();
+    }
   }, [
+    activeDungeonCell,
+    activeFloorDef,
+    isViewingPilotFloor,
     roomGrid,
     cols,
     rows,
@@ -554,6 +922,8 @@ export const LocalMiniMapCanvas: React.FC<LocalMiniMapCanvasProps> = ({ state })
     tilePixelSize,
     exploredSnapshot,
     selectedLandmarkId,
+    state.room,
+    state.exploredTiles,
     state.x,
     state.y,
     state.dir,
@@ -570,6 +940,16 @@ export const LocalMiniMapCanvas: React.FC<LocalMiniMapCanvasProps> = ({ state })
     exploredSnapshot.landmarks.find((l) => l.id === selectedLandmarkId) || null;
 
   const panStep = isExpanse ? 12 : 4;
+  const activeDepthVal = Math.max(
+    1,
+    Number(
+      activeDungeonCell
+        ? state.flags?.[`${activeDungeonCell.dungeonId}_depth`] ||
+            state.flags?.sunken_crypt_depth ||
+            1
+        : 1
+    )
+  );
 
   return (
     <div className="space-y-2 text-[10px] select-none">
@@ -577,7 +957,9 @@ export const LocalMiniMapCanvas: React.FC<LocalMiniMapCanvasProps> = ({ state })
       <div className="p-2 bg-[#0b101d] rounded-xs border border-[#38bdf8]/40 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-black text-[#f8fafc] text-[11px] tracking-wider">
-            LOCAL MINI-MAP — PROGRESSIVE EXPLORATION CARTOGRAPHY
+            {activeDungeonSpec
+              ? `DUNGEON FLOOR CARTOGRAPHY — ${activeDungeonSpec.name.toUpperCase()}`
+              : 'LOCAL MINI-MAP — PROGRESSIVE EXPLORATION CARTOGRAPHY'}
           </span>
           <span className="text-[#64748b]">·</span>
           <span className="text-[#38bdf8] font-bold">{activeAreaName}</span>
@@ -586,11 +968,122 @@ export const LocalMiniMapCanvas: React.FC<LocalMiniMapCanvasProps> = ({ state })
         </div>
 
         <div className="flex items-center gap-2 text-[9px] text-[#94a3b8] tabular-nums">
+          {activeDungeonSpec && (
+            <>
+              <span className="text-[#fde047] font-bold">
+                Layout: {activeDungeonSpec.layout.toUpperCase()}
+              </span>
+              <span>·</span>
+              <span className="text-[#38bdf8] font-bold">Depth {activeDepthVal}</span>
+              <span>·</span>
+            </>
+          )}
           <span>Charted Tiles: {exploredSnapshot.exploredCount}</span>
           <span>·</span>
           <span>Landmarks: {exploredSnapshot.landmarks.length}</span>
         </div>
       </div>
+
+      {/* 1B. COHERENT DUNGEON FLOOR SWITCHER TABS & LOOPING TASK GATE STATUS BAR */}
+      {activeDungeonSpec && activeFloorDef && (
+        <div className="p-2 bg-[#090d14] rounded-xs border border-[#38bdf8]/40 space-y-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1">
+              <span className="text-[9px] font-bold text-[#94a3b8] mr-1">
+                DUNGEON FLOORS
+              </span>
+              {activeDungeonSpec.floors.map((fl) => {
+                const isViewed = fl.floor === activeFloorDef.floor;
+                const isPilotHere = activeDungeonCell?.floor === fl.floor;
+                return (
+                  <button
+                    key={fl.floor}
+                    type="button"
+                    onClick={() => {
+                      soundSystem.playMenuBeep();
+                      setViewedDungeonFloor(fl.floor);
+                      setPanOffsetTiles({ dx: 0, dy: 0 });
+                    }}
+                    className={`px-2 py-0.5 rounded-xs text-[9px] font-bold border cursor-pointer flex items-center gap-1 ${
+                      isViewed
+                        ? 'bg-[#38bdf8] text-[#05070a] border-[#7dd3fc]'
+                        : 'bg-[#0f172a] text-[#cbd5e1] border-[#334155] hover:border-[#38bdf8]'
+                    }`}
+                  >
+                    <span>B{fl.floor}F</span>
+                    <span className="opacity-80">({fl.rooms.length} Rooms)</span>
+                    {isPilotHere && (
+                      <span
+                        className={`text-[9px] font-black ${
+                          isViewed ? 'text-[#05070a]' : 'text-[#38bdf8]'
+                        }`}
+                      >
+                        ● PILOT
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="text-[9px] text-[#bae6fd] font-bold">
+              {activeFloorDef.title} — Defined Border ({activeFloorDef.gridCols}×
+              {activeFloorDef.gridRows} Room Matrix)
+            </div>
+          </div>
+
+          {activeDungeonSpec.layout === 'looping' && (
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 pt-1 border-t border-[#1e293b] text-[9px]">
+              <div
+                className={`p-1 rounded-xs border ${
+                  state.flags?.dng_loop_f4_boss_key
+                    ? 'bg-[#052e16]/60 border-[#4ade80]/50 text-[#86efac]'
+                    : 'bg-[#0f172a] border-[#334155] text-[#94a3b8]'
+                }`}
+              >
+                <span className="font-bold">1. B4F Boss [3]:</span>{' '}
+                {state.flags?.dng_loop_f4_boss_key ? 'Key Claimed' : 'Defeat Boss'}
+              </div>
+              <div
+                className={`p-1 rounded-xs border ${
+                  state.flags?.dng_loop_f2_room_unlocked
+                    ? 'bg-[#052e16]/60 border-[#4ade80]/50 text-[#86efac]'
+                    : 'bg-[#0f172a] border-[#334155] text-[#94a3b8]'
+                }`}
+              >
+                <span className="font-bold">2. B2F Room [E]:</span>{' '}
+                {state.flags?.dng_loop_f2_room_unlocked
+                  ? 'B3F Access Open'
+                  : 'Requires B4F Key'}
+              </div>
+              <div
+                className={`p-1 rounded-xs border ${
+                  state.flags?.dng_loop_f3_puzzle_solved
+                    ? 'bg-[#052e16]/60 border-[#4ade80]/50 text-[#86efac]'
+                    : 'bg-[#0f172a] border-[#334155] text-[#94a3b8]'
+                }`}
+              >
+                <span className="font-bold">3. B3F Puzzle [4]:</span>{' '}
+                {state.flags?.dng_loop_f3_puzzle_solved
+                  ? 'Solved'
+                  : 'Requires B2F Lever'}
+              </div>
+              <div
+                className={`p-1 rounded-xs border ${
+                  state.flags?.dng_loop_f3_puzzle_solved
+                    ? 'bg-[#0c4a6e]/60 border-[#38bdf8]/60 text-[#e0f2fe]'
+                    : 'bg-[#0f172a] border-[#334155] text-[#94a3b8]'
+                }`}
+              >
+                <span className="font-bold">4. B4F Final [4]:</span>{' '}
+                {state.flags?.dng_loop_f3_puzzle_solved
+                  ? 'Path Unbarred'
+                  : 'Gated by B3F Puzzle'}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* 2. TWO-COLUMN LOCAL MINI-MAP CANVAS & DISCOVERED LANDMARKS SIDEBAR */}
       <div className="grid grid-cols-1 md:grid-cols-12 gap-2 items-start">
@@ -668,6 +1161,9 @@ export const LocalMiniMapCanvas: React.FC<LocalMiniMapCanvasProps> = ({ state })
                 type="button"
                 onClick={() => {
                   soundSystem.playSelect();
+                  if (activeDungeonCell) {
+                    setViewedDungeonFloor(activeDungeonCell.floor);
+                  }
                   setPanOffsetTiles({ dx: 0, dy: 0 });
                   setSelectedLandmarkId(null);
                 }}
@@ -723,7 +1219,7 @@ export const LocalMiniMapCanvas: React.FC<LocalMiniMapCanvasProps> = ({ state })
               </span>
               <span className="flex items-center gap-1">
                 <span className="inline-block w-2 h-2 bg-[#f59e0b]" />
-                Campfire
+                {activeDungeonSpec ? 'Conduit / Hearth' : 'Campfire'}
               </span>
               <span className="flex items-center gap-1">
                 <span className="inline-block w-2 h-2 bg-[#c084fc]" />
@@ -768,7 +1264,11 @@ export const LocalMiniMapCanvas: React.FC<LocalMiniMapCanvasProps> = ({ state })
           {/* Selected Landmark Inspector or guidance note */}
           <div className="p-2 bg-[#0f172a] rounded-xs border border-[#334155] space-y-1">
             <div className="text-[9px] font-bold text-[#94a3b8]">
-              {selectedLandmark ? 'SELECTED LANDMARK' : 'CARTOGRAPHY NOTES'}
+              {selectedLandmark
+                ? 'SELECTED LANDMARK'
+                : activeFloorDef
+                  ? 'FLOOR TOPOLOGY NOTES'
+                  : 'CARTOGRAPHY NOTES'}
             </div>
             {selectedLandmark ? (
               <div className="space-y-0.5">
@@ -778,6 +1278,11 @@ export const LocalMiniMapCanvas: React.FC<LocalMiniMapCanvasProps> = ({ state })
                 <div className="text-[9px] text-[#7dd3fc]">
                   Status: {selectedLandmark.statusLabel}
                 </div>
+              </div>
+            ) : activeFloorDef ? (
+              <div className="text-[9px] text-[#cbd5e1] leading-snug">
+                {activeFloorDef.title} ({activeFloorDef.rooms.length} Rooms). Outer cyan
+                perimeter marks the coherent floor border.
               </div>
             ) : (
               <div className="text-[9px] text-[#cbd5e1] leading-snug">
@@ -799,8 +1304,8 @@ export const LocalMiniMapCanvas: React.FC<LocalMiniMapCanvasProps> = ({ state })
 
             {exploredSnapshot.landmarks.length === 0 ? (
               <div className="p-2 bg-[#05070a] rounded-xs border border-[#1e293b] text-[9px] text-[#94a3b8]">
-                No interactive landmarks charted in the immediate vicinity yet. Explore outward to
-                reveal campfires, shrines, gates, and caches.
+                No interactive landmarks charted on this floor yet. Explore rooms to reveal
+                conduits, gates, levers, and caches.
               </div>
             ) : (
               <div className="max-h-[164px] overflow-y-auto space-y-1 pr-0.5">
@@ -814,8 +1319,8 @@ export const LocalMiniMapCanvas: React.FC<LocalMiniMapCanvasProps> = ({ state })
                         soundSystem.playSelect();
                         setSelectedLandmarkId(lm.id);
                         setPanOffsetTiles({
-                          dx: lm.tx - playerTx,
-                          dy: lm.ty - playerTy,
+                          dx: lm.tx - baseCenterTileX,
+                          dy: lm.ty - baseCenterTileY,
                         });
                       }}
                       className={`w-full p-1.5 rounded-xs border text-left cursor-pointer flex items-center justify-between gap-1.5 transition-colors ${
@@ -841,11 +1346,11 @@ export const LocalMiniMapCanvas: React.FC<LocalMiniMapCanvasProps> = ({ state })
             )}
           </div>
 
-          {/* Charted Sector Zones in the Unified Expanse */}
+          {/* Charted Sector Zones / Floor Rooms */}
           {exploredSnapshot.exploredZones.length > 0 && (
             <div className="space-y-1 pt-1 border-t border-[#1e293b]">
               <div className="text-[9px] font-bold text-[#7dd3fc] flex items-center justify-between">
-                <span>CHARTED SECTORS</span>
+                <span>{activeFloorDef ? 'CHARTED FLOOR ROOMS' : 'CHARTED SECTORS'}</span>
                 <span className="text-[#94a3b8] tabular-nums">
                   {exploredSnapshot.exploredZones.length}
                 </span>
@@ -858,8 +1363,8 @@ export const LocalMiniMapCanvas: React.FC<LocalMiniMapCanvasProps> = ({ state })
                     onClick={() => {
                       soundSystem.playSelect();
                       setPanOffsetTiles({
-                        dx: z.centerTx - playerTx,
-                        dy: z.centerTy - playerTy,
+                        dx: z.centerTx - baseCenterTileX,
+                        dy: z.centerTy - baseCenterTileY,
                       });
                     }}
                     className="p-1 bg-[#0b111e] hover:bg-[#1e293b] border border-[#1e293b] rounded-xs text-left text-[9px] font-bold text-[#bae6fd] truncate cursor-pointer"
@@ -875,3 +1380,4 @@ export const LocalMiniMapCanvas: React.FC<LocalMiniMapCanvasProps> = ({ state })
     </div>
   );
 };
+

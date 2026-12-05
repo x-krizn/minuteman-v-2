@@ -4,6 +4,7 @@
  */
 
 import { getEffectiveRoomCoord, getRoomDimensions, TILE_SIZE } from '../../../../../../constants';
+import { parseBogDungeonRoomCoord } from '../../../../overworld/topology';
 import { drawBase64Sprite } from '../../../../../../systems/render/spriteAtlasCache';
 import { TileDefinition } from '../../../../../../types';
 import { bogTiles_14_11, bogTiles_15_10, bogTiles_15_11, bogTiles_15_12 } from './bog_tileset_atlas';
@@ -23,6 +24,17 @@ export const rustedGateTile: TileDefinition = {
   checkSolid(state, roomKey) {
     if (state.flags?.orc_raid_active) return true;
     const effRoom = getEffectiveRoomCoord(state);
+    const dngInfo = parseBogDungeonRoomCoord(roomKey) || parseBogDungeonRoomCoord(effRoom);
+    if (dngInfo) {
+      if (dngInfo.requiredGateFlag) {
+        return (
+          !state.flags?.[dngInfo.requiredGateFlag] &&
+          !state.unlockedGates?.[roomKey] &&
+          !state.unlockedGates?.[effRoom]
+        );
+      }
+      return !state.unlockedGates?.[roomKey] && !state.unlockedGates?.[effRoom];
+    }
     return (
       !state.unlockedGates?.[roomKey] &&
       !state.unlockedGates?.[effRoom] &&
@@ -33,15 +45,22 @@ export const rustedGateTile: TileDefinition = {
   },
   renderLayer1(g, tx, ty, sx, sy, state) {
     const effRoom = getEffectiveRoomCoord(state);
+    const dngInfo = parseBogDungeonRoomCoord(state.room) || parseBogDungeonRoomCoord(effRoom);
     const isOpen =
       !state.flags?.orc_raid_active &&
-      Boolean(
-        state.unlockedGates[state.room] ||
-          state.unlockedGates[effRoom] ||
-          state.clearedRooms[state.room] ||
-          state.clearedRooms[effRoom] ||
-          state.flags?.bog_exit_revealed
-      );
+      (dngInfo
+        ? Boolean(
+            (dngInfo.requiredGateFlag && state.flags?.[dngInfo.requiredGateFlag]) ||
+              state.unlockedGates[state.room] ||
+              state.unlockedGates[effRoom]
+          )
+        : Boolean(
+            state.unlockedGates[state.room] ||
+              state.unlockedGates[effRoom] ||
+              state.clearedRooms[state.room] ||
+              state.clearedRooms[effRoom] ||
+              state.flags?.bog_exit_revealed
+          ));
 
     const { rows } = getRoomDimensions();
     let stairBase64 = bogTiles_15_12; // Default East transition stairs

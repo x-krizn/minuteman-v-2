@@ -29,6 +29,8 @@ export const m00TheBogArea: AreaWikiDefinition = {
     'map_deep_bog_maze',
     'map_bog_chunked_expanse',
     'map_bog_sunken_crypts',
+    'map_bog_linear_spire',
+    'map_bog_roundhouse_catacombs',
   ],
   globalMapIds: ['global_wetland_expanse_map'],
   connectedAreaIds: ['camelot_border_town', 'm01_orc_encampment', 'global_shattered_wilds_area'],

@@ -47,15 +47,19 @@ import {
   roomNeg21FallenRootHollow,
 } from './belldor/outskirts/the_bog/map_drop_zone';
 import {
+  ALL_DUNGEON_MAP_SPECS,
   BOG_SUNKEN_CRYPT_DUNGEON_ROOM_COORDS,
   BOG_SUNKEN_CRYPT_DUNGEON_ROOMS,
+  getDungeonMapSpec,
   isBogSunkenCryptDungeonRoom,
   parseBogDungeonRoomCoord,
 } from './belldor/outskirts/the_bog/map_sunken_crypt_dungeon';
 import { room70TyrranusWaygateLanding } from './tyrranus/frontier/marble_gatehead/map_gatehead';
 
 export {
+  ALL_DUNGEON_MAP_SPECS,
   BOG_SUNKEN_CRYPT_DUNGEON_ROOM_COORDS,
+  getDungeonMapSpec,
   isBogSunkenCryptDungeonRoom,
   parseBogDungeonRoomCoord,
 };

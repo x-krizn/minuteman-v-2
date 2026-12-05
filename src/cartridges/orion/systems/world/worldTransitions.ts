@@ -29,6 +29,7 @@ import {
   WAYGATE_REGISTRY,
   WAYSTATION_REGISTRY,
 } from '../../database/world';
+import { parseBogDungeonRoomCoord } from '../../database/world/overworld/topology';
 import {
   AetherCardinalDir,
   AetherEndFeature,
@@ -1526,15 +1527,25 @@ export function getRoomWorldInfo(state: OrionState): {
     activeNode?.bannerTitle || meta?.bannerTitle || cleanRoomTitle.toUpperCase();
   const baseBannerTitle =
     stripParentAreaDesignator(rawBannerTitle) || cleanRoomTitle.toUpperCase();
-  const isSunkenCryptRoom = effRoom.startsWith('dng_f') || state.room.startsWith('dng_f');
-  const activeLoopCycle = Math.max(1, Number(state.flags?.bog_dungeon_loop || 1));
-  const cleanBannerTitle = isSunkenCryptRoom
-    ? `${baseBannerTitle} · LOOP ${activeLoopCycle}`
+  const dngCell =
+    parseBogDungeonRoomCoord(effRoom) || parseBogDungeonRoomCoord(state.room);
+  const activeDepth = dngCell
+    ? Math.max(
+        1,
+        Number(
+          state.flags?.[`dng_depth_${dngCell.dungeonId}`] ||
+            state.flags?.bog_dungeon_loop ||
+            1
+        )
+      )
+    : Math.max(1, Number(state.flags?.bog_dungeon_loop || 1));
+  const cleanBannerTitle = dngCell
+    ? `${baseBannerTitle} · DEPTH ${activeDepth}`
     : baseBannerTitle;
 
   return {
-    roomTitle: isSunkenCryptRoom
-      ? `${cleanRoomTitle} [Loop ${activeLoopCycle}]`
+    roomTitle: dngCell
+      ? `${cleanRoomTitle} [Depth ${activeDepth}]`
       : cleanRoomTitle,
     roomScope: meta?.scope || 'local',
     nodeType: activeNode?.nodeType || meta?.nodeType || 'key',

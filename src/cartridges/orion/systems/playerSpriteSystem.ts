@@ -2457,3 +2457,95 @@ export function drawCompositePlayerMech(
 
   g.restore();
 }
+
+/**
+ * Renders the actual in-game `16x16` pixel-art sprite asset for an exterior chassis hardware part
+ * (`head`, `plating`, `arms`, or `legs`) upscaled with nearest-neighbor filtering into `(destX, destY, destW, destH)`.
+ * Returns `true` if an actual pixel-art part sprite was drawn, or `false` if unavailable so callers can use pre-render fallbacks.
+ */
+export function drawHardwarePartSpritePreview(
+  g: CanvasRenderingContext2D,
+  slot: string,
+  def: CanonicalHardwareItemDefinition | FramePlatingDefinition,
+  destX: number,
+  destY: number,
+  destW: number,
+  destH: number
+): boolean {
+  if (slot !== 'head' && slot !== 'plating' && slot !== 'arms' && slot !== 'legs') {
+    return false;
+  }
+
+  if (slot === 'legs') {
+    const key = `legs:${def.id}:preview`;
+    let baked = bakedPartStripCache.get(key);
+    if (!baked) {
+      const cvs = document.createElement('canvas');
+      cvs.width = 64;
+      cvs.height = 16;
+      const bCtx = cvs.getContext('2d');
+      if (!bCtx) return false;
+      bCtx.imageSmoothingEnabled = false;
+      const theme = def.spriteTheme || {};
+      const legColor = theme.legColor || theme.baseArmorColor || '#334155';
+      const trimColor = theme.trimColor || '#38bdf8';
+      const glowColor = theme.reactorGlowColor || '#f97316';
+      // Frame 0: crisp 16x16 pixel-art strider greaves & thruster vents with 1px dark outline
+      bCtx.fillStyle = legColor;
+      bCtx.fillRect(4, 3, 3, 10);
+      bCtx.fillRect(9, 3, 3, 10);
+      bCtx.fillStyle = trimColor;
+      bCtx.fillRect(4, 3, 3, 2);
+      bCtx.fillRect(9, 3, 3, 2);
+      bCtx.fillRect(3, 11, 4, 2);
+      bCtx.fillRect(9, 11, 4, 2);
+      bCtx.fillStyle = glowColor;
+      bCtx.fillRect(5, 7, 1, 2);
+      bCtx.fillRect(10, 7, 1, 2);
+      apply1pxOutlinePer16x16Frame(bCtx, 1);
+      baked = cvs;
+      bakedPartStripCache.set(key, baked);
+    }
+    g.save();
+    g.imageSmoothingEnabled = false;
+    g.drawImage(baked, 0, 0, 16, 16, destX, destY, destW, destH);
+    g.restore();
+    return true;
+  }
+
+  const slice = resolvePartLayerSlice(slot, def, 'S', 0, false);
+  if (!slice || !slice.drawable) return false;
+
+  g.save();
+  g.imageSmoothingEnabled = false;
+  if (slice.needsPostOutline) {
+    const outlined = getOutlinedSpriteCanvas(
+      slice.sourceKey,
+      slice.drawable,
+      slice.srcX,
+      slice.srcY,
+      slice.srcW,
+      slice.srcH,
+      COMPONENT_OUTLINE_COLOR
+    );
+    if (outlined) {
+      g.drawImage(outlined, 0, 0, outlined.width, outlined.height, destX, destY, destW, destH);
+      g.restore();
+      return true;
+    }
+  }
+  g.drawImage(
+    slice.drawable,
+    slice.srcX,
+    slice.srcY,
+    slice.srcW,
+    slice.srcH,
+    destX,
+    destY,
+    destW,
+    destH
+  );
+  g.restore();
+  return true;
+}
+

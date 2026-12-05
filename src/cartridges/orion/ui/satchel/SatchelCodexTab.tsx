@@ -667,6 +667,8 @@ export const SatchelCodexTab: React.FC<SatchelCodexTabProps> = ({ state }) => {
                     title={entry.title}
                     accentColor={entry.badgeColor}
                     subKind={entry.kind}
+                    chronicleEntryId={entry.id}
+                    state={state}
                     sizeClass="w-7 h-7"
                   />
                   <div className="min-w-0 truncate">
@@ -949,6 +951,8 @@ export const SatchelCodexTab: React.FC<SatchelCodexTabProps> = ({ state }) => {
                       title={activeChronicle.title}
                       accentColor={activeChronicle.badgeColor}
                       subKind={activeChronicle.kind}
+                      chronicleEntryId={activeChronicle.id}
+                      state={state}
                       sizeClass="w-14 h-14"
                     />
                     <div>

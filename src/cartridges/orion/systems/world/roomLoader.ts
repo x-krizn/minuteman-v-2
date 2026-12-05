@@ -573,11 +573,13 @@ function assembleNestedWorld(): void {
     const openDirs: AetherCardinalDir[] =
       isCheatRoom || isChunked
         ? []
-        : isLadyArena
-          ? ['N']
-          : isSecretEndRoom
-            ? ['S']
-            : ALL_CARDINAL_DIRS;
+        : Array.isArray(localRoom.doorDirs)
+          ? localRoom.doorDirs
+          : isLadyArena
+            ? ['N']
+            : isSecretEndRoom
+              ? ['S']
+              : ALL_CARDINAL_DIRS;
     const borderlessGrid = isChunked
       ? [...localRoom.grid]
       : carveRoomCardinalDoors(localRoom.grid, openDirs);

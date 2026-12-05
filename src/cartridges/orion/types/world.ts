@@ -410,6 +410,58 @@ export interface ZoneFeatureSpec {
 }
 
 /**
+ * Type contract for `DungeonLayoutType` (dungeon layout type) in `world.ts`.
+ */
+export type DungeonLayoutType = 'linear' | 'roundhouse' | 'looping';
+
+/**
+ * Type contract for `DungeonRoomCellSpec` (dungeon room cell spec) in `world.ts`.
+ * Positions a dungeon room within a coherent floor grid (`floorCol`, `floorRow`) with an explicit cell label (`'1'..'4'`, `'a'..'l'`).
+ */
+export interface DungeonRoomCellSpec {
+  coord: string;
+  dungeonId: string;
+  floor: number;
+  cellLabel: string;
+  floorCol: number;
+  floorRow: number;
+  title: string;
+  isEntryRoom?: boolean;
+  isBossRoom?: boolean;
+  isFinalRoom?: boolean;
+  isKeyLockedRoom?: boolean;
+  isPuzzleRoom?: boolean;
+  ascendTargetCoord?: string;
+  descendTargetCoord?: string;
+  requiredGateFlag?: string;
+  requiredGateHint?: string;
+}
+
+/**
+ * Type contract for `DungeonFloorDefinition` (dungeon floor definition) in `world.ts`.
+ * Represents a coherent set of rooms on a single dungeon floor bounded by a defined outer border.
+ */
+export interface DungeonFloorDefinition {
+  floor: number;
+  title: string;
+  floorLayout: 'linear_h_lr' | 'linear_v_bt' | 'linear_h_rl' | 'roundhouse_3x3' | 'roundhouse_4x4';
+  gridCols: number;
+  gridRows: number;
+  rooms: DungeonRoomCellSpec[];
+}
+
+/**
+ * Type contract for `DungeonMapSpec` (dungeon map spec) in `world.ts`.
+ */
+export interface DungeonMapSpec {
+  dungeonId: string;
+  name: string;
+  layout: DungeonLayoutType;
+  surfaceRoomCoord: string;
+  floors: DungeonFloorDefinition[];
+}
+
+/**
  * Type contract for `MapDefinition` (map definition) in `world.ts`.
  */
 export interface MapDefinition {
@@ -430,6 +482,8 @@ export interface MapDefinition {
   connectedMapIds: string[];
   /** Optional authored Set-Path corridor chunks when this map hosts a chunked expanse */
   corridorChunks?: SetPathCorridorSpec[];
+  /** Optional multi-floor dungeon layout specification (`Rooms -> Floors -> Depths`) */
+  dungeonSpec?: DungeonMapSpec;
   /** Design specification status (LOCKED vs UNDEFINED) */
   specStatus?: DesignSpecStatus;
   /** Source design document reference (e.g., bog-v2.md, border-town-v1.md, mapping-v0.md) */

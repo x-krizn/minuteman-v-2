@@ -19,7 +19,12 @@ import {
   isEquipmentUnlocked,
   WEAPON_GEM_COMBAT_BONUS_DESCRIPTIONS,
 } from '../../database/progression';
-import { AREA_REGISTRY, LOCAL_ROOM_REGISTRY, REGION_REGISTRY } from '../../database/world';
+import {
+  AREA_REGISTRY,
+  LOCAL_ROOM_REGISTRY,
+  REGION_REGISTRY,
+  resolveChronicleFieldNotes,
+} from '../../database/world';
 import { formatOrionLoreLabel, getOrionGraphicsSettings } from '../../systems';
 import {
   EnemyWikiDefinition,
@@ -57,6 +62,9 @@ interface ChronicleCodexEntry {
   badgeColor: string;
   description: string;
   lore: string;
+  statusNote: string;
+  recordedDeeds: string[];
+  atmosphericClues: string[];
 }
 
 /**
@@ -250,6 +258,10 @@ export const SatchelCodexTab: React.FC<SatchelCodexTabProps> = ({ state }) => {
     const entries: ChronicleCodexEntry[] = [];
     const trait = TRAIT_REGISTRY[state.traitLine] || TRAIT_REGISTRY.Warrior;
     if (trait) {
+      const frameNotes = resolveChronicleFieldNotes(state, {
+        id: `frame:${trait.id}`,
+        kind: 'Frame Chassis',
+      });
       entries.push({
         id: `frame:${trait.id}`,
         kind: 'Frame Chassis',
@@ -258,6 +270,9 @@ export const SatchelCodexTab: React.FC<SatchelCodexTabProps> = ({ state }) => {
         badgeColor: '#38bdf8',
         description: trait.identity,
         lore: trait.lore,
+        statusNote: frameNotes.statusNote,
+        recordedDeeds: frameNotes.recordedDeeds,
+        atmosphericClues: frameNotes.atmosphericClues,
       });
     }
 
@@ -268,6 +283,10 @@ export const SatchelCodexTab: React.FC<SatchelCodexTabProps> = ({ state }) => {
         (state.discoveredWaygates || []).some((wg) => wg === reg.waygate?.id) ||
         reg.localAreaIds.includes(state.areaId);
       if (isVisited) {
+        const regNotes = resolveChronicleFieldNotes(state, {
+          id: `region:${reg.id}`,
+          kind: 'Region',
+        });
         entries.push({
           id: `region:${reg.id}`,
           kind: 'Region',
@@ -276,6 +295,9 @@ export const SatchelCodexTab: React.FC<SatchelCodexTabProps> = ({ state }) => {
           badgeColor: '#c084fc',
           description: reg.description,
           lore: reg.lore,
+          statusNote: regNotes.statusNote,
+          recordedDeeds: regNotes.recordedDeeds,
+          atmosphericClues: regNotes.atmosphericClues,
         });
       }
     }
@@ -286,6 +308,10 @@ export const SatchelCodexTab: React.FC<SatchelCodexTabProps> = ({ state }) => {
         state.areaId === area.id ||
         (state.discoveredWaystations || []).some((ws) => ws === area.waystation?.id);
       if (isVisited) {
+        const areaNotes = resolveChronicleFieldNotes(state, {
+          id: `area:${area.id}`,
+          kind: 'Zone',
+        });
         entries.push({
           id: `area:${area.id}`,
           kind: 'Zone',
@@ -294,6 +320,9 @@ export const SatchelCodexTab: React.FC<SatchelCodexTabProps> = ({ state }) => {
           badgeColor: '#50fa7b',
           description: area.description,
           lore: area.lore,
+          statusNote: areaNotes.statusNote,
+          recordedDeeds: areaNotes.recordedDeeds,
+          atmosphericClues: areaNotes.atmosphericClues,
         });
       }
     }
@@ -309,6 +338,12 @@ export const SatchelCodexTab: React.FC<SatchelCodexTabProps> = ({ state }) => {
         Boolean(state.clearedRooms?.[rm.coord]);
       if (isVisited) {
         const cleanBanner = formatOrionLoreLabel(rm.bannerTitle, devMode);
+        const roomNotes = resolveChronicleFieldNotes(state, {
+          id: `room:${rm.coord}`,
+          kind: 'Landmark',
+          coord: rm.coord,
+          safetyTier: rm.lighting?.safetyTier,
+        });
         entries.push({
           id: `room:${rm.coord}`,
           kind: 'Landmark',
@@ -321,6 +356,9 @@ export const SatchelCodexTab: React.FC<SatchelCodexTabProps> = ({ state }) => {
               ? `Charted sector [${rm.coord}] within ${rm.bannerTitle}.`
               : `Charted landmark within ${cleanBanner}.`),
           lore: `Safety Classification: ${(rm.lighting?.safetyTier || 'trail').toUpperCase()}. Field telemetry logged in Pilot Codex.`,
+          statusNote: roomNotes.statusNote,
+          recordedDeeds: roomNotes.recordedDeeds,
+          atmosphericClues: roomNotes.atmosphericClues,
         });
       }
     }
@@ -336,8 +374,11 @@ export const SatchelCodexTab: React.FC<SatchelCodexTabProps> = ({ state }) => {
           !q ||
           c.title.toLowerCase().includes(q) ||
           c.kind.toLowerCase().includes(q) ||
+          c.statusNote.toLowerCase().includes(q) ||
           c.description.toLowerCase().includes(q) ||
-          c.lore.toLowerCase().includes(q)
+          c.lore.toLowerCase().includes(q) ||
+          c.recordedDeeds.some((d) => d.toLowerCase().includes(q)) ||
+          c.atmosphericClues.some((cl) => cl.toLowerCase().includes(q))
       ),
     };
   }, [
@@ -345,6 +386,10 @@ export const SatchelCodexTab: React.FC<SatchelCodexTabProps> = ({ state }) => {
     state.room,
     state.areaId,
     state.regionId,
+    state.flags,
+    state.unlockedGates,
+    state.inventorySlots,
+    state.discoveredWaystations,
     state.exploredTiles,
     state.clearedRooms,
     q,
@@ -676,6 +721,8 @@ export const SatchelCodexTab: React.FC<SatchelCodexTabProps> = ({ state }) => {
                       {entry.title}
                     </span>
                     <span className="text-[#64748b] mx-1.5">·</span>
+                    <span className="text-[9px] text-[#38bdf8]">{entry.statusNote}</span>
+                    <span className="text-[#64748b] mx-1.5">·</span>
                     <span className="text-[9px] text-[#94a3b8]">{entry.subtitle}</span>
                   </div>
                 </div>
@@ -963,16 +1010,50 @@ export const SatchelCodexTab: React.FC<SatchelCodexTabProps> = ({ state }) => {
                         {activeChronicle.title}
                       </div>
                       <div className="text-[9px] text-[#94a3b8]">
-                        {activeChronicle.kind.toUpperCase()} · {activeChronicle.subtitle}
+                        {activeChronicle.kind.toUpperCase()} · {activeChronicle.statusNote} ·{' '}
+                        {activeChronicle.subtitle}
                       </div>
                     </div>
                   </div>
 
-                  <div className="p-2.5 bg-[#090d14] border border-[#1e293b] rounded-xs space-y-1.5">
+                  <div className="p-2.5 bg-[#090d14] border border-[#1e293b] rounded-xs space-y-2">
                     <div className="text-[#e2e8f0] text-[10px] leading-relaxed">
                       {activeChronicle.description}
                     </div>
-                    <div className="pt-1.5 border-t border-[#1e293b] text-[#fde68a] italic text-[10px] leading-relaxed">
+
+                    {activeChronicle.recordedDeeds.length > 0 && (
+                      <div className="pt-2 border-t border-[#1e293b] space-y-1.5">
+                        <div className="text-[9px] font-semibold text-[#38bdf8] tracking-wide">
+                          Recorded Field Observations
+                        </div>
+                        {activeChronicle.recordedDeeds.map((deed, idx) => (
+                          <p
+                            key={`deed-${idx}`}
+                            className="text-[#cbd5e1] text-[10px] leading-relaxed"
+                          >
+                            {deed}
+                          </p>
+                        ))}
+                      </div>
+                    )}
+
+                    {activeChronicle.atmosphericClues.length > 0 && (
+                      <div className="pt-2 border-t border-[#1e293b] space-y-1.5">
+                        <div className="text-[9px] font-semibold text-[#fbbf24] tracking-wide">
+                          Rumors &amp; Environmental Signs
+                        </div>
+                        {activeChronicle.atmosphericClues.map((clue, idx) => (
+                          <p
+                            key={`clue-${idx}`}
+                            className="text-[#e2e8f0] text-[10px] leading-relaxed"
+                          >
+                            {clue}
+                          </p>
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="pt-2 border-t border-[#1e293b] text-[#fde68a] italic text-[10px] leading-relaxed">
                       “{activeChronicle.lore}”
                     </div>
                   </div>

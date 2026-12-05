@@ -20,6 +20,10 @@ import {
   SUNKEN_BOG_EXPANSE_ROOM_ID,
 } from '../../constants';
 import {
+  countBrokenSovereignSeals,
+  hasAllFourSovereignSeals,
+} from '../../database/items/quest/belldor';
+import {
   AREA_REGISTRY,
   getAreaDefinition,
   getBiomeDefinition,
@@ -1276,6 +1280,45 @@ export function clearAetherFogOnBossDefeat(
 
 // [ORION-ANCHOR: ROOM-TRANSITION-GATE]
 /**
+ * Resets enemies, temporary gates, and puzzle levers for any un-cleared progression Mini-Dungeon (`miniDungeonSpec.resetOnLeaveBeforeBoss = true`)
+ * while preserving opened chests and salvage caches (`miniDungeonSpec.preserveLootedCaches = true`).
+ */
+export function resetUnclearedMiniDungeons(
+  state: OrionState,
+  rooms: Record<string, string[]>,
+  onlyRoomCoord?: string
+): void {
+  for (const [roomCoord, roomDef] of Object.entries(ROOM_REGISTRY)) {
+    if (onlyRoomCoord && roomCoord !== onlyRoomCoord) continue;
+    const spec = roomDef?.miniDungeonSpec;
+    if (!spec || !spec.resetOnLeaveBeforeBoss) continue;
+    if (state.flags?.[spec.bossClearFlag]) continue;
+
+    if (state.clearedRooms) {
+      delete state.clearedRooms[roomCoord];
+      for (const key of Object.keys(state.clearedRooms)) {
+        if (key.startsWith(`${roomCoord}:`)) {
+          delete state.clearedRooms[key];
+        }
+      }
+    }
+    if (state.unlockedGates) {
+      delete state.unlockedGates[roomCoord];
+    }
+    if (state.lootedCaches) {
+      for (const key of Object.keys(state.lootedCaches)) {
+        if (key.startsWith(`switch:${roomCoord}:`)) {
+          delete state.lootedCaches[key];
+        }
+      }
+    }
+    if (ORION_TUTORIAL_ROOMS[roomCoord]) {
+      rooms[roomCoord] = [...ORION_TUTORIAL_ROOMS[roomCoord]];
+    }
+  }
+}
+
+/**
  * Executes `transitionViaAetherDoor` (transition via aether door) in `worldTransitions.ts`. Mutates `state: OrionState`.
  */
 export function transitionViaAetherDoor(
@@ -1287,6 +1330,65 @@ export function transitionViaAetherDoor(
   const graph = ensureAetherFogGraph(state);
   const currentNode = getActiveAetherNode(state);
   const prevRoomGrid = rooms[state.room];
+  const prevDim = getRoomDimensions(prevRoomGrid);
+  const currentEffCoord = getEffectiveRoomCoord(state);
+  if (
+    (currentEffCoord === '8,0' || state.room === '8,0') &&
+    dir === 'E' &&
+    !hasAllFourSovereignSeals(state.inventorySlots, state.flags) &&
+    !state.unlockedGates?.['8,0'] &&
+    !state.bypassProgressionGates
+  ) {
+    state.x = prevDim.widthPx - 12;
+    const sealCount = countBrokenSovereignSeals(state.inventorySlots, state.flags);
+    soundSystem.playMenuBeep();
+    const msg = `ALBION INNER CITADEL SEALED (${sealCount}/4 SOVEREIGN SEALS BROKEN) — DEFEAT THE FOUR SPOKE KNIGHTS AT CARDUEL [8,-1], CAER-USK [8,1], TINTAGAEL [8,2] & JOYOUS GARD [9,-1]!`;
+    if (ctx) ctx.say(msg);
+    else {
+      state.toastText = msg;
+      state.toastTimer = 3.2;
+    }
+    notifyOrionStateChange();
+    return false;
+  }
+
+  const activeMiniSpec =
+    ROOM_REGISTRY[currentEffCoord]?.miniDungeonSpec ||
+    ROOM_REGISTRY[state.room]?.miniDungeonSpec;
+
+  if (
+    activeMiniSpec &&
+    !state.flags?.[activeMiniSpec.bossClearFlag] &&
+    !state.bypassProgressionGates
+  ) {
+    const hasHostiles = state.enemies.some(
+      (e) => e.faction !== 'npc' && e.faction !== 'poe'
+    );
+    const blockedRetreat =
+      activeMiniSpec.oneWayEntry && activeMiniSpec.lockedRetreatDir === dir;
+    const blockedBossGate = activeMiniSpec.bossGatedExit && hasHostiles;
+    if (blockedRetreat || blockedBossGate) {
+      if (dir === 'E') state.x = prevDim.widthPx - 12;
+      else if (dir === 'W') state.x = 12;
+      else if (dir === 'N') state.y = 12;
+      else if (dir === 'S') state.y = prevDim.heightPx - 12;
+      soundSystem.playMenuBeep();
+      const msg = blockedRetreat
+        ? 'ONE-WAY MINI-DUNGEON SEALED BEHIND YOU — DEFEAT THE GUARDIAN TO UNSEAL THE EXIT!'
+        : 'MINI-DUNGEON EXIT BARRED — DEFEAT THE GUARDIAN TO UNSEAL THE GATE!';
+      if (ctx) ctx.say(msg);
+      else {
+        state.toastText = msg;
+        state.toastTimer = 2.8;
+      }
+      notifyOrionStateChange();
+      return false;
+    }
+    if (activeMiniSpec.resetOnLeaveBeforeBoss) {
+      resetUnclearedMiniDungeons(state, rooms, currentEffCoord);
+    }
+  }
+
   const departureDoor = getRoomDoorwayCenterPx(prevRoomGrid, dir);
 
   const { targetNode, escapedLoop } = resolveNextAetherNode(
@@ -1316,18 +1418,22 @@ export function transitionViaAetherDoor(
   // place the pilot directly onto the Unified Bog Grid at that RoomDefinition's coordinates!
   const targetBogPlacement = getUnifiedBogRoomPlacement(targetNode.id);
   if (targetBogPlacement || targetNode.id === SUNKEN_BOG_EXPANSE_ROOM_ID) {
-    const placement = targetBogPlacement || getUnifiedBogRoomPlacement('3,2') || getUnifiedBogRoomPlacement('3,0')!;
+    const placement = targetBogPlacement || getUnifiedBogRoomPlacement('3,0') || getUnifiedBogRoomPlacement('3,2')!;
     const authoredGrid =
       ROOM_REGISTRY[placement.roomCoord]?.grid || ORION_TUTORIAL_ROOMS[placement.roomCoord];
     const nextDim = getRoomDimensions(authoredGrid);
-    const localX =
-      dir === 'E'
+    const returningFromCathedralToCourtyard =
+      currentNode.id === '2,1' && placement.roomCoord === '2,2';
+    const localX = returningFromCathedralToCourtyard
+      ? 36
+      : dir === 'E'
         ? 16
         : dir === 'W'
           ? nextDim.widthPx - 16
           : Math.round(nextDim.widthPx * 0.5);
-    const localY =
-      dir === 'S'
+    const localY = returningFromCathedralToCourtyard
+      ? Math.round(nextDim.heightPx * 0.5)
+      : dir === 'S'
         ? 16
         : dir === 'N'
           ? nextDim.heightPx - 16
@@ -1611,6 +1717,7 @@ export function fastTravelToWaystation(
   if (isChunkedExpanseRoom(state.room)) {
     hibernateAllActiveExpanseEnemies(state);
   }
+  resetUnclearedMiniDungeons(state, rooms);
   resetAetherFogGraph(rooms, state);
 
   const bogPlacement = getUnifiedBogRoomPlacement(ws.room);
@@ -1805,6 +1912,7 @@ export function rebootAtSpawnAnchor(
     delete state.flags.__active_fog_dungeon_cx;
     delete state.flags.__active_fog_dungeon_cy;
   }
+  resetUnclearedMiniDungeons(state, rooms);
   resetAetherFogGraph(rooms, state);
 
   const defaultPos = convertBogRoomPosToUnifiedPx('-3,0', 120, 88, 16, 12);
@@ -1872,8 +1980,8 @@ export function handleWorldRoomTransition(
   state: OrionState,
   ctx: OrionCombatContext
 ): void {
-  // On the Unified Bog Grid, walking East across the unsealed '3,2' Dungeon Entrance (cx=25, cy=9..10)
-  // transitions seamlessly into '4,0' (Camelot Border Town)!
+  // On the Unified Bog Grid, walking South out of '3,0' (Border Town Gate, cx=9..10, cy=12..13)
+  // or East out of '3,2' (Bog Threshold, cx=12..13, cy=12..13) transitions seamlessly into '4,0' (Camelot Border Town)!
   if (isChunkedExpanseRoom(state.room)) {
     const gateUnlocked = Boolean(
       state.unlockedGates?.['3,0'] ||
@@ -1883,16 +1991,28 @@ export function handleWorldRoomTransition(
         state.flags?.bog_dungeon_open ||
         state.flags?.bog_exit_revealed
     );
-    const exitEastX = 26 * CHUNK_W_PX - 18;
+    const exitGateSouthY = 14 * CHUNK_H_PX - 18;
+    const isExitingGateSouth =
+      state.x >= 9 * CHUNK_W_PX + 24 &&
+      state.x < 11 * CHUNK_W_PX - 24 &&
+      state.y >= exitGateSouthY &&
+      state.y < 14 * CHUNK_H_PX + 24;
+    const exitThresholdEastX = 14 * CHUNK_W_PX - 18;
+    const isExitingThresholdEast =
+      state.x >= exitThresholdEastX &&
+      state.x < 14 * CHUNK_W_PX + 24 &&
+      state.y >= 12 * CHUNK_H_PX + 24 &&
+      state.y < 14 * CHUNK_H_PX - 24;
+
     if (
       gateUnlocked &&
       !state.flags?.orc_raid_active &&
-      state.x >= exitEastX &&
-      state.y >= 9 * CHUNK_H_PX &&
-      state.y < 11 * CHUNK_H_PX
+      (isExitingGateSouth || isExitingThresholdEast)
     ) {
       hibernateAllActiveExpanseEnemies(state);
-      const localY = Math.max(24, Math.min(168, state.y - 9 * CHUNK_H_PX));
+      const localY = isExitingGateSouth
+        ? 96
+        : Math.max(24, Math.min(168, state.y - 12 * CHUNK_H_PX));
       state.room = '3,2';
       state.rx = 3;
       state.ry = 2;
@@ -1901,14 +2021,15 @@ export function handleWorldRoomTransition(
       transitionViaAetherDoor(rooms, state, 'E', ctx);
       return;
     }
-    // Walking South across the southern doorway of '2,2' (Drowned Lake Threshold, cx=18..19, cy=12..13)
-    // transitions seamlessly into the dedicated 40x30 Lady of the Lake Arena ('2,1')!
-    const lakeSouthY = 14 * CHUNK_H_PX - 18;
+
+    // Walking West through the West Cathedral Door on the western edge of '2,2' (Flooded Cathedral Courtyard, cx=9..10, cy=6..7)
+    // transitions seamlessly into the dedicated 40x30 West Cathedral Sub-Vault & Secret Lady of the Lake Sanctum ('2,1')!
+    const courtyardWestX = 9 * CHUNK_W_PX + 18;
     if (
-      state.x >= 18 * CHUNK_W_PX + 48 &&
-      state.x < 20 * CHUNK_W_PX - 48 &&
-      state.y >= lakeSouthY &&
-      state.y < 14 * CHUNK_H_PX + 16
+      state.x >= 9 * CHUNK_W_PX - 16 &&
+      state.x <= courtyardWestX &&
+      state.y >= 6 * CHUNK_H_PX + 48 &&
+      state.y < 8 * CHUNK_H_PX - 48
     ) {
       hibernateAllActiveExpanseEnemies(state);
       if (!rooms['2,1'] && ORION_TUTORIAL_ROOMS['2,1']) {

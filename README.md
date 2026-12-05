@@ -448,58 +448,59 @@ Beyond authored settlements and sanctums, Belldor frays into **Æther Fog**: shi
 
 ### 6.1 Stage 1: The Bog (Levels 1–2 · 23-Room Interconnected Bog Loop)
 
-You make planetfall in a drowned **23-room interconnected maze** (`22` loop and branch rooms plus the `40×30` **Lady of the Lake Arena** at `2,1`, entered via the southern doorway of `2,0` *The Whispering Reeds*). Pitch-black darkness presses in beyond your mech's personal light halo, and the marsh water is **corrosive** to armor plating.
+You make planetfall on the southeast dry stone pad of the **Starting Clearing (`-3,0`)** inside the drowned **Sunken Bog Expanse**. To the North and West churn corrosive marsh waters (`~`); an unbroken dry stone causeway (`:`) leads **East** to the **First Campfire (`0,0`)**, while a cobbled road runs **South** to the locked **Border Town South Gate (`3,0`)**. Outside revealed safe routes, off-path marsh trails terminate in corrosive dead ends or loop backward into earlier sectors.
 
-- **Bog Crawlers**: Armored arthropods lurking in the mire that ambush pilots who wander off the stone causeways.
-- **Orc Pairs**: Orcs hunt in coordinated pairs—a shield-bearing **Warrior** who charges in to pin you down, and a ranged **Scout** who fires from cover and slips away to heal when wounded. Focus the Scout, but never let the Warrior trap you in corrosive water.
-- **The Bog Wurm & Three Branch-Boss Relic Guardians**: Submerged bio-mechanical serpents and corrupted wardens guard the outer branches of the Bog Loop:
-  - **Sunken Reliquary (`-2,1`)**: Guarded by the **Reliquary Wurm**, which drops the **Tarnished Grail Chalice** (`bedivere_relic_chalice`).
-  - **Drowned Chapel (`1,-2`)**: Guarded by the **Corrupted Chapel Warden**, which drops the **Broken Spur of Camlann** (`bedivere_relic_spur`).
-  - **Sunken Watchtower (`4,-1`)**: Guarded by **Mire Chieftain Gorgath**, which drops the **Vial of Avalon Dew** (`bedivere_relic_dew`).
+- **One-Way, Boss-Gated, Resetting Progression Mini-Dungeons**: Every progression sub-area in The Bog and the Spoke Keeps uses a **one-way entrance** (`oneWayEntry = true`), a **boss-gated exit** (`bossGatedExit = true`), and **resets in full if you leave before defeating its guardian** (`resetOnLeaveBeforeBoss = true`), while opened Reliquary Chests (`V`) and Caches (`C`) remain permanently looted (`preserveLootedCaches = true`):
+  1. **Eastern Orc Ravine (`1,0` — First Orc Party Mini-Dungeon)**: East of the First Campfire (`0,0`). Guarded by the **Orc War-Chief & Scout Pair** (`first_orc_party_cleared`). Defeating them unseals the northern ridge to **Bedivere's Corpse & Camp (`1,-1`)**, whose hidden cache yields the **Rusted Gate Key** (`rusted_gate_key`), **Bedivere's Signet Ring** (`bedivere_ring`), and **Bedivere's Numbered List** (`bedivere_numbered_list`).
+  2. **Sunken Reliquary (`-1,2` — Knight Relic I Mini-Dungeon)**: Guarded by **Sir Percival & the Reliquary Wurm** (`mini_dng_percival_cleared`), yielding **Knight Relic I: Tarnished Grail Chalice** (`bedivere_relic_chalice`).
+  3. **Drowned Chapel (`1,2` — Knight Relic II Mini-Dungeon)**: Guarded by **Sir Tristan & the Corrupted Chapel Warden** (`mini_dng_tristan_cleared`), yielding **Knight Relic II: Broken Spur of Camlann** (`bedivere_relic_spur`).
+  4. **Sunken Watchtower (`2,-2` — Knight Relic III Mini-Dungeon)**: Guarded by **Sir Bors & Mire Chieftain Gorgath** (`mini_dng_bors_cleared`), yielding **Knight Relic III: Vial of Avalon Dew** (`bedivere_relic_dew`).
+  5. **Flooded Cathedral Courtyard (`2,2`) & West Cathedral Sub-Vault (`2,1`)**: Surrounded by an impassable perimeter fence (`#`) with a single **Northwest (`NW`) breach**, an outer `SE` rim walkway connecting `South ↔ East`, an inner **`NE` Wurm Nest**, and a low-water causeway leading West to the **West Cathedral Door & Lady of the Lake Sanctum (`2,1`)**.
 
 > [!TIP]
 > **Choices in the Mist (Spoiler-Free Hints)**:
-> - **The First Campfire (`0,-1` *Sunken Causeway*)**: Discovering and kindling your first Campfire Waystation unlocks free character leveling from **Level 1 to Level 20** and opens the **10:1 Gemstone Exchange**.
-> - **The Poe (`1,-1` to `2,-1`)**: Somewhere in the drowned maze floats a small lantern-spirit calling itself *"Poe."* Helping it back to its lantern earns a lasting gift that changes how you read the fog and what hides beneath the water—though ignoring or slaying it is also possible. Either way, the road out of the bog will not open until you resolve the encounter.
-> - **Bedivere's Wreckage (`1,0`)**: Further on lies the fallen scout mech of a knight named **Bedivere**, carrying a **Signet Ring** and a cryptic **Numbered List**. Whether you take the ring or leave it with the dead has real consequences when you reach the next settlement. The game will not warn you which choice is wiser.
+> - **The First Campfire (`0,0`)**: Discovering and kindling your first Campfire Waystation unlocks free character leveling from **Level 1 to Level 20** and opens the **10:1 Gemstone Exchange**.
+> - **The Poe (`0,-1` to `0,-2`)**: Helping the lantern-spirit back to its sanctuary (`0,-2`) earns a lasting companion that reveals submerged Bog Wurms and guides you through the mist.
+> - **Bedivere's Corpse & Camp (`1,-1`)**: Whether you take **Bedivere's Signet Ring** or leave it with the dead determines how Camelot loyalist guards react when you enter Border Town.
 
 ---
 
-### 6.2 Stage 2: Camelot Border Town (Levels 3–6)
+### 6.2 Stage 2: Camelot Border Town, Civilian Survival AI & Victory Map Reveal (Levels 3–6)
 
-Emerging from the bog brings you to the outer perimeter of a contested border settlement between orc territory and Camelot's heartland:
+Unlocking the **Border Town South Gate (`3,0`)** with the `rusted_gate_key` leads into a populated frontier settlement divided into three districts (`4,0` Market District, `4,-1` Barracks Quarter, and `5,0` Cathedral District):
 
-| District | Battlefield Profile |
-| :--- | :--- |
-| **Outer Perimeter** | Collapsed fortifications, abandoned orc siege engines, and burnt waystations. Your arrival point and the first line of defense. |
-| **Market District** | A fracturing market where buildings phase between intact and ruined every few seconds. Caches hold components, flasks, and blueprints. |
-| **Barracks Quarter** | The former knight garrison, now a heavily fortified holdout patrolled by Camelot's fallen champions. |
-| **Cathedral District** | Scorched grail tapestries, a defiled altar, and out-of-rhythm bells guarding the descent beneath the town. |
-
-- **Grail Sickness & The Ring**: The survivors here suffer from grail sickness. Some are calm enough to trade, some turn hostile if you linger too close, and others are already feral. If you chose to carry **Bedivere's Ring**, Camelot loyalists will brand you a grave robber on sight.
-- **Orc Raids**: Without warning, war horns echo from the southern siege camp, the sky pulses crimson, and the road back to the bog seals shut. During a raid, **every town NPC goes feral**, and orc raiders target townsfolk before they target you. You can fight to save the settlement, let the market burn, or slip toward the cathedral while the garrison is distracted—the survivors will remember what you did.
-
----
-
-### 6.3 The Three Grail Knights & The Dungeon Door
-
-Three corrupted champions patrol the Barracks and Cathedral districts. You can draw them out one by one, or challenge all three together for the ultimate reward:
-
-| Champion | Combat Archetype | Tactical Profile & Counterplay |
+| Persona / AI Class | Role & Location | Behavior During Peace & Orc Invasion (`orc_raid_active`) |
 | :--- | :--- | :--- |
-| **Sir Percival**, *Grail Knight* | Guardian Phalanx | An immovable shield wall with a gap-closing charge. Protects his allies and regenerates shields when critically wounded—keep up pressure or flank his guard. |
-| **Sir Tristan**, *Corrupted Ranger* | Kiting Marksman | Fires rapid arrow volleys, drops smoke to break lock-on in corners, and tracks targets behind cover. Fragile once cornered, lethal if you stand still. |
-| **Sir Bors**, *Berserk Striker* | Relentless Brawler | Grows stronger with every consecutive strike he lands and enrages at half health. Watch for the windup tell on his execution lunge and sidestep off-axis. |
+| **Non-Combative Civilians** (`npcAiClass: 'civilian_non_combat'`) | **Quartermaster Garrick**, **Old Aldous**, **Mirella**, **Master Oswin**, **Sister Elspeth**, **Brother Caelum**, **Wounded Scout Hale** & **Townsfolk** | **Never initiate combat against the player** (`provokedByPlayer === false`) unless struck first by the pilot. During an Orc Raid (`orc_raid_active`), civilians flee from Orc Raiders toward shelter while raiders actively hunt them. |
+| **Militant Guards** (`npcAiClass: 'militant_guard'`) | **Border Town Guards** & **Loyalist Sentries** | Actively engage Orc Raiders during invasions to defend civilians. Only turn hostile toward the pilot if attacked first or if a Camelot loyalist spots you carrying Bedivere's stolen Signet Ring (`bedivere_ring_choice === 'taken'`). |
 
-- **The Cathedral Dungeon Door**: At the far end of the Cathedral, a stone staircase descends into mist toward the Camelot Waygate. There are **three distinct ways** to unseal the door—**by force** (through the Three Knights), **by exploration** (uncovering hidden mechanisms across the phasing districts), or **by trust** (proving yourself to the town during orc raids).
+- **Victory in Border Town Defense (`border_town_raid_victory`)**: Repelling the Orc Invasion wave sets `border_town_raid_victory = true`, **reveals the safe northern perimeter route around The Bog to the `NW` Cathedral Courtyard breach (`3,0 → 3,-2 → 2,-2 → 2,2`) on your Local Mini-Map (`MAP` tab)**, and unlocks gratitude dialogue from survivors directing you to the three Bog Knight Mini-Dungeons (`-1,2`, `1,2`, `2,-2`) and the West Cathedral Sanctum (`2,1`).
 
 ---
 
-### 6.4 Whispers, Rumors & What Lies Ahead
+### 6.3 Stage 3: The Secret Lady of the Lake Sanctum (`2,1`) & Multi-Floor Keep Conduits
 
-- **The Numbered List & The Sunken Avalon Pedestal (`2,1`)**: The three offerings written on Bedivere's list (*Tarnished Grail Chalice*, *Broken Spur of Camlann*, and *Vial of Avalon Dew*) are guarded by the three branch bosses of The Bog (`-2,1`, `1,-2`, and `4,-1`). Pilots who defeat **King Arthur** in Camelot, gather all three offerings, and step south from *The Whispering Reeds* (`2,0`) into the `40×30` **Lady of the Lake Arena (`2,1`)** can place them upon the **Sunken Avalon Pedestal (`^`)** on the center island to awaken **The Lady of the Lake** and claim **The Scabbard of Avalon** for **Excalibur**.
-- **Hidden Blueprints**: Phasing walls and tucked-away caches in Border Town conceal standalone hardware and weapon modifications for pilots who watch the desynchronization cycle closely.
-- **Beyond the Staircase**: The **Orc Encampment**, the **Deep Dungeon**, **Camelot's Interior**, the other worlds of `u00`, and opt-in **Æther Incursions** await past the borderlands.
+- **Dynamic 3-Relic Inventory Verification**: At the center of the **West Cathedral Sub-Vault & Lady of the Lake Sanctum (`2,1`)** stands the **Lake Shrine Pedestal (`!`)**. Interacting with the pedestal dynamically checks your inventory and clear flags for all **3 Bog Knight Relics** (`bedivere_relic_chalice`, `bedivere_relic_spur`, and `bedivere_relic_dew`). Offering all three awakens the optional secret boss **The Lady of the Lake**, whose defeat awards **The Scabbard of Avalon** (`scabbard_of_avalon`, Lore-Bound companion relic for **Excalibur**).
+- **Multi-Floor Dungeon Conduits (`Looping`, `Linear`, `Roundhouse`)**: Conduits (`Q`) at the Bog Threshold (`3,2`), West Cathedral Sub-Vault (`2,1`), and all four Spoke Capital Knight Keeps (`8,-1`, `8,1`, `8,2`, `9,-1`) allow you to dive into coherent multi-floor dungeon architectures (`B1F–B4F` with outer floor borders and two-way floor conduits) and scale **Dungeon Depth** on full clear.
+
+---
+
+### 6.4 Stage 4: Albion Heartland Hub, Four Open Spoke Capitals & The Inner Citadel (Levels 6–10)
+
+Beyond the Border Town Cathedral (`5,0`) lies the **Albion Heartland Hub** and its four open radial **Spoke Capitals**:
+
+| Zone & Coordinate | Guardian / Landmark | Sovereign Seal / Function |
+| :--- | :--- | :--- |
+| **Albion Causeway Gate (`6,0`)** | Central Waystation Hearth (`A`) | Primary entry into Albion Outer Wards from Border Town (`5,0`). |
+| **The Artisan Bailey (`6,-1`)** | **Cyclopean Dwarf Forge** | Mastercraft Frame, Armor Blueprint (`Sets 12–15`), and Relic reforging sanctuary. |
+| **The Tournament Lists (`6,1`)** | Royal Tilt-Yard Champions | Repeatable combat trials and knightly duels. |
+| **Round Table Concourse (`8,0`)** | **Belldor Colossal Waygate (`Q`)** | Radial 4-Spoke nexus & **4-Seal Citadel Gate (`G`)** to the Inner Citadel (`9,0`). |
+| **North Spoke: Carduel (`8,-1`)** | **Sir Gawain** (*The Green Chapel Hold*) | One-way boss-gated Keep; awards **Seal of the North March** (`seal_north_march`). |
+| **West Spoke: Caer-Usk (`8,1`)** | **Sir Pellinore & Questing Beast** (*The Chapel Perilous*) | One-way boss-gated Keep; awards **Seal of the Legion** (`seal_legion`). |
+| **Southwest Spoke: Tintagael (`8,2`)** | **Sir Gareth** (*Tower of the Red Launds*) | One-way boss-gated Keep; awards **Seal of the Tide** (`seal_tide`). |
+| **East Spoke: Joyous Gard (`9,-1`)** | **Sir Lancelot** (*The Dolorous Tower*) | One-way boss-gated Keep; awards **Seal of the White Tower** (`seal_white_tower`). |
+| **Albion Inner Citadel: Castle of Maidens (`9,0`)** | **Sir Galahad**, *The Pure Sentinel* | Requires all **4 Sovereign Seals** to unbar from `8,0`; guards the approach to Pendragon Keep. |
+| **Albion Inner Citadel: High Keep of Pendragon (`10,0`)** | **King Arthur**, *Sovereign of the Broken Crown* | World Boss of Belldor (`arthur_defeated`); unseals inter-world Waygate alignment across `u00`. |
 
 [↑ Back to Master Index](#-master-index-table-of-contents)
 

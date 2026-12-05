@@ -4,6 +4,8 @@
  */
 
 import { getEffectiveRoomCoord, getRoomDimensions, TILE_SIZE } from '../../../../../../constants';
+import { hasAllFourSovereignSeals } from '../../../../../items/quest/belldor';
+import { LOCAL_ROOM_REGISTRY } from '../../../../index';
 import { parseBogDungeonRoomCoord } from '../../../../overworld/topology';
 import { drawBase64Sprite } from '../../../../../../systems/render/spriteAtlasCache';
 import { TileDefinition } from '../../../../../../types';
@@ -24,6 +26,23 @@ export const rustedGateTile: TileDefinition = {
   checkSolid(state, roomKey) {
     if (state.flags?.orc_raid_active) return true;
     const effRoom = getEffectiveRoomCoord(state);
+    if (roomKey === '8,0' || effRoom === '8,0') {
+      return (
+        !hasAllFourSovereignSeals(state.inventorySlots, state.flags) &&
+        !state.unlockedGates?.['8,0'] &&
+        !state.bypassProgressionGates
+      );
+    }
+    const miniSpec =
+      LOCAL_ROOM_REGISTRY[roomKey]?.miniDungeonSpec ||
+      LOCAL_ROOM_REGISTRY[effRoom]?.miniDungeonSpec;
+    if (miniSpec?.bossGatedExit) {
+      return (
+        !state.flags?.[miniSpec.bossClearFlag] &&
+        !state.unlockedGates?.[roomKey] &&
+        !state.unlockedGates?.[effRoom]
+      );
+    }
     const dngInfo = parseBogDungeonRoomCoord(roomKey) || parseBogDungeonRoomCoord(effRoom);
     if (dngInfo) {
       if (dngInfo.requiredGateFlag) {
@@ -45,22 +64,38 @@ export const rustedGateTile: TileDefinition = {
   },
   renderLayer1(g, tx, ty, sx, sy, state) {
     const effRoom = getEffectiveRoomCoord(state);
+    const miniSpec =
+      LOCAL_ROOM_REGISTRY[state.room]?.miniDungeonSpec ||
+      LOCAL_ROOM_REGISTRY[effRoom]?.miniDungeonSpec;
     const dngInfo = parseBogDungeonRoomCoord(state.room) || parseBogDungeonRoomCoord(effRoom);
+    const isCitadelGate = state.room === '8,0' || effRoom === '8,0';
     const isOpen =
       !state.flags?.orc_raid_active &&
-      (dngInfo
+      (isCitadelGate
         ? Boolean(
-            (dngInfo.requiredGateFlag && state.flags?.[dngInfo.requiredGateFlag]) ||
-              state.unlockedGates[state.room] ||
-              state.unlockedGates[effRoom]
+            hasAllFourSovereignSeals(state.inventorySlots, state.flags) ||
+              state.unlockedGates['8,0'] ||
+              state.bypassProgressionGates
           )
-        : Boolean(
-            state.unlockedGates[state.room] ||
-              state.unlockedGates[effRoom] ||
-              state.clearedRooms[state.room] ||
-              state.clearedRooms[effRoom] ||
-              state.flags?.bog_exit_revealed
-          ));
+        : miniSpec?.bossGatedExit
+          ? Boolean(
+              state.flags?.[miniSpec.bossClearFlag] ||
+                state.unlockedGates[state.room] ||
+                state.unlockedGates[effRoom]
+            )
+          : dngInfo
+            ? Boolean(
+                (dngInfo.requiredGateFlag && state.flags?.[dngInfo.requiredGateFlag]) ||
+                  state.unlockedGates[state.room] ||
+                  state.unlockedGates[effRoom]
+              )
+            : Boolean(
+                state.unlockedGates[state.room] ||
+                  state.unlockedGates[effRoom] ||
+                  state.clearedRooms[state.room] ||
+                  state.clearedRooms[effRoom] ||
+                  state.flags?.bog_exit_revealed
+              ));
 
     const { rows } = getRoomDimensions();
     let stairBase64 = bogTiles_15_12; // Default East transition stairs

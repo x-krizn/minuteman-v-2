@@ -177,14 +177,15 @@ function resolveLandmarkForTile(
     };
   }
   if (ch === 'D') {
+    if (state.room !== '-4,0') return null;
     return {
       id: `lm:D:${tx},${ty}`,
       char: 'D',
       tx,
       ty,
-      label: formatOrionLoreLabel('Drop-Pod Anchor', devMode),
+      label: formatOrionLoreLabel('Training Bay Hatch', devMode),
       category: 'drop_pod',
-      statusLabel: 'Spawn Sanctuary',
+      statusLabel: 'Training Bay',
       color: '#38bdf8',
     };
   }
@@ -818,6 +819,43 @@ export const LocalMiniMapCanvas: React.FC<LocalMiniMapCanvasProps> = ({ state })
           g.fillStyle = '#bae6fd';
           g.fillText(zone.title, labelX, labelY);
         }
+      }
+
+      // 2c. When Border Town Orc Invasion is repelled (`border_town_raid_victory`), draw the revealed
+      // Safe Northern Bog Route around The Bog to the NW Flooded Cathedral Courtyard breach (`2,2`)
+      if (isExpanse && state.flags?.border_town_raid_victory) {
+        const safeWaypoints = [
+          { tx: 100, ty: 117, label: 'SOUTH GATE [3,0]' },
+          { tx: 130, ty: 117, label: 'BOG THRESHOLD [3,2]' },
+          { tx: 130, ty: 90, label: 'FIRST CAMPFIRE [0,0]' },
+          { tx: 130, ty: 36, label: 'ROOT HOLLOW [0,-2]' },
+          { tx: 95, ty: 36, label: 'SAFE NORTHERN ROUTE [3,-2]' },
+          { tx: 95, ty: 56, label: 'NW COURTYARD BREACH [2,2]' },
+        ];
+        g.save();
+        g.strokeStyle = '#34d399';
+        g.lineWidth = 2;
+        g.setLineDash([4, 3]);
+        g.beginPath();
+        safeWaypoints.forEach((wp, idx) => {
+          const sx = Math.floor(CANVAS_W * 0.5 + (wp.tx - centerTileX) * tilePixelSize);
+          const sy = Math.floor(CANVAS_H * 0.5 + (wp.ty - centerTileY) * tilePixelSize);
+          if (idx === 0) g.moveTo(sx, sy);
+          else g.lineTo(sx, sy);
+        });
+        g.stroke();
+        g.setLineDash([]);
+        for (const wp of safeWaypoints) {
+          const sx = Math.floor(CANVAS_W * 0.5 + (wp.tx - centerTileX) * tilePixelSize);
+          const sy = Math.floor(CANVAS_H * 0.5 + (wp.ty - centerTileY) * tilePixelSize);
+          if (sx < -20 || sx > CANVAS_W + 20 || sy < -20 || sy > CANVAS_H + 20) continue;
+          g.fillStyle = '#064e3b';
+          g.fillRect(sx - 4, sy - 4, 8, 8);
+          g.strokeStyle = '#34d399';
+          g.lineWidth = 1.5;
+          g.strokeRect(sx - 4, sy - 4, 8, 8);
+        }
+        g.restore();
       }
     }
 

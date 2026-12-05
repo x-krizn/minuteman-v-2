@@ -1614,7 +1614,7 @@ export function resolveRoomLightingProfile(
             radius: isChunkLanternLit ? 46 : isLit ? 40 : 14,
             color: isChunkLanternLit ? '#38bdf8' : isLit ? '#38bdf8' : '#d97706',
           });
-        } else if (ch === 'D') {
+        } else if (ch === 'D' && state.room === '-4,0') {
           staticLightAnchors.push({ x: cx, y: cy, radius: 20, color: '#e11d48' });
         } else if (ch === 'Q') {
           staticLightAnchors.push({ x: cx, y: cy, radius: 24, color: '#22d3ee' });
@@ -2468,7 +2468,7 @@ export function drawDynamicLightingAndBloomPass(
             color: isHelped ? '#38bdf8' : '#d97706',
             intensity: isHelped ? 0.30 : 0.18,
           });
-        } else if (ch === 'D') {
+        } else if (ch === 'D' && state.room === '-4,0') {
           lights.push({
             x: cx,
             y: cy - 4,

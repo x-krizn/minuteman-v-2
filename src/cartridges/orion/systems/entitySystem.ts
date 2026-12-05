@@ -269,21 +269,21 @@ export function spawnRoomEnemies(
       > = {
         '-1,2': {
           flag: 'bog_relic_boss_1',
-          title: 'Sunken Timber Goliath (Relic Guardian I)',
+          title: 'Sir Percival & Reliquary Wurm (Relic Guardian I)',
           color: '#f59e0b',
           hpMult: 1.35,
           dmgMult: 1.15,
         },
         '1,2': {
           flag: 'bog_relic_boss_2',
-          title: 'Drowned Cloister Warden (Relic Guardian II)',
+          title: 'Sir Tristan & Chapel Warden (Relic Guardian II)',
           color: '#38bdf8',
           hpMult: 1.35,
           dmgMult: 1.15,
         },
         '2,-2': {
           flag: 'bog_relic_boss_3',
-          title: 'Mist-Fen Elder Leviathan (Relic Guardian III)',
+          title: 'Sir Bors & Mire Chieftain (Relic Guardian III)',
           color: '#a855f7',
           hpMult: 1.4,
           dmgMult: 1.2,
@@ -751,6 +751,19 @@ export function updateEnemies(
           const nextCount = Math.min(3, Number(state.flags.bedivere_list_items || 0) + 1);
           state.flags.bedivere_list_items = nextCount;
           addOrionInventoryItem(state, 'bedivere_relic', 1);
+          if (relicFlag === 'bog_relic_boss_1') {
+            state.flags.mini_dng_percival_cleared = true;
+            state.unlockedGates['-1,2'] = true;
+            addOrionInventoryItem(state, 'bedivere_relic_chalice', 1);
+          } else if (relicFlag === 'bog_relic_boss_2') {
+            state.flags.mini_dng_tristan_cleared = true;
+            state.unlockedGates['1,2'] = true;
+            addOrionInventoryItem(state, 'bedivere_relic_spur', 1);
+          } else {
+            state.flags.mini_dng_bors_cleared = true;
+            state.unlockedGates['2,-2'] = true;
+            addOrionInventoryItem(state, 'bedivere_relic_dew', 1);
+          }
           spawnParticles(
             state,
             e.x,
@@ -758,15 +771,15 @@ export function updateEnemies(
             e.z + 12,
             14,
             '#fde047',
-            `BEDIVERE RELIC (${nextCount}/3)`
+            `KNIGHT RELIC (${nextCount}/3)`
           );
           soundSystem.playPowerup();
           const relicMsg =
             relicFlag === 'bog_relic_boss_1'
-              ? `SUNKEN TIMBER GOLIATH VANQUISHED! · RECOVERED BEDIVERE RELIC I: CHALICE OF THE WEEPING WILLOW (${nextCount}/3)`
+              ? `SIR PERCIVAL VANQUISHED! · RECOVERED KNIGHT RELIC I: TARNISHED GRAIL CHALICE (${nextCount}/3)`
               : relicFlag === 'bog_relic_boss_2'
-                ? `DROWNED CLOISTER WARDEN VANQUISHED! · RECOVERED BEDIVERE RELIC II: SILVER ASTROLABE OF AVALON (${nextCount}/3)`
-                : `MIST-FEN ELDER LEVIATHAN VANQUISHED! · RECOVERED BEDIVERE RELIC III: TARNISHED SCABBARD OF EXCALIBUR (${nextCount}/3)`;
+                ? `SIR TRISTAN VANQUISHED! · RECOVERED KNIGHT RELIC II: BROKEN SPUR OF CAMLANN (${nextCount}/3)`
+                : `SIR BORS VANQUISHED! · RECOVERED KNIGHT RELIC III: VIAL OF AVALON DEW (${nextCount}/3)`;
           ctx.say(relicMsg);
           notifyOrionStateChange();
         }
@@ -780,6 +793,7 @@ export function updateEnemies(
         const remainingOrcs = state.enemies.filter((rem) => rem.faction === 'orc');
         if (remainingOrcs.length === 0) {
           state.flags.orc_raid_active = false;
+          state.flags.border_town_raid_victory = true;
           const survivors = Math.max(
             1,
             state.enemies.filter((rem) => rem.faction === 'npc').length
@@ -789,14 +803,17 @@ export function updateEnemies(
           for (const rem of state.enemies) {
             if (
               rem.type === 'town_npc' &&
-              (!rem.isLoyalist || state.flags.bedivere_ring_choice !== 'taken')
+              (!rem.isLoyalist || state.flags.bedivere_ring_choice !== 'taken') &&
+              !rem.provokedByPlayer
             ) {
               rem.npcDisposition = 'calm';
               rem.faction = 'npc';
             }
           }
           soundSystem.playPowerup();
-          ctx.say(`ORC RAID REPELLED! TOWN TRUST: ${state.flags.town_trust}/3`);
+          ctx.say(
+            `ORC INVASION REPELLED! SAFE NORTHERN BOG ROUTE TO NW CATHEDRAL BREACH [2,2] REVEALED ON MAP!`
+          );
           notifyOrionStateChange();
         }
       }
@@ -807,6 +824,41 @@ export function updateEnemies(
       if (remainingHostiles.length === 0 && defeatedFaction !== 'poe' && !isChunkedExpanseRoom(state.room)) {
         state.clearedRooms[state.room] = true;
         state.clearedRooms[getCanonicalRoomPersistenceKey(state, state.room)] = true;
+      }
+
+      // Check progression Mini-Dungeon / Spoke Keep boss clear on room or Expanse chunk block
+      const effRoomCoord = `${state.rx},${state.ry}`;
+      const miniRoomKey = ORION_ROOM_METADATA[state.room]?.miniDungeonSpec
+        ? state.room
+        : ORION_ROOM_METADATA[effRoomCoord]?.miniDungeonSpec
+          ? effRoomCoord
+          : null;
+      const miniSpec = miniRoomKey ? ORION_ROOM_METADATA[miniRoomKey]?.miniDungeonSpec : undefined;
+      if (miniRoomKey && miniSpec && !state.flags[miniSpec.bossClearFlag]) {
+        const localRemaining = isChunkedExpanseRoom(state.room)
+          ? remainingHostiles.filter((rem) => Math.hypot(rem.x - e.x, rem.y - e.y) < 160)
+          : remainingHostiles;
+        if (localRemaining.length === 0 || e.isDungeonGuardian) {
+          state.flags[miniSpec.bossClearFlag] = true;
+          state.unlockedGates[miniRoomKey] = true;
+          state.unlockedGates[state.room] = true;
+          if (!isChunkedExpanseRoom(state.room) && rooms[state.room]) {
+            rooms[state.room] = rooms[state.room].map((r) => r.replace(/G/g, ':'));
+          }
+          if (
+            miniSpec.relicRewardItemId &&
+            !state.inventorySlots.some((s) => s.itemId === miniSpec.relicRewardItemId)
+          ) {
+            addOrionInventoryItem(state, miniSpec.relicRewardItemId, 1);
+          }
+          soundSystem.playPowerup();
+          if (miniSpec.bossClearFlag === 'first_orc_party_cleared') {
+            ctx.say(
+              'FIRST ORC PARTY DEFEATED! NORTHERN PASSAGE UNSEALED TO BEDIVERE’S CAMP [1,-1]!'
+            );
+          }
+          notifyOrionStateChange();
+        }
       }
 
       // Looping Dungeon Task Step 1: Defeating the Floor 4 Boss in `dng_f4_r3` grants the key to the sealed room on Floor 2 (`dng_f2_r5` / cell `e`)

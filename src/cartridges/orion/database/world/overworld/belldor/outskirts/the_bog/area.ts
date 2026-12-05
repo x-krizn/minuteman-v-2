@@ -45,7 +45,7 @@ export const m00TheBogArea: AreaWikiDefinition = {
     room: '0,0',
     x: 128,
     y: 88,
-    lore: 'First sheltered campfire clearing three rooms east of the drop-pod crash site.',
+    lore: 'First sheltered campfire clearing along the dry stone causeway east of the Starting Clearing.',
   },
   lootPool: {
     equipmentIds: [
@@ -63,21 +63,21 @@ export const m00TheBogArea: AreaWikiDefinition = {
     equipmentDropChance: 0.45,
   },
   zoneFeatures: [
-    { name: 'Drop-Pod Cheat Room Door & Expanse Waygate', status: 'LOCKED', coord: '-3,0' },
-    { name: 'Sunken Bog Expanse (100x90 Dynamic 10x10 Chunks)', status: 'LOCKED', coord: '-3,-1' },
+    { name: 'Starting Clearing (SE Dry Stone Causeway)', status: 'LOCKED', coord: '-3,0' },
+    { name: 'Sunken Bog Expanse (26x18 Seamless Chunks)', status: 'LOCKED', coord: '-3,-1' },
     { name: 'Downed trees trail', status: 'LOCKED', coord: '-2,0' },
     { name: 'First Campfire (Respawn & Transit)', status: 'LOCKED', coord: '0,0' },
     {
       name: 'The Poe & Poe Lantern (2-room branch)',
-      detail: '5 rooms from Drop Pod; missable side branch',
+      detail: 'North of the First Campfire across the elevated bridge',
       status: 'LOCKED',
       coord: '0,-2',
     },
     {
       name: "Bedivere's corpse",
-      detail: 'En route to Main Bog; ring + list',
+      detail: 'Northern camp above the First Orc Party; Rusted Iron Key & Knightly Register',
       status: 'LOCKED',
-      coord: '1,0',
+      coord: '1,-1',
     },
     { name: 'Main Bog Entrance & Corrosive Water', status: 'LOCKED', coord: '3,0' },
     {

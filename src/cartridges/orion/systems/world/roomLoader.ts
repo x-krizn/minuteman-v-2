@@ -24,6 +24,7 @@ import {
   AetherNodeType,
   ContextualLootPool,
   EnemySpawnMap,
+  MiniDungeonRuleSpec,
   RoomDefinition,
   RoomLightingProfile,
 } from '../../types';
@@ -40,6 +41,7 @@ export interface OrionRoomMetadata {
   lighting?: RoomLightingProfile;
   lootPool?: ContextualLootPool;
   enemySpawnTypes?: EnemySpawnMap;
+  miniDungeonSpec?: MiniDungeonRuleSpec;
   regionId: string;
   areaId: string;
   mapId: string;
@@ -604,6 +606,7 @@ function assembleNestedWorld(): void {
       lighting: resolvedRoom.lighting,
       lootPool: resolvedRoom.lootPool,
       enemySpawnTypes: resolvedRoom.enemySpawnTypes,
+      miniDungeonSpec: resolvedRoom.miniDungeonSpec,
       regionId: regionDef.id,
       areaId: areaDef.id,
       mapId,

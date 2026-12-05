@@ -13,7 +13,20 @@ import type {
 import { room4Neg1BorderTownBarracks } from './belldor/camelot_heartland/border_town/map_barracks';
 import { room50BorderTownCathedral } from './belldor/camelot_heartland/border_town/map_cathedral';
 import { room40BorderTownMarket } from './belldor/camelot_heartland/border_town/map_market';
-import { room60WaygateSanctum } from './belldor/camelot_heartland/camelot_interior/map_waygate_depths';
+import {
+  room81CaerUskChapelPerilous,
+  room82TintagaelRedLaunds,
+  room8Neg1CarduelGreenChapel,
+  room9Neg1JoyousGardDolorousTower,
+} from './belldor/camelot_heartland/camelot_interior/map_spoke_capitals';
+import {
+  room100HighKeepPendragon,
+  room60WaygateSanctum,
+  room61TournamentLists,
+  room6Neg1ArtisanBailey,
+  room80RoundTableConcourse,
+  room90CastleOfMaidens,
+} from './belldor/camelot_heartland/camelot_interior/map_waygate_depths';
 import { room31OrcEncampmentSiege } from './belldor/outskirts/orc_encampment/map_siege_camp';
 import {
   mapBogChunkedExpanse,
@@ -38,6 +51,7 @@ import {
   room0Neg1RuinBranch,
   room0Neg2PoeLanternSanctuary,
   room10SunkenPylonTrail,
+  room1Neg1BedivereCamp,
   roomCheatPodBay,
   roomDownedTreesEast,
   roomDownedTreesWest,
@@ -106,6 +120,7 @@ const AUTHORED_OVERWORLD_ROOMS: RoomDefinition[] = [
   room0Neg1RuinBranch,
   room0Neg2PoeLanternSanctuary,
   room10SunkenPylonTrail,
+  room1Neg1BedivereCamp,
   room02SunkenBellTowerSteps,
   room12DrownedCloisterSanctum,
   room20DeepBogMaze,
@@ -122,6 +137,15 @@ const AUTHORED_OVERWORLD_ROOMS: RoomDefinition[] = [
   room4Neg1BorderTownBarracks,
   room50BorderTownCathedral,
   room60WaygateSanctum,
+  room6Neg1ArtisanBailey,
+  room61TournamentLists,
+  room80RoundTableConcourse,
+  room8Neg1CarduelGreenChapel,
+  room81CaerUskChapelPerilous,
+  room82TintagaelRedLaunds,
+  room9Neg1JoyousGardDolorousTower,
+  room90CastleOfMaidens,
+  room100HighKeepPendragon,
   room70TyrranusWaygateLanding,
 ];
 

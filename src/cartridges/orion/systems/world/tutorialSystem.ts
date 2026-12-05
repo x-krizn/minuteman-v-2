@@ -23,6 +23,11 @@ import {
 } from '../../database/equipment/weapons';
 import { ARMOR_BLUEPRINTS } from '../../database/items/blueprints';
 import {
+  countBrokenSovereignSeals,
+  countRecoveredBogKnightRelics,
+  hasAllFourSovereignSeals,
+} from '../../database/items/quest/belldor/atlas_relics_and_seals';
+import {
   ACTION_MODIFICATION_CATALOG,
   CANONICAL_HARDWARE_CATALOG,
   findHardwareItemByNameOrId,
@@ -146,6 +151,10 @@ export function enterDungeonRoomByCoord(
   state.flags[`dng_depth_${dungeonId}`] = clampedDepth;
   state.flags[`dng_floor_${dungeonId}`] = targetFloor;
   state.flags.bog_dungeon_loop = clampedDepth;
+  const currentEff = getEffectiveRoomCoord(state);
+  if (!isBogSunkenCryptDungeonRoom(currentEff)) {
+    state.flags.dungeon_surface_return_room = currentEff;
+  }
   state.flags.bog_dungeon_floor = targetFloor;
   const prevMaxLoop = Number(state.flags.bog_dungeon_max_loop || 1);
   if (clampedDepth > prevMaxLoop) {
@@ -230,15 +239,20 @@ export function enterBogSunkenCryptFloor(
 }
 
 /**
- * Extracts the pilot from the Sunken Bog Crypts Looping Dungeon back to the Bog Threshold Campfire & Waygate (`3,2`).
+ * Extracts the pilot from the Sunken Bog Crypts Looping Dungeon back to the surface conduit they entered from (defaulting to `'3,2'`).
  */
 export function extractFromBogSunkenCryptToCampfire(
   rooms: Record<string, string[]>,
   state: OrionState,
   ctx?: OrionCombatContext
 ): boolean {
-  const placement = getUnifiedBogRoomPlacement('3,2');
-  const unifiedPos = convertBogRoomPosToUnifiedPx('3,2', 168, 88, 18, 13);
+  const returnCoord = String(state.flags?.dungeon_surface_return_room || '3,2');
+  const placement = getUnifiedBogRoomPlacement(returnCoord);
+  const targetGrid = ORION_TUTORIAL_ROOMS[returnCoord] || rooms[returnCoord];
+  const { cols, rows, widthPx, heightPx } = getRoomDimensions(targetGrid);
+  const localX = Math.round((widthPx || 160) * 0.5);
+  const localY = Math.round((heightPx || 144) * 0.5);
+  const unifiedPos = convertBogRoomPosToUnifiedPx(returnCoord, localX, localY, cols, rows);
 
   state.frame.integrity = state.frame.maxIntegrity || 200;
   state.frame.state = 'Operational';
@@ -254,11 +268,12 @@ export function extractFromBogSunkenCryptToCampfire(
     state.x = unifiedPos.x;
     state.y = unifiedPos.y;
   } else {
-    state.room = '3,2';
-    state.rx = 3;
-    state.ry = 2;
-    state.x = 168;
-    state.y = 88;
+    const [rxStr, ryStr] = returnCoord.split(',');
+    state.room = returnCoord;
+    state.rx = Number(rxStr) || 3;
+    state.ry = Number(ryStr) || 2;
+    state.x = localX;
+    state.y = localY;
   }
   state.z = 0;
   state.vz = 0;
@@ -283,7 +298,7 @@ export function extractFromBogSunkenCryptToCampfire(
   }
   soundSystem.playPowerup();
   const loopCycle = Math.max(1, Number(state.flags?.bog_dungeon_loop || 1));
-  const msg = `EXTRACTED VIA WAYGATE -> BOG THRESHOLD CAMPFIRE [3,2] (LOOP ${loopCycle} SPOILS SECURED)`;
+  const msg = `EXTRACTED VIA CONDUIT -> [${returnCoord}] (DEPTH ${loopCycle} SPOILS SECURED)`;
   if (ctx) {
     ctx.say(msg);
   } else {
@@ -402,14 +417,23 @@ export function awakenLadyOfTheLake(state: OrionState, ctx?: OrionCombatContext)
   const existing = state.enemies.some((e) => e.type === 'lady_of_the_lake');
   if (existing || state.flags.lady_of_the_lake_defeated) return false;
 
-  const relicCount = Number(state.flags.bedivere_list_items || 0);
+  const relicCount = countRecoveredBogKnightRelics(state.inventorySlots, state.flags);
   if (relicCount < 3 && !state.bypassProgressionGates) {
+    const hasChalice =
+      Boolean(state.flags.bog_relic_boss_1 || state.flags.mini_dng_percival_cleared) ||
+      state.inventorySlots.some((s) => s.itemId === 'bedivere_relic_chalice' && s.count > 0);
+    const hasSpur =
+      Boolean(state.flags.bog_relic_boss_2 || state.flags.mini_dng_tristan_cleared) ||
+      state.inventorySlots.some((s) => s.itemId === 'bedivere_relic_spur' && s.count > 0);
+    const hasDew =
+      Boolean(state.flags.bog_relic_boss_3 || state.flags.mini_dng_bors_cleared) ||
+      state.inventorySlots.some((s) => s.itemId === 'bedivere_relic_dew' && s.count > 0);
     const missing: string[] = [];
-    if (!state.flags.bog_relic_boss_1) missing.push('[-1,2] TIMBER GOLIATH');
-    if (!state.flags.bog_relic_boss_2) missing.push('[1,2] CLOISTER WARDEN');
-    if (!state.flags.bog_relic_boss_3) missing.push('[2,-2] MIST-FEN LEVIATHAN');
+    if (!hasChalice) missing.push('[-1,2] SIR PERCIVAL (GRAIL CHALICE)');
+    if (!hasSpur) missing.push('[1,2] SIR TRISTAN (SPUR OF CAMLANN)');
+    if (!hasDew) missing.push('[2,-2] SIR BORS (AVALON DEW)');
     const missingText = missing.length > 0 ? ` · REMAINING: ${missing.join(', ')}` : '';
-    const msg = `THE LAKE SHRINE HAS THREE RECESSES (${relicCount}/3 RELICS RECOVERED)${missingText}`;
+    const msg = `THE LAKE SHRINE HAS THREE RECESSES (${relicCount}/3 BOG KNIGHT RELICS RECOVERED)${missingText}`;
     soundSystem.playMenuBeep();
     if (ctx) {
       ctx.say(msg);
@@ -429,7 +453,7 @@ export function awakenLadyOfTheLake(state: OrionState, ctx?: OrionCombatContext)
 
   soundSystem.playPowerup();
   const msg =
-    'THE THREE RELICS RESONATE ON THE ISLAND SHRINE — THE LADY OF THE LAKE RISES FROM THE SURROUNDING WATERS!';
+    'THE THREE BOG KNIGHT RELICS RESONATE ON THE ISLAND SHRINE — THE LADY OF THE LAKE RISES FROM THE SURROUNDING WATERS!';
   if (ctx) {
     ctx.say(msg);
   } else {
@@ -517,14 +541,13 @@ export function checkWorldInteractivePrompt(
     candidateText = nearbyCalmNpc.isLoyalist ? '[A] SPEAK' : '[A] TRADE';
     candidateWx = nearbyCalmNpc.x;
     candidateWy = nearbyCalmNpc.y;
-  } else if (currentTile === 'D' || facingTile === 'D') {
+  } else if ((currentTile === 'D' || facingTile === 'D') && state.room === '-4,0') {
     const dTx = isFacingTargetTile('D') ? ax : tx;
     const dTy = isFacingTargetTile('D') ? ay : ty;
     candidateWx = dTx * TILE_SIZE + 8;
     candidateWy = dTy * TILE_SIZE + 8;
     candidateKey = `${state.room}:D`;
-    candidateText =
-      state.room === '-4,0' ? '[A] RETURN TO WORLD' : '[A] ENTER TRAINING ROOM';
+    candidateText = '[A] RETURN TO WORLD';
   } else if (currentTile === 'A' || facingTile === 'A') {
     const aTx = isFacingTargetTile('A') ? ax : tx;
     const aTy = isFacingTargetTile('A') ? ay : ty;
@@ -627,7 +650,7 @@ export function checkWorldInteractivePrompt(
         !state.flags.lady_of_the_lake_defeated &&
         !state.enemies.some((e) => e.type === 'lady_of_the_lake')
       ) {
-        const relicCount = Number(state.flags.bedivere_list_items || 0);
+        const relicCount = countRecoveredBogKnightRelics(state.inventorySlots, state.flags);
         candidateKey = `2,1:lake_shrine:${relicCount}`;
         candidateText =
           relicCount >= 3 || state.bypassProgressionGates
@@ -818,12 +841,16 @@ export function performDirectWorldInteraction(
       Math.hypot(e.x - state.x, e.y - state.y) < 24
   );
   if (nearbyCalmNpc) {
+    const roleId = nearbyCalmNpc.npcRoleId || '';
     if (nearbyCalmNpc.isLoyalist) {
       if (state.flags.bedivere_ring_choice === 'taken') {
+        nearbyCalmNpc.provokedByPlayer = true;
         nearbyCalmNpc.npcDisposition = 'feral';
         nearbyCalmNpc.faction = 'hostile';
         soundSystem.playMenuBeep();
-        ctx.say('THE SURVIVOR SPOTS BEDIVERE’S RING IN YOUR IRON GRIP: "YOU ROBBED HIS CORPSE!"');
+        ctx.say(
+          `${nearbyCalmNpc.name.toUpperCase()} SPOTS BEDIVERE’S RING IN YOUR IRON GRIP: "YOU ROBBED HIS CORPSE!"`
+        );
       } else {
         soundSystem.playSelect();
         if (!state.lootedCaches[`npc_gift:${nearbyCalmNpc.id}`]) {
@@ -832,11 +859,21 @@ export function performDirectWorldInteraction(
           const giftedHeater = unlockEquipmentItem(state, 'heater_shield');
           ctx.say(
             giftedHeater
-              ? '"YOU LEFT BEDIVERE’S RING IN PEACE. TAKE THIS SHIELD AND VIAL FOR THE ROAD AHEAD."'
-              : '"YOU LEFT BEDIVERE’S RING IN PEACE. TAKE THIS RESTORATIVE VIAL."'
+              ? `${nearbyCalmNpc.name.toUpperCase()}: "YOU LEFT BEDIVERE’S RING IN PEACE. TAKE THIS SHIELD AND VIAL FOR THE ROAD AHEAD."`
+              : `${nearbyCalmNpc.name.toUpperCase()}: "YOU LEFT BEDIVERE’S RING IN PEACE. TAKE THIS RESTORATIVE VIAL."`
+          );
+        } else if (state.flags.border_town_raid_victory) {
+          ctx.say(
+            `${nearbyCalmNpc.name.toUpperCase()}: "WE CHARTED THE SAFE NORTHERN BOG ROUTE ON YOUR MAP TO THE NW CATHEDRAL COURTYARD BREACH [2,2]! CLAIM THE 3 BOG KNIGHT RELICS AT [-1,2] PERCIVAL, [1,2] TRISTAN & [2,-2] BORS!"`
+          );
+        } else if (roleId === 'npc_elspeth') {
+          ctx.say(
+            'SISTER ELSPETH: "THE WEST CATHEDRAL SANCTUM [2,1] ONLY ANSWERS ONE WHO BEARS THE THREE BOG KNIGHT RELICS."'
           );
         } else {
-          ctx.say('"THREE COUNTERWEIGHT LEVERS AND FOUR FALLEN KNIGHTS SEAL THE CATHEDRAL DOORS..."');
+          ctx.say(
+            `${nearbyCalmNpc.name.toUpperCase()}: "DEFEND THE TOWN FROM THE ORC INVASION AND WE WILL CHART THE SAFE NORTHERN BOG TRAIL TO THE NW COURTYARD BREACH [2,2]."`
+          );
         }
       }
     } else {
@@ -854,22 +891,29 @@ export function performDirectWorldInteraction(
           const gName = getWeaponDefinition(nextGear)?.name || nextGear.toUpperCase();
           soundSystem.playPowerup();
           ctx.say(
-            `THE SCAVENGER PRESSES A VIAL AND A SALVAGED ${gName.toUpperCase()} INTO YOUR HEAVY HAND.`
+            `${nearbyCalmNpc.name.toUpperCase()} BARTERS A VIAL AND A SALVAGED ${gName.toUpperCase()} FOR 15 SCRAP.`
           );
         } else {
           soundSystem.playCoin();
-          ctx.say('THE SCAVENGER TRADES A GREEN VIAL FOR A HANDFUL OF TARNISHED SCRAP.');
+          ctx.say(`${nearbyCalmNpc.name.toUpperCase()} TRADES A GREEN VIAL FOR 15 PIECES OF SCRAP.`);
         }
+      } else if (state.flags.border_town_raid_victory) {
+        soundSystem.playSelect();
+        ctx.say(
+          `${nearbyCalmNpc.name.toUpperCase()}: "THANK YOU FOR SAVING BORDER TOWN! FOLLOW THE NORTHERN BOG PERIMETER [3,-2 -> 2,-2] TO THE NW COURTYARD BREACH [2,2]!"`
+        );
       } else {
         soundSystem.playMenuBeep();
-        ctx.say('"BRING FIFTEEN PIECES OF SCRAP FROM THE MIRE IF YOU WANT SUPPLIES, STRANGER."');
+        ctx.say(
+          `${nearbyCalmNpc.name.toUpperCase()}: "BRING 15 PIECES OF SCRAP IF YOU WANT TO BARTER SUPPLIES, PILOT."`
+        );
       }
     }
     notifyOrionStateChange();
     return true;
   }
 
-  if (currentTile === 'D' || facingTile === 'D') {
+  if ((currentTile === 'D' || facingTile === 'D') && state.room === '-4,0') {
     if (state.room === '-4,0') {
       const savedAnchor = state.preTrainingReturnAnchor;
       if (savedAnchor) {
@@ -1124,7 +1168,9 @@ export function performDirectWorldInteraction(
       state.hasBoosterKit = true;
       unlockLevel2SecondaryWeapon(state);
       unlockEquipmentItem(state, 'khopesh');
+      addOrionInventoryItem(state, 'rusted_gate_key', 1);
       addOrionInventoryItem(state, 'bedivere_list', 1);
+      addOrionInventoryItem(state, 'bedivere_numbered_list', 1);
       addOrionInventoryItem(state, 'demantoid_flask', 1);
       setOrionFlag(state, 'scout_salvaged', true);
       state.flags.bedivere_list_collected = true;
@@ -1135,7 +1181,7 @@ export function performDirectWorldInteraction(
       syncStateGates(state);
       soundSystem.playPowerup();
       ctx.say(
-        'FROM THE FALLEN GIANT’S GRIP YOU LIFT A CURVED BLADE AND A WATER-STAINED VELLUM LIST OF THREE LOST RELICS.'
+        'FROM BEDIVERE’S CORPSE YOU RECOVER THE RUSTED GATE KEY, A CURVED BLADE, AND A NUMBERED VELLUM LIST OF THREE BOG KNIGHT RELICS.'
       );
       notifyOrionStateChange();
       return true;
@@ -1143,7 +1189,7 @@ export function performDirectWorldInteraction(
       state.flags.bedivere_ring_choice = 'taken';
       addOrionInventoryItem(state, 'bedivere_ring', 1);
       soundSystem.playCoin();
-      ctx.say('YOU PRY THE SILVER SIGNET RING FROM THE COLD IRON GAUNTLET.');
+      ctx.say('YOU PRY SIR BEDIVERE’S SILVER SIGNET RING FROM THE COLD IRON GAUNTLET.');
       notifyOrionStateChange();
       return true;
     }
@@ -1490,6 +1536,32 @@ export function performDirectWorldInteraction(
       return true;
     }
 
+    if (effectiveRoom === '8,0' || state.room === '8,0') {
+      const sealCount = countBrokenSovereignSeals(state.inventorySlots, state.flags);
+      if (
+        hasAllFourSovereignSeals(state.inventorySlots, state.flags) ||
+        state.bypassProgressionGates
+      ) {
+        state.unlockedGates['8,0'] = true;
+        state.clearedRooms['8,0'] = true;
+        const curRoom = rooms[state.room];
+        if (curRoom) {
+          rooms[state.room] = curRoom.map((r) => r.replace(/G/g, ':'));
+        }
+        soundSystem.playPowerup();
+        ctx.say(
+          'THE FOUR SOVEREIGN SEALS OF THE ROUND TABLE RESONATE — THE ALBION INNER CITADEL & CASTLE OF MAIDENS [9,0] UNSEALS!'
+        );
+        notifyOrionStateChange();
+        return true;
+      }
+      soundSystem.playMenuBeep();
+      ctx.say(
+        `THE ALBION INNER CITADEL GATE IS SEALED BY FOUR ROYAL CRESTS (${sealCount}/4 SOVEREIGN SEALS BROKEN: CARDUEL [8,-1], CAER-USK [8,1], TINTAGAEL [8,2] & JOYOUS GARD [9,-1]).`
+      );
+      return true;
+    }
+
     if (state.unlockedGates[effectiveRoom] || state.unlockedGates[state.room]) return false;
 
     const keySlotIndex = state.inventorySlots.findIndex((s) => s.itemId === 'rusted_gate_key');
@@ -1676,11 +1748,11 @@ export function executeWorldInteraction(
     return true;
   }
 
-  if (currentTile === 'D' || facingTile === 'D') {
+  if ((currentTile === 'D' || facingTile === 'D') && state.room === '-4,0') {
     const dx = facingTile === 'D' ? ax : tx;
     const dy = facingTile === 'D' ? ay : ty;
     state.contextMenu = {
-      title: state.room === '-4,0' ? 'TRAINING BAY HATCH' : 'DROP-POD HATCH',
+      title: 'TRAINING BAY HATCH',
       targetType: 'drop_pod',
       targetKey: `${state.room}:D:${dx},${dy}`,
       tx: dx,
@@ -1746,7 +1818,14 @@ export function executeWorldInteraction(
     const qy = facingTile === 'Q' ? ay : ty;
     const dngInfo = parseBogDungeonRoomCoord(effectiveRoom);
 
-    if (effectiveRoom === '3,2') {
+    if (
+      effectiveRoom === '3,2' ||
+      effectiveRoom === '2,1' ||
+      effectiveRoom === '8,-1' ||
+      effectiveRoom === '8,1' ||
+      effectiveRoom === '8,2' ||
+      effectiveRoom === '9,-1'
+    ) {
       const loopDepth = Math.max(
         1,
         Number(state.flags?.dng_depth_dng_looping || state.flags?.bog_dungeon_loop || 1)
@@ -1754,9 +1833,9 @@ export function executeWorldInteraction(
       const linDepth = Math.max(1, Number(state.flags?.dng_depth_dng_linear || 1));
       const rndDepth = Math.max(1, Number(state.flags?.dng_depth_dng_roundhouse || 1));
       state.contextMenu = {
-        title: 'DUNGEON EXPEDITION CONDUIT [3,2]',
+        title: `MULTI-FLOOR KEEP & CRYPT CONDUIT [${effectiveRoom}]`,
         subtitle:
-          'Select a dungeon architecture to dive into. Each floor is a coherent set of rooms with a defined outer border.',
+          'Select a multi-floor dungeon layout to dive into, or open the Æther Map for world transit.',
         targetType: 'waygate',
         targetKey: `${effectiveRoom}:Q:${qx},${qy}`,
         tx: qx,
@@ -1776,6 +1855,10 @@ export function executeWorldInteraction(
           {
             id: 'dungeon_enter:dng_roundhouse',
             label: `Enter Roundhouse Dungeon (Cathedral Ring · 2F 3×3 & 4×4 Rings · Depth ${rndDepth})`,
+          },
+          {
+            id: 'world_map_waygate',
+            label: 'Open Æther Map (World Transit)',
           },
           { id: 'leave', label: 'Step Back' },
         ],
@@ -1953,7 +2036,7 @@ export function executeWorldInteraction(
         ? ay
         : ty;
     if ((facingTile === '!' || currentTile === '!') && (effectiveRoom === '2,1' || state.room === '2,1')) {
-      const relicCount = Number(state.flags.bedivere_list_items || 0);
+      const relicCount = countRecoveredBogKnightRelics(state.inventorySlots, state.flags);
       state.contextMenu = {
         title: 'LAKE SHRINE PEDESTAL',
         targetType: 'water',
@@ -1969,7 +2052,7 @@ export function executeWorldInteraction(
             label:
               relicCount >= 3
                 ? 'Offer the Three Relics (Summon Lady of the Lake)'
-                : `Examine Relic Recesses (${relicCount}/3 Relics)`,
+                : `Examine Relic Recesses (${relicCount}/3 Bog Knight Relics)`,
           },
           { id: 'inspect', label: 'Inspect' },
           { id: 'leave', label: 'Step Back' },

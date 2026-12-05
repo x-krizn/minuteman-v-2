@@ -363,11 +363,43 @@ export interface RoomDefinition {
   grid: string[];
   /** Allowed doorway directions for global procedural template rooms */
   doorDirs?: Array<'N' | 'S' | 'E' | 'W'>;
+  /** Optional one-way, boss-gated, reset-on-early-leave mini-dungeon rule contract */
+  miniDungeonSpec?: MiniDungeonRuleSpec;
   cache?: {
     scrap: number;
     items: Array<{ itemId: string; count: number }>;
     toast: string;
   };
+}
+
+/**
+ * Type contract for `MiniDungeonRuleSpec` (mini-dungeon rule spec) in `world.ts`.
+ * Governs progression sub-areas in Belldor Outskirts & Cathedral Sub-Vault (`oneWayEntry`, `bossGatedExit`, `resetOnLeaveBeforeBoss`, `preserveLootedCaches`).
+ */
+export interface MiniDungeonRuleSpec {
+  id?: string;
+  miniDungeonId?: string;
+  title?: string;
+  entryRoomCoord?: string;
+  entryCoord?: string;
+  roomCoords?: string[];
+  /** Seals the entry doorway behind the pilot until `bossClearFlag` is set */
+  oneWayEntry: boolean;
+  /** Keeps the exit / progression gate sealed until the area boss is defeated */
+  bossGatedExit: boolean;
+  /** Resets all enemies, boss HP, switches, and gates if the pilot leaves for any reason before boss defeat */
+  resetOnLeaveBeforeBoss: boolean;
+  /** Preserves `state.lootedCaches` across resets so opened chests remain empty */
+  preserveLootedCaches: boolean;
+  /** Flag set in `state.flags` when the gating boss of this mini-dungeon is defeated */
+  bossClearFlag: string;
+  /** Cardinal direction blocked by the one-way entry lock while `bossClearFlag` is false */
+  lockedRetreatDir?: AetherCardinalDir;
+  /** Optional Knight Relic or progression item awarded upon clearing the gating boss */
+  relicRewardItemId?: string;
+  /** Optional Knight Guardian or boss display name */
+  guardianName?: string;
+  guardianLabel?: string;
 }
 
 /**
@@ -484,6 +516,8 @@ export interface MapDefinition {
   corridorChunks?: SetPathCorridorSpec[];
   /** Optional multi-floor dungeon layout specification (`Rooms -> Floors -> Depths`) */
   dungeonSpec?: DungeonMapSpec;
+  /** Optional one-way, boss-gated, reset-on-early-leave mini-dungeon specification */
+  miniDungeonSpec?: MiniDungeonRuleSpec;
   /** Design specification status (LOCKED vs UNDEFINED) */
   specStatus?: DesignSpecStatus;
   /** Source design document reference (e.g., bog-v2.md, border-town-v1.md, mapping-v0.md) */

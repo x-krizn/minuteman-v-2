@@ -60,6 +60,12 @@ export interface EnemyEntity {
   enraged?: boolean; // Bors <50% HP Grail Enrage
   faction?: 'hostile' | 'camelot' | 'orc' | 'npc' | 'poe';
   npcDisposition?: 'calm' | 'linger' | 'feral';
+  /** Named Border Town NPC persona identifier ('garrick' | 'aldous' | 'mirella' | 'oswin' | 'elspeth' | 'caelum' | 'hale' | 'guard' | 'civilian') */
+  npcRoleId?: string;
+  /** Border Town AI survival law ('civilian_non_combat' never attacks unless struck first; 'militant_guard' defends against orc raiders) */
+  npcAiClass?: 'civilian_non_combat' | 'militant_guard';
+  /** True only when the pilot directly strikes this NPC first */
+  provokedByPlayer?: boolean;
   isLoyalist?: boolean;
   lingerTimer?: number;
   attackAngle?: number;

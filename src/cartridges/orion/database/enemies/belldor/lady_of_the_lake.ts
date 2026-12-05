@@ -10,7 +10,7 @@ import {
   idlePatrolEnemy,
   stepEnemyWithCollision,
 } from '../../../systems/enemyHelpers';
-import { notifyOrionStateChange } from '../../../systems/stateStore';
+import { addOrionInventoryItem, notifyOrionStateChange } from '../../../systems/stateStore';
 import { EnemyEntity, EnemyWikiDefinition, OrionState } from '../../../types';
 
 /**
@@ -44,6 +44,7 @@ export const ladyOfTheLakeEnemy: EnemyWikiDefinition = {
   onDeath(state, _e, ctx) {
     state.flags = state.flags || {};
     state.flags.lady_of_the_lake_defeated = true;
+    addOrionInventoryItem(state, 'scabbard_of_avalon', 1);
     if (state.equipmentSlots) {
       state.equipmentSlots.ownedLoreBoundRelics =
         state.equipmentSlots.ownedLoreBoundRelics || {};

@@ -121,13 +121,13 @@ function isDoorwayOpeningTile(ch: string | undefined): boolean {
 
 /**
  * Checks whether a chunk `(cx, cy)` is inside or immediately adjacent (Chebyshev distance <= 1)
- * to a Sanctuary Room Node: Drop-Pod Impact Crater (`-3,0` at `cx=3..4, cy=9..10`),
- * First Campfire (`0,0` at `cx=12..13, cy=9..10`), or Bog Threshold Campfire (`3,2` at `cx=24..25, cy=9..10`).
+ * to a Sanctuary Room Node: Starting Clearing (`-3,0` at `cx=9..10, cy=9..10`),
+ * First Campfire (`0,0` at `cx=12..13, cy=9..10`), or Bog Threshold Campfire (`3,2` at `cx=12..13, cy=12..13`).
  */
 export function isNearSanctuaryRoom(cx: number, cy: number): boolean {
-  const nearDropPod = cx >= 2 && cx <= 5 && cy >= 8 && cy <= 11;
+  const nearDropPod = cx >= 8 && cx <= 11 && cy >= 8 && cy <= 11;
   const nearCampfire = cx >= 11 && cx <= 14 && cy >= 8 && cy <= 11;
-  const nearBogThresholdCampfire = cx >= 23 && cx <= 25 && cy >= 8 && cy <= 11;
+  const nearBogThresholdCampfire = cx >= 11 && cx <= 14 && cy >= 11 && cy <= 14;
   return nearDropPod || nearCampfire || nearBogThresholdCampfire;
 }
 
@@ -170,17 +170,6 @@ function stampAuthoredRoomToChunk10x9(
     }
   }
 
-  // Seal North, South, and West edges of Drop-Pod Impact Crater ('-3,0') so it forms an enclosed crater rim opening East
-  if (placement.roomCoord === '-3,0') {
-    for (let c = offsetCol; c < offsetCol + rawCols && c < blockCols; c++) {
-      block[offsetRow][c] = '#';
-      block[offsetRow + rawRows - 1][c] = '#';
-    }
-    for (let r = offsetRow; r < offsetRow + rawRows && r < blockRows; r++) {
-      block[r][offsetCol] = '#';
-    }
-  }
-
   // Detect which cardinal walls of the stamped room have doorway openings
   let hasNorthDoor = false;
   let hasSouthDoor = false;
@@ -196,66 +185,141 @@ function stampAuthoredRoomToChunk10x9(
     if (isDoorwayOpeningTile(block[r]?.[offsetCol + rawCols - 1])) hasEastDoor = true;
   }
 
-  // Only carve padding causeways on cardinal sides that actually have a doorway opening
-  if (hasNorthDoor) {
+  if (placement.roomCoord === '-3,0') {
+    // Starting Clearing ('-3,0'): SE dry stone pad with corrosive bog water ('~') open to the North and West,
+    // dry stone causeway (':') leading East to First Campfire ('0,0'), and cobbled road (':') leading South to Border Town Gate ('3,0').
     for (let r = 0; r < offsetRow; r++) {
-      for (let c = 4; c <= 15; c++) {
+      for (let c = 2; c <= 17; c++) {
+        block[r][c] = '~';
+      }
+    }
+    for (let r = 2; r <= 15; r++) {
+      for (let c = 0; c < offsetCol; c++) {
+        block[r][c] = '~';
+      }
+    }
+    for (let r = 4; r <= 14; r++) {
+      for (let c = offsetCol + rawCols; c < blockCols; c++) {
         block[r][c] = ':';
       }
     }
-    for (let c = 8; c <= 11; c++) {
-      if (block[offsetRow]?.[c] === '#') block[offsetRow][c] = ':';
-    }
-  }
-
-  if (hasSouthDoor) {
     for (let r = offsetRow + rawRows; r < blockRows; r++) {
-      for (let c = 4; c <= 15; c++) {
+      for (let c = 4; c <= 16; c++) {
         block[r][c] = ':';
       }
     }
-    for (let c = 8; c <= 11; c++) {
-      if (block[offsetRow + rawRows - 1]?.[c] === '#') {
-        block[offsetRow + rawRows - 1][c] = ':';
+  } else if (placement.roomCoord === '2,2') {
+    // Flooded Cathedral Courtyard ('2,2'): single NW breach at cols 2..6, impassable fence '#' enclosing NE Wurm Nest
+    // and separating the flooded inner courtyard from the outer SE rim walkway.
+    for (let r = 0; r < offsetRow; r++) {
+      for (let c = 2; c <= 6; c++) {
+        block[r][c] = ':';
       }
     }
-  }
-
-  if (hasWestDoor) {
+    // West Cathedral Doorway padding (leading West to 2,1 West Cathedral Sub-Vault & Lady of the Lake Sanctum)
     for (let r = 4; r <= 13; r++) {
       for (let c = 0; c < offsetCol; c++) {
         block[r][c] = ':';
       }
     }
-    for (const r of [8, 9]) {
-      if (block[r]?.[offsetCol] === '#') block[r][offsetCol] = ':';
+    // South padding: corrosive mire entry at cols 4..13, solid fence divider '#' at col 14, and outer SE rim path at cols 15..18
+    for (let r = offsetRow + rawRows; r < blockRows; r++) {
+      for (let c = 4; c <= 13; c++) {
+        block[r][c] = '~';
+      }
+      block[r][14] = '#';
+      for (let c = 15; c <= 18; c++) {
+        block[r][c] = ':';
+      }
     }
-  }
+    // East padding along the outer SE rim path (cols 19, rows 4..16)
+    for (let r = 4; r <= 16; r++) {
+      for (let c = offsetCol + rawCols; c < blockCols; c++) {
+        block[r][c] = ':';
+      }
+    }
+  } else {
+    // Only carve padding causeways on cardinal sides that actually have a doorway opening
+    if (hasNorthDoor) {
+      const northEdgeRow = offsetRow;
+      if (placement.roomCoord === '1,0') {
+        for (let c = offsetCol; c < offsetCol + rawCols && c < blockCols; c++) {
+          if (block[northEdgeRow]?.[c] === 'G') {
+            block[northEdgeRow][c] = ':';
+          }
+        }
+      }
+      for (let r = 0; r < offsetRow; r++) {
+        for (let c = 4; c <= 15; c++) {
+          block[r][c] = placement.roomCoord === '1,0' && r === 0 ? 'G' : ':';
+        }
+      }
+      for (let c = 8; c <= 11; c++) {
+        if (block[offsetRow]?.[c] === '#') block[offsetRow][c] = ':';
+      }
+    }
 
-  if (hasEastDoor) {
-    const eastEdgeCol = offsetCol + rawCols - 1;
-    if (placement.roomCoord === '3,0') {
-      for (let r = offsetRow; r < offsetRow + rawRows && r < blockRows; r++) {
-        if (block[r]?.[eastEdgeCol] === 'G') {
-          block[r][eastEdgeCol] = ':';
+    if (hasSouthDoor) {
+      const southEdgeRow = offsetRow + rawRows - 1;
+      if (placement.roomCoord === '3,0') {
+        for (let c = offsetCol; c < offsetCol + rawCols && c < blockCols; c++) {
+          if (block[southEdgeRow]?.[c] === 'G') {
+            block[southEdgeRow][c] = ':';
+          }
+        }
+      }
+      for (let r = offsetRow + rawRows; r < blockRows; r++) {
+        for (let c = 4; c <= 15; c++) {
+          block[r][c] =
+            placement.roomCoord === '3,0' && r === blockRows - 1 ? 'G' : ':';
+        }
+      }
+      for (let c = 8; c <= 11; c++) {
+        if (block[offsetRow + rawRows - 1]?.[c] === '#') {
+          block[offsetRow + rawRows - 1][c] = ':';
         }
       }
     }
-    for (let r = 4; r <= 13; r++) {
-      for (let c = offsetCol + rawCols; c < blockCols; c++) {
-        block[r][c] =
-          placement.roomCoord === '3,0' && c === blockCols - 1 ? 'G' : ':';
+
+    if (hasWestDoor) {
+      for (let r = 4; r <= 13; r++) {
+        for (let c = 0; c < offsetCol; c++) {
+          block[r][c] = ':';
+        }
+      }
+      for (const r of [8, 9]) {
+        if (block[r]?.[offsetCol] === '#') block[r][offsetCol] = ':';
       }
     }
-    for (const r of [8, 9]) {
-      if (block[r]?.[eastEdgeCol] === '#') block[r][eastEdgeCol] = ':';
+
+    if (hasEastDoor) {
+      const eastEdgeCol = offsetCol + rawCols - 1;
+      if (placement.roomCoord === '3,0') {
+        for (let r = offsetRow; r < offsetRow + rawRows && r < blockRows; r++) {
+          if (block[r]?.[eastEdgeCol] === 'G') {
+            block[r][eastEdgeCol] = ':';
+          }
+        }
+      }
+      for (let r = 4; r <= 13; r++) {
+        for (let c = offsetCol + rawCols; c < blockCols; c++) {
+          block[r][c] =
+            placement.roomCoord === '3,0' && c === blockCols - 1 ? 'G' : ':';
+        }
+      }
+      for (const r of [8, 9]) {
+        if (block[r]?.[eastEdgeCol] === '#') block[r][eastEdgeCol] = ':';
+      }
     }
   }
 
-  // For '3,0' (Main Bog Expanse & Exit Gate), ensure Rusted Gate ('G') seals the East exit border
+  // For '3,0' (Border Town South Gate), ensure Rusted Gate ('G') seals both the South and East exit borders until unlocked
   if (placement.roomCoord === '3,0') {
     for (let r = 4; r <= 13; r++) {
       block[r][blockCols - 1] = 'G';
+    }
+    for (let c = 4; c <= 15; c++) {
+      block[blockRows - 1][c] = 'G';
     }
   }
 
@@ -286,8 +350,34 @@ function buildSetPathCorridorChunk10x9(
   label: string,
   chunkHash: number
 ): ChunkBlueprint {
-  const grid10x9 =
-    orientation === 'H'
+  const isCorrosiveMireChannel =
+    (cx === 8 && (cy === 9 || cy === 10)) || ((cx === 9 || cx === 10) && cy === 8);
+
+  const grid10x9 = isCorrosiveMireChannel
+    ? orientation === 'H'
+      ? [
+          '###~~~~###',
+          '#,P~~~~P,#',
+          '#,~~~~~~,#',
+          '~~~~~~~~~~',
+          '~~.~~~~.~~',
+          '~~~~~~~~~~',
+          '#,~~~~~~,#',
+          '#,P~~~~P,#',
+          '###~~~~###',
+        ]
+      : [
+          '###~~~~###',
+          '#,P~~~~P,#',
+          '#,~~.~~~,#',
+          '#,~~~~~~,#',
+          '~~~~.~~~~~',
+          '#,~~~~~~,#',
+          '#,~~~.~~,#',
+          '#,P~~~~P,#',
+          '###~~~~###',
+        ]
+    : orientation === 'H'
       ? [
           '###::::###',
           '#,P::::P,#',
@@ -327,7 +417,9 @@ function buildSetPathCorridorChunk10x9(
   const spawnType = (chunkHash >>> 1) % 2 === 0 ? 'bog_crawler' : 'orc_scout';
 
   return {
-    title: `Set-Path Causeway (${label})`,
+    title: isCorrosiveMireChannel
+      ? `Corrosive Mire Channel (${label})`
+      : `Set-Path Causeway (${label})`,
     isLandmark: true,
     isSetPath: true,
     hasDeepDungeon: false,
@@ -1055,21 +1147,21 @@ function spawnChunkInitialEnemies(
   > = {
     '-1,2': {
       flag: 'bog_relic_boss_1',
-      title: 'Sunken Timber Goliath (Relic Guardian I)',
+      title: 'Sir Percival & Reliquary Wurm (Relic Guardian I)',
       color: '#f59e0b',
       hpMult: 1.35,
       dmgMult: 1.15,
     },
     '1,2': {
       flag: 'bog_relic_boss_2',
-      title: 'Drowned Cloister Warden (Relic Guardian II)',
+      title: 'Sir Tristan & Chapel Warden (Relic Guardian II)',
       color: '#38bdf8',
       hpMult: 1.35,
       dmgMult: 1.15,
     },
     '2,-2': {
       flag: 'bog_relic_boss_3',
-      title: 'Mist-Fen Elder Leviathan (Relic Guardian III)',
+      title: 'Sir Bors & Mire Chieftain (Relic Guardian III)',
       color: '#a855f7',
       hpMult: 1.4,
       dmgMult: 1.2,
@@ -1241,14 +1333,14 @@ export function fastTravelFromDeepDungeonToSafeSpot(
   state.shields.overloaded = false;
   state.heat = 0;
 
-  const defaultStart = convertBogRoomPosToUnifiedPx('-3,0', 120, 88, 16, 12);
+  const defaultStart = convertBogRoomPosToUnifiedPx('-3,0', 216, 152, 16, 12);
   const safeSpot = state.lastSafeChunkCoord || {
     roomId: SUNKEN_BOG_EXPANSE_ROOM_ID,
-    cx: 3,
+    cx: 9,
     cy: 9,
     x: defaultStart.x,
     y: defaultStart.y,
-    title: 'Drop-Pod Impact Crater',
+    title: 'Starting Clearing',
   };
 
   regenerateWorldEnemiesAndOffPathTiles(rooms, state, true);
@@ -1310,8 +1402,60 @@ export function updateChunkedRoomStreaming(
   const seed = state.fogGraph?.seed || 104729;
   const clvl = Math.max(1, state.level || 1);
 
+  const prevBogRoom =
+    prevCx !== undefined && prevCy !== undefined
+      ? getUnifiedBogRoomAtChunk(prevCx, prevCy)
+      : undefined;
   const activeBogRoom = getUnifiedBogRoomAtChunk(playerCx, playerCy);
   const activeCorridor = SET_PATH_CORRIDOR_BY_CHUNK[`${playerCx},${playerCy}`];
+
+  if (
+    prevBogRoom &&
+    prevBogRoom.roomCoord !== activeBogRoom?.roomCoord
+  ) {
+    const prevMiniSpec = ORION_ROOM_METADATA[prevBogRoom.roomCoord]?.miniDungeonSpec;
+    if (
+      prevMiniSpec &&
+      prevMiniSpec.resetOnLeaveBeforeBoss &&
+      !state.flags?.[prevMiniSpec.bossClearFlag]
+    ) {
+      const canonicalRoomKey = getCanonicalRoomPersistenceKey(state, state.room);
+      const minGx = prevBogRoom.startCx * CHUNK_COLS;
+      const maxGx = (prevBogRoom.startCx + prevBogRoom.chunksW) * CHUNK_COLS;
+      const minGy = prevBogRoom.startCy * CHUNK_ROWS;
+      const maxGy = (prevBogRoom.startCy + prevBogRoom.chunksH) * CHUNK_ROWS;
+
+      for (let cy = prevBogRoom.startCy; cy < prevBogRoom.startCy + prevBogRoom.chunksH; cy++) {
+        for (let cx = prevBogRoom.startCx; cx < prevBogRoom.startCx + prevBogRoom.chunksW; cx++) {
+          const cKey = makeChunkPersistenceKey(state.room, cx, cy);
+          delete state.generatedChunks[cKey];
+          delete state.hibernatedChunkEnemies[cKey];
+        }
+      }
+      state.enemies = state.enemies.filter((e) => {
+        const gx = Math.floor(e.x / TILE_SIZE);
+        const gy = Math.floor(e.y / TILE_SIZE);
+        return gx < minGx || gx >= maxGx || gy < minGy || gy >= maxGy;
+      });
+      if (state.clearedRooms) {
+        delete state.clearedRooms[prevBogRoom.roomCoord];
+        for (const key of Object.keys(state.clearedRooms)) {
+          if (key.startsWith(`${canonicalRoomKey}:enemy:`)) {
+            const coordsPart = key.split(':enemy:')[1]?.split(':')[0] || '';
+            const [gxStr, gyStr] = coordsPart.split(',');
+            const gx = Number(gxStr);
+            const gy = Number(gyStr);
+            if (gx >= minGx && gx < maxGx && gy >= minGy && gy < maxGy) {
+              delete state.clearedRooms[key];
+            }
+          }
+        }
+      }
+      if (state.unlockedGates) {
+        delete state.unlockedGates[prevBogRoom.roomCoord];
+      }
+    }
+  }
 
   if (activeBogRoom) {
     state.rx = activeBogRoom.rx;
@@ -1355,35 +1499,57 @@ export function updateChunkedRoomStreaming(
           spawnChunkInitialEnemies(state, state.room, cx, cy, blueprint);
         }
 
-        // If gate '3,0' was unlocked, ensure 'G' tiles in chunk (22, 9) and (22, 10) are open
+        // If First Orc Party ('1,0') was cleared, ensure North 'G' tiles in chunks (15..16, 9) are open
+        if (
+          (state.flags?.first_orc_party_cleared ||
+            state.unlockedGates?.['1,0'] ||
+            state.clearedRooms?.['1,0']) &&
+          (cx === 15 || cx === 16) &&
+          cy === 9
+        ) {
+          for (let r = 0; r < CHUNK_ROWS; r++) {
+            const gy = cy * CHUNK_ROWS + r;
+            for (let c = 0; c < CHUNK_COLS; c++) {
+              const gx = cx * CHUNK_COLS + c;
+              if (roomGrid[gy]?.[gx] === 'G') {
+                setExpanseGridTileAt(roomGrid, gx, gy, ':');
+              }
+            }
+          }
+        }
+        // If Border Town Gate ('3,0') was unlocked, ensure 'G' tiles in chunks (9..10, 12..13) are open
         if (
           (state.unlockedGates?.['3,0'] ||
             state.unlockedGates?.[state.room] ||
             state.flags?.bog_exit_revealed) &&
-          cx === 22 &&
-          (cy === 9 || cy === 10)
+          (cx === 9 || cx === 10) &&
+          (cy === 12 || cy === 13)
         ) {
           for (let r = 0; r < CHUNK_ROWS; r++) {
             const gy = cy * CHUNK_ROWS + r;
-            const gx = cx * CHUNK_COLS + (CHUNK_COLS - 1);
-            if (roomGrid[gy]?.[gx] === 'G') {
-              setExpanseGridTileAt(roomGrid, gx, gy, ':');
+            for (let c = 0; c < CHUNK_COLS; c++) {
+              const gx = cx * CHUNK_COLS + c;
+              if (roomGrid[gy]?.[gx] === 'G') {
+                setExpanseGridTileAt(roomGrid, gx, gy, ':');
+              }
             }
           }
         }
-        // If dungeon entrance '3,2' was unsealed, ensure 'M' tiles in chunk (25, 9) and (25, 10) are open
+        // If dungeon entrance '3,2' was unsealed, ensure 'M' tiles in chunks (12..13, 12..13) are open
         if (
           (state.flags?.bog_dungeon_open ||
             state.flags?.cathedral_door_open ||
             state.unlockedGates?.['3,2:M']) &&
-          cx === 25 &&
-          (cy === 9 || cy === 10)
+          (cx === 12 || cx === 13) &&
+          (cy === 12 || cy === 13)
         ) {
           for (let r = 0; r < CHUNK_ROWS; r++) {
             const gy = cy * CHUNK_ROWS + r;
-            const gx = cx * CHUNK_COLS + (CHUNK_COLS - 1);
-            if (roomGrid[gy]?.[gx] === 'M') {
-              setExpanseGridTileAt(roomGrid, gx, gy, ':');
+            for (let c = 0; c < CHUNK_COLS; c++) {
+              const gx = cx * CHUNK_COLS + c;
+              if (roomGrid[gy]?.[gx] === 'M') {
+                setExpanseGridTileAt(roomGrid, gx, gy, ':');
+              }
             }
           }
         }

@@ -1702,7 +1702,7 @@ export function drawDirectionalCastShadowsAndLandmarks(
       const cx = tx * TILE_SIZE + 8;
       const cy = ty * TILE_SIZE + 8;
 
-      if (ch === 'D' && state.room === '-3,0') {
+      if (ch === 'D' && state.room === '-4,0') {
         g.strokeStyle = 'rgba(15, 23, 42, 0.55)';
         g.lineWidth = 2;
         g.beginPath();
@@ -1750,8 +1750,9 @@ export function drawDirectionalCastShadowsAndLandmarks(
   for (let ty = minTy; ty <= maxTy; ty++) {
     for (let tx = minTx; tx <= maxTx; tx++) {
       const ch = room[ty]?.[tx];
+      const isTrainingPod = ch === 'D' && state.room === '-4,0';
       const isSolidWallTile = ch === '#' || (ch === '%' && isDesyncSolidNow);
-      if (!isSolidWallTile && ch !== 'P' && ch !== 'G' && ch !== 'D') continue;
+      if (!isSolidWallTile && ch !== 'P' && ch !== 'G' && !isTrainingPod) continue;
       const sx = tx * TILE_SIZE;
       const sy = ty * TILE_SIZE;
 
@@ -1762,7 +1763,7 @@ export function drawDirectionalCastShadowsAndLandmarks(
       const eastIsWall = eastChar === '#' || (eastChar === '%' && isDesyncSolidNow);
       const seIsWall = seChar === '#' || (seChar === '%' && isDesyncSolidNow);
 
-      if (ch === 'P' || ch === 'D') {
+      if (ch === 'P' || isTrainingPod) {
         g.beginPath();
         g.ellipse(sx + 13, sy + 14, 8, 5, 0.35, 0, Math.PI * 2);
         g.fill();

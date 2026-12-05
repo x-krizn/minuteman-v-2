@@ -520,6 +520,11 @@ export {
   U00_UNIVERSE_CATALOG,
   UNIVERSE_WORLD_BY_ID,
 };
+export {
+  resolveChronicleFieldNotes,
+  type ChronicleFieldNoteContext,
+  type ChronicleFieldNoteResolution,
+} from './atlas_codex_chronicles';
 /**
  * Re-exported 5-tier world hierarchy type contracts.
  */

@@ -142,8 +142,8 @@ export const room20DeepBogMaze: RoomDefinition = {
 };
 
 /**
- * Canonical database definition for `room22DrownedLakeCauseway` (`Drowned Lake Threshold`, id `'room_2_2_drowned_lake_causeway'`, coord `"2,2"`, scope `'local'`, safety tier `'hazard'`).
- * Southern approach room connecting `2,0` (Corrosive Marsh Trail) and `1,1` (Submerged Causeway) directly into the 40x30 `2,1` Lady of the Lake Arena.
+ * Canonical database definition for `room22DrownedLakeCauseway` (`Flooded Cathedral Courtyard`, id `'room_2_2_drowned_lake_causeway'`, coord `"2,2"`, scope `'local'`, safety tier `'hazard'`).
+ * Directly North of the Starting Clearing (`-3,0`) and South of the Corrosive Marsh (`2,0`). Surrounded by an impassable stone-and-iron fence (`#`) with a single Northwest (`NW`) breach, an outer Southeast (`SE`) rim walkway connecting `South ↔ East` outside the fence, an inner Northeast (`NE`) Wurm Nest (`W`), and a low-water path to the West Cathedral Door (`S` route to `2,1`).
  */
 export const room22DrownedLakeCauseway: RoomDefinition = {
   id: 'room_2_2_drowned_lake_causeway',
@@ -154,9 +154,9 @@ export const room22DrownedLakeCauseway: RoomDefinition = {
   areaId: 'm00_the_bog',
   regionId: 'region_belldor_outskirts',
   biomeId: 'belldor_bog',
-  title: 'Drowned Lake Threshold',
-  bannerTitle: 'DROWNED LAKE THRESHOLD · AMPHITHEATER APPROACH',
-  landmarkLabel: 'SUBMERGED ARCHWAY TO THE LADY OF THE LAKE ARENA',
+  title: 'Flooded Cathedral Courtyard',
+  bannerTitle: 'FLOODED CATHEDRAL COURTYARD · FENCED SANCTUARY & NW BREACH',
+  landmarkLabel: 'IMPASSABLE COURTYARD FENCE, NW BREACH, NE WURM NEST & SE RIM PATH',
   cols: 18,
   rows: 13,
   lighting: {
@@ -172,25 +172,26 @@ export const room22DrownedLakeCauseway: RoomDefinition = {
     equipmentDropChance: 0.55,
   },
   routes: {
-    N: { targetKeyCoord: '2,0', routeTotal: 0 },
-    W: { targetKeyCoord: '1,1', routeTotal: 0 },
-    S: { targetKeyCoord: '2,1', routeTotal: 0 },
+    N: { targetKeyCoord: '3,-2', routeTotal: 0 },
+    W: { targetKeyCoord: '2,1', routeTotal: 0 },
+    E: { targetKeyCoord: '0,-1', routeTotal: 0 },
+    S: { targetKeyCoord: '-3,0', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 2, ry: 2, startCx: 18, startCy: 12, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 2, ry: 2, startCx: 9, startCy: 6, chunksW: 2, chunksH: 2 },
   grid: [
-    '#######::::#######',
-    '#,,P,~~::::~~,P,,#',
-    '#,~~~~.::::.~~~~,#',
-    '#,~~~..::::..~~~,#',
-    '#,~~.P.::::.P.~~,#',
-    '::.....::::....::#',
-    '::.::::L::L::::::#',
-    '#,~~...::::...~~,#',
-    '#,~~~.s::::s.~~~,#',
-    '#,~~~~.::::.~~~~,#',
-    '#,,P,~~::::~~,P,,#',
-    '#,,,,~~::::~~,,,,#',
-    '#######::::#######',
+    '##::::############',
+    '#:..::~~~..~W~W~,#',
+    '#:::..~~~..~W~W~,#',
+    '#:::..:::::::...,#',
+    '#:::..::L::L:...,#',
+    '::....::.::.:...##',
+    '::....:::::::...##',
+    '#:::..~~.::.~~..##',
+    '#:::..~~.::.~~.###',
+    '######::.::.::#:..',
+    '#,,,,#::::::::#:..',
+    '#,,,,####::####:::',
+    '#########::####:::',
   ],
 };
 
@@ -250,8 +251,8 @@ export const room02SunkenBellTowerSteps: RoomDefinition = {
 };
 
 /**
- * Canonical database definition for `room12DrownedCloisterSanctum` (`Drowned Cloister Boss Sanctum`, id `'room_1_2_drowned_cloister_sanctum'`, coord `"1,2"`, scope `'local'`, safety tier `'hazard'`).
- * Guarded by Relic Boss #2 (`The Drowned Cloister Warden`), who drops Sir Bedivere's Relic II (`bedivere_relic`).
+ * Canonical database definition for `room12DrownedCloisterSanctum` (`Drowned Chapel Mini-Dungeon`, id `'room_1_2_drowned_cloister_sanctum'`, coord `"1,2"`, scope `'local'`, safety tier `'hazard'`).
+ * One-Way · Boss-Gated · Reset-on-Leave Bog Mini-Dungeon II guarded by **Sir Tristan** & the Corrupted Chapel Warden, awarding **Knight Relic II: Broken Spur of Camlann** (`bedivere_relic_spur`).
  */
 export const room12DrownedCloisterSanctum: RoomDefinition = {
   id: 'room_1_2_drowned_cloister_sanctum',
@@ -262,9 +263,9 @@ export const room12DrownedCloisterSanctum: RoomDefinition = {
   areaId: 'm00_the_bog',
   regionId: 'region_belldor_outskirts',
   biomeId: 'belldor_bog',
-  title: 'Drowned Cloister Boss Sanctum',
-  bannerTitle: 'DROWNED CLOISTER BOSS SANCTUM · RELIC GUARDIAN II',
-  landmarkLabel: 'DROWNED CLOISTER WARDEN SANCTUM (BEDIVERE RELIC II)',
+  title: 'Drowned Chapel Mini-Dungeon (Sir Tristan)',
+  bannerTitle: 'DROWNED CHAPEL MINI-DUNGEON · SIR TRISTAN & RELIC II',
+  landmarkLabel: 'ONE-WAY BOSS-GATED SANCTUM OF SIR TRISTAN (BROKEN SPUR OF CAMLANN)',
   cols: 18,
   rows: 13,
   lighting: {
@@ -278,6 +279,16 @@ export const room12DrownedCloisterSanctum: RoomDefinition = {
     K: 'tristan_knight',
     s: 'bog_crawler',
   },
+  miniDungeonSpec: {
+    miniDungeonId: 'mini_dng_drowned_chapel_tristan',
+    oneWayEntry: true,
+    bossGatedExit: true,
+    resetOnLeaveBeforeBoss: true,
+    preserveLootedCaches: true,
+    bossClearFlag: 'mini_dng_tristan_cleared',
+    relicRewardItemId: 'bedivere_relic_spur',
+    lockedRetreatDir: 'W',
+  },
   lootPool: {
     equipmentIds: ['grace_edge', 's4_whisper_blade', 'sv12_viper', 'cl350_litany'],
     gemIds: ['charoite', 'rubellite', 'moonstone'],
@@ -289,7 +300,7 @@ export const room12DrownedCloisterSanctum: RoomDefinition = {
   },
   chunkPlacement: { rx: 1, ry: 2, startCx: 15, startCy: 15, chunksW: 2, chunksH: 2 },
   grid: [
-    '#######::::#######',
+    '#######GGGG#######',
     '#,,P,~~::::~~,P,,#',
     '#,~~~~::::::~~~~,#',
     '#,~~::::::::::~~,#',
@@ -305,14 +316,17 @@ export const room12DrownedCloisterSanctum: RoomDefinition = {
   ],
   cache: {
     scrap: 38,
-    items: [{ itemId: 'grail_water', count: 1 }],
-    toast: 'LOOTED CLOISTER RELIQUARY: +38 SCRAP & GRAIL WATER',
+    items: [
+      { itemId: 'bedivere_relic_spur', count: 1 },
+      { itemId: 'grail_water', count: 1 },
+    ],
+    toast: 'LOOTED DROWNED CHAPEL RELIQUARY: BROKEN SPUR OF CAMLANN & GRAIL WATER',
   },
 };
 
 /**
- * Canonical database definition for `room2Neg2MistFenLeviathanBasin` (`Mist-Fen Leviathan Basin`, id `'room_2_neg2_mist_fen_leviathan_basin'`, coord `"2,-2"`, scope `'local'`, safety tier `'hazard'`).
- * Guarded by Relic Boss #3 (`The Mist-Fen Elder Leviathan`), who drops Sir Bedivere's Relic III (`bedivere_relic`).
+ * Canonical database definition for `room2Neg2MistFenLeviathanBasin` (`Sunken Watchtower Mini-Dungeon`, id `'room_2_neg2_mist_fen_leviathan_basin'`, coord `"2,-2"`, scope `'local'`, safety tier `'hazard'`).
+ * One-Way · Boss-Gated · Reset-on-Leave Bog Mini-Dungeon III guarded by **Sir Bors** & Mire Chieftain Gorgath, awarding **Knight Relic III: Vial of Avalon Dew** (`bedivere_relic_dew`).
  */
 export const room2Neg2MistFenLeviathanBasin: RoomDefinition = {
   id: 'room_2_neg2_mist_fen_leviathan_basin',
@@ -323,9 +337,9 @@ export const room2Neg2MistFenLeviathanBasin: RoomDefinition = {
   areaId: 'm00_the_bog',
   regionId: 'region_belldor_outskirts',
   biomeId: 'belldor_bog',
-  title: 'Mist-Fen Leviathan Basin',
-  bannerTitle: 'MIST-FEN LEVIATHAN BASIN · RELIC GUARDIAN III',
-  landmarkLabel: 'MIST-FEN ELDER LEVIATHAN SANCTUM (BEDIVERE RELIC III)',
+  title: 'Sunken Watchtower Mini-Dungeon (Sir Bors)',
+  bannerTitle: 'SUNKEN WATCHTOWER MINI-DUNGEON · SIR BORS & RELIC III',
+  landmarkLabel: 'ONE-WAY BOSS-GATED SANCTUM OF SIR BORS (VIAL OF AVALON DEW)',
   cols: 18,
   rows: 13,
   lighting: {
@@ -336,8 +350,18 @@ export const room2Neg2MistFenLeviathanBasin: RoomDefinition = {
     ambientTintColor: '#a855f7',
   },
   enemySpawnTypes: {
-    K: 'percival_knight',
+    K: 'bors_knight',
     W: 'bog_wurm',
+  },
+  miniDungeonSpec: {
+    miniDungeonId: 'mini_dng_sunken_watchtower_bors',
+    oneWayEntry: true,
+    bossGatedExit: true,
+    resetOnLeaveBeforeBoss: true,
+    preserveLootedCaches: true,
+    bossClearFlag: 'mini_dng_bors_cleared',
+    relicRewardItemId: 'bedivere_relic_dew',
+    lockedRetreatDir: 'E',
   },
   lootPool: {
     equipmentIds: ['ls900_swordspear', 'wz450_sparkstrike', 'm450_pilum', 'arc_conductor'],
@@ -363,12 +387,15 @@ export const room2Neg2MistFenLeviathanBasin: RoomDefinition = {
     '#,~~~~::::::~~~~,#',
     '#,,P,~~::::~~,P,,#',
     '#,,,,..::::..,,,,#',
-    '#######::::#######',
+    '#######GGGG#######',
   ],
   cache: {
     scrap: 42,
-    items: [{ itemId: 'grail_water', count: 1 }],
-    toast: 'LOOTED LEVIATHAN RELIQUARY: +42 SCRAP & GRAIL WATER',
+    items: [
+      { itemId: 'bedivere_relic_dew', count: 1 },
+      { itemId: 'grail_water', count: 1 },
+    ],
+    toast: 'LOOTED WATCHTOWER RELIQUARY: VIAL OF AVALON DEW & GRAIL WATER',
   },
 };
 
@@ -385,8 +412,8 @@ export const room3Neg2FenWatchBridge: RoomDefinition = {
   regionId: 'region_belldor_outskirts',
   biomeId: 'belldor_bog',
   title: 'Fen Watch-Bridge',
-  bannerTitle: 'FEN WATCH-BRIDGE · NORTHERN BOG RETURN LOOP',
-  landmarkLabel: 'OVERGROWN WATCH-SPAN & MIST FEN CAUSEWAY',
+  bannerTitle: 'FEN WATCH-BRIDGE · NORTHERN BOG SAFE PERIMETER',
+  landmarkLabel: 'OVERGROWN WATCH-SPAN & NORTHERN SAFE BOG ROUTE',
   cols: 16,
   rows: 12,
   lighting: {
@@ -401,18 +428,18 @@ export const room3Neg2FenWatchBridge: RoomDefinition = {
     equipmentDropChance: 0.5,
   },
   routes: {
-    W: { targetKeyCoord: '2,-2', routeTotal: 0 },
-    S: { targetKeyCoord: '3,-1', routeTotal: 0 },
+    E: { targetKeyCoord: '0,-2', routeTotal: 0 },
+    S: { targetKeyCoord: '2,2', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 3, ry: -2, startCx: 21, startCy: 3, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 3, ry: -2, startCx: 9, startCy: 3, chunksW: 2, chunksH: 2 },
   grid: [
     '################',
     '#,,P,~~~~~~,P,,#',
     '#,~~~::::::~~~,#',
     '#,~~.::::::.~~,#',
     '#,~~.s::::o.~~,#',
-    '::...::::::..::#',
-    '::...::::::..::#',
+    '#..:::::::::...:',
+    '#..:::::::::...:',
     '#,~~.:::::C.~~,#',
     '#,~~~::::::~~~,#',
     '#,,P,..::..,P,,#',
@@ -427,8 +454,8 @@ export const room3Neg2FenWatchBridge: RoomDefinition = {
 };
 
 /**
- * Canonical database definition for `room21LadyOfTheLakeArena` (`Lady of the Lake Arena`, id `'room_2_1_lady_of_the_lake_arena'`, coord `"2,1"`, scope `'local'`, safety tier `'abyss'`).
- * Dedicated 40x30 tile (640x480 px) flooded amphitheater filled edge-to-edge with corrosive water (`~`), encircled around the outside by submerged stone pillars (`P`) for cover, with a single dry 6x4 stone center island (`:`) holding the Lake Shrine Pedestal (`!`) where the Lady of the Lake boss fight exclusively triggers.
+ * Canonical database definition for `room21LadyOfTheLakeArena` (`West Cathedral Sub-Vault & Lady of the Lake Sanctum`, id `'room_2_1_lady_of_the_lake_arena'`, coord `"2,1"`, scope `'local'`, safety tier `'abyss'`).
+ * Dedicated 40x30 tile (640x480 px) flooded amphitheater beneath the West Cathedral Door. Dynamically checks the player's inventory for the 3 Bog Knight Relics (`bedivere_relic_chalice`, `bedivere_relic_spur`, `bedivere_relic_dew`) before manifesting optional secret boss **The Lady of the Lake**, who awards **The Scabbard of Avalon** (`scabbard_of_avalon`).
  */
 export const room21LadyOfTheLakeArena: RoomDefinition = {
   id: 'room_2_1_lady_of_the_lake_arena',
@@ -439,9 +466,9 @@ export const room21LadyOfTheLakeArena: RoomDefinition = {
   areaId: 'm00_the_bog',
   regionId: 'region_belldor_outskirts',
   biomeId: 'belldor_bog',
-  title: 'Lady of the Lake Arena',
-  bannerTitle: 'LADY OF THE LAKE ARENA · DROWNED AMPHITHEATER',
-  landmarkLabel: 'FLOODED SANCTUM OF THE LADY OF THE LAKE (40x30 ARENA)',
+  title: 'West Cathedral Sub-Vault & Lady of the Lake Sanctum',
+  bannerTitle: 'WEST CATHEDRAL SUB-VAULT · LADY OF THE LAKE SANCTUM',
+  landmarkLabel: 'SECRET SANCTUM OF THE LADY OF THE LAKE (REQUIRES 3 KNIGHT RELICS)',
   cols: 40,
   rows: 30,
   lighting: {
@@ -450,6 +477,15 @@ export const room21LadyOfTheLakeArena: RoomDefinition = {
     cornerShadowIntensity: 0.84,
     playerVisionRadiusPx: 96,
     ambientTintColor: '#22d3ee',
+  },
+  miniDungeonSpec: {
+    miniDungeonId: 'mini_dng_west_cathedral_lady_of_the_lake',
+    oneWayEntry: true,
+    bossGatedExit: false,
+    resetOnLeaveBeforeBoss: true,
+    preserveLootedCaches: true,
+    bossClearFlag: 'lady_of_the_lake_defeated',
+    relicRewardItemId: 'scabbard_of_avalon',
   },
   lootPool: {
     equipmentIds: [
@@ -536,11 +572,10 @@ export const room3Neg1BogLoopHollow: RoomDefinition = {
     equipmentDropChance: 0.5,
   },
   routes: {
-    W: { targetKeyCoord: '2,-1', routeTotal: 0 },
-    S: { targetKeyCoord: '3,0', routeTotal: 0 },
-    N: { targetKeyCoord: '3,-2', routeTotal: 0 },
+    W: { targetKeyCoord: '2,0', routeTotal: 0 },
+    N: { targetKeyCoord: '2,-1', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 3, ry: -1, startCx: 21, startCy: 6, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 3, ry: -1, startCx: 21, startCy: 9, chunksW: 2, chunksH: 2 },
   grid: [
     '######,,,,######',
     '#,,~~~~,,~~~~,,#',
@@ -563,7 +598,8 @@ export const room3Neg1BogLoopHollow: RoomDefinition = {
 };
 
 /**
- * Canonical database definition for `room30BogExitPerimeter` (`Main Bog Expanse & Exit Gate`, id `'room_3_0_bog_exit_perimeter'`, coord `"3,0"`, scope `'local'`, safety tier `'hazard'`).
+ * Canonical database definition for `room30BogExitPerimeter` (`Border Town South Gate & Bog Exit`, id `'room_3_0_bog_exit_perimeter'`, coord `"3,0"`, scope `'local'`, safety tier `'hazard'`).
+ * Reached directly South from the Starting Clearing (`-3,0`). Locked by the Rusted Gate Key (`rusted_gate_key`) found on Bedivere's corpse (`1,-1`).
  */
 export const room30BogExitPerimeter: RoomDefinition = {
   id: 'room_3_0_bog_exit_perimeter',
@@ -574,9 +610,9 @@ export const room30BogExitPerimeter: RoomDefinition = {
   areaId: 'm00_the_bog',
   regionId: 'region_belldor_outskirts',
   biomeId: 'belldor_bog',
-  title: 'Main Bog Expanse & Exit Gate',
-  bannerTitle: 'MAIN BOG EXPANSE & PERIMETER GATEHOUSE',
-  landmarkLabel: 'FORTIFIED BOG GATEHOUSE & BASTION',
+  title: 'Border Town South Gate & Bog Exit',
+  bannerTitle: 'BORDER TOWN SOUTH GATE · LOCKED IRON GATEHOUSE',
+  landmarkLabel: 'FORTIFIED BORDER TOWN GATEHOUSE (REQUIRES RUSTED GATE KEY)',
   cols: 18,
   rows: 13,
   lighting: {
@@ -597,30 +633,30 @@ export const room30BogExitPerimeter: RoomDefinition = {
     equipmentDropChance: 0.65,
   },
   routes: {
-    W: { targetKeyCoord: '2,0', routeTotal: 0 },
-    N: { targetKeyCoord: '3,-1', routeTotal: 0 },
+    N: { targetKeyCoord: '-3,0', routeTotal: 0 },
     E: { targetKeyCoord: '3,2', routeTotal: 0 },
+    S: { targetKeyCoord: '4,0', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 3, ry: 0, startCx: 21, startCy: 9, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 3, ry: 0, startCx: 9, startCy: 12, chunksW: 2, chunksH: 2 },
   grid: [
-    '#######,,,,#######',
+    '#######::::#######',
     '#,,,..::::::..:V:#',
     '#,,P,::::::::,::P#',
     '#,,,.~~~~~~..::::#',
     '#,;;.~~~~~~.s::::#',
-    ',,....o......::::G',
-    ',,...........::::G',
-    ',,...........::::#',
+    '#.....o......::::G',
+    '#............::::G',
+    '#............::::#',
     '#,;;.~~~~~~..::::#',
     '#,,P,~~W~~~.,P:::#',
-    '#,,,.........::::#',
-    '#,,,,........::::#',
-    '#######,,,,#######',
+    '#,,,...::::..::::#',
+    '#,,,,..::::..::::#',
+    '#######GGGG#######',
   ],
   cache: {
     scrap: 30,
-    items: [{ itemId: 'rusted_gate_key', count: 1 }],
-    toast: 'LOOTED GATEHOUSE BASTION: +30 SCRAP & RUSTED GATE KEY',
+    items: [{ itemId: 'demantoid_flask', count: 1 }],
+    toast: 'LOOTED GATEHOUSE BASTION: +30 SCRAP & DEMANTOID FLASK',
   },
 };
 
@@ -661,9 +697,10 @@ export const room32BogDungeonCampfire: RoomDefinition = {
   },
   routes: {
     W: { targetKeyCoord: '3,0', routeTotal: 0 },
+    N: { targetKeyCoord: '0,0', routeTotal: 0 },
     E: { targetKeyCoord: '4,0', routeTotal: 2 },
   },
-  chunkPlacement: { rx: 3, ry: 2, startCx: 24, startCy: 9, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 3, ry: 2, startCx: 12, startCy: 12, chunksW: 2, chunksH: 2 },
   grid: [
     '#######,,,,#######',
     '#,,P,::::::::,P,,#',

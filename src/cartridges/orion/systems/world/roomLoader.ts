@@ -417,9 +417,15 @@ export function decorateDynamicRoomGrid(
       matrix[midY][midX] = '.';
     } else if (endFeature === 'secret_switch') {
       const switchChar = String((hashVal % 3) + 1);
-      matrix[Math.max(2, midY - 1)][Math.max(2, midX - 2)] = 'P';
-      matrix[Math.max(2, midY - 1)][midX] = switchChar;
-      matrix[midY][Math.min(cols - 2, midX + 1)] = 'C';
+      const swX = Math.max(2, midX - 2);
+      const swY = Math.max(2, midY - 1);
+      const cacheX = Math.min(cols - 3, midX + 1);
+      matrix[swY][swX] = switchChar;
+      matrix[midY][cacheX] = 'C';
+      if (cacheX - 1 > swX) matrix[midY][cacheX - 1] = '%';
+      if (cacheX + 1 <= cols - 2) matrix[midY][cacheX + 1] = '%';
+      if (midY - 1 >= 2) matrix[midY - 1][cacheX] = '%';
+      if (midY + 1 <= rows - 3) matrix[midY + 1][cacheX] = '%';
     } else if (endFeature === 'dead_end') {
       matrix[Math.max(2, midY - 1)][midX - 1] = 'P';
       matrix[Math.max(2, midY - 1)][midX] = 'P';
@@ -492,8 +498,9 @@ export function decorateDynamicRoomGrid(
       }
 
       const switchY = Math.max(2, midY - 3);
-      if (matrix[switchY] && matrix[switchY][midX] === '.') {
-        matrix[switchY][midX] = hashVal % 2 === 0 ? '!' : 'C';
+      const switchX = Math.max(2, midX - 2);
+      if (matrix[switchY]) {
+        matrix[switchY][switchX] = '!';
       }
     }
 
@@ -522,10 +529,11 @@ export function decorateDynamicRoomGrid(
     }
 
     const chestRow = Math.max(2, midY - 3);
-    if (effDepth >= 2 && matrix[chestRow] && matrix[chestRow][midX] === '.') {
+    if (effDepth >= 2 && matrix[chestRow]) {
       matrix[chestRow][midX] = 'V';
-      if (matrix[chestRow][midX - 1] === '.') matrix[chestRow][midX - 1] = ':';
-      if (matrix[chestRow][midX + 1] === '.') matrix[chestRow][midX + 1] = ':';
+      if (midX - 1 >= 2) matrix[chestRow][midX - 1] = '%';
+      if (midX + 1 <= cols - 3) matrix[chestRow][midX + 1] = '%';
+      if (matrix[chestRow + 1]) matrix[chestRow + 1][midX] = '%';
     }
   }
 

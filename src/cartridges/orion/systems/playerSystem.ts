@@ -175,6 +175,8 @@ function serializeOrionSaveData(state: OrionState) {
     hibernatedChunkEnemies: state.hibernatedChunkEnemies || {},
     lastSafeChunkCoord: state.lastSafeChunkCoord,
     litChunkLanterns: state.litChunkLanterns || {},
+    lanternAnchor: state.lanternAnchor ?? null,
+    inspectedObjects: state.inspectedObjects || {},
     clearedDeepFogDungeons: state.clearedDeepFogDungeons || {},
     baseLight: state.baseLight ?? 5,
     enemyBaseLight: state.enemyBaseLight ?? 5,
@@ -350,6 +352,14 @@ function applySerializedSaveDataToState(
   state.litChunkLanterns =
     data.litChunkLanterns && typeof data.litChunkLanterns === 'object'
       ? data.litChunkLanterns
+      : {};
+  state.lanternAnchor =
+    data.lanternAnchor && typeof data.lanternAnchor === 'object'
+      ? data.lanternAnchor
+      : null;
+  state.inspectedObjects =
+    data.inspectedObjects && typeof data.inspectedObjects === 'object'
+      ? data.inspectedObjects
       : {};
   state.clearedDeepFogDungeons =
     data.clearedDeepFogDungeons && typeof data.clearedDeepFogDungeons === 'object'
@@ -873,6 +883,9 @@ export function createInitialOrionState(
     baseLight: 5,
     enemyBaseLight: 5,
     exploredTiles: {},
+    litChunkLanterns: {},
+    lanternAnchor: null,
+    inspectedObjects: {},
     contextMenu: null,
     flags: {
       poe_state: 'unmet',
@@ -1516,6 +1529,57 @@ export function isSolidAt(
   return z < edgeTile.blocksHeight * 12;
 }
 
+const NON_PROJECTILE_BLOCKING_CHARS = new Set([
+  'L', // Poe Lantern
+  '1', // Counterweight Switch 1
+  '2', // Counterweight Switch 2
+  '3', // Counterweight Switch 3
+  '!', // Toggle Lever / Lake Shrine Pedestal
+  'C', // Scavenger Cache
+  'V', // Sunken Reliquary Chest
+  'S', // Fallen Scout Remains
+  'A', // Campfire Waystation Hearth
+  'D', // Drop-Pod / Training Hatch
+]);
+
+const NON_PROJECTILE_BLOCKING_TYPES = new Set([
+  'lantern',
+  'switch',
+  'cache',
+  'chest',
+  'scout',
+  'waystation',
+  'drop_pod',
+]);
+
+/**
+ * Checks whether a tile at `(tx, ty)` blocks ranged projectiles at elevation `z`.
+ * Only strictly environmental geometry (walls `#`, pillars/trees `P`, closed gates `G`/`M`,
+ * active phase barriers `%`, and waygate rings `Q`) stops projectiles; interactable props
+ * (lanterns, switches, caches, reliquaries, hearths, remains) let projectiles pass freely.
+ */
+export function isProjectileBlockedAt(
+  rooms: Record<string, string[]>,
+  state: OrionState,
+  tx: number,
+  ty: number,
+  z: number = 0
+): boolean {
+  const currentRoom = rooms[state.room];
+  const { cols, rows } = getRoomDimensions(currentRoom);
+  if (tx >= 0 && tx < cols && ty >= 0 && ty < rows) {
+    const char = currentRoom?.[ty]?.[tx] || '.';
+    if (NON_PROJECTILE_BLOCKING_CHARS.has(char)) {
+      return false;
+    }
+    const tile = getTileDefinition(char, state.biomeId);
+    if (tile.blocksProjectiles === false || NON_PROJECTILE_BLOCKING_TYPES.has(tile.type)) {
+      return false;
+    }
+  }
+  return isSolidAt(rooms, state, tx, ty, z);
+}
+
 /**
  * Executes `moveEntityX` (move entity x) in `playerSystem.ts`. Mutates `state: OrionState`.
  */
@@ -1997,22 +2061,68 @@ export function updatePlayerSystem(
     }
 
     if (state.z <= -35) {
-      soundSystem.playExplosion();
-      state.flickerTimer = 0.6;
-      rebootAtSpawnAnchor(
-        rooms,
-        state,
-        combatCtx,
-        'FELL INTO ABYSSAL SINKHOLE · FRAME DESTROYED'
-      );
+      state.isFallingIntoPit = false;
+      state.frame.integrity = 0;
+    } else {
+      updateParticles(state, dt);
+      return false;
     }
-
-    updateParticles(state, dt);
-    return false;
   }
 
-  // Check player defeat: Frame Integrity collapses -> Reboot at active Spawn Anchor
+  // Check player defeat: Frame Integrity collapses -> Choose Respawn at Lit Lantern or Last Campfire (or reboot directly if no lantern is lit)
   if (state.frame.integrity <= 0) {
+    if (state.lanternAnchor && state.lanternAnchor.room) {
+      if (state.contextMenu?.targetType !== 'respawn_choice') {
+        soundSystem.playExplosion();
+        state.flickerTimer = 0.6;
+        state.vx = 0;
+        state.vy = 0;
+        state.glideInertiaVx = 0;
+        state.glideInertiaVy = 0;
+        state.isBoosterDashing = false;
+        state.isContinuousBoosting = false;
+        state.isHoldingBlock = false;
+        state.isChargingBow = false;
+        state.projectiles = [];
+        const lanternLabel = state.lanternAnchor.label || 'Lit Boss-Entrance Lantern';
+        state.contextMenu = {
+          title: 'FRAME INTEGRITY DESTROYED',
+          subtitle: 'Choose where to reboot your frame:',
+          targetType: 'respawn_choice',
+          selectedIndex: 0,
+          options: [
+            {
+              id: 'respawn_lantern',
+              label: `Respawn at Lit Lantern (${lanternLabel})`,
+            },
+            {
+              id: 'respawn_campfire',
+              label: 'Respawn at Last Campfire Waystation',
+            },
+          ],
+        };
+        notifyOrionStateChange();
+      } else {
+        const p = input.pressed;
+        const optCount = state.contextMenu.options.length;
+        if (p.up) {
+          state.contextMenu.selectedIndex =
+            (state.contextMenu.selectedIndex - 1 + optCount) % optCount;
+          soundSystem.playSelect();
+          notifyOrionStateChange();
+        } else if (p.down) {
+          state.contextMenu.selectedIndex =
+            (state.contextMenu.selectedIndex + 1) % optCount;
+          soundSystem.playSelect();
+          notifyOrionStateChange();
+        } else if (p.a) {
+          executeContextMenuOption(rooms, state, combatCtx);
+          notifyOrionStateChange();
+        }
+      }
+      updateParticles(state, dt);
+      return false;
+    }
     soundSystem.playExplosion();
     state.flickerTimer = 0.6;
     rebootAtSpawnAnchor(

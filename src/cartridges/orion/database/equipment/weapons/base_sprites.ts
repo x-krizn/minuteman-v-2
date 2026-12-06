@@ -867,3 +867,63 @@ export const QUIVER_STRIP = QUIVER_STRIP_BASE64;
  */
 export const AETHER_CATALYST_STRIP = launcher_battery;
 
+// ============================================================================
+// LEGENDARY WEAPON & LORE-BOUND COMPANION RELIC 16x16 BESPOKE SPRITES
+// ============================================================================
+
+/**
+ * Bespoke `16x16` pixel-art sprite for `Excalibur` (`leg_excalibur`).
+ * Unique visuals include a faint golden emissive effect, which increases when paired with `Avalon`.
+ */
+export const excalibur =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAABE0lEQVR4AdSRvWoCQRSFz06RZwhJlz4SYgJJmSpFfl4i4DxC0uk7BAIzRQRLS91WsJYZWbATtBK1EQs7UdY9gwurrrpg5cDZy2Xvd+bcXYETz5kZGGNCnuTWmVdQSoUtvwgpZZJHJgPCy1ENwfAaWmsv6XDUgLELeZkK0+igAeFcrght1c7NhKm9BoydxwPK5U9Ee2/EJhhLzId+GDesvJUwd5a6cBDmvEtAE4KUtRaE0z4YgW2Ji6t3r90xWEx88DfFMI22h9N6l+DpteT9/9Zx//zoZghH2ru3G1o/nMFf6S1UvsXPdwWBGa9fZSuCcG9WxcvdDZpB3+sOpvj6uMxGR1OCsG3cOjjqXWUKGrM/phUAAAD///wqEswAAAAGSURBVAMAMJOG0FIWeH8AAAAASUVORK5CYII=';
+
+/**
+ * Bespoke `16x16` pixel-art sprite for `The Scabbard of Avalon` (`scabbard_of_avalon`).
+ * Functional mod component for `Excalibur`; adds particles to emissive and shows as an actual scabbard worn on the hip opposite `Excalibur`.
+ */
+export const avalon =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAA0UlEQVR4AcSRMQoCMRBFRwsrTyAewNob2FjZeom9gY1IWrFVkL2BjYW22gQslDQ2qbfwEDbr/oGR1UzWBUEDk4HJ/y+fpElfrt8C7rddLiXBayeA0V0vNFkMKF2vxE+1AMYc8mTq2TQezrnL9hEAc5Y51qebNrnTmZLZvsGDYqsElM2FlqzdvpgxiwI0s/2eTPMKBWAB5PYEOFmzYyzAAAzDpamh8axY2YIAkCrM+KY+LJ+90hVZhWAISDvr425VkECEZW/SmZajwI0sTb7P+ABAAD///cnP48AAAAGSURBVAMAU3NYIQdm2ikAAAAASUVORK5CYII=';
+
+/**
+ * Bespoke `16x16` pixel-art sprite for `Balmung` (`leg_balmung`).
+ * When used with its unique stance, blood actively drips from the blade and produces blade trails of blood.
+ */
+export const balmung =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAvUlEQVR4AZySPQoCMRBGJ+ktcoW9Qk4glnqPvca26W2Sc2yjlZ2Cm3XB3lLs7AWJTGDEv00mBoZAkvcyMJ+EP5a1NlAVCxBc1zUYY8B7D0UCgg9VBUqp2Dtb8AlrrcE5J1iCMRhbyApScFaQg5MCDjwq4MI/BSXwl6AUfhPczm3AhFFIaM74KFXPMfbHDmbNPCaMC6M4CnarJvTbPQzdBSb3a0wYXnJKvsKu9WIznAQHpDdyMV3GnxGmw5L9AQAA//80iYF6AAAABklEQVQDAEffgyb01zeSAAAAAElFTkSuQmCC';
+
+/**
+ * Bespoke `16x16` pixel-art sprite for `10,000 Cold Nights` (`Juuchi Yosamu`, `leg_juuchi_yosamu`).
+ * Unique visuals are a faint pale blue glow and blade trails of snow flurries.
+ */
+export const ten_thousand_cold_nights =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAnUlEQVR4AbyQQQ5AMBBFh+u5h17D1gXI9AISZ7BwAE2sLaws7BwBX0IqBg2hySRNk/f+7/j08vwnyIlGqew/DZBehKFUgL5vgPSBmYwxzxoA1lpD4EmGyy8gXYLst1MB4Lt0iESBK3wQAGTm0SUZMGZrkETBBiqlvHnr4tIA2bMIANdVT1kan27bhuy7v8JNN1BZt06pOwGSn8IQTQAAAP//uPCpNwAAAAZJREFUAwBKR1KWpv9B1QAAAABJRU5ErkJggg==';
+
+/**
+ * Bespoke `16x16` pixel-art sprite for `Tender Hands` (`Yawarakai-Te`, `leg_yawarakai_te`).
+ * Unique visuals are a faint pale blue glow and blade trails of grass; when combined with `10,000 Cold Nights`, both swords produce blade trails of water.
+ */
+export const tender_hands =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAApElEQVR4AbyRPQqEMBCFx5Rb7XEsttvj2O8Z9goJYu0BPIRNPISItbWN+kRl0Im/aGAgBL7vvSSKLq7nBHWZNFLZZxog/R++pAJ0fwOkZ/mHiiI+1wBwFP3IGONJhtUrIF2C+JlTAHgrHSJRsBdeCACmadXsSQaMmRporSfQ99+e69EA8ekFgK21FARf52tziO/VCEPQjfhVHJjvVQfRMIdhyFoAAAD//zkACy0AAAAGSURBVAMAqolZ6lH2X3sAAAAASUVORK5CYII=';
+
+/**
+ * Bespoke `16x16` pixel-art sprite for base `Aegis` (`leg_aegis` prior to Gorgon upgrade).
+ * No unique visual until Gorgon upgrade.
+ */
+export const aegis =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAABGElEQVR4AaSRMW7CQBBFx5Go00VKG0VKF6VMRUsDF+EUnANxC+AIVGAoEBcAySU9UMC80c6yu+AKy39n/OfNx8Jv8uLVGnAtrrbfeQg4N7MrkrqSVHioDMoCADpNX5DUiibCQzA6iXcMYAAQFyMSmhAGAxtciQFmAGlTH7p65nf0AuNTCyCxM+2b56BXTO+9wrLDzAJoJotvSiYWUGbqQ8pawHq7Ulv/9CevboPk8EDfsQCfb/aNt621ZCzgvzeqLl8/tlQCZobDZ7DsYFsADVruThRx0B7C4Z4zwb5/xuFoXv0NfsUBFlKxwAwGlmeUvYENPj9keXy3IBai1BOdGcNmUBaAN57VFQJOhYdgUj0E+BA4lftlvQEAAP//JL32ZAAAAAZJREFUAwBQV7Qh2FwnGwAAAABJRU5ErkJggg==';
+
+/**
+ * Bespoke `16x16` pixel-art sprite for `Gorgon Aegis` (`leg_aegis` upgraded with `medusas_head`).
+ * Unique emissive green and green skill effects.
+ */
+export const gorgon_aegis =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAABSklEQVR4AaSOsUoDURBFZ4VgKVgIBrQQwUIQRQQrW5v1R/wGixR+RfAvXLEXrOJqIdZCAlumT1Ikcy6Zx8uGVFn2Zuede+e+7NiWz8aCeevZdM9awbSp5sjqwnLBULtopYBApykNzbqVF3i8NmOGITJO05sKMAgQNl/qvJYppNkZHhmyYaYCAQ8Rfvk81TH/geFRnnMV0CjTnXp0Z1fHXWPBj3qZYXgAsuwwq4CBEF/0XO6nEjjLMDwE44tU8P37xZxufarG9jNsVMIyM4xQLMeOCjDQ4G+ixeujDy333/8NUQKjiAzZkApu73vF7OTMbs53xeMWzgiYM7LswFXAgKKdb9zM7cywPMOMUsFj7624fLgwgnErfxkRhOGRIQtDqYCDjMMDG4z3OKqMJQ5i7ikDWGqlANav6gKZh3PBEJlcawVhEs4VvP1dAAAA//82qJOBAAAABklEQVQDAPsIziHwBkHuAAAAAElFTkSuQmCC';
+
+/**
+ * Bespoke `16x16` pixel-art sprite for `Flame Blade` (`Knives of the Lake of Fire`, `leg_lake_of_fire_knife`).
+ * Unique visuals are a dark, near-black outline and black-red flame blade trails.
+ */
+export const flame_blade =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAvklEQVR4AbyQIQ4CMRBFZ3spEL1BPWdBcgrOgVmPqIAEsRqBIITgMChM6W/4zbZsYGcFzf6M6Xvzt0YUJ4jErwRUgr21MBQSlWDufQNJv4NKQPDpXG4xSUAR5n8FO2vDzHvZtC2Wp4xuEH86wapHBMQARM6xwUKkkfcZbFBDBGsYjg8BYAAIAAZbEUD9FALCNTQEUpIF65UL3AoA4aVvMwkAd4ebLB9XGQtSaggfL3fZdqf8urzwaxpsngpD/gIAAP//Ed/WiAAAAAZJREFUAwB8J2OW/TUqOgAAAABJRU5ErkJggg==';
+

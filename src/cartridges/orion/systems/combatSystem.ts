@@ -563,10 +563,15 @@ export function updateCombat(
     const arch = classifyWeaponCombatArchetype(weapon, currentWeaponId);
     const isMeleeOrShield = arch.isMeleeOrShield;
     const gemVis = getWeaponGemVisuals(state, currentWeaponId);
-    const trailColor = gemVis.gemId
-      ? gemVis.color
-      : weapon?.bladeTrailColor || (isMeleeOrShield ? '#cbd5e1' : '#38bdf8');
-    const coreColor = gemVis.gemId ? gemVis.coreColor : '#fffbeb';
+    const isLegendaryWeapon = Boolean(
+      weapon?.isLegendary || weapon?.weaponTier === 'legendary'
+    );
+    const trailColor =
+      gemVis.gemId || isLegendaryWeapon
+        ? gemVis.color
+        : weapon?.bladeTrailColor || (isMeleeOrShield ? '#cbd5e1' : '#38bdf8');
+    const coreColor =
+      gemVis.gemId || isLegendaryWeapon ? gemVis.coreColor : '#fffbeb';
 
     if (state.skillTellTimer > 0) {
       state.skillTellTimer -= dt;

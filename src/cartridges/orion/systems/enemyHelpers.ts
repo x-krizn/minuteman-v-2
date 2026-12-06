@@ -4,6 +4,7 @@
  */
 
 import { TILE_SIZE } from '../constants';
+import { isPhaseBarrierSolid } from '../database/world/global/biomes/general/tiles/desync_wall';
 import { EnemyEntity, OrionState } from '../types';
 import { moveEntityX, moveEntityY } from './playerSystem';
 
@@ -13,11 +14,13 @@ import { moveEntityX, moveEntityY } from './playerSystem';
  */
 export function isTileBlockingSight(
   char: string | undefined,
-  state: OrionState
+  state: OrionState,
+  tx?: number,
+  ty?: number
 ): boolean {
   if (!char || char === ' ' || char === '#' || char === 'P') return true;
   if (char === '%') {
-    return Math.floor((state.t || 0) / 3.5) % 2 === 0;
+    return isPhaseBarrierSolid(state, state.room, tx, ty);
   }
   if (char === 'G') {
     const gateUnlocked = Boolean(

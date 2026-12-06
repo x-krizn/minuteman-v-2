@@ -11,7 +11,10 @@ import type {
   SetPathCorridorSpec,
 } from '../../../types';
 import { room4Neg1BorderTownBarracks } from './belldor/camelot_heartland/border_town/map_barracks';
-import { room50BorderTownCathedral } from './belldor/camelot_heartland/border_town/map_cathedral';
+import {
+  room42SouthCathedralGraveyard,
+  room50BorderTownCathedral,
+} from './belldor/camelot_heartland/border_town/map_cathedral';
 import { room40BorderTownMarket } from './belldor/camelot_heartland/border_town/map_market';
 import {
   room81CaerUskChapelPerilous,
@@ -135,6 +138,7 @@ const AUTHORED_OVERWORLD_ROOMS: RoomDefinition[] = [
   room31OrcEncampmentSiege,
   room40BorderTownMarket,
   room4Neg1BorderTownBarracks,
+  room42SouthCathedralGraveyard,
   room50BorderTownCathedral,
   room60WaygateSanctum,
   room6Neg1ArtisanBailey,

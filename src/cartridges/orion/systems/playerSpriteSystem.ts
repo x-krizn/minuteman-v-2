@@ -6,18 +6,23 @@
 import { CANONICAL_ARMS } from '../database/equipment/arms';
 import { CanonicalHardwareItemDefinition } from '../database/equipment/chassis_hardware';
 import { CANONICAL_HEAD_OPTICS } from '../database/equipment/head';
+import { parseEquipmentInstanceId } from '../database/equipment/mod_naming';
 import {
   CANONICAL_FRAME_PLATING,
   FramePlatingDefinition,
 } from '../database/equipment/plating';
 import {
+  avalon,
   classifyWeaponCombatArchetype,
   getWeaponDefinition,
   isLauncherEquipment,
+  LEGACY_WEAPON_ID_ALIASES,
+  resolveLegendaryWeaponSpriteBase64,
 } from '../database/equipment/weapons';
 import { getItemDefinition } from '../database/items';
 import {
   computePlayerLoadMetrics,
+  evaluateActiveSpecialistStance,
   getEffectiveMainGrip,
   getWeaponGemVisuals,
 } from '../database/progression';
@@ -1267,6 +1272,22 @@ function finalizeHardpointProjection25D(
 }
 
 /**
+ * Looks up the currently installed Lore-Bound Companion Relic ID (`'scabbard_of_avalon'`, `'leg_juuchi_yosamu'`, or `'medusas_head'`)
+ * for a given weapon instance or canonical weapon ID.
+ */
+function resolveInstalledLoreBoundRelicId(
+  state: OrionState,
+  itemId: string | null | undefined
+): string | null {
+  if (!itemId) return null;
+  const rawBaseId = parseEquipmentInstanceId(itemId).baseId;
+  const baseId = LEGACY_WEAPON_ID_ALIASES[rawBaseId] || rawBaseId;
+  const map = state.equipmentSlots?.installedLoreBoundRelics;
+  if (!map) return null;
+  return map[itemId] || map[baseId] || map[rawBaseId] || null;
+}
+
+/**
  * Renders a single equipped weapon or auxiliary item at `(mx, my)` for the `'main'` (Right Hand),
  * `'side'` (Left Hand), or `'aux'` (Back Stowed) mount with 2.5D perspective foreshortening,
  * isometric shear, depth shading, and a 1px post-processed silhouette outline.
@@ -1286,14 +1307,24 @@ function drawSinglePlayerEquipmentMount(
   const weaponDef = getWeaponDefinition(itemId);
   const spriteCfg = weaponDef?.hardpointSprite;
   const gemVis = getWeaponGemVisuals(state, itemId);
+  const rawBaseId = parseEquipmentInstanceId(itemId).baseId;
+  const baseId = LEGACY_WEAPON_ID_ALIASES[rawBaseId] || rawBaseId;
+  const installedRelicId = resolveInstalledLoreBoundRelicId(state, itemId);
+  const legendaryBase64 = resolveLegendaryWeaponSpriteBase64(baseId, installedRelicId);
+  const effectiveBase64 = legendaryBase64 || spriteCfg?.base64;
 
-  if (spriteCfg?.base64) {
-    const src = getBase64Image(spriteCfg.base64);
+  if (spriteCfg && effectiveBase64) {
+    const src = getBase64Image(effectiveBase64);
     if (src) {
       const cellW = spriteCfg.cellWidth || 16;
       const cellH = spriteCfg.cellHeight || 16;
-      const col = weaponDef ? gemVis.colIndex : (spriteCfg.col ?? 0);
-      const row = weaponDef && gemVis.gemId ? 0 : (spriteCfg.row ?? 0);
+      const col = weaponDef && !legendaryBase64 ? gemVis.colIndex : (spriteCfg.col ?? 0);
+      const row =
+        legendaryBase64
+          ? 0
+          : weaponDef && gemVis.gemId
+            ? 0
+            : (spriteCfg.row ?? 0);
       const srcW = 'naturalWidth' in src ? src.naturalWidth || src.width : src.width;
       const srcH = 'naturalHeight' in src ? src.naturalHeight || src.height : src.height;
       const { srcX, srcY } = resolveSpriteStripSliceCoords(
@@ -1305,6 +1336,7 @@ function drawSinglePlayerEquipmentMount(
         cellH
       );
 
+      const isFlameBlade = baseId === 'leg_lake_of_fire_knife';
       const isStealthedMount =
         (state.darkMatterConcealmentTimer || 0) > 0 ||
         (state.skillActiveTimers?.['util_cloak'] || 0) > 0;
@@ -1312,10 +1344,12 @@ function drawSinglePlayerEquipmentMount(
         ? (state.darkMatterConcealmentTimer || 0) > 0
           ? 'stealth:#c084fc'
           : 'stealth:#38bdf8'
-        : COMPONENT_OUTLINE_COLOR;
+        : isFlameBlade
+          ? '#020203'
+          : COMPONENT_OUTLINE_COLOR;
 
       const outlined = getOutlinedSpriteCanvas(
-        spriteCfg.base64,
+        effectiveBase64,
         src,
         srcX,
         srcY,
@@ -1335,6 +1369,18 @@ function drawSinglePlayerEquipmentMount(
         const drawX = -(gripCellX + 1) * scale;
         const drawY = -(gripCellY + 1) * scale;
 
+        const isExcalibur = baseId === 'leg_excalibur';
+        const hasAvalonPaired = isExcalibur && installedRelicId === 'scabbard_of_avalon';
+        const isPaleBlueKatana =
+          baseId === 'leg_juuchi_yosamu' || baseId === 'leg_yawarakai_te';
+        const isGorgonAegis = baseId === 'leg_aegis' && installedRelicId === 'medusas_head';
+        const activeStance = evaluateActiveSpecialistStance(state);
+        const isBalmungOverdriveStance =
+          baseId === 'leg_balmung' &&
+          activeStance.active &&
+          activeStance.stance?.featId === 'balmung_overdrive_codex';
+        const nowSec = performance.now() * 0.001;
+
         g.save();
         g.translate(Math.round(mx), Math.round(my));
         if (proj.foreshortenScaleX !== 1 || proj.foreshortenScaleY !== 1) {
@@ -1352,6 +1398,83 @@ function drawSinglePlayerEquipmentMount(
         if (proj.depthShadeAlpha > 0) {
           g.globalAlpha = Math.max(0.72, 1 - proj.depthShadeAlpha * 0.65);
         }
+
+        // 1. Bespoke Legendary Emissive Glows & Flame Blade Near-Black Outline
+        if (isExcalibur) {
+          // Excalibur: faint golden emissive effect, which increases when paired with Avalon
+          const pulse = 0.85 + 0.15 * Math.sin(nowSec * (hasAvalonPaired ? 6.5 : 3.8));
+          g.shadowColor = hasAvalonPaired ? '#fde047' : '#facc15';
+          g.shadowBlur = (hasAvalonPaired ? 9 : 4) * pulse;
+        } else if (isPaleBlueKatana) {
+          // 10,000 Cold Nights & Tender Hands: faint pale blue glow
+          const pulse = 0.88 + 0.12 * Math.sin(nowSec * 3.4);
+          g.shadowColor = '#bae6fd';
+          g.shadowBlur = 4.5 * pulse;
+        } else if (isGorgonAegis) {
+          // Gorgon Aegis: unique emissive green (base Aegis has no unique visual until Gorgon upgrade)
+          const pulse = 0.85 + 0.15 * Math.sin(nowSec * 5.0);
+          g.shadowColor = '#22c55e';
+          g.shadowBlur = 7.5 * pulse;
+        } else if (isFlameBlade) {
+          // Flame Blade: dark, near-black outline reinforced across all 8 neighbors
+          g.shadowColor = '#020203';
+          g.shadowBlur = 2.5;
+        } else if (isBalmungOverdriveStance) {
+          g.shadowColor = '#991b1b';
+          g.shadowBlur = 4;
+        }
+
+        // Extra dark near-black perimeter reinforcement for Flame Blade even if global outlinePass is disabled
+        if (isFlameBlade) {
+          g.save();
+          g.filter = 'brightness(0.06)';
+          g.drawImage(
+            outlined,
+            0,
+            0,
+            outlined.width,
+            outlined.height,
+            drawX - 0.8,
+            drawY,
+            destW,
+            destH
+          );
+          g.drawImage(
+            outlined,
+            0,
+            0,
+            outlined.width,
+            outlined.height,
+            drawX + 0.8,
+            drawY,
+            destW,
+            destH
+          );
+          g.drawImage(
+            outlined,
+            0,
+            0,
+            outlined.width,
+            outlined.height,
+            drawX,
+            drawY - 0.8,
+            destW,
+            destH
+          );
+          g.drawImage(
+            outlined,
+            0,
+            0,
+            outlined.width,
+            outlined.height,
+            drawX,
+            drawY + 0.8,
+            destW,
+            destH
+          );
+          g.restore();
+        }
+
         g.drawImage(
           outlined,
           0,
@@ -1363,7 +1486,83 @@ function drawSinglePlayerEquipmentMount(
           destW,
           destH
         );
+
+        // Second additive emissive pass for intensified paired Excalibur+Avalon or Gorgon Aegis green glow
+        if (hasAvalonPaired || isGorgonAegis || isPaleBlueKatana || isExcalibur) {
+          g.save();
+          g.globalCompositeOperation = 'lighter';
+          g.globalAlpha = hasAvalonPaired
+            ? 0.34
+            : isGorgonAegis
+              ? 0.3
+              : isPaleBlueKatana
+                ? 0.18
+                : 0.16;
+          g.drawImage(
+            outlined,
+            0,
+            0,
+            outlined.width,
+            outlined.height,
+            drawX,
+            drawY,
+            destW,
+            destH
+          );
+          g.restore();
+        }
+
         g.restore();
+
+        // 2. Avalon Emissive Particles along Excalibur's projected blade when paired with Avalon
+        if (hasAvalonPaired) {
+          g.save();
+          for (let i = 0; i < 4; i++) {
+            const phase = (nowSec * 2.6 + i * 0.25) % 1;
+            const bladeDist = 2.0 + phase * 7.5;
+            const perpSpread = Math.sin(nowSec * 7.0 + i * 1.9) * 1.8;
+            const px = Math.round(
+              mx + proj.aimCos * bladeDist - proj.aimSin * perpSpread
+            );
+            const py = Math.round(
+              my + proj.aimSin * bladeDist + proj.aimCos * perpSpread - phase * 1.6
+            );
+            g.globalAlpha = Math.max(0.25, 1 - Math.abs(phase - 0.5) * 1.7);
+            g.fillStyle = i % 2 === 0 ? '#fef08a' : '#fde047';
+            g.fillRect(px, py, 1, 1);
+          }
+          g.restore();
+        }
+
+        // 3. Balmung Active Blood Drips when used with its unique stance (S-19 Balmung Over-Drive Codex)
+        if (isBalmungOverdriveStance) {
+          g.save();
+          for (let i = 0; i < 3; i++) {
+            const dropCycle = (nowSec * 2.2 + i * 0.33) % 1;
+            const bladeSpan = 2.8 + i * 2.4;
+            const startX = mx + proj.aimCos * bladeSpan;
+            const startY = my + proj.aimSin * bladeSpan;
+            const fallDist = dropCycle * 6.2;
+            const dropX = Math.round(startX);
+            const dropY = Math.round(startY + fallDist);
+
+            // Wet crimson bead on the blade edge
+            g.fillStyle = '#991b1b';
+            g.fillRect(Math.round(startX), Math.round(startY), 1, 1);
+
+            // Falling blood droplet
+            g.globalAlpha = Math.max(0.25, 1 - dropCycle * 0.65);
+            g.fillStyle = dropCycle < 0.45 ? '#ef4444' : '#dc2626';
+            g.fillRect(dropX, dropY, 1, dropCycle > 0.3 ? 2 : 1);
+
+            // Micro blood spatter fleck when the droplet reaches the ground plane
+            if (dropCycle > 0.82) {
+              g.fillStyle = '#7f1d1d';
+              g.fillRect(dropX - 1, dropY + 1, 3, 1);
+            }
+          }
+          g.restore();
+        }
 
         // Foreshortened South-facing Caster/Carrier muzzle bore cue so the barrel reads aimed at the camera
         if (proj.showSouthMuzzleCue) {
@@ -1659,6 +1858,112 @@ function resolveActiveWeaponMoveStyle(
 }
 
 /**
+ * Renders `The Scabbard of Avalon` (`avalon` `16x16` sprite) worn on the waist/hip opposite `Excalibur`
+ * whenever `scabbard_of_avalon` is mounted in `Excalibur`'s Lore-Bound Mod Component slot.
+ * - When `Excalibur` is equipped in Main Hand (Right), `Avalon` is worn on the **Left Hip** (`scabbardHip = 'left'`).
+ * - When `Excalibur` is equipped in Side Hand (Left), `Avalon` is worn on the **Right Hip** (`scabbardHip = 'right'`).
+ * Does not mutate `state: OrionState`.
+ */
+function drawOppositeHipAvalonScabbard25D(
+  g: CanvasRenderingContext2D,
+  state: OrionState,
+  cx: number,
+  cy: number,
+  cardinalDir: 'N' | 'S' | 'E' | 'W',
+  scabbardHip: 'left' | 'right',
+  timeSec: number
+): void {
+  const src = getBase64Image(avalon);
+  if (!src) return;
+
+  const isNorth = cardinalDir === 'N';
+  const isEast = cardinalDir === 'E';
+  const isWest = cardinalDir === 'W';
+  const isNS = isNorth || cardinalDir === 'S';
+
+  const isStealthed =
+    (state.darkMatterConcealmentTimer || 0) > 0 ||
+    (state.skillActiveTimers?.['util_cloak'] || 0) > 0;
+  const outlineColor = isStealthed
+    ? (state.darkMatterConcealmentTimer || 0) > 0
+      ? 'stealth:#c084fc'
+      : 'stealth:#38bdf8'
+    : COMPONENT_OUTLINE_COLOR;
+
+  const outlined = getOutlinedSpriteCanvas(avalon, src, 0, 0, 16, 16, outlineColor);
+  if (!outlined) return;
+
+  // Position on the waist/hip opposite Excalibur
+  const hipSign = scabbardHip === 'left' ? -1 : 1;
+  const hipX = isEast
+    ? cx - 1.6
+    : isWest
+      ? cx + 1.6
+      : cx + hipSign * 3.8;
+  const hipY = cy - 2.9;
+
+  const flipX =
+    scabbardHip === 'left'
+      ? isWest
+        ? -1
+        : 1
+      : isEast
+        ? 1
+        : -1;
+  const rotRad =
+    scabbardHip === 'left'
+      ? isWest
+        ? -0.92
+        : 0.92
+      : isEast
+        ? 0.92
+        : -0.92;
+  const scale = 0.72;
+  const destW = outlined.width * scale;
+  const destH = outlined.height * scale;
+  const drawX = -(4.5 + 1) * scale;
+  const drawY = -(11.5 + 1) * scale;
+
+  g.save();
+  g.translate(Math.round(hipX), Math.round(hipY));
+  g.scale(isNS ? 0.74 : 0.82, 0.8);
+  if (flipX !== 1) {
+    g.scale(flipX, 1);
+  }
+  g.rotate(rotRad);
+  if (isNorth) {
+    g.globalAlpha = 0.85;
+  }
+
+  // Faint golden emissive aura + shimmer on the Avalon hip scabbard
+  const nowSec = timeSec || performance.now() * 0.001;
+  const pulse = 0.85 + 0.15 * Math.sin(nowSec * 5.2);
+  g.shadowColor = '#fde047';
+  g.shadowBlur = 4.5 * pulse;
+  g.drawImage(outlined, 0, 0, outlined.width, outlined.height, drawX, drawY, destW, destH);
+  g.restore();
+
+  // Golden Avalon hip-clasp buckle & floating golden mote
+  const claspX = Math.round(hipX);
+  const claspY = Math.round(hipY);
+  g.save();
+  g.fillStyle = COMPONENT_OUTLINE_COLOR;
+  g.fillRect(claspX - 2, claspY - 2, 4, 3);
+  g.fillStyle = '#f59e0b';
+  g.fillRect(claspX - 1, claspY - 1, 2, 1);
+  g.fillStyle = '#fef08a';
+  g.fillRect(claspX, claspY - 1, 1, 1);
+
+  const motePhase = (nowSec * 2.1) % 1;
+  const moteX = Math.round(hipX + hipSign * (1.2 + Math.sin(motePhase * Math.PI * 2) * 1.2));
+  const moteY = Math.round(hipY - motePhase * 3.2);
+  g.globalAlpha = Math.max(0.25, 1 - motePhase * 0.75);
+  g.fillStyle = '#fde047';
+  g.fillRect(moteX, moteY, 1, 1);
+  g.restore();
+}
+
+/**
  * Renders the pilot's three weapon hardpoints (`Main Hand [Right]`, `Side Hand [Left]`, and `Aux [Back]`)
  * across three anatomical depth passes (`'behindBody'`, `'betweenPlatingAndArms'`, `'inFrontOfBody'`)
  * with class-specific 2.5D North/South perspective foreshortening, procedural gauntlet/holster attachment overlays,
@@ -1675,7 +1980,6 @@ export function drawPlayerWeaponMounts25D(
   pass: 'behindBody' | 'betweenPlatingAndArms' | 'inFrontOfBody',
   options?: DrawCompositePlayerOptions
 ): void {
-  void timeSec;
   const cardinalDir = toCardinalFacing(dir);
 
   const rawMainId =
@@ -1693,8 +1997,19 @@ export function drawPlayerWeaponMounts25D(
         ? state.equipmentSlots.slot2
         : state.equippedWeapons?.[1] || null;
   const mainGrip = getEffectiveMainGrip(state);
+  const mainBaseId = mainId
+    ? LEGACY_WEAPON_ID_ALIASES[parseEquipmentInstanceId(mainId).baseId] ||
+      parseEquipmentInstanceId(mainId).baseId
+    : '';
+  const mainRelicId = resolveInstalledLoreBoundRelicId(state, mainId);
+  const isFusedTwinKatanaInMain =
+    mainBaseId === 'leg_yawarakai_te' && mainRelicId === 'leg_juuchi_yosamu';
+  const effectiveRawSideId =
+    rawSideId || (isFusedTwinKatanaInMain ? 'leg_juuchi_yosamu' : null);
   const sideCandidate =
-    rawSideId && !(mainGrip === '2h' && rawSideId === rawMainId) ? rawSideId : null;
+    effectiveRawSideId && !(mainGrip === '2h' && effectiveRawSideId === rawMainId)
+      ? effectiveRawSideId
+      : null;
   const sideId = isRenderableWeaponMount(sideCandidate) ? sideCandidate : null;
 
   const rawAuxId =
@@ -1702,6 +2017,47 @@ export function drawPlayerWeaponMounts25D(
       ? options.auxWeaponId
       : state.equipmentSlots?.slot3 || state.equippedWeapons?.[2] || null;
   const auxId = isRenderableWeaponMount(rawAuxId) ? rawAuxId : null;
+
+  // Check if Excalibur is paired with The Scabbard of Avalon to render Avalon on the opposite hip
+  const sideBaseId = sideId
+    ? LEGACY_WEAPON_ID_ALIASES[parseEquipmentInstanceId(sideId).baseId] ||
+      parseEquipmentInstanceId(sideId).baseId
+    : '';
+  const sideRelicId = resolveInstalledLoreBoundRelicId(state, sideId);
+  const mainHasAvalonScabbard =
+    mainBaseId === 'leg_excalibur' && mainRelicId === 'scabbard_of_avalon';
+  const sideHasAvalonScabbard =
+    sideBaseId === 'leg_excalibur' && sideRelicId === 'scabbard_of_avalon';
+  const avalonScabbardHip: 'left' | 'right' | null = mainHasAvalonScabbard
+    ? 'left'
+    : sideHasAvalonScabbard
+      ? 'right'
+      : null;
+  if (avalonScabbardHip) {
+    const scabbardPass: 'behindBody' | 'betweenPlatingAndArms' | 'inFrontOfBody' =
+      avalonScabbardHip === 'left'
+        ? cardinalDir === 'E'
+          ? 'behindBody'
+          : cardinalDir === 'N'
+            ? 'betweenPlatingAndArms'
+            : 'inFrontOfBody'
+        : cardinalDir === 'W'
+          ? 'behindBody'
+          : cardinalDir === 'N'
+            ? 'betweenPlatingAndArms'
+            : 'inFrontOfBody';
+    if (scabbardPass === pass) {
+      drawOppositeHipAvalonScabbard25D(
+        g,
+        state,
+        cx,
+        cy,
+        cardinalDir,
+        avalonScabbardHip,
+        timeSec
+      );
+    }
+  }
 
   const isNorth = cardinalDir === 'N';
   const isEast = cardinalDir === 'E';

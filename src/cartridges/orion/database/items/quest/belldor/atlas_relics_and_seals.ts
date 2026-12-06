@@ -4,6 +4,7 @@
  */
 
 import { ItemWikiDefinition, OrionState } from '../../../../types';
+import { avalon } from '../../../equipment/weapons/base_sprites';
 import { AMULET_ICON_BASE64 } from './bedivere_relic';
 
 function grantInventoryItemPure(state: OrionState, itemId: string, count: number = 1): void {
@@ -247,9 +248,9 @@ export const scabbardOfAvalonItem: ItemWikiDefinition = {
   buyPrice: 0,
   sellPrice: 0,
   lightBonus: 6,
-  iconColor: '#22d3ee',
+  iconColor: '#fde047',
   iconSprite: {
-    base64: AMULET_ICON_BASE64,
+    base64: avalon,
     cellWidth: 16,
     cellHeight: 16,
     anchor: 'bottom-center',

@@ -17,7 +17,14 @@ function renderSwitchProp(
   sy: number,
   state: OrionState
 ): void {
-  const switchKey = `switch:${state.room}:${char}`;
+  const directKey = `switch:${state.room}:${char}`;
+  const effKey = `switch:${state.rx},${state.ry}:${char}`;
+  const switchKey =
+    state.lootedCaches?.[directKey] || state.flags?.[`${directKey}:anim_t`]
+      ? directKey
+      : state.lootedCaches?.[effKey] || state.flags?.[`${effKey}:anim_t`]
+        ? effKey
+        : directKey;
   const lever = resolveLeverDoodadCell(state, switchKey);
 
   g.fillStyle = 'rgba(0, 0, 0, 0.35)';
@@ -47,6 +54,7 @@ const baseSwitchProps = {
   type: 'switch' as const,
   solid: true,
   blocksHeight: 1,
+  blocksProjectiles: false,
   bakedTopColor: '#4ade80',
   bakedFrontColor: '#166534',
 };

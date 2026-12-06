@@ -87,21 +87,11 @@ export const mapBogChunkedExpanse: MapDefinition = {
     { cx: 17, cy: 12, title: 'Submerged Causeway Span (North)', orientation: 'H' },
     { cx: 17, cy: 13, title: 'Submerged Causeway Span (South)', orientation: 'H' },
 
-    // Southern Knight Mini-Dungeon Corridors (cy = 15..16: [-1,2 Sir Percival at 6..7] <-> [0,2 at 12..13] <-> [1,2 Sir Tristan at 15..16])
-    { cx: 8, cy: 15, title: 'Reliquary Bell-Tower Causeway (West)', orientation: 'H' },
-    { cx: 8, cy: 16, title: 'Reliquary Bell-Tower Causeway (West)', orientation: 'H' },
-    { cx: 9, cy: 15, title: 'Reliquary Bell-Tower Causeway (Mid)', orientation: 'H' },
-    { cx: 9, cy: 16, title: 'Reliquary Bell-Tower Causeway (Mid)', orientation: 'H' },
-    { cx: 10, cy: 15, title: 'Reliquary Bell-Tower Causeway (East)', orientation: 'H' },
-    { cx: 10, cy: 16, title: 'Reliquary Bell-Tower Causeway (East)', orientation: 'H' },
-    { cx: 11, cy: 15, title: 'Goliath Bell-Tower Causeway (North)', orientation: 'H' },
-    { cx: 11, cy: 16, title: 'Goliath Bell-Tower Causeway (South)', orientation: 'H' },
+    // Southern Knight Mini-Dungeon Corridor (cy = 15..16: [0,2 at 12..13] -> [1,2 Sir Tristan at 15..16] via West entrance only)
     { cx: 14, cy: 15, title: 'Cloister Sanctum Causeway (North)', orientation: 'H' },
     { cx: 14, cy: 16, title: 'Cloister Sanctum Causeway (South)', orientation: 'H' },
 
     // Additional North-South Connectors (cy = 5, 8, 11, 14)
-    { cx: 3, cy: 11, title: 'Western Cul-de-Sac Descent (West)', orientation: 'V' },
-    { cx: 4, cy: 11, title: 'Western Cul-de-Sac Descent (East)', orientation: 'V' },
     { cx: 6, cy: 11, title: 'Rotting Timber Descent (West)', orientation: 'V' },
     { cx: 7, cy: 11, title: 'Rotting Timber Descent (East)', orientation: 'V' },
     { cx: 6, cy: 14, title: 'Sunken Reliquary Culvert (West)', orientation: 'V' },
@@ -114,12 +104,6 @@ export const mapBogChunkedExpanse: MapDefinition = {
     { cx: 13, cy: 11, title: 'Threshold Waystation Walk (East)', orientation: 'V' },
     { cx: 12, cy: 14, title: 'Bell-Tower Steps (West)', orientation: 'V' },
     { cx: 13, cy: 14, title: 'Bell-Tower Steps (East)', orientation: 'V' },
-    { cx: 15, cy: 11, title: 'Submerged Temple Steps (West)', orientation: 'V' },
-    { cx: 16, cy: 11, title: 'Submerged Temple Steps (East)', orientation: 'V' },
-    { cx: 15, cy: 14, title: 'Drowned Cloister Steps (West)', orientation: 'V' },
-    { cx: 16, cy: 14, title: 'Drowned Cloister Steps (East)', orientation: 'V' },
-    { cx: 18, cy: 5, title: 'Leviathan Basin Approach (West)', orientation: 'V' },
-    { cx: 19, cy: 5, title: 'Leviathan Basin Approach (East)', orientation: 'V' },
     { cx: 18, cy: 8, title: 'Reed Hollow Steps (West)', orientation: 'V' },
     { cx: 19, cy: 8, title: 'Reed Hollow Steps (East)', orientation: 'V' },
     { cx: 18, cy: 11, title: 'Drowned Sanctum Causeway (West)', orientation: 'V' },

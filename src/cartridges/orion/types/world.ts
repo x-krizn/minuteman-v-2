@@ -139,6 +139,8 @@ export interface TileDefinition {
   isCorrosive?: boolean;
   isDesync?: boolean;
   blocksHeight: number;
+  /** True only for strictly environmental geometry that blocks ranged projectiles; false for interactable props (lanterns, switches, caches, reliquaries, hearths, remains) */
+  blocksProjectiles?: boolean;
   bakedTopColor?: string;
   bakedFrontColor?: string;
   /** Optional cluster auto-tiler terrain role ('dirt' | 'grass' | 'aether' | 'ruins') */

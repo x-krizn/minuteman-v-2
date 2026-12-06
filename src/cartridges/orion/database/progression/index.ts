@@ -2307,12 +2307,44 @@ export function getWeaponGemVisuals(
         : '';
 
   if (modProfile.isLegendary) {
+    const legId = modProfile.legendarySpec?.id || modProfile.baseId;
+    const relicId = modProfile.installedLoreBoundRelic?.id || null;
+    const isTwinCreekFused =
+      relicId === 'leg_juuchi_yosamu' ||
+      state.equipmentSlots?.installedLoreBoundRelics?.leg_yawarakai_te ===
+        'leg_juuchi_yosamu';
+    let color = '#fde047';
+    let coreColor = '#fef9c3';
+
+    if (legId === 'leg_excalibur') {
+      color = relicId === 'scabbard_of_avalon' ? '#fbbf24' : '#fde047';
+      coreColor = relicId === 'scabbard_of_avalon' ? '#fef08a' : '#fef9c3';
+    } else if (legId === 'leg_balmung') {
+      const isBalmungStance = (state.equippedFeats || []).some(
+        (f) => normalizeCanonicalFeatId(f) === 'balmung_overdrive_codex'
+      );
+      color = isBalmungStance ? '#dc2626' : '#38bdf8';
+      coreColor = isBalmungStance ? '#7f1d1d' : '#e0f2fe';
+    } else if (legId === 'leg_juuchi_yosamu') {
+      color = isTwinCreekFused ? '#0284c7' : '#bae6fd';
+      coreColor = isTwinCreekFused ? '#38bdf8' : '#f0f9ff';
+    } else if (legId === 'leg_yawarakai_te') {
+      color = isTwinCreekFused ? '#0284c7' : '#4ade80';
+      coreColor = isTwinCreekFused ? '#38bdf8' : '#bbf7d0';
+    } else if (legId === 'leg_aegis') {
+      color = relicId === 'medusas_head' ? '#22c55e' : '#94a3b8';
+      coreColor = relicId === 'medusas_head' ? '#86efac' : '#e2e8f0';
+    } else if (legId === 'leg_lake_of_fire_knife') {
+      color = '#dc2626';
+      coreColor = '#18181b';
+    }
+
     return {
       gemId: null,
       installedGems: [],
       colIndex: 0,
-      color: '#fde047',
-      coreColor: '#fef9c3',
+      color,
+      coreColor,
       label: modProfile.installedLoreBoundRelic
         ? `MYTHIC + LORE-BOUND (${modProfile.installedLoreBoundRelic.name.toUpperCase()})`
         : 'MYTHIC FOLKLORE RELIC',

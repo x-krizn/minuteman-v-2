@@ -6,6 +6,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { getWeaponDefinition } from '../../database/equipment/weapons';
 import {
+  avalon as AVALON_SPRITE_BASE64,
+  gorgon_aegis as GORGON_AEGIS_SPRITE_BASE64,
+} from '../../database/equipment/weapons/base_sprites';
+import {
   findHardwareItemByNameOrId,
   GEMSTONE_REGISTRY,
   getEquipmentMaxModSlots,
@@ -340,12 +344,24 @@ export const HighResEquipmentArtCanvas: React.FC<{
     if (wDef) {
       const gemVis = getWeaponGemVisuals(state, itemIdOrName);
       const stInfo = getWeaponSubtypeInfo(baseId);
-      const accentColor = primaryGemColor || gemVis.color || '#38bdf8';
+      const installedRelic =
+        state.equipmentSlots?.installedLoreBoundRelics?.[baseId] ||
+        state.equipmentSlots?.installedLoreBoundRelics?.[itemIdOrName];
+      const isGorgonAegis = baseId === 'leg_aegis' && installedRelic === 'medusas_head';
+      const isExcaliburAvalon =
+        baseId === 'leg_excalibur' && installedRelic === 'scabbard_of_avalon';
+      const isFlameBlade = baseId === 'leg_lake_of_fire_knife';
+      const accentColor = isGorgonAegis
+        ? '#22c55e'
+        : isExcaliburAvalon
+          ? '#fbbf24'
+          : primaryGemColor || gemVis.color || '#38bdf8';
       const compSlots = getWeaponComponentSlots(baseId);
-      const strip =
-        wDef.variantStripBase64 ||
-        wDef.hardpointSprite?.base64 ||
-        wDef.iconSprite?.base64;
+      const strip = isGorgonAegis
+        ? GORGON_AEGIS_SPRITE_BASE64
+        : wDef.variantStripBase64 ||
+          wDef.hardpointSprite?.base64 ||
+          wDef.iconSprite?.base64;
 
       const drawChromeAndNodes = () => {
         ctx.fillStyle = '#94a3b8';
@@ -375,8 +391,8 @@ export const HighResEquipmentArtCanvas: React.FC<{
           (img) => {
             ctx.save();
             ctx.imageSmoothingEnabled = false;
-            ctx.shadowColor = accentColor;
-            ctx.shadowBlur = 10;
+            ctx.shadowColor = isFlameBlade ? '#020203' : accentColor;
+            ctx.shadowBlur = isExcaliburAvalon || isGorgonAegis ? 16 : 10;
             const cellW = wDef.hardpointSprite?.cellWidth || 16;
             const cellH = wDef.hardpointSprite?.cellHeight || 16;
             const defaultRow = !gemVis.gemId ? (wDef.hardpointSprite?.row ?? 0) : 0;
@@ -388,8 +404,42 @@ export const HighResEquipmentArtCanvas: React.FC<{
               cellW,
               cellH
             );
+            if (isFlameBlade) {
+              // Near-black silhouette outline + crimson ember halo
+              for (const [ox, oy] of [
+                [-2, 0],
+                [2, 0],
+                [0, -2],
+                [0, 2],
+              ]) {
+                ctx.drawImage(img, srcX, srcY, cellW, cellH, W / 2 - 32 + ox, 20 + oy, 64, 64);
+              }
+              ctx.shadowColor = '#dc2626';
+              ctx.shadowBlur = 12;
+            }
             // Render actual pixel-art weapon asset centered at 4x crisp scale (64x64)
             ctx.drawImage(img, srcX, srcY, cellW, cellH, W / 2 - 32, 20, 64, 64);
+
+            if (isExcaliburAvalon) {
+              // Golden emissive particles + Avalon scabbard companion preview
+              ctx.fillStyle = '#fef08a';
+              for (const [px, py] of [
+                [34, 28],
+                [92, 34],
+                [38, 72],
+                [88, 68],
+              ]) {
+                ctx.fillRect(px - 1.5, py - 1.5, 3, 3);
+              }
+              getOrLoadSatchelSpriteImage(AVALON_SPRITE_BASE64, (avImg) => {
+                ctx.save();
+                ctx.imageSmoothingEnabled = false;
+                ctx.shadowColor = '#fbbf24';
+                ctx.shadowBlur = 8;
+                ctx.drawImage(avImg, 0, 0, 16, 16, W - 36, 54, 28, 28);
+                ctx.restore();
+              });
+            }
             ctx.restore();
             drawChromeAndNodes();
           },

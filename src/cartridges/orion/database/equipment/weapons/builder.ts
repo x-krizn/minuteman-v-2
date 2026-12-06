@@ -874,7 +874,13 @@ export function buildMagitechWeapon(seed: MagitechWeaponSeed): WeaponDefinition 
     ? seed.futureAssetPlanned ||
       `Dedicated custom ${resolvedCategory} (${seed.name}) sprite strip & hardpoint render planned. Currently using placeholder ${resolvedCategory.toLowerCase()} asset.`
     : undefined;
-  const defaultStripRow = resolvedTier === 'legendary' ? 13 : resolvedTier === 'unique' ? 12 : 0;
+  const defaultStripRow = seed.customStripBase64
+    ? 0
+    : resolvedTier === 'legendary'
+      ? 13
+      : resolvedTier === 'unique'
+        ? 12
+        : 0;
 
   const defaultAttackWeight =
     seed.baseAttackWeight ??

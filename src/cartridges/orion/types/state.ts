@@ -327,8 +327,12 @@ export interface OrionState {
     y: number;
     title: string;
   };
-  /** Off-path chunk Lantern Anchors ignited by the pilot (`${roomId}:${cx},${cy}` -> true) */
+  /** Off-path and boss-entrance Lantern Anchors ignited by the pilot (`${roomId}:${tx},${ty}` or `${roomId}:${cx},${cy}` -> true) */
   litChunkLanterns?: Record<string, boolean>;
+  /** Most recently lit/attuned Poe Lantern respawn anchor for boss-entrance retries */
+  lanternAnchor?: (OrionSpawnAnchor & { label?: string; effectiveRoom?: string }) | null;
+  /** Persistent registry of object categories (`targetType`) inspected at least once by the pilot */
+  inspectedObjects?: Record<string, boolean>;
   /** Deep-Fog Dungeon chunks cleared by the pilot (`${roomId}:${cx},${cy}` -> true) */
   clearedDeepFogDungeons?: Record<string, boolean>;
 

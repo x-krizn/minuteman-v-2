@@ -18,6 +18,7 @@ import {
   hasPoeLanternGuidance,
   isChunkedExpanseRoom,
   SUNKEN_BOG_EXPANSE_ROOM_ID,
+  TILE_SIZE,
 } from '../../constants';
 import {
   countBrokenSovereignSeals,
@@ -1414,43 +1415,66 @@ export function transitionViaAetherDoor(
     return fastTravelFromDeepDungeonToSafeSpot(rooms, state, ctx, activeDungeonChunkKey);
   }
 
-  // If transitioning into an authored M00 Bog Room node (e.g. walking West from '4,0' Border Town into '3,2'),
+  // If transitioning into an authored M00 Bog Room node (e.g. walking North from '4,0' Border Town into '3,0' or North from '5,0' Cathedral into '2,2'),
   // place the pilot directly onto the Unified Bog Grid at that RoomDefinition's coordinates!
   const targetBogPlacement = getUnifiedBogRoomPlacement(targetNode.id);
   if (targetBogPlacement || targetNode.id === SUNKEN_BOG_EXPANSE_ROOM_ID) {
-    const placement = targetBogPlacement || getUnifiedBogRoomPlacement('3,0') || getUnifiedBogRoomPlacement('3,2')!;
-    const authoredGrid =
-      ROOM_REGISTRY[placement.roomCoord]?.grid || ORION_TUTORIAL_ROOMS[placement.roomCoord];
-    const nextDim = getRoomDimensions(authoredGrid);
-    const returningFromCathedralToCourtyard =
-      currentNode.id === '2,1' && placement.roomCoord === '2,2';
-    const localX = returningFromCathedralToCourtyard
-      ? 36
-      : dir === 'E'
-        ? 16
-        : dir === 'W'
-          ? nextDim.widthPx - 16
-          : Math.round(nextDim.widthPx * 0.5);
-    const localY = returningFromCathedralToCourtyard
-      ? Math.round(nextDim.heightPx * 0.5)
-      : dir === 'S'
-        ? 16
-        : dir === 'N'
-          ? nextDim.heightPx - 16
-          : Math.round(nextDim.heightPx * 0.5);
-    const unifiedPos = convertBogRoomPosToUnifiedPx(
-      placement.roomCoord,
-      localX,
-      localY,
-      nextDim.cols,
-      nextDim.rows
-    );
+    if (
+      !targetBogPlacement &&
+      targetNode.id === SUNKEN_BOG_EXPANSE_ROOM_ID &&
+      typeof state.flags?.__last_expanse_exit_x === 'number' &&
+      typeof state.flags?.__last_expanse_exit_y === 'number'
+    ) {
+      state.room = SUNKEN_BOG_EXPANSE_ROOM_ID;
+      state.x = Number(state.flags.__last_expanse_exit_x);
+      state.y = Number(state.flags.__last_expanse_exit_y);
+      delete state.flags.__last_expanse_exit_x;
+      delete state.flags.__last_expanse_exit_y;
+    } else {
+      const placement =
+        targetBogPlacement ||
+        getUnifiedBogRoomPlacement('3,0') ||
+        getUnifiedBogRoomPlacement('3,2')!;
+      const authoredGrid =
+        ROOM_REGISTRY[placement.roomCoord]?.grid || ORION_TUTORIAL_ROOMS[placement.roomCoord];
+      const nextDim = getRoomDimensions(authoredGrid);
+      const returningFromLadyToCourtyard =
+        currentNode.id === '2,1' && placement.roomCoord === '2,2';
+      const returningFromCathedralToCourtyard =
+        currentNode.id === '5,0' && placement.roomCoord === '2,2';
+      const localX = returningFromLadyToCourtyard
+        ? 36
+        : returningFromCathedralToCourtyard
+          ? Math.round(nextDim.widthPx * 0.5)
+          : dir === 'E'
+            ? 16
+            : dir === 'W'
+              ? nextDim.widthPx - 16
+              : Math.round(nextDim.widthPx * 0.5);
+      const localY = returningFromLadyToCourtyard
+        ? Math.round(nextDim.heightPx * 0.46)
+        : returningFromCathedralToCourtyard
+          ? nextDim.heightPx - 36
+          : dir === 'S'
+            ? 16
+            : dir === 'N'
+              ? nextDim.heightPx - 20
+              : Math.round(nextDim.heightPx * 0.5);
+      const unifiedPos = convertBogRoomPosToUnifiedPx(
+        placement.roomCoord,
+        localX,
+        localY,
+        nextDim.cols,
+        nextDim.rows
+      );
 
-    state.room = SUNKEN_BOG_EXPANSE_ROOM_ID;
-    state.rx = placement.rx;
-    state.ry = placement.ry;
-    state.x = unifiedPos.x;
-    state.y = unifiedPos.y;
+      state.room = SUNKEN_BOG_EXPANSE_ROOM_ID;
+      state.rx = placement.rx;
+      state.ry = placement.ry;
+      state.x = unifiedPos.x;
+      state.y = unifiedPos.y;
+    }
+
     if (state.poeCompanion) {
       state.poeCompanion.x = state.x - 10;
       state.poeCompanion.y = state.y - 10;
@@ -1480,7 +1504,21 @@ export function transitionViaAetherDoor(
   const arrivalEdge = getOppositeCardinalDir(dir);
   const arrivalDoor = getRoomDoorwayCenterPx(targetRoomGrid, arrivalEdge);
 
-  if (dir === 'E' || dir === 'W') {
+  if (
+    targetNode.id === '4,0' &&
+    (currentNode.id === '5,0' || currentNode.id === '4,-1')
+  ) {
+    // Arriving at Border Town's Northwest Gate (cols 4..7, row 0) from the Cathedral (5,0) or Barracks (4,-1)
+    state.x = 6 * TILE_SIZE;
+    state.y = 20;
+  } else if (
+    targetNode.id === '4,0' &&
+    (currentNode.id === '3,0' || currentNode.id === '3,2' || dir === 'S')
+  ) {
+    // Arriving at Border Town's North Gate (Primary Entrance from the Bog, cols 18..21, row 0)
+    state.x = 20 * TILE_SIZE;
+    state.y = 20;
+  } else if (dir === 'E' || dir === 'W') {
     const depSpan = Math.max(1, departureDoor.maxPx - departureDoor.minPx);
     const tNorm = Math.max(0, Math.min(1, (state.y - departureDoor.minPx) / depSpan));
     const alignedY =
@@ -1881,14 +1919,17 @@ export function rebootAtSpawnAnchor(
   rooms: Record<string, string[]>,
   state: OrionState,
   ctx: OrionCombatContext,
-  reasonToast: string
+  reasonToast: string,
+  anchorOverride?: { areaId: string; room: string; x: number; y: number } | null
 ): void {
+  state.contextMenu = null;
   state.frame.integrity = state.frame.maxIntegrity || 200;
   state.frame.state = 'Operational';
   state.armor.durability = state.armor.maxDurability;
   state.shields.capacity = state.shields.maxCapacity;
   state.shields.overloaded = false;
   state.heat = 0;
+  state.energy = state.maxEnergy;
   state.ammo = state.maxAmmo;
   state.isReloading = false;
   state.isFallingIntoPit = false;
@@ -1916,7 +1957,7 @@ export function rebootAtSpawnAnchor(
   resetAetherFogGraph(rooms, state);
 
   const defaultPos = convertBogRoomPosToUnifiedPx('-3,0', 120, 88, 16, 12);
-  const anchor = state.spawnAnchor || {
+  const anchor = anchorOverride || state.spawnAnchor || {
     areaId: 'm00_the_bog',
     room: SUNKEN_BOG_EXPANSE_ROOM_ID,
     x: defaultPos.x,
@@ -1981,7 +2022,7 @@ export function handleWorldRoomTransition(
   ctx: OrionCombatContext
 ): void {
   // On the Unified Bog Grid, walking South out of '3,0' (Border Town Gate, cx=9..10, cy=12..13)
-  // or East out of '3,2' (Bog Threshold, cx=12..13, cy=12..13) transitions seamlessly into '4,0' (Camelot Border Town)!
+  // or East out of '3,2' (Bog Threshold, cx=12..13, cy=12..13) transitions directly into '4,0' (Border Town North Gate)!
   if (isChunkedExpanseRoom(state.room)) {
     const gateUnlocked = Boolean(
       state.unlockedGates?.['3,0'] ||
@@ -2010,15 +2051,32 @@ export function handleWorldRoomTransition(
       (isExitingGateSouth || isExitingThresholdEast)
     ) {
       hibernateAllActiveExpanseEnemies(state);
-      const localY = isExitingGateSouth
-        ? 96
-        : Math.max(24, Math.min(168, state.y - 12 * CHUNK_H_PX));
-      state.room = '3,2';
-      state.rx = 3;
-      state.ry = 2;
-      state.x = 240;
-      state.y = localY;
-      transitionViaAetherDoor(rooms, state, 'E', ctx);
+      if (!rooms['4,0'] && ORION_TUTORIAL_ROOMS['4,0']) {
+        rooms['4,0'] = [...ORION_TUTORIAL_ROOMS['4,0']];
+      }
+      const graph = ensureAetherFogGraph(state);
+      state.room = '4,0';
+      state.rx = 4;
+      state.ry = 0;
+      state.x = 20 * TILE_SIZE;
+      state.y = 22;
+      state.z = 0;
+      state.vz = 0;
+      if (state.poeCompanion) {
+        state.poeCompanion.x = state.x - 10;
+        state.poeCompanion.y = state.y - 10;
+        state.poeCompanion.hoveringObjective = false;
+      }
+      state.projectiles = [];
+      state.pickups = [];
+      state.enemies = [];
+      graph.activeNodeId = '4,0';
+      graph.loopStage = 0;
+      graph.loopDepth = 0;
+      syncRoomHierarchyState(state);
+      spawnRoomEnemies(rooms, state);
+      soundSystem.playSelect();
+      notifyOrionStateChange();
       return;
     }
 
@@ -2039,7 +2097,7 @@ export function handleWorldRoomTransition(
       state.room = '2,1';
       state.rx = 2;
       state.ry = 1;
-      state.x = 320;
+      state.x = 20 * TILE_SIZE;
       state.y = 24;
       state.z = 0;
       state.vz = 0;
@@ -2064,13 +2122,67 @@ export function handleWorldRoomTransition(
 
   const { widthPx: roomW, heightPx: roomH } = getRoomDimensions(rooms[state.room]);
 
-  if (state.x >= roomW) {
-    transitionViaAetherDoor(rooms, state, 'E', ctx);
-  } else if (state.x < 0) {
-    transitionViaAetherDoor(rooms, state, 'W', ctx);
-  } else if (state.y < 0) {
-    transitionViaAetherDoor(rooms, state, 'N', ctx);
-  } else if (state.y >= roomH) {
-    transitionViaAetherDoor(rooms, state, 'S', ctx);
+  // Border Town ('4,0') has TWO northern gates on row 0:
+  // - Northwest Gate (cols 4..7, x < 12 * TILE_SIZE) leads directly to the Cathedral ('5,0')
+  // - North Gate (cols 18..21, x >= 12 * TILE_SIZE) is the primary entrance to/from the Bog ('3,0')
+  if (state.room === '4,0' && state.y < 0 && state.x < 12 * TILE_SIZE) {
+    if (!rooms['5,0'] && ORION_TUTORIAL_ROOMS['5,0']) {
+      rooms['5,0'] = [...ORION_TUTORIAL_ROOMS['5,0']];
+    }
+    const graph = ensureAetherFogGraph(state);
+    state.room = '5,0';
+    state.rx = 5;
+    state.ry = 0;
+    state.x = 18 * TILE_SIZE;
+    state.y = 8 * TILE_SIZE;
+    state.z = 0;
+    state.vz = 0;
+    if (state.poeCompanion) {
+      state.poeCompanion.x = state.x - 10;
+      state.poeCompanion.y = state.y - 10;
+      state.poeCompanion.hoveringObjective = false;
+    }
+    state.projectiles = [];
+    state.pickups = [];
+    state.enemies = [];
+    graph.activeNodeId = '5,0';
+    graph.loopStage = 0;
+    graph.loopDepth = 0;
+    syncRoomHierarchyState(state);
+    spawnRoomEnemies(rooms, state);
+    soundSystem.playSelect();
+    notifyOrionStateChange();
+    return;
+  }
+
+  if (
+    state.x >= roomW ||
+    state.x < 0 ||
+    state.y < 0 ||
+    state.y >= roomH
+  ) {
+    if (isChunkedExpanseRoom(state.room)) {
+      hibernateAllActiveExpanseEnemies(state);
+      state.flags = state.flags || {};
+      state.flags.__last_expanse_exit_x = Math.max(
+        20,
+        Math.min(roomW - 20, state.x)
+      );
+      state.flags.__last_expanse_exit_y = Math.max(
+        20,
+        Math.min(roomH - 20, state.y)
+      );
+      const graph = ensureAetherFogGraph(state);
+      graph.activeNodeId = SUNKEN_BOG_EXPANSE_ROOM_ID;
+    }
+    if (state.x >= roomW) {
+      transitionViaAetherDoor(rooms, state, 'E', ctx);
+    } else if (state.x < 0) {
+      transitionViaAetherDoor(rooms, state, 'W', ctx);
+    } else if (state.y < 0) {
+      transitionViaAetherDoor(rooms, state, 'N', ctx);
+    } else if (state.y >= roomH) {
+      transitionViaAetherDoor(rooms, state, 'S', ctx);
+    }
   }
 }

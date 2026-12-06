@@ -36,7 +36,7 @@ import {
   resolveRecoil,
   resolveWeaponAttackInertiaSpec,
 } from '../inertiaSystem';
-import { isSolidAt, notifyOrionStateChange } from '../playerSystem';
+import { isProjectileBlockedAt, notifyOrionStateChange } from '../playerSystem';
 import {
   evaluatePositionalHitQuality,
   getCombatAimVector,
@@ -705,7 +705,7 @@ export function executeBasicAttackShot(
         flipDir: comboStep.flipDir,
       });
 
-      // Fused Yawarakai-Te & Juuchi Yosamu Twin-Blade Simultaneous Crimson Trail
+      // Fused Yawarakai-Te & Juuchi Yosamu Twin-Blade Simultaneous Water Trail
       if (hasTwinBladeExecution) {
         state.bladeTrails.push({
           x: state.x,
@@ -717,8 +717,8 @@ export function executeBasicAttackShot(
           length: scaledLength,
           width: Math.max(10, (comboStep.width || 12) - 1),
           style: comboStep.style,
-          color: '#e11d48',
-          coreColor: '#ffe4e6',
+          color: '#0284c7',
+          coreColor: '#38bdf8',
           life: Math.max(0.2, comboStep.actionDurationSec * 1.05),
           maxLife: Math.max(0.2, comboStep.actionDurationSec * 1.05),
           flipDir: !comboStep.flipDir,
@@ -737,9 +737,15 @@ export function executeBasicAttackShot(
         stepIdx % 2 === 1
       ) {
         const sideGemVis = getWeaponGemVisuals(state, sideWeaponId);
-        const sideTrailCol = sideGemVis.gemId
-          ? sideGemVis.color
-          : sideWeapon.bladeTrailColor || '#94a3b8';
+        const isSideLeg = Boolean(
+          sideWeapon.isLegendary || sideWeapon.weaponTier === 'legendary'
+        );
+        const sideTrailCol =
+          sideGemVis.gemId || isSideLeg
+            ? sideGemVis.color
+            : sideWeapon.bladeTrailColor || '#94a3b8';
+        const sideCoreCol =
+          sideGemVis.gemId || isSideLeg ? sideGemVis.coreColor : '#ffffff';
         state.bladeTrails.push({
           x: state.x,
           y: state.y,
@@ -750,7 +756,7 @@ export function executeBasicAttackShot(
           width: Math.max(10, (comboStep.width || 12) - 2),
           style: comboStep.style === 'slam' ? 'chop' : comboStep.style,
           color: sideTrailCol,
-          coreColor: '#ffffff',
+          coreColor: sideCoreCol,
           life: Math.max(0.16, comboStep.actionDurationSec * 0.8),
           maxLife: Math.max(0.16, comboStep.actionDurationSec * 0.8),
           flipDir: !comboStep.flipDir,
@@ -1325,7 +1331,7 @@ export function updateProjectiles(
 
     const tx = Math.floor(p.x / TILE_SIZE);
     const ty = Math.floor(p.y / TILE_SIZE);
-    if (isSolidAt(rooms, state, tx, ty, p.z)) {
+    if (isProjectileBlockedAt(rooms, state, tx, ty, p.z)) {
       if (p.onImpact) {
         p.onImpact(p.x, p.y, p.z, state);
       }

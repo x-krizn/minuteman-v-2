@@ -10,6 +10,8 @@ import {
   Z_SCALE,
 } from '../../constants';
 import { getTileDefinition } from '../../database/world';
+import { isPhaseBarrierSolid } from '../../database/world/global/biomes/general/tiles/desync_wall';
+import { isLanternTileLit } from '../../database/world/global/biomes/general/tiles/poe_lantern';
 import { BiomeDefinition, ClusterTerrainType, OrionState } from '../../types';
 import {
   getPointVisibilityFactor,
@@ -1626,10 +1628,9 @@ export function drawPlanarWaterReflections(
         g.fillStyle = 'rgba(255, 255, 255, 0.12)';
         g.fillRect(sx + 4 - rippleShift, sy + 3, 8, 1);
       } else if (northChar === 'L') {
-        const lanternColor =
-          state.flags?.poe_state === 'helped'
-            ? 'rgba(56, 189, 248, 0.38)'
-            : 'rgba(251, 191, 36, 0.35)';
+        const lanternColor = isLanternTileLit(state, tx, ty - 1)
+          ? 'rgba(56, 189, 248, 0.38)'
+          : 'rgba(251, 191, 36, 0.35)';
         g.fillStyle = lanternColor;
         g.beginPath();
         g.ellipse(sx + 8 + rippleShift, sy + 5, 4, 6, 0, 0, Math.PI * 2);
@@ -1745,13 +1746,13 @@ export function drawDirectionalCastShadowsAndLandmarks(
     }
   }
 
-  const isDesyncSolidNow = Math.floor(state.t / 3.5) % 2 === 0;
   g.fillStyle = 'rgba(2, 3, 10, 0.58)';
   for (let ty = minTy; ty <= maxTy; ty++) {
     for (let tx = minTx; tx <= maxTx; tx++) {
       const ch = room[ty]?.[tx];
       const isTrainingPod = ch === 'D' && state.room === '-4,0';
-      const isSolidWallTile = ch === '#' || (ch === '%' && isDesyncSolidNow);
+      const isSolidWallTile =
+        ch === '#' || (ch === '%' && isPhaseBarrierSolid(state, state.room, tx, ty));
       if (!isSolidWallTile && ch !== 'P' && ch !== 'G' && !isTrainingPod) continue;
       const sx = tx * TILE_SIZE;
       const sy = ty * TILE_SIZE;
@@ -1759,9 +1760,15 @@ export function drawDirectionalCastShadowsAndLandmarks(
       const eastChar = room[ty]?.[tx + 1];
       const southChar = room[ty + 1]?.[tx];
       const seChar = room[ty + 1]?.[tx + 1];
-      const southIsWall = southChar === '#' || (southChar === '%' && isDesyncSolidNow);
-      const eastIsWall = eastChar === '#' || (eastChar === '%' && isDesyncSolidNow);
-      const seIsWall = seChar === '#' || (seChar === '%' && isDesyncSolidNow);
+      const southIsWall =
+        southChar === '#' ||
+        (southChar === '%' && isPhaseBarrierSolid(state, state.room, tx, ty + 1));
+      const eastIsWall =
+        eastChar === '#' ||
+        (eastChar === '%' && isPhaseBarrierSolid(state, state.room, tx + 1, ty));
+      const seIsWall =
+        seChar === '#' ||
+        (seChar === '%' && isPhaseBarrierSolid(state, state.room, tx + 1, ty + 1));
 
       if (ch === 'P' || isTrainingPod) {
         g.beginPath();
@@ -1873,27 +1880,12 @@ export function renderWorldLayer0And1(
       const sy = ty * TILE_SIZE;
 
       if (tile.isDesync) {
-        const isSolidPhase = Math.floor(state.t / 3.5) % 2 === 0;
-        const phaseProgress = (state.t % 3.5) / 3.5;
-        const isTransitioning = phaseProgress > 0.82;
+        const isSolidPhase = isPhaseBarrierSolid(state, state.room, tx, ty);
         g.save();
         if (isSolidPhase) {
-          g.globalAlpha = isTransitioning
-            ? 0.65 + 0.35 * Math.sin(state.t * 36)
-            : 1;
+          tile.renderLayer1?.(g, tx, ty, sx, sy, state);
         } else {
-          g.globalAlpha = isTransitioning
-            ? 0.25 + 0.2 * Math.sin(state.t * 36)
-            : 0.22;
-        }
-        const drewDesyncClusterWall =
-          drawBase64Sprite(g, tile.layer1Sprite, sx, sy, state.t, {
-            defaultAnchor: 'top-left',
-            defaultWidth: TILE_SIZE,
-            defaultHeight: TILE_SIZE,
-          }) ||
-          drawClusterBiomeWall(g, room, activeBiome, tx, ty, sx, sy, state.t);
-        if (!drewDesyncClusterWall) {
+          g.globalAlpha = 0.75;
           tile.renderLayer1?.(g, tx, ty, sx, sy, state);
         }
         g.restore();

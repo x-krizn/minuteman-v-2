@@ -54,7 +54,12 @@ import {
   setOrionFlag,
   syncStateGates,
 } from '../playerSystem';
-import { ORION_CACHE_DEFINITIONS, ORION_TUTORIAL_ROOMS } from './roomLoader';
+import { isLanternTileLit } from '../../database/world/global/biomes/general/tiles/poe_lantern';
+import {
+  ORION_CACHE_DEFINITIONS,
+  ORION_ROOM_METADATA,
+  ORION_TUTORIAL_ROOMS,
+} from './roomLoader';
 import {
   evaluateCathedralDoorStatus,
   isRoomCacheLooted,
@@ -62,7 +67,9 @@ import {
   resolveContextualEquipmentDrop,
 } from './worldPersistence';
 import {
+  ensureAetherFogGraph,
   fastTravelViaWaygate,
+  rebootAtSpawnAnchor,
   resetAetherFogGraph,
   syncRoomHierarchyState,
 } from './worldTransitions';
@@ -79,6 +86,151 @@ import {
   SUNKEN_BOG_EXPANSE_ROOM_ID,
   updateChunkedRoomStreaming,
 } from './chunkStreamingSystem';
+
+function hasPoeCompanionForLantern(state: OrionState): boolean {
+  return (
+    state.flags?.poe_state === 'companion' ||
+    state.flags?.poe_state === 'helped' ||
+    Boolean(state.poeCompanion) ||
+    Boolean(state.flags?.poe_lantern_gift)
+  );
+}
+
+/**
+ * Extensible hook for future inspection-quality feats that grant greater rewards or deeper insights
+ * upon first-time inspection of an object type. Returns null until inspection feats are authored.
+ */
+export function evaluateInspectionFeatBonus(
+  _state: OrionState,
+  _targetType: string
+): string | null {
+  return null;
+}
+
+function filterContextMenuInspectOption(
+  state: OrionState,
+  targetType: string,
+  options: Array<{ id: string; label: string }>
+): Array<{ id: string; label: string }> {
+  if (state.inspectedObjects?.[targetType]) {
+    return options.filter((opt) => opt.id !== 'inspect');
+  }
+  return options;
+}
+
+/**
+ * Permanently lowers local phase barriers ('%') in the active room and chunk, unbars any local
+ * mechanism gates, or reveals a hidden cache alcove so every switch has a tangible local effect.
+ */
+function activateLocalRoomSwitchMechanisms(
+  rooms: Record<string, string[]>,
+  state: OrionState,
+  effectiveRoom: string,
+  sx: number,
+  sy: number
+): { loweredBarriers: boolean; unbarredGate: boolean; revealedCache: boolean } {
+  state.flags = state.flags || {};
+  state.flags[`desync_lock:${state.room}`] = true;
+  state.flags[`desync_lock:${effectiveRoom}`] = true;
+
+  const roomData = rooms[state.room];
+  let loweredBarriers = false;
+  let unbarredGate = false;
+  let revealedCache = false;
+
+  if (isChunkedExpanseRoom(state.room)) {
+    const cx = Math.floor(sx / 10);
+    const cy = Math.floor(sy / 9);
+    state.flags[`desync_lock:chunk:${cx},${cy}`] = true;
+    const placement = getUnifiedBogRoomPlacement(effectiveRoom);
+    if (placement) {
+      for (let dy = 0; dy < placement.chunksH; dy++) {
+        for (let dx = 0; dx < placement.chunksW; dx++) {
+          state.flags[`desync_lock:chunk:${placement.startCx + dx},${placement.startCy + dy}`] =
+            true;
+        }
+      }
+    }
+    if (roomData) {
+      const minX = placement ? placement.startCx * 10 : cx * 10;
+      const maxX = placement ? (placement.startCx + placement.chunksW) * 10 : (cx + 1) * 10;
+      const minY = placement ? placement.startCy * 9 : cy * 9;
+      const maxY = placement ? (placement.startCy + placement.chunksH) * 9 : (cy + 1) * 9;
+      for (let ry = minY; ry < maxY && ry < roomData.length; ry++) {
+        const row = roomData[ry];
+        if (!row) continue;
+        for (let rx = minX; rx < maxX && rx < row.length; rx++) {
+          if (row[rx] === '%') {
+            loweredBarriers = true;
+          }
+        }
+      }
+    }
+  } else if (roomData) {
+    for (const row of roomData) {
+      if (row.includes('%')) {
+        loweredBarriers = true;
+        break;
+      }
+    }
+  }
+
+  const protectedGateRooms = new Set(['3,0', '1,0', '8,0']);
+  const dngInfo =
+    parseBogDungeonRoomCoord(effectiveRoom) || parseBogDungeonRoomCoord(state.room);
+  if (
+    roomData &&
+    !isChunkedExpanseRoom(state.room) &&
+    !protectedGateRooms.has(effectiveRoom) &&
+    !dngInfo?.requiredGateFlag
+  ) {
+    if (roomData.some((r) => r.includes('G'))) {
+      rooms[state.room] = roomData.map((r) => r.replace(/G/g, ':'));
+      state.unlockedGates[effectiveRoom] = true;
+      state.unlockedGates[state.room] = true;
+      unbarredGate = true;
+    }
+  }
+
+  const cacheRevealKey = `switch_cache_revealed:${effectiveRoom}:${sx},${sy}`;
+  if (!loweredBarriers && !unbarredGate && roomData && !state.flags[cacheRevealKey]) {
+    let hasNearbyCache = false;
+    for (let dy = -3; dy <= 3; dy++) {
+      for (let dx = -3; dx <= 3; dx++) {
+        const ch = roomData[sy + dy]?.[sx + dx];
+        if (ch === 'C' || ch === 'V') {
+          hasNearbyCache = true;
+          break;
+        }
+      }
+    }
+    if (!hasNearbyCache) {
+      const candidateOffsets = [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+        [2, 0],
+        [-2, 0],
+      ];
+      for (const [ox, oy] of candidateOffsets) {
+        const tx = sx + ox;
+        const ty = sy + oy;
+        const row = roomData[ty];
+        if (row && (row[tx] === '.' || row[tx] === ':' || row[tx] === ';')) {
+          const chars = row.split('');
+          chars[tx] = 'C';
+          roomData[ty] = chars.join('');
+          state.flags[cacheRevealKey] = true;
+          revealedCache = true;
+          break;
+        }
+      }
+    }
+  }
+
+  return { loweredBarriers, unbarredGate, revealedCache };
+}
 
 /**
  * Clears all room clear flags, cache looted flags, gate unlocks, and Looping Dungeon task flags
@@ -526,16 +678,19 @@ export function checkWorldInteractivePrompt(
     candidateText = '[A] SPEAK';
     candidateWx = nearbyPoe.x;
     candidateWy = nearbyPoe.y;
-  } else if ((facingTile === 'L' || currentTile === 'L') && isCheatModeActive(state)) {
+  } else if (facingTile === 'L' || currentTile === 'L') {
     const lTx = isFacingTargetTile('L') ? ax : tx;
     const lTy = isFacingTargetTile('L') ? ay : ty;
     candidateWx = lTx * TILE_SIZE + 8;
     candidateWy = lTy * TILE_SIZE + 8;
-    candidateKey = `${effectiveRoom}:lantern:cheat`;
-    candidateText =
-      state.flags.poe_state === 'helped' || state.flags.poe_state === 'companion'
-        ? '[A] TOGGLE LANTERN'
-        : '[A] LIGHT LANTERN';
+    const isLit = isLanternTileLit(state, lTx, lTy, effectiveRoom);
+    const hasPoe = hasPoeCompanionForLantern(state);
+    candidateKey = `${effectiveRoom}:lantern:${lTx},${lTy}:${isLit ? 'lit' : 'unlit'}:${hasPoe ? 'poe' : 'nopoe'}`;
+    if (hasPoe) {
+      candidateText = isLit ? '[A] ATTUNE LANTERN' : '[A] LIGHT LANTERN';
+    } else {
+      candidateText = '[A] EXAMINE LANTERN';
+    }
   } else if (nearbyCalmNpc) {
     candidateKey = `${effectiveRoom}:npc:${nearbyCalmNpc.id}`;
     candidateText = nearbyCalmNpc.isLoyalist ? '[A] SPEAK' : '[A] TRADE';
@@ -567,8 +722,9 @@ export function checkWorldInteractivePrompt(
     candidateWy = qTy * TILE_SIZE + 8;
     candidateKey = `${effectiveRoom}:Q`;
     const dngInfo = parseBogDungeonRoomCoord(effectiveRoom);
-    if (effectiveRoom === '3,2') {
-      candidateText = '[A] DUNGEON CONDUIT';
+    if (effectiveRoom === '3,2' || effectiveRoom === '4,2') {
+      candidateText =
+        effectiveRoom === '4,2' ? '[A] CRYPT DUNGEON CONDUIT' : '[A] DUNGEON CONDUIT';
     } else if (dngInfo) {
       if (dngInfo.isFinalRoom) {
         candidateText = '[A] DEPTH / EXTRACT CONDUIT';
@@ -660,32 +816,77 @@ export function checkWorldInteractivePrompt(
     } else {
       const toggleKey = `switch:${state.room}:toggle:${lx},${ly}`;
       candidateKey = `${toggleKey}:${state.lootedCaches[toggleKey] ? 'on' : 'off'}`;
-      candidateText = '[A] PULL LEVER';
+      candidateText = state.lootedCaches[toggleKey] ? null : '[A] PULL LEVER';
     }
   } else if (facingTile === 'G' || currentTile === 'G') {
     const gTx = isFacingTargetTile('G') ? ax : tx;
     const gTy = isFacingTargetTile('G') ? ay : ty;
     candidateWx = gTx * TILE_SIZE + 8;
     candidateWy = gTy * TILE_SIZE + 8;
-    if (state.flags.orc_raid_active) {
-      candidateKey = `${effectiveRoom}:gate:raid`;
-      candidateText = 'GATE BARRED';
-    } else if (!state.unlockedGates[effectiveRoom] && !state.unlockedGates[state.room]) {
-      candidateKey = `${effectiveRoom}:gate`;
-      const hasKey = state.inventorySlots.some((s) => s.itemId === 'rusted_gate_key');
-      const poeResolved = Boolean(state.flags.bog_exit_revealed);
-      candidateText = hasKey || poeResolved ? '[A] UNSEAL GATE' : '[A] EXAMINE GATE';
+    if (isChunkedExpanseRoom(state.room)) {
+      if (gTx >= 67 && gTx <= 72 && gTy >= 108 && gTy <= 113) {
+        candidateKey = `vestibule:sunken_reliquary:${ty >= 112 ? 'in' : 'out'}`;
+        candidateText =
+          ty >= 112 ? 'SEALED UNTIL PERCIVAL DEFEATED' : '[A] ENTER SUNKEN RELIQUARY';
+      } else if (gTx >= 127 && gTx <= 132 && gTy >= 135 && gTy <= 140) {
+        candidateKey = `vestibule:drowned_chapel:${ty >= 139 ? 'in' : 'out'}`;
+        candidateText =
+          ty >= 139 ? 'SEALED UNTIL TRISTAN DEFEATED' : '[A] ENTER DROWNED CHAPEL';
+      } else if (gTx >= 140 && gTx <= 145 && gTy >= 33 && gTy <= 38) {
+        candidateKey = `vestibule:sunken_watchtower:${tx >= 144 ? 'in' : 'out'}`;
+        candidateText =
+          tx >= 144 ? 'SEALED UNTIL BORS DEFEATED' : '[A] ENTER SUNKEN WATCHTOWER';
+      } else if (gTx >= 150 && gTx <= 155 && gTy >= 87 && gTy <= 92) {
+        candidateKey = `vestibule:orc_ravine:${tx >= 154 ? 'in' : 'out'}`;
+        candidateText =
+          tx >= 154 ? 'SEALED UNTIL ORC PARTY DEFEATED' : '[A] ENTER EASTERN ORC RAVINE';
+      } else if (gTx >= 154 && gTx <= 165 && gTy >= 80 && gTy <= 83) {
+        candidateKey = 'vestibule:orc_ravine_north_gate';
+        candidateText = 'DEFEAT ORC PARTY TO UNBAR';
+      }
+    }
+    if (!candidateKey) {
+      if (state.flags.orc_raid_active) {
+        candidateKey = `${effectiveRoom}:gate:raid`;
+        candidateText = 'GATE BARRED';
+      } else if (!state.unlockedGates[effectiveRoom] && !state.unlockedGates[state.room]) {
+        candidateKey = `${effectiveRoom}:gate`;
+        const hasKey = state.inventorySlots.some((s) => s.itemId === 'rusted_gate_key');
+        const poeResolved = Boolean(state.flags.bog_exit_revealed);
+        candidateText = hasKey || poeResolved ? '[A] UNSEAL GATE' : '[A] EXAMINE GATE';
+      }
     }
   } else if (facingTile === 'M' || currentTile === 'M') {
     const mTx = isFacingTargetTile('M') ? ax : tx;
     const mTy = isFacingTargetTile('M') ? ay : ty;
     candidateWx = mTx * TILE_SIZE + 8;
     candidateWy = mTy * TILE_SIZE + 8;
-    if (effectiveRoom === '3,2') {
-      if (!state.flags.bog_dungeon_open && !state.unlockedGates['3,2:M']) {
-        candidateKey = '3,2:bog_dungeon_door';
-        candidateText = '[A] UNSEAL DUNGEON ENTRANCE';
-      }
+    if (effectiveRoom === '3,2' || effectiveRoom === '4,2') {
+      candidateKey = `${effectiveRoom}:dungeon_vestibule_door`;
+      candidateText =
+        effectiveRoom === '4,2'
+          ? '[A] ENTER CRYPT DUNGEON VESTIBULE'
+          : '[A] ENTER DUNGEON VESTIBULE';
+    } else if (effectiveRoom === '2,2' && isChunkedExpanseRoom(state.room)) {
+      candidateKey = '2,2:cathedral_north_nave_door';
+      candidateText = '[A] ENTER CATHEDRAL NAVE';
+    } else if (effectiveRoom === '2,1' || state.room === '2,1') {
+      candidateKey = `2,1:vestibule_door:${state.y < 3.5 * TILE_SIZE ? 'enter' : 'leave'}`;
+      candidateText =
+        state.y < 3.5 * TILE_SIZE
+          ? '[A] ENTER LADY OF THE LAKE SANCTUM'
+          : '[A] RETURN TO VESTIBULE';
+    } else if (
+      effectiveRoom === '5,0' ||
+      effectiveRoom === '8,-1' ||
+      effectiveRoom === '8,1' ||
+      effectiveRoom === '8,2' ||
+      effectiveRoom === '9,-1' ||
+      effectiveRoom === '9,0' ||
+      effectiveRoom === '10,0'
+    ) {
+      candidateKey = `${effectiveRoom}:sanctum_vestibule_door:${mTx},${mTy}`;
+      candidateText = '[A] ENTER SANCTUM ARENA';
     } else if (!state.flags.cathedral_door_open) {
       candidateKey = `${state.room}:cathedral_door`;
       const status = evaluateCathedralDoorStatus(state);
@@ -800,12 +1001,21 @@ export function performDirectWorldInteraction(
     return true;
   }
 
-  // Poe Lamp ('L') is only interactable in Cheat Mode
-  if ((facingTile === 'L' || currentTile === 'L') && isCheatModeActive(state)) {
-    const nextHelped = state.flags.poe_state !== 'companion' && state.flags.poe_state !== 'helped';
-    state.flags.poe_state = nextHelped ? 'companion' : 'unmet';
-    state.flags.poe_lantern_gift = nextHelped;
-    if (nextHelped) {
+  if (facingTile === 'L' || currentTile === 'L') {
+    const lx = targetOverride?.tx !== undefined ? targetOverride.tx : facingTile === 'L' ? ax : tx;
+    const ly = targetOverride?.ty !== undefined ? targetOverride.ty : facingTile === 'L' ? ay : ty;
+    const hasPoe = hasPoeCompanionForLantern(state);
+    if (!hasPoe && !isCheatModeActive(state)) {
+      soundSystem.playMenuBeep();
+      ctx.say(
+        'THE IRON SHRINE LANTERN IS COLD AND DARK. IT AWAITS THE LIVING FLAME OF A POE COMPANION TO KINDLE ITS WICK.'
+      );
+      notifyOrionStateChange();
+      return true;
+    }
+    if (!hasPoe && isCheatModeActive(state)) {
+      state.flags.poe_state = 'companion';
+      state.flags.poe_lantern_gift = true;
       state.flags.campfire_unlocked = true;
       state.flags.bog_exit_revealed = true;
       state.poeCompanion = {
@@ -817,19 +1027,32 @@ export function performDirectWorldInteraction(
         hoveringObjective: false,
       };
       unlockLevel2SecondaryWeapon(state);
-      for (const e of state.enemies) {
-        if (e.type === 'bog_wurm') e.isSubmerged = false;
-      }
-    } else {
-      state.poeCompanion = undefined;
+      syncStateGates(state);
     }
-    syncStateGates(state);
+    state.litChunkLanterns = state.litChunkLanterns || {};
+    state.litChunkLanterns[`${state.room}:L:${lx},${ly}`] = true;
+    state.litChunkLanterns[`${effectiveRoom}:L:${lx},${ly}`] = true;
+    if (isChunkedExpanseRoom(state.room)) {
+      const lcx = Math.floor(lx / 10);
+      const lcy = Math.floor(ly / 9);
+      state.litChunkLanterns[`${lcx},${lcy}`] = true;
+    }
+    const roomMeta =
+      ORION_ROOM_METADATA[effectiveRoom] || ORION_ROOM_METADATA[state.room];
+    const roomTitle = roomMeta?.title || `SECTOR [${effectiveRoom}]`;
+    state.lanternAnchor = {
+      areaId: state.areaId,
+      room: state.room,
+      effectiveRoom,
+      x: Math.round(state.x),
+      y: Math.round(state.y),
+      label: roomTitle,
+    };
     soundSystem.playPowerup();
     ctx.say(
-      nextHelped
-        ? 'COMPANION POE ATTUNED'
-        : 'COMPANION POE DISMISSED'
+      `YOUR POE COMPANION KINDLES THE SHRINE LANTERN WITH PALE CYAN FLAME — LOCAL RESPAWN ATTUNED AT ${roomTitle.toUpperCase()}.`
     );
+    saveOrionGame(state);
     notifyOrionStateChange();
     return true;
   }
@@ -999,7 +1222,7 @@ export function performDirectWorldInteraction(
   }
 
   if (currentTile === 'Q' || facingTile === 'Q') {
-    if (effectiveRoom === '3,2') {
+    if (effectiveRoom === '3,2' || effectiveRoom === '4,2') {
       const currentLoop = Math.max(1, Number(state.flags?.bog_dungeon_loop || 1));
       return enterDungeonRoomByCoord(rooms, state, 'dng_f1_r1', currentLoop, true, ctx);
     }
@@ -1355,9 +1578,13 @@ export function performDirectWorldInteraction(
       const swFlag = `dng_f3_sw_${facingTile}`;
       const switchKey = `switch:${effectiveRoom}:${facingTile}`;
       state.lootedCaches[switchKey] = true;
+      state.lootedCaches[`switch:${state.room}:${facingTile}`] = true;
       state.flags[swFlag] = true;
       state.flags[`${switchKey}:anim_t`] = state.t;
       state.flags[`${switchKey}:anim_dir`] = '123';
+      state.flags[`switch:${state.room}:${facingTile}:anim_t`] = state.t;
+      state.flags[`switch:${state.room}:${facingTile}:anim_dir`] = '123';
+      activateLocalRoomSwitchMechanisms(rooms, state, effectiveRoom, ax, ay);
       const solvedCount =
         (state.flags.dng_f3_sw_1 ? 1 : 0) +
         (state.flags.dng_f3_sw_2 ? 1 : 0) +
@@ -1383,15 +1610,30 @@ export function performDirectWorldInteraction(
     const switchKey = `switch:${effectiveRoom}:${facingTile}`;
     if (!state.lootedCaches[switchKey]) {
       state.lootedCaches[switchKey] = true;
+      state.lootedCaches[`switch:${state.room}:${facingTile}`] = true;
       state.flags[`${switchKey}:anim_t`] = state.t;
       state.flags[`${switchKey}:anim_dir`] = '123';
+      state.flags[`switch:${state.room}:${facingTile}:anim_t`] = state.t;
+      state.flags[`switch:${state.room}:${facingTile}:anim_dir`] = '123';
+      const localRes = activateLocalRoomSwitchMechanisms(
+        rooms,
+        state,
+        effectiveRoom,
+        ax,
+        ay
+      );
       const curSwitches = Math.min(3, Number(state.flags.dungeon_switches || 0) + 1);
       state.flags.dungeon_switches = curSwitches;
       soundSystem.playPowerup();
+      const barrierSuffix = localRes.loweredBarriers
+        ? ' · LOCAL PHASE BARRIER LOWERED!'
+        : localRes.revealedCache
+          ? ' · HIDDEN ALCOVE CACHE UNSEALED!'
+          : '';
       ctx.say(
         curSwitches >= 3
-          ? 'THE THIRD IRON COUNTERWEIGHT LOCKS IN PLACE; A DEEP RUMBLE ECHOES FROM THE CATHEDRAL.'
-          : 'HEAVY CHAINS GRIND BENEATH THE FLAGSTONES AS THE COUNTERWEIGHT ENGAGES.'
+          ? `THE THIRD IRON COUNTERWEIGHT LOCKS IN PLACE; A DEEP RUMBLE ECHOES FROM THE CATHEDRAL${barrierSuffix}`
+          : `HEAVY CHAINS GRIND BENEATH THE FLAGSTONES AS THE COUNTERWEIGHT ENGAGES${barrierSuffix}`
       );
       notifyOrionStateChange();
       return true;
@@ -1462,6 +1704,7 @@ export function performDirectWorldInteraction(
       state.flags.dng_loop_f2_room_unlocked = true;
       state.unlockedGates['dng_f3_r3'] = true;
       state.unlockedGates['dng_f3_r4'] = true;
+      activateLocalRoomSwitchMechanisms(rooms, state, effectiveRoom, lx, ly);
       soundSystem.playPowerup();
       ctx.say(
         'B2F SIGIL VAULT MECHANISM ENGAGED! ACCESS TO THE B3F COUNTERWEIGHT PUZZLE CHAMBER [4] IS NOW UNLOCKED!'
@@ -1473,22 +1716,132 @@ export function performDirectWorldInteraction(
     const lx = facingTile === '!' ? ax : tx;
     const ly = facingTile === '!' ? ay : ty;
     const toggleKey = `switch:${state.room}:toggle:${lx},${ly}`;
-    const nextActive = !state.lootedCaches[toggleKey];
-    state.lootedCaches[toggleKey] = nextActive;
+    state.lootedCaches[toggleKey] = true;
+    state.lootedCaches[`switch:${state.room}:!`] = true;
     state.flags[`${toggleKey}:anim_t`] = state.t;
-    state.flags[`${toggleKey}:anim_dir`] = nextActive ? '123' : '321';
-    state.flags[`desync_lock:${state.room}`] = nextActive;
-    soundSystem.playSelect();
+    state.flags[`${toggleKey}:anim_dir`] = '123';
+    state.flags[`switch:${state.room}:!:anim_t`] = state.t;
+    state.flags[`switch:${state.room}:!:anim_dir`] = '123';
+    const localRes = activateLocalRoomSwitchMechanisms(
+      rooms,
+      state,
+      effectiveRoom,
+      lx,
+      ly
+    );
+    soundSystem.playPowerup();
     ctx.say(
-      nextActive
-        ? 'THE ANCIENT MECHANISM HUMS AS THE PHASE BARRIERS PART.'
-        : 'THE MECHANISM RELEASES AND THE BARRIERS SNAP SHUT.'
+      localRes.loweredBarriers
+        ? 'THE ANCIENT MECHANISM LOCKS IN PLACE — PHASE BARRIERS PERMANENTLY LOWERED!'
+        : localRes.unbarredGate
+          ? 'THE ANCIENT MECHANISM LOCKS IN PLACE — LOCAL GATE UNBARRED!'
+          : 'THE ANCIENT MECHANISM LOCKS IN PLACE — HIDDEN CACHE ALCOVE UNSEALED!'
     );
     notifyOrionStateChange();
     return true;
   }
 
   if (facingTile === 'G' || currentTile === 'G') {
+    const gTx = facingTile === 'G' ? ax : tx;
+    const gTy = facingTile === 'G' ? ay : ty;
+    if (isChunkedExpanseRoom(state.room)) {
+      if (gTx >= 67 && gTx <= 72 && gTy >= 108 && gTy <= 113) {
+        if (ty >= 112) {
+          soundSystem.playMenuBeep();
+          ctx.say(
+            'SUNKEN RELIQUARY SEALED BEHIND YOU — VANQUISH SIR PERCIVAL & THE RELIQUARY WURM [-1,2] TO UNBAR THE VESTIBULE!'
+          );
+          return true;
+        }
+        state.x = 70 * TILE_SIZE;
+        state.y = 113 * TILE_SIZE + 8;
+        if (state.poeCompanion) {
+          state.poeCompanion.x = state.x - 10;
+          state.poeCompanion.y = state.y - 10;
+        }
+        updateChunkedRoomStreaming(rooms, state, true);
+        soundSystem.playPowerup();
+        ctx.say(
+          'ENTERED SUNKEN RELIQUARY MINI-DUNGEON — VESTIBULE GATE SEALED BEHIND YOU UNTIL SIR PERCIVAL IS DEFEATED!'
+        );
+        notifyOrionStateChange();
+        return true;
+      }
+      if (gTx >= 127 && gTx <= 132 && gTy >= 135 && gTy <= 140) {
+        if (ty >= 139) {
+          soundSystem.playMenuBeep();
+          ctx.say(
+            'DROWNED CHAPEL SEALED BEHIND YOU — VANQUISH SIR TRISTAN [1,2] TO UNBAR THE VESTIBULE!'
+          );
+          return true;
+        }
+        state.x = 130 * TILE_SIZE;
+        state.y = 140 * TILE_SIZE + 8;
+        if (state.poeCompanion) {
+          state.poeCompanion.x = state.x - 10;
+          state.poeCompanion.y = state.y - 10;
+        }
+        updateChunkedRoomStreaming(rooms, state, true);
+        soundSystem.playPowerup();
+        ctx.say(
+          'ENTERED DROWNED CHAPEL MINI-DUNGEON — VESTIBULE GATE SEALED BEHIND YOU UNTIL SIR TRISTAN IS DEFEATED!'
+        );
+        notifyOrionStateChange();
+        return true;
+      }
+      if (gTx >= 140 && gTx <= 145 && gTy >= 33 && gTy <= 38) {
+        if (tx >= 144) {
+          soundSystem.playMenuBeep();
+          ctx.say(
+            'SUNKEN WATCHTOWER SEALED BEHIND YOU — VANQUISH SIR BORS [2,-2] TO UNBAR THE VESTIBULE!'
+          );
+          return true;
+        }
+        state.x = 145 * TILE_SIZE + 8;
+        state.y = 36 * TILE_SIZE;
+        if (state.poeCompanion) {
+          state.poeCompanion.x = state.x - 10;
+          state.poeCompanion.y = state.y - 10;
+        }
+        updateChunkedRoomStreaming(rooms, state, true);
+        soundSystem.playPowerup();
+        ctx.say(
+          'ENTERED SUNKEN WATCHTOWER MINI-DUNGEON — VESTIBULE GATE SEALED BEHIND YOU UNTIL SIR BORS IS DEFEATED!'
+        );
+        notifyOrionStateChange();
+        return true;
+      }
+      if (gTx >= 150 && gTx <= 155 && gTy >= 87 && gTy <= 92) {
+        if (tx >= 154) {
+          soundSystem.playMenuBeep();
+          ctx.say(
+            'EASTERN ORC RAVINE SEALED BEHIND YOU — DEFEAT THE FIRST ORC PARTY TO UNBAR THE RAVINE GATES!'
+          );
+          return true;
+        }
+        state.x = 155 * TILE_SIZE + 8;
+        state.y = 90 * TILE_SIZE;
+        if (state.poeCompanion) {
+          state.poeCompanion.x = state.x - 10;
+          state.poeCompanion.y = state.y - 10;
+        }
+        updateChunkedRoomStreaming(rooms, state, true);
+        soundSystem.playPowerup();
+        ctx.say(
+          'ENTERED EASTERN ORC RAVINE MINI-DUNGEON — VESTIBULE GATE SEALED BEHIND YOU UNTIL THE ORC PARTY IS DEFEATED!'
+        );
+        notifyOrionStateChange();
+        return true;
+      }
+      if (gTx >= 154 && gTx <= 165 && gTy >= 80 && gTy <= 83) {
+        soundSystem.playMenuBeep();
+        ctx.say(
+          "DEFEAT THE FIRST ORC PARTY IN THE RAVINE TO UNBAR THE NORTHERN RIDGE GATE TO SIR BEDIVERE'S CAMP!"
+        );
+        return true;
+      }
+    }
+
     if (state.flags.orc_raid_active) {
       soundSystem.playMenuBeep();
       ctx.say('THE IRON BARS TREMBLE UNDER THE CLASH OF STEEL IN THE STREETS.');
@@ -1585,7 +1938,7 @@ export function performDirectWorldInteraction(
       }
 
       soundSystem.playPowerup();
-      ctx.say('THE HEAVY IRON PERIMETER BARS GRIND OPEN TOWARD THE EASTERN CAUSEWAY.');
+      ctx.say('THE HEAVY IRON PERIMETER BARS GRIND OPEN TOWARD BORDER TOWN’S NORTH GATE.');
       notifyOrionStateChange();
       return true;
     } else {
@@ -1596,18 +1949,118 @@ export function performDirectWorldInteraction(
   }
 
   if (facingTile === 'M' || currentTile === 'M') {
-    if (effectiveRoom === '3,2') {
+    const mTx = facingTile === 'M' ? ax : tx;
+    const mTy = facingTile === 'M' ? ay : ty;
+    if (effectiveRoom === '3,2' || effectiveRoom === '4,2') {
       state.flags.bog_dungeon_open = true;
-      state.unlockedGates['3,2:M'] = true;
-      state.unlockedGates['3,2'] = true;
-      state.clearedRooms['3,2'] = true;
+      state.unlockedGates[`${effectiveRoom}:M`] = true;
+      state.unlockedGates[effectiveRoom] = true;
+      state.clearedRooms[effectiveRoom] = true;
       const curRoom = rooms[state.room];
       if (curRoom) {
-        rooms[state.room] = curRoom.map((r) => r.replace(/M/g, ':'));
+        if (isChunkedExpanseRoom(state.room)) {
+          updateChunkedRoomStreaming(rooms, state, true);
+        } else {
+          rooms[state.room] = curRoom.map((r) => r.replace(/M/g, ':'));
+        }
       }
       soundSystem.playPowerup();
       ctx.say(
-        'THE SUNKEN DUNGEON ARCHWAY UNSEALS WITH A LOW STONE RUMBLE — THE EASTERN PASSAGE LIES OPEN.'
+        effectiveRoom === '4,2'
+          ? 'THE CRYPT DUNGEON VESTIBULE ARCHWAY UNSEALS — STEP INSIDE TO ACCESS THE CONDUIT.'
+          : 'THE SUNKEN DUNGEON VESTIBULE ARCHWAY UNSEALS — STEP INSIDE TO ACCESS THE CONDUIT.'
+      );
+      notifyOrionStateChange();
+      return true;
+    }
+    if (effectiveRoom === '2,2' && isChunkedExpanseRoom(state.room)) {
+      hibernateAllActiveExpanseEnemies(state);
+      if (!rooms['5,0'] && ORION_TUTORIAL_ROOMS['5,0']) {
+        rooms['5,0'] = [...ORION_TUTORIAL_ROOMS['5,0']];
+      }
+      const graph = ensureAetherFogGraph(state);
+      state.room = '5,0';
+      state.rx = 5;
+      state.ry = 0;
+      state.x = 10 * TILE_SIZE;
+      state.y = 22;
+      state.z = 0;
+      state.vz = 0;
+      if (state.poeCompanion) {
+        state.poeCompanion.x = state.x - 10;
+        state.poeCompanion.y = state.y - 10;
+        state.poeCompanion.hoveringObjective = false;
+      }
+      state.projectiles = [];
+      state.pickups = [];
+      state.enemies = [];
+      graph.activeNodeId = '5,0';
+      graph.loopStage = 0;
+      graph.loopDepth = 0;
+      syncRoomHierarchyState(state);
+      spawnRoomEnemies(rooms, state);
+      soundSystem.playPowerup();
+      ctx.say('STEPPED THROUGH THE NORTH CATHEDRAL ARCHWAY INTO THE CATHEDRAL DISTRICT [5,0].');
+      notifyOrionStateChange();
+      return true;
+    }
+    if (effectiveRoom === '2,1' || state.room === '2,1') {
+      const enteringSanctum = state.y < 3.5 * TILE_SIZE;
+      state.x = 20 * TILE_SIZE;
+      state.y = enteringSanctum ? 5 * TILE_SIZE : 2 * TILE_SIZE;
+      if (state.poeCompanion) {
+        state.poeCompanion.x = state.x - 10;
+        state.poeCompanion.y = state.y - 10;
+      }
+      soundSystem.playPowerup();
+      ctx.say(
+        enteringSanctum
+          ? 'ENTERED THE FLOODED AMPHITHEATER OF THE LADY OF THE LAKE.'
+          : 'RETURNED TO THE WEST CATHEDRAL SUB-VAULT VESTIBULE.'
+      );
+      notifyOrionStateChange();
+      return true;
+    }
+    if (
+      effectiveRoom === '5,0' ||
+      effectiveRoom === '8,-1' ||
+      effectiveRoom === '8,1' ||
+      effectiveRoom === '8,2' ||
+      effectiveRoom === '9,-1' ||
+      effectiveRoom === '9,0' ||
+      effectiveRoom === '10,0'
+    ) {
+      const hasHostiles = state.enemies.some(
+        (e) => e.faction !== 'npc' && e.faction !== 'poe'
+      );
+      if (!hasHostiles) {
+        const curRoom = rooms[state.room];
+        if (curRoom) {
+          rooms[state.room] = curRoom.map((r) => r.replace(/M/g, ':'));
+        }
+        state.flags.cathedral_door_open = true;
+        state.unlockedGates[`${state.room}:M`] = true;
+        if (effectiveRoom === '5,0') {
+          addOrionInventoryItem(state, 'dungeon_key', 1);
+        }
+        soundSystem.playPowerup();
+        ctx.say('THE SANCTUM VESTIBULE DOORS UNSEAL PERMANENTLY.');
+        notifyOrionStateChange();
+        return true;
+      }
+      const stepDx = Math.sign(mTx - tx);
+      const stepDy = Math.sign(mTy - ty);
+      const targetTx = mTx + (stepDx !== 0 ? stepDx : dirInfo.dx);
+      const targetTy = mTy + (stepDy !== 0 ? stepDy : dirInfo.dy);
+      state.x = targetTx * TILE_SIZE + 8;
+      state.y = targetTy * TILE_SIZE + 8;
+      if (state.poeCompanion) {
+        state.poeCompanion.x = state.x - 10;
+        state.poeCompanion.y = state.y - 10;
+      }
+      soundSystem.playPowerup();
+      ctx.say(
+        'STEPPED ACROSS THE VESTIBULE THRESHOLD — SANCTUM DOORS SEALED UNTIL THE GUARDIANS ARE DEFEATED!'
       );
       notifyOrionStateChange();
       return true;
@@ -1661,11 +2114,21 @@ export function executeWorldInteraction(
   const facingTile = roomData[ay]?.[ax] || '.';
   const effectiveRoom = getEffectiveRoomCoord(state);
 
+  const openFilteredContextMenu = (
+    menu: NonNullable<OrionState['contextMenu']>
+  ): boolean => {
+    state.contextMenu = {
+      ...menu,
+      options: filterContextMenuInspectOption(state, menu.targetType, menu.options),
+    };
+    return true;
+  };
+
   const nearbyPoe = state.enemies.find(
     (e) => e.type === 'bog_poe' && Math.hypot(e.x - state.x, e.y - state.y) < 26
   );
   if (nearbyPoe) {
-    state.contextMenu = {
+    return openFilteredContextMenu({
       title: 'WANDERING POE SPIRIT',
       subtitle:
         'A small pale flame bobs among the reeds, watching your heavy iron silhouette with quiet curiosity.',
@@ -1691,15 +2154,21 @@ export function executeWorldInteraction(
         { id: 'inspect', label: 'Inspect' },
         { id: 'leave', label: 'Step Back' },
       ],
-    };
-    return true;
+    });
   }
 
-  if ((facingTile === 'L' || currentTile === 'L') && isCheatModeActive(state)) {
+  if (facingTile === 'L' || currentTile === 'L') {
     const lx = facingTile === 'L' ? ax : tx;
     const ly = facingTile === 'L' ? ay : ty;
-    state.contextMenu = {
-      title: 'SHRINE LANTERN',
+    const isLit = isLanternTileLit(state, lx, ly, effectiveRoom);
+    const hasPoe = hasPoeCompanionForLantern(state);
+    return openFilteredContextMenu({
+      title: isLit ? 'LIT POE SHRINE LANTERN' : 'UNLIT SHRINE LANTERN',
+      subtitle: hasPoe
+        ? isLit
+          ? 'Pale cyan fire burns steadily inside the iron cage, anchoring your return if you fall nearby.'
+          : 'Your Poe companion hovers near the cold wick, ready to kindle a local respawn beacon.'
+        : 'An unlit iron lantern cage. Only the living flame of a Poe companion can kindle its wick.',
       targetType: 'lantern',
       targetKey: `${effectiveRoom}:L:${lx},${ly}`,
       tx: lx,
@@ -1710,16 +2179,18 @@ export function executeWorldInteraction(
       options: [
         {
           id: 'primary',
-          label:
-            state.flags.poe_state === 'companion' || state.flags.poe_state === 'helped'
-              ? 'Dismiss Companion Poe'
-              : 'Attune Companion Poe',
+          label: hasPoe
+            ? isLit
+              ? 'Attune Respawn to Lit Lantern'
+              : 'Light Lantern with Poe Flame (Enable Local Respawn)'
+            : isCheatModeActive(state)
+              ? 'Attune Poe & Light Lantern (Sandbox)'
+              : 'Touch Cold Iron Lantern',
         },
         { id: 'inspect', label: 'Inspect' },
         { id: 'leave', label: 'Step Back' },
       ],
-    };
-    return true;
+    });
   }
 
   const nearbyCalmNpc = state.enemies.find(
@@ -1729,7 +2200,7 @@ export function executeWorldInteraction(
       Math.hypot(e.x - state.x, e.y - state.y) < 24
   );
   if (nearbyCalmNpc) {
-    state.contextMenu = {
+    return openFilteredContextMenu({
       title: nearbyCalmNpc.isLoyalist ? 'BORDER TOWN WATCHER' : 'MIRE SCAVENGER',
       targetType: 'npc',
       targetKey: `${effectiveRoom}:npc:${nearbyCalmNpc.id}`,
@@ -1744,14 +2215,13 @@ export function executeWorldInteraction(
         { id: 'inspect', label: 'Inspect' },
         { id: 'leave', label: 'Step Back' },
       ],
-    };
-    return true;
+    });
   }
 
   if ((currentTile === 'D' || facingTile === 'D') && state.room === '-4,0') {
     const dx = facingTile === 'D' ? ax : tx;
     const dy = facingTile === 'D' ? ay : ty;
-    state.contextMenu = {
+    return openFilteredContextMenu({
       title: 'TRAINING BAY HATCH',
       targetType: 'drop_pod',
       targetKey: `${state.room}:D:${dx},${dy}`,
@@ -1768,8 +2238,7 @@ export function executeWorldInteraction(
         { id: 'inspect', label: 'Inspect' },
         { id: 'leave', label: 'Step Back' },
       ],
-    };
-    return true;
+    });
   }
 
   if (currentTile === 'A' || facingTile === 'A') {
@@ -1796,7 +2265,7 @@ export function executeWorldInteraction(
       { id: 'inspect', label: 'Inspect' },
       { id: 'leave', label: 'Step Back' },
     ];
-    state.contextMenu = {
+    return openFilteredContextMenu({
       title:
         effectiveRoom === '0,0' && !isLit
           ? 'ASHEN STONE RING'
@@ -1809,8 +2278,7 @@ export function executeWorldInteraction(
       y: cy * TILE_SIZE + 8,
       selectedIndex: 0,
       options,
-    };
-    return true;
+    });
   }
 
   if (currentTile === 'Q' || facingTile === 'Q') {
@@ -1820,6 +2288,7 @@ export function executeWorldInteraction(
 
     if (
       effectiveRoom === '3,2' ||
+      effectiveRoom === '4,2' ||
       effectiveRoom === '2,1' ||
       effectiveRoom === '8,-1' ||
       effectiveRoom === '8,1' ||
@@ -1832,7 +2301,7 @@ export function executeWorldInteraction(
       );
       const linDepth = Math.max(1, Number(state.flags?.dng_depth_dng_linear || 1));
       const rndDepth = Math.max(1, Number(state.flags?.dng_depth_dng_roundhouse || 1));
-      state.contextMenu = {
+      return openFilteredContextMenu({
         title: `MULTI-FLOOR KEEP & CRYPT CONDUIT [${effectiveRoom}]`,
         subtitle:
           'Select a multi-floor dungeon layout to dive into, or open the Æther Map for world transit.',
@@ -1862,8 +2331,7 @@ export function executeWorldInteraction(
           },
           { id: 'leave', label: 'Step Back' },
         ],
-      };
-      return true;
+      });
     }
 
     if (dngInfo) {
@@ -1914,7 +2382,7 @@ export function executeWorldInteraction(
       });
       conduitOptions.push({ id: 'leave', label: 'Step Back' });
 
-      state.contextMenu = {
+      return openFilteredContextMenu({
         title: `${dngInfo.dungeonName.toUpperCase()} · B${dngInfo.floor}F CONDUIT (DEPTH ${currentDepth})`,
         targetType: 'waygate',
         targetKey: `${effectiveRoom}:Q:${qx},${qy}`,
@@ -1924,11 +2392,10 @@ export function executeWorldInteraction(
         y: qy * TILE_SIZE + 8,
         selectedIndex: 0,
         options: conduitOptions,
-      };
-      return true;
+      });
     }
 
-    state.contextMenu = {
+    return openFilteredContextMenu({
       title: 'COLOSSAL WAYGATE',
       targetType: 'waygate',
       targetKey: `${effectiveRoom}:Q:${qx},${qy}`,
@@ -1946,8 +2413,7 @@ export function executeWorldInteraction(
         { id: 'inspect', label: 'Inspect' },
         { id: 'leave', label: 'Step Back' },
       ],
-    };
-    return true;
+    });
   }
 
   if (facingTile === 'S' || currentTile === 'S') {
@@ -1959,7 +2425,7 @@ export function executeWorldInteraction(
       !state.flags.bedivere_ring_choice ||
       state.flags.bedivere_ring_choice === 'pending'
     ) {
-      state.contextMenu = {
+      return openFilteredContextMenu({
         title: 'FALLEN SILVER GIANT',
         targetType: 'scout',
         targetKey: `${effectiveRoom}:S:${sx},${sy}`,
@@ -1978,8 +2444,7 @@ export function executeWorldInteraction(
           { id: 'inspect', label: 'Inspect' },
           { id: 'leave', label: 'Step Back' },
         ],
-      };
-      return true;
+      });
     }
   }
 
@@ -1995,7 +2460,7 @@ export function executeWorldInteraction(
     const tileChar = isFacingCache ? facingTile : currentTile;
     const isChest = tileChar === 'V';
     if (!isRoomCacheLooted(state, cx, cy)) {
-      state.contextMenu = {
+      return openFilteredContextMenu({
         title: isChest ? 'SUNKEN RELIQUARY' : 'MIRE CACHE',
         targetType: isChest ? 'chest' : 'cache',
         targetKey: `${state.room}:cache:${cx},${cy}`,
@@ -2015,8 +2480,7 @@ export function executeWorldInteraction(
           },
           { id: 'leave', label: 'Step Back' },
         ],
-      };
-      return true;
+      });
     }
   }
 
@@ -2037,7 +2501,7 @@ export function executeWorldInteraction(
         : ty;
     if ((facingTile === '!' || currentTile === '!') && (effectiveRoom === '2,1' || state.room === '2,1')) {
       const relicCount = countRecoveredBogKnightRelics(state.inventorySlots, state.flags);
-      state.contextMenu = {
+      return openFilteredContextMenu({
         title: 'LAKE SHRINE PEDESTAL',
         targetType: 'water',
         targetKey: '2,1:lady_of_the_lake_pedestal',
@@ -2057,10 +2521,9 @@ export function executeWorldInteraction(
           { id: 'inspect', label: 'Inspect' },
           { id: 'leave', label: 'Step Back' },
         ],
-      };
-      return true;
+      });
     }
-    state.contextMenu = {
+    return openFilteredContextMenu({
       title: state.room === '-4,0' ? 'DIAGNOSTIC TERMINAL' : 'IRON COUNTERWEIGHT',
       targetType: 'switch',
       targetKey: `${state.room}:switch:${sx},${sy}`,
@@ -2077,16 +2540,60 @@ export function executeWorldInteraction(
         { id: 'inspect', label: 'Inspect' },
         { id: 'leave', label: 'Step Back' },
       ],
-    };
-    return true;
+    });
   }
 
   if (facingTile === 'G' || currentTile === 'G' || facingTile === 'M' || currentTile === 'M') {
     const gx = facingTile === 'G' || facingTile === 'M' ? ax : tx;
     const gy = facingTile === 'G' || facingTile === 'M' ? ay : ty;
     const isCathedral = facingTile === 'M' || currentTile === 'M';
-    state.contextMenu = {
-      title: isCathedral ? 'CATHEDRAL SEAL' : 'IRON PERIMETER GATE',
+    let menuTitle = isCathedral ? 'VESTIBULE THRESHOLD SEAL' : 'IRON PERIMETER GATE';
+    let primaryLabel = isCathedral ? 'Cross Vestibule Threshold' : 'Unbar the Gate';
+
+    if (isChunkedExpanseRoom(state.room) && !isCathedral) {
+      if (gx >= 67 && gx <= 72 && gy >= 108 && gy <= 113) {
+        menuTitle = 'SUNKEN RELIQUARY VESTIBULE (SIR PERCIVAL)';
+        primaryLabel =
+          ty >= 112
+            ? 'Gate Sealed Until Sir Percival Is Defeated'
+            : 'Enter Sunken Reliquary Mini-Dungeon (Seals Behind You)';
+      } else if (gx >= 127 && gx <= 132 && gy >= 135 && gy <= 140) {
+        menuTitle = 'DROWNED CHAPEL VESTIBULE (SIR TRISTAN)';
+        primaryLabel =
+          ty >= 139
+            ? 'Gate Sealed Until Sir Tristan Is Defeated'
+            : 'Enter Drowned Chapel Mini-Dungeon (Seals Behind You)';
+      } else if (gx >= 140 && gx <= 145 && gy >= 33 && gy <= 38) {
+        menuTitle = 'SUNKEN WATCHTOWER VESTIBULE (SIR BORS)';
+        primaryLabel =
+          tx >= 144
+            ? 'Gate Sealed Until Sir Bors Is Defeated'
+            : 'Enter Sunken Watchtower Mini-Dungeon (Seals Behind You)';
+      } else if (gx >= 150 && gx <= 155 && gy >= 87 && gy <= 92) {
+        menuTitle = 'EASTERN ORC RAVINE VESTIBULE';
+        primaryLabel =
+          tx >= 154
+            ? 'Gate Sealed Until First Orc Party Is Defeated'
+            : 'Enter Eastern Orc Ravine Mini-Dungeon (Seals Behind You)';
+      }
+    } else if (isCathedral) {
+      if (effectiveRoom === '2,2') {
+        menuTitle = 'NORTH CATHEDRAL ARCHWAY';
+        primaryLabel = 'Enter Cathedral District [5,0]';
+      } else if (effectiveRoom === '2,1' || state.room === '2,1') {
+        menuTitle = 'LADY OF THE LAKE VESTIBULE';
+        primaryLabel =
+          state.y < 3.5 * TILE_SIZE
+            ? 'Enter Flooded Amphitheater Sanctum'
+            : 'Return to Vestibule Foyer';
+      } else if (effectiveRoom === '4,2' || effectiveRoom === '3,2') {
+        menuTitle = 'CRYPT DUNGEON VESTIBULE';
+        primaryLabel = 'Unseal Dungeon Vestibule Archway';
+      }
+    }
+
+    return openFilteredContextMenu({
+      title: menuTitle,
       targetType: isCathedral ? 'cathedral_gate' : 'gate',
       targetKey: `${effectiveRoom}:gate:${gx},${gy}`,
       tx: gx,
@@ -2097,13 +2604,12 @@ export function executeWorldInteraction(
       options: [
         {
           id: 'primary',
-          label: isCathedral ? 'Push the Great Doors' : 'Unbar the Gate',
+          label: primaryLabel,
         },
         { id: 'inspect', label: 'Inspect' },
         { id: 'leave', label: 'Step Back' },
       ],
-    };
-    return true;
+    });
   }
 
   return false;
@@ -2130,6 +2636,31 @@ export function executeContextMenuOption(
     soundSystem.playMenuBeep();
     notifyOrionStateChange();
     return false;
+  }
+
+  if (chosen.id === 'respawn_lantern') {
+    const anchor = state.lanternAnchor || state.spawnAnchor;
+    const roomLabel =
+      state.lanternAnchor?.label || state.lanternAnchor?.effectiveRoom || anchor.room;
+    rebootAtSpawnAnchor(
+      rooms,
+      state,
+      ctx,
+      `RECONSTRUCTED AT LIT POE LANTERN — ${String(roomLabel).toUpperCase()}.`,
+      anchor
+    );
+    return true;
+  }
+
+  if (chosen.id === 'respawn_campfire') {
+    rebootAtSpawnAnchor(
+      rooms,
+      state,
+      ctx,
+      'CRITICAL INTEGRITY FAILURE — RECONSTRUCTED AT LAST CAMPFIRE WAYSTATION.',
+      state.spawnAnchor
+    );
+    return true;
   }
 
   // Poe Companion Choice Handlers: Accept, Decline, or Attack
@@ -2351,6 +2882,8 @@ export function executeContextMenuOption(
 
   if (chosen.id === 'inspect') {
     soundSystem.playSelect();
+    state.inspectedObjects = state.inspectedObjects || {};
+    state.inspectedObjects[menu.targetType] = true;
     const inspectMessages: Record<string, string> = {
       chest:
         'AN IRON-BOUND RELIQUARY HALF-SWALLOWED BY PEAT AND ROOTS. SOMETHING CRYSTALLINE HUMS FAINTLY INSIDE.',
@@ -2362,6 +2895,8 @@ export function executeContextMenuOption(
           : 'A STEADY GOLDEN FLAME DANCES OVER THE STONES. STANDING NEAR IT CALMS THE STRANGE HUM DEEP IN YOUR CHEST.',
       poe:
         'A TREMBLING WISP OF LIVING ÆTHER. IT WARMS THE HEAVY IRON OF YOUR FINGERS AND GLANCES TOWARD THE ASHEN HEARTH.',
+      lantern:
+        'A WROUGHT-IRON LANTERN CAGE ETCHED WITH SPIRIT-RUNES. WHEN KINDLED BY A POE COMPANION, ITS PALE FLAME ANCHORS YOUR SOUL NEARBY.',
       waygate:
         'A TOWERING RING OF ANCIENT STONE THRUMMING WITH LIVING ÆTHER CURRENTS.',
       scout:
@@ -2371,7 +2906,7 @@ export function executeContextMenuOption(
       cathedral_gate:
         'GREAT CATHEDRAL DOORS CARVED WITH THREE COUNTERWEIGHT LEVERS, FOUR KNIGHTS’ CRESTS, AND THE TOWNSFOLK’S VIGIL.',
       switch:
-        'A TARNISHED BRASS COUNTERWEIGHT LEVER; HEAVY CHAINS RUN BENEATH THE FLAGSTONES TOWARD THE CATHEDRAL.',
+        'A TARNISHED BRASS COUNTERWEIGHT LEVER; HEAVY CHAINS RUN BENEATH THE FLAGSTONES TOWARD THE CATHEDRAL AND LOCAL PHASE BARRIERS.',
       water:
         'THE DARK BOG WATERS SHIMMER WITH SILVER RIPPLES, ANSWERING THE THREE RELICS YOU CARRY.',
       npc:
@@ -2379,7 +2914,10 @@ export function executeContextMenuOption(
       drop_pod:
         'THE TRAINING SANDBOX HATCH LEADING BACK TO WHERE YOU STOOD IN THE WORLD.',
     };
-    ctx.say(inspectMessages[menu.targetType] || `${menu.title} — QUIET IN THE MIST.`);
+    const baseMsg = inspectMessages[menu.targetType] || `${menu.title} — QUIET IN THE MIST.`;
+    const featBonusMsg = evaluateInspectionFeatBonus(state, menu.targetType);
+    ctx.say(featBonusMsg ? `${baseMsg} · ${featBonusMsg}` : baseMsg);
+    saveOrionGame(state);
     notifyOrionStateChange();
     return true;
   }

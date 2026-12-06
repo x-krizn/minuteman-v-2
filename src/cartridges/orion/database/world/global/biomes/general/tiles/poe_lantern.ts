@@ -5,8 +5,53 @@
 
 import { TILE_SIZE } from '../../../../../../constants';
 import { drawBase64Sprite } from '../../../../../../systems/render/spriteAtlasCache';
-import { TileDefinition } from '../../../../../../types';
+import { OrionState, TileDefinition } from '../../../../../../types';
 import { DOODAD_CELLS, DOODADS_01_BASE64 } from './doodads_atlas';
+
+/**
+ * Checks whether a specific Poe Lantern tile `(tx, ty)` is currently lit.
+ * The origin Poe Clearing lantern (`0,-2`, or Unified Bog chunks `12..13, 3..4`) lights when the Poe is befriended;
+ * all boss-entrance and off-path lanterns light individually when the pilot interacts with them with the Poe companion.
+ */
+export function isLanternTileLit(
+  state: OrionState,
+  tx: number,
+  ty: number,
+  effectiveRoomOverride?: string
+): boolean {
+  const roomKey = state.room || '-3,-1';
+  const effRoom = effectiveRoomOverride || `${state.rx},${state.ry}`;
+  const litMap = state.litChunkLanterns || {};
+  if (
+    litMap[`${roomKey}:L:${tx},${ty}`] ||
+    litMap[`${effRoom}:L:${tx},${ty}`]
+  ) {
+    return true;
+  }
+  if (roomKey === '-3,-1') {
+    const cx = Math.floor(tx / 10);
+    const cy = Math.floor(ty / 9);
+    if (litMap[`${roomKey}:${cx},${cy}`]) {
+      return true;
+    }
+    // Origin Poe Clearing (0,-2 at chunks 12..13, 3..4)
+    if (
+      cx >= 12 &&
+      cx <= 13 &&
+      cy >= 3 &&
+      cy <= 4 &&
+      (state.flags?.poe_state === 'companion' || state.flags?.poe_state === 'helped')
+    ) {
+      return true;
+    }
+  } else if (
+    roomKey === '0,-2' &&
+    (state.flags?.poe_state === 'companion' || state.flags?.poe_state === 'helped')
+  ) {
+    return true;
+  }
+  return false;
+}
 
 /**
  * Canonical database definition for `poeLanternTile` (`Poe Lantern Anchor`, id `'poe_lantern'`, ASCII token `'L'`).
@@ -18,11 +63,11 @@ export const poeLanternTile: TileDefinition = {
   type: 'lantern',
   solid: true,
   blocksHeight: 1,
+  blocksProjectiles: false,
   bakedTopColor: '#38bdf8',
   bakedFrontColor: '#0284c7',
   renderProp25D(g, tx, ty, sx, sy, state) {
-    const isLit =
-      state.flags?.poe_state === 'helped' || Boolean(state.flags?.poe_lantern_gift);
+    const isLit = isLanternTileLit(state, tx, ty);
 
     g.fillStyle = 'rgba(0, 0, 0, 0.35)';
     g.beginPath();

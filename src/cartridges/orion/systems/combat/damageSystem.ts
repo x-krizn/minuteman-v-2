@@ -292,8 +292,8 @@ export function triggerGorgonsGazeCone(
     target.state = 'stagger';
     target.stateTimer = 2.0;
     target.stateMaxTimer = 2.0;
-    triggerEntityFlash(target, '#cbd5e1', 0.35, 'stagger');
-    ctx.spawnParticles(target.x, target.y, target.z + 10, 10, '#94a3b8', 'PETRIFIED (2.0S)');
+    triggerEntityFlash(target, '#4ade80', 0.35, 'stagger');
+    ctx.spawnParticles(target.x, target.y, target.z + 10, 10, '#22c55e', 'PETRIFIED (2.0S)');
     petrifiedCount += 1;
   }
 
@@ -308,8 +308,8 @@ export function triggerGorgonsGazeCone(
       arcSpan: Math.PI * 0.75,
       radius: 64,
       style: 'shockwave',
-      color: '#cbd5e1',
-      coreColor: '#fde047',
+      color: '#22c55e',
+      coreColor: '#86efac',
       life: 0.28,
       maxLife: 0.28,
     });

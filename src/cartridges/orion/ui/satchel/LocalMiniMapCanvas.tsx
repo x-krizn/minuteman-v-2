@@ -190,6 +190,20 @@ function resolveLandmarkForTile(
     };
   }
   if (ch === 'L') {
+    const isBorderTownDistrict =
+      effectiveRoom === '4,0' || effectiveRoom === '4,-1' || effectiveRoom === '5,0';
+    if (isBorderTownDistrict) {
+      return {
+        id: `lm:L:${effectiveRoom}:${tx},${ty}`,
+        char: 'L',
+        tx,
+        ty,
+        label: 'Town Brazier Lantern',
+        category: 'lantern',
+        statusLabel: 'Warm Brazier Lit',
+        color: '#fbbf24',
+      };
+    }
     const cx = Math.floor(localTx / CHUNK_COLS);
     const cy = Math.floor(localTy / CHUNK_ROWS);
     const chunkKey = makeChunkPersistenceKey(effectiveRoom, cx, cy);
@@ -303,11 +317,24 @@ export const LocalMiniMapCanvas: React.FC<LocalMiniMapCanvasProps> = ({ state })
   const roomGrid = rooms?.[state.room];
   const worldInfo = getRoomWorldInfo(state);
   const isExpanse = isChunkedExpanseRoom(state.room);
-  const activeDungeonCell = useMemo(() => parseBogDungeonRoomCoord(state.room), [state.room]);
+  const rawActiveDungeonCell = useMemo(() => parseBogDungeonRoomCoord(state.room), [state.room]);
   const activeDungeonSpec = useMemo(
-    () => (activeDungeonCell ? getDungeonMapSpec(activeDungeonCell.dungeonId) : null),
-    [activeDungeonCell]
+    () => (rawActiveDungeonCell ? getDungeonMapSpec(rawActiveDungeonCell.dungeonId) : null),
+    [rawActiveDungeonCell]
   );
+
+  const isBorderTownDistrictRoom =
+    state.room === '4,0' ||
+    state.room === '4,2' ||
+    state.room === '5,0' ||
+    state.room === '4,-1';
+
+  const borderTownFloorDef = useMemo(() => null, []);
+
+  const activeDungeonCell = useMemo(() => {
+    if (rawActiveDungeonCell) return rawActiveDungeonCell;
+    return null;
+  }, [rawActiveDungeonCell]);
 
   const [viewedDungeonFloor, setViewedDungeonFloor] = useState<number>(
     activeDungeonCell?.floor || 1
@@ -361,7 +388,7 @@ export const LocalMiniMapCanvas: React.FC<LocalMiniMapCanvasProps> = ({ state })
     : localPlayerTy;
 
   const [zoomLevel, setZoomLevel] = useState<1 | 2 | 4>(
-    activeDungeonCell ? 1 : isExpanse ? 2 : 4
+    isBorderTownDistrictRoom ? 2 : activeDungeonCell ? 1 : isExpanse ? 2 : 4
   );
   const [panOffsetTiles, setPanOffsetTiles] = useState<{ dx: number; dy: number }>({
     dx: 0,
@@ -412,7 +439,7 @@ export const LocalMiniMapCanvas: React.FC<LocalMiniMapCanvasProps> = ({ state })
               if (fty < rows && ftx < cols) {
                 rowChars[fty][ftx] = line[lx] || '.';
               }
-              if (cellExplored[`${lx},${ly}`]) {
+              if (cellExplored[`${lx},${ly}`] || borderTownFloorDef) {
                 merged[`${ftx},${fty}`] = true;
                 cellHasExplored = true;
               }
@@ -508,6 +535,13 @@ export const LocalMiniMapCanvas: React.FC<LocalMiniMapCanvasProps> = ({ state })
 
     const rawExplored = state.exploredTiles?.[state.room] || {};
     const merged: Record<string, boolean> = { ...rawExplored };
+    if (isBorderTownDistrictRoom) {
+      for (let ty = 0; ty < rows; ty++) {
+        for (let tx = 0; tx < cols; tx++) {
+          merged[`${tx},${ty}`] = true;
+        }
+      }
+    }
     const haloRadius = 4;
     for (let dy = -haloRadius; dy <= haloRadius; dy++) {
       for (let dx = -haloRadius; dx <= haloRadius; dx++) {
@@ -581,6 +615,133 @@ export const LocalMiniMapCanvas: React.FC<LocalMiniMapCanvasProps> = ({ state })
           });
         }
       }
+    } else if (state.room === '4,0') {
+      exploredZones.push(
+        {
+          roomCoord: '4,0:forge',
+          title: 'The Forge (Contained Workshop)',
+          minTx: 3,
+          maxTx: 12,
+          minTy: 4,
+          maxTy: 10,
+          centerTx: 7,
+          centerTy: 7,
+        },
+        {
+          roomCoord: '4,0:armory',
+          title: 'Garrison Armory',
+          minTx: 27,
+          maxTx: 36,
+          minTy: 4,
+          maxTy: 10,
+          centerTx: 31,
+          centerTy: 7,
+        },
+        {
+          roomCoord: '4,0:market_hall',
+          title: 'Quartermaster Market Hall',
+          minTx: 3,
+          maxTx: 12,
+          minTy: 19,
+          maxTy: 25,
+          centerTx: 7,
+          centerTy: 22,
+        },
+        {
+          roomCoord: '4,0:cloister',
+          title: "Travellers' Cloister",
+          minTx: 27,
+          maxTx: 36,
+          minTy: 19,
+          maxTy: 25,
+          centerTx: 31,
+          centerTy: 22,
+        },
+        {
+          roomCoord: '4,0:north_gate',
+          title: 'North Gate → The Bog (Primary Entrance)',
+          minTx: 17,
+          maxTx: 22,
+          minTy: 0,
+          maxTy: 2,
+          centerTx: 19,
+          centerTy: 1,
+        },
+        {
+          roomCoord: '4,0:nw_gate',
+          title: 'Northwest Gate → Cathedral',
+          minTx: 3,
+          maxTx: 8,
+          minTy: 0,
+          maxTy: 2,
+          centerTx: 5,
+          centerTy: 1,
+        },
+        {
+          roomCoord: '4,0:west_gate',
+          title: 'West Gate → South Cathedral Courtyard Graveyard',
+          minTx: 0,
+          maxTx: 2,
+          minTy: 12,
+          maxTy: 17,
+          centerTx: 1,
+          centerTy: 14,
+        },
+        {
+          roomCoord: '4,0:south_gate',
+          title: 'South Gate → Wilderness',
+          minTx: 17,
+          maxTx: 22,
+          minTy: 27,
+          maxTy: 29,
+          centerTx: 19,
+          centerTy: 28,
+        },
+        {
+          roomCoord: '4,0:east_gate',
+          title: 'East Gate → Albion Causeway',
+          minTx: 37,
+          maxTx: 39,
+          minTy: 12,
+          maxTy: 17,
+          centerTx: 38,
+          centerTy: 14,
+        }
+      );
+    } else if (state.room === '4,2') {
+      exploredZones.push(
+        {
+          roomCoord: '4,2:ossuary',
+          title: 'Graveyard Ossuary Vault',
+          minTx: 1,
+          maxTx: 5,
+          minTy: 2,
+          maxTy: 5,
+          centerTx: 3,
+          centerTy: 3,
+        },
+        {
+          roomCoord: '4,2:crypt_vestibule',
+          title: 'Crypt Dungeon Entrance Vestibule',
+          minTx: 6,
+          maxTx: 13,
+          minTy: 8,
+          maxTy: 13,
+          centerTx: 9,
+          centerTy: 11,
+        }
+      );
+    } else if (state.room === '5,0') {
+      exploredZones.push({
+        roomCoord: '5,0:sanctum_vestibule',
+        title: 'Cathedral Sanctum Threshold Vestibule',
+        minTx: 7,
+        maxTx: 12,
+        minTy: 6,
+        maxTy: 10,
+        centerTx: 9,
+        centerTy: 8,
+      });
     }
 
     return {
@@ -904,6 +1065,43 @@ export const LocalMiniMapCanvas: React.FC<LocalMiniMapCanvasProps> = ({ state })
       g.fill();
     }
 
+    // 4B. Draw live enemies / knight patrols and town citizens on the mini-map
+    if (!activeDungeonCell || isViewingPilotFloor) {
+      const baseTileOffsetX = activeDungeonCell
+        ? activeDungeonCell.floorCol * DUNGEON_ROOM_COLS
+        : 0;
+      const baseTileOffsetY = activeDungeonCell
+        ? activeDungeonCell.floorRow * DUNGEON_ROOM_ROWS
+        : 0;
+      for (const enemy of state.enemies || []) {
+        if (enemy.faction === 'poe') continue;
+        const etx = baseTileOffsetX + enemy.x / TILE_SIZE;
+        const ety = baseTileOffsetY + enemy.y / TILE_SIZE;
+        if (!merged[`${Math.floor(etx)},${Math.floor(ety)}`]) continue;
+        const ex = Math.floor(CANVAS_W * 0.5 + (etx - centerTileX) * tilePixelSize);
+        const ey = Math.floor(CANVAS_H * 0.5 + (ety - centerTileY) * tilePixelSize);
+        if (ex < -6 || ex > CANVAS_W + 6 || ey < -6 || ey > CANVAS_H + 6) continue;
+        const isFriendlyNpc = enemy.faction === 'npc';
+        const isKnightBoss =
+          enemy.type === 'percival_knight' ||
+          enemy.type === 'tristan_knight' ||
+          enemy.type === 'bors_knight' ||
+          enemy.isDungeonGuardian;
+        g.fillStyle = '#020617';
+        g.beginPath();
+        g.arc(ex, ey, isKnightBoss ? 4.2 : 3.2, 0, Math.PI * 2);
+        g.fill();
+        g.fillStyle = isFriendlyNpc
+          ? '#34d399'
+          : isKnightBoss
+            ? '#fb7185'
+            : '#ef4444';
+        g.beginPath();
+        g.arc(ex, ey, isKnightBoss ? 3.2 : 2.2, 0, Math.PI * 2);
+        g.fill();
+      }
+    }
+
     // 5. Draw Pilot Mech directional chevron at live position (when viewing the pilot's active floor)
     if (!activeDungeonCell || isViewingPilotFloor) {
       const livePilotTileX =
@@ -962,6 +1160,7 @@ export const LocalMiniMapCanvas: React.FC<LocalMiniMapCanvasProps> = ({ state })
     selectedLandmarkId,
     state.room,
     state.exploredTiles,
+    state.enemies,
     state.x,
     state.y,
     state.dir,
@@ -997,7 +1196,9 @@ export const LocalMiniMapCanvas: React.FC<LocalMiniMapCanvasProps> = ({ state })
           <span className="font-black text-[#f8fafc] text-[11px] tracking-wider">
             {activeDungeonSpec
               ? `DUNGEON FLOOR CARTOGRAPHY — ${activeDungeonSpec.name.toUpperCase()}`
-              : 'LOCAL MINI-MAP — PROGRESSIVE EXPLORATION CARTOGRAPHY'}
+              : borderTownFloorDef
+                ? 'CAMELOT BORDER TOWN — MULTI-DISTRICT TACTICAL CARTOGRAPHY'
+                : 'LOCAL MINI-MAP — PROGRESSIVE EXPLORATION CARTOGRAPHY'}
           </span>
           <span className="text-[#64748b]">·</span>
           <span className="text-[#38bdf8] font-bold">{activeAreaName}</span>

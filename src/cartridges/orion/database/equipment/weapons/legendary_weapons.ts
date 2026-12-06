@@ -10,6 +10,16 @@ import type {
   WeaponCategory,
   WeaponDefinition,
 } from '../../../types';
+import {
+  aegis,
+  avalon,
+  balmung,
+  excalibur,
+  flame_blade,
+  gorgon_aegis,
+  ten_thousand_cold_nights,
+  tender_hands,
+} from './base_sprites';
 import { buildMagitechWeapon } from './builder';
 
 // ─── LORE-BOUND COMPANION RELIC CATALOG ─────────────────────────────────────
@@ -376,6 +386,7 @@ export const legExcaliburWeapon: WeaponDefinition = buildMagitechWeapon({
   canBlock: true,
   passiveLightBonus: 2,
   bladeTrailColor: '#fde047',
+  customStripBase64: excalibur,
   identity:
     "Belldor Arthurian Legendary Bastard Sword (12 WT · Versatile 1H/2H · Sovereign's Decree: Melee strikes bypass Layer 1 Energy Shields directly; accepts The Scabbard of Avalon)",
   lore: EXCALIBUR_LEGENDARY_SPEC.loreDescription,
@@ -450,7 +461,8 @@ export const legYawarakaiTeWeapon: WeaponDefinition = buildMagitechWeapon({
   equipmentRole: 'melee',
   handing: '1-hand',
   canBlock: true,
-  bladeTrailColor: '#7dd3fc',
+  bladeTrailColor: '#4ade80',
+  customStripBase64: tender_hands,
   identity:
     'New Novarin Elven Legendary Katana forged by Masamune (9 WT · ~0.80× solo Katana BCU · +20% windup / -20% active hit frames · Tender Hands: 20% DR outside active hit frames; fuses with Juuchi Yosamu)',
   lore: YAWARAKAI_TE_LEGENDARY_SPEC.loreDescription,
@@ -525,7 +537,8 @@ export const legJuuchiYosamuWeapon: WeaponDefinition = buildMagitechWeapon({
   equipmentRole: 'melee',
   handing: '1-hand',
   canBlock: true,
-  bladeTrailColor: '#f43f5e',
+  bladeTrailColor: '#bae6fd',
+  customStripBase64: ten_thousand_cold_nights,
   identity:
     'Novarin Orcish/Elven Legendary Katana forged by Muramasa (9 WT · ~0.80× solo Katana BCU · -20% windup / +20% active hit frames · 10,000 Cold Nights: 20% DR during active hit frames; slots into Yawarakai-Te)',
   lore: JUUCHI_YOSAMU_LEGENDARY_SPEC.loreDescription,
@@ -603,7 +616,8 @@ export const legAegisWeapon: WeaponDefinition = buildMagitechWeapon({
   canBlock: true,
   passiveShieldBonus: 36,
   passiveArmorBonus: 165,
-  bladeTrailColor: '#facc15',
+  bladeTrailColor: '#94a3b8',
+  customStripBase64: aegis,
   identity:
     "Tyrranus Olympian Legendary Scutum (14 WT · 165 DUR / 14 RTG / 10 THR Layer 2 Armor · Thunder-Forged Skyward: Unbreakable Action 4 directional guard; accepts Medusa's Head)",
   lore: AEGIS_LEGENDARY_SPEC.loreDescription,
@@ -678,7 +692,8 @@ export const legLakeOfFireKnifeWeapon: WeaponDefinition = buildMagitechWeapon({
   equipmentRole: 'melee',
   handing: '1-hand',
   canBlock: true,
-  bladeTrailColor: '#fb923c',
+  bladeTrailColor: '#dc2626',
+  customStripBase64: flame_blade,
   identity:
     'Golem Underworld Legendary Khopesh (8 WT · Collectible up to 4 copies · 1H True Dual-Wield · Sever the Ba, Ka & Shut: Permanently kills resurrecting foes · Action 3 Glance of the Gatekeeper stun/blind cone)',
   lore: KNIVES_OF_THE_LAKE_OF_FIRE_LEGENDARY_SPEC.loreDescription,
@@ -755,6 +770,7 @@ export const legBalmungWeapon: WeaponDefinition = buildMagitechWeapon({
   handing: '2-hand',
   canBlock: true,
   bladeTrailColor: '#38bdf8',
+  customStripBase64: balmung,
   identity:
     "Orion Dwarven Legendary Zweihander (20 WT · Strict 2H / Dorsal Launchers only in slot 2 · Permanent Hyper Armor, Zero Hit-Stop (0ms), and Siegfried's Riposte auto-counter on Perfect Block)",
   lore: BALMUNG_LEGENDARY_SPEC.loreDescription,
@@ -811,3 +827,45 @@ export const avalonSiegeLanceWeapon: WeaponDefinition = {
   ...legExcaliburWeapon,
   id: 'avalon_siege_lance',
 };
+
+/**
+ * Resolves the canonical `16x16` Base64 PNG sprite for any Legendary weapon or lore-bound attachment,
+ * dynamically swapping `leg_aegis` from `aegis` to `gorgon_aegis` when `medusas_head` is installed.
+ */
+export function resolveLegendaryWeaponSpriteBase64(
+  weaponIdOrInstanceId: string,
+  installedLoreBoundRelicId?: string | null
+): string | null {
+  const cleanId = (weaponIdOrInstanceId || '').toLowerCase().split('::')[0];
+  switch (cleanId) {
+    case 'leg_excalibur':
+    case 'excalibur':
+    case 'avalon_siege_lance':
+      return excalibur;
+    case 'scabbard_of_avalon':
+    case 'avalon':
+      return avalon;
+    case 'leg_balmung':
+    case 'balmung':
+      return balmung;
+    case 'leg_juuchi_yosamu':
+    case 'juuchi_yosamu':
+    case 'ten_thousand_cold_nights':
+      return ten_thousand_cold_nights;
+    case 'leg_yawarakai_te':
+    case 'yawarakai_te':
+    case 'tender_hands':
+      return tender_hands;
+    case 'leg_aegis':
+    case 'aegis':
+      return installedLoreBoundRelicId === 'medusas_head' ? gorgon_aegis : aegis;
+    case 'gorgon_aegis':
+      return gorgon_aegis;
+    case 'leg_lake_of_fire_knife':
+    case 'knives_of_the_lake_of_fire':
+    case 'flame_blade':
+      return flame_blade;
+    default:
+      return null;
+  }
+}

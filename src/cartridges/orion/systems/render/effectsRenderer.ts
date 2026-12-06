@@ -6,14 +6,12 @@
 import {
   computeChunkFogMetrics,
   DIR_VECTORS,
-  getChunkCoordsFromPx,
   getDoorwayAetherTransitionInfo,
   getEffectiveRoomCoord,
   getRoomDoorwayCenterPx,
   getVisibleTileBounds,
   hasPoeLanternGuidance,
   isChunkedExpanseRoom,
-  makeChunkPersistenceKey,
   resolveCompanionPoeColor,
   SCREEN_H,
   SCREEN_W,
@@ -22,6 +20,8 @@ import {
 } from '../../constants';
 import { computeEffectivePlayerLightTiles } from '../../database/progression';
 import { GLOBAL_ROOM_REGISTRY, LOCAL_ROOM_REGISTRY } from '../../database/world';
+import { isPhaseBarrierSolid } from '../../database/world/global/biomes/general/tiles/desync_wall';
+import { isLanternTileLit } from '../../database/world/global/biomes/general/tiles/poe_lantern';
 import {
   AetherCardinalDir,
   BiomeDefinition,
@@ -98,11 +98,20 @@ interface ViolentTrailPalette {
   razorCore: string;
   sparkColor: string;
   bloodSpatter: string;
+  legendaryMotif?:
+    | 'balmung_blood'
+    | 'snow_flurries'
+    | 'grass_blades'
+    | 'water_stream'
+    | 'black_red_flame'
+    | 'avalon_gold'
+    | 'gorgon_green';
 }
 
 /**
- * Translates raw weapon/gem trail colors into a gritty, desaturated cold-steel, friction-spark,
- * and arterial/oil spatter palette so weapon swings never look like pastel or neon cartoon swooshes.
+ * Translates raw weapon/gem trail colors into either a bespoke Legendary elemental motif
+ * (blood, snow flurries, grass blades, water stream, black-red flame, Avalon gold, Gorgon green)
+ * or a gritty cold-steel, friction-spark, and arterial/oil spatter palette.
  */
 function resolveViolentTrailPalette(
   rawColor: string | undefined,
@@ -110,6 +119,99 @@ function resolveViolentTrailPalette(
   style: string
 ): ViolentTrailPalette {
   const c = (rawColor || '').toLowerCase();
+  const core = (rawCoreColor || '').toLowerCase();
+
+  // 1. Flame Blade: black-red flame blade trails (color '#dc2626', coreColor '#18181b')
+  if (c === '#dc2626' && core === '#18181b') {
+    return {
+      obsidianBacking: '#020203',
+      steelBody: '#18181b',
+      visceralEdge: '#dc2626',
+      razorCore: '#ef4444',
+      sparkColor: '#18181b',
+      bloodSpatter: '#991b1b',
+      legendaryMotif: 'black_red_flame',
+    };
+  }
+
+  // 2. Balmung in unique stance: crimson blood blade trails (color '#dc2626', coreColor '#7f1d1d')
+  if (c === '#dc2626' && core === '#7f1d1d') {
+    return {
+      obsidianBacking: '#2a0404',
+      steelBody: '#991b1b',
+      visceralEdge: '#dc2626',
+      razorCore: '#f87171',
+      sparkColor: '#dc2626',
+      bloodSpatter: '#7f1d1d',
+      legendaryMotif: 'balmung_blood',
+    };
+  }
+
+  // 3. 10,000 Cold Nights (solo): snow flurries (color '#bae6fd', coreColor '#f0f9ff')
+  if (c === '#bae6fd' && core === '#f0f9ff') {
+    return {
+      obsidianBacking: '#0c4a6e',
+      steelBody: '#7dd3fc',
+      visceralEdge: '#bae6fd',
+      razorCore: '#ffffff',
+      sparkColor: '#f0f9ff',
+      bloodSpatter: '#38bdf8',
+      legendaryMotif: 'snow_flurries',
+    };
+  }
+
+  // 4. Tender Hands (solo): blade trails of grass (color '#4ade80', coreColor '#bbf7d0')
+  if (c === '#4ade80' && core === '#bbf7d0') {
+    return {
+      obsidianBacking: '#052e16',
+      steelBody: '#22c55e',
+      visceralEdge: '#4ade80',
+      razorCore: '#bbf7d0',
+      sparkColor: '#86efac',
+      bloodSpatter: '#15803d',
+      legendaryMotif: 'grass_blades',
+    };
+  }
+
+  // 5. 10,000 Cold Nights + Tender Hands paired: blade trails of water (color '#0284c7', coreColor '#38bdf8')
+  if (c === '#0284c7' && core === '#38bdf8') {
+    return {
+      obsidianBacking: '#082f49',
+      steelBody: '#0284c7',
+      visceralEdge: '#38bdf8',
+      razorCore: '#e0f2fe',
+      sparkColor: '#7dd3fc',
+      bloodSpatter: '#0369a1',
+      legendaryMotif: 'water_stream',
+    };
+  }
+
+  // 6. Gorgon Aegis: emissive green skill & bash trails (color '#22c55e', coreColor '#86efac')
+  if (c === '#22c55e' && core === '#86efac') {
+    return {
+      obsidianBacking: '#052e16',
+      steelBody: '#16a34a',
+      visceralEdge: '#22c55e',
+      razorCore: '#86efac',
+      sparkColor: '#4ade80',
+      bloodSpatter: '#15803d',
+      legendaryMotif: 'gorgon_green',
+    };
+  }
+
+  // 7. Excalibur + Avalon: intensified golden emissive & particles (color '#fbbf24', coreColor '#fef08a')
+  if (c === '#fbbf24' && core === '#fef08a') {
+    return {
+      obsidianBacking: '#451a03',
+      steelBody: '#f59e0b',
+      visceralEdge: '#fbbf24',
+      razorCore: '#fef08a',
+      sparkColor: '#fde047',
+      bloodSpatter: '#d97706',
+      legendaryMotif: 'avalon_gold',
+    };
+  }
+
   const isPinkOrRed =
     c.includes('e879f9') ||
     c.includes('fb7185') ||
@@ -210,7 +312,8 @@ function traceTaperedBladePolygon(
 }
 
 /**
- * Emits high-velocity tangential friction sparks and arterial/oil spatter streaks along a blade arc.
+ * Emits either bespoke Legendary weapon particles (snow flurries, grass blades, water droplets,
+ * dripping blood, black-red flame tongues, Avalon golden motes) or tangential friction sparks along a blade arc.
  */
 function drawViolentShearSparksAndSpatter(
   g: CanvasRenderingContext2D,
@@ -224,15 +327,123 @@ function drawViolentShearSparksAndSpatter(
   alpha: number,
   palette: ViolentTrailPalette
 ): void {
-  const sparkCount = 6;
+  const motif = palette.legendaryMotif;
+  const sparkCount = motif ? 8 : 6;
   g.lineCap = 'butt';
   for (let i = 0; i < sparkCount; i++) {
-    const frac = 0.25 + (i / Math.max(1, sparkCount - 1)) * 0.72;
-    const ang = dirSign > 0 ? startAng + (endAng - startAng) * frac : endAng - (endAng - startAng) * frac;
+    const frac = 0.15 + (i / Math.max(1, sparkCount - 1)) * 0.8;
+    const ang =
+      dirSign > 0
+        ? startAng + (endAng - startAng) * frac
+        : endAng - (endAng - startAng) * frac;
     const tangAng = ang + dirSign * (Math.PI * 0.44 + ((i % 3) - 1) * 0.14);
-    const radialDrift = rOuter + (progress * (5 + (i % 3) * 3.5) + ((i % 2) * 2 - 1));
+    const radialDrift =
+      rOuter + (progress * (4.5 + (i % 3) * 3.2) + ((i % 2) * 2 - 1));
     const sx = cx + Math.cos(ang) * radialDrift;
     const sy = cy + Math.sin(ang) * radialDrift;
+
+    if (motif === 'snow_flurries') {
+      // Crystalline snow flurries & frost cross-flakes
+      const flakeR = 1.2 + (i % 2) * 0.6;
+      g.globalAlpha = alpha * 0.95;
+      g.strokeStyle = i % 2 === 0 ? '#ffffff' : '#bae6fd';
+      g.lineWidth = 0.9;
+      g.beginPath();
+      g.moveTo(sx - flakeR, sy);
+      g.lineTo(sx + flakeR, sy);
+      g.moveTo(sx, sy - flakeR);
+      g.lineTo(sx, sy + flakeR);
+      g.stroke();
+      continue;
+    }
+
+    if (motif === 'grass_blades') {
+      // Swept emerald grass blades whipping along the trail wake
+      const bladeLen = 3.6 + (i % 3) * 1.4;
+      const bladeAng = tangAng + (i % 2 === 0 ? 0.22 : -0.22);
+      g.globalAlpha = alpha * 0.94;
+      g.strokeStyle = i % 2 === 0 ? '#4ade80' : '#22c55e';
+      g.lineWidth = 1.25;
+      g.beginPath();
+      g.moveTo(sx, sy);
+      g.quadraticCurveTo(
+        sx + Math.cos(bladeAng - 0.3) * bladeLen * 0.6,
+        sy + Math.sin(bladeAng - 0.3) * bladeLen * 0.6,
+        sx + Math.cos(bladeAng) * bladeLen,
+        sy + Math.sin(bladeAng) * bladeLen
+      );
+      g.stroke();
+      continue;
+    }
+
+    if (motif === 'water_stream') {
+      // Flowing water stream & splashing droplets when 10,000 Cold Nights + Tender Hands are paired
+      const dropX = sx + Math.cos(tangAng) * (2.5 + progress * 3);
+      const dropY = sy + Math.sin(tangAng) * (2.5 + progress * 3);
+      g.globalAlpha = alpha * 0.94;
+      g.strokeStyle = i % 2 === 0 ? '#38bdf8' : '#0284c7';
+      g.lineWidth = 1.3;
+      g.beginPath();
+      g.moveTo(sx, sy);
+      g.lineTo(dropX, dropY);
+      g.stroke();
+      g.fillStyle = '#e0f2fe';
+      g.beginPath();
+      g.arc(dropX, dropY, 1.1, 0, Math.PI * 2);
+      g.fill();
+      continue;
+    }
+
+    if (motif === 'balmung_blood') {
+      // Heavy crimson blood droplets & arterial splashes actively dripping from Balmung
+      const dripY = sy + progress * (4 + (i % 3) * 2.2);
+      g.globalAlpha = alpha * 0.96;
+      g.strokeStyle = i % 2 === 0 ? '#dc2626' : '#991b1b';
+      g.lineWidth = 1.35;
+      g.beginPath();
+      g.moveTo(sx, sy);
+      g.lineTo(sx + Math.cos(tangAng) * 2.2, dripY);
+      g.stroke();
+      g.fillStyle = '#dc2626';
+      g.beginPath();
+      g.arc(sx + Math.cos(tangAng) * 2.2, dripY + 0.8, 1.25, 0, Math.PI * 2);
+      g.fill();
+      continue;
+    }
+
+    if (motif === 'black_red_flame') {
+      // Black-red flame tongues with near-black core & crimson ember rim
+      const flameLen = 4.2 + (i % 3) * 1.8;
+      const ex = sx + Math.cos(tangAng) * flameLen;
+      const ey = sy + Math.sin(tangAng) * flameLen - progress * 2.5;
+      g.globalAlpha = alpha * 0.95;
+      g.strokeStyle = '#dc2626';
+      g.lineWidth = 2.1;
+      g.beginPath();
+      g.moveTo(sx, sy);
+      g.lineTo(ex, ey);
+      g.stroke();
+      g.strokeStyle = '#09090b';
+      g.lineWidth = 1.1;
+      g.beginPath();
+      g.moveTo(sx, sy);
+      g.lineTo(ex, ey);
+      g.stroke();
+      continue;
+    }
+
+    if (motif === 'avalon_gold' || motif === 'gorgon_green') {
+      // Luminous Avalon golden motes or Gorgon emerald motes
+      const moteColor = motif === 'avalon_gold' ? '#fef08a' : '#86efac';
+      const rimColor = motif === 'avalon_gold' ? '#f59e0b' : '#22c55e';
+      g.globalAlpha = alpha * 0.95;
+      g.fillStyle = rimColor;
+      g.fillRect(sx - 1.2, sy - 1.2, 2.4, 2.4);
+      g.fillStyle = moteColor;
+      g.fillRect(sx - 0.6, sy - 0.6, 1.2, 1.2);
+      continue;
+    }
+
     const streakLen = (3.5 + (i % 3) * 2.4) * (1 - progress * 0.45);
     const ex = sx + Math.cos(tangAng) * streakLen;
     const ey = sy + Math.sin(tangAng) * streakLen;
@@ -1574,7 +1785,6 @@ export function resolveRoomLightingProfile(
         : 0;
 
   const effectiveVisionRadiusPx = Math.max(48, baseLightStatPx - fogPenaltyPx);
-  const hasLantern = hasPoeLanternGuidance(state);
 
   const staticLightAnchors: Array<{ x: number; y: number; radius: number; color: string }> = [];
   if (room) {
@@ -1599,20 +1809,12 @@ export function resolveRoomLightingProfile(
             staticLightAnchors.push({ x: cx, y: cy, radius: 44, color: '#d97706' });
           }
         } else if (ch === 'L') {
-          const tileChunk = getChunkCoordsFromPx(cx, cy);
-          const chunkLanternKey = makeChunkPersistenceKey(
-            state.room,
-            tileChunk.cx,
-            tileChunk.cy
-          );
-          const isChunkLanternLit = Boolean(state.litChunkLanterns?.[chunkLanternKey]);
-          const isLit =
-            isChunkLanternLit || state.flags?.poe_state === 'helped' || hasLantern;
+          const isLit = isLanternTileLit(state, tx, ty, effectiveRoomKey);
           staticLightAnchors.push({
             x: cx,
             y: cy,
-            radius: isChunkLanternLit ? 46 : isLit ? 40 : 14,
-            color: isChunkLanternLit ? '#38bdf8' : isLit ? '#38bdf8' : '#d97706',
+            radius: isLit ? 46 : 14,
+            color: isLit ? '#38bdf8' : '#d97706',
           });
         } else if (ch === 'D' && state.room === '-4,0') {
           staticLightAnchors.push({ x: cx, y: cy, radius: 20, color: '#e11d48' });
@@ -1661,7 +1863,7 @@ export function isTileOpaqueToLight(
   const ch = row[tx];
   if (!ch || ch === ' ' || ch === '#' || ch === 'P') return true;
   if (ch === '%') {
-    return Math.floor((state.t || 0) / 3.5) % 2 === 0;
+    return isPhaseBarrierSolid(state, state.room, tx, ty);
   }
   if (ch === 'G') {
     const gateUnlocked = Boolean(
@@ -2460,13 +2662,13 @@ export function drawDynamicLightingAndBloomPass(
         const cy = ty * TILE_SIZE + 8;
 
         if (ch === 'L') {
-          const isHelped = hasPoeLanternGuidance(state);
+          const isLit = isLanternTileLit(state, tx, ty);
           lights.push({
             x: cx,
             y: cy - 6,
-            radius: (isHelped ? 36 : 15) + pulse,
-            color: isHelped ? '#38bdf8' : '#d97706',
-            intensity: isHelped ? 0.30 : 0.18,
+            radius: (isLit ? 38 : 14) + pulse,
+            color: isLit ? '#38bdf8' : '#d97706',
+            intensity: isLit ? 0.32 : 0.16,
           });
         } else if (ch === 'D' && state.room === '-4,0') {
           lights.push({

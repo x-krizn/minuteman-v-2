@@ -101,14 +101,14 @@ export const room60WaygateSanctum: RoomDefinition = {
     ambientTintColor: '#38bdf8',
   },
   routes: {
-    W: { targetKeyCoord: '5,0', routeTotal: 1 },
+    W: { targetKeyCoord: '4,0', routeTotal: 0 },
     N: { targetKeyCoord: '6,-1', routeTotal: 1 },
     S: { targetKeyCoord: '6,1', routeTotal: 1 },
     E: { targetKeyCoord: '8,0', routeTotal: 1 },
   },
   grid: [
     '#####..#####',
-    '#..A::::C..#',
+    '#..::::::..#',
     '#..P::::P..#',
     '#...::::...#',
     ':::::Q::::::',
@@ -118,14 +118,6 @@ export const room60WaygateSanctum: RoomDefinition = {
     '#...::::...#',
     '#####..#####',
   ],
-  cache: {
-    scrap: 50,
-    items: [
-      { itemId: 'grail_water', count: 2 },
-      { itemId: 'corrupted_shard', count: 2 },
-    ],
-    toast: 'LOOTED ALBION CAUSEWAY VAULT: +50 SCRAP, 2x GRAIL WATER & 2x SHARDS',
-  },
 };
 
 /**
@@ -158,10 +150,10 @@ export const room6Neg1ArtisanBailey: RoomDefinition = {
   },
   grid: [
     '############',
-    '#..V::::C..#',
+    '#..:::::C..#',
     '#..P::::P..#',
     '#..N::::N..#',
-    '#...AoA....:',
+    '#...:::....:',
     '#...:::....:',
     '#..P::::P..#',
     '#...::::...#',
@@ -218,14 +210,9 @@ export const room61TournamentLists: RoomDefinition = {
     '#..::::::::...:',
     '#..:...K..:..#',
     '#..P.::::.P..#',
-    '#....V::C....#',
+    '#....::::....#',
     '##############',
   ],
-  cache: {
-    scrap: 55,
-    items: [{ itemId: 'grail_water', count: 2 }],
-    toast: 'LOOTED TOURNAMENT PAVILION CHEST: +55 SCRAP & 2x GRAIL WATER',
-  },
 };
 
 /**
@@ -264,7 +251,7 @@ export const room80RoundTableConcourse: RoomDefinition = {
     '#..P.::::.P..#',
     '#...::::::...#',
     '#..P::Qo::P..#',
-    '::::::AC::::G.',
+    '::::::A:::::G.',
     '::::::..::::G.',
     '#..P::::::P..#',
     '#...::::::...#',
@@ -272,14 +259,6 @@ export const room80RoundTableConcourse: RoomDefinition = {
     '#....::::....#',
     '######..######',
   ],
-  cache: {
-    scrap: 70,
-    items: [
-      { itemId: 'grail_water', count: 2 },
-      { itemId: 'corrupted_shard', count: 2 },
-    ],
-    toast: 'LOOTED ROUND TABLE RELIQUARY: +70 SCRAP, 2x GRAIL WATER & 2x SHARDS',
-  },
 };
 
 /**
@@ -326,14 +305,14 @@ export const room90CastleOfMaidens: RoomDefinition = {
   },
   grid: [
     '######..######',
-    '#....::::....#',
-    '#..P.::::.P..#',
+    '#....#::#....#',
+    '#..P.#MM#.P..#',
     '#...::::::...#',
-    '#....:K::....#',
-    '::::::..::::::',
-    '::::::..::::::',
-    '#....::::....#',
-    '#..P.:VC:.P..#',
+    '###..:K::....#',
+    ':LM:::..::::::',
+    '::M:::..::::::',
+    '###.:::::....#',
+    '#..P.::V:.P..#',
     '#............#',
     '##############',
   ],
@@ -390,12 +369,12 @@ export const room100HighKeepPendragon: RoomDefinition = {
   grid: [
     '################',
     '#...::::::::...#',
-    '#..P::V::C::P..#',
+    '#..P::V:::::P..#',
     '#...::::::::...#',
-    '#....::K:::....#',
-    ':::::::..Q:::::#',
-    ':::::::..o:::::#',
-    '#....:::K::....#',
+    '####.::K:::....#',
+    '::LM:::..Q:::::#',
+    ':::M:::..o:::::#',
+    '####.:::K::....#',
     '#...::::::::...#',
     '#..P::::::::P..#',
     '#...::::::::...#',

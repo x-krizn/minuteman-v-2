@@ -309,9 +309,11 @@ export function resolveSpriteStripSliceCoords(
       srcY: Math.max(0, Math.min(maxRow, resolvedRow)) * cellHeight,
     };
   }
+  const maxCol = imgWidth > 0 ? Math.max(0, Math.floor(imgWidth / cellWidth) - 1) : Math.max(0, col);
+  const maxRow = imgHeight > 0 ? Math.max(0, Math.floor(imgHeight / cellHeight) - 1) : Math.max(0, row);
   return {
-    srcX: Math.max(0, col) * cellWidth,
-    srcY: Math.max(0, row) * cellHeight,
+    srcX: Math.max(0, Math.min(maxCol, col)) * cellWidth,
+    srcY: Math.max(0, Math.min(maxRow, row)) * cellHeight,
   };
 }
 

@@ -43,6 +43,7 @@ import {
   ORION_ROOM_METADATA,
   resolveContextualEquipmentDrop,
   resolveContextualGemPool,
+  syncActiveMiniDungeonGateLockdown,
   updateChunkedRoomStreaming,
 } from './worldSystem';
 
@@ -838,12 +839,14 @@ export function updateEnemies(
         const localRemaining = isChunkedExpanseRoom(state.room)
           ? remainingHostiles.filter((rem) => Math.hypot(rem.x - e.x, rem.y - e.y) < 160)
           : remainingHostiles;
-        if (localRemaining.length === 0 || e.isDungeonGuardian) {
+        if (localRemaining.length === 0) {
           state.flags[miniSpec.bossClearFlag] = true;
           state.unlockedGates[miniRoomKey] = true;
           state.unlockedGates[state.room] = true;
           if (!isChunkedExpanseRoom(state.room) && rooms[state.room]) {
             rooms[state.room] = rooms[state.room].map((r) => r.replace(/G/g, ':'));
+          } else if (isChunkedExpanseRoom(state.room) && rooms[state.room]) {
+            syncActiveMiniDungeonGateLockdown(rooms[state.room], state);
           }
           if (
             miniSpec.relicRewardItemId &&
@@ -855,6 +858,10 @@ export function updateEnemies(
           if (miniSpec.bossClearFlag === 'first_orc_party_cleared') {
             ctx.say(
               'FIRST ORC PARTY DEFEATED! NORTHERN PASSAGE UNSEALED TO BEDIVERE’S CAMP [1,-1]!'
+            );
+          } else {
+            ctx.say(
+              `${(miniSpec.title || 'MINI-DUNGEON').toUpperCase()} CLEARED — SANCTUM GATES UNBARRED!`
             );
           }
           notifyOrionStateChange();
@@ -877,9 +884,12 @@ export function updateEnemies(
         notifyOrionStateChange();
       }
 
-      // Check if defeating this enemy cleared a Deep-Fog Dungeon in the chunked expanse
+      // Check if defeating this enemy cleared a Deep-Fog Dungeon or Mini-Dungeon in the chunked expanse
       if (isChunkedExpanseRoom(state.room)) {
         checkAndUnlockClearedDeepFogDungeon(rooms, state);
+        if (rooms[state.room]) {
+          syncActiveMiniDungeonGateLockdown(rooms[state.room], state);
+        }
       }
 
       // Defeating a boss at max Æther fog depth clears the fog and returns the player to the main path

@@ -795,10 +795,15 @@ export function executeActionPayload(
   const arch = classifyWeaponCombatArchetype(weapon, currentWeaponId);
   const isMeleeOrShield = arch.isMeleeOrShield;
   const gemVis = getWeaponGemVisuals(state, rawWeaponId);
-  const trailColor = gemVis.gemId
-    ? gemVis.color
-    : weapon?.bladeTrailColor || (isMeleeOrShield ? '#cbd5e1' : '#38bdf8');
-  const coreColor = gemVis.gemId ? gemVis.coreColor : '#fffbeb';
+  const isLegendaryWeapon = Boolean(
+    weapon?.isLegendary || weapon?.weaponTier === 'legendary'
+  );
+  const trailColor =
+    gemVis.gemId || isLegendaryWeapon
+      ? gemVis.color
+      : weapon?.bladeTrailColor || (isMeleeOrShield ? '#cbd5e1' : '#38bdf8');
+  const coreColor =
+    gemVis.gemId || isLegendaryWeapon ? gemVis.coreColor : '#fffbeb';
 
   const featMods = computeInterfaceFeatModifiers(state.equippedFeats || [], state);
   const gemCombatMods = getWeaponGemCombatModifiers(state, rawWeaponId);
@@ -1319,7 +1324,7 @@ export function executeActionPayload(
         e.frame,
         totalSkillHitDmg,
         resolvedDmgType,
-        (count) => ctx.spawnParticles(e.x, e.y, e.z + 10, count, '#e11d48', ''),
+        (count) => ctx.spawnParticles(e.x, e.y, e.z + 10, count, '#38bdf8', ''),
         layerOpts
       );
     }
@@ -2009,8 +2014,8 @@ export function executeActionPayload(
           radius: coneReach,
           width: isDualLakeOfFire ? 20 : 16,
           style: 'shockwave',
-          color: '#fb923c',
-          coreColor: '#fef08a',
+          color: '#18181b',
+          coreColor: '#dc2626',
           life: 0.32,
           maxLife: 0.32,
         });

@@ -340,18 +340,18 @@ export function buildLoopNodeCacheDefinition(
 }
 
 const MINI_BOSS_ARENA_TEMPLATE_GRID: string[] = [
-  '######,,,,######',
-  '#,,:..::::..:,,#',
-  '#,P,..::::..,P,#',
-  '#,..~~~::~~~..,#',
-  '#,..~~~~~~~~..,#',
   ',,....::::....,,',
+  ',,,:..::::..:,,,',
+  ',,P,..::::..,P,,',
+  ',,..~~~::~~~..,,',
+  ',,..~~~~~~~~..,,',
+  '::::..::::..::::',
+  '::::..::::..::::',
+  ',,..~~~~~~~~..,,',
+  ',,..~~~::~~~..,,',
+  ',,P,..::::..,P,,',
+  ',,,:..::::..:,,,',
   ',,....::::....,,',
-  '#,..~~~~~~~~..,#',
-  '#,..~~~::~~~..,#',
-  '#,P,..::::..,P,#',
-  '#,,:........:,,#',
-  '######,,,,######',
 ];
 
 /**
@@ -405,7 +405,7 @@ export function decorateDynamicRoomGrid(
 
     if (endFeature === 'loot_cache') {
       matrix[midY][midX - 1] = ':';
-      matrix[midY][midX] = 'V';
+      matrix[midY][midX] = 'C';
       if (matrix[midY - 1]) {
         matrix[midY - 1][midX - 1] = 'P';
         matrix[midY - 1][Math.min(cols - 2, midX + 1)] = 'P';
@@ -430,7 +430,7 @@ export function decorateDynamicRoomGrid(
       matrix[Math.max(2, midY - 1)][midX - 1] = 'P';
       matrix[Math.max(2, midY - 1)][midX] = 'P';
       matrix[midY][midX - 1] = ':';
-      matrix[midY][midX] = 'C';
+      matrix[midY][midX] = ':';
     }
   }
 
@@ -467,13 +467,6 @@ export function decorateDynamicRoomGrid(
       }
     }
 
-    if (effDepth === 1) {
-      const cacheY = Math.min(rows - 3, midY + 3);
-      if (matrix[cacheY] && matrix[cacheY][midX] === '.') {
-        matrix[cacheY][midX] = 'C';
-      }
-    }
-
     if (effDepth >= 2) {
       const topRow = Math.max(2, midY - 2);
       const botRow = Math.min(rows - 3, midY + 2);
@@ -491,16 +484,6 @@ export function decorateDynamicRoomGrid(
         matrix[botRow][rightCol] = 'P';
         if (leftCol + 1 < midX - 1) matrix[botRow][leftCol + 1] = hazardChar;
         if (rightCol - 1 > midX) matrix[botRow][rightCol - 1] = hazardChar;
-      }
-      if (matrix[midY]) {
-        if (leftCol >= 2) matrix[midY][leftCol] = '%';
-        if (rightCol <= cols - 3) matrix[midY][rightCol] = '%';
-      }
-
-      const switchY = Math.max(2, midY - 3);
-      const switchX = Math.max(2, midX - 2);
-      if (matrix[switchY]) {
-        matrix[switchY][switchX] = '!';
       }
     }
 
@@ -525,32 +508,6 @@ export function decorateDynamicRoomGrid(
       if (matrix[midY + 1]) {
         matrix[midY + 1][Math.max(2, midX - 2)] = hazardChar;
         matrix[midY + 1][Math.min(cols - 3, midX + 1)] = hazardChar;
-      }
-    }
-
-    const chestRow = Math.max(2, midY - 3);
-    if (effDepth >= 2 && matrix[chestRow]) {
-      matrix[chestRow][midX] = 'V';
-      if (midX - 1 >= 2) matrix[chestRow][midX - 1] = '%';
-      if (midX + 1 <= cols - 3) matrix[chestRow][midX + 1] = '%';
-      if (matrix[chestRow + 1]) matrix[chestRow + 1][midX] = '%';
-    }
-  }
-
-  if (nodeType === 'general' || nodeType === 'side') {
-    let hasLoot = false;
-    for (let y = 1; y < rows - 1; y++) {
-      for (let x = 1; x < cols - 1; x++) {
-        if (matrix[y][x] === 'C' || matrix[y][x] === 'V') {
-          hasLoot = true;
-          break;
-        }
-      }
-    }
-    if (!hasLoot && matrix[midY]) {
-      const targetCol = hashVal % 2 === 0 ? Math.max(2, midX - 2) : Math.min(cols - 3, midX + 2);
-      if (matrix[midY][targetCol] === '.') {
-        matrix[midY][targetCol] = 'C';
       }
     }
   }

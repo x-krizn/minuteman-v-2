@@ -77,7 +77,7 @@ const BORDER_TOWN_NPC_ROSTER: readonly BorderTownNpcPersona[] = [
 
 /**
  * Canonical database definition for `townNpcEntity` (`Border Town Survivor`, id `'town_npc'`) —
- * Populates Border Town (`4,0`, `4,-1`, `5,0`) with named residents, non-combative civilians (who never initiate combat unless struck first by the player), and militant town guards (who actively fight orc raiders during the Border Town invasion).
+ * Populates Border Town (`4,0`, `4,2`, `5,0`) with named residents, non-combative civilians (who never initiate combat unless struck first by the player), and militant town guards (who actively fight orc raiders during the Border Town invasion).
  */
 export const townNpcEntity: EnemyWikiDefinition = {
   type: 'town_npc',
@@ -104,8 +104,6 @@ export const townNpcEntity: EnemyWikiDefinition = {
     let rosterIndex = spawnCountOfType % BORDER_TOWN_NPC_ROSTER.length;
     if (state.room === '5,0') {
       rosterIndex = 5 + (spawnCountOfType % 2); // Sister Elspeth & Brother Caelum at Cathedral
-    } else if (state.room === '4,-1') {
-      rosterIndex = spawnCountOfType % 2 === 0 ? 0 : 7; // Quartermaster Garrick & Wounded Scout Hale at Barracks
     }
     const persona = BORDER_TOWN_NPC_ROSTER[rosterIndex] || BORDER_TOWN_NPC_ROSTER[0];
     return {

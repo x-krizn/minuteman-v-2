@@ -26,7 +26,7 @@ export const globalShatteredWildsArea: AreaWikiDefinition = {
     'Where tuning crystals were stripped away, shifting marshlands and fractured arcades drift between settled regions.',
   localMapIds: [],
   globalMapIds: ['global_wetland_expanse_map', 'global_desync_outskirts_map'],
-  connectedAreaIds: ['m00_the_bog', 'm01_orc_encampment', 'camelot_border_town'],
+  connectedAreaIds: ['m00_the_bog', 'camelot_border_town'],
   spawnAnchor: { room: '0,1', x: 80, y: 72 },
   exitAnchor: { room: '4,1', x: 80, y: 72 },
 };

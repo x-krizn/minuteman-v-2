@@ -637,11 +637,9 @@ export const HudTitleModal: React.FC<HudTitleModalProps> = ({
                       const rawZoneLabel =
                         entry.areaId === 'camelot_border_town'
                           ? 'Camelot Border Town'
-                          : entry.areaId === 'm01_orc_encampment'
-                            ? 'Orc Encampment'
-                            : entry.room === '-4,0'
-                              ? 'Training Sandbox [-4,0]'
-                              : 'The Bog';
+                          : entry.room === '-4,0'
+                            ? 'Training Sandbox [-4,0]'
+                            : 'The Bog';
                       const zoneLabel = formatOrionLoreLabel(rawZoneLabel, devMode);
                       const kitProfile = TRAIT_REGISTRY[entry.traitLine];
                       const saveFileName = formatOrionSaveFilename(entry.pilotName);

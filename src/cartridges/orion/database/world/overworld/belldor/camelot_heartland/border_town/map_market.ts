@@ -32,7 +32,6 @@ export const mapBorderTownMarket: MapDefinition = {
   ],
   connectedMapIds: [
     'map_deep_bog_maze',
-    'map_border_town_barracks',
     'map_border_town_cathedral',
     'map_camelot_waygate_depths',
     'global_desync_outskirts_map',

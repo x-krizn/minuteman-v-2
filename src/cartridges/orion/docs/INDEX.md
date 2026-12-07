@@ -130,11 +130,11 @@ You arrive in a 23-room drowned maze of fallen trees, bog channels, and the ruin
 
 - **Orc pairs.** Orcs always come as a Warrior and a Scout. The Warrior is a shield-bearing brawler who closes distance and hits hard. The Scout stays back, shoots from range, and tries to slip away to heal if you hurt it. Kill the Scout first, but don't let the Warrior reach you.
 - **The Bog Wurm.** A snake-like hybrid of machine and flesh, with glowing ætheric veins running through its mechanical parts. It hides invisible beneath the water, strikes first, and retreats to heal when hurt. The bog is its friend, and it knows it.
-- **The Three Relic Guardians.** Three dead-end branch sanctums off the main Bog Loop hold bosses guarding the relics named on Bedivere's list: the **Sunken Reliquary Wurm** at `-2,1` (*Sunken Reliquary Hollow*, drops *Tarnished Grail Chalice*), the **Drowned Chapel Warden** at `1,-2` (*Drowned Chapel Vault*, drops *Broken Spur of Camlann*), and **Mire Chieftain Gorgath** at `4,-1` (*Mire Chieftain's Hold*, drops *Vial of Avalon Dew*).
+- **The Three Relic Guardians.** Three boss-gated mini-dungeon sanctums off the main Bog Loop (each entered via an explicit walled vestibule with a Poe Lantern) hold bosses guarding the relics named on Bedivere's list: the **Sunken Reliquary Wurm** at `-1,-2` (*Sunken Reliquary Hollow*, drops *Tarnished Grail Chalice*), the **Drowned Chapel Warden** at `1,2` (*Drowned Cloister Sanctum*, drops *Broken Spur of Camlann*), and **Mire Chieftain Gorgath** at `2,-2` (*Mist-Fen Leviathan Basin*, drops *Vial of Avalon Dew*).
 
 **The Poe.** Somewhere in the maze you will find a small floating lantern-spirit that calls itself "Poe." Every Poe says the same thing about itself, and they only manifest where the æther is thick. Helping it back to its lantern will earn you a gift. It reveals what hides beneath the water and where the fog grows deeper, and it will change how you fight the Wurm. Ignoring it or killing it is also allowed. The way out of the bog stays hidden until you deal with it one way or another.
 
-**Bedivere.** At `-1,0` lies the body of Sir Bedivere, who was heading for the border town and never made it. He carries a **signet ring** and a **numbered list** of three offering relics (*Tarnished Grail Chalice*, *Broken Spur of Camlann*, and *Vial of Avalon Dew*). Taking the ring has consequences in the next zone. Leaving it has consequences too. The game will not explain the weight of that choice.
+**Bedivere.** At `1,-1` (north of the First Orc Party at `1,0`) lies the body of Sir Bedivere, who was heading for the border town and never made it. His concealed cache holds the **Rusted Gate Key**, a **signet ring**, and a **numbered list** of three offering relics (*Tarnished Grail Chalice*, *Broken Spur of Camlann*, and *Vial of Avalon Dew*). Taking the ring has consequences in the next zone. Leaving it has consequences too. The game will not explain the weight of that choice.
 
 ### Stage 2: Camelot Border Town (Levels 3–6)
 
@@ -144,16 +144,15 @@ The road out of the bog drops you at the outer edge of a large contested settlem
 
 **The ring.** Knights' loyalists in town see anyone carrying Bedivere's ring as a grave robber. If you took it, loyalist merchants will not deal with you, and some will attack outright. Non-loyalists don't care either way. The ring is also your key to the dungeon subplot.
 
-**The districts**
+**The five-gate seamless town & cathedral layout**
 
-| District | What it is |
+| Sector | What it is |
 | --- | --- |
-| **Outer Perimeter** | Collapsed walls, abandoned orc siege gear, burnt waystations. Where you arrive and the first line against invasion. |
-| **Market District** | A half-working market where buildings flicker between intact and ruined every few seconds and the day-night cycle races. Container caches hold parts, consumables and blueprints. |
-| **Barracks Quarter** | The former knight garrison, now a factional holdout. Strong fortifications, better loot, and the patrol routes of the three knights. |
-| **Cathedral District** | Burnt grail tapestries, a defiled altar, bells that ring out of rhythm. The place to learn what the catastrophe did to Camelot. |
+| **Five-Gate Town Plaza (`4,0`, `40×30`)** | An oversized seamless multi-chunk town grid with five gates (**North Bog Gate** primary entrance from `3,0`, **Northwest Cathedral Gate** to `5,0`, **West Graveyard Gate** to `4,2`, **South Wilderness Gate** to `4,1` and open Æther Fog, and **East Albion Gate** to `6,0`) plus embedded walled buildings (**The Forge**, **Garrison Armory**, **Quartermaster Market Hall**, and **Travellers' Cloister**) and a single central Campfire Waystation (`A`). |
+| **Cathedral District (`5,0`, `20×15`)** | Bridges the Bog's **North Cathedral Courtyard (`2,2`)**, Border Town's **Northwest Gate (`4,0`)**, and the **South Cathedral Courtyard Graveyard (`4,2`)**. Houses a walled Knight Sanctum vestibule (`#` + `M` + `L`). |
+| **South Cathedral Courtyard Graveyard (`4,2`, `20×15`)** | Reached from Border Town's **West Gate (`4,0`)** or south from the **Cathedral (`5,0`)**. Features the Ossuary switch (`2`) and an explicit walled **Crypt Dungeon Entrance Vestibule** (`#` + `M` + `L` + `Q`) so pilots never accidentally wander into a dungeon. |
 
-**Orc raids.** The orcs of the nearby encampment raid the town without warning. A war horn sounds, the screen pulses red, and the exit back to the bog is sealed until the raid is dealt with. During a raid **every NPC goes feral**. The orcs go after NPCs before they go after you, so you can fight for the town, stay out of it, or run for the dungeon and leave the market to be looted. If you save enough people, the survivors will remember it.
+**Orc raids.** The orcs of the nearby encampment raid the town without warning. A war horn sounds, the screen pulses red, and the exit back to the bog is sealed until the raid is dealt with. Non-combative civilians prioritize survival and seek cover inside the walled town buildings while militant guards clash with the raiders. Achieving victory in the Border Town defense reveals the safe northern perimeter path around the Bog to the Flooded Cathedral Courtyard (`2,2`).
 
 **The Three Knights**
 
@@ -165,13 +164,11 @@ The road out of the bog drops you at the outer edge of a large contested settlem
 
 You can take them one at a time, or all at once for a better reward, a feat called **Knight's Oath**, which gives permanent bonus damage against Camelot's enemies.
 
-**The Dungeon Door.** At the edge of the cathedral a stone staircase descends into mist, past carved grail symbols and flickering statues. This is the last gate before the Camelot waygate, and there are three planned ways to open it:
+**The Dungeon Vestibule.** Inside the walled Crypt Vestibule of the South Cathedral Courtyard Graveyard (`4,2`) and the Cathedral Sanctum (`5,0`), sealed great doors (`M`) guard the descent toward the Camelot Waygate (`6,0`). There are three ways to unseal them:
 
 - **By force.** Defeat all three knights and take a Grail Fragment from each.
-- **By exploration.** Find three hidden switches: one behind a desynchronizing wall in the market, one under the cathedral altar, and one in a secret armory room in the barracks.
-- **By trust.** Earn the goodwill of the town through enough successful raid defenses. Carrying the ring makes this far harder.
-
-Which of these will be live in the final game is still being decided.
+- **By exploration.** Find three hidden switches: Switch `1` inside The Forge in Border Town (`4,0`), Switch `2` in the Graveyard Ossuary (`4,2`), and Switch `3` in the Cathedral Nave (`5,0`).
+- **By trust.** Earn the goodwill of the town through successful raid defense. Carrying the ring makes this far harder.
 
 ### Stage 3: What Waits Below
 
@@ -183,7 +180,7 @@ Below the staircase lie lore, the key to the Camelot waygate, and the end of you
 
 Some of what Belldor holds is not on the main road.
 
-- **Bedivere's list & The Lady of the Lake (`2,1`).** The three offering relics on Bedivere's numbered vellum list drop from the three branch-room bosses off the main Bog Loop: **Tarnished Grail Chalice (`#1`)** from the **Sunken Reliquary Wurm** (`-2,1` *Sunken Reliquary Hollow*), **Broken Spur of Camlann (`#2`)** from the **Drowned Chapel Warden** (`1,-2` *Drowned Chapel Vault*), and **Vial of Avalon Dew (`#3`)** from **Mire Chieftain Gorgath** (`4,-1` *Mire Chieftain's Hold*). Carrying all three through the southern doorway of `2,0` (*The Whispering Reeds*) into the `40×30` **Lady of the Lake Arena (`2,1`)** and offering them at the **Sunken Avalon Pedestal (`^`)** on the dry center island awakens the **Lady of the Lake**—an ancient half-machine, half-serpent guardian who drops **The Scabbard of Avalon** for **Excalibur**.
+- **Bedivere's list & The Lady of the Lake (`2,1`).** The three offering relics on Bedivere's numbered vellum list drop from the three boss-gated sanctums off the main Bog Loop: **Tarnished Grail Chalice (`#1`)** from the **Sunken Reliquary Wurm** (`-1,-2` *Sunken Reliquary Hollow*), **Broken Spur of Camlann (`#2`)** from the **Drowned Chapel Warden** (`1,2` *Drowned Cloister Sanctum*), and **Vial of Avalon Dew (`#3`)** from **Mire Chieftain Gorgath** (`2,-2` *Mist-Fen Leviathan Basin*). Entering the walled sanctum vestibule inside `2,2` (*North Cathedral Courtyard*) into the `40×30` **Lady of the Lake Arena (`2,1`)** and offering them at the **Sunken Avalon Pedestal (`^`)** on the dry center island awakens the **Lady of the Lake**—an ancient half-machine, half-serpent guardian who drops **The Scabbard of Avalon** for **Excalibur**.
 - **Hidden caches** in the border town and bog offshoots hold blueprints, components, and gemstones, and every piece of gear in this game has to be found, crafted or earned.
 
 ---

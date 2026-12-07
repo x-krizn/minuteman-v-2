@@ -72,7 +72,7 @@ src/cartridges/orion/
 │   │   └── overworld/            # Self-Contained Authored Overworld Hierarchies (<world>/<region>/<area>/map_<sector>.ts)
 │   │       ├── topology.ts       # Co-located Set-Path routes (KEY_NODE_ROUTES), Unified Bog placements & corridor chunk aggregator
 │   │       ├── aether_drift/     # Inter-world Aether Sea Expanse & procedural Aether Fog zones (shattered_wilds, drift_corridor)
-│   │       ├── belldor/          # 1. Belldor (Camelot) — Arthurian, canon (outskirts/{the_bog,orc_encampment}, camelot_heartland/{border_town,camelot_interior})
+│   │       ├── belldor/          # 1. Belldor (Camelot) — Arthurian, canon (outskirts/the_bog, camelot_heartland/{border_town,camelot_interior})
 │   │       └── tyrranus/         # 2. Tyrranus (Greek/Roman, non-canon · frontier/marble_gatehead)
 │   ├── enemies/                  # [ORION-ANCHOR: ENEMY-GLOB-REGISTRY] Self-contained Enemy, Boss & NPC modules
 │   ├── items/                    # Consumables, 9 Gemstones, Currency & Quest Relics
@@ -178,17 +178,17 @@ Every character in a `10 × 9` Room `grid` resolves through two passes:
 #### Table 2: Conserved Role-Based Enemy & NPC Spawn Characters (`database/enemies/belldor/`)
 | Char | Default Enemy Type ID | Entry File | Faction | Conserved Role & Contextual Override Rules |
 | :---: | :--- | :--- | :--- | :--- |
-| `E` | `bog_crawler` | `enemies/belldor/bog_crawler.ts` | `hostile` | **Generic Hostile Enemy** (defaults to `bog_crawler`; overridden to `orc_warrior` in `orc_siege_encampment`). |
-| `W` | `bog_wurm` | `enemies/belldor/bog_wurm.ts` | `hostile` | **Wurm / Serpent** (submerged bio-machine serpent mini-boss in `M00 The Bog` including `-2,1` Sunken Reliquary Wurm; reusable for non-Bog wurms). |
+| `E` | `bog_crawler` | `enemies/belldor/bog_crawler.ts` | `hostile` | **Generic Hostile Enemy** (defaults to `bog_crawler`). |
+| `W` | `bog_wurm` | `enemies/belldor/bog_wurm.ts` | `hostile` | **Wurm / Serpent** (submerged bio-machine serpent mini-boss in `M00 The Bog` including `-1,-2` Sunken Reliquary Wurm; reusable for non-Bog wurms). |
 | `p` | `bog_poe` | `enemies/belldor/bog_poe.ts` | `poe` | **Primary Objective / Spirit Entity** (first Bog objective — Floating Lantern Spirit; uppercase `P` remains `pylon_pillar`). |
-| `K` | `camelot_knight` | `enemies/belldor/camelot_knight.ts` | `camelot` | **Knight** (spawns generic `camelot_knight` by default, including `1,-2` Drowned Chapel Warden; overridden in Border Town `4,-1` and `5,0` via `enemySpawnTypes` to spawn named story knights below). |
-| `o` | `orc_warrior` | `enemies/belldor/orc_warrior.ts` | `orc` | **Heavy Raider / Brawler** (frontline Orc boarding-axe & shield raider, including `4,-1` Mire Chieftain Gorgath in The Bog; pairs with `s`). |
+| `K` | `camelot_knight` | `enemies/belldor/camelot_knight.ts` | `camelot` | **Knight** (spawns generic `camelot_knight` by default, including `1,2` Drowned Chapel Warden; overridden in Border Town `4,2` and `5,0` via `enemySpawnTypes` to spawn named story knights below). |
+| `o` | `orc_warrior` | `enemies/belldor/orc_warrior.ts` | `orc` | **Heavy Raider / Brawler** (frontline Orc boarding-axe & shield raider, including `2,-2` Mire Chieftain Gorgath in The Bog; pairs with `s`). |
 | `s` | `orc_scout` | `enemies/belldor/orc_scout.ts` | `orc` | **Ranged Scout / Skirmisher** (ranged Orc boltcaster skirmisher; pairs with `o`). |
-| `N` | `town_npc` | `enemies/belldor/town_npc.ts` | `npc` | **Settlement NPC / Citizen** (Border Town Survivor with `calm`, `linger`, or `feral` disposition). |
-| *(Override `K`)* | `percival_knight` | `enemies/belldor/percival_knight.ts` | `camelot` | Sir Percival (Grail Knight) — spawned via `enemySpawnTypes.K` in `map_border_town_barracks` (`4,-1`) & `map_border_town_cathedral` (`5,0`). |
-| *(Override `K`)* | `tristan_knight` | `enemies/belldor/tristan_knight.ts` | `camelot` | Sir Tristan (Corrupted Ranger) — spawned via `enemySpawnTypes.K` in `map_border_town_barracks` (`4,-1`) & `map_border_town_cathedral` (`5,0`). |
-| *(Override `K`)* | `bors_knight` | `enemies/belldor/bors_knight.ts` | `camelot` | Sir Bors (Berserk Striker) — spawned via `enemySpawnTypes.K` in `map_border_town_cathedral` (`5,0`). |
-| *(Event)*| `lady_of_the_lake`| `enemies/belldor/lady_of_the_lake.ts`| `hostile` | Awakened via `awakenLadyOfTheLake()` at the Sunken Avalon Pedestal (`^`) in the `40×30` Lady of the Lake Arena (`2,1`, south of `2,0`) when offering Bedivere's 3 branch-boss relics (`bedivere_relic_chalice` from `-2,1`, `bedivere_relic_spur` from `1,-2`, `bedivere_relic_dew` from `4,-1`). |
+| `N` | `town_npc` | `enemies/belldor/town_npc.ts` | `npc` | **Settlement NPC / Citizen** (Border Town Survivor with non-combative civilian survival or militant guard AI). |
+| *(Override `K`)* | `percival_knight` | `enemies/belldor/percival_knight.ts` | `camelot` | Sir Percival (Grail Knight) — spawned via `enemySpawnTypes.K` in `map_border_town_cathedral` (`5,0`). |
+| *(Override `K`)* | `tristan_knight` | `enemies/belldor/tristan_knight.ts` | `camelot` | Sir Tristan (Corrupted Ranger) — spawned via `enemySpawnTypes.K` in `map_border_town_cathedral` (`4,2` & `5,0`). |
+| *(Override `K`)* | `bors_knight` | `enemies/belldor/bors_knight.ts` | `camelot` | Sir Bors (Berserk Striker) — spawned via `enemySpawnTypes.K` in `map_border_town_cathedral` (`4,2` & `5,0`). |
+| *(Event)*| `lady_of_the_lake`| `enemies/belldor/lady_of_the_lake.ts`| `hostile` | Awakened via `awakenLadyOfTheLake()` at the Sunken Avalon Pedestal (`^`) in the `40×30` Lady of the Lake Arena (`2,1`, entered via the walled sanctum vestibule of `2,2` *North Cathedral Courtyard*) when offering Bedivere's 3 branch-boss relics (`bedivere_relic_chalice` from `-1,-2`, `bedivere_relic_spur` from `1,2`, `bedivere_relic_dew` from `2,-2`). |
 
 ---
 

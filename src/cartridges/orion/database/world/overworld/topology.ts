@@ -10,7 +10,6 @@ import type {
   RoomDefinition,
   SetPathCorridorSpec,
 } from '../../../types';
-import { room4Neg1BorderTownBarracks } from './belldor/camelot_heartland/border_town/map_barracks';
 import {
   room42SouthCathedralGraveyard,
   room50BorderTownCathedral,
@@ -30,7 +29,6 @@ import {
   room80RoundTableConcourse,
   room90CastleOfMaidens,
 } from './belldor/camelot_heartland/camelot_interior/map_waygate_depths';
-import { room31OrcEncampmentSiege } from './belldor/outskirts/orc_encampment/map_siege_camp';
 import {
   mapBogChunkedExpanse,
   roomSunkenBogExpanse,
@@ -135,9 +133,7 @@ const AUTHORED_OVERWORLD_ROOMS: RoomDefinition[] = [
   room30BogExitPerimeter,
   room32BogDungeonCampfire,
   ...BOG_SUNKEN_CRYPT_DUNGEON_ROOMS,
-  room31OrcEncampmentSiege,
   room40BorderTownMarket,
-  room4Neg1BorderTownBarracks,
   room42SouthCathedralGraveyard,
   room50BorderTownCathedral,
   room60WaygateSanctum,

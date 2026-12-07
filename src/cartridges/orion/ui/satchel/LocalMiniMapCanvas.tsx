@@ -191,7 +191,7 @@ function resolveLandmarkForTile(
   }
   if (ch === 'L') {
     const isBorderTownDistrict =
-      effectiveRoom === '4,0' || effectiveRoom === '4,-1' || effectiveRoom === '5,0';
+      effectiveRoom === '4,0' || effectiveRoom === '4,2' || effectiveRoom === '5,0';
     if (isBorderTownDistrict) {
       return {
         id: `lm:L:${effectiveRoom}:${tx},${ty}`,
@@ -326,8 +326,7 @@ export const LocalMiniMapCanvas: React.FC<LocalMiniMapCanvasProps> = ({ state })
   const isBorderTownDistrictRoom =
     state.room === '4,0' ||
     state.room === '4,2' ||
-    state.room === '5,0' ||
-    state.room === '4,-1';
+    state.room === '5,0';
 
   const borderTownFloorDef = useMemo(() => null, []);
 

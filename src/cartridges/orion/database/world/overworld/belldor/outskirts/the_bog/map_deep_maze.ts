@@ -54,7 +54,7 @@ export const mapDeepBogMaze: MapDefinition = {
   connectedMapIds: [
     'map_bog_drop_zone',
     'map_border_town_market',
-    'map_orc_siege_camp',
+    'map_border_town_cathedral',
     'map_bog_sunken_crypts',
     'global_wetland_expanse_map',
   ],

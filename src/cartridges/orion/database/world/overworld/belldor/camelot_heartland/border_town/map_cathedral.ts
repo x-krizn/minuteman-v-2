@@ -25,19 +25,10 @@ export const mapBorderTownCathedral: MapDefinition = {
     K: ['percival_knight', 'tristan_knight', 'bors_knight'],
   },
   localRoomCoords: ['5,0', '4,2'],
-  globalRoomSlots: [
-    {
-      coord: '5,1',
-      globalRoomId: 'global_ruined_arcade',
-      biomeId: 'camelot_border_town',
-      title: 'Shattered Bellfry Nave',
-      bannerTitle: 'SHATTERED BELLFRY NAVE',
-    },
-  ],
+  globalRoomSlots: [],
   connectedMapIds: [
     'map_deep_bog_maze',
     'map_border_town_market',
-    'map_border_town_barracks',
     'map_camelot_waygate_depths',
   ],
   zoneFeatures: [
@@ -72,7 +63,7 @@ export const room50BorderTownCathedral: RoomDefinition = {
   landmarkLabel: 'NORTH BOG COURTYARD GATE · EAST NW TOWN GATE · SOUTH GRAVEYARD GATE',
   cols: 20,
   rows: 15,
-  doorDirs: ['N', 'S', 'E', 'W'],
+  doorDirs: ['N', 'S', 'E'],
   lighting: {
     safetyTier: 'abyss',
     ambientDarkness: 0.22,
@@ -98,7 +89,6 @@ export const room50BorderTownCathedral: RoomDefinition = {
     N: { targetKeyCoord: '2,2', routeTotal: 0 },
     S: { targetKeyCoord: '4,2', routeTotal: 0 },
     E: { targetKeyCoord: '4,0', routeTotal: 0 },
-    W: { targetKeyCoord: '4,-1', routeTotal: 0 },
   },
   grid: [
     '#########::#########',
@@ -107,10 +97,10 @@ export const room50BorderTownCathedral: RoomDefinition = {
     '#::::##########::::#',
     '#::::#::::::::#::::#',
     '#::::#::K::K::#::::#',
-    '###::#:::K::::#::###',
-    ':::::#::::::::#:::::',
-    ':::::#::P::P::#:::::',
-    '###::####MM####::###',
+    '#::::#:::K::::#::###',
+    '#::::#::::::::#:::::',
+    '#::::#::P::P::#:::::',
+    '#::::####MM####::###',
     '#::::::::L:::::::::#',
     '#::P::::::::::::P::#',
     '#::::::::::::::::::#',
@@ -174,7 +164,7 @@ export const room42SouthCathedralGraveyard: RoomDefinition = {
   },
   grid: [
     '#########::#########',
-    '#..1:::::::::::%C%.#',
+    '#..2:::::::::::%C%.#',
     '#.,P.,P.::::.P,%%%.#',
     '#.......::::.......#',
     '#######.::::.P..s..#',

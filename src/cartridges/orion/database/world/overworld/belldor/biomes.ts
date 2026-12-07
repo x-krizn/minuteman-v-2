@@ -54,50 +54,6 @@ export const belldorBogBiome: BiomeDefinition = {
   },
 };
 
-/**
- * Canonical database definition for `orcSiegeEncampmentBiome` (`Novarin Orc Siegeworks`, id `'orc_siege_encampment'`, scope `'local'`) —
- * Scorched forward siege trenches and ash-choked mud plains fortified by Novarin Orc Warlords.
- */
-export const orcSiegeEncampmentBiome: BiomeDefinition = {
-  id: 'orc_siege_encampment',
-  name: 'Novarin Orc Siegeworks',
-  scope: 'local',
-  world: 'Belldor (Camelot)',
-  description:
-    'Scorched forward siege trenches and ash-choked mud plains fortified by Novarin Orc Warlords.',
-  clusterTileSheetBase64: 'bog_tileset',
-  defaultClusterTerrain: 'dirt',
-  tileTypes: { ...DEFAULT_BIOME_TILE_TYPES },
-  enemySpawnTypes: { ...DEFAULT_BIOME_ENEMY_SPAWN_TYPES, E: 'orc_warrior' },
-  tileRules: {
-    corrosiveWater: true,
-    corrosiveDamagePerSec: 3.5,
-    mudSlowMultiplier: 0.65,
-    desyncPeriodSec: 4.0,
-    aetherMistDensity: 0.3,
-  },
-  tileAssets: {
-    groundPrimary: '#1c191a',
-    groundSecondary: '#151314',
-    mudColor: '#110f10',
-    waterColor: '#140f12',
-    waterRippleColor: '#2d201c',
-    pylonTop: '#3f3d3e',
-    pylonFront: '#1c1a1b',
-    pylonTrim: '#575354',
-    shadow: 'rgba(2, 3, 10, 0.65)',
-    lightColor: '#d97706',
-  },
-  lightColor: '#d97706',
-  postProcess: {
-    ambientDarkness: 0.95,
-    bloomIntensity: 0.38,
-    weather: 'ash',
-    weatherIntensity: 0.7,
-    liquidReflection: true,
-    scanlines: false,
-  },
-};
 
 /**
  * Canonical database definition for `camelotBorderTownBiome` (`Camelot Border Town Desync`, id `'camelot_border_town'`, scope `'local'`) —

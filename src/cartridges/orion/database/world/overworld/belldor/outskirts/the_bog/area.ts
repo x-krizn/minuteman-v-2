@@ -33,7 +33,7 @@ export const m00TheBogArea: AreaWikiDefinition = {
     'map_bog_roundhouse_catacombs',
   ],
   globalMapIds: ['global_wetland_expanse_map'],
-  connectedAreaIds: ['camelot_border_town', 'm01_orc_encampment', 'global_shattered_wilds_area'],
+  connectedAreaIds: ['camelot_border_town', 'global_shattered_wilds_area'],
   spawnAnchor: { room: '-3,0', x: 120, y: 88 },
   exitAnchor: { room: '3,0', x: 248, y: 104 },
   waystation: {
@@ -81,8 +81,8 @@ export const m00TheBogArea: AreaWikiDefinition = {
     },
     { name: 'Main Bog Entrance & Corrosive Water', status: 'LOCKED', coord: '3,0' },
     {
-      name: 'Bog Threshold Campfire & Sunken Dungeon Waygate',
-      detail: 'Eastern Waystation Campfire & 3-Floor Looping Dungeon Waygate Portal',
+      name: 'Sunken Dungeon Vestibule & Crypt Waygate',
+      detail: 'Walled vestibule foyer & 4-Floor Looping Dungeon Waygate Portal',
       status: 'LOCKED',
       coord: '3,2',
     },

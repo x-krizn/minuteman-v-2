@@ -483,9 +483,7 @@ export const OrionGameMenu: React.FC<OrionGameMenuProps> = ({
                 const rawZoneLabel =
                   entry.areaId === 'camelot_border_town'
                     ? 'Camelot Border Town'
-                    : entry.areaId === 'm01_orc_encampment'
-                      ? 'M01 Orc Encampment'
-                      : 'M00 The Bog';
+                    : 'M00 The Bog';
                 const zoneLabel = formatOrionLoreLabel(rawZoneLabel, devMode);
                 const kitProfile = TRAIT_REGISTRY[entry.traitLine];
                 const saveFileName = formatOrionSaveFilename(entry.pilotName);

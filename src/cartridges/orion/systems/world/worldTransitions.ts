@@ -1504,11 +1504,8 @@ export function transitionViaAetherDoor(
   const arrivalEdge = getOppositeCardinalDir(dir);
   const arrivalDoor = getRoomDoorwayCenterPx(targetRoomGrid, arrivalEdge);
 
-  if (
-    targetNode.id === '4,0' &&
-    (currentNode.id === '5,0' || currentNode.id === '4,-1')
-  ) {
-    // Arriving at Border Town's Northwest Gate (cols 4..7, row 0) from the Cathedral (5,0) or Barracks (4,-1)
+  if (targetNode.id === '4,0' && currentNode.id === '5,0') {
+    // Arriving at Border Town's Northwest Gate (cols 4..7, row 0) from the Cathedral (5,0)
     state.x = 6 * TILE_SIZE;
     state.y = 20;
   } else if (

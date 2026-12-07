@@ -7,12 +7,12 @@ import { AreaWikiDefinition } from '../../../../../../types';
 
 /**
  * Canonical database definition for `camelotBorderTownArea` (`CAMELOT BORDER TOWN`, id `'camelot_border_town'`, scope `'local'`) —
- * Locked second zone of Belldor comprising the Outer Perimeter (spawn from the Bog), Market District (central hub), Barracks Quarter (Percival/Tristan/Bors patrols), Cathedral District (lore zone), and the Dungeon Entrance leading to the Deep Dungeon (`UNDEFINED`: `OD-BT-01`) and Camelot Waygate Key.
+ * Locked second zone of Belldor comprising the 40x30 five-gate seamless Border Town grid (`4,0` with embedded walled Forge, Garrison Armory, Market Hall, and Cloister), Cathedral District (`5,0` bridging the Bog North Courtyard and South Graveyard), and South Cathedral Courtyard Graveyard (`4,2` with the walled Crypt Dungeon Entrance Vestibule).
  */
 export const camelotBorderTownArea: AreaWikiDefinition = {
   id: 'camelot_border_town',
   name: 'CAMELOT BORDER TOWN',
-  title: 'Outer Perimeter, Market, Barracks & Cathedral (border-town-v1.md · LOCKED)',
+  title: 'Five-Gate Town Plaza, Contained Forge, Cathedral & South Courtyard Graveyard (border-town-v1.md · LOCKED)',
   scope: 'local',
   regionId: 'region_belldor_camelot_heartland',
   biomeId: 'camelot_border_town',
@@ -22,12 +22,11 @@ export const camelotBorderTownArea: AreaWikiDefinition = {
   docRef: 'border-town-v1.md',
   openDesignId: 'OD-BT-01',
   description:
-    'Locked second zone of Belldor comprising the Outer Perimeter (spawn from the Bog), Market District (central hub), Barracks Quarter (Percival/Tristan/Bors patrols), Cathedral District (lore zone), and the Dungeon Entrance leading to the Deep Dungeon (UNDEFINED: OD-BT-01) and Camelot Waygate Key.',
+    'Locked second zone of Belldor comprising the 40x30 five-gate seamless Border Town plaza (4,0 with embedded walled Forge, Garrison Armory, Market Hall, and Cloister), Cathedral District (5,0 bridging the Bog North Courtyard and South Graveyard), and South Cathedral Courtyard Graveyard (4,2 with the walled Crypt Dungeon Entrance Vestibule).',
   lore:
     'Everyone here suffers from Grail Sickness. Factions fight over the road to the Camelot Waygate while Novarin orc raids strike without warning.',
   localMapIds: [
     'map_border_town_market',
-    'map_border_town_barracks',
     'map_border_town_cathedral',
   ],
   globalMapIds: ['global_desync_outskirts_map'],
@@ -71,16 +70,10 @@ export const camelotBorderTownArea: AreaWikiDefinition = {
       coord: '4,0',
     },
     {
-      name: 'The Forge & Quartermaster Market Stalls',
-      detail: 'Contained walled smithy and market buildings inside the seamless town chunk',
+      name: 'The Forge, Garrison Armory & Quartermaster Market Hall',
+      detail: 'Embedded walled buildings directly on the 40x30 town grid',
       status: 'LOCKED',
       coord: '4,0',
-    },
-    {
-      name: 'Barracks Quarter & Northwest Gatehouse',
-      detail: 'Percival/Tristan/Bors patrols guarding the Northwest Cathedral approach',
-      status: 'LOCKED',
-      coord: '4,-1',
     },
     {
       name: 'Cathedral District (Bridges Bog North Courtyard & South Graveyard)',

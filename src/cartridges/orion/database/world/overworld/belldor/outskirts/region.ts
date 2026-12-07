@@ -6,23 +6,23 @@
 import { RegionDefinition } from '../../../../../types';
 
 /**
- * Canonical database definition for `regionBelldorOutskirts` (`Belldor — M00 The Bog & M01 Outskirts`, id `'region_belldor_outskirts'`, scope `'local'`) —
- * The outer marshlands of Belldor housing the locked starting zone M00 The Bog (`bog-v2.md`) and the undefined M01 Orc Encampment (`mapping-v0.md`).
+ * Canonical database definition for `regionBelldorOutskirts` (`Belldor — M00 The Bog & Outskirts`, id `'region_belldor_outskirts'`, scope `'local'`) —
+ * The outer marshlands of Belldor housing the locked starting zone M00 The Bog (`bog-v2.md`) and seamless Unified Bog Expanse.
  */
 export const regionBelldorOutskirts: RegionDefinition = {
   id: 'region_belldor_outskirts',
-  name: 'Belldor — M00 The Bog & M01 Outskirts',
-  title: 'M00 The Bog (LOCKED) & M01 Orc Encampment (UNDEFINED)',
+  name: 'Belldor — M00 The Bog & Outskirts',
+  title: 'M00 The Bog & Unified Bog Expanse (LOCKED)',
   scope: 'local',
   world: 'Belldor (Camelot)',
   culture: 'Arthurian (Canon Original Story)',
   defaultBiomeId: 'belldor_bog',
   desyncStatus: 'Drifting',
   description:
-    'The outer marshlands of Belldor housing the locked starting zone M00 The Bog (bog-v2.md) and the undefined M01 Orc Encampment (mapping-v0.md).',
+    'The outer marshlands of Belldor housing the locked starting zone M00 The Bog (bog-v2.md) and seamless Unified Bog Expanse.',
   lore:
     'A drowned maze of fallen trees, temple/monastery ruins, and corrosive bog water bordering Camelot Border Town.',
-  localAreaIds: ['m00_the_bog', 'm01_orc_encampment'],
+  localAreaIds: ['m00_the_bog'],
   globalAreaIds: ['global_shattered_wilds_area'],
   connectedRegionIds: ['region_belldor_camelot_heartland', 'global_aether_sea_expanse'],
   lootPool: {

@@ -47,12 +47,16 @@ Arthurian legend preserves multiple contradictory locations for King Arthur's co
    └──► SOUTH: Border Town Gate (Unlocks with Rusted Gate Key)
               │
               ▼
-  [BORDER TOWN — POPULATED SETTLEMENT (Lv 3–6)]
+  [BORDER TOWN — FIVE-GATE SEAMLESS SETTLEMENT (`4,0`, `40×30`, Lv 3–6)]
+   • North Gate: Primary entrance from the Bog (`3,0`)
+   • Northwest Gate: Connects to the Cathedral District (`5,0`), which bridges Bog North Courtyard (`2,2`) and South Graveyard (`4,2`)
+   • West Gate: Leads to South Cathedral Courtyard Graveyard (`4,2`) & Walled Crypt Dungeon Entrance Vestibule
+   • South Gate: Leads to the Southern Wilderness (`4,1`) & endless Æther Fog
+   • East Gate: Leads to Albion Outer Wards (`6,0`)
+   • Embedded Walled Buildings: The Forge, Garrison Armory, Quartermaster Market Hall & Travellers' Cloister
    • Civilian NPCs / Vendors: Non-combative survival AI (only fight if attacked first)
    • Guards / Militants: Active town defense against Orc Invasions
-   • NPCs direct player back into The Bog to clear the Knights' Mini-Dungeons
    • VICTORY IN BORDER TOWN DEFENSE ──► Reveals Northern Bog Path to Cathedral on Map
-   • Cathedral Dungeon Door ──► Deep Dungeon & Orc Encampment Approach
               │
               ▼
 ===========================================================================
@@ -92,11 +96,11 @@ Every sub-area within The Bog that grants progression, key items, or Knight Reli
 
 | Bog Mini-Dungeon | Entry & One-Way Lock | Gating Boss | Progression / Relic Unlock | Reset Behavior on Early Leave |
 | :--- | :--- | :--- | :--- | :--- |
-| **1. Eastern Orc Ravine & Bedivere's Hollow** | Sunken ravine east of the First Campfire; marsh drop-off seals retreat | **Orc War-Chief & Scout Pair** | Unlocks the northern ridge to **Bedivere's Corpse & Hidden Cache** (`rusted_gate_key`, `bedivere_ring`, `bedivere_numbered_list`) | Patrol resets to full strength; opened supply caches stay looted |
-| **2. Sunken Reliquary (`-2,1`)** | Collapsed culvert gate in the western mire; slams shut on entry | **Reliquary Wurm / Bog Knight Warden** | Unseals exit + drops **Knight Relic / Tarnished Grail Chalice** (`bedivere_relic_chalice`) | Wurm/Knight and mire hazards reset completely; opened side caches stay looted |
-| **3. Drowned Chapel (`1,-2`)** | Subterranean stair drop in the southern marsh; one-way portcullis | **Corrupted Chapel Warden / Bog Knight** | Unseals exit + drops **Knight Relic / Broken Spur of Camlann** (`bedivere_relic_spur`) | Warden, bells, and traps reset completely; opened side caches stay looted |
-| **4. Sunken Watchtower (`4,-1`)** | Flooded causeway breach in the far eastern fen; gate locks behind pilot | **Mire Chieftain Gorgath / Bog Knight** | Unseals exit + drops **Knight Relic / Vial of Avalon Dew** (`bedivere_relic_dew`) | Chieftain and guard waves reset completely; opened side caches stay looted |
-| **5. West Cathedral Sub-Vault (`NW` Breach)** | **West Cathedral Door** inside the fenced courtyard; one-way sanctum descent | **Cathedral Guardian / Secret: Lady of the Lake** *(if relic threshold met)* | Unseals sanctum exit + awards **The Scabbard of Avalon** (when relic check passes) | Entire instanced dungeon resets if left before boss defeat; looted chests stay empty |
+| **1. Eastern Orc Ravine & Bedivere's Hollow (`1,0` → `1,-1`)** | Walled vestibule east of the First Campfire (`0,0`); marsh drop-off seals retreat | **Orc War-Chief & Scout Pair** | Unlocks the northern ridge to **Bedivere's Corpse & Hidden Cache** (`rusted_gate_key`, `bedivere_ring`, `bedivere_numbered_list`) | Patrol resets to full strength; opened supply caches stay looted |
+| **2. Sunken Reliquary (`-1,-2`)** | Walled vestibule gate north of the Poe Shrine (`0,-2`); slams shut on entry | **Reliquary Wurm / Bog Knight Warden** | Unseals exit + drops **Knight Relic / Tarnished Grail Chalice** (`bedivere_relic_chalice`) | Wurm/Knight and mire hazards reset completely; opened side caches stay looted |
+| **3. Drowned Cloister Sanctum (`1,2`)** | Walled vestibule gate in the southern marsh (`0,2`); one-way portcullis | **Corrupted Chapel Warden / Bog Knight** | Unseals exit + drops **Knight Relic / Broken Spur of Camlann** (`bedivere_relic_spur`) | Warden, bells, and traps reset completely; opened side caches stay looted |
+| **4. Mist-Fen Leviathan Basin (`2,-2`)** | Walled vestibule gate in the northern fen (`3,-2`); gate locks behind pilot | **Mire Chieftain Gorgath / Bog Knight** | Unseals exit + drops **Knight Relic / Vial of Avalon Dew** (`bedivere_relic_dew`) | Chieftain and guard waves reset completely; opened side caches stay looted |
+| **5. West Cathedral Sub-Vault (`2,2` → `2,1`)** | **Walled West Cathedral Vestibule** inside the fenced courtyard (`2,2`); one-way sanctum descent | **Cathedral Guardian / Secret: Lady of the Lake** *(if relic threshold met)* | Unseals sanctum exit + awards **The Scabbard of Avalon** (when relic check passes) | Entire instanced dungeon resets if left before boss defeat; looted chests stay empty |
 
 ### 3.3 Starting Clearing & First-Campfire Chain (No Quest Markers)
 * **Starting Clearing (`Drop-Pod`)**:
@@ -195,18 +199,18 @@ All four spoke gatehouses in Albion's Round Table Concourse are **open in any or
 ## 7. Implementation & Revision Checklist
 
 ### Phase 1: Bog Maze, Resetting Mini-Dungeons & Secret Sanctum
-- [ ] Populate the open Bog with **corrosive dead ends** and **backward-looping marsh trails** outside of revealed safe routes.
-- [ ] Implement the **Progression Mini-Dungeon State Machine** (`oneWayEntry = true`, `bossGatedExit = true`, `resetOnLeaveBeforeBoss = true`, `preserveLootedCaches = true`) for all Bog progression sub-areas and the instanced Cathedral dungeon.
-- [ ] Configure **Starting Clearing** exits (`North` → Flooded Cathedral Courtyard, `East` → First Campfire, `South` → Border Town Gate, `West` → Western Mire) with dry brick (`:`) leading East/South and corrosive water (`~`) to North/West.
-- [ ] Place **First Orc Party** east of the First Campfire, and **Bedivere's Corpse & Camp** north of that encounter with a lootable hidden cache containing `rusted_gate_key`, `bedivere_ring`, and `bedivere_numbered_list`.
-- [ ] Build **Flooded Cathedral Courtyard** with impassable perimeter fence (`#`), single **Northwest (`NW`) breach**, outer southeast rim path (`South ↔ East`), `NE` Wurm Nest inside the fence, and hazardous low-water path from `NW` breach to the **West Cathedral Door** (`Instanced Dungeon` → `Lady of the Lake Sanctum`).
-- [ ] Implement dynamic `knightRelicsRequired` inventory check on the **Lady of the Lake** sanctum trigger so the required relic count scales automatically as Knights are added to Camelot.
+- [x] Populate the open Bog with **corrosive dead ends**, **backward-looping marsh trails**, and **open outer wilds edges** that transition seamlessly into endless Æther Fog.
+- [x] Implement the **Progression Mini-Dungeon State Machine** (`oneWayEntry = true`, `bossGatedExit = true`, `resetOnLeaveBeforeBoss = true`, `preserveLootedCaches = true`) and **Walled Vestibule Foyers** (`#` + `G`/`M` + `1` Poe Lantern `L`) for all Bog progression sub-areas and dungeon entrances.
+- [x] Configure **Starting Clearing** exits (`North` → Flooded Cathedral Courtyard approach, `East` → First Campfire, `South` → Border Town Gate, `West` → Western Mire) with dry brick (`:`) leading East/South and corrosive water (`~`) to North/West.
+- [x] Place **First Orc Party** east of the First Campfire, and **Bedivere's Corpse & Camp** north of that encounter with a lootable hidden cache containing `rusted_gate_key`, `bedivere_ring`, and `bedivere_numbered_list`.
+- [x] Build **Flooded Cathedral Courtyard (`2,2`)** with impassable perimeter fence (`#`), single **Northwest (`NW`) breach**, outer southeast rim path (`South ↔ East`), `NE` Wurm Nest inside the fence, and walled vestibule to the **West Cathedral Door** (`Lady of the Lake Sanctum` `2,1`) and **Cathedral District (`5,0`)**.
+- [x] Implement dynamic `knightRelicsRequired` inventory check on the **Lady of the Lake** sanctum trigger so the required relic count scales automatically as Knights are added to Camelot.
 
-### Phase 2: Populated Border Town & Victory Map Reveal
-- [ ] Populate **Border Town** with named vendors, lore-givers, guards, and civilians using **Non-Combative Civilian Survival AI** (civilians never initiate combat unless attacked first) vs. **Militant Guard AI**.
-- [ ] Add dialogue trees directing the player back into **The Bog** to locate and clear each Knight's mini-dungeon.
-- [ ] Hook **Victory in Border Town Defense** (`border_town_raid_victory = true`) to reveal the safe northern perimeter path around The Bog to the **`NW` Cathedral entry** on the **Local Mini-Map (`MAP` tab)**.
+### Phase 2: Populated Five-Gate Seamless Border Town & Victory Map Reveal
+- [x] Redraw **Border Town (`4,0`)** as a `40×30` five-gate seamless town grid (`North` Bog Gate, `Northwest` Cathedral Gate, `West` Graveyard Gate, `South` Wilderness Gate, `East` Albion Gate) with embedded walled buildings (**The Forge**, **Garrison Armory**, **Quartermaster Market Hall**, **Travellers' Cloister**) and **South Cathedral Courtyard Graveyard (`4,2`)** with an explicit walled Crypt Dungeon Entrance Vestibule.
+- [x] Populate **Border Town** with named vendors, lore-givers, guards, and civilians using **Non-Combative Civilian Survival AI** (civilians never initiate combat unless attacked first) vs. **Militant Guard AI**.
+- [x] Hook **Victory in Border Town Defense** (`border_town_raid_victory = true`) to reveal the safe northern perimeter path around The Bog to the **`NW` Cathedral entry** on the **Local Mini-Map (`MAP` tab)**.
 
 ### Phase 3: Albion Hub & Four Open Spoke Capitals
-- [ ] Register **Albion** (`belldor_albion_outer`, `belldor_albion_citadel`) and the four open spoke regions (`belldor_caer_usk`, `belldor_tintagael`, `belldor_carduel`, `belldor_joyous_gard`) with their Knight Keep dungeons and Four Sovereign Seals (`seal_legion`, `seal_tide`, `seal_north_march`, `seal_white_tower`).
-- [ ] Synchronize `README (10).md` **Section 6** and the Satchel **Codex** with the finalized Belldor atlas once implementation is complete.
+- [x] Register **Albion** (`belldor_albion_outer`, `belldor_albion_citadel`) and the four open spoke regions (`belldor_caer_usk`, `belldor_tintagael`, `belldor_carduel`, `belldor_joyous_gard`) with walled keep vestibule entrances and Four Sovereign Seals (`seal_legion`, `seal_tide`, `seal_north_march`, `seal_white_tower`).
+- [x] Synchronize `docs/INDEX.md`, `docs/AUTHORING_GUIDE.md`, and the Satchel **Codex** with the finalized Belldor atlas.

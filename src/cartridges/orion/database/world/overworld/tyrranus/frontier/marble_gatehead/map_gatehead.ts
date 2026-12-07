@@ -21,15 +21,7 @@ export const mapTyrranusGatehead: MapDefinition = {
   description:
     'Local map unique to the Tyrranus Frontier, reachable via the Camelot Waygate or on foot across the Æther Drift Span.',
   localRoomCoords: ['7,0'],
-  globalRoomSlots: [
-    {
-      coord: '7,1',
-      globalRoomId: 'global_pillar_sanctuary',
-      biomeId: 'tyrranus_colosseum_outpost',
-      title: 'Imperial Marble Forum',
-      bannerTitle: 'TYRRANUS FRONTIER · IMPERIAL MARBLE FORUM',
-    },
-  ],
+  globalRoomSlots: [],
   connectedMapIds: ['map_camelot_waygate_depths', 'global_aether_drift_bridge_map'],
 };
 
@@ -60,7 +52,7 @@ export const room70TyrranusWaygateLanding: RoomDefinition = {
   grid: [
     '##############',
     '#..:::..:::..#',
-    '#..:A:..:C:..#',
+    '#..:A:..:::..#',
     '#..P::::::P..#',
     '#.....Q......#',
     ':::::....::::#',
@@ -71,12 +63,4 @@ export const room70TyrranusWaygateLanding: RoomDefinition = {
     '#.....::.....#',
     '######..######',
   ],
-  cache: {
-    scrap: 60,
-    items: [
-      { itemId: 'demantoid_flask', count: 2 },
-      { itemId: 'grail_water', count: 1 },
-    ],
-    toast: 'LOOTED TYRRANUS CACHE: +60 SCRAP, 2x DEMANTOID FLASKS & GRAIL WATER',
-  },
 };

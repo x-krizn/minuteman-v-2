@@ -1489,15 +1489,174 @@ export type ActiveReactorLoadingEvent =
   | 'melee_combo_finisher'
   | 'melee_hit'
   | 'backstab_or_sweet_spot'
+  | 'ranged_sweetspot_hit'
+  | 'ranged_salvo_skill'
   | 'blink_through_enemy'
   | 'support_or_guard_block'
   | 'timed_parry'
   | 'weapon_swap';
 
 /**
+ * Resolves the `v2.1.1` §2.1 Core Reactor Equipment Efficiency Bias multiplier (`0.85` to `1.0`)
+ * and `ARC-02 Capacitive Pulse Bank` storage bias for an energy-consuming action.
+ */
+export function resolveReactorEquipmentBiasEnergyMult(
+  state: OrionState,
+  options?: {
+    weaponId?: string;
+    actionSlot?: number;
+    damageType?: string;
+    isBurstDash?: boolean;
+    isPhaseBlink?: boolean;
+    isChannelOrBoost?: boolean;
+    isCasterOrBeam?: boolean;
+    isShieldGuardOrWard?: boolean;
+    isBasicFieldHit?: boolean;
+    isStealthAction?: boolean;
+  }
+): number {
+  const reactorId =
+    state.reactorSystem?.reactorEquipmentBiasId ||
+    findHardwareItemByNameOrId(state.equipmentSlots?.reactorCore)?.id ||
+    '';
+  const storageId =
+    findHardwareItemByNameOrId(state.equipmentSlots?.reactorStorage)?.id ||
+    state.equipmentSlots?.reactorStorage ||
+    '';
+
+  const wpnId =
+    options?.weaponId ||
+    state.equipmentSlots?.slot1 ||
+    state.equippedWeapons?.[state.activeWeaponIndex] ||
+    '';
+  const wDef = wpnId ? getWeaponDefinition(wpnId) : undefined;
+  const role = wDef?.equipmentRole;
+  const weightClass = wDef?.weightClass;
+  const category = wDef?.category;
+  const isLauncher = Boolean(wpnId && isLauncherEquipment(wpnId));
+  const dmgType = options?.damageType || wDef?.moveset?.[0]?.damageType || 'Impact';
+  const slot = options?.actionSlot;
+
+  let mult = 1.0;
+
+  switch (reactorId) {
+    case 'reactor_pnsy_plasma_mk4':
+      if (
+        options?.isBurstDash ||
+        (role === 'melee' && (dmgType === 'Impact' || dmgType === 'Pierce'))
+      ) {
+        mult *= 0.88;
+      }
+      break;
+    case 'reactor_arc_capacitive_mk4':
+      if (weightClass === 'heavy' || isLauncher || slot === 3 || slot === 5) {
+        mult *= 0.88;
+      }
+      break;
+    case 'reactor_ti_manaheart_mk4':
+      if (
+        options?.isBasicFieldHit ||
+        options?.isShieldGuardOrWard ||
+        slot === 4 ||
+        role === 'shield'
+      ) {
+        mult *= 0.85;
+      }
+      break;
+    case 'reactor_cl_lattice_mk4':
+      if (
+        role === 'ranged' ||
+        category === 'Casters' ||
+        category === 'Bows' ||
+        options?.isCasterOrBeam
+      ) {
+        mult *= 0.88;
+      }
+      break;
+    case 'reactor_rad_v8_turbine':
+      if (
+        options?.isBurstDash ||
+        options?.isChannelOrBoost ||
+        (role === 'melee' && (slot === 2 || slot === 3 || slot === 5))
+      ) {
+        mult *= 0.85;
+      }
+      break;
+    case 'reactor_aes_bulwark_bank':
+      if (
+        weightClass === 'heavy' ||
+        isLauncher ||
+        state.activeMobilityStance === 'artillery_assist'
+      ) {
+        mult *= 0.85;
+      }
+      break;
+    case 'reactor_sanc_gilded_well':
+      if (
+        options?.isCasterOrBeam ||
+        options?.isShieldGuardOrWard ||
+        dmgType === 'Beam' ||
+        dmgType === 'Wave' ||
+        dmgType === 'Pulse'
+      ) {
+        mult *= 0.85;
+      }
+      break;
+    case 'reactor_vx_cryo_lattice':
+      if (
+        options?.isPhaseBlink ||
+        options?.isStealthAction ||
+        weightClass === 'light' ||
+        (state.darkMatterConcealmentTimer || 0) > 0
+      ) {
+        mult *= 0.85;
+      }
+      break;
+    case 'reactor_crafted_garnet_furnace':
+      if (
+        (role === 'melee' && weightClass === 'heavy') ||
+        dmgType === 'Impact' ||
+        dmgType === 'Blast'
+      ) {
+        mult *= 0.85;
+      }
+      break;
+    case 'reactor_crafted_sapphire_accumulator':
+      if (
+        role === 'ranged' ||
+        dmgType === 'Beam' ||
+        dmgType === 'Pulse' ||
+        slot === 3 ||
+        slot === 5
+      ) {
+        mult *= 0.88;
+      }
+      break;
+    case 'reactor_crafted_diamond_heart':
+      mult *= 0.9;
+      break;
+  }
+
+  // ARC-02 Capacitive Pulse Bank (rsub_arc_cap_bank): -10% Energy Cost on Heavy Weapons & Burst/Beam Actions
+  if (
+    storageId === 'rsub_arc_cap_bank' &&
+    (weightClass === 'heavy' ||
+      options?.isCasterOrBeam ||
+      dmgType === 'Beam' ||
+      dmgType === 'Blast' ||
+      slot === 3 ||
+      slot === 5)
+  ) {
+    mult *= 0.9;
+  }
+
+  return mult;
+}
+
+/**
  * Resolves and synchronizes `state.reactorSystem` from the pilot's equipped Core Reactor,
  * the 3 parallel `0G` Reactor Sub-Systems (`reactorStorage`, `reactorDischarge`, `reactorLoader`),
- * equipped weapon/shield/hardware constant upkeep demands, and active Feat contracts (`v2.1` §2–§9).
+ * equipped weapon/shield/hardware constant upkeep demands, and active Feat contracts (`v2.1` §2–§9 & `v2.1.1` §2).
  */
 export function syncPlayerReactorSystem(state: OrionState): ReactorSystemState {
   const hwStats = resolveEquippedHardwareStats(state);
@@ -1611,11 +1770,9 @@ export function syncPlayerReactorSystem(state: OrionState): ReactorSystemState {
   // 3. Gross Generation & Net Energy Balance (`E/s`)
   const kyaniteActive = (prev?.kyaniteCadenceTimer || 0) > 0;
   const effectiveInterval = kyaniteActive ? cycleIntervalSec / 1.2 : cycleIntervalSec;
-  const hematiteTurbineBonus =
-    hwStats.activeLoadingMode === 'hematite_turbine' && state.heat > 50 ? 4.5 : 0;
   const stealthShiftBonus = hasDarkMatterShift ? 3.0 : 0;
   const grossGenerationPerSec = Number(
-    (energyPerCycle / Math.max(0.2, effectiveInterval) + hematiteTurbineBonus + stealthShiftBonus).toFixed(2)
+    (energyPerCycle / Math.max(0.2, effectiveInterval) + stealthShiftBonus).toFixed(2)
   );
   const netEnergyBalancePerSec = Number(
     (grossGenerationPerSec - totalConstantUpkeep).toFixed(2)
@@ -1652,6 +1809,7 @@ export function syncPlayerReactorSystem(state: OrionState): ReactorSystemState {
     powerTripTimer: prev?.powerTripTimer ?? 0,
     emergencyReserveCooldownTimer: prev?.emergencyReserveCooldownTimer ?? 0,
     spinelSwapIcdTimer: prev?.spinelSwapIcdTimer ?? 0,
+    activeLoaderIcdTimer: prev?.activeLoaderIcdTimer ?? 0,
     kyaniteCadenceTimer: prev?.kyaniteCadenceTimer ?? 0,
     demantoidEfficiencyTimer: prev?.demantoidEfficiencyTimer ?? 0,
     overflowRoutingMode: hwStats.overflowRoutingMode,
@@ -1665,6 +1823,7 @@ export function syncPlayerReactorSystem(state: OrionState): ReactorSystemState {
     shieldEmergencyShunt: hwStats.shieldEmergencyShunt,
     activeLoadingMode: hwStats.activeLoadingMode,
     emergencyReserveBuffer: hwStats.emergencyReserveBuffer,
+    reactorEquipmentBiasId: hwStats.equippedReactorId,
   };
 
   state.reactorSystem = nextSys;
@@ -1672,10 +1831,10 @@ export function syncPlayerReactorSystem(state: OrionState): ReactorSystemState {
 }
 
 /**
- * Triggers Zero-Energy (`0 E`) Power-Trip Collapse (`Energy System Overhaul Specification v2.1` §6.2):
+ * Triggers Zero-Energy (`0 E`) Power-Trip Collapse (`Energy System Overhaul Specification v2.1` §6.2 & `v2.1.1` §1.1):
  * 1. If `emergencyReserveBuffer` (`ARC Well-Reservoir Expansion`) is ready (`20s` CD), injects `+18` Energy at `1 E` instead of tripping.
  * 2. Otherwise sets `storedEnergy = 0`, `powerTripTimer = 0.45`, interrupts active attacks/channels/boosts,
- *    and forces Layer 1 Shield collapse (`advanced_energy` enters break cooldown; `basic_field` sets `basicBroken = true`).
+ *    and forces Layer 1 Shield collapse (`advanced_energy` enters break cooldown; `basic_field` sets `basicBroken = true` with `5.0s` `basicBreakTimer`).
  */
 export function triggerZeroEnergyCollapse(
   state: OrionState,
@@ -1719,7 +1878,7 @@ export function triggerZeroEnergyCollapse(
   state.isContinuousBoosting = false;
   state.bHoldTimer = 0;
 
-  // Immediate Layer 1 Shield Collapse (§6.2.1)
+  // Immediate Layer 1 Shield Collapse (§6.2.1 & v2.1.1 §1.1)
   if (state.shields.mode === 'advanced_energy') {
     state.shields.capacity = 0;
     state.shields.energyPool = 0;
@@ -1732,6 +1891,10 @@ export function triggerZeroEnergyCollapse(
     state.shields.basicBroken = true;
     state.shields.overloaded = true;
     state.shields.capacity = 0;
+    state.shields.basicBreakDuration = 5.0;
+    state.shields.basicBreakTimer = Math.max(state.shields.basicBreakTimer || 0, 5.0);
+    state.shields.overloadTimer = state.shields.basicBreakTimer;
+    state.shields.basicReigniteTimer = 0;
   }
 
   soundSystem.playMenuBeep();
@@ -1750,19 +1913,25 @@ export function triggerZeroEnergyCollapse(
 }
 
 /**
- * Consumes player Energy for discrete actions or continuous channels (`v2.1` §4.2 & §6.2):
+ * Consumes player Energy for discrete actions or continuous channels (`v2.1` §4.2, §6.2 & `v2.1.1` §2.1):
+ * - Applies Core Reactor Equipment Efficiency Bias (`-10%` to `-15%`) when action matches the reactor's biased family.
  * - Enforces `powerTripTimer > 0` lockout.
- * - Checks `maxDischargePerSec` ceiling across the rolling 1.0s discharge window:
- *   - If `allowOvercurrentSurge` (`PNSY Over-Current Relay` / `3.V1 Core Overclock`) is active, allows exceeding the cap by converting excess `E` into Reactor Heat (`+1.5` Heat per excess `E`).
- *   - If `shieldEmergencyShunt` (`TI Aegis Emergency Shunt`) is active and `state.energy < amount`, shunts missing energy from active Layer 1 Energy Shield Pool at `1.25:1`.
- *   - If the action would drop `state.energy <= 0`, triggers `triggerZeroEnergyCollapse`.
+ * - Checks `maxDischargePerSec` ceiling across the rolling 1.0s discharge window.
  */
 export function consumePlayerEnergy(
   state: OrionState,
   rawAmount: number,
   options?: {
+    weaponId?: string;
+    actionSlot?: number;
+    damageType?: string;
+    isBurstDash?: boolean;
+    isPhaseBlink?: boolean;
     isChannelOrBoost?: boolean;
     isCasterOrBeam?: boolean;
+    isShieldGuardOrWard?: boolean;
+    isBasicFieldHit?: boolean;
+    isStealthAction?: boolean;
     ctx?: OrionCombatContext;
   }
 ): boolean {
@@ -1770,7 +1939,7 @@ export function consumePlayerEnergy(
   const sys = state.reactorSystem || syncPlayerReactorSystem(state);
 
   if (sys.powerTripTimer > 0) {
-    if (!options?.isChannelOrBoost) {
+    if (!options?.isChannelOrBoost && !options?.isBasicFieldHit) {
       soundSystem.playMenuBeep();
       options?.ctx?.say(
         `REACTOR POWER-TRIP LOCKOUT (${sys.powerTripTimer.toFixed(2)}S)`
@@ -1780,7 +1949,7 @@ export function consumePlayerEnergy(
     return false;
   }
 
-  let amount = rawAmount;
+  let amount = rawAmount * resolveReactorEquipmentBiasEnergyMult(state, options);
   if (options?.isCasterOrBeam) {
     const activeFeats = (state.equippedFeats || [])
       .map((fid) => normalizeCanonicalFeatId(fid))
@@ -1796,7 +1965,7 @@ export function consumePlayerEnergy(
   if (amount <= 0) return true;
 
   // Check 1.0s rolling discharge ceiling for discrete actions
-  if (!options?.isChannelOrBoost) {
+  if (!options?.isChannelOrBoost && !options?.isBasicFieldHit) {
     const projectedDischarge = sys.rollingDischargeUsed + amount;
     if (projectedDischarge > sys.maxDischargePerSec) {
       if (sys.allowOvercurrentSurge) {
@@ -1859,14 +2028,14 @@ export function consumePlayerEnergy(
 
   if (state.energy <= 0) {
     triggerZeroEnergyCollapse(state, options?.ctx);
-    return !options?.isChannelOrBoost;
+    return !options?.isChannelOrBoost && !options?.isBasicFieldHit;
   }
 
   return true;
 }
 
 /**
- * Triggers Active Energy Loading (`Energy System Overhaul Specification v2.1` §4.3 & §9)
+ * Triggers Active Energy Loading (`v2.1` §4.3 & `v2.1.1` §2.2) with strict internal cooldowns (`0.90s–1.20s` ICD)
  * when the pilot executes the matching combat or mobility action.
  */
 export function triggerActiveReactorLoading(
@@ -1880,18 +2049,22 @@ export function triggerActiveReactorLoading(
     .map((fid) => normalizeCanonicalFeatId(fid))
     .filter((fid) => doesPilotMeetFeatEquipmentRequirement(state, fid).met);
 
+  const loaderReady = (sys.activeLoaderIcdTimer || 0) <= 0;
+  let loaderIcdSec = 0;
   let energyGain = 0;
   let heatVent = 0;
   let triggerLabel = '';
 
   switch (event) {
     case 'dash_start':
-      if (mode === 'rad_dynamo' || mode === 'kinetic_dynamo') {
-        energyGain += 6;
-        triggerLabel = 'KINETIC DYNAMO (+6 E)';
-      } else if (mode === 'vx_siphon' || mode === 'phase_siphon') {
-        energyGain += 5;
-        triggerLabel = 'PHASE SIPHON (+5 E)';
+      if (loaderReady && (mode === 'rad_dynamo' || mode === 'kinetic_dynamo')) {
+        energyGain += 11;
+        loaderIcdSec = 1.0;
+        triggerLabel = 'KINETIC DYNAMO (+11 E)';
+      } else if (loaderReady && mode === 'spinel_flywheel') {
+        energyGain += 10;
+        loaderIcdSec = 0.9;
+        triggerLabel = 'SPINEL FLYWHEEL (+10 E)';
       }
       if (activeFeats.includes('wake_stabilizer') || activeFeats.includes('dynamic_engagement')) {
         energyGain += 5;
@@ -1900,9 +2073,14 @@ export function triggerActiveReactorLoading(
       break;
 
     case 'melee_combo_finisher':
-      if (mode === 'rad_dynamo' || mode === 'kinetic_dynamo') {
-        energyGain += 8;
-        triggerLabel = 'DYNAMO FINISHER (+8 E)';
+      if (loaderReady && (mode === 'rad_dynamo' || mode === 'kinetic_dynamo')) {
+        energyGain += 11;
+        loaderIcdSec = 1.0;
+        triggerLabel = 'KINETIC DYNAMO (+11 E)';
+      } else if (loaderReady && mode === 'hematite_turbine') {
+        energyGain += 16;
+        loaderIcdSec = 1.2;
+        triggerLabel = 'HEMATITE TURBINE (+16 E)';
       }
       break;
 
@@ -1917,16 +2095,29 @@ export function triggerActiveReactorLoading(
       break;
 
     case 'backstab_or_sweet_spot':
-      if (mode === 'vx_siphon' || mode === 'phase_siphon') {
-        energyGain += 9;
-        triggerLabel = 'PHASE SIPHON (+9 E)';
+    case 'ranged_sweetspot_hit':
+      if (loaderReady && (mode === 'vx_siphon' || mode === 'phase_siphon')) {
+        energyGain += 12;
+        heatVent += 6;
+        loaderIcdSec = 1.0;
+        triggerLabel = 'PHASE SIPHON (+12 E / -6 HT)';
+      }
+      break;
+
+    case 'ranged_salvo_skill':
+      if (loaderReady && mode === 'spinel_flywheel') {
+        energyGain += 10;
+        loaderIcdSec = 0.9;
+        triggerLabel = 'SPINEL FLYWHEEL (+10 E)';
       }
       break;
 
     case 'blink_through_enemy':
-      if (mode === 'vx_siphon' || mode === 'phase_siphon') {
+      if (loaderReady && (mode === 'vx_siphon' || mode === 'phase_siphon')) {
         energyGain += 12;
-        triggerLabel = 'PHASE SIPHON (+12 E)';
+        heatVent += 6;
+        loaderIcdSec = 1.0;
+        triggerLabel = 'PHASE SIPHON (+12 E / -6 HT)';
       }
       if (activeFeats.includes('phase_step') || activeFeats.includes('phase_traversal')) {
         energyGain += 10;
@@ -1935,21 +2126,30 @@ export function triggerActiveReactorLoading(
       break;
 
     case 'support_or_guard_block':
-      if (mode === 'sanc_cycler' || mode === 'sanc_harmonic' || mode === 'harmonic_cycler') {
-        energyGain += 7;
-        heatVent += 4;
-        triggerLabel = 'HARMONIC CYCLER (+7 E / -4 HT)';
+      if (
+        loaderReady &&
+        (mode === 'sanc_cycler' || mode === 'sanc_harmonic' || mode === 'harmonic_cycler')
+      ) {
+        energyGain += 11;
+        heatVent += 5;
+        loaderIcdSec = 0.95;
+        triggerLabel = 'HARMONIC CYCLER (+11 E / -5 HT)';
       }
       break;
 
     case 'timed_parry':
-      if (mode === 'spinel_flywheel') {
+      if (loaderReady && mode === 'spinel_flywheel') {
         energyGain += 10;
+        loaderIcdSec = 0.9;
         triggerLabel = 'FLYWHEEL PARRY (+10 E)';
-      }
-      if (mode === 'sanc_cycler' || mode === 'sanc_harmonic' || mode === 'harmonic_cycler') {
-        energyGain += 7;
-        heatVent += 4;
+      } else if (
+        loaderReady &&
+        (mode === 'sanc_cycler' || mode === 'sanc_harmonic' || mode === 'harmonic_cycler')
+      ) {
+        energyGain += 11;
+        heatVent += 5;
+        loaderIcdSec = 0.95;
+        triggerLabel = 'HARMONIC CYCLER (+11 E / -5 HT)';
       }
       if (
         activeFeats.includes('off_hand_deflection') ||
@@ -1961,12 +2161,12 @@ export function triggerActiveReactorLoading(
       break;
 
     case 'weapon_swap':
-      if (mode === 'spinel_flywheel' && sys.spinelSwapIcdTimer <= 0) {
-        sys.spinelSwapIcdTimer = 3.0;
-        energyGain += 5;
-        triggerLabel = 'FLYWHEEL SWAP (+5 E)';
-      }
+      // v2.1.1 §2.2: Generic weapon-swap free energy triggers removed to prevent passive spam
       break;
+  }
+
+  if (loaderIcdSec > 0) {
+    sys.activeLoaderIcdTimer = Math.max(sys.activeLoaderIcdTimer || 0, loaderIcdSec);
   }
 
   if (heatVent > 0) {
@@ -1998,7 +2198,7 @@ export function triggerActiveReactorLoading(
 }
 
 /**
- * Per-frame Reactor Energy Bus & Discrete Pulse Engine (`Energy System Overhaul Specification v2.1` §6.1–§6.3).
+ * Per-frame Reactor Energy Bus & Discrete Pulse Engine (`Energy System Overhaul Specification v2.1` §6.1–§6.3 & `v2.1.1` §2–§3).
  */
 export function updatePlayerEnergyBus(
   state: OrionState,
@@ -2008,7 +2208,7 @@ export function updatePlayerEnergyBus(
   const sys = syncPlayerReactorSystem(state);
   const hwStats = resolveEquippedHardwareStats(state);
 
-  // 1. Decrement transient energy bus & flask timers
+  // 1. Decrement transient energy bus, active loader ICD, & Crowd Control DR timers
   if (sys.powerTripTimer > 0) {
     sys.powerTripTimer = Math.max(0, sys.powerTripTimer - dt);
   }
@@ -2020,6 +2220,9 @@ export function updatePlayerEnergyBus(
   }
   if (sys.spinelSwapIcdTimer > 0) {
     sys.spinelSwapIcdTimer = Math.max(0, sys.spinelSwapIcdTimer - dt);
+  }
+  if (sys.activeLoaderIcdTimer > 0) {
+    sys.activeLoaderIcdTimer = Math.max(0, sys.activeLoaderIcdTimer - dt);
   }
   if (sys.kyaniteCadenceTimer > 0) {
     sys.kyaniteCadenceTimer = Math.max(0, sys.kyaniteCadenceTimer - dt);
@@ -2036,16 +2239,33 @@ export function updatePlayerEnergyBus(
     sys.rollingDischargeUsed = Math.max(0, sys.rollingDischargeUsed - sys.maxDischargePerSec * dt);
   }
 
+  // Tick v2.1.1 §3 Global 6.0s Rolling Crowd Control Diminishing Returns & 3.0s Unstoppable Grace on Player & Enemies
+  if ((state.unstoppableTimer || 0) > 0) {
+    state.unstoppableTimer = Math.max(0, (state.unstoppableTimer || 0) - dt);
+  }
+  if ((state.ccDrWindowTimer || 0) > 0) {
+    state.ccDrWindowTimer = Math.max(0, (state.ccDrWindowTimer || 0) - dt);
+    if (state.ccDrWindowTimer <= 0) {
+      state.ccDrCount = 0;
+    }
+  }
+  for (const e of state.enemies) {
+    if ((e.unstoppableTimer || 0) > 0) {
+      e.unstoppableTimer = Math.max(0, (e.unstoppableTimer || 0) - dt);
+    }
+    if ((e.ccDrWindowTimer || 0) > 0) {
+      e.ccDrWindowTimer = Math.max(0, (e.ccDrWindowTimer || 0) - dt);
+      if (e.ccDrWindowTimer <= 0) {
+        e.ccDrCount = 0;
+      }
+    }
+  }
+
   // 2. Continuous Upkeep Drain (Per Frame)
   if (sys.totalConstantUpkeep > 0) {
     state.energy = Math.max(0, state.energy - sys.totalConstantUpkeep * dt);
   }
 
-  // Continuous active loading modes (Hematite Thermal-Turbine Loader at >50 Heat; Dark Matter Shift in stealth)
-  if (sys.activeLoadingMode === 'hematite_turbine' && state.heat > 50) {
-    state.energy = Math.min(sys.maxEnergy, state.energy + 4.5 * dt);
-    state.heat = Math.min(state.maxHeat, state.heat + 2.0 * dt);
-  }
   const activeFeats = (state.equippedFeats || [])
     .map((fid) => normalizeCanonicalFeatId(fid))
     .filter((fid) => doesPilotMeetFeatEquipmentRequirement(state, fid).met);
@@ -3303,7 +3523,13 @@ export function updatePlayerSystem(
       const hasThrusterEff =
         equipped.includes('dynamic_engagement') || equipped.includes('momentum_guard');
       const echoEnergyCost = Math.round(10 * (hasThrusterEff ? 0.75 : 1.0));
-      if (!consumePlayerEnergy(state, echoEnergyCost, { ctx: combatCtx })) {
+      if (
+        !consumePlayerEnergy(state, echoEnergyCost, {
+          isBurstDash: true,
+          isPhaseBlink: true,
+          ctx: combatCtx,
+        })
+      ) {
         state.bHoldTimer = 0;
       } else {
         state.bHoldTimer = 0;
@@ -3347,7 +3573,13 @@ export function updatePlayerSystem(
       const hasThrusterEff =
         equipped.includes('dynamic_engagement') || equipped.includes('momentum_guard');
       const dashEnergyCost = Math.round(10 * (hasThrusterEff ? 0.75 : 1.0));
-      if (!consumePlayerEnergy(state, dashEnergyCost, { ctx: combatCtx })) {
+      if (
+        !consumePlayerEnergy(state, dashEnergyCost, {
+          isBurstDash: true,
+          isPhaseBlink: equipped.includes('phase_step'),
+          ctx: combatCtx,
+        })
+      ) {
         state.bHoldTimer = 0;
       } else {
         state.bHoldTimer = 0;

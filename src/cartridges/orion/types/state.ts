@@ -112,6 +112,12 @@ export interface OrionState {
   staggerRecoveryTimer?: number;
   /** Active grounded knockdown timer in seconds when excess impulse floors the mech */
   knockdownTimer?: number;
+  /** v2.1.1 §3: Hard Crowd Control application count within the 6.0s rolling DR window (0..2) */
+  ccDrCount?: number;
+  /** v2.1.1 §3: Remaining seconds in the 6.0s rolling Crowd Control Diminishing Returns window */
+  ccDrWindowTimer?: number;
+  /** v2.1.1 §3: Remaining seconds of 3.0s Unstoppable Grace after 3rd Hard CC within 6.0s */
+  unstoppableTimer?: number;
   /** Current directional forward momentum fraction `μ` (0..1) */
   currentMu?: number;
   /** Current base frame + loadout weight `m` */
@@ -367,8 +373,8 @@ export interface OrionState {
   isFallingIntoPit?: boolean; // Falling into abyssal sinkhole / pit
   dismissedPromptKey?: string | null; // Currently dismissed interactive prompt tile
   atTitleMenu?: boolean; // True on cartridge boot until New Game / Load Game / Continue is chosen
-  titleMenuCursor?: number; // Selected index on the main title menu (0: New, 1: Continue, 2: Load, 3: Training, 4: Options)
-  titleMenuSubView?: 'root' | 'new' | 'load' | 'options'; // Active subview inside the Main Menu
+  titleMenuCursor?: number; // Selected index on the main title menu (0: New, 1: Continue, 2: Load, 3: Training, 4: Options, 5: Patch Notes)
+  titleMenuSubView?: 'root' | 'new' | 'load' | 'options' | 'patch_notes'; // Active subview inside the Main Menu
   titleMenuLoadCursor?: number; // Selected pilot index inside the Load Roster subview
   titleMenuOptionCursor?: number; // Selected setting row inside the Options subview
   /** Active World Map modal access authority: 'menu' (view-only), 'campfire' (within world), or 'waygate' (world-to-world & within world) */

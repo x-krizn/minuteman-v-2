@@ -150,14 +150,14 @@ export function createOrionCartridge(): Cartridge {
         if (!isTypingInput) {
           const p = input.pressed;
           const subView = state.titleMenuSubView || 'root';
-          const cursor = Math.max(0, Math.min(4, state.titleMenuCursor ?? 0));
+          const cursor = Math.max(0, Math.min(5, state.titleMenuCursor ?? 0));
 
           if (subView === 'root') {
             if (p.up) {
-              state.titleMenuCursor = (cursor + 4) % 5;
+              state.titleMenuCursor = (cursor + 5) % 6;
               soundSystem.playMenuBeep();
             } else if (p.down) {
-              state.titleMenuCursor = (cursor + 1) % 5;
+              state.titleMenuCursor = (cursor + 1) % 6;
               soundSystem.playMenuBeep();
             } else if (p.a) {
               if (cursor === 0) {
@@ -190,6 +190,9 @@ export function createOrionCartridge(): Cartridge {
               } else if (cursor === 4) {
                 state.titleMenuOptionCursor = 0;
                 state.titleMenuSubView = 'options';
+                soundSystem.playSelect();
+              } else if (cursor === 5) {
+                state.titleMenuSubView = 'patch_notes';
                 soundSystem.playSelect();
               }
             } else if (p.y) {
@@ -264,7 +267,7 @@ export function createOrionCartridge(): Cartridge {
                 soundSystem.playMenuBeep();
               }
             }
-          } else if (subView === 'options') {
+          } else if (subView === 'options' || subView === 'patch_notes') {
             if (p.b) {
               state.titleMenuSubView = 'root';
               soundSystem.playMenuBeep();

@@ -158,7 +158,7 @@ export const HudDefenseBars: React.FC<HudDefenseBarsProps> = ({
 
         {/* Crisp Retro-Modern Segmented Defense Gauges Stack */}
         <div className="flex flex-col gap-0.5 bg-transparent">
-          {/* Layer 1: v2.1 Shield (Basic Aether Field vs Advanced Energy Shield) */}
+          {/* Layer 1: v2.1.1 Shield (Basic Aether Field with 2E draw & dynamic reboot vs Advanced Energy Shield) */}
           {(() => {
             const isAdvEnergy = state.shields.mode === 'advanced_energy';
             const basicVal = state.shields.basicValue || shieldMax;
@@ -169,8 +169,13 @@ export const HudDefenseBars: React.FC<HudDefenseBarsProps> = ({
               isAdvEnergy &&
               !isBroken &&
               (state.shields.energyPhase === 'heat_charging' || shieldCap < shieldMax);
-            const cdTimer =
-              state.shields.cooldownTimer ?? state.shields.overloadTimer ?? 0;
+            const cdTimer = isAdvEnergy
+              ? state.shields.cooldownTimer ?? state.shields.overloadTimer ?? 0
+              : state.shields.basicBreakTimer ?? state.shields.overloadTimer ?? 0;
+            const basicBreakMax = Math.max(0.5, state.shields.basicBreakDuration || 5.0);
+            const basicRebootProgressPct = isBroken
+              ? Math.max(0, Math.min(100, ((basicBreakMax - cdTimer) / basicBreakMax) * 100))
+              : 100;
 
             return (
               <div className="flex flex-col">
@@ -194,9 +199,11 @@ export const HudDefenseBars: React.FC<HudDefenseBarsProps> = ({
                           ? `CHG ${Math.round(shieldCap)}/${shieldMax}`
                           : `${Math.round(shieldCap)}/${shieldMax}`
                       : isBroken
-                        ? 'BROKEN'
+                        ? cdTimer > 0
+                          ? `REBOOT ${cdTimer.toFixed(1)}s`
+                          : 'BROKEN'
                         : `-${basicVal}${
-                            devMode ? ` (≤${state.shields.basicOverloadLimit || basicVal * 2})` : ''
+                            devMode ? ` (2E · ≤${state.shields.basicOverloadLimit || basicVal * 2})` : ''
                           }`}
                   </span>
                 </div>
@@ -217,7 +224,15 @@ export const HudDefenseBars: React.FC<HudDefenseBarsProps> = ({
                   <rect
                     x="0"
                     y="0"
-                    width={isBroken ? 100 : isAdvEnergy ? shieldPct : 100}
+                    width={
+                      isAdvEnergy
+                        ? isBroken
+                          ? 100
+                          : shieldPct
+                        : isBroken
+                          ? basicRebootProgressPct
+                          : 100
+                    }
                     height="4"
                     fill={isBroken ? '#ef4444' : isCharging ? '#0ea5e9' : '#38bdf8'}
                   />

@@ -612,7 +612,7 @@ export const SPECIALIST_STANCE_LIST: SpecialistStanceDefinition[] = [
     synergyCategory: 'Frame Plating & Defense',
     gemSockets: [{ gemId: 'demantoid', count: 1 }],
     requiredEquipmentLabel:
-      'Main: Short Spear, Winged Spear, Broad Spear, Partisan, Spetum, Pike, Boar Spear, Lance · Off-Hand: Heater, Norman, Scutum, Tower, Corona',
+      'Main: Short Spear, Winged Spear, Broad Spear, Partisan, Spetum, Pike, Boar Spear, Lance · Off-Hand (Slot 2): Buckler, Heater, Norman, Scutum, Tower, Aegis',
     doctrineSummary:
       'Allows Action 1 Spear Thrusts while holding Block (Mode A) at 60% movement speed (+25% Heat generation while guarded).',
     mainFunctionalTypes: [
@@ -626,7 +626,7 @@ export const SPECIALIST_STANCE_LIST: SpecialistStanceDefinition[] = [
       'Lance',
     ],
     allowsSingleOrTwoHandMain: true,
-    offhandFunctionalTypes: ['Heater', 'Norman', 'Scutum', 'Tower', 'Corona'],
+    offhandFunctionalTypes: ['Buckler', 'Heater', 'Norman', 'Scutum', 'Tower', 'Aegis'],
     allowedLoadBrackets: ['light', 'medium', 'heavy'],
     passiveModifiers: {
       damageMult: 1.22,
@@ -794,12 +794,13 @@ export const SPECIALIST_STANCE_LIST: SpecialistStanceDefinition[] = [
     synergyCategory: 'Melee & CQC',
     gemSockets: [{ gemId: 'carnelian', count: 1 }],
     requiredEquipmentLabel:
-      'Main: Kaad, Pangao, Mote · Off-Hand (optional): Kaad, Pangao, Mote, Buckler',
+      'Main: Kaad, Pangao · Off-Hand (Slot 2 optional): Kaad, Pangao, Buckler · Aux (Slot 3 optional): Mote',
     doctrineSummary:
       'Priority 2 Action 4 Override: replaces Block with Iron-Bind Clinch (grapple pull + 1.2s root) or Sanctified Palm (concussive wave + +18 Shield); cannot sustain directional Block.',
-    mainFunctionalTypes: ['Kaad', 'Pangao', 'Mote'],
+    mainFunctionalTypes: ['Kaad', 'Pangao'],
     allowsSingleOrTwoHandMain: true,
-    offhandFunctionalTypes: ['Kaad', 'Pangao', 'Mote', 'Buckler'],
+    offhandFunctionalTypes: ['Kaad', 'Pangao', 'Buckler', 'Mote'],
+    allowAuxSlot3Match: true,
     allowedLoadBrackets: ['light', 'medium', 'heavy'],
     passiveModifiers: {
       damageMult: 1.2,
@@ -1306,7 +1307,7 @@ export const SPECIALIST_STANCE_LIST: SpecialistStanceDefinition[] = [
     synergyCategory: 'Ballistics & Ordnance',
     gemSockets: [{ gemId: 'hematite', count: 1 }],
     requiredEquipmentLabel:
-      'Main: Self Bow, Short Bow, Flat Bow, Recurve Bow, Reflex Bow, Composite Bow, Bolt Caster · Off-Hand / Aux (optional): Quiver, Yebira, Bandolier, Plumbata, Buckler, Disc',
+      'Main: Self Bow, Short Bow, Flat Bow, Recurve Bow, Reflex Bow, Composite Bow, Bolt Caster · Off-Hand (Slot 2 optional): Quiver, Yebira, Bandolier, Plumbata, Buckler · Aux (Slot 3 optional): Quiver, Yebira, Bandolier, Disc',
     doctrineSummary:
       'Firing within 0.8s of a Dash (`[B]`) fires a free bonus projectile at 50% BCU with zero extra heat (-15% max effective range).',
     mainFunctionalTypes: [
@@ -1408,7 +1409,7 @@ export const SPECIALIST_STANCE_LIST: SpecialistStanceDefinition[] = [
       { gemId: 'hematite', count: 1 },
     ],
     requiredEquipmentLabel:
-      'Main: Great Bow, Compound Bow, Long Bow, Blast Caster, Meteoric Caster, Nova Caster, Stellar Caster, Beam Caster, Wave Caster · Off-Hand / Aux: Rack, Battery, Bandolier, Sheaf, Quiver, Tower, Scutum, Corona',
+      'Main: Great Bow, Compound Bow, Long Bow, Blast Caster, Meteoric Caster, Nova Caster, Stellar Caster, Beam Caster, Wave Caster · Off-Hand (Slot 2): Tower, Scutum · Aux (Slot 3): Rack, Battery, Bandolier, Sheaf, Quiver, Corona',
     doctrineSummary:
       'While stationary (`μ = 0`), eliminates recoil, grants +30% Projectile Impulse, and auto-feeds Dorsal Carrier ammo (-35% weapon swap speed).',
     mainFunctionalTypes: [
@@ -1513,7 +1514,7 @@ export const SPECIALIST_STANCE_LIST: SpecialistStanceDefinition[] = [
     synergyCategory: 'Reactor & Thermal',
     gemSockets: [{ gemId: 'kyanite', count: 1 }],
     requiredEquipmentLabel:
-      'Main: Arming Sword, Spatha, Bastard Sword, Katana, Falchion, Messer, Khopesh · Off-Hand / Aux: Bolt Caster, Beam Caster, Arc Caster, Pulse Caster, Wave Caster, Mote, Disc, Corona, Rhom, Battery',
+      'Main: Arming Sword, Spatha, Bastard Sword, Katana, Falchion, Messer, Khopesh · Off-Hand (Slot 2): Bolt Caster, Beam Caster, Arc Caster, Pulse Caster, Wave Caster · Aux (Slot 3): Mote, Disc, Corona, Rhom, Battery',
     doctrineSummary:
       'Melee hits build Flux Charges (up to 3); next Caster shot consumes all charges for +20% BCU per charge and -25% Heat cost (-15% physical Armor Rating).',
     mainFunctionalTypes: [
@@ -1618,7 +1619,7 @@ export const SPECIALIST_STANCE_LIST: SpecialistStanceDefinition[] = [
       { gemId: 'charoite', count: 1 },
     ],
     requiredEquipmentLabel:
-      'Main: Beam Caster, Wave Caster, Arc Caster, Pulse Caster, Blast Caster, Nova Caster, Meteoric Caster, Stellar Caster, Partisan, Spetum · Off-Hand / Aux (optional): Mote, Corona, Disc, Rhom, Battery, Kaad, Pangao',
+      'Main: Beam Caster, Wave Caster, Arc Caster, Pulse Caster, Blast Caster, Nova Caster, Meteoric Caster, Stellar Caster, Partisan, Spetum · Off-Hand (Slot 2 optional): Kaad, Pangao · Aux (Slot 3 optional): Mote, Corona, Disc, Rhom, Battery',
     doctrineSummary:
       'Sustained Beam/Wave channeling ramps damage by +12% per 0.5s (up to +48%) and pierces all targets in line (-40% movement speed while channeling).',
     mainFunctionalTypes: [
@@ -1714,7 +1715,7 @@ export const SPECIALIST_STANCE_LIST: SpecialistStanceDefinition[] = [
     synergyCategory: 'Optics & Support',
     gemSockets: [{ gemId: 'moonstone', count: 1 }],
     requiredEquipmentLabel:
-      'Main: Mace, Hammer, Cudgel, Mallet, Pulse Caster, Wave Caster, Beam Caster · Off-Hand / Aux: Mote, Disc, Corona, Rhom, Heater, Norman, Scutum, Buckler, Battery',
+      'Main: Mace, Hammer, Cudgel, Mallet, Arming Sword, Spatha, Bastard Sword, Katana, Falchion, Messer, Pulse Caster, Wave Caster, Beam Caster · Off-Hand (Slot 2): Heater, Norman, Scutum, Buckler, Pulse Caster, Arc Caster, Beam Caster, Wave Caster · Aux (Slot 3 optional): Mote, Disc, Corona, Rhom, Battery',
     doctrineSummary:
       'Melee Finisher and Perfect Blocks emit a 4m Sanctum Pulse restoring +22 Shield Capacity and venting 8 Heat (-12% direct attack BCU).',
     mainFunctionalTypes: [
@@ -1722,6 +1723,12 @@ export const SPECIALIST_STANCE_LIST: SpecialistStanceDefinition[] = [
       'Hammer',
       'Cudgel',
       'Mallet',
+      'Arming Sword',
+      'Spatha',
+      'Bastard Sword',
+      'Katana',
+      'Falchion',
+      'Messer',
       'Pulse Caster',
       'Wave Caster',
       'Beam Caster',
@@ -1735,6 +1742,10 @@ export const SPECIALIST_STANCE_LIST: SpecialistStanceDefinition[] = [
       'Norman',
       'Scutum',
       'Buckler',
+      'Pulse Caster',
+      'Arc Caster',
+      'Beam Caster',
+      'Wave Caster',
       'Battery',
     ],
     allowAuxSlot3Match: true,
@@ -2221,12 +2232,22 @@ export function doesLoadoutMatchSpecialistStance(
       };
     }
   } else {
-    const auxProfile = stance.allowAuxSlot3Match ? resolveSlotWeaponProfile(slot3Id) : null;
-    const sideMatches = matchesWeaponRequirement(
-      sideProfile,
-      stance.offhandFunctionalTypes,
-      stance.offhandCategories
+    const classIIAuxShieldTypes = new Set(['corona', 'mote', 'disc', 'rhom']);
+    const slot2AllowedFunctionalTypes = stance.offhandFunctionalTypes.filter(
+      (ft) => !classIIAuxShieldTypes.has(ft.trim().toLowerCase())
     );
+    const auxProfile = stance.allowAuxSlot3Match ? resolveSlotWeaponProfile(slot3Id) : null;
+    const sideIsClassIIAuxOnly = Boolean(
+      sideProfile &&
+        classIIAuxShieldTypes.has(sideProfile.functionalType.trim().toLowerCase())
+    );
+    const sideMatches =
+      !sideIsClassIIAuxOnly &&
+      matchesWeaponRequirement(
+        sideProfile,
+        slot2AllowedFunctionalTypes,
+        stance.offhandCategories
+      );
     const auxMatches = Boolean(
       auxProfile &&
         matchesWeaponRequirement(

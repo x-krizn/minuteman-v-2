@@ -27,14 +27,15 @@ import {
   toggleTrainingSandboxRoom,
 } from '../../systems';
 import { OrionSavedPilotEntry, OrionState } from '../../types';
+import { OrionPatchNotesPanel } from '../settings/OrionPatchNotesPanel';
 import { OrionSettingsPanel } from '../settings/OrionSettingsPanel';
 import { ORION_LOGO_BASE64, ORION_MENU_BG_BASE64 } from './titleMenuAssets';
 
 /**
  * Subview identifier for the Project Orion Title Menu (`'root'` main stack, `'new'` pilot bonding,
- * `'load'` saved pilot roster, or `'options'` display and vision radius settings).
+ * `'load'` saved pilot roster, `'options'` display and vision radius settings, or `'patch_notes'`).
  */
-export type TitleMenuView = 'root' | 'new' | 'load' | 'options';
+export type TitleMenuView = 'root' | 'new' | 'load' | 'options' | 'patch_notes';
 
 interface HudTitleModalProps {
   state: OrionState;
@@ -44,7 +45,7 @@ interface HudTitleModalProps {
 }
 
 const MAIN_MENU_ITEMS: Array<{
-  id: 'new' | 'continue' | 'load' | 'training' | 'options';
+  id: 'new' | 'continue' | 'load' | 'training' | 'options' | 'patch_notes';
   label: string;
 }> = [
   { id: 'new', label: 'New' },
@@ -52,6 +53,7 @@ const MAIN_MENU_ITEMS: Array<{
   { id: 'load', label: 'Load' },
   { id: 'training', label: 'Training' },
   { id: 'options', label: 'Options' },
+  { id: 'patch_notes', label: 'Patch Notes' },
 ];
 
 /**
@@ -217,7 +219,7 @@ export const HudTitleModal: React.FC<HudTitleModalProps> = ({
   }, []);
 
   const handleSelectMenuItem = (
-    id: 'new' | 'continue' | 'load' | 'training' | 'options',
+    id: 'new' | 'continue' | 'load' | 'training' | 'options' | 'patch_notes',
     idx: number
   ) => {
     state.titleMenuCursor = idx;
@@ -246,6 +248,9 @@ export const HudTitleModal: React.FC<HudTitleModalProps> = ({
       soundSystem.playSelect();
       state.titleMenuOptionCursor = 0;
       setSubView('options');
+    } else if (id === 'patch_notes') {
+      soundSystem.playSelect();
+      setSubView('patch_notes');
     }
     forceRerender();
   };
@@ -393,7 +398,9 @@ export const HudTitleModal: React.FC<HudTitleModalProps> = ({
           key={`title-subview-${subView}`}
           data-menu-scope="true"
           className={`relative z-10 flex-1 min-h-0 flex flex-col justify-between p-2.5 sm:p-3.5 ${
-            subView === 'options' ? 'overflow-hidden' : 'overflow-y-auto'
+            subView === 'options' || subView === 'patch_notes'
+              ? 'overflow-hidden'
+              : 'overflow-y-auto'
           }`}
         >
           {/* Subview Top Bar */}
@@ -415,7 +422,9 @@ export const HudTitleModal: React.FC<HudTitleModalProps> = ({
                   ? 'NEW GAME — PILOT & MECH FRAME BONDING'
                   : subView === 'load'
                     ? `LOAD GAME — SAVED PILOT ROSTER (${roster.length})`
-                    : 'SETTINGS — CONTROLS, GRAPHICS & AUDIO'}
+                    : subView === 'patch_notes'
+                      ? 'PATCH NOTES — v2.1.1 BALANCE & SYSTEMS BRIEFING'
+                      : 'SETTINGS — CONTROLS, GRAPHICS & AUDIO'}
               </span>
             </div>
             {subView === 'load' && (
@@ -740,6 +749,10 @@ export const HudTitleModal: React.FC<HudTitleModalProps> = ({
                 forceRerender();
               }}
             />
+          )}
+
+          {subView === 'patch_notes' && (
+            <OrionPatchNotesPanel onBack={() => setSubView('root')} />
           )}
         </div>
       )}

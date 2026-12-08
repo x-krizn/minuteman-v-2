@@ -54,6 +54,7 @@ import {
   isAuxiliaryEquipment,
   isLauncherEquipment,
   isOneHandWeapon,
+  isPhysicalShieldEquipment,
   isTwoHandOnlyWeapon,
   isTwoHandWeapon,
   LEGENDARY_WEAPON_DEFINITIONS,
@@ -2678,6 +2679,9 @@ export function doesPilotMeetFeatEquipmentRequirement(
   const hasShieldEquipped = equippedWeaponEntries.some(
     (e) => e.def.category === 'Shields' || e.def.equipmentRole === 'shield' || e.arch.isShield
   );
+  const hasPhysicalShieldEquipped = [eq?.slot1, eq?.slot2]
+    .filter((id): id is string => Boolean(id))
+    .some((id) => isPhysicalShieldEquipment(id));
   const hasOffHandEquipped = Boolean(eq?.slot2);
   const hasDorsalAuxEquipped = Boolean(
     eq?.slot3 || (eq?.slot2 && isLauncherEquipment(eq.slot2))
@@ -2905,15 +2909,19 @@ export function doesPilotMeetFeatEquipmentRequirement(
 
     // Bucket A — Cross-Weapon Martial Techniques (M-01..M-15)
     case 'shield_charge':
-      return hasShieldEquipped
-        ? { met: true, reason: req }
-        : { met: false, reason: 'Requires a Shield equipped in Main or Side Hand' };
-    case 'guarded_fire':
-      return hasShieldEquipped && hasRangedOrCasterWeapon
+      return hasPhysicalShieldEquipped
         ? { met: true, reason: req }
         : {
             met: false,
-            reason: 'Requires a 1H Ranged/Caster weapon paired with an equipped Shield',
+            reason: 'Requires a Class III Physical Shield equipped in Main or Side Hand',
+          };
+    case 'guarded_fire':
+      return hasPhysicalShieldEquipped && hasRangedOrCasterWeapon
+        ? { met: true, reason: req }
+        : {
+            met: false,
+            reason:
+              'Requires a 1H Ranged/Caster weapon paired with a Class III Physical Shield in Slot 2',
           };
     case 'off_hand_deflection':
       return hasOffHandEquipped || hasShieldEquipped

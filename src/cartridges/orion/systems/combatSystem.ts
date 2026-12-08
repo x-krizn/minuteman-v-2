@@ -19,6 +19,7 @@ import {
   getWeaponGemVisuals,
   getWeaponInstanceEquipWeight,
   normalizeCanonicalFeatId,
+  resolveEquippedHardwareStats,
 } from '../database/progression';
 import { OrionCombatContext, OrionState } from '../types';
 import {
@@ -503,6 +504,8 @@ export function updateCombat(
     } else if (state.shields.basicBroken) {
       state.shields.basicBroken = false;
       state.shields.overloaded = false;
+      state.shields.basicBreakTimer = 0;
+      state.shields.overloadTimer = 0;
       state.shields.capacity = state.shields.maxCapacity;
     }
     state.armor.durability = Math.min(
@@ -550,6 +553,8 @@ export function updateCombat(
     } else {
       state.shields.basicBroken = false;
       state.shields.overloaded = false;
+      state.shields.basicBreakTimer = 0;
+      state.shields.overloadTimer = 0;
       state.shields.capacity = state.shields.maxCapacity;
     }
     state.shields.guardPosture = Math.min(
@@ -561,7 +566,7 @@ export function updateCombat(
     ctx.spawnParticles(state.x, state.y, state.z + 10, 8, '#fb923c', 'OVERCLOCK GUARD (-25 HEAT)');
   }
 
-  // ─── v2.1 Three-Class Shield Frame Tick (§6.2) ─────────────────────────────
+  // ─── v2.1 / v2.1.1 Three-Class Shield Frame Tick (§6.2 & v2.1.1 §1.2) ──────
   // 1. Advanced Energy Shield Tick (Slot 3 Aux Projector)
   if (state.shields.mode === 'advanced_energy') {
     const maxPool = Math.max(1, state.shields.maxEnergyPool ?? state.shields.maxCapacity);
@@ -633,10 +638,12 @@ export function updateCombat(
     }
   } else {
     // 2. Basic Aether Field Tick (Default When Slot 3 Has No Advanced Energy Shield)
+    // v2.1.1 Section 1.2: Native Class I Basic Aether Field Regeneration Parity
     const basicVal = Math.max(1, state.shields.basicValue ?? state.shields.maxCapacity ?? 1);
     state.shields.maxCapacity = basicVal;
     if (!state.shields.overloaded && state.shields.basicBroken && state.shields.capacity > 0) {
       state.shields.basicBroken = false;
+      state.shields.basicBreakTimer = 0;
       state.shields.basicReigniteTimer = 0;
     }
     if ((state.shields.basicOverloadImmuneTimer || 0) > 0) {
@@ -651,7 +658,6 @@ export function updateCombat(
       state.shields.overloaded = true;
       state.shields.capacity = 0;
 
-      // 3.V2 Infinite Wellspring (4.0s re-ignition while Energy > 25%) or Moonstone out-of-combat re-ignition (6.0s / 4.5s Mana Core)
       const hasWellspringReignite =
         equipped.includes('infinite_wellspring') && state.energy > state.maxEnergy * 0.25;
       const allGearIds = [
@@ -669,25 +675,60 @@ export function updateCombat(
           Math.hypot(e.x - state.x, e.y - state.y) <= 108
       );
 
-      if (hasWellspringReignite || (hasMoonstone && isOutOfCombat)) {
-        const targetSec = hasWellspringReignite
-          ? 4.0
-          : state.reactor === 'Mana'
+      const baseBreakDuration = hasWellspringReignite
+        ? 4.0
+        : hasMoonstone && isOutOfCombat
+          ? state.reactor === 'Mana'
             ? 4.5
-            : 6.0;
-        state.shields.basicReigniteTimer = (state.shields.basicReigniteTimer || 0) + dt;
-        state.shields.overloadTimer = Math.max(
+            : 4.75
+          : 5.0;
+
+      if (
+        typeof state.shields.basicBreakTimer !== 'number' ||
+        state.shields.basicBreakTimer <= 0
+      ) {
+        state.shields.basicBreakDuration = baseBreakDuration;
+        state.shields.basicBreakTimer = baseBreakDuration;
+      } else if (baseBreakDuration < (state.shields.basicBreakDuration || 5.0)) {
+        state.shields.basicBreakDuration = baseBreakDuration;
+        state.shields.basicBreakTimer = Math.min(state.shields.basicBreakTimer, baseBreakDuration);
+      }
+
+      // Pause overload recovery during 0-Energy Power-Trip lockout or 100% Reactor Overheat
+      if (state.heat >= state.maxHeat) {
+        state.actionCooldowns['eshield_overheat_pause'] = 1;
+      } else if (state.heat < state.maxHeat * 0.8) {
+        state.actionCooldowns['eshield_overheat_pause'] = 0;
+      }
+      const isOverheatPaused = (state.actionCooldowns['eshield_overheat_pause'] || 0) > 0;
+      const isPowerTripPaused = (state.reactorSystem?.powerTripTimer || 0) > 0;
+
+      if (!isOverheatPaused && !isPowerTripPaused && state.energy > 0) {
+        const hwStats = resolveEquippedHardwareStats(state);
+        const delayScale = 1 / Math.max(0.5, hwStats.shieldRechargeDelayMult);
+        const heatRatio = state.heat / Math.max(1, state.maxHeat);
+        const ventScale = Math.max(0.85, hwStats.heatVentMult * (1 - 0.25 * heatRatio));
+        const moonstoneBonus = hasMoonstone ? 1.15 : 1.0;
+        const regenStep = dt * delayScale * ventScale * moonstoneBonus;
+
+        state.shields.basicBreakTimer = Math.max(0, state.shields.basicBreakTimer - regenStep);
+        state.shields.overloadTimer = state.shields.basicBreakTimer;
+        state.shields.basicReigniteTimer = Math.max(
           0,
-          targetSec - state.shields.basicReigniteTimer
+          (state.shields.basicBreakDuration || 5.0) - state.shields.basicBreakTimer
         );
-        if (state.shields.basicReigniteTimer >= targetSec) {
+
+        if (state.shields.basicBreakTimer <= 0) {
           state.shields.basicBroken = false;
           state.shields.overloaded = false;
-          state.shields.basicReigniteTimer = 0;
+          state.shields.basicBreakTimer = 0;
           state.shields.overloadTimer = 0;
+          state.shields.basicReigniteTimer = 0;
           state.shields.capacity = basicVal;
           triggerEntityFlash(state, '#38bdf8', 0.12, 'shield');
         }
+      } else {
+        state.shields.overloadTimer = state.shields.basicBreakTimer;
       }
     } else {
       state.shields.capacity = basicVal;

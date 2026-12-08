@@ -54,7 +54,9 @@ import {
 } from './combatHelpers';
 import {
   applyDamageToLayers,
+  applyHardCrowdControl,
   buildPlayerDamageLayerOptions,
+  computeCappedPlayerNonGuardDamageMultiplier,
   PERFECT_BLOCK_WINDOW_SEC,
   restorePlayerLayer1Shield,
   triggerGorgonsGazeCone,
@@ -283,6 +285,9 @@ export function executeBasicAttackShot(
       rawActionEnergy * (modProfile?.actionEnergyCostMultiplier ?? 1.0);
     if (
       !consumePlayerEnergy(state, scaledActionEnergy, {
+        weaponId: currentWeaponId,
+        actionSlot: 1,
+        damageType: effectiveAction1DamageType,
         isCasterOrBeam:
           arch.category === 'Casters' || effectiveAction1DamageType === 'Beam',
         ctx,
@@ -511,7 +516,12 @@ export function executeBasicAttackShot(
         triggerEntityFlash(e, '#94a3b8', 0.08, 'armor_deflect');
         ctx.spawnParticles(e.x, e.y, e.z + 10, 3, '#94a3b8', '');
       } else if (inertiaRes.outcome === 'knockdown') {
-        e.knockdownTimer = Math.max(e.knockdownTimer || 0, inertiaRes.knockdownSec);
+        applyHardCrowdControl(e, inertiaRes.knockdownSec, 'knockdown', {
+          ctx,
+          x: e.x,
+          y: e.y,
+          z: e.z,
+        });
         e.stun = Math.max(e.stun, inertiaRes.recoverySec);
         e.state = 'stagger';
         e.stateTimer = inertiaRes.recoverySec;
@@ -1472,7 +1482,12 @@ export function updateProjectiles(
             triggerEntityFlash(e, '#94a3b8', 0.08, 'armor_deflect');
             ctx.spawnParticles(e.x, e.y, e.z + 10, 3, '#94a3b8', '');
           } else if (inertiaRes.outcome === 'knockdown') {
-            e.knockdownTimer = Math.max(e.knockdownTimer || 0, inertiaRes.knockdownSec);
+            applyHardCrowdControl(e, inertiaRes.knockdownSec, 'knockdown', {
+              ctx,
+              x: e.x,
+              y: e.y,
+              z: e.z,
+            });
             e.stun = Math.max(e.stun, inertiaRes.recoverySec);
             e.state = 'stagger';
             e.stateTimer = inertiaRes.recoverySec;
@@ -1576,7 +1591,11 @@ export function updateProjectiles(
             }
           );
 
-          if (hitEval.quality === 'sweet') {
+          if (
+            hitEval.quality === 'sweet' ||
+            (isStealthShot && activeProjFeats.includes('perfect_ambush'))
+          ) {
+            triggerActiveReactorLoading(state, 'ranged_sweetspot_hit', ctx);
             soundSystem.playPowerup();
           }
           soundSystem.playHit();
@@ -1698,18 +1717,10 @@ export function updateProjectiles(
         const hasAlwaysHyperArmor =
           playerHooks.has('ALWAYS_HYPER_ARMOR') || hasSiegeOutriggerImmunity;
         const hasZeroHitStop = playerHooks.has('ZERO_HIT_STOP');
-        const hasDrOutsideHitFrames = playerHooks.has('DR_OUTSIDE_ACTIVE_HIT_FRAMES');
-        const hasDrDuringHitFrames = playerHooks.has('DR_DURING_ACTIVE_HIT_FRAMES');
-        const isInActiveHitFrames = Boolean(
-          (state.activeSkillSlot !== null || state.activeActionId !== null) &&
-            (state.skillTellTimer || 0) <= 0 &&
-            (state.skillActionTimer || 0) > 0
+        const nonGuardDrMult = computeCappedPlayerNonGuardDamageMultiplier(
+          state,
+          p.damageType
         );
-        const phaseDrMult =
-          (hasDrDuringHitFrames && isInActiveHitFrames) ||
-          (hasDrOutsideHitFrames && !isInActiveHitFrames)
-            ? 0.8
-            : 1.0;
 
         const isPerfectBlock = Boolean(
           state.isHoldingBlock && (state.blockHoldTimer || 0) <= PERFECT_BLOCK_WINDOW_SEC
@@ -1730,6 +1741,7 @@ export function updateProjectiles(
           const extraKineticVent =
             isShockDampeningActive && equippedFeats.includes('kinetic_compensation') ? 8 : 0;
           state.heat = Math.max(0, state.heat - (8 + extraKineticVent));
+          triggerActiveReactorLoading(state, 'timed_parry', ctx);
           ctx.spawnParticles(state.x, state.y, state.z + 10, 8, '#fde047', '');
           if (hasGorgonsGaze) {
             triggerGorgonsGazeCone(state, ctx, Math.atan2(-p.vy, -p.vx));
@@ -1742,7 +1754,7 @@ export function updateProjectiles(
             1,
             Math.round(
               (isGuarding && !hasPhysicalShieldGuard ? Math.round(p.damage * 0.35) : p.damage) *
-                phaseDrMult
+                nonGuardDrMult
             )
           );
           let projImpulseJ = 0;
@@ -1818,10 +1830,12 @@ export function updateProjectiles(
               state.isBoosterDashing = false;
             } else {
               if (inertiaRes.outcome === 'knockdown') {
-                state.knockdownTimer = Math.max(
-                  state.knockdownTimer || 0,
-                  inertiaRes.knockdownSec
-                );
+                applyHardCrowdControl(state, inertiaRes.knockdownSec, 'knockdown', {
+                  ctx,
+                  x: state.x,
+                  y: state.y,
+                  z: state.z,
+                });
                 state.knockbackVx *= 0.25;
                 state.knockbackVy *= 0.25;
               }

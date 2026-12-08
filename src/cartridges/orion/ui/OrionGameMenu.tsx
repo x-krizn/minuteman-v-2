@@ -30,6 +30,7 @@ import { OrionSavedPilotEntry, TraitLine } from '../types';
 import { enterTrainingSandboxRoom } from './hud/HudTitleModal';
 import { SatchelCodexTab } from './satchel/SatchelCodexTab';
 import { SatchelWorldTab } from './satchel/SatchelWorldTab';
+import { OrionPatchNotesPanel } from './settings/OrionPatchNotesPanel';
 import { OrionSettingsPanel } from './settings/OrionSettingsPanel';
 
 /**
@@ -48,7 +49,14 @@ export interface OrionGameMenuProps {
   connectedGamepads?: string[];
 }
 
-type MenuSubView = 'main' | 'new_pilot' | 'load_roster' | 'world_map' | 'controls' | 'codex';
+type MenuSubView =
+  | 'main'
+  | 'new_pilot'
+  | 'load_roster'
+  | 'world_map'
+  | 'controls'
+  | 'codex'
+  | 'patch_notes';
 
 /**
  * Renders the `[START]` pause menu for Project Orion with a clean, spacious vertical command list
@@ -575,6 +583,11 @@ export const OrionGameMenu: React.FC<OrionGameMenuProps> = ({
         <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
           <SatchelCodexTab state={activeState} />
         </div>
+      ) : subView === 'patch_notes' ? (
+        /* Subview 6: Player-Facing Patch Notes & Tester Briefing */
+        <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+          <OrionPatchNotesPanel onBack={() => setSubView('main')} />
+        </div>
       ) : (
         /* Main Pause View: Clean Centered Command Stack + Single Quick-Toggle Bar */
         <div className="flex-1 min-h-0 flex flex-col justify-between overflow-y-auto">
@@ -669,6 +682,18 @@ export const OrionGameMenu: React.FC<OrionGameMenuProps> = ({
                 </span>
               </button>
             </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                soundSystem.playSelect();
+                setSubView('patch_notes');
+              }}
+              className="w-full py-2 px-3 bg-[#0f172a] hover:bg-[#1e293b] border border-[#38bdf8]/50 rounded-xs text-[11px] font-bold flex items-center justify-between cursor-pointer"
+            >
+              <span className="text-[#7dd3fc]">📋 PATCH NOTES (v2.1.1)</span>
+              <span className="text-[9px] text-[#94a3b8]">SYSTEMS &amp; TESTER BRIEFING →</span>
+            </button>
           </div>
 
           {/* Bottom Bar: Inline Quick Toggles + Exit Controls */}

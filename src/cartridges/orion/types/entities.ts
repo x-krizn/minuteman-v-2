@@ -107,6 +107,12 @@ export interface EnemyEntity {
   petrifyImmunityTimer?: number;
   /** Remaining blinded duration in seconds from Glance of the Gatekeeper */
   blindedTimer?: number;
+  /** v2.1.1 §3: Hard Crowd Control application count within the 6.0s rolling DR window (0..2) */
+  ccDrCount?: number;
+  /** v2.1.1 §3: Remaining seconds in the 6.0s rolling Crowd Control Diminishing Returns window */
+  ccDrWindowTimer?: number;
+  /** v2.1.1 §3: Remaining seconds of 3.0s Unstoppable Grace after 3rd Hard CC within 6.0s */
+  unstoppableTimer?: number;
 }
 
 /**

@@ -15,6 +15,7 @@ import {
 import {
   ArmorState,
   DamageType,
+  EnemyEntity,
   FrameState,
   OrionCombatContext,
   OrionState,
@@ -28,7 +29,11 @@ import {
   resolveHitInertia,
   resolvePlayerInertiaProfile,
 } from '../inertiaSystem';
-import { triggerActiveReactorLoading } from '../playerSystem';
+import {
+  resolveReactorEquipmentBiasEnergyMult,
+  triggerActiveReactorLoading,
+  triggerZeroEnergyCollapse,
+} from '../playerSystem';
 import {
   isTargetInDirectionalArc,
   isTargetInImpactZone,
@@ -78,12 +83,164 @@ export interface DamageLayerOptions {
   onEnergyShieldBreak?: () => void;
   /** Callback invoked when Advanced Energy Shield Pool absorbs damage */
   onEnergyHitAbsorbed?: (absorbedAmount: number) => void;
+  /** Callback invoked when Class I Basic Aether Field absorbs a hit (`v2.1.1` §1.1 `2 E` per hit draw) */
+  onBasicFieldHit?: (rawShave: number) => {
+    actualShave: number;
+    brokeFromZeroEnergy: boolean;
+  };
   /** Optional callback to trigger a sprite silhouette flash frame on the defender */
   onFlash?: (color: string, durationSec: number, kind: string) => void;
 }
 
 /**
- * Restores the player's Layer 1 Shield state according to the v2.1 Three-Class Shield System:
+ * Applies Hard Crowd Control (`Stun`, `Knockdown`, `Petrify`, `Guard-Break Stun`) with the
+ * `v2.1.1` §3 Global `6.0s` Rolling Diminishing Returns Window (`1st = 100%`, `2nd = 50%`, `3rd = 0% + 3.0s Unstoppable Grace`).
+ */
+export function applyHardCrowdControl(
+  target: EnemyEntity | OrionState,
+  baseDurationSec: number,
+  kind: 'stun' | 'knockdown' | 'petrify',
+  options?: {
+    bypassBossImmunityFirstHit?: boolean;
+    ctx?: OrionCombatContext;
+    x?: number;
+    y?: number;
+    z?: number;
+  }
+): number {
+  if (baseDurationSec <= 0) return 0;
+
+  const currentCount = (target.ccDrWindowTimer || 0) > 0 ? target.ccDrCount || 0 : 0;
+  const isUnstoppable = (target.unstoppableTimer || 0) > 0;
+  if (isUnstoppable && !(options?.bypassBossImmunityFirstHit && currentCount === 0)) {
+    return 0;
+  }
+
+  const nextCount = currentCount + 1;
+  let durationMult = 1.0;
+
+  if (nextCount === 1) {
+    durationMult = 1.0;
+    target.ccDrCount = 1;
+    target.ccDrWindowTimer = 6.0;
+  } else if (nextCount === 2) {
+    durationMult = 0.5;
+    target.ccDrCount = 2;
+    target.ccDrWindowTimer = 6.0;
+  } else {
+    durationMult = 0;
+    target.ccDrCount = 0;
+    target.ccDrWindowTimer = 0;
+    target.unstoppableTimer = 3.0;
+    if (options?.ctx && typeof options.x === 'number' && typeof options.y === 'number') {
+      options.ctx.spawnParticles(
+        options.x,
+        options.y,
+        (options.z || 0) + 10,
+        7,
+        '#f59e0b',
+        'UNSTOPPABLE (3.0S)'
+      );
+    }
+    return 0;
+  }
+
+  const effDur = Number((baseDurationSec * durationMult).toFixed(2));
+  if (effDur <= 0) return 0;
+
+  if (kind === 'petrify' && 'petrifiedTimer' in target) {
+    target.petrifiedTimer = Math.max(target.petrifiedTimer || 0, effDur);
+    target.stun = Math.max(target.stun || 0, effDur);
+    target.state = 'stagger';
+    target.stateTimer = Math.max(target.stateTimer || 0, effDur);
+    target.stateMaxTimer = Math.max(target.stateMaxTimer || 0, effDur);
+  } else if (kind === 'knockdown') {
+    target.knockdownTimer = Math.max(target.knockdownTimer || 0, effDur);
+  } else if ('stun' in target) {
+    target.stun = Math.max(target.stun || 0, effDur);
+    target.state = 'stagger';
+    target.stateTimer = Math.max(target.stateTimer || 0, effDur);
+    target.stateMaxTimer = Math.max(target.stateMaxTimer || 0, effDur);
+  } else if ('staggerRecoveryTimer' in target) {
+    target.staggerRecoveryTimer = Math.max(target.staggerRecoveryTimer || 0, effDur);
+  }
+
+  return effDur;
+}
+
+/**
+ * Computes the `v2.1.1` §4 (`Rule P-08` Amendment) multiplicative non-guard Damage Reduction
+ * multiplier across all active percentage DR sources, enforcing a hard cap of `35%` total DR
+ * (`multiplier >= 0.65`).
+ */
+export function computeCappedPlayerNonGuardDamageMultiplier(
+  state: OrionState,
+  incomingDamageType: DamageType
+): number {
+  const equipped = (state.equippedFeats || [])
+    .map((fid) => normalizeCanonicalFeatId(fid))
+    .filter((fid) => doesPilotMeetFeatEquipmentRequirement(state, fid).met);
+
+  let product = 1.0;
+
+  // 4.A2 Healing Shadow / 4.V2 Veil of Mercy during stealth/shroud: -18%
+  if (
+    ((state.stealthDrTimer || 0) > 0 || (state.darkMatterConcealmentTimer || 0) > 0) &&
+    (equipped.includes('healing_shadow') || equipped.includes('veil_of_mercy'))
+  ) {
+    product *= 0.82;
+  }
+
+  // 0.2 Momentum Guard while dashing or continuous boosting: -18%
+  if (
+    (state.isBoosterDashing || state.isContinuousBoosting) &&
+    equipped.includes('momentum_guard')
+  ) {
+    product *= 0.82;
+  }
+
+  // 2.V2 Hardening Light (-20%) or 2.B2 Empowered Ward (-12%) while Shields active
+  if (state.shields.capacity > 0) {
+    if (equipped.includes('hardening_light')) {
+      product *= 0.8;
+    } else if (equipped.includes('empowered_ward')) {
+      product *= 0.88;
+    }
+  }
+
+  // 2.A2 Siege Ward: -20% Blast/Impact damage while stationary or guarding
+  if (
+    equipped.includes('siege_ward') &&
+    (incomingDamageType === 'Impact' || incomingDamageType === 'Blast') &&
+    (Math.hypot(state.vx || 0, state.vy || 0) < 6 || state.isHoldingBlock)
+  ) {
+    product *= 0.8;
+  }
+
+  // 3.X2 Martyr's Resolve: -20% damage taken when Frame Integrity <= 80
+  if (equipped.includes('martyrs_resolve') && state.frame.integrity <= 80) {
+    product *= 0.8;
+  }
+
+  // Legendary weapon frame DR hooks (-20%)
+  const activeHooks = getActiveLegendaryEngineHooks(state);
+  const isInActiveHitFrames =
+    state.activeSkillSlot !== null &&
+    (state.skillTellTimer || 0) <= 0 &&
+    (state.skillActionTimer || 0) > 0;
+  if (
+    (!isInActiveHitFrames && activeHooks.has('DR_OUTSIDE_ACTIVE_HIT_FRAMES')) ||
+    (isInActiveHitFrames && activeHooks.has('DR_DURING_ACTIVE_HIT_FRAMES'))
+  ) {
+    product *= 0.8;
+  }
+
+  // Hard cap: DR_total <= 0.35 -> damage multiplier >= 0.65
+  return Math.max(0.65, product);
+}
+
+/**
+ * Restores the player's Layer 1 Shield state according to the v2.1 / v2.1.1 Three-Class Shield System:
  * - In `'advanced_energy'` mode: restores `amount` to `energyPool` (`capacity`) and optionally ends break cooldown.
  * - In `'basic_field'` mode: re-ignites a broken Basic Aether Field when `canReigniteBrokenBasicField` is true, and optionally grants overload-break immunity.
  * - Optionally restores `guardPosture` on equipped Physical Shields.
@@ -126,6 +283,7 @@ export function restorePlayerLayer1Shield(
     if (options?.canReigniteBrokenBasicField) {
       s.basicBroken = false;
       s.overloaded = false;
+      s.basicBreakTimer = 0;
       s.basicReigniteTimer = 0;
       s.overloadTimer = 0;
       s.maxCapacity = basicVal;
@@ -171,10 +329,12 @@ export function triggerEnergyShieldBreakFlare(
     if (target.frame.integrity <= 0 || target.isSubmerged) continue;
     if (target.type === 'town_npc' && target.npcDisposition !== 'feral') continue;
     if (Math.hypot(target.x - state.x, target.y - state.y) <= flareRadius) {
-      target.stun = Math.max(target.stun, blindSec);
-      target.state = 'stagger';
-      target.stateTimer = blindSec;
-      target.stateMaxTimer = blindSec;
+      applyHardCrowdControl(target, blindSec, 'stun', {
+        ctx,
+        x: target.x,
+        y: target.y,
+        z: target.z,
+      });
       if (hasWardFlare) {
         applyDamageToLayers(target.shields, target.armor, target.frame, 14, 'Pulse');
       }
@@ -193,7 +353,7 @@ export function triggerEnergyShieldBreakFlare(
 // [ORION-ANCHOR: COMBAT-DEFENSE-MATH]
 /**
  * Canonical 6 Damage Types (`Impact`, `Pierce`, `Blast`, `Beam`, `Pulse`, `Wave`)
- * × 3 Defense Layers (`v2.1` Three-Class Shields, `Armor` [`Ablative`, `Reactive`, `Hardened`, `Layered`], `Frame Integrity`).
+ * × 3 Defense Layers (`v2.1` / `v2.1.1` Three-Class Shields, `Armor` [`Ablative`, `Reactive`, `Hardened`, `Layered`], `Frame Integrity`).
  */
 export function applyDamageToLayers(
   shields: ShieldState,
@@ -215,7 +375,7 @@ export function applyDamageToLayers(
   const compDurShredMult = options?.durShredMultiplier ?? 1.0;
   const compShieldDmgMult = options?.shieldDamageMultiplier ?? 1.0;
 
-  // 1. LAYER 1 SHIELD & ACTIVE GUARD RESOLUTION (v2.1 Three-Class Shield Architecture)
+  // 1. LAYER 1 SHIELD & ACTIVE GUARD RESOLUTION (v2.1 / v2.1.1 Three-Class Shield Architecture)
   // Step 1: Layer 1 Bypass Evaluation (Excalibur BYPASS_LAYER1_SHIELDS or 4.X3 Dimensional Strike)
   if (!options?.bypassShields) {
     const isAdvancedEnergy =
@@ -280,6 +440,7 @@ export function applyDamageToLayers(
       // Branch B — Basic Aether Field + Optional Physical Shield Active Guard
       if (!shields.overloaded && shields.basicBroken && shields.capacity > 0) {
         shields.basicBroken = false;
+        shields.basicBreakTimer = 0;
       }
       const basicVal = Math.max(
         1,
@@ -293,17 +454,30 @@ export function applyDamageToLayers(
       shields.basicOverloadLimit = overloadLimit;
 
       if (!shields.basicBroken && !shields.overloaded && shields.capacity > 0) {
-        const basicDisrupt = Math.min(remaining, basicVal);
+        const rawDisrupt = Math.min(remaining, basicVal);
+        const basicHitRes = options?.onBasicFieldHit
+          ? options.onBasicFieldHit(rawDisrupt)
+          : { actualShave: rawDisrupt, brokeFromZeroEnergy: false };
+        const basicDisrupt = Math.min(remaining, basicHitRes.actualShave);
         remaining = Math.max(0, remaining - basicDisrupt);
         absorbedByShield += basicDisrupt;
 
-        // Overload Break Rule (§2.2): single hit whose post-modifier damage > 2x Basic Field Value breaks the field AFTER subtracting 1x Basic Field Value
-        if (postModDamage > overloadLimit && (shields.basicOverloadImmuneTimer || 0) <= 0) {
+        // Overload Break Rule (§2.2 & v2.1.1 §1.1–§1.2): single hit whose post-modifier damage > 2x Basic Field Value, OR < 2E low-energy collapse, breaks the field for 5.0s base recovery
+        if (
+          basicHitRes.brokeFromZeroEnergy ||
+          (postModDamage > overloadLimit && (shields.basicOverloadImmuneTimer || 0) <= 0)
+        ) {
           shields.basicBroken = true;
           shields.overloaded = true;
           shields.capacity = 0;
-          spawnParticles?.(9, '#c084fc', 'FIELD OVERLOAD!');
-          options?.onFlash?.('#c084fc', 0.16, 'shield_break');
+          shields.basicBreakDuration = 5.0;
+          shields.basicBreakTimer = 5.0;
+          shields.overloadTimer = 5.0;
+          shields.basicReigniteTimer = 0;
+          if (!basicHitRes.brokeFromZeroEnergy) {
+            spawnParticles?.(9, '#c084fc', 'FIELD OVERLOAD!');
+            options?.onFlash?.('#c084fc', 0.16, 'shield_break');
+          }
         }
       }
     }
@@ -477,7 +651,7 @@ export function applyDamageToLayers(
 /**
  * Unleashes Aegis of the Gorgon's (`BYPASS_BOSS_CC_IMMUNITY_PETRIFY`) conical petrifying glare,
  * turning struck enemies in the forward arc to stone (`Hard-Lock Freeze`) for `2.0s`—bypassing
- * Boss and Unstoppable crowd-control immunity (`14s` internal cooldown; `8s` Stone-Hardened immunity after thawing).
+ * Boss and Unstoppable crowd-control immunity on the 1st application (`14s` internal cooldown; `8s` Stone-Hardened immunity after thawing).
  * Mutates `state: OrionState`.
  */
 export function triggerGorgonsGazeCone(
@@ -504,14 +678,25 @@ export function triggerGorgonsGazeCone(
       );
     if (!inCone) continue;
 
-    target.petrifiedTimer = 2.0;
-    target.stun = Math.max(target.stun, 2.0);
-    target.state = 'stagger';
-    target.stateTimer = 2.0;
-    target.stateMaxTimer = 2.0;
-    triggerEntityFlash(target, '#4ade80', 0.35, 'stagger');
-    ctx.spawnParticles(target.x, target.y, target.z + 10, 10, '#22c55e', 'PETRIFIED (2.0S)');
-    petrifiedCount += 1;
+    const effDur = applyHardCrowdControl(target, 2.0, 'petrify', {
+      bypassBossImmunityFirstHit: true,
+      ctx,
+      x: target.x,
+      y: target.y,
+      z: target.z,
+    });
+    if (effDur > 0) {
+      triggerEntityFlash(target, '#4ade80', 0.35, 'stagger');
+      ctx.spawnParticles(
+        target.x,
+        target.y,
+        target.z + 10,
+        10,
+        '#22c55e',
+        `PETRIFIED (${effDur.toFixed(1)}S)`
+      );
+      petrifiedCount += 1;
+    }
   }
 
   if (petrifiedCount > 0) {
@@ -531,7 +716,7 @@ export function triggerGorgonsGazeCone(
       maxLife: 0.28,
     });
     soundSystem.playPowerup();
-    ctx.say("GORGON'S GAZE: TARGETS TURNED TO STONE (2.0S)!");
+    ctx.say("GORGON'S GAZE: TARGETS TURNED TO STONE!");
     return true;
   }
   return false;
@@ -540,7 +725,8 @@ export function triggerGorgonsGazeCone(
 /**
  * Builds `DamageLayerOptions` for an incoming hit against the player (`state`), wiring
  * Physical Shield Active Guard (or passive `50%` guard during `0.2 Momentum Guard` dash / `M-02 Guarded Fire`),
- * Guard-Break Stun callback, `2.B3 Barrier Network`, `Rhomboid Bulwark Array`, `TI-350` / `2.B1` break flare,
+ * Guard-Break Stun callback, Class I Basic Aether Field `2 E` per-hit energy draw (`v2.1.1` §1.1),
+ * `2.B3 Barrier Network`, `Rhomboid Bulwark Array`, `TI-350` / `2.B1` break flare,
  * `VX-10 Eclipse Disc` emergency Phase Shroud, and `Aether-Refraction Prism` heat gain.
  */
 export function buildPlayerDamageLayerOptions(
@@ -583,13 +769,51 @@ export function buildPlayerDamageLayerOptions(
     activePhysicalGuard: overrides?.activePhysicalGuard ?? passiveGuardActive,
     physicalGuardMultiplier:
       overrides?.physicalGuardMultiplier ?? (passiveGuardActive ? 0.5 : 1.0),
+    onBasicFieldHit: (rawShave) => {
+      if (rawShave <= 0) {
+        return { actualShave: 0, brokeFromZeroEnergy: false };
+      }
+      const cost = Number(
+        (
+          2.0 *
+          resolveReactorEquipmentBiasEnergyMult(state, {
+            isBasicFieldHit: true,
+          })
+        ).toFixed(2)
+      );
+      if ((state.reactorSystem?.powerTripTimer || 0) > 0 || state.energy <= 0) {
+        return { actualShave: 0, brokeFromZeroEnergy: true };
+      }
+      if (state.energy >= cost) {
+        state.energy = Number(Math.max(0, state.energy - cost).toFixed(2));
+        if (state.reactorSystem) {
+          state.reactorSystem.storedEnergy = state.energy;
+          state.reactorSystem.energy = state.energy;
+        }
+        if (state.energy <= 0) {
+          triggerZeroEnergyCollapse(state, ctx);
+          return { actualShave: rawShave, brokeFromZeroEnergy: true };
+        }
+        return { actualShave: rawShave, brokeFromZeroEnergy: false };
+      }
+      // Low-energy (< 2E) failure mode: absorb remaining fraction, trigger 0-Energy collapse & 5.0s overload break
+      const ratio = Math.max(0, Math.min(1, state.energy / Math.max(0.1, cost)));
+      const actualShave = Math.round(rawShave * ratio);
+      triggerZeroEnergyCollapse(state, ctx);
+      return { actualShave, brokeFromZeroEnergy: true };
+    },
     onGuardBreak: (stunSec) => {
       state.isHoldingBlock = false;
       state.blockTimer = 0;
-      state.staggerRecoveryTimer = Math.max(state.staggerRecoveryTimer || 0, stunSec);
+      const effStun = applyHardCrowdControl(state, stunSec, 'stun', {
+        ctx,
+        x: state.x,
+        y: state.y,
+        z: state.z,
+      });
       state.isContinuousBoosting = false;
       state.isBoosterDashing = false;
-      ctx?.say(`GUARD BROKEN (${stunSec.toFixed(2)}S STUN)!`);
+      ctx?.say(`GUARD BROKEN (${effStun.toFixed(2)}S STUN)!`);
     },
     onEnergyShieldBreak: () => {
       triggerEnergyShieldBreakFlare(state, ctx);
@@ -632,7 +856,7 @@ export function buildPlayerDamageLayerOptions(
 
 /**
  * Resolves enemy melee/lunge/slam strikes against the player, including Perfect Block, Held Guard,
- * and Inertia v0 impulse/displacement/stagger resolution.
+ * `v2.1.1` §4 35% DR cap, and Inertia v0 impulse/displacement/stagger resolution.
  */
 export function resolveEnemyMeleeAttacks(
   state: OrionState,
@@ -711,55 +935,13 @@ export function resolveEnemyMeleeAttacks(
           hitDamage = Math.round(e.damage * (1 + 0.1 * (e.hitsLanded - 1)));
         }
 
-        if (
-          (state.stealthDrTimer || 0) > 0 &&
-          equipped.includes('healing_shadow')
-        ) {
-          hitDamage = Math.max(1, Math.round(hitDamage * 0.82));
-        }
-
-        // 0.2 Momentum Guard: -18% incoming damage while dashing or continuous boosting
-        if (
-          (state.isBoosterDashing || state.isContinuousBoosting) &&
-          equipped.includes('momentum_guard')
-        ) {
-          hitDamage = Math.max(1, Math.round(hitDamage * 0.82));
-        }
-
-        // 2.V2 Hardening Light / 2.B2 Empowered Ward: reduced incoming damage while Shields are active
-        if (state.shields.capacity > 0) {
-          if (equipped.includes('hardening_light')) {
-            hitDamage = Math.max(1, Math.round(hitDamage * 0.8));
-          } else if (equipped.includes('empowered_ward')) {
-            hitDamage = Math.max(1, Math.round(hitDamage * 0.88));
-          }
-        }
-
-        // 2.A2 Siege Ward: -20% Blast/Impact damage while stationary or guarding
-        if (
-          equipped.includes('siege_ward') &&
-          (e.damageType === 'Impact' || e.damageType === 'Blast') &&
-          (Math.hypot(state.vx || 0, state.vy || 0) < 6 || state.isHoldingBlock)
-        ) {
-          hitDamage = Math.max(1, Math.round(hitDamage * 0.8));
-        }
-
-        // 3.X2 Martyr's Resolve: -20% damage taken when Frame Integrity <= 80
-        if (equipped.includes('martyrs_resolve') && state.frame.integrity <= 80) {
-          hitDamage = Math.max(1, Math.round(hitDamage * 0.8));
-        }
-
+        // v2.1.1 §4 (Rule P-08 Amendment): Multiplicative Non-Guard DR Capped at 35% (multiplier >= 0.65)
+        const nonGuardDrMult = computeCappedPlayerNonGuardDamageMultiplier(
+          state,
+          e.damageType
+        );
+        hitDamage = Math.max(1, Math.round(hitDamage * nonGuardDrMult));
         const activeHooks = getActiveLegendaryEngineHooks(state);
-        const isInActiveHitFrames =
-          state.activeSkillSlot !== null &&
-          (state.skillTellTimer || 0) <= 0 &&
-          (state.skillActionTimer || 0) > 0;
-        if (
-          (!isInActiveHitFrames && activeHooks.has('DR_OUTSIDE_ACTIVE_HIT_FRAMES')) ||
-          (isInActiveHitFrames && activeHooks.has('DR_DURING_ACTIVE_HIT_FRAMES'))
-        ) {
-          hitDamage = Math.max(1, Math.round(hitDamage * 0.8));
-        }
 
         // Rule P-10 Action 4 [Y] Defensive Resolution: Mode A (Sustained Directional Block) vs. Mode B (Timed Parry)
         const action4Profile = resolveActiveAction4DefensiveMode(state);
@@ -775,7 +957,12 @@ export function resolveEnemyMeleeAttacks(
             const pushAng = Math.atan2(e.y - state.y, e.x - state.x);
             e.knockbackVx = (e.knockbackVx || 0) + Math.cos(pushAng) * 85;
             e.knockbackVy = (e.knockbackVy || 0) + Math.sin(pushAng) * 85;
-            e.stun = Math.max(e.stun, 0.9);
+            applyHardCrowdControl(e, 0.9, 'stun', {
+              ctx,
+              x: e.x,
+              y: e.y,
+              z: e.z,
+            });
             if (hasKineticCompensation) {
               // II. Kinetic Compensation: Boost pushback on block or parry vents minor reactor heat (-8)
               state.heat = Math.max(0, state.heat - 8);
@@ -814,10 +1001,12 @@ export function resolveEnemyMeleeAttacks(
             // Mode B (Timed Parry) or Priority 1 Balmung Gram Counter: 0 damage taken, heavy parry stagger, v2.1 shield/posture restore & heat vent!
             const parryStun =
               (isShieldBlock ? 1.85 : 1.55) + (isShockDampeningActive ? 0.35 : 0);
-            e.stun = Math.max(e.stun, parryStun);
-            e.state = 'stagger';
-            e.stateTimer = parryStun;
-            e.stateMaxTimer = e.stateTimer;
+            applyHardCrowdControl(e, parryStun, 'stun', {
+              ctx,
+              x: e.x,
+              y: e.y,
+              z: e.z,
+            });
             triggerEntityFlash(e, '#ffffff', 0.2, 'stagger');
             triggerEntityFlash(state, '#fde047', 0.18, 'parry');
             state.hitstopTimer = activeHooks.has('ZERO_HIT_STOP')
@@ -915,12 +1104,12 @@ export function resolveEnemyMeleeAttacks(
 
           const guardStun =
             (isShieldBlock ? 0.95 : 0.7) + (isShockDampeningActive ? 0.35 : 0);
-          e.stun = Math.max(e.stun, guardStun);
-          if (isShockDampeningActive) {
-            e.state = 'stagger';
-            e.stateTimer = guardStun;
-            e.stateMaxTimer = guardStun;
-          }
+          applyHardCrowdControl(e, guardStun, 'stun', {
+            ctx,
+            x: e.x,
+            y: e.y,
+            z: e.z,
+          });
           triggerEntityFlash(state, '#38bdf8', 0.12, 'shield');
           triggerActiveReactorLoading(state, 'support_or_guard_block', ctx);
           soundSystem.playSword();
@@ -1062,10 +1251,12 @@ export function resolveEnemyMeleeAttacks(
           triggerEntityFlash(state, outFmt.color, 0.12, 'hit');
           ctx.spawnParticles(state.x, state.y, state.z + 12, 4, outFmt.color, '');
         } else if (inertiaRes.outcome === 'knockdown') {
-          state.knockdownTimer = Math.max(
-            state.knockdownTimer || 0,
-            inertiaRes.knockdownSec
-          );
+          applyHardCrowdControl(state, inertiaRes.knockdownSec, 'knockdown', {
+            ctx,
+            x: state.x,
+            y: state.y,
+            z: state.z,
+          });
           state.staggerRecoveryTimer = Math.max(
             state.staggerRecoveryTimer || 0,
             inertiaRes.recoverySec

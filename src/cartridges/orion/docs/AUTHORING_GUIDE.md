@@ -112,11 +112,11 @@ src/cartridges/orion/
 │
 └── ui/                           # React HUD, Satchel & Menu overlays (operable via Keyboard, Gamepad, Virtual Controls & Mouse/Touch via UniversalMenuNavigator)
     ├── OrionHud.tsx              # Retro-Modern React HUD orchestrator (`Full Tactical` & `Compact Retro`), `[F3 / `]` Dev Mode hotkey & Planet/Æther Map modals
-    ├── OrionGameMenu.tsx         # [START] Pause Menu & Pilot Roster (.save/.json export & import)/Mini-Map/Options subviews
+    ├── OrionGameMenu.tsx         # [START] Pause Menu & Pilot Roster (.save/.json export & import)/Mini-Map/Options/Patch Notes subviews
     ├── OrionSatchel.tsx          # Consolidated 5-tab Tactical Menu (STATUS, LOADOUT [Slots/Armory/Inventory], FEATS [v2.0 Trees 0–5, Martial Tech M & Codices S ordered by Tier I..V], MAP [Local Mini-Map], CODEX)
-    ├── hud/                      # Modular HUD subcomponents (HudTitleModal with letterboxed 690x294 art & .save/.json import/export, HudDefenseBars, HudSkillDeck with Spell & Tactical State Helper Bar)
+    ├── hud/                      # Modular HUD subcomponents (HudTitleModal with letterboxed 690x294 art, Patch Notes view & .save/.json import/export, HudDefenseBars, HudSkillDeck with Spell & Tactical State Helper Bar)
     ├── satchel/                  # Modular Satchel subcomponents (LocalMiniMapCanvas, PlanetMapModalView, AetherCosmosCanvas, SatchelCanvases [drawFunctionalWeaponShape, WeaponShapeIconCanvas, CodexEntryArtCanvas], SatchelWorldTab, SatchelStatusTab, SatchelLoadoutTab, SatchelArmoryTab, SatchelFeatsTab, SatchelCodexTab)
-    └── settings/                 # Unified Controls, Graphics & Audio settings panel (OrionSettingsPanel)
+    └── settings/                 # Unified Controls, Graphics & Audio settings panel (OrionSettingsPanel) and player-facing Patch Notes panel (OrionPatchNotesPanel)
 ```
 
 ---

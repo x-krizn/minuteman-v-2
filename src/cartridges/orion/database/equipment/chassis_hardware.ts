@@ -323,7 +323,7 @@ export const CRAFTED_SUBMODULE_HARDWARE: CanonicalHardwareItemDefinition[] = [
     drawbackDescription: '+18 WT Heavy Boiler Mass (40 Scrap + 2 Hematite + 1 Carnelian · 1G Socket)',
     linkedActionId: 'mod_torso_reactive_burst',
     description:
-      'Material-crafted Frame Mod 1 (Ichor Reactor Core · 22 E / 1.45s = 15.2 E/s · 70% Eff · 9.5 Heat/s Vent): Grants +28 Load Capacity, +18% Thermal Venting & -6% Cooldowns, weighing 18 WT.',
+      'High-output thermal boiler built for sustained heavy suppression (22 E / 1.45s = 15.2 E/s · 70% Eff · 9.5 Heat/s Vent · Melee & Heavy Suppression Bias: -12% Energy Cost on Melee finishers and Bolt/Blast sustained fire): Grants +28 Load Capacity, +18% Thermal Venting & -6% Cooldowns, weighing 18 WT.',
     isPlaceholderAsset: true,
   },
   {
@@ -332,7 +332,7 @@ export const CRAFTED_SUBMODULE_HARDWARE: CanonicalHardwareItemDefinition[] = [
     legacyNames: ['reactor_crafted_moonstone_core', 'Synthesized Moonstone Core'],
     slot: 'reactor',
     canonicalSlotLabel: 'Reactor Core',
-    subtype: 'Material-Crafted Reactor Core · 1G Conduit',
+    subtype: 'Material-Crafted Reactor Core · Shield & Utility Bias · 1G Conduit',
     reactorFamily: 'Mana',
     shieldBonus: 20,
     heatVentMult: 1.1,
@@ -363,7 +363,7 @@ export const CRAFTED_SUBMODULE_HARDWARE: CanonicalHardwareItemDefinition[] = [
     drawbackDescription: '+11 WT Condenser Coils & Lower Load Cap (+18 vs +28 Heavy · 35 Scrap + 1 Moonstone + 1 Demantoid · 1G Socket)',
     linkedActionId: 'mod_torso_reactive_burst',
     description:
-      'Material-crafted Frame Mod 1 (Mana Reactor Core · 17 E / 1.20s = 14.2 E/s · 85% Eff · 7.5 Heat/s Vent): Grants +20 Shield Capacity, +10% Cooling & +18 Load Capacity at 11 WT.',
+      'Stabilized harmonic condenser built for barrier integrity and cooldown cycling (17 E / 1.20s = 14.2 E/s · 85% Eff · 7.5 Heat/s Vent · Shield & Cooldown Utility Bias: -12% Energy Cost on Shield skills and Action 3/5/6 active abilities): Grants +20 Shield Capacity, +10% Cooling & +18 Load Capacity at 11 WT.',
     isPlaceholderAsset: true,
   },
   {
@@ -372,7 +372,7 @@ export const CRAFTED_SUBMODULE_HARDWARE: CanonicalHardwareItemDefinition[] = [
     legacyNames: ['reactor_crafted_rubellite_cell', 'Synthesized Rubellite Cell'],
     slot: 'reactor',
     canonicalSlotLabel: 'Reactor Core',
-    subtype: 'Material-Crafted Reactor Core · 1G Conduit',
+    subtype: 'Material-Crafted Reactor Core · Precision Ranged & Beam Bias · 1G Conduit',
     reactorFamily: 'Ether',
     cooldownMult: 0.92,
     shieldBonus: 12,
@@ -405,7 +405,7 @@ export const CRAFTED_SUBMODULE_HARDWARE: CanonicalHardwareItemDefinition[] = [
     drawbackDescription: '-5 Frame Stability for Ultralight 7 WT Ether Core (35 Scrap + 1 Rubellite + 1 Kyanite · 1G Socket)',
     linkedActionId: 'mod_torso_reactive_burst',
     description:
-      'Material-crafted Frame Mod 1 (Ether Reactor Core · 14 E / 0.95s = 14.7 E/s · 80% Eff · 7.0 Heat/s Vent): Grants -8% Cooldowns, +12 Shield Capacity & +20 Load Capacity at an ultralight 7 WT (-5 Stability).',
+      'High-frequency phase-well tuned for precision ranged and beam bursts (14 E / 0.95s = 14.7 E/s · 80% Eff · 7.0 Heat/s Vent · Precision Ranged & Beam Bias: -12% Energy Cost on Bows, Beam/Arc Casters & sweetspot hits): Grants -8% Cooldowns, +12 Shield Capacity & +20 Load Capacity at an ultralight 7 WT (-5 Stability).',
     isPlaceholderAsset: true,
   },
   // ─── 6 Crafted 0G Parallel Reactor Sub-Systems (Energy v2.1 §4.1–§4.3) ───
@@ -516,12 +516,14 @@ export const CRAFTED_SUBMODULE_HARDWARE: CanonicalHardwareItemDefinition[] = [
   },
   {
     id: 'rload_crafted_hematite_turbine',
-    name: 'Synthesized Hematite Bleed-Loader',
+    name: 'Synthesized Hematite Impact Turbine',
+    legacyNames: ['Synthesized Hematite Bleed-Loader'],
     slot: 'reactorLoader',
     canonicalSlotLabel: 'Active Loading',
-    subtype: 'Material-Crafted Active Loading · 0G Pure Hardware',
+    subtype: 'Material-Crafted Active Loading · Heavy Melee Bias · +16E (1.20s ICD) · 0G',
     weight: 3,
     activeLoadingMode: 'hematite_turbine',
+    activeLoadEnergyPerEvent: 16,
     origin: 'crafted',
     subSystemOrigin: 'material_crafted',
     heritageOrMaterial: 'Hematite',
@@ -530,21 +532,25 @@ export const CRAFTED_SUBMODULE_HARDWARE: CanonicalHardwareItemDefinition[] = [
     gemCost: [{ gemId: 'hematite', count: 1 }],
     subSystemModifiers: {
       activeLoadingMode: 'hematite_turbine',
+      thermalEfficiencyDelta: 0.08,
     },
-    drawbackDescription: '3 WT Hematite Bleed-Loader (22 Scrap + 1 Hematite · 0G Pure Hardware)',
+    drawbackDescription: '3 WT Hematite Impact Turbine (22 Scrap + 1 Hematite · 0G Pure Hardware)',
     linkedActionId: 'mod_torso_reactive_burst',
     description:
-      'Material-crafted Active Loading Sub-System (3 WT · 0G): Converts waste reactor heat into +4.5 E/s bonus energy generation whenever Reactor Heat > 50%.',
+      'Heavy Melee Bias impact turbine (3 WT · 0G): Restores +16E on melee combo finishers or heavy slams (1.20s ICD · 13.3 E/s max ceiling) and grants +8% Reactor Thermal Efficiency.',
     isPlaceholderAsset: true,
   },
   {
     id: 'rload_crafted_spinel_flywheel',
-    name: 'Synthesized Spinel Inertia Flywheel',
+    name: 'Synthesized Spinel Tempo Flywheel',
+    legacyNames: ['Synthesized Spinel Inertia Flywheel'],
     slot: 'reactorLoader',
     canonicalSlotLabel: 'Active Loading',
-    subtype: 'Material-Crafted Active Loading · 0G Pure Hardware',
+    subtype: 'Material-Crafted Active Loading · Ranged Salvo & Dash Bias · +10E (0.90s ICD) · 0G',
     weight: 2,
     activeLoadingMode: 'spinel_flywheel',
+    activeLoadEnergyPerEvent: 10,
+    maxEnergyDelta: -15,
     origin: 'crafted',
     subSystemOrigin: 'material_crafted',
     heritageOrMaterial: 'Spinel',
@@ -553,11 +559,12 @@ export const CRAFTED_SUBMODULE_HARDWARE: CanonicalHardwareItemDefinition[] = [
     gemCost: [{ gemId: 'spinel', count: 1 }],
     subSystemModifiers: {
       activeLoadingMode: 'spinel_flywheel',
+      maxEnergyDelta: -15,
     },
-    drawbackDescription: '2 WT Spinel Flywheel (22 Scrap + 1 Spinel · 0G Pure Hardware)',
+    drawbackDescription: '-15 Max Energy & 2 WT Spinel Flywheel (22 Scrap + 1 Spinel · 0G Pure Hardware)',
     linkedActionId: 'mod_torso_reactive_burst',
     description:
-      'Material-crafted Active Loading Sub-System (2 WT · 0G): Generates +10 E on Action 4 Timed Parry / Perfect Block and +5 E on weapon swap ([L], 3s ICD).',
+      'Ranged Salvo & Dash Bias tempo flywheel (2 WT · 0G): Restores +10E on [B] Dash activation or ranged Action 3 / Action 5 salvos (0.90s ICD · 11.1 E/s max ceiling) / -15 Max Energy.',
     isPlaceholderAsset: true,
   },
   {
@@ -1341,6 +1348,7 @@ export function resolveEquippedHardwareStats(state: OrionState): {
     | 'hematite_turbine'
     | 'spinel_flywheel'
     | null;
+  equippedReactorId: string | null;
 } {
   const fallbackProfile = TRAIT_REGISTRY[state.traitLine] || TRAIT_REGISTRY.Warrior;
 
@@ -1523,18 +1531,24 @@ export function resolveEquippedHardwareStats(state: OrionState): {
       equippedSensoryA?.enablesInertiaHud
   );
 
-  // ─── Energy System Overhaul v2.1: Resolve Reactor & 0G Parallel Sub-System Bus ───
+  // ─── Energy System Overhaul v2.1 / v2.1.1: Resolve Reactor & 0G Parallel Sub-System Bus ───
   const baseEnergyPerCycle = equippedReactorItem?.energyPerCycle ?? 18;
   const baseCycleIntervalSec = equippedReactorItem?.cycleIntervalSec ?? 1.25;
   const storageCadenceBonus =
-    equippedReactorStorage?.subSystemModifiers?.reactorCadencePct ?? 0;
+    (equippedReactorStorage?.subSystemModifiers?.reactorCadencePct ?? 0) +
+    (equippedReactorLoader?.subSystemModifiers?.reactorCadencePct ?? 0);
   const cycleIntervalSec = Number(
     Math.max(0.45, baseCycleIntervalSec * (1 - storageCadenceBonus)).toFixed(3)
   );
+  const loaderThermalEffDelta =
+    equippedReactorLoader?.subSystemModifiers?.thermalEfficiencyDelta ?? 0;
   const thermalEfficiency = Number(
     Math.max(
       0.5,
-      Math.min(0.98, equippedReactorItem?.thermalEfficiency ?? 0.78)
+      Math.min(
+        0.98,
+        (equippedReactorItem?.thermalEfficiency ?? 0.78) + loaderThermalEffDelta
+      )
     ).toFixed(3)
   );
   const passiveHeatVent = Number(
@@ -1543,7 +1557,14 @@ export function resolveEquippedHardwareStats(state: OrionState): {
 
   const storageMaxEnergy = equippedReactorStorage?.maxEnergy ?? 100;
   const reactorGemEnergyBonus = equippedReactorItem?.maxEnergy ?? 0;
-  const maxEnergy = Math.max(40, storageMaxEnergy + reactorGemEnergyBonus);
+  const loaderEnergyDelta =
+    equippedReactorLoader?.maxEnergyDelta ??
+    equippedReactorLoader?.subSystemModifiers?.maxEnergyDelta ??
+    0;
+  const maxEnergy = Math.max(
+    40,
+    storageMaxEnergy + reactorGemEnergyBonus + loaderEnergyDelta
+  );
   const maxDischargePerSec = equippedReactorDischarge?.maxDischargePerSec ?? 35;
 
   let hardwareUpkeepPerSec = 0;
@@ -1641,6 +1662,7 @@ export function resolveEquippedHardwareStats(state: OrionState): {
         equippedReactorDischarge?.overflowRoutingMode === 'aegis_shunt'
     ),
     activeLoadingMode: equippedReactorLoader?.activeLoadingMode ?? null,
+    equippedReactorId: equippedReactorItem?.id ? equippedReactorItem.id.split('__')[0] : null,
   };
 }
 

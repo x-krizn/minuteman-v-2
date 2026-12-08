@@ -2056,7 +2056,7 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
     prerequisiteLabel: 'None',
     cat: 'Melee & CQC',
     reqEq:
-      'Off-Hand Blade, Shield, or Sidearm (Wakizashi, Cinquedea, Katana, Buckler, Heater, Norman, Scutum, Disc, Mote, Rhom, Kaad, Pangao)',
+      'Off-Hand Blade, Physical Shield, or Sidearm in Slot 2 (Wakizashi, Cinquedea, Katana, Buckler, Heater, Norman, Scutum, Kaad, Pangao) or Aux Projector in Slot 3 (Corona, Mote, Disc, Rhom)',
     effect:
       'Unlocks manual `Mode A (Block)` / `Mode B (Parry)` switching on `LOADOUT` (`Rule P-10`); expands Parry window by `+0.08s` (`0.42s` total) and allows deflecting ranged projectiles.',
     tradeOff: '-15% sustained Mode A Block mitigation',
@@ -2081,7 +2081,7 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
     prerequisiteLabel: 'M-03 Off-Hand Deflection or M-01 Shield Charge',
     cat: 'Melee & CQC',
     reqEq:
-      'Any Melee Weapon (Blades, Spears, Impact & Axes, Kaad, Pangao) or Shield (Buckler, Heater, Tower, Norman, Scutum, Corona, Mote, Disc, Rhom)',
+      'Any Melee Weapon (Blades, Spears, Impact & Axes, Kaad, Pangao), Physical Shield (Buckler, Heater, Tower, Norman, Scutum, Aegis), or Slot 3 Energy Projector (Corona, Mote, Disc, Rhom)',
     effect:
       'Successful Parry or Perfect Block vents 14 Heat, restores +15 Shield, and empowers your next attack within `2.0s` with +35% BCU and +50% DUR Shred.',
     tradeOff: '+0.15s recovery on whiffed Parry',

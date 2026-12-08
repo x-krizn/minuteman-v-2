@@ -57,8 +57,12 @@ export interface ShieldState {
   basicValue?: number;
   /** Overload break threshold (2 * basicValue default; 2.5x with 2.A2; 3.0x with 2.V1) */
   basicOverloadLimit?: number;
-  /** True if overloaded by a single post-modifier hit > basicOverloadLimit */
+  /** True if overloaded by a single post-modifier hit > basicOverloadLimit or < 2E collapse */
   basicBroken?: boolean;
+  /** Remaining duration in seconds of the 5.0s base overload break (ticks down dynamically with cooling & shield delay modifiers under v2.1.1 §1.2) */
+  basicBreakTimer?: number;
+  /** Initial duration in seconds of the active Class I overload break (default 5.0s) */
+  basicBreakDuration?: number;
   /** Seconds remaining of overload-break immunity (e.g. from grail_water) */
   basicOverloadImmuneTimer?: number;
   /** Out-of-combat re-ignition timer for Moonstone or 3.V1 Infinite Wellspring */
@@ -105,7 +109,7 @@ export interface ShieldState {
 }
 
 /**
- * Dynamic Reactor & Energy Bus State (`v2.1` Reactor & Energy System Overhaul §1, §3, §4, §5, §10.1).
+ * Dynamic Reactor & Energy Bus State (`v2.1` & `v2.1.1` Reactor & Energy System Overhaul).
  */
 export interface ReactorSystemState {
   energyPerCycle: number;
@@ -129,6 +133,10 @@ export interface ReactorSystemState {
   powerTripTimer: number;
   emergencyReserveCooldownTimer: number;
   spinelSwapIcdTimer: number;
+  /** v2.1.1 §2.2: Normalized 0.90s–1.20s internal cooldown timer for 0G Active Loading sub-systems */
+  activeLoaderIcdTimer: number;
+  /** v2.1.1 §2.1: Equipped Core Reactor ID for evaluating lore-verified Equipment Efficiency Biases */
+  reactorEquipmentBiasId?: string | null;
   kyaniteCadenceTimer: number;
   demantoidEfficiencyTimer: number;
   overflowRoutingMode?:

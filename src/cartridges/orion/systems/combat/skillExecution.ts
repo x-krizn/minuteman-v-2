@@ -4319,20 +4319,46 @@ export function activateResolvedCombatSkill(
   const heatPenaltyMult = state.gates?.loadPenalty?.heatMult ?? 1.0;
   const wpnDef = skill.weaponId ? getWeaponDefinition(skill.weaponId) : undefined;
 
-  // v2.1 Action Energy Cost deduction for Special Skills 2–5
+  // v2.1 / v2.1.1 Action Energy Cost deduction for Special Skills 2–5 with Reactor Equipment Efficiency Bias
   const rawEnergy = skill.actionEnergyCost ?? desc.actionEnergyCost ?? 0;
+  const resolvedDmgType = skill.damageType ?? desc.damageType;
   if (
     !skill.isBlock &&
     rawEnergy > 0 &&
     !consumePlayerEnergy(state, rawEnergy, {
+      weaponId: skill.weaponId,
+      actionSlot: skillIndex,
+      damageType: resolvedDmgType,
       isCasterOrBeam:
         wpnDef?.category === 'Casters' ||
-        skill.damageType === 'Beam' ||
-        desc.damageType === 'Beam',
+        resolvedDmgType === 'Beam' ||
+        resolvedDmgType === 'Wave' ||
+        resolvedDmgType === 'Pulse',
+      isShieldGuardOrWard: skillIndex === 4 || wpnDef?.equipmentRole === 'shield',
       ctx,
     })
   ) {
     return false;
+  }
+
+  // Trigger v2.1.1 §2.2 Active Loading on ranged Action 3/5 salvo skills, heavy melee slam skills, or support/ward skills
+  if (!skill.isBlock) {
+    if (
+      (skillIndex === 3 || skillIndex === 5) &&
+      (wpnDef?.equipmentRole === 'ranged' ||
+        wpnDef?.equipmentRole === 'quiver' ||
+        wpnDef?.category === 'Carriers & Munitions')
+    ) {
+      triggerActiveReactorLoading(state, 'ranged_salvo_skill', ctx);
+    } else if (
+      (skillIndex === 3 || skillIndex === 5) &&
+      wpnDef?.equipmentRole === 'melee' &&
+      wpnDef?.weightClass === 'heavy'
+    ) {
+      triggerActiveReactorLoading(state, 'melee_combo_finisher', ctx);
+    } else if (skillIndex === 4 || Boolean(wpnDef?.supportPulseOnHit)) {
+      triggerActiveReactorLoading(state, 'support_or_guard_block', ctx);
+    }
   }
 
   const rawHeat = skill.heatCost ?? desc.heatCost ?? 0;

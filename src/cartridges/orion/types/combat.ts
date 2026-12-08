@@ -112,6 +112,10 @@ export interface ActionDefinition {
   actionDurationSec: number;
   cooldownSec: number;
   heatCost: number;
+  /** Active burst energy draw when triggering this action (`v2.1` Energy System Overhaul §2) */
+  actionEnergyCost?: number;
+  /** Continuous energy draw per second while holding/channeling (e.g. Bow hold 1.5 E/s, Beam channel 8 E/s) */
+  channelEnergyPerSec?: number;
   range: number;
   description: string;
   /** True if this skill fires/strikes as a multi-shot chain and activates a reload state (strictly Slot 0 ranged basic attacks) */
@@ -298,6 +302,8 @@ export interface OrionActionTemplate {
   reloadDurationSec?: number;
   isBlock?: boolean;
   heatCost?: number; // Negative values vent heat
+  actionEnergyCost?: number;
+  channelEnergyPerSec?: number;
   damage?: number;
   damageType?: DamageType;
   damageFamily?: DamageFamily;

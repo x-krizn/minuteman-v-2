@@ -36,7 +36,12 @@ import {
   resolveRecoil,
   resolveWeaponAttackInertiaSpec,
 } from '../inertiaSystem';
-import { isProjectileBlockedAt, notifyOrionStateChange } from '../playerSystem';
+import {
+  consumePlayerEnergy,
+  isProjectileBlockedAt,
+  notifyOrionStateChange,
+  triggerActiveReactorLoading,
+} from '../playerSystem';
 import {
   evaluatePositionalHitQuality,
   getCombatAimVector,
@@ -68,6 +73,10 @@ export function firePrimarySalvoShot(
   _isAuto: boolean,
   bowChargeRatio?: number
 ): boolean {
+  if ((state.reactorSystem?.powerTripTimer || 0) > 0) {
+    soundSystem.playMenuBeep();
+    return false;
+  }
   const currentWeaponId =
     state.equipmentSlots?.slot1 ||
     state.equippedWeapons[state.activeWeaponIndex] ||
@@ -266,6 +275,23 @@ export function executeBasicAttackShot(
     : 0;
   state.pendingBowChargeRatio = undefined;
 
+  // v2.1 Action Energy Cost deduction for Basic Attack (Casters, Firearms, Launchers; Bows drain while holding draw)
+  const effectiveAction1DamageType = modProfile?.effectiveDamageType || action.damageType;
+  const rawActionEnergy = action.actionEnergyCost ?? weapon?.actionEnergyCost ?? 0;
+  if (!isBowWeapon && rawActionEnergy > 0) {
+    const scaledActionEnergy =
+      rawActionEnergy * (modProfile?.actionEnergyCostMultiplier ?? 1.0);
+    if (
+      !consumePlayerEnergy(state, scaledActionEnergy, {
+        isCasterOrBeam:
+          arch.category === 'Casters' || effectiveAction1DamageType === 'Beam',
+        ctx,
+      })
+    ) {
+      return;
+    }
+  }
+
   if (!isMeleeOrShield) {
     state.ammo = Math.max(0, state.ammo - 1);
   } else {
@@ -283,6 +309,9 @@ export function executeBasicAttackShot(
   const comboStep = comboSteps?.[stepIdx];
   const isStep1 = isMeleeOrShield && stepIdx === 0;
   const isFinisherStep = isMeleeOrShield && stepIdx === stepCount - 1 && stepCount > 1;
+  if (isFinisherStep) {
+    triggerActiveReactorLoading(state, 'melee_combo_finisher', ctx);
+  }
 
   const bowHoldDrainMult = compStats?.bowDrawHoldDrainMultiplier ?? 1.0;
   const bowHeatMult = isBowWeapon ? 1.0 + 0.65 * bowChargeRatio * bowHoldDrainMult : 1.0;
@@ -314,12 +343,7 @@ export function executeBasicAttackShot(
     state.heat = Math.max(0, state.heat - 10);
   }
   state.heatDecayDelayTimer = Math.max(state.heatDecayDelayTimer || 0, 0.45);
-  if (isBowWeapon && bowChargeRatio > 0.15 && state.gates?.energySystemActive) {
-    const energyCost = Math.round(4 * bowChargeRatio * bowHoldDrainMult);
-    state.energy = Math.max(0, state.energy - energyCost);
-  }
   const shotDmg = Math.max(1, Math.round(action.damage * overdriveMult * bowDmgMult * comboDmgMult));
-  const effectiveAction1DamageType = modProfile?.effectiveDamageType || action.damageType;
   const thrPierceDelta =
     (compStats?.thrPierceDelta ?? 0) +
     (isStealthAmbush && activeFeats.includes('phantom_strike') ? 10 : 0);
@@ -513,6 +537,7 @@ export function executeBasicAttackShot(
       }
       if (!basicHitGrantedBonus) {
         basicHitGrantedBonus = true;
+        triggerActiveReactorLoading(state, 'melee_hit', ctx);
         if (gemCombatMods.heatVentOnBasicHit > 0) {
           state.heat = Math.max(0, state.heat - gemCombatMods.heatVentOnBasicHit);
         }
@@ -530,6 +555,7 @@ export function executeBasicAttackShot(
           });
         }
         if (weapon?.supportPulseOnHit) {
+          triggerActiveReactorLoading(state, 'support_or_guard_block', ctx);
           const sp = weapon.supportPulseOnHit;
           if (sp.shieldRestore) {
             restorePlayerLayer1Shield(state, sp.shieldRestore);
@@ -596,6 +622,9 @@ export function executeBasicAttackShot(
         isStealthAmbush && activeFeats.includes('dimensional_strike');
       const effectiveHitQuality =
         isStealthAmbush && activeFeats.includes('perfect_ambush') ? 'sweet' : hitEval.quality;
+      if (effectiveHitQuality === 'sweet' || backstabMult > 1.0) {
+        triggerActiveReactorLoading(state, 'backstab_or_sweet_spot', ctx);
+      }
       const layerOpts = {
         armorBypassRatio: hitEval.armorBypassRatio,
         bypassShields: hasBypassLayer1Shields || hasDimensionalBypass,

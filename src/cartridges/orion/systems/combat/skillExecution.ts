@@ -61,7 +61,12 @@ import {
   resolveRecoil,
   resolveWeaponAttackInertiaSpec,
 } from '../inertiaSystem';
-import { getActiveRoomBounds, notifyOrionStateChange } from '../playerSystem';
+import {
+  consumePlayerEnergy,
+  getActiveRoomBounds,
+  notifyOrionStateChange,
+  triggerActiveReactorLoading,
+} from '../playerSystem';
 import {
   evaluatePositionalHitQuality,
   getCombatAimVector,
@@ -603,7 +608,12 @@ function executeBoundCatalogAction(
     return activateResolvedCombatSkill(state, ctx, 2);
   }
 
-  if (state.activeActionId) {
+  if (state.activeActionId || (state.reactorSystem?.powerTripTimer || 0) > 0) {
+    if ((state.reactorSystem?.powerTripTimer || 0) > 0) {
+      soundSystem.playMenuBeep();
+      ctx.say('0-ENERGY POWER TRIP LOCKOUT');
+      notifyOrionStateChange();
+    }
     return false;
   }
 
@@ -1238,6 +1248,7 @@ export function executeActionPayload(
         state.presence = Math.min(100, (state.presence || 0) + gemCombatMods.presenceGainOnHit);
       }
       if (weapon?.supportPulseOnHit) {
+        triggerActiveReactorLoading(state, 'support_or_guard_block', ctx);
         const sp = weapon.supportPulseOnHit;
         if (sp.shieldRestore) {
           state.shields.overloaded = false;
@@ -1382,6 +1393,7 @@ export function executeActionPayload(
 
     if (isAuxiliaryEquipment(weapon) && !action.isBlock && weapon?.supportPulseOnHit) {
       skillHitGrantedBonus = true;
+      triggerActiveReactorLoading(state, 'support_or_guard_block', ctx);
       const sp = weapon.supportPulseOnHit;
       if (sp.shieldRestore) {
         state.shields.overloaded = false;
@@ -3032,6 +3044,7 @@ export function executeActionPayload(
   }
 
   if (actionId === 'reactor_aegis_pulse') {
+    triggerActiveReactorLoading(state, 'support_or_guard_block', ctx);
     restorePlayerLayer1Shield(state, 35, {
       canReigniteBrokenBasicField: true,
       endEnergyCooldown: true,
@@ -3064,6 +3077,9 @@ export function executeActionPayload(
       state.equipmentSlots?.utility,
       state.traitLine
     );
+    if (utilDef.shieldRestore > 0 || utilDef.armorRestore > 0) {
+      triggerActiveReactorLoading(state, 'support_or_guard_block', ctx);
+    }
     if (utilDef.shieldRestore > 0) {
       restorePlayerLayer1Shield(state, utilDef.shieldRestore, {
         canReigniteBrokenBasicField: true,
@@ -3534,6 +3550,7 @@ export function performAuxiliarySwap(
   state.activeActionId = null;
   state.skillTellTimer = 0;
   state.skillActionTimer = 0;
+  triggerActiveReactorLoading(state, 'weapon_swap');
 
   soundSystem.playPowerup();
   ctx?.say(swapMessage);
@@ -3559,6 +3576,8 @@ export interface ResolvedCombatSkill {
   damage?: number;
   damageType?: DamageType;
   heatCost?: number;
+  actionEnergyCost?: number;
+  channelEnergyPerSec?: number;
   cooldownSec?: number;
   currentCooldown: number;
   activatesReloadState?: boolean;
@@ -3724,6 +3743,13 @@ export function getResolvedCombatSkills(state: OrionState): ResolvedCombatSkills
     const comboStep =
       comboLen && comboLen > 0 ? ((state.meleeComboStep || 0) % comboLen) + 1 : undefined;
 
+    const rawEnergyCost = isBlock ? 0 : m?.actionEnergyCost ?? (movesetSlot === 0 ? weaponDef?.actionEnergyCost : 0) ?? 0;
+    const scaledEnergyCost =
+      rawEnergyCost > 0
+        ? Number((rawEnergyCost * (wpnModProfile?.actionEnergyCostMultiplier ?? 1.0)).toFixed(1))
+        : 0;
+    const isPowerTripped = (state.reactorSystem?.powerTripTimer || 0) > 0;
+
     return {
       id: actionId,
       cooldownKey,
@@ -3746,6 +3772,8 @@ export function getResolvedCombatSkills(state: OrionState): ResolvedCombatSkills
           ? wpnModProfile.effectiveDamageType
           : m?.damageType,
       heatCost: m?.heatCost,
+      actionEnergyCost: scaledEnergyCost > 0 ? scaledEnergyCost : undefined,
+      channelEnergyPerSec: m?.channelEnergyPerSec,
       cooldownSec: isBlock || movesetSlot === 0 ? 0 : m?.cooldownSec ?? 4.0,
       currentCooldown: separateCd,
       activatesReloadState,
@@ -3767,7 +3795,8 @@ export function getResolvedCombatSkills(state: OrionState): ResolvedCombatSkills
       isReloading: reloadRemaining > 0,
       isBlock,
       description: m?.description,
-      available: true,
+      available: !isPowerTripped,
+      unavailableReason: isPowerTripped ? '0-ENERGY POWER TRIP LOCKOUT' : undefined,
     };
   };
 
@@ -4201,7 +4230,11 @@ export function activateResolvedCombatSkill(
   ctx: OrionCombatContext,
   skillIndex: 1 | 2 | 3 | 4 | 5
 ): boolean {
-  if (state.activeActionId) {
+  if (state.activeActionId || (state.reactorSystem?.powerTripTimer || 0) > 0) {
+    if ((state.reactorSystem?.powerTripTimer || 0) > 0) {
+      soundSystem.playMenuBeep();
+      notifyOrionStateChange();
+    }
     return false;
   }
   if (state.activeSkillSlot !== null && state.activeSkillSlot !== 0) {
@@ -4284,6 +4317,23 @@ export function activateResolvedCombatSkill(
   const featMods = computeInterfaceFeatModifiers(state.equippedFeats || [], state);
   const gemCombatMods = getWeaponGemCombatModifiers(state, skill.weaponId);
   const heatPenaltyMult = state.gates?.loadPenalty?.heatMult ?? 1.0;
+  const wpnDef = skill.weaponId ? getWeaponDefinition(skill.weaponId) : undefined;
+
+  // v2.1 Action Energy Cost deduction for Special Skills 2–5
+  const rawEnergy = skill.actionEnergyCost ?? desc.actionEnergyCost ?? 0;
+  if (
+    !skill.isBlock &&
+    rawEnergy > 0 &&
+    !consumePlayerEnergy(state, rawEnergy, {
+      isCasterOrBeam:
+        wpnDef?.category === 'Casters' ||
+        skill.damageType === 'Beam' ||
+        desc.damageType === 'Beam',
+      ctx,
+    })
+  ) {
+    return false;
+  }
 
   const rawHeat = skill.heatCost ?? desc.heatCost ?? 0;
   if (rawHeat > 0) {
@@ -4299,7 +4349,6 @@ export function activateResolvedCombatSkill(
   const cdScale = clampTempoMultiplier(
     featMods.cooldownMult * gemCombatMods.skillCooldownMult * hwStats.cooldownMult
   );
-  const wpnDef = skill.weaponId ? getWeaponDefinition(skill.weaponId) : undefined;
   const isHeavyWeapon = wpnDef?.weightClass === 'heavy';
   const isArtilleryAssistActive =
     equipped.includes('artillery_assist') &&

@@ -139,7 +139,18 @@ export const SatchelArmoryTab: React.FC<SatchelArmoryTabProps> = ({
   const [selectedModSlotIndex, setSelectedModSlotIndex] = useState<number>(0);
   const [chassisGroup, setChassisGroup] = useState<ArmoryChassisGroup>('head');
   const [activeHardwareSlot, setActiveHardwareSlot] = useState<
-    'head' | 'optics' | 'sensoryA' | 'sensoryB' | 'plating' | 'reactor' | 'arms' | 'actuators' | 'legs'
+    | 'head'
+    | 'optics'
+    | 'sensoryA'
+    | 'sensoryB'
+    | 'plating'
+    | 'reactor'
+    | 'reactorStorage'
+    | 'reactorDischarge'
+    | 'reactorLoader'
+    | 'arms'
+    | 'actuators'
+    | 'legs'
   >('head');
   const [activeActionModCategory, setActiveActionModCategory] = useState<
     'melee' | 'ranged' | 'mobility'
@@ -168,7 +179,13 @@ export const SatchelArmoryTab: React.FC<SatchelArmoryTabProps> = ({
         if (s === 'head' || s === 'optics' || s === 'sensoryA' || s === 'sensoryB') {
           setChassisGroup('head');
           setActiveHardwareSlot(s);
-        } else if (s === 'plating' || s === 'reactor') {
+        } else if (
+          s === 'plating' ||
+          s === 'reactor' ||
+          s === 'reactorStorage' ||
+          s === 'reactorDischarge' ||
+          s === 'reactorLoader'
+        ) {
           setChassisGroup('torso');
           setActiveHardwareSlot(s);
         } else if (s === 'arms' || s === 'actuators') {
@@ -224,7 +241,13 @@ export const SatchelArmoryTab: React.FC<SatchelArmoryTabProps> = ({
       setChassisGroup('head');
       setActiveHardwareSlot(initialFocusSlot);
       setSelectedModSlotIndex(0);
-    } else if (initialFocusSlot === 'plating' || initialFocusSlot === 'reactor') {
+    } else if (
+      initialFocusSlot === 'plating' ||
+      initialFocusSlot === 'reactor' ||
+      initialFocusSlot === 'reactorStorage' ||
+      initialFocusSlot === 'reactorDischarge' ||
+      initialFocusSlot === 'reactorLoader'
+    ) {
       setCategory('chassis');
       setChassisGroup('torso');
       setActiveHardwareSlot(initialFocusSlot);
@@ -283,6 +306,9 @@ export const SatchelArmoryTab: React.FC<SatchelArmoryTabProps> = ({
       | 'sensoryB'
       | 'plating'
       | 'reactor'
+      | 'reactorStorage'
+      | 'reactorDischarge'
+      | 'reactorLoader'
       | 'arms'
       | 'actuators'
       | 'legs'
@@ -300,6 +326,12 @@ export const SatchelArmoryTab: React.FC<SatchelArmoryTabProps> = ({
         return eq.plating || '';
       case 'reactor':
         return eq.reactorCore || '';
+      case 'reactorStorage':
+        return eq.reactorStorage || '';
+      case 'reactorDischarge':
+        return eq.reactorDischarge || '';
+      case 'reactorLoader':
+        return eq.reactorLoader || '';
       case 'arms':
         return eq.arms || '';
       case 'actuators':
@@ -317,6 +349,9 @@ export const SatchelArmoryTab: React.FC<SatchelArmoryTabProps> = ({
       | 'sensoryB'
       | 'plating'
       | 'reactor'
+      | 'reactorStorage'
+      | 'reactorDischarge'
+      | 'reactorLoader'
       | 'arms'
       | 'actuators'
       | 'legs',
@@ -349,6 +384,15 @@ export const SatchelArmoryTab: React.FC<SatchelArmoryTabProps> = ({
         }
         break;
       }
+      case 'reactorStorage':
+        eq.reactorStorage = itemNameOrId;
+        break;
+      case 'reactorDischarge':
+        eq.reactorDischarge = itemNameOrId;
+        break;
+      case 'reactorLoader':
+        eq.reactorLoader = itemNameOrId;
+        break;
       case 'arms':
         eq.arms = itemNameOrId;
         if (eq.armor) eq.armor.arms = itemNameOrId;
@@ -361,6 +405,7 @@ export const SatchelArmoryTab: React.FC<SatchelArmoryTabProps> = ({
         if (eq.armor) eq.armor.legs = itemNameOrId;
         break;
     }
+    syncStateGates(state);
   };
 
   /**
@@ -1372,18 +1417,20 @@ export const SatchelArmoryTab: React.FC<SatchelArmoryTabProps> = ({
         <div className="p-2.5 bg-[#070b12] rounded-xs border border-[#334155] space-y-1">
           <div className="flex flex-wrap items-center justify-between gap-1">
             <span className="text-[10px] font-bold text-[#7dd3fc]">
-              ⚙ 0G PURE MECHANICAL / ELECTRONIC HARDWARE ({hwItem?.canonicalSlotLabel.toUpperCase() || 'SUB-MODULE'})
+              ⚙ 0G PURE MECHANICAL / PARALLEL REACTOR SUB-SYSTEM ({hwItem?.canonicalSlotLabel.toUpperCase() || 'SUB-MODULE'})
             </span>
             <span className="px-1.5 py-0.5 rounded-xs bg-[#1e293b] text-[#94a3b8] text-[9px] font-bold">
               0 GEMSTONE SOCKETS (0G)
             </span>
           </div>
           <div className="text-[9px] text-[#94a3b8] leading-snug">
+            Parallel Reactor Sub-Systems (<b className="text-[#e2e8f0]">Storage Reservoir</b>,{' '}
+            <b className="text-[#e2e8f0]">Discharge Busbar</b>, <b className="text-[#e2e8f0]">Active Loader</b>),
             Sensory Arrays (<b className="text-[#e2e8f0]">Sensory A / B</b>),{' '}
             <b className="text-[#e2e8f0]">Arm Actuators</b>, and{' '}
             <b className="text-[#e2e8f0]">Leg Striders</b> are pure mechanical or electronic
-            assemblies and do not expose crystalline gemstone sockets. Among internal sub-systems,
-            only <b className="text-[#fde047]">Reactor Cores (1G–2G)</b> and{' '}
+            assemblies (`0G`). Among internal sub-systems, only{' '}
+            <b className="text-[#fde047]">Reactor Cores (1G–2G)</b> and{' '}
             <b className="text-[#38bdf8]">Head Optics (1G)</b> house gemstone conduits.
           </div>
         </div>
@@ -2114,7 +2161,7 @@ export const SatchelArmoryTab: React.FC<SatchelArmoryTabProps> = ({
                     },
                     {
                       id: 'torso',
-                      label: 'Torso (Frame Plating + Reactor Core)',
+                      label: 'Torso (Plating + Core + 3 Reactor Sub-Mods)',
                       defaultSlot: 'plating' as const,
                     },
                     {
@@ -2162,7 +2209,10 @@ export const SatchelArmoryTab: React.FC<SatchelArmoryTabProps> = ({
                 : chassisGroup === 'torso'
                   ? [
                       { slot: 'plating' as const, label: 'Exterior: Frame Plating (Armor)' },
-                      { slot: 'reactor' as const, label: 'Sub-Mod 1: Reactor Core' },
+                      { slot: 'reactor' as const, label: 'Sub-Mod 1: Reactor Core (1–2G)' },
+                      { slot: 'reactorStorage' as const, label: 'Sub-Mod 2: Storage (0G)' },
+                      { slot: 'reactorDischarge' as const, label: 'Sub-Mod 3: Discharge (0G)' },
+                      { slot: 'reactorLoader' as const, label: 'Sub-Mod 4: Active Loader (0G)' },
                     ]
                   : chassisGroup === 'arms'
                     ? [

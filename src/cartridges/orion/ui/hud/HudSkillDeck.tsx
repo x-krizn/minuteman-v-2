@@ -656,7 +656,27 @@ export const HudSkillDeck: React.FC<HudSkillDeckProps> = ({
     });
   }
 
-  // 6. Debuffs, Lockouts & Warnings (Revealed, Overheat, Overloaded, Shield Break, Stagger/Down, Recoil)
+  // 6. Debuffs, Lockouts & Warnings (0E Trip, Negative Net E/s, Revealed, Overheat, Overloaded, Shield Break, Stagger/Down, Recoil)
+  if ((state.reactorSystem?.powerTripTimer || 0) > 0.01) {
+    spellHelpers.push({
+      id: 'zero_energy_trip',
+      kind: 'debuff',
+      label: '0E TRIP',
+      detail: `${(state.reactorSystem?.powerTripTimer || 0).toFixed(2)}s`,
+      title: '0-Energy Power Collapse — Active Channels Cut & 0.45s Action Lockout',
+      colorClass: 'border-[#ef4444] bg-[#450a0a]/95 text-[#fca5a5] animate-pulse',
+    });
+  } else if ((state.reactorSystem?.netEnergyBalancePerSec ?? 0) < -0.05) {
+    const netE = state.reactorSystem?.netEnergyBalancePerSec ?? 0;
+    spellHelpers.push({
+      id: 'negative_net_energy',
+      kind: 'debuff',
+      label: 'NET DRAIN',
+      detail: `${netE.toFixed(1)} E/s`,
+      title: `Negative Net Energy Balance (Gross ${state.reactorSystem?.grossEnergyPerSec.toFixed(1)} E/s < Upkeep ${state.reactorSystem?.constantUpkeepPerSec.toFixed(1)} E/s)`,
+      colorClass: 'border-[#fb923c] bg-[#431407]/90 text-[#fdba74]',
+    });
+  }
   if ((state.revealedTimer || 0) > 0.05) {
     spellHelpers.push({
       id: 'revealed',
@@ -914,6 +934,12 @@ export const HudSkillDeck: React.FC<HudSkillDeckProps> = ({
               title={
                 skill
                   ? `${skill.name}${devMode ? ` (${skill.id}${skill.weaponId ? ` · ${skill.weaponId}` : ''})` : ''} [${slotKeyBadges[idx]}]${
+                      skill.actionEnergyCost
+                        ? ` · ${skill.actionEnergyCost}E`
+                        : skill.channelEnergyPerSec
+                          ? ` · ${skill.channelEnergyPerSec}E/s`
+                          : ''
+                    }${typeof skill.heatCost === 'number' && skill.heatCost > 0 ? ` · ${skill.heatCost}HT` : ''}${
                       skill.isBlock
                         ? ' [Hold: 0.34s Perfect Block Window · No Cooldown]'
                         : isBasicBowCharge
@@ -1001,8 +1027,26 @@ export const HudSkillDeck: React.FC<HudSkillDeckProps> = ({
                   </span>
                 )}
 
-              {/* Overlaid Held Block / Perfect Window, Active Duration, or Cooldown/Reload Timer */}
-              {isHeldBlockSlot ? (
+              {/* Action Energy Cost Corner Pill (when > 0 and ready) */}
+              {!onCooldown &&
+                !isDurationActive &&
+                !isHeldBlockSlot &&
+                (skill?.actionEnergyCost || 0) > 0 && (
+                  <span
+                    className={`absolute top-0 right-0.5 text-[9px] font-black leading-none text-[#c084fc] tabular-nums ${OUTLINED_TEXT}`}
+                  >
+                    {Math.round(skill?.actionEnergyCost || 0)}E
+                  </span>
+                )}
+
+              {/* Overlaid Held Block / Perfect Window, Active Duration, 0E Trip, or Cooldown/Reload Timer */}
+              {(state.reactorSystem?.powerTripTimer || 0) > 0.01 ? (
+                <span
+                  className={`absolute inset-0 flex items-center justify-center text-[9px] font-black text-[#ef4444] tracking-tighter ${OUTLINED_TEXT}`}
+                >
+                  0E
+                </span>
+              ) : isHeldBlockSlot ? (
                 <span
                   className={`absolute inset-0 flex items-center justify-center text-[9px] font-black ${
                     isPerfectBlockActive ? 'text-[#38bdf8]' : 'text-[#bae6fd]'

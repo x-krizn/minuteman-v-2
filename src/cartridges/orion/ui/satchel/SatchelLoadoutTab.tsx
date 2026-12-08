@@ -16,6 +16,7 @@ import {
   findHardwareItemByNameOrId,
   getHardwareBaseWeight,
   getHardwareCapacityBonus,
+  getHardwareConstantUpkeep,
 } from '../../database/equipment/chassis_hardware';
 import {
   canBypassTwoHandRestriction,
@@ -125,6 +126,21 @@ export const WeaponStatReadout: React.FC<{
 
   const incBadges: string[] = [];
   const decBadges: string[] = [];
+
+  const effUpkeep = Math.max(
+    0,
+    (w.upkeepPerSec ?? 0) * (gemMods.modificationProfile?.upkeepMultiplier ?? 1)
+  );
+  const effActionE = Math.max(
+    0,
+    (w.actionEnergyCost ?? 0) * (gemMods.modificationProfile?.actionEnergyCostMultiplier ?? 1)
+  );
+  if (effUpkeep > 0) {
+    decBadges.push(`-${effUpkeep.toFixed(1)} E/s UPKEEP`);
+  }
+  if (effActionE > 0 && !isAdvEnergyShield) {
+    incBadges.push(`${effActionE.toFixed(1)}E / ACTION`);
+  }
 
   if (handling.proficiencyTier === 'mastered') {
     incBadges.push('FEAT MASTERED: −12% WINDUP · −18% RECOIL · +12% STG');
@@ -310,9 +326,10 @@ export const WeaponStatReadout: React.FC<{
             <span className="text-[#cbd5e1] font-bold">MOVESET: </span>
             {w.moveset
               .map((s) => {
+                const eCost = s.actionEnergyCost ?? w.actionEnergyCost ?? 0;
                 return `[S${s.slot} ${s.name}: ${
                   s.damage > 0 ? `${s.damage} ${s.damageType}` : s.damageType
-                } · ${s.cooldownSec}s CD · ${s.heatCost}H]`;
+                } · ${s.cooldownSec}s CD · ${s.heatCost}H${eCost > 0 ? ` · ${eCost}E` : ''}]`;
               })
               .join(' · ')}
           </div>
@@ -355,6 +372,40 @@ export const HardwareStatReadout: React.FC<{
 
   const incBadges: string[] = [];
   const decBadges: string[] = [];
+
+  const hwUpkeep = getHardwareConstantUpkeep(hw);
+  if (hwUpkeep > 0) {
+    decBadges.push(`-${hwUpkeep.toFixed(1)} E/s UPKEEP`);
+  }
+  if (hw.energyPerCycle && hw.cycleIntervalSec) {
+    const grossRate = hw.energyPerCycle / hw.cycleIntervalSec;
+    incBadges.push(
+      `+${hw.energyPerCycle}E / ${hw.cycleIntervalSec.toFixed(2)}s (${grossRate.toFixed(1)} E/s GROSS)`
+    );
+  }
+  if (hw.thermalEfficiency !== undefined) {
+    incBadges.push(`${Math.round(hw.thermalEfficiency * 100)}% THERM EFF`);
+  }
+  if (hw.passiveHeatVent !== undefined) {
+    incBadges.push(`${hw.passiveHeatVent}/s HEAT VENT`);
+  }
+  if (hw.maxEnergy || hw.maxEnergyDelta) {
+    const val = hw.maxEnergy ?? hw.maxEnergyDelta ?? 0;
+    if (val > 0) incBadges.push(`${hw.maxEnergy ? val : `+${val}`} MAX ENR`);
+    else decBadges.push(`${val} MAX ENR`);
+  }
+  if (hw.maxDischargePerSec || hw.maxDischargeRateDelta) {
+    const val = hw.maxDischargePerSec ?? hw.maxDischargeRateDelta ?? 0;
+    if (val > 0) incBadges.push(`${hw.maxDischargePerSec ? val : `+${val}`} E/s DISCHARGE`);
+    else decBadges.push(`${val} E/s DISCHARGE`);
+  }
+  if (hw.activeLoadEnergyPerEvent || hw.activeLoadingMode) {
+    incBadges.push(
+      hw.activeLoadEnergyPerEvent
+        ? `+${hw.activeLoadEnergyPerEvent}E ACTIVE LOAD`
+        : 'ACTIVE SIPHON'
+    );
+  }
 
   if (basePlatingCap > 0) incBadges.push(`${basePlatingCap} BASE CAP`);
   if (hwCap > 0) incBadges.push(`+${hwCap} CAP`);
@@ -485,6 +536,9 @@ export const SatchelLoadoutTab: React.FC<SatchelLoadoutTabProps> = ({
   const sensoryBItem = findHardwareItemByNameOrId(eq.sensoryB);
   const platingItem = findHardwareItemByNameOrId(eq.plating);
   const reactorItem = findHardwareItemByNameOrId(eq.reactorCore);
+  const reactorStorageItem = findHardwareItemByNameOrId(eq.reactorStorage);
+  const reactorDischargeItem = findHardwareItemByNameOrId(eq.reactorDischarge);
+  const reactorLoaderItem = findHardwareItemByNameOrId(eq.reactorLoader);
   const armsItem = findHardwareItemByNameOrId(eq.arms);
   const actuatorsItem = findHardwareItemByNameOrId(eq.armActuators);
   const legsItem = findHardwareItemByNameOrId(eq.legs);
@@ -561,6 +615,12 @@ export const SatchelLoadoutTab: React.FC<SatchelLoadoutTabProps> = ({
         return platingItem?.id || eq.plating || null;
       case 'reactor':
         return reactorItem?.id || eq.reactorCore || null;
+      case 'reactorStorage':
+        return reactorStorageItem?.id || eq.reactorStorage || null;
+      case 'reactorDischarge':
+        return reactorDischargeItem?.id || eq.reactorDischarge || null;
+      case 'reactorLoader':
+        return reactorLoaderItem?.id || eq.reactorLoader || null;
       case 'arms':
         return armsItem?.id || eq.arms || null;
       case 'actuators':
@@ -1370,7 +1430,10 @@ export const SatchelLoadoutTab: React.FC<SatchelLoadoutTabProps> = ({
       editingSlot === 'sensoryA' ||
       editingSlot === 'sensoryB' ||
       editingSlot === 'actuators' ||
-      editingSlot === 'reactor'
+      editingSlot === 'reactor' ||
+      editingSlot === 'reactorStorage' ||
+      editingSlot === 'reactorDischarge' ||
+      editingSlot === 'reactorLoader'
         ? editingSlot
         : 'plating';
 
@@ -1434,7 +1497,17 @@ export const SatchelLoadoutTab: React.FC<SatchelLoadoutTabProps> = ({
           if (eq.armor) eq.armor.generator = hw.id;
           if (hw.reactorFamily) state.reactor = hw.reactorFamily;
           break;
+        case 'reactorStorage':
+          eq.reactorStorage = hw.id;
+          break;
+        case 'reactorDischarge':
+          eq.reactorDischarge = hw.id;
+          break;
+        case 'reactorLoader':
+          eq.reactorLoader = hw.id;
+          break;
       }
+      syncStateGates(state);
       sayCtx.say(`EQUIPPED ${hw.name.toUpperCase()} IN ${hw.canonicalSlotLabel.toUpperCase()}`);
       setIsEditingLoadout(false);
       notifyOrionStateChange();
@@ -1728,6 +1801,20 @@ export const SatchelLoadoutTab: React.FC<SatchelLoadoutTabProps> = ({
                       </option>
                     ))}
                   </select>
+                )}
+
+                {state.reactorSystem && (
+                  <span
+                    className={`text-[9px] font-mono tabular-nums font-bold px-1.5 py-0.5 rounded-xs border ${
+                      state.reactorSystem.netEnergyBalancePerSec < 0
+                        ? 'bg-[#450a0a] text-[#fca5a5] border-[#ef4444]/60'
+                        : 'bg-[#052e16] text-[#86efac] border-[#22c55e]/50'
+                    }`}
+                    title={`Gross Generation: +${state.reactorSystem.grossEnergyPerSec.toFixed(1)} E/s | Constant Upkeep: -${state.reactorSystem.constantUpkeepPerSec.toFixed(1)} E/s`}
+                  >
+                    {state.reactorSystem.netEnergyBalancePerSec >= 0 ? '+' : ''}
+                    {state.reactorSystem.netEnergyBalancePerSec.toFixed(1)} E/s
+                  </span>
                 )}
 
                 <span
@@ -2208,6 +2295,58 @@ export const SatchelLoadoutTab: React.FC<SatchelLoadoutTabProps> = ({
             })}
 
             {renderCompactSlotRow({
+              slot: 'reactor',
+              title: 'REACTOR · CORE',
+              itemId: reactorItem?.id || eq.reactorCore || null,
+              itemName: reactorItem?.name || eq.reactorCore || 'None',
+              subtitle: reactorItem
+                ? `+${reactorItem.energyPerCycle ?? 18}E / ${(reactorItem.cycleIntervalSec ?? 1).toFixed(2)}s · ${Math.round((reactorItem.thermalEfficiency ?? 1) * 100)}% Eff · ${reactorItem.passiveHeatVent ?? 8}/s Vent`
+                : 'No Reactor Core',
+              wtLabel: `${reactorItem ? getHardwareBaseWeight(reactorItem) : 0} WT`,
+              accentColor: '#38bdf8',
+              badgeText: reactorItem?.reactorFamily?.toUpperCase(),
+            })}
+
+            {renderCompactSlotRow({
+              slot: 'reactorStorage',
+              title: 'REACTOR · STORAGE',
+              itemId: reactorStorageItem?.id || eq.reactorStorage || null,
+              itemName: reactorStorageItem?.name || eq.reactorStorage || 'None',
+              subtitle: reactorStorageItem
+                ? `${reactorStorageItem.maxEnergy ?? reactorStorageItem.maxEnergyDelta ?? 100} Max E · ${reactorStorageItem.description}`
+                : '0G Parallel Storage Reservoir',
+              wtLabel: `${reactorStorageItem ? getHardwareBaseWeight(reactorStorageItem) : 0} WT`,
+              accentColor: '#7dd3fc',
+              badgeText: '0G SUB',
+            })}
+
+            {renderCompactSlotRow({
+              slot: 'reactorDischarge',
+              title: 'REACTOR · DISCHARGE',
+              itemId: reactorDischargeItem?.id || eq.reactorDischarge || null,
+              itemName: reactorDischargeItem?.name || eq.reactorDischarge || 'None',
+              subtitle: reactorDischargeItem
+                ? `${reactorDischargeItem.maxDischargePerSec ?? reactorDischargeItem.maxDischargeRateDelta ?? 35} E/s Cap · ${reactorDischargeItem.description}`
+                : '0G Parallel Discharge Busbar',
+              wtLabel: `${reactorDischargeItem ? getHardwareBaseWeight(reactorDischargeItem) : 0} WT`,
+              accentColor: '#f59e0b',
+              badgeText: '0G SUB',
+            })}
+
+            {renderCompactSlotRow({
+              slot: 'reactorLoader',
+              title: 'REACTOR · LOADER',
+              itemId: reactorLoaderItem?.id || eq.reactorLoader || null,
+              itemName: reactorLoaderItem?.name || eq.reactorLoader || 'None',
+              subtitle: reactorLoaderItem
+                ? `Active Siphon · ${reactorLoaderItem.description}`
+                : '0G Parallel Active Loader',
+              wtLabel: `${reactorLoaderItem ? getHardwareBaseWeight(reactorLoaderItem) : 0} WT`,
+              accentColor: '#4ade80',
+              badgeText: '0G SUB',
+            })}
+
+            {renderCompactSlotRow({
               slot: 'arms',
               title: 'ARMS · APERTURE',
               itemId: armsItem?.id || eq.arms || null,
@@ -2551,6 +2690,9 @@ export const SatchelInventoryTab: React.FC<SatchelInventoryTabProps> = ({
       'legs',
       'plating',
       'reactor',
+      'reactorStorage',
+      'reactorDischarge',
+      'reactorLoader',
     ],
     mod: ['ALL', 'ranged', 'melee', 'mobility'],
     consumable: ['ALL', 'consumable', 'gemstone', 'relic'],

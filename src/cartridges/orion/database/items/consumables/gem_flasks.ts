@@ -140,8 +140,9 @@ export const demantoidFlaskItem: ItemWikiDefinition = {
   id: 'demantoid_flask',
   name: 'Demantoid Repair Flask',
   category: 'consumable',
-  description: 'Restores +50 Layer 2 Armor Durability (Layer 3 Frame HP cannot be field-repaired; requires a Campfire or Waygate).',
-  lore: 'Cleric-grade Demantoid suspension that seals outer armor plating. Out-of-place mech frames cannot be structurally repaired without specialized equipment, rare materials, and unknown ætheric magics.',
+  description:
+    'Restores +50 Layer 2 Armor Durability, vents -45 Reactor Heat immediately, and boosts Reactor Thermal Efficiency to 0.95 for 8.0s.',
+  lore: 'Cleric-grade Demantoid suspension that seals outer armor plating and stabilizes reactor thermal conduits.',
   buyPrice: 20,
   sellPrice: 8,
   iconColor: '#22c55e',
@@ -152,36 +153,55 @@ export const demantoidFlaskItem: ItemWikiDefinition = {
     anchor: 'bottom-center',
   },
   onUse(state: OrionState, ctx: OrionExecutionContext) {
-    if (state.armor.durability >= state.armor.maxDurability) {
-      ctx.say('ARMOR DURABILITY OPTIMAL');
+    if (
+      state.armor.durability >= state.armor.maxDurability &&
+      state.heat <= 0
+    ) {
+      ctx.say('ARMOR DURABILITY & REACTOR THERMAL OPTIMAL');
       return false;
     }
     state.armor.durability = Math.min(state.armor.maxDurability, state.armor.durability + 50);
+    state.heat = Math.max(0, state.heat - 45);
+    if (state.reactorSystem) {
+      state.reactorSystem.demantoidEfficiencyTimer = Math.max(
+        state.reactorSystem.demantoidEfficiencyTimer || 0,
+        8.0
+      );
+    }
     ctx.sound.playHeal();
-    ctx.say('DEMANTOID FLASK: +50 ARMOR DURABILITY');
+    ctx.say('DEMANTOID FLASK: +50 ARMOR, -45 HEAT & 95% THERMAL EFF (8S)');
     return true;
   },
 };
 
 /**
- * Canonical database definition for `kyaniteFlaskItem` (`Kyanite Arc Condensate`, id `'kyanite_flask'`, slot `'consumable'`) — Restores +60 Reactor Energy and resets all active Weapon & Trigger cooldowns..
+ * Canonical database definition for `kyaniteFlaskItem` (`Kyanite Arc Condensate`, id `'kyanite_flask'`, slot `'consumable'`) — Restores +60 Reactor Energy, clears any active power-trip lockout, resets skill cooldowns, and grants +20% Reactor Cadence for 8.0s.
  */
 export const kyaniteFlaskItem: ItemWikiDefinition = {
   id: 'kyanite_flask',
   name: 'Kyanite Arc Condensate',
   category: 'consumable',
-  description: 'Restores +60 Reactor Energy and resets all active Weapon & Trigger cooldowns.',
-  lore: 'Wizard-line Kyanite coolant that supercharges Ether conduits and clears skill timers.',
+  description:
+    'Restores +60 Reactor Energy, clears any 0-Energy power-trip lockout, resets weapon cooldowns, and grants +20% Reactor Cadence for 8.0s.',
+  lore: 'Wizard-line Kyanite coolant that supercharges Ether conduits, clears trip lockouts, and accelerates reactor generation cycles.',
   buyPrice: 30,
   sellPrice: 14,
   iconColor: '#38bdf8',
   iconSprite: { base64: FLASK_KYANITE_BASE64, cellWidth: 16, cellHeight: 16, anchor: 'bottom-center' },
   onUse(state: OrionState, ctx: OrionExecutionContext) {
     state.energy = Math.min(state.maxEnergy, state.energy + 60);
+    if (state.reactorSystem) {
+      state.reactorSystem.storedEnergy = state.energy;
+      state.reactorSystem.powerTripTimer = 0;
+      state.reactorSystem.kyaniteCadenceTimer = Math.max(
+        state.reactorSystem.kyaniteCadenceTimer || 0,
+        8.0
+      );
+    }
     state.skillCooldowns = [0, 0, 0, 0, 0];
     state.actionCooldowns = {};
     ctx.sound.playPowerup();
-    ctx.say('KYANITE FLASK: +60 ENERGY & COOLDOWNS RESET');
+    ctx.say('KYANITE FLASK: +60 ENERGY, TRIP CLEARED & +20% CADENCE (8S)');
     return true;
   },
 };

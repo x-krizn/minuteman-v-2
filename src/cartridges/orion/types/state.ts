@@ -18,6 +18,7 @@ import type {
   LevelBand,
   OrionDir,
   ReactorFamily,
+  ReactorSystemState,
   ShieldState,
   TraitLine,
   WeaponWeightClass,
@@ -147,6 +148,8 @@ export interface OrionState {
   heatDecayDelayTimer?: number;
   energy: number;
   maxEnergy: number;
+  /** v2.1 Dynamic Reactor & Energy Bus runtime state */
+  reactorSystem?: ReactorSystemState;
 
   // The Three Defense Layers
   shields: ShieldState;

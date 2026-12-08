@@ -73,6 +73,8 @@ export interface ShieldState {
   energyPhase?: EnergyShieldPhase;
   /** Break cooldown timer in seconds (max(1, floor(maxEnergyPool / 50) + cdDelta)) */
   cooldownTimer?: number;
+  /** Break cooldown total duration in seconds */
+  cooldownDuration?: number;
   /** Recharge rate in shield points per second during 'heat_charging' (30% -> 100%) */
   chargeRatePerSec?: number;
   /** Reactor Heat added per 1 Shield point restored during 'heat_charging' (default 0.25 = 4:1; 0.20 = 5:1; 0.1667 = 6:1; 0 = free) */
@@ -100,6 +102,56 @@ export interface ShieldState {
   overloaded: boolean;
   overloadTimer: number;
   rechargeDelay: number;
+}
+
+/**
+ * Dynamic Reactor & Energy Bus State (`v2.1` Reactor & Energy System Overhaul §1, §3, §4, §5, §10.1).
+ */
+export interface ReactorSystemState {
+  energyPerCycle: number;
+  cycleIntervalSec: number;
+  cycleTimer: number;
+  thermalEfficiency: number;
+  passiveHeatVent: number;
+  storedEnergy: number;
+  energy: number;
+  maxEnergy: number;
+  maxDischargePerSec: number;
+  maxDischargeRate: number;
+  rollingDischargeUsed: number;
+  rollingDischargeWindowSec: number;
+  totalConstantUpkeep: number;
+  constantUpkeepPerSec: number;
+  grossGenerationPerSec: number;
+  grossEnergyPerSec: number;
+  netEnergyBalancePerSec: number;
+  netEnergyPerSec: number;
+  powerTripTimer: number;
+  emergencyReserveCooldownTimer: number;
+  spinelSwapIcdTimer: number;
+  kyaniteCadenceTimer: number;
+  demantoidEfficiencyTimer: number;
+  overflowRoutingMode?:
+    | 'beam_overcharge'
+    | 'aegis_shunt'
+    | 'heat_vent'
+    | 'shield_pulse'
+    | null;
+  allowOvercurrentSurge?: boolean;
+  overcurrentHeatPerExcessE?: number;
+  shieldEmergencyShunt?: boolean;
+  activeLoadingMode?:
+    | 'rad_dynamo'
+    | 'kinetic_dynamo'
+    | 'vx_siphon'
+    | 'phase_siphon'
+    | 'sanc_cycler'
+    | 'sanc_harmonic'
+    | 'harmonic_cycler'
+    | 'hematite_turbine'
+    | 'spinel_flywheel'
+    | null;
+  emergencyReserveBuffer?: boolean;
 }
 
 /**

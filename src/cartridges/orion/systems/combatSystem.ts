@@ -15,15 +15,18 @@ import {
   getWeaponDefinition,
 } from '../database/equipment/weapons';
 import {
-  computeInterfaceFeatModifiers,
   getWeaponGemCombatModifiers,
   getWeaponGemVisuals,
   getWeaponInstanceEquipWeight,
   normalizeCanonicalFeatId,
-  resolveEquippedHardwareStats,
 } from '../database/progression';
 import { OrionCombatContext, OrionState } from '../types';
-import { notifyOrionStateChange } from './playerSystem';
+import {
+  consumePlayerEnergy,
+  notifyOrionStateChange,
+  triggerActiveReactorLoading,
+  updatePlayerEnergyBus,
+} from './playerSystem';
 import { updateBladeTrails } from './renderSystem';
 import { cycleTargetLock, triggerEntityFlash } from './combat/combatHelpers';
 import { applyDamageToLayers, resolveEnemyMeleeAttacks } from './combat/damageSystem';
@@ -44,7 +47,13 @@ export * from './combat/combatHelpers';
 export * from './combat/damageSystem';
 export * from './combat/projectileSystem';
 export * from './combat/skillExecution';
-export { ASSIGNABLE_ACTION_CATALOG, getResolvedActionDescriptor };
+export {
+  ASSIGNABLE_ACTION_CATALOG,
+  consumePlayerEnergy,
+  getResolvedActionDescriptor,
+  triggerActiveReactorLoading,
+  updatePlayerEnergyBus,
+};
 
 const DOUBLE_TAP_WINDOW_SEC = 0.26;
 const HOLD_TRIGGER_THRESHOLD_SEC = 0.22;
@@ -197,33 +206,50 @@ export function handleCombatInput(
     }
 
     if (h.x && state.isChargingBow) {
-      if (state.isReloading || state.activeActionId) {
+      if (
+        state.isReloading ||
+        state.activeActionId ||
+        (state.reactorSystem?.powerTripTimer || 0) > 0
+      ) {
         state.isChargingBow = false;
         state.bowChargeTimer = 0;
       } else {
-        const prevRatio = (state.bowChargeTimer || 0) / maxCharge;
-        state.bowChargeTimer = Math.min(maxCharge, (state.bowChargeTimer || 0) + dt);
-        const newRatio = state.bowChargeTimer / maxCharge;
-        if (prevRatio < 1.0 && newRatio >= 1.0) {
-          soundSystem.playSelect();
-          triggerEntityFlash(state, '#fde047', 0.12, 'sweet');
-        }
-        if (Math.random() < 0.45) {
-          const ang = Math.random() * Math.PI * 2;
-          const dist = 10 + (1 - newRatio) * 8;
-          state.particles.push({
-            x: state.x + Math.cos(ang) * dist,
-            y: state.y + Math.sin(ang) * dist,
-            z: state.z + 6,
-            vx: -Math.cos(ang) * 28,
-            vy: -Math.sin(ang) * 28,
-            vz: 4,
-            life: 0.18,
-            maxLife: 0.18,
-            color: newRatio >= 0.85 ? '#fde047' : weapon.bladeTrailColor || '#38bdf8',
-            size: newRatio >= 0.85 ? 2.5 : 1.8,
-            fade: true,
-          });
+        const bowHoldDrainMult = modProfile?.statModifiers.bowDrawHoldDrainMultiplier ?? 1.0;
+        const channelDrain =
+          (skill0?.channelEnergyPerSec ?? 3.5) * bowHoldDrainMult * dt;
+        if (
+          !consumePlayerEnergy(state, channelDrain, {
+            isChannelOrBoost: true,
+            ctx,
+          })
+        ) {
+          state.isChargingBow = false;
+          state.bowChargeTimer = 0;
+        } else {
+          const prevRatio = (state.bowChargeTimer || 0) / maxCharge;
+          state.bowChargeTimer = Math.min(maxCharge, (state.bowChargeTimer || 0) + dt);
+          const newRatio = state.bowChargeTimer / maxCharge;
+          if (prevRatio < 1.0 && newRatio >= 1.0) {
+            soundSystem.playSelect();
+            triggerEntityFlash(state, '#fde047', 0.12, 'sweet');
+          }
+          if (Math.random() < 0.45) {
+            const ang = Math.random() * Math.PI * 2;
+            const dist = 10 + (1 - newRatio) * 8;
+            state.particles.push({
+              x: state.x + Math.cos(ang) * dist,
+              y: state.y + Math.sin(ang) * dist,
+              z: state.z + 6,
+              vx: -Math.cos(ang) * 28,
+              vy: -Math.sin(ang) * 28,
+              vz: 4,
+              life: 0.18,
+              maxLife: 0.18,
+              color: newRatio >= 0.85 ? '#fde047' : weapon.bladeTrailColor || '#38bdf8',
+              size: newRatio >= 0.85 ? 2.5 : 1.8,
+              fade: true,
+            });
+          }
         }
       }
     } else if (!h.x && state.isChargingBow) {
@@ -417,7 +443,6 @@ export function updateCombat(
   ctx: OrionCombatContext,
   dt: number
 ): void {
-  const featMods = computeInterfaceFeatModifiers(state.equippedFeats || [], state);
   const equipped = (state.equippedFeats || []).map((id) => normalizeCanonicalFeatId(id));
 
   if (state.weaponSwapCooldown > 0) {
@@ -714,15 +739,8 @@ export function updateCombat(
     }
   }
 
-  if ((state.heatDecayDelayTimer || 0) > 0) {
-    state.heatDecayDelayTimer = Math.max(0, (state.heatDecayDelayTimer || 0) - dt);
-  } else if (state.heat > 0 && !state.isContinuousBoosting) {
-    const hwStats = resolveEquippedHardwareStats(state);
-    state.heat = Math.max(
-      0,
-      state.heat - 11 * featMods.heatVentMult * hwStats.heatVentMult * dt
-    );
-  }
+  // ─── v2.1 Dynamic Per-Frame Energy Bus, Discrete Pulse Cycles & Thermal Venting ───
+  updatePlayerEnergyBus(state, ctx, dt);
 
   if (state.activeSkillSlot !== null || state.activeActionId) {
     const currentWeaponId =

@@ -270,6 +270,9 @@ export type StaticSubModSlotId =
   | 'structure'
   | 'integration'
   | 'reactor'
+  | 'reactorStorage'
+  | 'reactorDischarge'
+  | 'reactorLoader'
   | 'legs'
   | 'mobility';
 
@@ -381,6 +384,8 @@ export interface WeaponComponentStatModifiers {
   heatPerHitAbsorbedDelta?: number;
   internalAmmoDelta?: number;
   projectileVelocityMultDelta?: number;
+  upkeepMultDelta?: number;
+  actionEnergyCostMultDelta?: number;
 }
 
 /**
@@ -673,6 +678,12 @@ export interface OrionEquipmentSlots {
   utility: string | null;
   legs?: string | null;
   reactorCore?: string | null;
+  /** v2.1 Parallel Reactor Sub-System I: Storage (0G) */
+  reactorStorage?: string | null;
+  /** v2.1 Parallel Reactor Sub-System II: Discharge (0G) */
+  reactorDischarge?: string | null;
+  /** v2.1 Parallel Reactor Sub-System III: Active Loading (0G) */
+  reactorLoader?: string | null;
   sensoryA?: string | null;
   sensoryB?: string | null;
   aux3?: string | null;
@@ -866,6 +877,9 @@ export interface ExteriorArmorSocketEvalResult {
  */
 export type SubSystemSlot =
   | 'reactor'
+  | 'reactorStorage'
+  | 'reactorDischarge'
+  | 'reactorLoader'
   | 'optics'
   | 'sensory_a'
   | 'sensory_b'
@@ -904,6 +918,41 @@ export interface SubSystemStatDelta {
   staggerDamagePct?: number;
   lightRadius?: number;
   enablesInertiaHud?: boolean;
+  /** v2.1 Core Reactor & Parallel Sub-System Meta-Stats */
+  energyPerCycle?: number;
+  cycleIntervalSec?: number;
+  thermalEfficiency?: number;
+  passiveHeatVent?: number;
+  maxEnergy?: number;
+  maxEnergyDelta?: number;
+  maxDischargePerSec?: number;
+  upkeepPerSec?: number;
+  upkeepMultDelta?: number;
+  actionEnergyCostMultDelta?: number;
+  activeLoadingPulsePct?: number;
+  dashEnergyCostMultDelta?: number;
+  reactorOutputPct?: number;
+  reactorCadencePct?: number;
+  thermalEfficiencyDelta?: number;
+  emergencyReserveBuffer?: boolean;
+  overflowRoutingMode?:
+    | 'beam_overcharge'
+    | 'aegis_shunt'
+    | 'heat_vent'
+    | 'shield_pulse'
+    | null;
+  allowOvercurrentSurge?: boolean;
+  activeLoadingMode?:
+    | 'rad_dynamo'
+    | 'kinetic_dynamo'
+    | 'vx_siphon'
+    | 'phase_siphon'
+    | 'sanc_cycler'
+    | 'sanc_harmonic'
+    | 'harmonic_cycler'
+    | 'hematite_turbine'
+    | 'spinel_flywheel'
+    | null;
 }
 
 /**
@@ -1076,6 +1125,10 @@ export interface WeaponDefinition {
   passiveArmorBonus?: number;
   /** Passive Light stat bonus in tiles when equipped in Main Hand, Side Hand, or Aux */
   passiveLightBonus?: number;
+  /** v2.1 Constant Energy Upkeep (E/s) while equipped (`0 E/s` when a slot3 Energy Shield is broken) */
+  upkeepPerSec?: number;
+  /** v2.1 Active Burst Energy Draw (E) on basic attack/draw/salvo or per blocked hit */
+  actionEnergyCost?: number;
   /** Default blade trail or projectile color when unmodified */
   bladeTrailColor?: string;
   /** Manufacturer model code for Magitech Purist Relics (e.g. `'S-3'`, `'TI-110'`, `'B-55'`, `'CL-210'`) */

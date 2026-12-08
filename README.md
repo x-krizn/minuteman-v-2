@@ -37,7 +37,7 @@
    - [7.1 All 115 Canonical Weapons Across the 8 Weapon Classes (`72 Custom` + `37 Magitech` + `6 Legendary` + `3 Lore-Bound Relics` + `9 Starting-Kit Field Weapons`)](#71-all-115-canonical-weapons-across-the-8-weapon-classes-72-custom--37-magitech--6-legendary--3-lore-bound-relics--9-starting-kit-field-weapons)
    - [7.2 All 65 Bespoke Weapon Modification Components (`29 Crafted` + `36 Looted`)](#72-all-65-bespoke-weapon-modification-components-29-crafted--36-looted)
    - [7.3 Core Frame Platings (`10 Coreplates`) & Cyclopean Dwarf Forge Armor Blueprints (`4 Blueprints` · `12 Recipes`)](#73-core-frame-platings-10-coreplates--cyclopean-dwarf-forge-armor-blueprints-4-blueprints--12-recipes)
-   - [7.4 Core Systems, Reactors & Energy Storage (`11 Modules`)](#74-core-systems-reactors--energy-storage-11-modules)
+   - [7.4 Core Systems, Reactors (`11 Modules`) & Parallel `0G` Reactor Sub-Systems (`15 Modules`: `Storage`, `Discharge`, `Active Loading`)](#74-core-systems-reactors--energy-storage-11-modules)
    - [7.5 Tactical Utility (`Action 6`), Assignable Hardware/Reactor Trigger Modules & Mobility Kit `[B]` (`13 Modules` + Built-In Mobility Kit)](#75-tactical-utility-action-6-assignable-hardwarereactor-trigger-modules--mobility-kit-b-13-modules--built-in-mobility-kit)
    - [7.6 Head Dome Plates (`10`), Optics (`9`) & Battlefield Sensory Arrays (`16`)](#76-head-dome-plates-10-optics-9--battlefield-sensory-arrays-16)
    - [7.7 Arm Aperture Plates (`10`), Arm Actuators (`9`) & Leg Striders (`9`)](#77-arm-aperture-plates-10-arm-actuators-9--leg-striders-9)
@@ -89,10 +89,10 @@ Project Orion can be played using the on-screen virtual handheld pad, keyboard, 
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────┐
-│ [SHIELD BAR] ████████░░  (Layer 1: Regenerating Energy Barrier)         │
+│ [SHIELD BAR] ████████░░  (Layer 1: Three-Class Shield System v2.1)      │
 │ [ARMOR BAR]  ███████░░░  (Layer 2: Physical Mitigation & Durability)    │
 │ [FRAME HP]   ██████████  (Layer 3: 200 Fixed Structural Integrity)      │
-│ [REACTOR]    ▓▓▓▓░░░░░░  (Heat / Energy / Presence Commit Gauge)        │
+│ [REACTOR]    ▓▓▓▓░░░░░░  (v2.1 Energy Bus, Pulse Tick, Net E/s & Heat)  │
 ├─────────────────────────────────────────────────────────────────────────┤
 │                                                                         │
 │          (Clean 160×144 Viewport — Zero Coordinate Metadata)            │
@@ -179,6 +179,15 @@ Incoming damage cascades sequentially through three distinct defensive layers, b
 │ • Reaching 0 Frame Integrity results in chassis destruction.      │
 └───────────────────────────────────────────────────────────────────┘
 ```
+
+#### The `v2.1` Dynamic Energy Bus & `0-Energy` Collapse Law
+- **Discrete Reactor Pulse Cycles (`+E / Cycle` at `Cycle Interval`)**: Your equipped Core Reactor (`slot: 'reactor'`) does not regenerate energy as a flat static percentage. Instead, it pulses discrete energy bursts (`+14E` to `+34E`) every `0.75s–1.40s` (`grossEnergyPerSec = energyPerCycle / cycleIntervalSec`), visualized by a live cycle tick progress bar beneath your HUD Energy gauge.
+- **Constant Upkeep (`E/s`) vs. Action Energy Demand (`E / Action`)**: Every equipped weapon and internal hardware piece draws continuous background power (`upkeepPerSec`), while active attacks, skills, `[B]` thruster dashes (`12E` tap / `18 E/s` hold), and bow hold-to-charge (`8 E/s`) draw from your stored energy reservoir (`maxEnergy`, governed by your `0G` **Storage Sub-System**) up to your **Discharge Rate Cap** (`maxDischargeRate`, governed by your `0G` **Discharge Sub-System**). Whenever constant upkeep exceeds gross generation (`Net E/s < 0`), a high-contrast **`-X.X E/s`** drain warning appears on the HUD and Tactical State Bar.
+- **`0-Energy` Power-Trip Collapse (`0.45s` Lockout)**: Depleting stored Energy to **`0`** triggers an immediate system collapse (`0E TRIP`):
+  1. **Active Channeled Abilities & Continuous Boost Terminate** immediately.
+  2. **Layer 1 Shields Collapse**: Basic Aether Fields shatter into a `5.0s` overload break, and Advanced Energy Shield Pools drop to `0` and enter their full Break Cooldown (`floor(MaxPool / 50)` sec).
+  3. **Weapon & Mobility Lockout (`0.45s`)**: All weapon firing, skill execution, and `[B]` dashes are locked out for `0.45s` while the reactor emergency-charges back to `15%` capacity (`+15` emergency Heat spike).
+- **Active Loading Sub-Systems (`0G`)**: Your equipped **Active Loader** (`slot: 'reactorLoader'`) siphons instant energy (`+6E` to `+16E`) and/or vents heat directly into your bus whenever you trigger its combat condition (`melee_hit`, `melee_combo_finisher`, `dash_activation`, `timed_parry`, `backstab_or_sweet_spot`, `support_or_guard_block`, `weapon_swap`).
 
 > [!WARNING]
 > **Corrosive Bog Water**: Standing in bog water (`~`) corrodes **Layer 2 Armor Durability** over time on *both* you and your enemies. Lure heavily armored threats into the mire to strip their plating—or stay on dry ruins brick (`:`) to protect your own.
@@ -282,12 +291,12 @@ You never need to read equations to master inertia—just remember the **Dynamic
     - **`Magitech` Subtype (`37` Unique Purist Relics)**: Share the same 8 Weapon Classes and 9 Functional Weapon Types per class while defining named manufacturer relics governed by **Four Hardware Architecture Tiers** (`0–3` open physical component mounts + `1G` dedicated Factory Resonance Gem Socket) and **Purist Resonance Passives** paired with the 22 Specialist Martial Stances and 5 Core Feat Chains (`C-03`, `C-04`, `C-10`, `C-14`, `C-18`).
     - **`Legendary` Subtype (`6` Playable Folklore Artifacts across 5 World Entries + `3` Lore-Bound Companion Mounts)**: Reject standard physical components (`allowStandardMods: false`) and elemental gemstones (`maxGemSlots: 0`). Each carries a permanent rule-breaking **Engine Hook** (`LegendaryEngineHook`) tied to its origin world's folklore, and 3 of the 5 entries expose **1 Lore-Bound Companion Mount** (*The Scabbard of Avalon* on *Excalibur*, *Juuchi Yosamu* on *Yawarakai-Te*, and *Medusa's Head* on *Aegis*).
   - **Non-Sequential Slot Order & `CONTACT`-Only Damage Conversion**: Install, replace, or strip modifications in **any slot order** (`Slot 1`, `Slot 2`, or `Slot 3`). Only **`CONTACT`** domain components can convert a weapon's Action 1 `DamageType`.
-  - **Physical Domain Separation (`30` Exterior Armor Pieces + `54` Internal Chassis Sub-Systems = `84` Total Chassis Hardware Items)**: Only exterior armor (**`10` Core Frame Platings**, **`10` Head Dome Plates**, **`10` Arm Aperture Plates**) and **Shields** grant Layer 2 Armor (`Durability`, `Rating`, `Threshold`). Internal sub-modules (**`11` Reactors & Energy Storage**, **`9` Optics Suites**, **`16` Sensory A/B Arrays**, **`9` Arm Actuators**, **`9` Leg Striders**) and non-`Shields` weapon components strictly grant **`0` Armor** (`durability: 0, rating: 0, threshold: 0`) and instead tune vision radius, accuracy, tell duration, attack mass, stability, heat venting, cooldowns, mobility, and weight capacity.
+  - **Physical Domain Separation (`30` Exterior Armor Pieces + `69` Internal Chassis Sub-Systems = `99` Total Chassis Hardware Items)**: Only exterior armor (**`10` Core Frame Platings**, **`10` Head Dome Plates**, **`10` Arm Aperture Plates**) and **Class III Physical Shields** grant Layer 2 Armor (`Durability`, `Rating`, `Threshold`). Internal sub-modules (**`11` Core Reactors & Primary Reservoirs**, **`15` Parallel `0G` Reactor Sub-Systems** across `Storage`/`Discharge`/`Active Loading`, **`9` Optics Suites**, **`16` Sensory A/B Arrays**, **`9` Arm Actuators**, **`9` Leg Striders**) and non-`Shields` weapon components strictly grant **`0` Armor** (`durability: 0, rating: 0, threshold: 0`) and instead tune energy bus parameters, vision radius, accuracy, tell duration, attack mass, stability, heat venting, cooldowns, mobility, and weight capacity.
   - **Internal Sub-Systems Taxonomy (`Mech-Unique Tech` vs. `Material-Type Components`) & Restricted `0G / 1G / 2G` Gem Socket Law**:
-    - **`mech_unique_tech` (`39` Modules)**: Proprietary manufacturer assemblies (PNSY, RAD, Trinity, VX, Arcanum, Sanctum, Crystal Dynamics, Black Earth, Federated, NDS, Solbright) recovered from starting kits and Camelot post-boss chambers/caches.
+    - **`mech_unique_tech` (`48` Modules)**: Proprietary manufacturer assemblies (PNSY, RAD, Trinity, VX, Arcanum, Sanctum, Crystal Dynamics, Black Earth, Federated, NDS, Solbright) recovered from starting kits and Camelot post-boss chambers/caches (including `9` `0G` parallel reactor sub-systems).
     - **`material_looted` (`4` Modules)**: Universal field-salvaged material sub-modules (*Quartz-Etched Thermal-Vent Lens*, *Copper-Braid Capacitor Grid*, *Torsion-Spring Counterweight Joints*, *Baffled Radiator-Strut Legs*) dropped by enemies and field caches.
-    - **`material_crafted` (`11` Modules)**: Synthesized at the Armory Workbench using **`25–45` Scrap + `1–3` Gemstones** (`scrapCost` + `gemCosts`); never drop in random world loot.
-    - **Restricted Internal Gem Socket Law**: Only **`reactor`** (`2G` on the `6` Mech-Unique Reactors; `1G` on the `2` Energy Storage Reservoirs and `3` Material-Crafted Reactors; duplicate gems scale `[1.0, 0.7]`) and **`optics`** (`1G` on all `9` Optics Suites) accept socketed Gemstones. Pure mechanical and electronic slots (**`sensoryA`**, **`sensoryB`**, **`actuators`**, **`legs`**) are strictly **`0G`** (`maxGemSlots: 0`).
+    - **`material_crafted` (`17` Modules)**: Synthesized at the Armory Workbench using **`25–45` Scrap + `1–3` Gemstones** (`scrapCost` + `gemCosts`); never drop in random world loot (including `6` crafted `0G` parallel reactor sub-systems).
+    - **Restricted Internal Gem Socket Law**: Only **`reactor`** (`2G` on the `6` Mech-Unique Reactors; `1G` on the `2` Energy Storage Reservoirs and `3` Material-Crafted Reactors; duplicate gems scale `[1.0, 0.7]`) and **`optics`** (`1G` on all `9` Optics Suites) accept socketed Gemstones. Pure mechanical, electronic, and parallel reactor sub-system slots (**`reactorStorage`**, **`reactorDischarge`**, **`reactorLoader`**, **`sensoryA`**, **`sensoryB`**, **`actuators`**, **`legs`**) are strictly **`0G`** (`maxGemSlots: 0`).
   - **Starter/Post-Boss Reliquaries (`Sets 0–5`) vs. Cyclopean Dwarf Forge Blueprints (`Sets 12–15`)**:
     - **`starter_post_boss` (`Sets 0–5` · `18` Pieces)**: The 6 Heritage Sets (`BWI Bastion`, `Fire & Ice Fortress`, `Dawnforge Guardian`, `Shadowcraft Recon`, `Arcanum Heavy Projector`, `Sanctum Support`) begin equipped on their respective Starting Loadout Kits and can be recovered from post-boss reliquary chambers (`!query.enemyType`—never dropped directly by normal enemies).
     - **`forge_blueprint` (`Sets 12–15` · `12` Pieces across `4` Blueprints)**: **Set 12 (`Camelot Knight Errant`)**, **Set 13 (`Novarin Steppe Outrider`)**, **Set 14 (`Novarin Royal Keshig`)**, and **Set 15 (`Novarin Iron Tarkhan`)** never drop as ready-to-wear gear. Pilots recover their **4 Armor Blueprints** (`bp_armor_camelot_knight`, `bp_armor_novarin_outrider`, `bp_armor_novarin_keshig`, `bp_armor_novarin_tarkhan`) from Reliquary Chests and forge each piece at the **Cyclopean Dwarf Forge** inside the Armory using **Scrap + Gemstones**.
@@ -834,23 +843,45 @@ The 6 deprecated core-only variant IDs (`hw_plating_reactive`, `hw_plating_harde
 
 ---
 
-### 7.4 Core Systems, Reactors & Energy Storage (`11 Modules`)
+### 7.4 Core Systems, Reactors (`11 Modules`) & Parallel `0G` Reactor Sub-Systems (`15 Modules`)
 
-All 11 Frame Mod 1 (`slot: 'reactor'`) items—comprising **6 `mech_unique_tech` Heritage Reactors (`2G`)**, **2 `mech_unique_tech` Energy Storage Reservoirs (`1G`)**, and **3 `material_crafted` Reactor Sub-Modules (`1G`)**:
+#### 1. All 11 Core Reactors & Primary Reservoirs (`slot: 'reactor'`, `1G–2G`)
+All 11 Frame Mod 1 (`slot: 'reactor'`) items—comprising **6 `mech_unique_tech` Heritage Reactors (`2G`)**, **2 `mech_unique_tech` Energy Storage Reservoirs (`1G`)**, and **3 `material_crafted` Reactor Sub-Modules (`1G`)**—with their canonical `v2.1` discrete pulse generation and thermal parameters:
 
-| ID | Reactor / Storage Name | Origin & Heritage / Recipe | Reactor Family | Capacity Bonus | Weight | Gem Slots | Domain Modifiers & Zero-Sum Trade-Off |
+| ID | Reactor / Storage Name | Origin & Heritage / Recipe | Family | Pulse Cycle (`Gross E/s`) | Therm Eff / Vent | Cap / WT / Gems | Domain Modifiers & Zero-Sum Trade-Off |
 | :--- | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
-| `reactor_pnsy_turbine_mk4` | **PNSY Alchemic Turbine Core Mk.IV** | `mech_unique_tech` (`Warrior · PNSY`) | `Ichor` | `+24 WT` | `8 WT` | `2G` | `+12%` Heat Venting, `-4%` Cooldowns / `-3` Gyro Stability |
-| `reactor_rad_battleheart_mk5` | **RAD Battleheart Ether Reactor Mk.V** | `mech_unique_tech` (`Marauder · RAD`) | `Ichor` | `+26 WT` | `14 WT` | `2G` | `+16%` Heat Venting, `+6` Shield, `+6` Stability / `-3%` Stride Speed |
-| `reactor_ti_manaheart_mk4` | **TI Manaheart Reactor Mk.IV** | `mech_unique_tech` (`Guardian · Trinity`) | `Mana` | `+24 WT` | `8 WT` | `2G` | `+14` Shield Capacity, `+8%` Heat Venting / `+3%` Swing Windup |
-| `reactor_vx_phantom_mk3` | **VX Phantom Core Mk.III** | `mech_unique_tech` (`Rogue · VX`) | `Ether` | `+28 WT` | `4 WT` | `2G` | `+14%` Heat Venting, `-6%` Cooldowns / `-4` Stability |
-| `reactor_arc_infinite_well_mk6` | **ARC Infinite Well Reactor Mk.VI** | `mech_unique_tech` (`Wizard · Arcanum`) | `Ether` | `+26 WT` | `8 WT` | `2G` | `+12` Shield Capacity, `+12%` Heat Venting, `-6%` Cooldowns / `-4` Stability |
-| `reactor_sanc_heartwell_mk4` | **SANC Heartwell Reactor Mk.IV** | `mech_unique_tech` (`Cleric · Sanctum`) | `Mana` | `+24 WT` | `8 WT` | `2G` | `+12` Shield Capacity, `-6%` Cooldowns, `+8%` Heat Venting / `-3` Strike Mass |
-| `storage_cd_erd_lodestone` | **Crystal Dynamics ERD Lodestone** | `mech_unique_tech` (`Warrior · Storage`) | `Ichor` | `+24 WT` | `8 WT` | `1G` | `-8%` Cooldowns, `+10%` Heat Venting / `-3` Gyro Stability |
-| `storage_vx_shadow_capacitor` | **VX Shadow Capacitor** | `mech_unique_tech` (`Rogue · Storage`) | `Ether` | `+28 WT` | `4 WT` | `1G` | `-8%` Cooldowns, `+12%` Heat Venting / `-5` Stability |
-| `reactor_crafted_hematite_furnace` | **Synthesized Ichor Overbore Core** | `material_crafted` (`40 Scrap + 2 Hematite + 1 Carnelian`) | `Ichor` | `+28 WT` | `18 WT` | `1G` | `+18%` Heat Venting, `-6%` Cooldowns / `+18 WT` Heavy Boiler Mass |
-| `reactor_crafted_moonstone_well` | **Synthesized Harmonic Mana Condenser** | `material_crafted` (`35 Scrap + 1 Moonstone + 1 Demantoid`) | `Mana` | `+18 WT` | `11 WT` | `1G` | `+20` Shield Capacity, `+10%` Heat Venting / `+11 WT` & lower `+18 WT` Cap |
-| `reactor_crafted_rubellite_well` | **Synthesized Ether Phase-Well Core** | `material_crafted` (`35 Scrap + 1 Rubellite + 1 Kyanite`) | `Ether` | `+22 WT` | `6 WT` | `1G` | `+14` Shield, `-8%` Cooldowns, `+10%` Heat Venting / `-5` Gyro Stability |
+| `reactor_pnsy_turbine_mk4` | **PNSY Alchemic Turbine Core Mk.IV** | `mech_unique_tech` (`Warrior · PNSY`) | `Ichor` | `+16E / 0.80s` (`20.0 E/s`) | `1.05` · `10.5/s` | `+24` / `8 WT` / `2G` | `+12%` Heat Venting, `-4%` Cooldowns / `-3` Gyro Stability |
+| `reactor_rad_battleheart_mk5` | **RAD Battleheart Ether Reactor Mk.V** | `mech_unique_tech` (`Marauder · RAD`) | `Ichor` | `+28E / 1.25s` (`22.4 E/s`) | `1.10` · `12.0/s` | `+26` / `14 WT` / `2G` | `+16%` Heat Venting, `+6` Shield, `+6` Stability / `-3%` Stride Speed |
+| `reactor_ti_manaheart_mk4` | **TI Manaheart Reactor Mk.IV** | `mech_unique_tech` (`Guardian · Trinity`) | `Mana` | `+20E / 1.00s` (`20.0 E/s`) | `0.90` · `8.5/s` | `+24` / `8 WT` / `2G` | `+14` Shield Capacity, `+8%` Heat Venting / `+3%` Swing Windup |
+| `reactor_vx_phantom_mk3` | **VX Phantom Core Mk.III** | `mech_unique_tech` (`Rogue · VX`) | `Ether` | `+14E / 0.75s` (`18.7 E/s`) | `0.85` · `9.5/s` | `+28` / `4 WT` / `2G` | `+14%` Heat Venting, `-6%` Cooldowns / `-4` Stability |
+| `reactor_arc_infinite_well_mk6` | **ARC Infinite Well Reactor Mk.VI** | `mech_unique_tech` (`Wizard · Arcanum`) | `Ether` | `+26E / 1.10s` (`23.6 E/s`) | `0.95` · `10.0/s` | `+26` / `8 WT` / `2G` | `+12` Shield Capacity, `+12%` Heat Venting, `-6%` Cooldowns / `-4` Stability |
+| `reactor_sanc_heartwell_mk4` | **SANC Heartwell Reactor Mk.IV** | `mech_unique_tech` (`Cleric · Sanctum`) | `Mana` | `+21E / 0.95s` (`22.1 E/s`) | `0.88` · `9.0/s` | `+24` / `8 WT` / `2G` | `+12` Shield Capacity, `-6%` Cooldowns, `+8%` Heat Venting / `-3` Strike Mass |
+| `storage_cd_erd_lodestone` | **Crystal Dynamics ERD Lodestone** | `mech_unique_tech` (`Warrior · Storage`) | `Ichor` | `+24E / 1.15s` (`20.9 E/s`) | `1.00` · `9.0/s` | `+24` / `8 WT` / `1G` | `+35` Max Energy, `-8%` Cooldowns, `+10%` Heat Venting / `-3` Stability |
+| `storage_vx_shadow_capacitor` | **VX Shadow Capacitor** | `mech_unique_tech` (`Rogue · Storage`) | `Ether` | `+16E / 0.85s` (`18.8 E/s`) | `0.82` · `9.5/s` | `+28` / `4 WT` / `1G` | `+25` Max Energy, `-8%` Cooldowns, `+12%` Heat Venting / `-5` Stability |
+| `reactor_crafted_hematite_furnace` | **Synthesized Ichor Overbore Core** | `material_crafted` (`40 Scrap + 2 Hematite + 1 Carnelian`) | `Ichor` | `+34E / 1.40s` (`24.3 E/s`) | `1.18` · `13.5/s` | `+28` / `18 WT` / `1G` | `+18%` Heat Venting, `-6%` Cooldowns / `+18 WT` Heavy Boiler Mass |
+| `reactor_crafted_moonstone_well` | **Synthesized Harmonic Mana Condenser** | `material_crafted` (`35 Scrap + 1 Moonstone + 1 Demantoid`) | `Mana` | `+22E / 1.05s` (`21.0 E/s`) | `0.85` · `9.5/s` | `+18` / `11 WT` / `1G` | `+20` Shield Capacity, `+10%` Heat Venting / `+11 WT` & lower `+18 WT` Cap |
+| `reactor_crafted_rubellite_well` | **Synthesized Ether Phase-Well Core** | `material_crafted` (`35 Scrap + 1 Rubellite + 1 Kyanite`) | `Ether` | `+20E / 0.90s` (`22.2 E/s`) | `0.92` · `10.0/s` | `+22` / `6 WT` / `1G` | `+14` Shield, `-8%` Cooldowns, `+10%` Heat Venting / `-5` Gyro Stability |
+
+#### 2. All 15 Parallel `0G` Reactor Sub-Systems (`Storage`, `Discharge`, `Active Loading`)
+Alongside the primary Core Reactor (`slot: 'reactor'`), every chassis mounts three `0G` parallel reactor sub-systems (`reactorStorage`, `reactorDischarge`, `reactorLoader`) that shape energy capacity, burst throughput, and combat kinetic/thermal siphoning:
+
+| ID | Sub-System Name | Slot | Origin & Recipe / Heritage | WT | Energy Bus Payload & Zero-Sum Trade-Off |
+| :--- | :--- | :---: | :--- | :---: | :--- |
+| `rstore_vx_micro_cell` | **VX Low-Mass Micro-Cell** | `reactorStorage` | `mech_unique_tech` (`Rogue · VX`) | `1 WT` | `+15` Max Energy, `-6%` Cycle Interval / `-10` E/s Max Discharge Cap |
+| `rstore_cd_lodestone_bank` | **CD Lodestone Accumulator Bank** | `reactorStorage` | `mech_unique_tech` (`Warrior/Guardian · CD`) | `4 WT` | `+45` Max Energy, `+4` Stability / `+4 WT` Mass |
+| `rstore_arc_well_reservoir` | **ARC Deep-Well Æther Reservoir** | `reactorStorage` | `mech_unique_tech` (`Wizard/Cleric/Marauder · ARC`) | `6 WT` | `+75` Max Energy, `+8` Shield / `+6%` Cycle Interval |
+| `rstore_crafted_kyanite_stack` | **Synthesized Kyanite Condenser Stack** | `reactorStorage` | `material_crafted` (`30 Scrap + 1 Kyanite + 1 Rubellite`) | `5 WT` | `+60` Max Energy, `-5%` Thermal Efficiency (cooler) / `-3` Stability |
+| `rstore_crafted_moonstone_tank` | **Synthesized Moonstone Buffer Tank** | `reactorStorage` | `material_crafted` (`30 Scrap + 1 Moonstone + 1 Titanite`) | `6 WT` | `+50` Max Energy, `+12` Shield Capacity / `+5%` Cycle Interval |
+| `rdisch_arc_flux_busbar` | **ARC High-Flux Busbar** | `reactorDischarge` | `mech_unique_tech` (`Wizard/Marauder · ARC`) | `3 WT` | `+35` E/s Max Discharge Cap, `+6%` Damage / `+8%` Thermal Efficiency (hotter) |
+| `rdisch_ti_aegis_shunt` | **TI Aegis Current Shunt** | `reactorDischarge` | `mech_unique_tech` (`Guardian/Cleric · Trinity`) | `3 WT` | `+15` E/s Max Discharge Cap, `-10%` Thermal Efficiency (cooler), `+8` Shield / `-4%` Stride Speed |
+| `rdisch_pnsy_overcurrent_relay` | **PNSY Overcurrent Surge Relay** | `reactorDischarge` | `mech_unique_tech` (`Warrior/Rogue · PNSY`) | `2 WT` | `+25` E/s Max Discharge Cap, `-6%` Cooldowns / `-15` Max Energy |
+| `rdisch_crafted_rubellite_rail` | **Synthesized Rubellite Surge Rail** | `reactorDischarge` | `material_crafted` (`30 Scrap + 1 Rubellite + 1 Spinel`) | `4 WT` | `+45` E/s Max Discharge Cap / `+12%` Thermal Efficiency (hotter), `-20` Max Energy |
+| `rdisch_crafted_demantoid_vent` | **Synthesized Demantoid Cryo-Shunt** | `reactorDischarge` | `material_crafted` (`30 Scrap + 1 Demantoid + 1 Moonstone`) | `4 WT` | `+10` E/s Max Discharge, `-15%` Thermal Efficiency, `+2.5/s` Passive Heat Vent / `-5%` Cycle Cadence |
+| `rload_rad_kinetic_dynamo` | **RAD Kinetic-Impact Dynamo** | `reactorLoader` | `mech_unique_tech` (`Warrior/Marauder · RAD`) | `3 WT` | Restores **`+10E`** (`0.45s` ICD) on `melee_hit` or `melee_combo_finisher` / `+3 WT` Mass |
+| `rload_vx_phase_siphon` | **VX Phase-Slip Induction Siphon** | `reactorLoader` | `mech_unique_tech` (`Rogue · VX`) | `2 WT` | Restores **`+12E`** and vents **`-6 Heat`** (`0.60s` ICD) on `dash_activation`, `backstab_or_sweet_spot`, or `timed_parry` / `-10` Max Energy |
+| `rload_sanc_harmonic_cycler` | **SANC Harmonic Guard Cycler** | `reactorLoader` | `mech_unique_tech` (`Guardian/Cleric/Wizard · SANC`) | `3 WT` | Restores **`+11E`** and vents **`-5 Heat`** (`0.50s` ICD) on `support_or_guard_block`, `timed_parry`, or `weapon_swap` / `+4%` Cycle Interval |
+| `rload_crafted_hematite_turbine` | **Synthesized Hematite Impact Turbine** | `reactorLoader` | `material_crafted` (`30 Scrap + 1 Hematite + 1 Carnelian`) | `5 WT` | Restores **`+16E`** (`0.55s` ICD) on `melee_combo_finisher` or `melee_hit` / `+8%` Thermal Efficiency |
+| `rload_crafted_spinel_flywheel` | **Synthesized Spinel Tempo Flywheel** | `reactorLoader` | `material_crafted` (`25 Scrap + 1 Spinel + 1 Charoite`) | `2 WT` | Restores **`+9E`** (`0.35s` ICD) on `dash_activation` or `weapon_swap` / `-15` Max Energy |
 
 ---
 

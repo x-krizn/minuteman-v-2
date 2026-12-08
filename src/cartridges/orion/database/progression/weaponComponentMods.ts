@@ -181,6 +181,10 @@ export interface ResolvedWeaponModificationProfile {
   internalAmmoDelta: number;
   /** Projectile velocity multiplier (`1.0 + sum(projectileVelocityMultDelta)`) */
   projectileVelocityMultiplier: number;
+  /** Energy v2.1: Constant upkeep multiplier (`1.0 + sum(upkeepMultDelta)`) */
+  upkeepMultiplier: number;
+  /** Energy v2.1: Active burst energy cost multiplier (`1.0 + sum(actionEnergyCostMultDelta)`) */
+  actionEnergyCostMultiplier: number;
   /** Alias for `populatedSlotCount` (count of occupied component slots `0..3`) */
   occupiedSlotCount: number;
   /** Alias for `socketedGems` across all installed components */
@@ -242,6 +246,8 @@ export interface ResolvedWeaponModificationProfile {
     heatPerHitAbsorbedDelta: number;
     internalAmmoDelta: number;
     projectileVelocityMultiplier: number;
+    upkeepMultiplier: number;
+    actionEnergyCostMultiplier: number;
   };
 }
 
@@ -824,6 +830,8 @@ export function resolveWeaponModificationProfile(
   let heatPerHitAbsorbedDelta = 0;
   let internalAmmoDelta = 0;
   let projectileVelocityMultDelta = 0;
+  let upkeepMultDelta = 0;
+  let actionEnergyCostMultDelta = 0;
 
   let effectiveAction1Mode: Action1Mode = baseAction1Mode;
   let behavioralOverride: Action1Override | null = null;
@@ -895,6 +903,8 @@ export function resolveWeaponModificationProfile(
     guardMitigationMultDelta += s.guardMitigationMultDelta ?? 0;
     internalAmmoDelta += s.internalAmmoDelta ?? 0;
     projectileVelocityMultDelta += s.projectileVelocityMultDelta ?? 0;
+    upkeepMultDelta += s.upkeepMultDelta ?? 0;
+    actionEnergyCostMultDelta += s.actionEnergyCostMultDelta ?? 0;
 
     if (mod.action1Override) {
       const a1 = mod.action1Override;
@@ -1139,17 +1149,27 @@ export function resolveWeaponModificationProfile(
         impulseMultDelta += 0.1;
         rangedImpulseMultDelta += 0.1;
         tempoDelta -= 0.04;
+        if (
+          weaponClass === 'Blades: Straight' ||
+          weaponClass === 'Blades: Curved' ||
+          weaponClass === 'Impact & Axes' ||
+          weaponClass === 'Spears'
+        ) {
+          upkeepMultDelta -= 0.15;
+        }
         break;
       case 'titanite':
         stabilityDelta += 2;
         break;
       case 'demantoid':
         heatCostMultDelta -= 0.1;
+        upkeepMultDelta -= 0.1;
         projectileVelocityMultDelta -= 0.04;
         break;
       case 'kyanite':
         projectileVelocityMultDelta += 0.1;
         rangeMultDelta += 0.08;
+        actionEnergyCostMultDelta -= 0.1;
         heatCostMultDelta += 0.05;
         break;
       case 'charoite':
@@ -1159,6 +1179,9 @@ export function resolveWeaponModificationProfile(
       case 'rubellite':
         bcuMultDelta += 0.08;
         heatCostMultDelta += 0.08;
+        if (weaponClass === 'Casters') {
+          actionEnergyCostMultDelta -= 0.12;
+        }
         break;
       case 'hematite':
         heatVentOnHit += 2;
@@ -1279,6 +1302,12 @@ export function resolveWeaponModificationProfile(
     internalAmmoDelta,
     projectileVelocityMultiplier: Number(
       Math.max(0.5, 1 + projectileVelocityMultDelta).toFixed(2)
+    ),
+    upkeepMultiplier: Number(
+      Math.max(0.3, 1 + upkeepMultDelta).toFixed(2)
+    ),
+    actionEnergyCostMultiplier: Number(
+      Math.max(0.3, 1 + actionEnergyCostMultDelta).toFixed(2)
     ),
   };
 

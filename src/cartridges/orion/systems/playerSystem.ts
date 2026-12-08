@@ -38,6 +38,7 @@ import {
   createStarterGemPouch,
   doesPilotMeetFeatEquipmentRequirement,
   evaluateActiveSpecialistStance,
+  findHardwareItemByNameOrId,
   GEMSTONE_REGISTRY,
   getActiveLegendaryEngineHooks,
   getLevelBand,
@@ -66,6 +67,7 @@ import {
   OrionCombatContext,
   OrionSavedPilotEntry,
   OrionState,
+  ReactorSystemState,
   TraitLine,
 } from '../types';
 import {
@@ -249,9 +251,19 @@ function applySerializedSaveDataToState(
   }
   if (data.equipmentSlots && typeof data.equipmentSlots === 'object') {
     const baseSlots = createInitialEquipmentSlots(state.traitLine);
+    const mergedUnlocked = Array.from(
+      new Set([
+        ...(baseSlots.unlockedEquipment || []),
+        ...(data.equipmentSlots.unlockedEquipment || []),
+      ])
+    );
     state.equipmentSlots = {
       ...baseSlots,
       ...data.equipmentSlots,
+      reactorStorage: data.equipmentSlots.reactorStorage || baseSlots.reactorStorage,
+      reactorDischarge: data.equipmentSlots.reactorDischarge || baseSlots.reactorDischarge,
+      reactorLoader: data.equipmentSlots.reactorLoader || baseSlots.reactorLoader,
+      unlockedEquipment: mergedUnlocked,
       installedWeaponComponentSlots:
         data.equipmentSlots.installedWeaponComponentSlots ||
         baseSlots.installedWeaponComponentSlots ||
@@ -1464,7 +1476,642 @@ export function syncStateGates(state: OrionState): OrionCapabilityGates {
     state.currentMu || 0
   );
 
+  syncPlayerReactorSystem(state);
+
   return gates;
+}
+
+/**
+ * Active Reactor Loading Event types (`Energy System Overhaul Specification v2.1` §4.3 & §9).
+ */
+export type ActiveReactorLoadingEvent =
+  | 'dash_start'
+  | 'melee_combo_finisher'
+  | 'melee_hit'
+  | 'backstab_or_sweet_spot'
+  | 'blink_through_enemy'
+  | 'support_or_guard_block'
+  | 'timed_parry'
+  | 'weapon_swap';
+
+/**
+ * Resolves and synchronizes `state.reactorSystem` from the pilot's equipped Core Reactor,
+ * the 3 parallel `0G` Reactor Sub-Systems (`reactorStorage`, `reactorDischarge`, `reactorLoader`),
+ * equipped weapon/shield/hardware constant upkeep demands, and active Feat contracts (`v2.1` §2–§9).
+ */
+export function syncPlayerReactorSystem(state: OrionState): ReactorSystemState {
+  const hwStats = resolveEquippedHardwareStats(state);
+  const activeFeats = (state.equippedFeats || [])
+    .map((fid) => normalizeCanonicalFeatId(fid))
+    .filter((fid) => doesPilotMeetFeatEquipmentRequirement(state, fid).met);
+
+  const hasOverpressuredCore =
+    activeFeats.includes('radiant_overflow') || activeFeats.includes('overcharge');
+  const hasPlasmaConduit =
+    activeFeats.includes('overclock_guard') || activeFeats.includes('energy_redistribution');
+  const hasCoreOverclock = activeFeats.includes('core_overclock');
+  const hasCapacitorBank =
+    activeFeats.includes('convergence_field') || activeFeats.includes('font_of_power');
+  const hasHeavyFrameRigging =
+    activeFeats.includes('tree1_heavy_frame') || activeFeats.includes('tree1_superheavy_frame');
+  const hasShieldHarmonics =
+    activeFeats.includes('stabilizer_pulse') || activeFeats.includes('empowered_ward');
+  const hasSiegeWard = activeFeats.includes('siege_ward');
+  const hasDarkMatterShift =
+    (activeFeats.includes('shadow_step') || activeFeats.includes('shadow_sanctuary')) &&
+    ((state.darkMatterConcealmentTimer || 0) > 0 || (state.stealthDrTimer || 0) > 0);
+
+  const prev = state.reactorSystem;
+
+  // 1. Core Reactor Meta-Stats + Feat Contracts (§3.2 & §9)
+  let energyPerCycle = hwStats.energyPerCycle;
+  if (hasOverpressuredCore) {
+    energyPerCycle = Math.round(energyPerCycle * 1.25);
+  }
+  let cycleIntervalSec = hwStats.cycleIntervalSec;
+  if (hasCoreOverclock) {
+    cycleIntervalSec = Math.max(0.28, Number((cycleIntervalSec / 1.15).toFixed(2)));
+  }
+  let thermalEfficiency = hwStats.thermalEfficiency;
+  if (hasOverpressuredCore) {
+    thermalEfficiency -= 0.1;
+  }
+  if (hasPlasmaConduit) {
+    thermalEfficiency += 0.1;
+  }
+  thermalEfficiency = Math.max(0.4, Math.min(0.95, Number(thermalEfficiency.toFixed(2))));
+
+  const passiveHeatVent = hwStats.passiveHeatVent;
+  const maxEnergy = Math.max(
+    40,
+    hwStats.maxEnergy + (hasCapacitorBank ? 30 : 0)
+  );
+  const maxDischargePerSec = Math.max(
+    18,
+    hwStats.maxDischargePerSec + (hasCapacitorBank ? 10 : 0)
+  );
+
+  // 2. Constant Upkeep Drain (`E/s`) across Hardware + Weapons + Slot 3 Aux (§2.1, §2.2, §5.2, §6.3)
+  let weaponAndAuxUpkeep = 0;
+  const slot1Id = state.equipmentSlots?.slot1 || state.equippedWeapons?.[0] || null;
+  const slot2Id = state.equipmentSlots?.slot2 || null;
+  const slot3Id = state.equipmentSlots?.slot3 || null;
+  const is2HGrip =
+    state.equipmentSlots?.mainGrip === '2h' ||
+    Boolean(slot1Id && isTwoHandOnlyWeapon(slot1Id, state));
+
+  const computeWeaponUpkeep = (wpnId: string | null | undefined, isHolsteredSide: boolean): number => {
+    if (!wpnId || isHolsteredSide) return 0;
+    const def = getWeaponDefinition(wpnId);
+    if (!def) return 0;
+    // §6.3: When an Advanced Energy Shield enters its post-break cooldown phase, its constant upkeep drops to 0.0 E/s
+    if (
+      isAdvancedEnergyShieldEquipment(wpnId) &&
+      (state.shields.energyPhase === 'cooldown' || state.shields.overloaded)
+    ) {
+      return 0;
+    }
+    const baseUpkeep = def.upkeepPerSec ?? 0;
+    if (baseUpkeep <= 0) return 0;
+    const modProf = getWeaponGemCombatModifiers(state, wpnId).modificationProfile;
+    let mult = modProf?.upkeepMultiplier ?? 1.0;
+    if (
+      hasHeavyFrameRigging &&
+      def.equipmentRole === 'melee' &&
+      def.weightClass === 'heavy'
+    ) {
+      mult *= 0.8;
+    }
+    if (isAdvancedEnergyShieldEquipment(wpnId)) {
+      if (hasShieldHarmonics) mult *= 0.75;
+      const isStationary = Math.hypot(state.vx || 0, state.vy || 0) < 3.0;
+      if (hasSiegeWard && isStationary) mult *= 0.6;
+    }
+    return baseUpkeep * mult;
+  };
+
+  weaponAndAuxUpkeep += computeWeaponUpkeep(slot1Id, false);
+  if (slot2Id && slot2Id !== slot1Id) {
+    // §5.2: A holstered 1H weapon in Slot 2 while mainGrip === '2h' is powered down and draws 0.0 E/s
+    weaponAndAuxUpkeep += computeWeaponUpkeep(slot2Id, is2HGrip);
+  }
+  if (slot3Id && slot3Id !== slot1Id && slot3Id !== slot2Id) {
+    weaponAndAuxUpkeep += computeWeaponUpkeep(slot3Id, false);
+  }
+
+  let hardwareUpkeep = hwStats.hardwareUpkeepPerSec;
+  if (hasHeavyFrameRigging) {
+    hardwareUpkeep *= 0.92;
+  }
+
+  const rawTotalUpkeep =
+    (hardwareUpkeep + weaponAndAuxUpkeep) * Math.max(0.25, 1 + hwStats.upkeepMultDelta);
+  const totalConstantUpkeep = Number(Math.max(0, rawTotalUpkeep).toFixed(2));
+
+  // 3. Gross Generation & Net Energy Balance (`E/s`)
+  const kyaniteActive = (prev?.kyaniteCadenceTimer || 0) > 0;
+  const effectiveInterval = kyaniteActive ? cycleIntervalSec / 1.2 : cycleIntervalSec;
+  const hematiteTurbineBonus =
+    hwStats.activeLoadingMode === 'hematite_turbine' && state.heat > 50 ? 4.5 : 0;
+  const stealthShiftBonus = hasDarkMatterShift ? 3.0 : 0;
+  const grossGenerationPerSec = Number(
+    (energyPerCycle / Math.max(0.2, effectiveInterval) + hematiteTurbineBonus + stealthShiftBonus).toFixed(2)
+  );
+  const netEnergyBalancePerSec = Number(
+    (grossGenerationPerSec - totalConstantUpkeep).toFixed(2)
+  );
+
+  state.maxEnergy = maxEnergy;
+  if (typeof state.energy !== 'number' || Number.isNaN(state.energy)) {
+    state.energy = maxEnergy;
+  } else if (prev && prev.maxEnergy !== maxEnergy && maxEnergy > prev.maxEnergy) {
+    state.energy = Math.min(maxEnergy, state.energy + (maxEnergy - prev.maxEnergy));
+  } else {
+    state.energy = Math.min(maxEnergy, Math.max(0, state.energy));
+  }
+
+  const nextSys: ReactorSystemState = {
+    energyPerCycle,
+    cycleIntervalSec,
+    cycleTimer: prev ? Math.min(cycleIntervalSec, prev.cycleTimer) : 0,
+    thermalEfficiency,
+    passiveHeatVent,
+    storedEnergy: state.energy,
+    energy: state.energy,
+    maxEnergy,
+    maxDischargePerSec,
+    maxDischargeRate: maxDischargePerSec,
+    rollingDischargeUsed: prev?.rollingDischargeUsed ?? 0,
+    rollingDischargeWindowSec: prev?.rollingDischargeWindowSec ?? 0,
+    totalConstantUpkeep,
+    constantUpkeepPerSec: totalConstantUpkeep,
+    grossGenerationPerSec,
+    grossEnergyPerSec: grossGenerationPerSec,
+    netEnergyBalancePerSec,
+    netEnergyPerSec: netEnergyBalancePerSec,
+    powerTripTimer: prev?.powerTripTimer ?? 0,
+    emergencyReserveCooldownTimer: prev?.emergencyReserveCooldownTimer ?? 0,
+    spinelSwapIcdTimer: prev?.spinelSwapIcdTimer ?? 0,
+    kyaniteCadenceTimer: prev?.kyaniteCadenceTimer ?? 0,
+    demantoidEfficiencyTimer: prev?.demantoidEfficiencyTimer ?? 0,
+    overflowRoutingMode: hwStats.overflowRoutingMode,
+    allowOvercurrentSurge: hwStats.allowOvercurrentSurge || hasCoreOverclock,
+    overcurrentHeatPerExcessE:
+      hwStats.overcurrentHeatPerExcessE > 0
+        ? hwStats.overcurrentHeatPerExcessE
+        : hasCoreOverclock
+          ? 1.5
+          : 0,
+    shieldEmergencyShunt: hwStats.shieldEmergencyShunt,
+    activeLoadingMode: hwStats.activeLoadingMode,
+    emergencyReserveBuffer: hwStats.emergencyReserveBuffer,
+  };
+
+  state.reactorSystem = nextSys;
+  return nextSys;
+}
+
+/**
+ * Triggers Zero-Energy (`0 E`) Power-Trip Collapse (`Energy System Overhaul Specification v2.1` §6.2):
+ * 1. If `emergencyReserveBuffer` (`ARC Well-Reservoir Expansion`) is ready (`20s` CD), injects `+18` Energy at `1 E` instead of tripping.
+ * 2. Otherwise sets `storedEnergy = 0`, `powerTripTimer = 0.45`, interrupts active attacks/channels/boosts,
+ *    and forces Layer 1 Shield collapse (`advanced_energy` enters break cooldown; `basic_field` sets `basicBroken = true`).
+ */
+export function triggerZeroEnergyCollapse(
+  state: OrionState,
+  ctx?: OrionCombatContext
+): boolean {
+  const sys = state.reactorSystem || syncPlayerReactorSystem(state);
+
+  if (sys.emergencyReserveBuffer && sys.emergencyReserveCooldownTimer <= 0) {
+    sys.emergencyReserveCooldownTimer = 20.0;
+    state.energy = Math.min(sys.maxEnergy, 19);
+    sys.storedEnergy = state.energy;
+    soundSystem.playPowerup();
+    triggerEntityFlash(state, '#38bdf8', 0.16, 'shield');
+    ctx?.spawnParticles(
+      state.x,
+      state.y,
+      state.z + 10,
+      10,
+      '#38bdf8',
+      'RESERVE BUFFER (+18 E)'
+    );
+    ctx?.say('ARC WELL-RESERVOIR EMERGENCY RESERVE TRIGGERED (+18 ENERGY · 20S CD)');
+    notifyOrionStateChange();
+    return false;
+  }
+
+  state.energy = 0;
+  sys.storedEnergy = 0;
+  sys.powerTripTimer = Math.max(sys.powerTripTimer, 0.45);
+
+  // Interrupt active attack, channel, bow draw, or booster
+  state.activeSkillSlot = null;
+  state.activeActionId = null;
+  state.activeSkillCooldownKey = null;
+  state.skillTellTimer = 0;
+  state.skillActionTimer = 0;
+  state.combatQueuedChainShot = false;
+  state.isChargingBow = false;
+  state.bowChargeTimer = 0;
+  state.isBoosterDashing = false;
+  state.isContinuousBoosting = false;
+  state.bHoldTimer = 0;
+
+  // Immediate Layer 1 Shield Collapse (§6.2.1)
+  if (state.shields.mode === 'advanced_energy') {
+    state.shields.capacity = 0;
+    state.shields.energyPool = 0;
+    state.shields.energyPhase = 'cooldown';
+    state.shields.overloaded = true;
+    const breakCd = state.shields.cooldownDuration || 3.5;
+    state.shields.cooldownTimer = Math.max(state.shields.cooldownTimer || 0, breakCd);
+    state.shields.overloadTimer = state.shields.cooldownTimer;
+  } else {
+    state.shields.basicBroken = true;
+    state.shields.overloaded = true;
+    state.shields.capacity = 0;
+  }
+
+  soundSystem.playMenuBeep();
+  triggerEntityFlash(state, '#f43f5e', 0.22, 'stagger');
+  ctx?.spawnParticles(
+    state.x,
+    state.y,
+    state.z + 10,
+    12,
+    '#f43f5e',
+    '0-ENERGY POWER TRIP! (0.45S)'
+  );
+  ctx?.say('0-ENERGY POWER COLLAPSE — SHIELD OFFLINE & 0.45S POWER-TRIP LOCKOUT!');
+  notifyOrionStateChange();
+  return true;
+}
+
+/**
+ * Consumes player Energy for discrete actions or continuous channels (`v2.1` §4.2 & §6.2):
+ * - Enforces `powerTripTimer > 0` lockout.
+ * - Checks `maxDischargePerSec` ceiling across the rolling 1.0s discharge window:
+ *   - If `allowOvercurrentSurge` (`PNSY Over-Current Relay` / `3.V1 Core Overclock`) is active, allows exceeding the cap by converting excess `E` into Reactor Heat (`+1.5` Heat per excess `E`).
+ *   - If `shieldEmergencyShunt` (`TI Aegis Emergency Shunt`) is active and `state.energy < amount`, shunts missing energy from active Layer 1 Energy Shield Pool at `1.25:1`.
+ *   - If the action would drop `state.energy <= 0`, triggers `triggerZeroEnergyCollapse`.
+ */
+export function consumePlayerEnergy(
+  state: OrionState,
+  rawAmount: number,
+  options?: {
+    isChannelOrBoost?: boolean;
+    isCasterOrBeam?: boolean;
+    ctx?: OrionCombatContext;
+  }
+): boolean {
+  if (rawAmount <= 0) return true;
+  const sys = state.reactorSystem || syncPlayerReactorSystem(state);
+
+  if (sys.powerTripTimer > 0) {
+    if (!options?.isChannelOrBoost) {
+      soundSystem.playMenuBeep();
+      options?.ctx?.say(
+        `REACTOR POWER-TRIP LOCKOUT (${sys.powerTripTimer.toFixed(2)}S)`
+      );
+      notifyOrionStateChange();
+    }
+    return false;
+  }
+
+  let amount = rawAmount;
+  if (options?.isCasterOrBeam) {
+    const activeFeats = (state.equippedFeats || [])
+      .map((fid) => normalizeCanonicalFeatId(fid))
+      .filter((fid) => doesPilotMeetFeatEquipmentRequirement(state, fid).met);
+    if (
+      activeFeats.includes('overclock_guard') ||
+      activeFeats.includes('energy_redistribution')
+    ) {
+      amount *= 0.9;
+    }
+  }
+  amount = Number(Math.max(0, amount).toFixed(2));
+  if (amount <= 0) return true;
+
+  // Check 1.0s rolling discharge ceiling for discrete actions
+  if (!options?.isChannelOrBoost) {
+    const projectedDischarge = sys.rollingDischargeUsed + amount;
+    if (projectedDischarge > sys.maxDischargePerSec) {
+      if (sys.allowOvercurrentSurge) {
+        const excessE = projectedDischarge - sys.maxDischargePerSec;
+        const surgeHeat = excessE * (sys.overcurrentHeatPerExcessE || 1.5);
+        state.heat = Math.min(state.maxHeat, state.heat + surgeHeat);
+        state.heatDecayDelayTimer = Math.max(state.heatDecayDelayTimer || 0, 0.45);
+        options?.ctx?.spawnParticles(
+          state.x,
+          state.y,
+          state.z + 8,
+          5,
+          '#fb923c',
+          `OVER-CURRENT (+${Math.round(surgeHeat)} HT)`
+        );
+      } else {
+        soundSystem.playMenuBeep();
+        options?.ctx?.say(
+          `DISCHARGE BUS CAP REACHED (${Math.round(sys.maxDischargePerSec)} E/S MAX)`
+        );
+        notifyOrionStateChange();
+        return false;
+      }
+    }
+  }
+
+  // TI Aegis Emergency Shunt: draw missing energy from active Layer 1 Energy Shield Pool at 1.25 Shield per 1 Energy
+  let remainingCost = amount;
+  if (
+    sys.shieldEmergencyShunt &&
+    state.energy < remainingCost &&
+    state.shields.mode === 'advanced_energy' &&
+    !state.shields.overloaded &&
+    state.shields.capacity > 0
+  ) {
+    const deficitE = remainingCost - Math.max(1, state.energy - 1);
+    if (deficitE > 0) {
+      const requiredShield = Math.ceil(deficitE * 1.25);
+      if (state.shields.capacity > requiredShield) {
+        state.shields.capacity = Math.max(1, state.shields.capacity - requiredShield);
+        state.shields.energyPool = state.shields.capacity;
+        remainingCost = Math.max(0, remainingCost - deficitE);
+        options?.ctx?.spawnParticles(
+          state.x,
+          state.y,
+          state.z + 8,
+          5,
+          '#38bdf8',
+          `AEGIS SHUNT (-${requiredShield} SHD)`
+        );
+      }
+    }
+  }
+
+  sys.rollingDischargeUsed += amount;
+  sys.rollingDischargeWindowSec = Math.max(sys.rollingDischargeWindowSec, 1.0);
+  state.energy = Number((state.energy - remainingCost).toFixed(2));
+  sys.storedEnergy = Math.max(0, state.energy);
+  sys.energy = sys.storedEnergy;
+
+  if (state.energy <= 0) {
+    triggerZeroEnergyCollapse(state, options?.ctx);
+    return !options?.isChannelOrBoost;
+  }
+
+  return true;
+}
+
+/**
+ * Triggers Active Energy Loading (`Energy System Overhaul Specification v2.1` §4.3 & §9)
+ * when the pilot executes the matching combat or mobility action.
+ */
+export function triggerActiveReactorLoading(
+  state: OrionState,
+  event: ActiveReactorLoadingEvent,
+  ctx?: OrionCombatContext
+): number {
+  const sys = state.reactorSystem || syncPlayerReactorSystem(state);
+  const mode = sys.activeLoadingMode;
+  const activeFeats = (state.equippedFeats || [])
+    .map((fid) => normalizeCanonicalFeatId(fid))
+    .filter((fid) => doesPilotMeetFeatEquipmentRequirement(state, fid).met);
+
+  let energyGain = 0;
+  let heatVent = 0;
+  let triggerLabel = '';
+
+  switch (event) {
+    case 'dash_start':
+      if (mode === 'rad_dynamo' || mode === 'kinetic_dynamo') {
+        energyGain += 6;
+        triggerLabel = 'KINETIC DYNAMO (+6 E)';
+      } else if (mode === 'vx_siphon' || mode === 'phase_siphon') {
+        energyGain += 5;
+        triggerLabel = 'PHASE SIPHON (+5 E)';
+      }
+      if (activeFeats.includes('wake_stabilizer') || activeFeats.includes('dynamic_engagement')) {
+        energyGain += 5;
+        if (!triggerLabel) triggerLabel = 'KINETIC SIPHON (+5 E)';
+      }
+      break;
+
+    case 'melee_combo_finisher':
+      if (mode === 'rad_dynamo' || mode === 'kinetic_dynamo') {
+        energyGain += 8;
+        triggerLabel = 'DYNAMO FINISHER (+8 E)';
+      }
+      break;
+
+    case 'melee_hit':
+      if (
+        activeFeats.includes('attrition_riposte') ||
+        activeFeats.includes('cleave_counter') ||
+        activeFeats.includes('overload_cleave')
+      ) {
+        energyGain += 4;
+      }
+      break;
+
+    case 'backstab_or_sweet_spot':
+      if (mode === 'vx_siphon' || mode === 'phase_siphon') {
+        energyGain += 9;
+        triggerLabel = 'PHASE SIPHON (+9 E)';
+      }
+      break;
+
+    case 'blink_through_enemy':
+      if (mode === 'vx_siphon' || mode === 'phase_siphon') {
+        energyGain += 12;
+        triggerLabel = 'PHASE SIPHON (+12 E)';
+      }
+      if (activeFeats.includes('phase_step') || activeFeats.includes('phase_traversal')) {
+        energyGain += 10;
+        if (!triggerLabel) triggerLabel = 'PHASE BLINK (+10 E)';
+      }
+      break;
+
+    case 'support_or_guard_block':
+      if (mode === 'sanc_cycler' || mode === 'sanc_harmonic' || mode === 'harmonic_cycler') {
+        energyGain += 7;
+        heatVent += 4;
+        triggerLabel = 'HARMONIC CYCLER (+7 E / -4 HT)';
+      }
+      break;
+
+    case 'timed_parry':
+      if (mode === 'spinel_flywheel') {
+        energyGain += 10;
+        triggerLabel = 'FLYWHEEL PARRY (+10 E)';
+      }
+      if (mode === 'sanc_cycler' || mode === 'sanc_harmonic' || mode === 'harmonic_cycler') {
+        energyGain += 7;
+        heatVent += 4;
+      }
+      if (
+        activeFeats.includes('off_hand_deflection') ||
+        activeFeats.includes('guardians_interference')
+      ) {
+        energyGain += 18 + sys.energyPerCycle;
+        triggerLabel = 'CHRONO-PARRY (+18 E + PULSE)';
+      }
+      break;
+
+    case 'weapon_swap':
+      if (mode === 'spinel_flywheel' && sys.spinelSwapIcdTimer <= 0) {
+        sys.spinelSwapIcdTimer = 3.0;
+        energyGain += 5;
+        triggerLabel = 'FLYWHEEL SWAP (+5 E)';
+      }
+      break;
+  }
+
+  if (heatVent > 0) {
+    state.heat = Math.max(0, state.heat - heatVent);
+  }
+
+  if (energyGain > 0) {
+    const before = state.energy;
+    const rawTarget = before + energyGain;
+    if (rawTarget > sys.maxEnergy) {
+      if (sys.overflowRoutingMode === 'heat_vent') {
+        state.heat = Math.max(0, state.heat - 5);
+      } else if (
+        sys.overflowRoutingMode === 'shield_pulse' ||
+        sys.overflowRoutingMode === 'aegis_shunt'
+      ) {
+        restorePlayerLayer1Shield(state, 6);
+      }
+    }
+    state.energy = Math.min(sys.maxEnergy, rawTarget);
+    sys.storedEnergy = state.energy;
+    sys.energy = state.energy;
+    if (triggerLabel && ctx) {
+      ctx.spawnParticles(state.x, state.y, state.z + 10, 5, '#38bdf8', triggerLabel);
+    }
+  }
+
+  return energyGain;
+}
+
+/**
+ * Per-frame Reactor Energy Bus & Discrete Pulse Engine (`Energy System Overhaul Specification v2.1` §6.1–§6.3).
+ */
+export function updatePlayerEnergyBus(
+  state: OrionState,
+  ctx: OrionCombatContext,
+  dt: number
+): void {
+  const sys = syncPlayerReactorSystem(state);
+  const hwStats = resolveEquippedHardwareStats(state);
+
+  // 1. Decrement transient energy bus & flask timers
+  if (sys.powerTripTimer > 0) {
+    sys.powerTripTimer = Math.max(0, sys.powerTripTimer - dt);
+  }
+  if (sys.emergencyReserveCooldownTimer > 0) {
+    sys.emergencyReserveCooldownTimer = Math.max(
+      0,
+      sys.emergencyReserveCooldownTimer - dt
+    );
+  }
+  if (sys.spinelSwapIcdTimer > 0) {
+    sys.spinelSwapIcdTimer = Math.max(0, sys.spinelSwapIcdTimer - dt);
+  }
+  if (sys.kyaniteCadenceTimer > 0) {
+    sys.kyaniteCadenceTimer = Math.max(0, sys.kyaniteCadenceTimer - dt);
+  }
+  if (sys.demantoidEfficiencyTimer > 0) {
+    sys.demantoidEfficiencyTimer = Math.max(0, sys.demantoidEfficiencyTimer - dt);
+  }
+  if (sys.rollingDischargeWindowSec > 0) {
+    sys.rollingDischargeWindowSec = Math.max(0, sys.rollingDischargeWindowSec - dt);
+    if (sys.rollingDischargeWindowSec <= 0) {
+      sys.rollingDischargeUsed = 0;
+    }
+  } else {
+    sys.rollingDischargeUsed = Math.max(0, sys.rollingDischargeUsed - sys.maxDischargePerSec * dt);
+  }
+
+  // 2. Continuous Upkeep Drain (Per Frame)
+  if (sys.totalConstantUpkeep > 0) {
+    state.energy = Math.max(0, state.energy - sys.totalConstantUpkeep * dt);
+  }
+
+  // Continuous active loading modes (Hematite Thermal-Turbine Loader at >50 Heat; Dark Matter Shift in stealth)
+  if (sys.activeLoadingMode === 'hematite_turbine' && state.heat > 50) {
+    state.energy = Math.min(sys.maxEnergy, state.energy + 4.5 * dt);
+    state.heat = Math.min(state.maxHeat, state.heat + 2.0 * dt);
+  }
+  const activeFeats = (state.equippedFeats || [])
+    .map((fid) => normalizeCanonicalFeatId(fid))
+    .filter((fid) => doesPilotMeetFeatEquipmentRequirement(state, fid).met);
+  if (
+    (activeFeats.includes('shadow_step') || activeFeats.includes('shadow_sanctuary')) &&
+    ((state.darkMatterConcealmentTimer || 0) > 0 || (state.stealthDrTimer || 0) > 0)
+  ) {
+    state.energy = Math.min(sys.maxEnergy, state.energy + 3.0 * dt);
+  }
+
+  // 3. Discrete Reactor Generation Pulse
+  const cadenceMult = sys.kyaniteCadenceTimer > 0 ? 1.2 : 1.0;
+  sys.cycleTimer += dt * cadenceMult;
+  while (sys.cycleTimer >= sys.cycleIntervalSec) {
+    sys.cycleTimer -= sys.cycleIntervalSec;
+
+    // Hematite Reactor Socket bonus: +18% Energy per Cycle while Heat > 50%
+    const reactorGems =
+      findHardwareItemByNameOrId(state.equipmentSlots?.reactorCore)?.installedGems || [];
+    const hematiteCount = reactorGems.filter((g: string | null) => g === 'hematite').length;
+    const hematitePulseMult =
+      hematiteCount > 0 && state.heat > state.maxHeat * 0.5
+        ? 1 + 0.18 * hematiteCount
+        : 1.0;
+    const pulseEnergy = Math.round(sys.energyPerCycle * hematitePulseMult);
+
+    const wasAtCap = state.energy >= sys.maxEnergy - 0.5;
+    const nextEnergy = state.energy + pulseEnergy;
+    if (wasAtCap || nextEnergy > sys.maxEnergy) {
+      if (sys.overflowRoutingMode === 'heat_vent') {
+        state.heat = Math.max(0, state.heat - 5);
+      } else if (
+        sys.overflowRoutingMode === 'shield_pulse' ||
+        sys.overflowRoutingMode === 'aegis_shunt'
+      ) {
+        restorePlayerLayer1Shield(state, 6);
+      }
+    }
+    state.energy = Math.min(sys.maxEnergy, nextEnergy);
+
+    // Waste heat from conversion inefficiency: cycleWasteHeat = energyPerCycle * (1.0 - thermalEfficiency) * 0.45
+    const effThermal =
+      sys.demantoidEfficiencyTimer > 0
+        ? Math.max(sys.thermalEfficiency, 0.95)
+        : sys.thermalEfficiency;
+    const cycleWasteHeat = pulseEnergy * (1.0 - effThermal) * 0.45;
+    if (cycleWasteHeat > 0.05 && (sys.totalConstantUpkeep > 0 || state.energy < sys.maxEnergy)) {
+      state.heat = Math.min(state.maxHeat, state.heat + cycleWasteHeat);
+    }
+  }
+
+  // 4. Passive Thermal Venting
+  if ((state.heatDecayDelayTimer || 0) > 0) {
+    state.heatDecayDelayTimer = Math.max(0, (state.heatDecayDelayTimer || 0) - dt);
+  } else if (!state.isContinuousBoosting && state.heat > 0) {
+    const featMods = computeInterfaceFeatModifiers(state.equippedFeats || [], state);
+    const ventRate = sys.passiveHeatVent * hwStats.heatVentMult * featMods.heatVentMult;
+    state.heat = Math.max(0, state.heat - ventRate * dt);
+  }
+
+  sys.storedEnergy = Number(state.energy.toFixed(1));
+
+  // 5. Zero-Energy Power Collapse Check (§6.2)
+  if (state.energy <= 0 && sys.powerTripTimer <= 0) {
+    triggerZeroEnergyCollapse(state, ctx);
+  }
 }
 
 /**
@@ -2633,6 +3280,13 @@ export function updatePlayerSystem(
       state.bHoldTimer = 0.001;
     } else if (!canExecuteNonBlockingB) {
       state.bHoldTimer = 0;
+    } else if ((state.reactorSystem?.powerTripTimer || 0) > 0) {
+      state.bHoldTimer = 0;
+      soundSystem.playMenuBeep();
+      combatCtx.say(
+        `REACTOR POWER-TRIP LOCKOUT (${(state.reactorSystem?.powerTripTimer || 0).toFixed(2)}S)`
+      );
+      notifyOrionStateChange();
     } else if (state.heat >= state.maxHeat) {
       state.bHoldTimer = 0;
       soundSystem.playMenuBeep();
@@ -2646,43 +3300,58 @@ export function updatePlayerSystem(
       state.phaseEchoOrigin.room === state.room
     ) {
       // IV. Phase Echo: Pressing 'dash' again within 1.5s returns to the 'blink' origin point with μ = 0 preserved (2x blink heat)
-      state.bHoldTimer = 0;
-      const echoOrigin = state.phaseEchoOrigin;
-      state.phaseEchoOrigin = null;
-      state.x = echoOrigin.x;
-      state.y = echoOrigin.y;
-      state.vx = 0;
-      state.vy = 0;
-      state.glideInertiaVx = 0;
-      state.glideInertiaVy = 0;
-      state.currentMu = 0;
-      state.isBoosterDashing = false;
-      state.isContinuousBoosting = false;
-      state.boosterCooldown = BOOSTER_DASH_COOLDOWN * 1.25;
-      if (equipped.includes('dynamic_engagement')) {
-        state.dashIFrameTimer = 0.24;
+      const hasThrusterEff =
+        equipped.includes('dynamic_engagement') || equipped.includes('momentum_guard');
+      const echoEnergyCost = Math.round(10 * (hasThrusterEff ? 0.75 : 1.0));
+      if (!consumePlayerEnergy(state, echoEnergyCost, { ctx: combatCtx })) {
+        state.bHoldTimer = 0;
+      } else {
+        state.bHoldTimer = 0;
+        const echoOrigin = state.phaseEchoOrigin;
+        state.phaseEchoOrigin = null;
+        state.x = echoOrigin.x;
+        state.y = echoOrigin.y;
+        state.vx = 0;
+        state.vy = 0;
+        state.glideInertiaVx = 0;
+        state.glideInertiaVy = 0;
+        state.currentMu = 0;
+        state.isBoosterDashing = false;
+        state.isContinuousBoosting = false;
+        state.boosterCooldown = BOOSTER_DASH_COOLDOWN * 1.25;
+        if (equipped.includes('dynamic_engagement')) {
+          state.dashIFrameTimer = 0.24;
+        }
+        if (equipped.includes('phase_traversal')) {
+          state.pendingPhaseArrivalOverlapTimer = 0.65;
+        }
+        const baseBlinkHeat = BOOSTER_HEAT_COST + extraDashHeat;
+        const echoReturnHeat =
+          baseBlinkHeat * 2 * gates.loadPenalty.heatMult * featMods.heatGenMult;
+        state.heat = Math.min(state.maxHeat, state.heat + echoReturnHeat);
+        state.heatDecayDelayTimer = Math.max(state.heatDecayDelayTimer || 0, 0.45);
+        triggerActiveReactorLoading(state, 'dash_start', combatCtx);
+        soundSystem.playDash();
+        triggerEntityFlash(state, '#a855f7', 0.16, 'ready');
+        combatCtx.spawnParticles(
+          state.x,
+          state.y,
+          state.z + 8,
+          12,
+          '#c084fc',
+          'PHASE ECHO RETURN (μ = 0)'
+        );
+        notifyOrionStateChange();
       }
-      if (equipped.includes('phase_traversal')) {
-        state.pendingPhaseArrivalOverlapTimer = 0.65;
-      }
-      const baseBlinkHeat = BOOSTER_HEAT_COST + extraDashHeat;
-      const echoReturnHeat =
-        baseBlinkHeat * 2 * gates.loadPenalty.heatMult * featMods.heatGenMult;
-      state.heat = Math.min(state.maxHeat, state.heat + echoReturnHeat);
-      state.heatDecayDelayTimer = Math.max(state.heatDecayDelayTimer || 0, 0.45);
-      soundSystem.playDash();
-      triggerEntityFlash(state, '#a855f7', 0.16, 'ready');
-      combatCtx.spawnParticles(
-        state.x,
-        state.y,
-        state.z + 8,
-        12,
-        '#c084fc',
-        'PHASE ECHO RETURN (μ = 0)'
-      );
-      notifyOrionStateChange();
     } else if (state.boosterCooldown <= 0) {
-      state.bHoldTimer = 0;
+      const hasThrusterEff =
+        equipped.includes('dynamic_engagement') || equipped.includes('momentum_guard');
+      const dashEnergyCost = Math.round(10 * (hasThrusterEff ? 0.75 : 1.0));
+      if (!consumePlayerEnergy(state, dashEnergyCost, { ctx: combatCtx })) {
+        state.bHoldTimer = 0;
+      } else {
+        state.bHoldTimer = 0;
+        triggerActiveReactorLoading(state, 'dash_start', combatCtx);
 
       // Compute extra reactor heat from socketed Mobility Feats
       const featHeatDelta =
@@ -2952,6 +3621,17 @@ export function updatePlayerSystem(
         }
 
         const blinkTraveledPx = Math.hypot(destX - startX, destY - startY);
+        // Check if blink path passed through an enemy (triggers VX Phase-Siphon Inductor +12 E & 0.8 Phase Blink net 0 E)
+        const blinkedThroughEnemy = state.enemies.some((en) => {
+          if (en.frame.integrity <= 0 || en.isSubmerged) return false;
+          if (en.type === 'town_npc' && en.npcDisposition !== 'feral') return false;
+          const dStart = Math.hypot(en.x - startX, en.y - startY);
+          const dEnd = Math.hypot(en.x - destX, en.y - destY);
+          return dStart + dEnd <= blinkTraveledPx + 24;
+        });
+        if (blinkedThroughEnemy) {
+          triggerActiveReactorLoading(state, 'blink_through_enemy', combatCtx);
+        }
         state.x = destX;
         state.y = destY;
         // Arriving from 'blink' immediately zeroes directional momentum (μ = 0)
@@ -3028,6 +3708,7 @@ export function updatePlayerSystem(
           });
         }
       }
+      }
     }
   }
 
@@ -3035,58 +3716,72 @@ export function updatePlayerSystem(
     isDefaultBoosterDash &&
     h.b &&
     gates.legsSlotActive &&
-    canExecuteNonBlockingB
+    canExecuteNonBlockingB &&
+    (state.reactorSystem?.powerTripTimer || 0) <= 0
   ) {
     state.bHoldTimer = (state.bHoldTimer || 0) + dt;
     if (state.bHoldTimer >= B_HOLD_CONTINUOUS_THRESHOLD_SEC && state.heat < state.maxHeat) {
-      // Hold [B] with a Toggleable Mobility Stance automatically engages that stance while gliding
-      if (mobProfile.isToggleStance && mobProfile.toggleStanceId) {
-        state.activeMobilityStance = mobProfile.toggleStanceId;
-      }
-      state.isContinuousBoosting = true;
-      state.isBoosterDashing = true;
-      const dirInfo = DIR_VECTORS[state.dir] || DIR_VECTORS.S;
-      state.boosterDirX = hasMoveInput ? normMoveX : state.boosterDirX || dirInfo.dx;
-      state.boosterDirY = hasMoveInput ? normMoveY : state.boosterDirY || dirInfo.dy;
-
-      const inertiaMgmtHeatMult =
-        isShockDampeningActive &&
-        equipped.includes('inertia_management') &&
-        (state.currentMu || 0) > 0
-          ? 1.35
-          : 1.0;
-      const contHeat =
-        CONTINUOUS_BOOST_HEAT_PER_SEC *
-        inertiaMgmtHeatMult *
-        gates.loadPenalty.heatMult *
-        featMods.heatGenMult *
-        dt;
-      state.heat = Math.min(state.maxHeat, state.heat + contHeat);
-      state.heatDecayDelayTimer = Math.max(state.heatDecayDelayTimer || 0, 0.45);
-
-      if (Math.random() < 0.75) {
-        state.particles.push({
-          x: state.x - state.boosterDirX * 6 + (Math.random() - 0.5) * 4,
-          y: state.y - state.boosterDirY * 6 + (Math.random() - 0.5) * 4,
-          z: state.z + 4,
-          vx: -state.boosterDirX * 35 + (Math.random() - 0.5) * 12,
-          vy: -state.boosterDirY * 35 + (Math.random() - 0.5) * 12,
-          vz: 3,
-          life: 0.2,
-          maxLife: 0.2,
-          color: state.heat > 80 ? '#f97316' : '#38bdf8',
-          size: 2,
-          fade: true,
-        });
-      }
-
-      if (state.heat >= state.maxHeat) {
+      const hasThrusterEff =
+        equipped.includes('dynamic_engagement') || equipped.includes('momentum_guard');
+      const continuousBoostDrain = 8.0 * (hasThrusterEff ? 0.75 : 1.0) * dt;
+      if (
+        !consumePlayerEnergy(state, continuousBoostDrain, {
+          isChannelOrBoost: true,
+          ctx: combatCtx,
+        })
+      ) {
         state.isContinuousBoosting = false;
         state.isBoosterDashing = false;
-        state.boosterCooldown = 1.05;
-        soundSystem.playMenuBeep();
-        combatCtx.say('REACTOR OVERHEAT — CONTINUOUS BOOST CUT!');
-        notifyOrionStateChange();
+      } else {
+        // Hold [B] with a Toggleable Mobility Stance automatically engages that stance while gliding
+        if (mobProfile.isToggleStance && mobProfile.toggleStanceId) {
+          state.activeMobilityStance = mobProfile.toggleStanceId;
+        }
+        state.isContinuousBoosting = true;
+        state.isBoosterDashing = true;
+        const dirInfo = DIR_VECTORS[state.dir] || DIR_VECTORS.S;
+        state.boosterDirX = hasMoveInput ? normMoveX : state.boosterDirX || dirInfo.dx;
+        state.boosterDirY = hasMoveInput ? normMoveY : state.boosterDirY || dirInfo.dy;
+
+        const inertiaMgmtHeatMult =
+          isShockDampeningActive &&
+          equipped.includes('inertia_management') &&
+          (state.currentMu || 0) > 0
+            ? 1.35
+            : 1.0;
+        const contHeat =
+          CONTINUOUS_BOOST_HEAT_PER_SEC *
+          inertiaMgmtHeatMult *
+          gates.loadPenalty.heatMult *
+          featMods.heatGenMult *
+          dt;
+        state.heat = Math.min(state.maxHeat, state.heat + contHeat);
+        state.heatDecayDelayTimer = Math.max(state.heatDecayDelayTimer || 0, 0.45);
+
+        if (Math.random() < 0.75) {
+          state.particles.push({
+            x: state.x - state.boosterDirX * 6 + (Math.random() - 0.5) * 4,
+            y: state.y - state.boosterDirY * 6 + (Math.random() - 0.5) * 4,
+            z: state.z + 4,
+            vx: -state.boosterDirX * 35 + (Math.random() - 0.5) * 12,
+            vy: -state.boosterDirY * 35 + (Math.random() - 0.5) * 12,
+            vz: 3,
+            life: 0.2,
+            maxLife: 0.2,
+            color: state.heat > 80 ? '#f97316' : '#38bdf8',
+            size: 2,
+            fade: true,
+          });
+        }
+
+        if (state.heat >= state.maxHeat) {
+          state.isContinuousBoosting = false;
+          state.isBoosterDashing = false;
+          state.boosterCooldown = 1.05;
+          soundSystem.playMenuBeep();
+          combatCtx.say('REACTOR OVERHEAT — CONTINUOUS BOOST CUT!');
+          notifyOrionStateChange();
+        }
       }
     }
   } else {

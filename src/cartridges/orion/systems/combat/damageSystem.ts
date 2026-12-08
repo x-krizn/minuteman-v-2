@@ -28,6 +28,7 @@ import {
   resolveHitInertia,
   resolvePlayerInertiaProfile,
 } from '../inertiaSystem';
+import { triggerActiveReactorLoading } from '../playerSystem';
 import {
   isTargetInDirectionalArc,
   isTargetInImpactZone,
@@ -832,6 +833,7 @@ export function resolveEnemyMeleeAttacks(
               }
             );
             state.heat = Math.max(0, state.heat - (14 + compHeatVentOnBlock));
+            triggerActiveReactorLoading(state, 'timed_parry', ctx);
             soundSystem.playPowerup();
             soundSystem.playSword();
             ctx.spawnParticles(
@@ -920,6 +922,7 @@ export function resolveEnemyMeleeAttacks(
             e.stateMaxTimer = guardStun;
           }
           triggerEntityFlash(state, '#38bdf8', 0.12, 'shield');
+          triggerActiveReactorLoading(state, 'support_or_guard_block', ctx);
           soundSystem.playSword();
           ctx.spawnParticles(
             state.x,

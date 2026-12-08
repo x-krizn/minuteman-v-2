@@ -290,9 +290,10 @@ export const BESPOKE_WEAPON_COMPONENT_CATALOG: WeaponComponentMod[] = [
     primaryGemId: 'hematite',
     statModifiers: {
       heatVentOnHit: 3,
+      upkeepMultDelta: -0.15,
       stabilityDelta: -3,
     },
-    effectSummary: 'Vents -3 Reactor Heat per hit',
+    effectSummary: 'Vents -3 Reactor Heat per hit & -15% Blade constant upkeep',
     tradeOffSummary: '-3 Stability (S)',
   },
 
@@ -347,9 +348,10 @@ export const BESPOKE_WEAPON_COMPONENT_CATALOG: WeaponComponentMod[] = [
     primaryGemId: 'spinel',
     statModifiers: {
       step1BcuMultDelta: 0.08,
+      upkeepMultDelta: -0.15,
       stabilityDelta: -2,
     },
-    effectSummary: '+8% draw-cut BCU scaling on Step 1',
+    effectSummary: '+8% draw-cut BCU scaling on Step 1 & -15% Blade constant upkeep',
     tradeOffSummary: '-2 Stability (S)',
   },
   {
@@ -922,9 +924,10 @@ export const BESPOKE_WEAPON_COMPONENT_CATALOG: WeaponComponentMod[] = [
     primaryGemId: 'hematite',
     statModifiers: {
       heatCostMultDelta: -0.2,
+      actionEnergyCostMultDelta: -0.12,
       weightDelta: 3,
     },
-    effectSummary: '-20% Reactor Heat generated per shot',
+    effectSummary: '-12% Caster Action 1 energy cost & -20% Reactor Heat per shot',
     tradeOffSummary: '+3 WT',
   },
   {
@@ -961,10 +964,11 @@ export const BESPOKE_WEAPON_COMPONENT_CATALOG: WeaponComponentMod[] = [
     statModifiers: {
       bcuMultDelta: -0.55,
       rangeMultDelta: -0.25,
+      actionEnergyCostMultDelta: 0.25,
       heatPerActionDelta: 2,
     },
     effectSummary: 'Splits single-bolt Action 1 into a 3-bolt horizontal fan (3 x 0.45x BCU)',
-    tradeOffSummary: '-25% range, +2 Reactor Heat per shot',
+    tradeOffSummary: '+25% Action 1 energy cost, -25% range, +2 Reactor Heat',
   },
   {
     id: 'wmod_caster_overclocked_coil',
@@ -978,11 +982,12 @@ export const BESPOKE_WEAPON_COMPONENT_CATALOG: WeaponComponentMod[] = [
     statModifiers: {
       bcuMultDelta: 0.2,
       rangedImpulseMultDelta: 0.2,
+      actionEnergyCostMultDelta: 0.25,
       heatCostMultDelta: 0.25,
       tempoDelta: -0.1,
     },
     effectSummary: '+20% BCU scaling & +20% Ranged Impulse (J_ranged)',
-    tradeOffSummary: '+25% Reactor Heat, -10% tempo',
+    tradeOffSummary: '+25% Action 1 energy cost & Reactor Heat, -10% tempo',
   },
   {
     id: 'wmod_caster_magnetic_recoil_stock',
@@ -995,11 +1000,12 @@ export const BESPOKE_WEAPON_COMPONENT_CATALOG: WeaponComponentMod[] = [
     primaryGemId: 'titanite',
     statModifiers: {
       recoilMultDelta: -0.45,
+      actionEnergyCostMultDelta: -0.12,
       stabilityDelta: 4,
       weightDelta: 4,
       swapSpeedMultDelta: -0.15,
     },
-    effectSummary: '-45% Ranged Recoil & +4 Stability (S)',
+    effectSummary: '-45% Ranged Recoil, -12% Action 1 energy cost & +4 Stability (S)',
     tradeOffSummary: '+4 WT, +15% swap time',
   },
 

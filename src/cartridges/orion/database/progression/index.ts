@@ -992,7 +992,10 @@ export function getEquipmentMaxModSlots(idOrName: string | null | undefined): 0 
       hwDef.slot === 'sensoryA' ||
       hwDef.slot === 'sensoryB' ||
       hwDef.slot === 'actuators' ||
-      hwDef.slot === 'legs'
+      hwDef.slot === 'legs' ||
+      hwDef.slot === 'reactorStorage' ||
+      hwDef.slot === 'reactorDischarge' ||
+      hwDef.slot === 'reactorLoader'
     ) {
       return 0;
     }
@@ -1016,6 +1019,9 @@ const DEFAULT_CANONICAL_HARDWARE_BY_KIT: Record<
     legs: string;
     plating: string;
     reactorCore: string;
+    reactorStorage: string;
+    reactorDischarge: string;
+    reactorLoader: string;
   }
 > = {
   Warrior: {
@@ -1028,6 +1034,9 @@ const DEFAULT_CANONICAL_HARDWARE_BY_KIT: Record<
     legs: 'BWI Gatecrasher Striders',
     plating: 'BWI Bastion Frame Plating',
     reactorCore: 'PNSY Alchemic Turbine Core Mk.IV',
+    reactorStorage: 'CD High-Density Lodestone Bank',
+    reactorDischarge: 'PNSY Over-Current Relay Coil',
+    reactorLoader: 'RAD Kinetic Dynamo Coupler',
   },
   Marauder: {
     head: 'BE Ironveil Command Dome',
@@ -1039,6 +1048,9 @@ const DEFAULT_CANONICAL_HARDWARE_BY_KIT: Record<
     legs: 'Fire & Ice Outrigger Striders',
     plating: 'Fire & Ice Fortress Frame Plating',
     reactorCore: 'RAD Battleheart Ether Reactor Mk.V',
+    reactorStorage: 'CD High-Density Lodestone Bank',
+    reactorDischarge: 'PNSY Over-Current Relay Coil',
+    reactorLoader: 'RAD Kinetic Dynamo Coupler',
   },
   Guardian: {
     head: 'Aegis Halo Command Dome',
@@ -1050,6 +1062,9 @@ const DEFAULT_CANONICAL_HARDWARE_BY_KIT: Record<
     legs: 'Dawnforge Stabilizer Striders',
     plating: 'Dawnforge Guardian Frame Plating',
     reactorCore: 'TI Manaheart Reactor Mk.IV',
+    reactorStorage: 'CD High-Density Lodestone Bank',
+    reactorDischarge: 'TI Aegis Emergency Shunt',
+    reactorLoader: 'SANC Harmonic Cycler Ring',
   },
   Rogue: {
     head: 'VX Veilsight Command Helm',
@@ -1061,6 +1076,9 @@ const DEFAULT_CANONICAL_HARDWARE_BY_KIT: Record<
     legs: 'Shadowcraft Ghost Striders',
     plating: 'Shadowcraft Recon Frame Plating',
     reactorCore: 'VX Phantom Core Mk.III',
+    reactorStorage: 'VX Micro-Capacitor Cell',
+    reactorDischarge: 'ARC High-Flux Busbar',
+    reactorLoader: 'VX Phase-Siphon Inductor',
   },
   Wizard: {
     head: 'ARC Omniscient Command Dome',
@@ -1072,6 +1090,9 @@ const DEFAULT_CANONICAL_HARDWARE_BY_KIT: Record<
     legs: 'Arcanum Anchor Striders',
     plating: 'Arcanum Heavy Projector Frame Plating',
     reactorCore: 'ARC Infinite Well Reactor Mk.VI',
+    reactorStorage: 'ARC Well-Reservoir Expansion',
+    reactorDischarge: 'ARC High-Flux Busbar',
+    reactorLoader: 'VX Phase-Siphon Inductor',
   },
   Cleric: {
     head: 'SANC Providence Command Helm',
@@ -1083,6 +1104,9 @@ const DEFAULT_CANONICAL_HARDWARE_BY_KIT: Record<
     legs: 'Sanctum Steadfast Striders',
     plating: 'Sanctum Support Frame Plating',
     reactorCore: 'SANC Heartwell Reactor Mk.IV',
+    reactorStorage: 'ARC Well-Reservoir Expansion',
+    reactorDischarge: 'TI Aegis Emergency Shunt',
+    reactorLoader: 'SANC Harmonic Cycler Ring',
   },
 };
 
@@ -1125,6 +1149,9 @@ export function createInitialEquipmentSlots(traitLine: TraitLine = 'Warrior'): O
     hw.legs,
     hw.plating,
     hw.reactorCore,
+    hw.reactorStorage,
+    hw.reactorDischarge,
+    hw.reactorLoader,
     hw.sensoryA,
     hw.sensoryB,
   ].map((name) => findHardwareItemByNameOrId(name)?.id || name);
@@ -1173,6 +1200,9 @@ export function createInitialEquipmentSlots(traitLine: TraitLine = 'Warrior'): O
     legs: hw.legs,
     plating: hw.plating,
     reactorCore: hw.reactorCore,
+    reactorStorage: findHardwareItemByNameOrId(hw.reactorStorage)?.id || hw.reactorStorage,
+    reactorDischarge: findHardwareItemByNameOrId(hw.reactorDischarge)?.id || hw.reactorDischarge,
+    reactorLoader: findHardwareItemByNameOrId(hw.reactorLoader)?.id || hw.reactorLoader,
     sensoryA: hw.sensoryA,
     sensoryB: hw.sensoryB,
     aux3: null,
@@ -1240,6 +1270,9 @@ export function isEquipmentUnlocked(state: OrionState, itemIdOrName: string): bo
     eq?.legs,
     eq?.plating,
     eq?.reactorCore,
+    eq?.reactorStorage,
+    eq?.reactorDischarge,
+    eq?.reactorLoader,
     eq?.sensoryA,
     eq?.sensoryB,
   ].filter(Boolean) as string[];
@@ -1316,6 +1349,9 @@ export function getOwnedWeaponCount(state: OrionState, itemIdOrName: string): nu
     eq?.legs,
     eq?.plating,
     eq?.reactorCore,
+    eq?.reactorStorage,
+    eq?.reactorDischarge,
+    eq?.reactorLoader,
     eq?.sensoryA,
     eq?.sensoryB,
   ].filter(Boolean) as string[];
@@ -1333,7 +1369,7 @@ export function getOwnedWeaponCount(state: OrionState, itemIdOrName: string): nu
 
 /**
  * Sanitizes existing saves and loadouts that have gemstones socketed in `0G` hardware slots
- * (`Sensory A`, `Sensory B`, `Actuators`, `Legs`) or excess gemstones beyond `1G`/`2G` on
+ * (`Sensory A`, `Sensory B`, `Actuators`, `Legs`, `reactorStorage`, `reactorDischarge`, `reactorLoader`) or excess gemstones beyond `1G`/`2G` on
  * `Optics` or `Reactor Core`, stripping invalid socketed gems and refunding them to `state.inventorySlots`.
  */
 export function sanitizeAndRefundInvalidHardwareSockets(
@@ -1458,6 +1494,9 @@ export function sanitizeAndRefundInvalidHardwareSockets(
   eq.armActuators = migrateEquippedSlot(eq.armActuators) ?? null;
   eq.plating = migrateEquippedSlot(eq.plating) ?? null;
   eq.reactorCore = migrateEquippedSlot(eq.reactorCore) ?? null;
+  eq.reactorStorage = migrateEquippedSlot(eq.reactorStorage) ?? null;
+  eq.reactorDischarge = migrateEquippedSlot(eq.reactorDischarge) ?? null;
+  eq.reactorLoader = migrateEquippedSlot(eq.reactorLoader) ?? null;
   eq.legs = migrateEquippedSlot(eq.legs) ?? null;
 
   if (totalRefundedGems > 0 && ctx) {
@@ -1514,6 +1553,9 @@ export function getOwnedEquipmentInstances(
     eq?.legs,
     eq?.plating,
     eq?.reactorCore,
+    eq?.reactorStorage,
+    eq?.reactorDischarge,
+    eq?.reactorLoader,
     eq?.sensoryA,
     eq?.sensoryB,
   ]) {
@@ -3996,9 +4038,15 @@ export function computePlayerLoadMetrics(state: OrionState): PlayerLoadMetrics {
     (structureMod?.weightDelta ?? 0) +
     (integrationMod?.weightDelta ?? 0);
 
+  const reactorStorageItem = findHardwareItemByNameOrId(eq?.reactorStorage);
+  const reactorDischargeItem = findHardwareItemByNameOrId(eq?.reactorDischarge);
+  const reactorLoaderItem = findHardwareItemByNameOrId(eq?.reactorLoader);
   const frameWeight =
     getEffectiveArmorPieceWeight(platingItem, 24) +
     (reactorItem ? getHardwareBaseWeight(reactorItem) : 12) +
+    (reactorStorageItem ? getHardwareBaseWeight(reactorStorageItem) : 0) +
+    (reactorDischargeItem ? getHardwareBaseWeight(reactorDischargeItem) : 0) +
+    (reactorLoaderItem ? getHardwareBaseWeight(reactorLoaderItem) : 0) +
     (legsItem ? getHardwareBaseWeight(legsItem) : 12) +
     (mobilityMod?.weightDelta ?? 0);
 

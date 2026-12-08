@@ -101,6 +101,22 @@ export const SatchelStatusTab: React.FC<SatchelStatusTabProps> = ({
       itemId: state.equipmentSlots?.plating || null,
     },
     {
+      slotLabel: 'REACTOR CORE',
+      itemId: state.equipmentSlots?.reactorCore || null,
+    },
+    {
+      slotLabel: 'REACTOR STORAGE',
+      itemId: state.equipmentSlots?.reactorStorage || null,
+    },
+    {
+      slotLabel: 'REACTOR DISCHARGE',
+      itemId: state.equipmentSlots?.reactorDischarge || null,
+    },
+    {
+      slotLabel: 'REACTOR LOADER',
+      itemId: state.equipmentSlots?.reactorLoader || null,
+    },
+    {
       slotLabel: 'HEAD DOME',
       itemId: state.equipmentSlots?.head || null,
     },
@@ -419,6 +435,86 @@ export const SatchelStatusTab: React.FC<SatchelStatusTabProps> = ({
                   />
                 </svg>
               </div>
+
+              {/* Reactor Energy & Discrete Pulse Cycle (v2.1 Energy Bus) */}
+              {state.reactorSystem && (
+                <div className="space-y-1 pt-1 border-t border-[#1e293b]">
+                  <div className="flex justify-between items-center text-[9px]">
+                    <span className="text-[#38bdf8] font-bold">
+                      Reactor Energy Bus · +{state.reactorSystem.energyPerCycle}E /{' '}
+                      {state.reactorSystem.cycleIntervalSec.toFixed(2)}s Pulse (
+                      +{state.reactorSystem.grossEnergyPerSec.toFixed(1)} E/s Gross)
+                    </span>
+                    <span className="font-mono tabular-nums font-bold">
+                      {state.reactorSystem.powerTripTimer > 0 ? (
+                        <span className="text-[#fca5a5] animate-pulse">
+                          ⚡ 0E TRIP LOCKOUT ({state.reactorSystem.powerTripTimer.toFixed(2)}s)
+                        </span>
+                      ) : (
+                        <span
+                          className={
+                            state.reactorSystem.netEnergyBalancePerSec < 0
+                              ? 'text-[#fca5a5]'
+                              : 'text-[#86efac]'
+                          }
+                        >
+                          {Math.round(state.energy)} / {Math.round(state.maxEnergy)} E · Net{' '}
+                          {state.reactorSystem.netEnergyBalancePerSec >= 0 ? '+' : ''}
+                          {state.reactorSystem.netEnergyBalancePerSec.toFixed(1)} E/s
+                        </span>
+                      )}
+                    </span>
+                  </div>
+                  <svg
+                    viewBox="0 0 100 4"
+                    preserveAspectRatio="none"
+                    className="w-full h-1.5 rounded-xs bg-[#1e293b] overflow-hidden"
+                  >
+                    <rect
+                      x="0"
+                      y="0"
+                      width={Math.max(
+                        0,
+                        Math.min(100, (state.energy / Math.max(1, state.maxEnergy || 100)) * 100)
+                      )}
+                      height="4"
+                      fill={
+                        state.reactorSystem.powerTripTimer > 0
+                          ? '#ef4444'
+                          : state.reactorSystem.netEnergyBalancePerSec < 0
+                            ? '#fb923c'
+                            : '#38bdf8'
+                      }
+                    />
+                  </svg>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-1 text-[9px] font-mono tabular-nums text-[#cbd5e1] pt-0.5">
+                    <div className="px-1.5 py-0.5 bg-[#05070a] rounded-xs border border-[#1e293b]">
+                      Upkeep:{' '}
+                      <b className="text-[#fca5a5]">
+                        -{state.reactorSystem.constantUpkeepPerSec.toFixed(1)} E/s
+                      </b>
+                    </div>
+                    <div className="px-1.5 py-0.5 bg-[#05070a] rounded-xs border border-[#1e293b]">
+                      Discharge:{' '}
+                      <b className="text-[#fde047]">
+                        {Math.round(state.reactorSystem.maxDischargeRate)} E/s Cap
+                      </b>
+                    </div>
+                    <div className="px-1.5 py-0.5 bg-[#05070a] rounded-xs border border-[#1e293b]">
+                      Therm Eff:{' '}
+                      <b className="text-[#7dd3fc]">
+                        {Math.round(state.reactorSystem.thermalEfficiency * 100)}%
+                      </b>
+                    </div>
+                    <div className="px-1.5 py-0.5 bg-[#05070a] rounded-xs border border-[#1e293b]">
+                      Heat Vent:{' '}
+                      <b className="text-[#86efac]">
+                        {state.reactorSystem.passiveHeatVent.toFixed(1)}/s
+                      </b>
+                    </div>
+                  </div>
+                </div>
+              )}
 
               {/* Heat Gauge */}
               <div className="space-y-0.5 pt-0.5">

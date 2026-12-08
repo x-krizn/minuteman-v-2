@@ -1510,6 +1510,8 @@ export interface V21ShieldCatalogOverride {
   shieldClass: 'physical' | 'advanced_energy';
   explicitEquipWeight: number;
   weightClass: WeaponWeightClass;
+  upkeepPerSec: number;
+  actionEnergyCost: number;
   armorProfile?: { durability: number; rating: number; threshold: number };
   activeGuardDisruption?: number;
   guardPostureBonus?: number;
@@ -1520,15 +1522,17 @@ export interface V21ShieldCatalogOverride {
 }
 
 /**
- * Canonical v2.1 Shield System Overhaul catalog specification (`docs/Shield System Overhaul Specification (v2.1).md` §3.1 & §4.1).
- * Partitioning the 15 shields into 7 Advanced Energy Shields (`slot3` `Aux` only, `0` actions) and 8 Physical Shields (`slot1`/`slot2` 1H weapons, `5` actions).
+ * Canonical v2.1 Shield System Overhaul & Energy System Overhaul catalog specification (`docs/Shield System Overhaul Specification (v2.1).md` §3.1 & §4.1, Energy v2.1 §2.1).
+ * Partitioning the 15 shields into 7 Advanced Energy Shields (`slot3` `Aux` only, `0` actions, `2.5–4.5 E/s` constant upkeep) and 8 Physical Shields (`slot1`/`slot2` 1H weapons, `5` actions, `0.5–1.0 E/s` upkeep).
  */
 export const V21_SHIELD_CATALOG_OVERRIDES: Record<string, V21ShieldCatalogOverride> = {
-  // Class II: Advanced Energy Shields (7 items, slot3 Aux only, 0 active skills)
+  // Class II: Advanced Energy Shields (7 items, slot3 Aux only, 0 active skills, 2.5-4.5 E/s upkeep)
   shield_07_mote: {
     shieldClass: 'advanced_energy',
     explicitEquipWeight: 6,
     weightClass: 'light',
+    upkeepPerSec: 2.5,
+    actionEnergyCost: 0,
     baseEnergyShieldPool: 90,
     energyChargeRatePerSec: 18,
     energyHeatEfficiencyRatio: 4,
@@ -1537,6 +1541,8 @@ export const V21_SHIELD_CATALOG_OVERRIDES: Record<string, V21ShieldCatalogOverri
     shieldClass: 'advanced_energy',
     explicitEquipWeight: 6,
     weightClass: 'light',
+    upkeepPerSec: 3.0,
+    actionEnergyCost: 0,
     baseEnergyShieldPool: 105,
     energyChargeRatePerSec: 20,
     energyHeatEfficiencyRatio: 4,
@@ -1545,6 +1551,8 @@ export const V21_SHIELD_CATALOG_OVERRIDES: Record<string, V21ShieldCatalogOverri
     shieldClass: 'advanced_energy',
     explicitEquipWeight: 7,
     weightClass: 'light',
+    upkeepPerSec: 3.0,
+    actionEnergyCost: 0,
     baseEnergyShieldPool: 110,
     energyChargeRatePerSec: 16,
     energyHeatEfficiencyRatio: 4,
@@ -1553,6 +1561,8 @@ export const V21_SHIELD_CATALOG_OVERRIDES: Record<string, V21ShieldCatalogOverri
     shieldClass: 'advanced_energy',
     explicitEquipWeight: 6,
     weightClass: 'light',
+    upkeepPerSec: 3.0,
+    actionEnergyCost: 0,
     baseEnergyShieldPool: 120,
     energyChargeRatePerSec: 18,
     energyHeatEfficiencyRatio: 5,
@@ -1561,6 +1571,8 @@ export const V21_SHIELD_CATALOG_OVERRIDES: Record<string, V21ShieldCatalogOverri
     shieldClass: 'advanced_energy',
     explicitEquipWeight: 11,
     weightClass: 'medium',
+    upkeepPerSec: 3.6,
+    actionEnergyCost: 0,
     baseEnergyShieldPool: 140,
     energyChargeRatePerSec: 15,
     energyHeatEfficiencyRatio: 4,
@@ -1569,6 +1581,8 @@ export const V21_SHIELD_CATALOG_OVERRIDES: Record<string, V21ShieldCatalogOverri
     shieldClass: 'advanced_energy',
     explicitEquipWeight: 11,
     weightClass: 'medium',
+    upkeepPerSec: 3.6,
+    actionEnergyCost: 0,
     baseEnergyShieldPool: 155,
     energyChargeRatePerSec: 16,
     energyHeatEfficiencyRatio: 4,
@@ -1577,16 +1591,20 @@ export const V21_SHIELD_CATALOG_OVERRIDES: Record<string, V21ShieldCatalogOverri
     shieldClass: 'advanced_energy',
     explicitEquipWeight: 18,
     weightClass: 'heavy',
+    upkeepPerSec: 4.5,
+    actionEnergyCost: 0,
     baseEnergyShieldPool: 185,
     energyChargeRatePerSec: 14,
     energyHeatEfficiencyRatio: 4,
   },
 
-  // Class III: Physical Shields (8 canonical items + 2 starting aliases, 1H slot1/slot2, 5 active skills, 0 passive Layer 1 shielding)
+  // Class III: Physical Shields (8 canonical items + 2 starting aliases, 1H slot1/slot2, 5 active skills, 0.5-1.0 E/s upkeep)
   shield_01_buckler: {
     shieldClass: 'physical',
     explicitEquipWeight: 5,
     weightClass: 'light',
+    upkeepPerSec: 0.5,
+    actionEnergyCost: 4,
     armorProfile: { durability: 35, rating: 2, threshold: 1 },
     activeGuardDisruption: 8,
     guardPostureBonus: 10,
@@ -1595,6 +1613,8 @@ export const V21_SHIELD_CATALOG_OVERRIDES: Record<string, V21ShieldCatalogOverri
     shieldClass: 'physical',
     explicitEquipWeight: 5,
     weightClass: 'light',
+    upkeepPerSec: 0.5,
+    actionEnergyCost: 4,
     armorProfile: { durability: 42, rating: 3, threshold: 2 },
     activeGuardDisruption: 10,
     guardPostureBonus: 15,
@@ -1603,6 +1623,8 @@ export const V21_SHIELD_CATALOG_OVERRIDES: Record<string, V21ShieldCatalogOverri
     shieldClass: 'physical',
     explicitEquipWeight: 10,
     weightClass: 'medium',
+    upkeepPerSec: 0.7,
+    actionEnergyCost: 4,
     armorProfile: { durability: 65, rating: 4, threshold: 3 },
     activeGuardDisruption: 11,
     guardPostureBonus: 22,
@@ -1611,6 +1633,8 @@ export const V21_SHIELD_CATALOG_OVERRIDES: Record<string, V21ShieldCatalogOverri
     shieldClass: 'physical',
     explicitEquipWeight: 10,
     weightClass: 'medium',
+    upkeepPerSec: 0.7,
+    actionEnergyCost: 4,
     armorProfile: { durability: 65, rating: 4, threshold: 3 },
     activeGuardDisruption: 11,
     guardPostureBonus: 22,
@@ -1619,6 +1643,8 @@ export const V21_SHIELD_CATALOG_OVERRIDES: Record<string, V21ShieldCatalogOverri
     shieldClass: 'physical',
     explicitEquipWeight: 13,
     weightClass: 'medium',
+    upkeepPerSec: 0.7,
+    actionEnergyCost: 4,
     armorProfile: { durability: 80, rating: 5, threshold: 3 },
     activeGuardDisruption: 12,
     guardPostureBonus: 28,
@@ -1628,6 +1654,8 @@ export const V21_SHIELD_CATALOG_OVERRIDES: Record<string, V21ShieldCatalogOverri
     shieldClass: 'physical',
     explicitEquipWeight: 19,
     weightClass: 'heavy',
+    upkeepPerSec: 1.0,
+    actionEnergyCost: 4,
     armorProfile: { durability: 115, rating: 7, threshold: 5 },
     activeGuardDisruption: 15,
     guardPostureBonus: 40,
@@ -1636,6 +1664,8 @@ export const V21_SHIELD_CATALOG_OVERRIDES: Record<string, V21ShieldCatalogOverri
     shieldClass: 'physical',
     explicitEquipWeight: 18,
     weightClass: 'heavy',
+    upkeepPerSec: 1.0,
+    actionEnergyCost: 4,
     armorProfile: { durability: 130, rating: 8, threshold: 6 },
     activeGuardDisruption: 16,
     guardPostureBonus: 48,
@@ -1644,6 +1674,8 @@ export const V21_SHIELD_CATALOG_OVERRIDES: Record<string, V21ShieldCatalogOverri
     shieldClass: 'physical',
     explicitEquipWeight: 22,
     weightClass: 'heavy',
+    upkeepPerSec: 1.0,
+    actionEnergyCost: 4,
     armorProfile: { durability: 145, rating: 9, threshold: 6 },
     activeGuardDisruption: 18,
     guardPostureBonus: 55,
@@ -1652,6 +1684,8 @@ export const V21_SHIELD_CATALOG_OVERRIDES: Record<string, V21ShieldCatalogOverri
     shieldClass: 'physical',
     explicitEquipWeight: 22,
     weightClass: 'heavy',
+    upkeepPerSec: 1.0,
+    actionEnergyCost: 4,
     armorProfile: { durability: 145, rating: 9, threshold: 6 },
     activeGuardDisruption: 18,
     guardPostureBonus: 55,
@@ -1660,11 +1694,167 @@ export const V21_SHIELD_CATALOG_OVERRIDES: Record<string, V21ShieldCatalogOverri
     shieldClass: 'physical',
     explicitEquipWeight: 14,
     weightClass: 'heavy',
+    upkeepPerSec: 1.0,
+    actionEnergyCost: 0,
     armorProfile: { durability: 165, rating: 14, threshold: 10 },
     activeGuardDisruption: 16,
     guardPostureBonus: 9999,
   },
 };
+
+/**
+ * Resolves the canonical Energy System v2.1 §2.1 constant upkeep (`upkeepPerSec`) and
+ * baseline Action 1 burst energy cost (`actionEnergyCost`) for any weapon archetype.
+ */
+export function resolveWeaponEnergyProfile(
+  weapon: Pick<
+    WeaponDefinition,
+    'id' | 'category' | 'weaponClass' | 'weightClass' | 'shieldClass' | 'equipmentRole'
+  >
+): {
+  upkeepPerSec: number;
+  action1EnergyCost: number;
+  channelEnergyPerSec?: number;
+  skillEnergyCosts: [number, number, number, number];
+} {
+  const cleanId = (weapon.id || '').toLowerCase().split('::')[0];
+  const shieldSpec = V21_SHIELD_CATALOG_OVERRIDES[cleanId];
+  if (shieldSpec) {
+    if (shieldSpec.shieldClass === 'advanced_energy') {
+      return {
+        upkeepPerSec: shieldSpec.upkeepPerSec,
+        action1EnergyCost: 0,
+        skillEnergyCosts: [0, 0, 0, 0],
+      };
+    }
+    const blockCost =
+      cleanId === 'leg_aegis'
+        ? 0
+        : shieldSpec.weightClass === 'light'
+          ? 2
+          : shieldSpec.weightClass === 'medium'
+            ? 3
+            : 5;
+    return {
+      upkeepPerSec: shieldSpec.upkeepPerSec,
+      action1EnergyCost: shieldSpec.actionEnergyCost,
+      skillEnergyCosts: [4, 5, blockCost, 6],
+    };
+  }
+
+  const category = resolveWeaponCategory(
+    cleanId,
+    weapon.weaponClass,
+    weapon.equipmentRole,
+    weapon.category
+  );
+  const functionalType = resolveWeaponFunctionalType(
+    cleanId,
+    category,
+    weapon.weaponClass
+  );
+  const wClass = weapon.weightClass || 'medium';
+
+  switch (category) {
+    case 'Blades: Straight': {
+      const upkeepPerSec = wClass === 'light' ? 1.2 : wClass === 'heavy' ? 2.2 : 1.6;
+      const skillBase = wClass === 'light' ? 3 : wClass === 'heavy' ? 5 : 4;
+      return {
+        upkeepPerSec,
+        action1EnergyCost: 0,
+        skillEnergyCosts: [skillBase, skillBase + 1, 2, skillBase + 1],
+      };
+    }
+    case 'Blades: Curved': {
+      const upkeepPerSec =
+        cleanId === 's8_ghost_katana'
+          ? 1.6
+          : wClass === 'light'
+            ? 1.4
+            : wClass === 'heavy'
+              ? 2.4
+              : 1.8;
+      const skillBase = wClass === 'light' ? 3 : wClass === 'heavy' ? 5 : 4;
+      return {
+        upkeepPerSec,
+        action1EnergyCost: 0,
+        skillEnergyCosts: [skillBase, skillBase + 1, 2, skillBase + 2],
+      };
+    }
+    case 'Impact & Axes': {
+      const upkeepPerSec = wClass === 'light' ? 1.0 : wClass === 'heavy' ? 2.0 : 1.5;
+      const action1EnergyCost = wClass === 'heavy' ? 1 : 0;
+      const skillBase = wClass === 'light' ? 4 : wClass === 'heavy' ? 6 : 5;
+      return {
+        upkeepPerSec,
+        action1EnergyCost,
+        skillEnergyCosts: [skillBase, skillBase + 1, 3, skillBase + 2],
+      };
+    }
+    case 'Spears': {
+      const upkeepPerSec = wClass === 'light' ? 0.8 : wClass === 'heavy' ? 1.6 : 1.2;
+      const action1EnergyCost = wClass === 'heavy' ? 2 : 1;
+      const skillBase = wClass === 'light' ? 3 : wClass === 'heavy' ? 5 : 4;
+      return {
+        upkeepPerSec,
+        action1EnergyCost,
+        skillEnergyCosts: [skillBase, skillBase + 1, 2, skillBase + 1],
+      };
+    }
+    case 'Bows': {
+      const upkeepPerSec = wClass === 'light' ? 0.4 : wClass === 'heavy' ? 0.8 : 0.6;
+      const action1EnergyCost = wClass === 'light' ? 3 : wClass === 'heavy' ? 7 : 5;
+      const skillBase = wClass === 'light' ? 4 : wClass === 'heavy' ? 8 : 6;
+      return {
+        upkeepPerSec,
+        action1EnergyCost,
+        channelEnergyPerSec: 1.5,
+        skillEnergyCosts: [skillBase, skillBase + 2, 4, skillBase + 4],
+      };
+    }
+    case 'Casters': {
+      const isStellarOrMeteoric =
+        functionalType === 'Stellar Caster' || functionalType === 'Meteoric Caster';
+      const isBeamCaster = functionalType === 'Beam Caster';
+      const upkeepPerSec =
+        cleanId === 'sv12_viper' ? 0.2 : isStellarOrMeteoric ? 0.3 : 0.0;
+      const action1EnergyCost =
+        cleanId === 'sv12_viper'
+          ? 7
+          : wClass === 'light'
+            ? 6
+            : wClass === 'heavy'
+              ? 16
+              : 10;
+      const skillBase = wClass === 'light' ? 8 : wClass === 'heavy' ? 14 : 11;
+      return {
+        upkeepPerSec,
+        action1EnergyCost,
+        channelEnergyPerSec: isBeamCaster ? 8 : undefined,
+        skillEnergyCosts: [skillBase, skillBase + 2, 6, Math.min(18, skillBase + 4)],
+      };
+    }
+    case 'Carriers & Munitions': {
+      const upkeepPerSec = wClass === 'light' ? 0.3 : wClass === 'heavy' ? 0.8 : 0.5;
+      const action1EnergyCost = wClass === 'light' ? 4 : wClass === 'heavy' ? 10 : 6;
+      const skillBase = wClass === 'light' ? 5 : wClass === 'heavy' ? 10 : 7;
+      return {
+        upkeepPerSec,
+        action1EnergyCost,
+        skillEnergyCosts: [skillBase, skillBase + 2, 4, skillBase + 3],
+      };
+    }
+    case 'Shields':
+    default: {
+      const upkeepPerSec = wClass === 'light' ? 0.5 : wClass === 'heavy' ? 1.0 : 0.7;
+      return {
+        upkeepPerSec,
+        action1EnergyCost: 4,
+        skillEnergyCosts: [4, 5, 3, 6],
+      };
+    }
+  }
+}
 
 export function applyV21ShieldCatalogOverride(weapon: WeaponDefinition): WeaponDefinition {
   const cleanId = (weapon.id || '').toLowerCase().split('::')[0];
@@ -1674,7 +1864,7 @@ export function applyV21ShieldCatalogOverride(weapon: WeaponDefinition): WeaponD
   if (spec.shieldClass === 'advanced_energy') {
     const breakCdSec = Math.max(1, Math.floor((spec.baseEnergyShieldPool || 100) / 50));
     const heatRatio = spec.energyHeatEfficiencyRatio ?? 4;
-    const summaryBadge = `[Class II Advanced Energy Shield · Aux [Slot 3] Only · 0 Actions · ${spec.explicitEquipWeight} WT · ${spec.baseEnergyShieldPool} HP Energy Pool · ${breakCdSec}s Break CD → 30% Snap → ${spec.energyChargeRatePerSec}/s (${heatRatio}:1 Heat Charge)]`;
+    const summaryBadge = `[Class II Advanced Energy Shield · Aux [Slot 3] Only · 0 Actions · ${spec.explicitEquipWeight} WT · ${spec.upkeepPerSec.toFixed(1)} E/s Upkeep · ${spec.baseEnergyShieldPool} HP Energy Pool · ${breakCdSec}s Break CD → 30% Snap → ${spec.energyChargeRatePerSec}/s (${heatRatio}:1 Heat Charge)]`;
     return {
       ...weapon,
       category: 'Shields',
@@ -1687,6 +1877,8 @@ export function applyV21ShieldCatalogOverride(weapon: WeaponDefinition): WeaponD
       canBlock: false,
       explicitEquipWeight: spec.explicitEquipWeight,
       weightClass: spec.weightClass,
+      upkeepPerSec: spec.upkeepPerSec,
+      actionEnergyCost: 0,
       baseEnergyShieldPool: spec.baseEnergyShieldPool,
       energyChargeRatePerSec: spec.energyChargeRatePerSec,
       energyHeatEfficiencyRatio: heatRatio,
@@ -1705,7 +1897,7 @@ export function applyV21ShieldCatalogOverride(weapon: WeaponDefinition): WeaponD
   const postureLabel =
     (spec.guardPostureBonus || 0) >= 1000 ? 'Infinite Posture' : `+${spec.guardPostureBonus} Posture`;
   const coneLabel = spec.guardConeBonusDeg ? ` · +${spec.guardConeBonusDeg}° Guard Cone` : '';
-  const summaryBadge = `[Class III Physical Shield · 1H [Main/Side] · 5 Actions · ${spec.explicitEquipWeight} WT · ${ap.durability} DUR / ${ap.rating} RTG / ${ap.threshold} THR Layer 2 Armor · +${spec.activeGuardDisruption} Active Guard Disruption · ${postureLabel}${coneLabel}]`;
+  const summaryBadge = `[Class III Physical Shield · 1H [Main/Side] · 5 Actions · ${spec.explicitEquipWeight} WT · ${spec.upkeepPerSec.toFixed(1)} E/s Upkeep · ${ap.durability} DUR / ${ap.rating} RTG / ${ap.threshold} THR Layer 2 Armor · +${spec.activeGuardDisruption} Active Guard Disruption · ${postureLabel}${coneLabel}]`;
   return {
     ...weapon,
     category: 'Shields',
@@ -1718,6 +1910,8 @@ export function applyV21ShieldCatalogOverride(weapon: WeaponDefinition): WeaponD
     canBlock: true,
     explicitEquipWeight: spec.explicitEquipWeight,
     weightClass: spec.weightClass,
+    upkeepPerSec: spec.upkeepPerSec,
+    actionEnergyCost: spec.actionEnergyCost,
     armorProfile: spec.armorProfile,
     activeGuardDisruption: spec.activeGuardDisruption,
     guardPostureBonus: spec.guardPostureBonus,
@@ -1745,6 +1939,14 @@ export function normalizeWeaponCombatFunctions(rawWeaponInput: WeaponDefinition)
 
   const arch = classifyWeaponCombatArchetype(weapon);
   const { category, functionalType, weightClass, isBow, isMeleeOrShield, isShield } = arch;
+  const energyProfile = resolveWeaponEnergyProfile({
+    id: weapon.id,
+    category,
+    weaponClass: functionalType,
+    weightClass,
+    shieldClass: weapon.shieldClass,
+    equipmentRole: weapon.equipmentRole,
+  });
   const skillTellBase = COMBAT_TEMPO_CONSTANTS.SKILL_TELL_SEC[weightClass];
   const skillActionBase = COMBAT_TEMPO_CONSTANTS.SKILL_ACTION_SEC[weightClass];
   const baseRange = weapon.moveset[0]?.range || 28;
@@ -1769,6 +1971,8 @@ export function normalizeWeaponCombatFunctions(rawWeaponInput: WeaponDefinition)
           damage: singleShotBaseDmg,
           range: bowRange,
           heatCost: weightClass === 'heavy' ? 9 : weightClass === 'medium' ? 7 : 6,
+          actionEnergyCost: energyProfile.action1EnergyCost,
+          channelEnergyPerSec: energyProfile.channelEnergyPerSec,
           tellDurationSec: 0.06,
           actionDurationSec: 0.32,
           isChain: true,
@@ -1777,7 +1981,7 @@ export function normalizeWeaponCombatFunctions(rawWeaponInput: WeaponDefinition)
           maxChargeSec,
           ammoCount: 1,
           reloadDurationSec: singleArrowNockSec,
-          description: `${m.description} [Single-Shot Charge: Hold [X] up to ${maxChargeSec.toFixed(2)}s for 1.85× DMG & 1.45× Velocity at 1.65× Heat]`,
+          description: `${m.description} [Single-Shot Charge: Hold [X] up to ${maxChargeSec.toFixed(2)}s for 1.85× DMG & 1.45× Velocity at ${energyProfile.action1EnergyCost} E + 1.5 E/s Peak Hold]`,
         };
       }
       const slotIdx = idx as 1 | 2 | 3 | 4;
@@ -1795,6 +1999,7 @@ export function normalizeWeaponCombatFunctions(rawWeaponInput: WeaponDefinition)
         damage: bcuSkill.damage,
         range: bcuSkill.range,
         heatCost: bcuSkill.heatCost,
+        actionEnergyCost: energyProfile.skillEnergyCosts[slotIdx - 1],
         tellDurationSec: m.isBlock ? 0.04 : Number((skillTellBase * (idx === 4 ? 1.25 : 1.0)).toFixed(2)),
         actionDurationSec: m.isBlock ? 0.24 : Number((skillActionBase * (idx === 4 ? 1.25 : 1.0)).toFixed(2)),
         cooldownSec: bcuSkill.cooldownSec,
@@ -1811,6 +2016,8 @@ export function normalizeWeaponCombatFunctions(rawWeaponInput: WeaponDefinition)
       ...weapon,
       category,
       weaponClass: functionalType,
+      upkeepPerSec: energyProfile.upkeepPerSec,
+      actionEnergyCost: energyProfile.action1EnergyCost,
       shotsPerChain: 1,
       damagePerShot: singleShotBaseDmg,
       chainDurationSec: 0.38,
@@ -1882,6 +2089,7 @@ export function normalizeWeaponCombatFunctions(rawWeaponInput: WeaponDefinition)
           damage: perStepDamage,
           range: meleeRange,
           heatCost: weightClass === 'heavy' ? 8 : weightClass === 'medium' ? 6 : 5,
+          actionEnergyCost: energyProfile.action1EnergyCost,
           tellDurationSec: comboSequence[0].tellDurationSec,
           actionDurationSec: comboSequence[0].actionDurationSec,
           isChain: false,
@@ -1889,7 +2097,7 @@ export function normalizeWeaponCombatFunctions(rawWeaponInput: WeaponDefinition)
           reloadDurationSec: undefined,
           comboSequence,
           comboResetWindowSec: 1.45,
-          description: `${m.description} [${comboSequence.length}-Step Fluid Combo (${comboSequence.map((s) => s.label).join(' → ')}) · No Reload]`,
+          description: `${m.description} [${comboSequence.length}-Step Fluid Combo (${comboSequence.map((s) => s.label).join(' → ')}) · ${energyProfile.upkeepPerSec.toFixed(1)} E/s Upkeep · ${energyProfile.action1EnergyCost} E/Swing]`,
         };
       }
       const slotIdx = idx as 1 | 2 | 3 | 4;
@@ -1899,6 +2107,7 @@ export function normalizeWeaponCombatFunctions(rawWeaponInput: WeaponDefinition)
         damage: bcuSkill.damage,
         range: bcuSkill.range,
         heatCost: bcuSkill.heatCost,
+        actionEnergyCost: energyProfile.skillEnergyCosts[slotIdx - 1],
         tellDurationSec: m.isBlock ? 0.04 : Number((skillTellBase * (idx === 4 ? 1.25 : 1.0)).toFixed(2)),
         actionDurationSec: m.isBlock ? 0.24 : Number((skillActionBase * (idx === 4 ? 1.25 : 1.0)).toFixed(2)),
         cooldownSec: bcuSkill.cooldownSec,
@@ -1912,6 +2121,8 @@ export function normalizeWeaponCombatFunctions(rawWeaponInput: WeaponDefinition)
       ...weapon,
       category,
       weaponClass: functionalType,
+      upkeepPerSec: energyProfile.upkeepPerSec,
+      actionEnergyCost: energyProfile.action1EnergyCost,
       shotsPerChain: comboSequence.length,
       damagePerShot: perStepDamage,
       chainDurationSec: totalComboDuration,
@@ -1921,10 +2132,6 @@ export function normalizeWeaponCombatFunctions(rawWeaponInput: WeaponDefinition)
   }
 
   // 3. RANGED WEAPONS (Casters, Carriers & Munitions):
-  //    - 100% increase (2×) on Basic Attack (Slot 0) ammo
-  //    - Reference salvo (pre-doubled `baseShots`) strictly calibrated to BCU budget (54 Light / 58 Medium / 64 Heavy)
-  //    - Per-shot cadence anchored to Medium (0.34s/shot) with +/-30% spread (Light 0.26s, Heavy 0.44s)
-  //    - Reload strictly on Basic Attack (Slot 0); Skills 1..4 have noReload = true + ammoCount / internalCharges
   const baseShots = Math.max(2, weapon.shotsPerChain);
   const doubledAmmo = baseShots * 2;
   const targetSalvoBcu =
@@ -1947,6 +2154,8 @@ export function normalizeWeaponCombatFunctions(rawWeaponInput: WeaponDefinition)
         damage: normalizedShotDmg,
         range: rangedRange,
         heatCost: weightClass === 'heavy' ? 9 : weightClass === 'medium' ? 6 : 5,
+        actionEnergyCost: energyProfile.action1EnergyCost,
+        channelEnergyPerSec: energyProfile.channelEnergyPerSec,
         tellDurationSec: basicTellSec,
         actionDurationSec: basicActionSec,
         isChain: true,
@@ -1970,6 +2179,7 @@ export function normalizeWeaponCombatFunctions(rawWeaponInput: WeaponDefinition)
       damage: bcuSkill.damage,
       range: bcuSkill.range,
       heatCost: bcuSkill.heatCost,
+      actionEnergyCost: energyProfile.skillEnergyCosts[slotIdx - 1],
       tellDurationSec: m.isBlock ? 0.04 : Number((skillTellBase * (idx === 4 ? 1.25 : 1.0)).toFixed(2)),
       actionDurationSec: m.isBlock ? 0.24 : Number((skillActionBase * (idx === 4 ? 1.25 : 1.0)).toFixed(2)),
       cooldownSec: bcuSkill.cooldownSec,
@@ -1986,6 +2196,8 @@ export function normalizeWeaponCombatFunctions(rawWeaponInput: WeaponDefinition)
     ...weapon,
     category,
     weaponClass: functionalType,
+    upkeepPerSec: energyProfile.upkeepPerSec,
+    actionEnergyCost: energyProfile.action1EnergyCost,
     shotsPerChain: doubledAmmo,
     damagePerShot: normalizedShotDmg,
     chainDurationSec: scaledChainDuration,

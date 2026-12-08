@@ -323,31 +323,138 @@ export const HudDefenseBars: React.FC<HudDefenseBarsProps> = ({
             </svg>
           </div>
 
-          {/* Reactor Heat (only prominent when > 0 or boosting) */}
-          {(heat > 0.5 || state.isContinuousBoosting) && (
-            <div className="flex flex-col">
-              <div className="flex justify-between items-center text-[9px] font-bold leading-none">
-                <span className={isOverheating ? 'text-[#ef4444] animate-pulse font-black' : 'text-[#f97316]'}>
-                  {isOverheating ? 'HEAT OVHT' : 'HEAT'}
-                </span>
-                {devMode && (
-                  <span className={isOverheating ? 'text-[#ef4444] tabular-nums' : 'text-[#fdba74] tabular-nums'}>
-                    {Math.round(heat)}%
+          {/* v2.1 Reactor Energy Bus: Stored Energy, Discrete Pulse Cycle Tick, Negative Net E/s Alert & 0E Trip Badge */}
+          {(() => {
+            const energy = state.energy ?? 100;
+            const maxEnergy = Math.max(1, state.maxEnergy || 100);
+            const energyPct = Math.max(0, Math.min(100, (energy / maxEnergy) * 100));
+            const rSys = state.reactorSystem;
+            const cycleInterval = Math.max(0.1, rSys?.cycleIntervalSec || 1.2);
+            const cycleTimer = Math.max(0, Math.min(cycleInterval, rSys?.cycleTimer || 0));
+            const pulsePct = Math.max(0, Math.min(100, (cycleTimer / cycleInterval) * 100));
+            const netBalance = rSys?.netEnergyBalancePerSec ?? 0;
+            const isNegativeNet = netBalance < -0.05;
+            const tripTimer = rSys?.powerTripTimer || 0;
+            const isTripped = tripTimer > 0.01;
+
+            return (
+              <div className="flex flex-col">
+                <div className="flex justify-between items-center text-[9px] font-bold leading-none">
+                  <span
+                    className={
+                      isTripped
+                        ? 'text-[#ef4444] animate-pulse font-black tracking-wider'
+                        : isNegativeNet
+                          ? 'text-[#fb923c] tracking-wider'
+                          : 'text-[#a855f7] tracking-wider'
+                    }
+                  >
+                    {isTripped
+                      ? `0E TRIP ${tripTimer.toFixed(2)}s`
+                      : isNegativeNet
+                        ? `ENR (${netBalance.toFixed(1)}/s)`
+                        : 'ENR'}
                   </span>
-                )}
+                  <span
+                    className={
+                      isTripped
+                        ? 'text-[#ef4444] font-black tabular-nums'
+                        : isNegativeNet
+                          ? 'text-[#fdba74] tabular-nums'
+                          : 'text-[#e9d5ff] tabular-nums'
+                    }
+                  >
+                    {Math.round(energy)}/{maxEnergy}
+                  </span>
+                </div>
+                <svg
+                  viewBox="0 0 100 5"
+                  preserveAspectRatio="none"
+                  className="w-full h-1.5 mt-0.5 overflow-visible"
+                >
+                  <rect
+                    x="0"
+                    y="0"
+                    width="100"
+                    height="3.5"
+                    fill="#090d16"
+                    stroke="#020617"
+                    strokeWidth="1.2"
+                  />
+                  <rect
+                    x="0"
+                    y="0"
+                    width={isTripped ? 100 : energyPct}
+                    height="3.5"
+                    fill={
+                      isTripped
+                        ? '#ef4444'
+                        : isNegativeNet
+                          ? '#f97316'
+                          : '#a855f7'
+                    }
+                  />
+                  {/* Discrete reactor pulse tick progress bar along bottom edge */}
+                  <rect
+                    x="0"
+                    y="3.8"
+                    width={isTripped ? 0 : pulsePct}
+                    height="1.2"
+                    fill="#38bdf8"
+                  />
+                  <line x1="25" y1="0" x2="25" y2="3.5" stroke="#020617" strokeWidth="0.8" />
+                  <line x1="50" y1="0" x2="50" y2="3.5" stroke="#020617" strokeWidth="0.8" />
+                  <line x1="75" y1="0" x2="75" y2="3.5" stroke="#020617" strokeWidth="0.8" />
+                </svg>
               </div>
-              <svg viewBox="0 0 100 3" preserveAspectRatio="none" className="w-full h-1 mt-0.5 overflow-visible">
-                <rect x="0" y="0" width="100" height="3" fill="#090d16" stroke="#020617" strokeWidth="1.2" />
-                <rect
-                  x="0"
-                  y="0"
-                  width={heatPct}
-                  height="3"
-                  fill={isOverheating ? '#ef4444' : '#f97316'}
-                />
-              </svg>
+            );
+          })()}
+
+          {/* Reactor Heat Gauge */}
+          <div className="flex flex-col">
+            <div className="flex justify-between items-center text-[9px] font-bold leading-none">
+              <span
+                className={
+                  isOverheating
+                    ? 'text-[#ef4444] animate-pulse font-black tracking-wider'
+                    : 'text-[#f97316] tracking-wider'
+                }
+              >
+                {isOverheating ? 'HEAT OVHT' : 'HEAT'}
+              </span>
+              <span
+                className={
+                  isOverheating
+                    ? 'text-[#ef4444] font-black tabular-nums'
+                    : 'text-[#fdba74] tabular-nums'
+                }
+              >
+                {Math.round(heat)}/{maxHeat}
+              </span>
             </div>
-          )}
+            <svg
+              viewBox="0 0 100 3"
+              preserveAspectRatio="none"
+              className="w-full h-1 mt-0.5 overflow-visible"
+            >
+              <rect
+                x="0"
+                y="0"
+                width="100"
+                height="3"
+                fill="#090d16"
+                stroke="#020617"
+                strokeWidth="1.2"
+              />
+              <rect
+                x="0"
+                y="0"
+                width={heatPct}
+                height="3"
+                fill={isOverheating ? '#ef4444' : '#f97316'}
+              />
+            </svg>
+          </div>
 
           {/* Conditional HUD Inertia Telemetry (rendered when Inertial Gyro-Telemetry Mod is equipped or Dev Mode is on) */}
           {(hasInertialTelemetryModEquipped(state) || devMode) &&

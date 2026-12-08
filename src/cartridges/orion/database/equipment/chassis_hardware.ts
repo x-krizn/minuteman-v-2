@@ -73,6 +73,9 @@ export interface CanonicalHardwareItemDefinition {
     | 'plating'
     | 'legs'
     | 'reactor'
+    | 'reactorStorage'
+    | 'reactorDischarge'
+    | 'reactorLoader'
     | 'sensoryA'
     | 'sensoryB'
     | 'aux3'
@@ -134,6 +137,55 @@ export interface CanonicalHardwareItemDefinition {
   stabilityBonus?: number;
   /** Flat Melee Attack Impulse Mass (attack_weight) bonus granted by high-torque Arm Actuators */
   attackMassBonus?: number;
+  /** Energy v2.1: Discrete pulse yield per generation cycle (`energyPerCycle`) */
+  energyPerCycle?: number;
+  /** Energy v2.1: Seconds between discrete reactor generation cycles (`cycleIntervalSec`) */
+  cycleIntervalSec?: number;
+  /** Energy v2.1: Reactor thermal conversion efficiency (`0.0` to `1.0`) */
+  thermalEfficiency?: number;
+  /** Energy v2.1: Base passive heat dissipation in Heat/sec (`passiveHeatVent`) */
+  passiveHeatVent?: number;
+  /** Energy v2.1: Maximum stored energy capacity granted by an Energy Storage sub-system (`maxEnergy`) */
+  maxEnergy?: number;
+  maxEnergyDelta?: number;
+  /** Energy v2.1: Peak energy discharge ceiling in E/s granted by an Energy Discharge sub-system (`maxDischargePerSec`) */
+  maxDischargePerSec?: number;
+  maxDischargeRateDelta?: number;
+  /** Energy v2.1: Active loading energy per event display badge */
+  activeLoadEnergyPerEvent?: number;
+  /** Energy v2.1: Constant passive energy draw in E/s (`upkeepPerSec`) */
+  upkeepPerSec?: number;
+  /** Energy v2.1: Multiplicative constant upkeep delta (`-0.08` = `-8%` all constant upkeep) */
+  upkeepMultDelta?: number;
+  /** Energy v2.1: Multiplicative active burst energy cost delta (`-0.10` = `-10%` burst cost) */
+  actionEnergyCostMultDelta?: number;
+  /** Energy v2.1: Emergency Reserve Buffer (`20s` CD prevents `0E` trip once by injecting `+18 E` at `1 E`) */
+  emergencyReserveBuffer?: boolean;
+  /** Energy v2.1: Overflow routing mode when a pulse completes at `100%` energy */
+  overflowRoutingMode?:
+    | 'beam_overcharge'
+    | 'aegis_shunt'
+    | 'heat_vent'
+    | 'shield_pulse'
+    | null;
+  /** Energy v2.1: Whether this discharge sub-system allows overcurrent surge above `maxDischargePerSec` at `+8` Heat */
+  allowOvercurrentSurge?: boolean;
+  overcurrentHeatPerExcessE?: number;
+  shieldEmergencyShunt?: boolean;
+  /** Energy v2.1: Kinetic / Siphon / Harmonic active loading trigger mode */
+  activeLoadingMode?:
+    | 'rad_dynamo'
+    | 'kinetic_dynamo'
+    | 'vx_siphon'
+    | 'phase_siphon'
+    | 'sanc_cycler'
+    | 'sanc_harmonic'
+    | 'harmonic_cycler'
+    | 'hematite_turbine'
+    | 'spinel_flywheel'
+    | null;
+  /** Installed gemstones resolved on a composite hardware instance */
+  installedGems?: Array<GemId | null>;
   /** Whether this hardware/sub-mod part is crafted from gems or looted standalone */
   origin?: ModPartOrigin;
   /** Internal sub-system classification (`'mech_unique_tech' | 'material_looted' | 'material_crafted'`) */
@@ -154,7 +206,7 @@ export interface CanonicalHardwareItemDefinition {
   baseModifiers?: StatDelta;
   /** Evaluated socket harmonics & combo breakdown when socketed with gemstones */
   socketEvalResult?: ExteriorArmorSocketEvalResult;
-  /** Maximum additional gem slots on this hardware/sub-mod part (`0` on Sensory/Actuators/Legs, `1` on Optics & Energy Storage, `2` on Mech-Unique Reactors, `2..3` on Exterior Armor) */
+  /** Maximum additional gem slots on this hardware/sub-mod part (`0` on Sensory/Actuators/Legs/Reactor Sub-Systems, `1` on Optics & Crafted Reactors, `2` on Mech-Unique Reactors, `2..3` on Exterior Armor) */
   maxGemSlots?: 0 | 1 | 2 | 3;
   /** Variable gem cost when origin === 'crafted' */
   gemCost?: Array<{ gemId: GemId; count: number }>;
@@ -171,8 +223,8 @@ export interface CanonicalHardwareItemDefinition {
 
 /**
  * Gem-Crafted Sub-Modules (`material_crafted`) for Sensory A/B (`Head Mods 2-3`), Reactor Core (`Frame Mod 1`),
- * and Leg Actuators (`Frame Mod 2`).
- * - Sensory A/B and Leg Actuators are pure mechanical/electronic hardware (`maxGemSlots: 0`).
+ * Parallel `0G` Reactor Sub-Systems (`reactorStorage`, `reactorDischarge`, `reactorLoader`), and Leg Actuators (`Frame Mod 2`).
+ * - Sensory A/B, Parallel Reactor Sub-Systems, and Leg Actuators are pure mechanical/electronic hardware (`maxGemSlots: 0`).
  * - Crafted Reactor Cores are crystalline energy conduits (`maxGemSlots: 1`).
  * - Internal sub-modules never grant exterior Armor Durability/Rating/Threshold; their bonuses map strictly to their physical domain.
  */
@@ -237,6 +289,7 @@ export const CRAFTED_SUBMODULE_HARDWARE: CanonicalHardwareItemDefinition[] = [
   {
     id: 'reactor_crafted_hematite_furnace',
     name: 'Synthesized Ichor Overbore Core',
+    legacyNames: ['Synthesized Hematite Furnace'],
     slot: 'reactor',
     canonicalSlotLabel: 'Reactor Core',
     subtype: 'Material-Crafted Reactor Core · 1G Conduit',
@@ -245,11 +298,15 @@ export const CRAFTED_SUBMODULE_HARDWARE: CanonicalHardwareItemDefinition[] = [
     cooldownMult: 0.94,
     capacityBonus: 28,
     weight: 18,
+    energyPerCycle: 22,
+    cycleIntervalSec: 1.45,
+    thermalEfficiency: 0.7,
+    passiveHeatVent: 9.5,
     origin: 'crafted',
     subSystemOrigin: 'material_crafted',
     heritageOrMaterial: 'Hematite + Carnelian',
     maxGemSlots: 1,
-    scrapCost: 45,
+    scrapCost: 40,
     gemCost: [
       { gemId: 'hematite', count: 2 },
       { gemId: 'carnelian', count: 1 },
@@ -258,16 +315,21 @@ export const CRAFTED_SUBMODULE_HARDWARE: CanonicalHardwareItemDefinition[] = [
       loadCapacity: 28,
       heatVentingPct: 0.18,
       cooldownPct: -0.06,
+      energyPerCycle: 22,
+      cycleIntervalSec: 1.45,
+      thermalEfficiency: 0.7,
+      passiveHeatVent: 9.5,
     },
-    drawbackDescription: '+18 WT Heavy Boiler Mass (45 Scrap + 2 Hematite + 1 Carnelian · 1G Socket)',
+    drawbackDescription: '+18 WT Heavy Boiler Mass (40 Scrap + 2 Hematite + 1 Carnelian · 1G Socket)',
     linkedActionId: 'mod_torso_reactive_burst',
     description:
-      'Material-crafted Frame Mod 1 (Ichor Reactor Core): Grants +28 Load Capacity, +18% Thermal Venting & -6% Cooldowns, weighing 18 WT.',
+      'Material-crafted Frame Mod 1 (Ichor Reactor Core · 22 E / 1.45s = 15.2 E/s · 70% Eff · 9.5 Heat/s Vent): Grants +28 Load Capacity, +18% Thermal Venting & -6% Cooldowns, weighing 18 WT.',
     isPlaceholderAsset: true,
   },
   {
     id: 'reactor_crafted_moonstone_well',
     name: 'Synthesized Harmonic Mana Condenser',
+    legacyNames: ['reactor_crafted_moonstone_core', 'Synthesized Moonstone Core'],
     slot: 'reactor',
     canonicalSlotLabel: 'Reactor Core',
     subtype: 'Material-Crafted Reactor Core · 1G Conduit',
@@ -276,11 +338,15 @@ export const CRAFTED_SUBMODULE_HARDWARE: CanonicalHardwareItemDefinition[] = [
     heatVentMult: 1.1,
     capacityBonus: 18,
     weight: 11,
+    energyPerCycle: 17,
+    cycleIntervalSec: 1.2,
+    thermalEfficiency: 0.85,
+    passiveHeatVent: 7.5,
     origin: 'crafted',
     subSystemOrigin: 'material_crafted',
     heritageOrMaterial: 'Moonstone + Demantoid',
     maxGemSlots: 1,
-    scrapCost: 40,
+    scrapCost: 35,
     gemCost: [
       { gemId: 'moonstone', count: 1 },
       { gemId: 'demantoid', count: 1 },
@@ -289,16 +355,21 @@ export const CRAFTED_SUBMODULE_HARDWARE: CanonicalHardwareItemDefinition[] = [
       loadCapacity: 18,
       shield: 20,
       heatVentingPct: 0.1,
+      energyPerCycle: 17,
+      cycleIntervalSec: 1.2,
+      thermalEfficiency: 0.85,
+      passiveHeatVent: 7.5,
     },
-    drawbackDescription: '+11 WT Condenser Coils & Lower Load Cap (+18 vs +28 Heavy · 40 Scrap + 1 Moonstone + 1 Demantoid · 1G Socket)',
+    drawbackDescription: '+11 WT Condenser Coils & Lower Load Cap (+18 vs +28 Heavy · 35 Scrap + 1 Moonstone + 1 Demantoid · 1G Socket)',
     linkedActionId: 'mod_torso_reactive_burst',
     description:
-      'Material-crafted Frame Mod 1 (Mana Reactor Core): Grants +20 Shield Capacity, +10% Cooling & +18 Load Capacity at 11 WT.',
+      'Material-crafted Frame Mod 1 (Mana Reactor Core · 17 E / 1.20s = 14.2 E/s · 85% Eff · 7.5 Heat/s Vent): Grants +20 Shield Capacity, +10% Cooling & +18 Load Capacity at 11 WT.',
     isPlaceholderAsset: true,
   },
   {
     id: 'reactor_crafted_rubellite_well',
     name: 'Synthesized Ether Phase-Well Core',
+    legacyNames: ['reactor_crafted_rubellite_cell', 'Synthesized Rubellite Cell'],
     slot: 'reactor',
     canonicalSlotLabel: 'Reactor Core',
     subtype: 'Material-Crafted Reactor Core · 1G Conduit',
@@ -308,11 +379,15 @@ export const CRAFTED_SUBMODULE_HARDWARE: CanonicalHardwareItemDefinition[] = [
     stabilityBonus: -5,
     capacityBonus: 20,
     weight: 7,
+    energyPerCycle: 14,
+    cycleIntervalSec: 0.95,
+    thermalEfficiency: 0.8,
+    passiveHeatVent: 7.0,
     origin: 'crafted',
     subSystemOrigin: 'material_crafted',
     heritageOrMaterial: 'Rubellite + Kyanite',
     maxGemSlots: 1,
-    scrapCost: 40,
+    scrapCost: 35,
     gemCost: [
       { gemId: 'rubellite', count: 1 },
       { gemId: 'kyanite', count: 1 },
@@ -322,11 +397,167 @@ export const CRAFTED_SUBMODULE_HARDWARE: CanonicalHardwareItemDefinition[] = [
       cooldownPct: -0.08,
       shield: 12,
       stability: -5,
+      energyPerCycle: 14,
+      cycleIntervalSec: 0.95,
+      thermalEfficiency: 0.8,
+      passiveHeatVent: 7.0,
     },
-    drawbackDescription: '-5 Frame Stability for Ultralight 7 WT Ether Core (40 Scrap + 1 Rubellite + 1 Kyanite · 1G Socket)',
+    drawbackDescription: '-5 Frame Stability for Ultralight 7 WT Ether Core (35 Scrap + 1 Rubellite + 1 Kyanite · 1G Socket)',
     linkedActionId: 'mod_torso_reactive_burst',
     description:
-      'Material-crafted Frame Mod 1 (Ether Reactor Core): Grants -8% Cooldowns, +12 Shield Capacity & +20 Load Capacity at an ultralight 7 WT (-5 Stability).',
+      'Material-crafted Frame Mod 1 (Ether Reactor Core · 14 E / 0.95s = 14.7 E/s · 80% Eff · 7.0 Heat/s Vent): Grants -8% Cooldowns, +12 Shield Capacity & +20 Load Capacity at an ultralight 7 WT (-5 Stability).',
+    isPlaceholderAsset: true,
+  },
+  // ─── 6 Crafted 0G Parallel Reactor Sub-Systems (Energy v2.1 §4.1–§4.3) ───
+  {
+    id: 'rstore_crafted_kyanite_stack',
+    name: 'Synthesized Kyanite Cell Stack',
+    slot: 'reactorStorage',
+    canonicalSlotLabel: 'Energy Storage',
+    subtype: 'Material-Crafted Energy Storage · 0G Pure Hardware',
+    weight: 3,
+    maxEnergy: 135,
+    origin: 'crafted',
+    subSystemOrigin: 'material_crafted',
+    heritageOrMaterial: 'Kyanite',
+    maxGemSlots: 0,
+    scrapCost: 22,
+    gemCost: [{ gemId: 'kyanite', count: 1 }],
+    subSystemModifiers: {
+      maxEnergy: 135,
+      reactorCadencePct: 0.08,
+    },
+    drawbackDescription: '3 WT Kyanite Stack (22 Scrap + 1 Kyanite · 0G Pure Hardware)',
+    linkedActionId: 'mod_torso_reactive_burst',
+    description:
+      'Material-crafted Energy Storage Sub-System (135 Max Energy · 3 WT · 0G): Accelerates Reactor Cadence frequency by +8% (-8% cycle interval).',
+    isPlaceholderAsset: true,
+  },
+  {
+    id: 'rstore_crafted_moonstone_tank',
+    name: 'Synthesized Moonstone Buffer',
+    slot: 'reactorStorage',
+    canonicalSlotLabel: 'Energy Storage',
+    subtype: 'Material-Crafted Energy Storage · 0G Pure Hardware',
+    weight: 4,
+    maxEnergy: 120,
+    shieldBonus: 10,
+    emergencyReserveBuffer: true,
+    origin: 'crafted',
+    subSystemOrigin: 'material_crafted',
+    heritageOrMaterial: 'Moonstone',
+    maxGemSlots: 0,
+    scrapCost: 22,
+    gemCost: [{ gemId: 'moonstone', count: 1 }],
+    subSystemModifiers: {
+      maxEnergy: 120,
+      shield: 10,
+      emergencyReserveBuffer: true,
+    },
+    drawbackDescription: '4 WT Moonstone Buffer (22 Scrap + 1 Moonstone · 0G Pure Hardware)',
+    linkedActionId: 'mod_torso_reactive_burst',
+    description:
+      'Material-crafted Energy Storage Sub-System (120 Max Energy · 4 WT · 0G): Grants +10 Layer 1 Shield and Emergency Reserve Buffer (20s CD: prevents 0E power trip once by injecting +18 E at 1 E).',
+    isPlaceholderAsset: true,
+  },
+  {
+    id: 'rdisch_crafted_rubellite_rail',
+    name: 'Synthesized Rubellite Bus',
+    slot: 'reactorDischarge',
+    canonicalSlotLabel: 'Energy Discharge',
+    subtype: 'Material-Crafted Energy Discharge · 0G Pure Hardware',
+    weight: 2,
+    maxDischargePerSec: 48,
+    actionEnergyCostMultDelta: -0.1,
+    accuracyMult: 1.1,
+    origin: 'crafted',
+    subSystemOrigin: 'material_crafted',
+    heritageOrMaterial: 'Rubellite',
+    maxGemSlots: 0,
+    scrapCost: 22,
+    gemCost: [{ gemId: 'rubellite', count: 1 }],
+    subSystemModifiers: {
+      maxDischargePerSec: 48,
+      actionEnergyCostMultDelta: -0.1,
+      lockAccuracyPct: 0.1,
+    },
+    drawbackDescription: '2 WT Rubellite Bus (22 Scrap + 1 Rubellite · 0G Pure Hardware)',
+    linkedActionId: 'mod_torso_reactive_burst',
+    description:
+      'Material-crafted Energy Discharge Sub-System (48 E/s Peak Ceiling · 2 WT · 0G): Reduces active burst energy cost on Actions 1–3 by -10% and boosts Caster & Bow projectile velocity by +10%.',
+    isPlaceholderAsset: true,
+  },
+  {
+    id: 'rdisch_crafted_demantoid_vent',
+    name: 'Synthesized Demantoid Regulator',
+    slot: 'reactorDischarge',
+    canonicalSlotLabel: 'Energy Discharge',
+    subtype: 'Material-Crafted Energy Discharge · 0G Pure Hardware',
+    weight: 2,
+    maxDischargePerSec: 38,
+    upkeepMultDelta: -0.08,
+    overflowRoutingMode: 'heat_vent',
+    origin: 'crafted',
+    subSystemOrigin: 'material_crafted',
+    heritageOrMaterial: 'Demantoid',
+    maxGemSlots: 0,
+    scrapCost: 22,
+    gemCost: [{ gemId: 'demantoid', count: 1 }],
+    subSystemModifiers: {
+      maxDischargePerSec: 38,
+      upkeepMultDelta: -0.08,
+      overflowRoutingMode: 'heat_vent',
+    },
+    drawbackDescription: '2 WT Demantoid Regulator (22 Scrap + 1 Demantoid · 0G Pure Hardware)',
+    linkedActionId: 'mod_torso_reactive_burst',
+    description:
+      'Material-crafted Energy Discharge Sub-System (38 E/s Peak Ceiling · 2 WT · 0G): Reduces all constant upkeep by -8% and vents -5 Reactor Heat whenever a cycle completes at 100% Energy.',
+    isPlaceholderAsset: true,
+  },
+  {
+    id: 'rload_crafted_hematite_turbine',
+    name: 'Synthesized Hematite Bleed-Loader',
+    slot: 'reactorLoader',
+    canonicalSlotLabel: 'Active Loading',
+    subtype: 'Material-Crafted Active Loading · 0G Pure Hardware',
+    weight: 3,
+    activeLoadingMode: 'hematite_turbine',
+    origin: 'crafted',
+    subSystemOrigin: 'material_crafted',
+    heritageOrMaterial: 'Hematite',
+    maxGemSlots: 0,
+    scrapCost: 22,
+    gemCost: [{ gemId: 'hematite', count: 1 }],
+    subSystemModifiers: {
+      activeLoadingMode: 'hematite_turbine',
+    },
+    drawbackDescription: '3 WT Hematite Bleed-Loader (22 Scrap + 1 Hematite · 0G Pure Hardware)',
+    linkedActionId: 'mod_torso_reactive_burst',
+    description:
+      'Material-crafted Active Loading Sub-System (3 WT · 0G): Converts waste reactor heat into +4.5 E/s bonus energy generation whenever Reactor Heat > 50%.',
+    isPlaceholderAsset: true,
+  },
+  {
+    id: 'rload_crafted_spinel_flywheel',
+    name: 'Synthesized Spinel Inertia Flywheel',
+    slot: 'reactorLoader',
+    canonicalSlotLabel: 'Active Loading',
+    subtype: 'Material-Crafted Active Loading · 0G Pure Hardware',
+    weight: 2,
+    activeLoadingMode: 'spinel_flywheel',
+    origin: 'crafted',
+    subSystemOrigin: 'material_crafted',
+    heritageOrMaterial: 'Spinel',
+    maxGemSlots: 0,
+    scrapCost: 22,
+    gemCost: [{ gemId: 'spinel', count: 1 }],
+    subSystemModifiers: {
+      activeLoadingMode: 'spinel_flywheel',
+    },
+    drawbackDescription: '2 WT Spinel Flywheel (22 Scrap + 1 Spinel · 0G Pure Hardware)',
+    linkedActionId: 'mod_torso_reactive_burst',
+    description:
+      'Material-crafted Active Loading Sub-System (2 WT · 0G): Generates +10 E on Action 4 Timed Parry / Perfect Block and +5 E on weapon swap ([L], 3s ICD).',
     isPlaceholderAsset: true,
   },
   {
@@ -395,7 +626,7 @@ export const CRAFTED_SUBMODULE_HARDWARE: CanonicalHardwareItemDefinition[] = [
  * Unified Hardware Catalog aggregated from dedicated slot modules:
  * - Head: Dome Plate (`slot: 'head'`) + Mod 1 = Optics (`slot: 'optics'`) + Mod 2 = Sensory A + Mod 3 = Sensory B
  * - Arms: Aperture Plate (`slot: 'arms'`) + Mod 1 = Actuators (`slot: 'actuators'`)
- * - Frame: Frame Plating (`slot: 'plating'`) + Mod 1 = Reactor Core (`slot: 'reactor'`) + Mod 2 = Leg Actuators (`slot: 'legs'`)
+ * - Frame: Frame Plating (`slot: 'plating'`) + Mod 1 = Reactor Core (`slot: 'reactor'`) + Parallel 0G Reactor Sub-Systems (`reactorStorage`, `reactorDischarge`, `reactorLoader`) + Mod 2 = Leg Actuators (`slot: 'legs'`)
  */
 export const CANONICAL_HARDWARE_CATALOG: CanonicalHardwareItemDefinition[] = [
   ...CANONICAL_FRAME_PLATING,
@@ -483,12 +714,73 @@ export function getHardwareBaseWeight(item: CanonicalHardwareItemDefinition | un
       if (isHeavyHardware) return 14;
       if (isLightHardware) return 4;
       return 8;
+    case 'reactorStorage':
+      return 3;
+    case 'reactorDischarge':
+    case 'reactorLoader':
+      return 2;
     case 'legs':
       if (isHeavyHardware) return 14;
       if (isLightHardware) return 3;
       return 7;
     default:
       return 6;
+  }
+}
+
+/**
+ * Computes the constant passive energy draw (`upkeepPerSec` in E/s) of a chassis hardware item
+ * per Energy System Overhaul Specification v2.1 §2.2:
+ * - Exterior Armor (`head`, `arms`, `plating`): `0.0 E/s` on pure mechanical Ablative/Hardened plating;
+ *   `0.4 E/s` on Head/Arms Reactive/Layered plating; `1.2 E/s` on Core Frame Reactive/Layered plating with active field coils.
+ * - Head Optics (`optics`): `0.8–1.8 E/s`
+ * - Sensory Arrays (`sensoryA`, `sensoryB`): `0.5–1.2 E/s`
+ * - Arm Actuators (`actuators`): `0.6–1.4 E/s`
+ * - Leg Actuators (`legs`): `0.5–1.2 E/s`
+ * - Reactor Core & Parallel Reactor Sub-Systems (`reactor`, `reactorStorage`, `reactorDischarge`, `reactorLoader`): `0.0 E/s`
+ */
+export function getHardwareConstantUpkeep(
+  item: CanonicalHardwareItemDefinition | undefined
+): number {
+  if (!item) return 0;
+  if (typeof item.upkeepPerSec === 'number') return item.upkeepPerSec;
+
+  const wt = getHardwareBaseWeight(item);
+  switch (item.slot) {
+    case 'plating':
+      if (item.armorType === 'Reactive' || item.armorType === 'Layered') {
+        return 1.2;
+      }
+      return (item.shieldBonus ?? 0) >= 60 ? 0.8 : 0.0;
+    case 'head':
+    case 'arms':
+      if (item.armorType === 'Reactive' || item.armorType === 'Layered') {
+        return 0.4;
+      }
+      return (item.shieldBonus ?? 0) >= 16 ? 0.3 : 0.0;
+    case 'optics':
+      if (wt >= 4 || (item.lightBonus ?? 0) >= 1.5) return 1.8;
+      if (wt <= 1) return 0.8;
+      return 1.2;
+    case 'sensoryA':
+    case 'sensoryB':
+      if (item.enablesInertiaHud || wt >= 4) return 1.2;
+      if (wt <= 2) return 0.5;
+      return 0.8;
+    case 'actuators':
+      if (wt >= 7) return 1.4;
+      if (wt <= 3) return 0.6;
+      return 1.0;
+    case 'legs':
+      if (wt >= 12) return 1.2;
+      if (wt <= 5) return 0.5;
+      return 0.8;
+    case 'reactor':
+    case 'reactorStorage':
+    case 'reactorDischarge':
+    case 'reactorLoader':
+    default:
+      return 0.0;
   }
 }
 
@@ -532,7 +824,7 @@ export function getHardwareCapacityBonus(
 }
 
 /**
- * Section 4 Sub-System Gemstone Tuning Entry for `reactor` (`1G–2G`) and `optics` (`1G`).
+ * Section 4 & Energy v2.1 §8.1 Sub-System Gemstone Tuning Entry for `reactor` (`1G–2G`) and `optics` (`1G`).
  */
 export interface SubSystemGemTuningEntry {
   delta: SubSystemStatDelta;
@@ -541,8 +833,8 @@ export interface SubSystemGemTuningEntry {
 }
 
 /**
- * Canonical Section 4 Sub-System Gemstone Tuning Table (`reactor` & `optics` Only).
- * - `sensoryA`, `sensoryB`, `actuators`, and `legs` are `0G` pure mechanical/electronic hardware and do not accept gemstones.
+ * Canonical Section 4 & Energy v2.1 §8.1 Sub-System Gemstone Tuning Table (`reactor` & `optics` Only).
+ * - `sensoryA`, `sensoryB`, `actuators`, `legs`, `reactorStorage`, `reactorDischarge`, and `reactorLoader` are `0G` pure mechanical/electronic hardware and do not accept gemstones.
  * - Duplicate gemstones in a `2G` Reactor Core apply `[1.0, 0.7]` diminishing returns to both positive stats and drawbacks.
  * - Never grants Exterior Armor stats (`durability`, `rating`, `threshold`).
  */
@@ -552,14 +844,19 @@ export const SUBSYSTEM_GEM_TUNING_TABLE: Record<
 > = {
   reactor: {
     moonstone: {
-      delta: { shield: 14, cooldownPct: -0.03 },
+      delta: { shield: 14, cooldownPct: -0.03, maxEnergyDelta: 25 },
       weightDelta: 2,
-      summaryText: '+14 Shield, -3% Cooldowns / +2 WT',
+      summaryText: '+25 Max Energy, +14 Shield, -3% Cooldowns / +2 WT',
     },
     spinel: {
-      delta: { heatVentingPct: 0.06, cooldownPct: -0.03 },
+      delta: {
+        heatVentingPct: 0.06,
+        cooldownPct: -0.03,
+        activeLoadingPulsePct: 0.1,
+        dashEnergyCostMultDelta: -0.12,
+      },
       weightDelta: 2,
-      summaryText: '+6% Heat Venting, -3% Cooldowns / +2 WT',
+      summaryText: '+10% Active Loading Yield, -12% Dash E Cost, +6% Venting / +2 WT',
     },
     carnelian: {
       delta: { loadCapacity: 8, heatVentingPct: 0.04 },
@@ -572,14 +869,22 @@ export const SUBSYSTEM_GEM_TUNING_TABLE: Record<
       summaryText: '+10 Shield, +4 Stability / +3 WT',
     },
     demantoid: {
-      delta: { heatVentingPct: 0.08, cooldownPct: -0.04 },
+      delta: {
+        heatVentingPct: 0.08,
+        cooldownPct: -0.04,
+        thermalEfficiencyDelta: 0.06,
+      },
       weightDelta: 2,
-      summaryText: '+8% Heat Venting, -4% Cooldowns / +2 WT',
+      summaryText: '+6% Thermal Eff, +8% Heat Venting, -4% Cooldowns / +2 WT',
     },
     kyanite: {
-      delta: { cooldownPct: -0.05, shield: 8 },
+      delta: {
+        cooldownPct: -0.05,
+        shield: 8,
+        reactorCadencePct: 0.12,
+      },
       weightDelta: 2,
-      summaryText: '-5% Cooldowns, +8 Shield / +2 WT',
+      summaryText: '+12% Reactor Cadence, -5% Cooldowns, +8 Shield / +2 WT',
     },
     charoite: {
       delta: { cooldownPct: -0.04, effectiveWeightDelta: -2, shield: -4 },
@@ -587,14 +892,25 @@ export const SUBSYSTEM_GEM_TUNING_TABLE: Record<
       summaryText: '-4% Cooldowns, -2 WT Ultralight / -4 Shield',
     },
     rubellite: {
-      delta: { shield: 12, cooldownPct: -0.04, heatVentingPct: -0.03 },
+      delta: {
+        shield: 12,
+        cooldownPct: -0.04,
+        heatVentingPct: -0.03,
+        reactorOutputPct: 0.15,
+      },
       weightDelta: 0,
-      summaryText: '+12 Shield, -4% Cooldowns / -3% Heat Venting',
+      summaryText: '+15% Reactor Output (E/cycle), +12 Shield / -3% Heat Venting',
     },
     hematite: {
-      delta: { heatVentingPct: 0.1, loadCapacity: 4, shield: -4 },
+      delta: {
+        heatVentingPct: 0.1,
+        loadCapacity: 4,
+        shield: -4,
+        reactorOutputPct: 0.18,
+        thermalEfficiencyDelta: -0.04,
+      },
       weightDelta: 3,
-      summaryText: '+10% Heat Venting, +4 Load Cap / +3 WT, -4 Shield',
+      summaryText: '+18% Output (>50% Heat), +10% Heat Venting / -4% Thermal Eff, +3 WT',
     },
   },
   optics: {
@@ -650,7 +966,7 @@ export const SUBSYSTEM_GEM_TUNING_TABLE: Record<
  * Returns a concise slot-adaptive summary of what socketing a Gemstone into a given hardware slot does.
  * - For Exterior Armor (`'plating' | 'head' | 'arms'`), returns the exact §5 Per-Slot Gemstone Harmonic payload.
  * - For `reactor` (`1G–2G`) and `optics` (`1G`), returns the exact Internal Sub-Systems Spec §4 Gemstone Tuning payload.
- * - For `0G` mechanical/electronic hardware (`sensoryA`, `sensoryB`, `actuators`, `legs`), returns a clear `0G` notice.
+ * - For `0G` mechanical/electronic hardware (`sensoryA`, `sensoryB`, `actuators`, `legs`, `reactorStorage`, `reactorDischarge`, `reactorLoader`), returns a clear `0G` notice.
  */
 export function getHardwareGemBonusDescription(
   slot: CanonicalHardwareItemDefinition['slot'],
@@ -668,14 +984,6 @@ export function getHardwareGemBonusDescription(
 /**
  * Finds a canonical hardware item by its ID, display name, or Gem-modified composite instance ID
  * (`<baseId>::<gem1>+<gem2>`).
- * - For Exterior Armor (`'plating' | 'head' | 'arms'`), runs the §6.1 5-Step Socket Calculation Engine:
- *   - Step 1: Duplicate Gemstone Diminishing Returns (`100% -> 70% -> 40%`)
- *   - Step 2: Piece-Local Combo Detection (Tier 3 Triad or Tier 2 Pair)
- *   - Step 3: Reactor Core Harmonic Resonance (`+20%` positive when matching active `ReactorFamily`, plus `+10%` Prismatic Universal Affinity on `'head' | 'arms'`)
- *   - Step 4: Final Per-Socket Stat Calculation & Rounding
- * - For Internal Sub-Modules:
- *   - `0G` hardware (`sensoryA`, `sensoryB`, `actuators`, `legs`, or `maxGemSlots === 0`) rejects all socketed gemstones and returns the unmodified `baseItem`.
- *   - `reactor` (`1G–2G`) and `optics` (`1G`) apply the Section 4 `SUBSYSTEM_GEM_TUNING_TABLE` with `[1.0, 0.7]` duplicate diminishing returns on `2G` Reactors and enforce `0` Armor (`durability: 0, rating: 0, threshold: 0`).
  */
 export function findHardwareItemByNameOrId(
   nameOrId: string | undefined | null,
@@ -836,6 +1144,12 @@ export function findHardwareItemByNameOrId(
   let cooldownPctDelta = 0;
   let lockAccuracyPctDelta = 0;
   let staggerDamagePctDelta = 0;
+  let reactorCadencePctDelta = 0;
+  let reactorOutputPctDelta = 0;
+  let thermalEfficiencyDelta = 0;
+  let maxEnergyDelta = 0;
+  let activeLoadingPulsePctDelta = 0;
+  let dashEnergyCostMultDelta = 0;
   const drawbackNotes: string[] = [];
   const copyCounts = new Map<GemId, number>();
 
@@ -856,6 +1170,12 @@ export function findHardwareItemByNameOrId(
     if (d.cooldownPct) cooldownPctDelta += d.cooldownPct * scale;
     if (d.lockAccuracyPct) lockAccuracyPctDelta += d.lockAccuracyPct * scale;
     if (d.staggerDamagePct) staggerDamagePctDelta += d.staggerDamagePct * scale;
+    if (d.reactorCadencePct) reactorCadencePctDelta += d.reactorCadencePct * scale;
+    if (d.reactorOutputPct) reactorOutputPctDelta += d.reactorOutputPct * scale;
+    if (d.thermalEfficiencyDelta) thermalEfficiencyDelta += d.thermalEfficiencyDelta * scale;
+    if (d.maxEnergyDelta) maxEnergyDelta += Math.round(d.maxEnergyDelta * scale);
+    if (d.activeLoadingPulsePct) activeLoadingPulsePctDelta += d.activeLoadingPulsePct * scale;
+    if (d.dashEnergyCostMultDelta) dashEnergyCostMultDelta += d.dashEnergyCostMultDelta * scale;
     extraWeight += Math.round(tuning.weightDelta * scale);
 
     const scaleSuffix = scale < 1.0 ? ' (70% Dup)' : '';
@@ -868,6 +1188,25 @@ export function findHardwareItemByNameOrId(
   const staggerDamageMult =
     (baseItem.staggerDamageMult ?? 1.0) * (1 + staggerDamagePctDelta);
 
+  const modifiedEnergyPerCycle =
+    baseItem.energyPerCycle !== undefined
+      ? Number((baseItem.energyPerCycle * (1 + reactorOutputPctDelta)).toFixed(1))
+      : undefined;
+  const modifiedCycleIntervalSec =
+    baseItem.cycleIntervalSec !== undefined
+      ? Number(
+          Math.max(0.45, baseItem.cycleIntervalSec * (1 - reactorCadencePctDelta)).toFixed(3)
+        )
+      : undefined;
+  const modifiedThermalEfficiency =
+    baseItem.thermalEfficiency !== undefined
+      ? Number(
+          Math.max(0.5, Math.min(0.98, baseItem.thermalEfficiency + thermalEfficiencyDelta)).toFixed(
+            3
+          )
+        )
+      : undefined;
+
   return {
     ...baseItem,
     id: clampedCompositeId,
@@ -875,6 +1214,25 @@ export function findHardwareItemByNameOrId(
     weight: Math.max(1, baseWeight + extraWeight),
     capacityBonus:
       baseCap + extraCapacity !== 0 ? baseCap + extraCapacity : baseItem.capacityBonus,
+    energyPerCycle: modifiedEnergyPerCycle,
+    cycleIntervalSec: modifiedCycleIntervalSec,
+    thermalEfficiency: modifiedThermalEfficiency,
+    maxEnergy:
+      maxEnergyDelta !== 0 ? (baseItem.maxEnergy ?? 0) + maxEnergyDelta : baseItem.maxEnergy,
+    subSystemModifiers: {
+      ...baseItem.subSystemModifiers,
+      reactorCadencePct:
+        (baseItem.subSystemModifiers?.reactorCadencePct ?? 0) + reactorCadencePctDelta,
+      reactorOutputPct:
+        (baseItem.subSystemModifiers?.reactorOutputPct ?? 0) + reactorOutputPctDelta,
+      thermalEfficiencyDelta:
+        (baseItem.subSystemModifiers?.thermalEfficiencyDelta ?? 0) + thermalEfficiencyDelta,
+      maxEnergyDelta: (baseItem.subSystemModifiers?.maxEnergyDelta ?? 0) + maxEnergyDelta,
+      activeLoadingPulsePct:
+        (baseItem.subSystemModifiers?.activeLoadingPulsePct ?? 0) + activeLoadingPulsePctDelta,
+      dashEnergyCostMultDelta:
+        (baseItem.subSystemModifiers?.dashEnergyCostMultDelta ?? 0) + dashEnergyCostMultDelta,
+    },
     drawbackDescription: [baseItem.drawbackDescription, ...drawbackNotes]
       .filter(Boolean)
       .join(' · '),
@@ -915,12 +1273,8 @@ export function findHardwareItemByNameOrId(
 
 /**
  * Resolves the pilot's active Frame Plating, Dome Plate + Optics/Sensory, Aperture Plate + Actuators,
- * Reactor Core, and Leg Actuators stats dynamically from equipped gear.
- * Enforces physical intuition (§1) and the 5-Step Socket Calculation Engine (§6.1):
- * - ONLY exterior armor plating (`plating`, `head`, `arms`) and physical/ward shields grant Armor Threshold, Armor Rating, and Armor Durability.
- * - Evaluates Reactor Core first so `reactorFamily` (`Ichor` | `Mana` | `Ether`) provides the `+20%` Tier 1 Reactor Core Harmonic Resonance to matching exterior armor gems.
- * - Evaluates Core Frame (`plating`) first so `prismatic_core` Triad propagates `+10%` Prismatic Universal Affinity to Head and Arms.
- * - Clamps cumulative combat tempo & stride speed modifiers to `[-0.30, +0.30]` (`0.70x` to `1.30x` — §6.1 Step 5).
+ * Reactor Core, Parallel 0G Reactor Sub-Systems (`reactorStorage`, `reactorDischarge`, `reactorLoader`),
+ * and Leg Actuators stats dynamically from equipped gear.
  */
 export function resolveEquippedHardwareStats(state: OrionState): {
   baseLoadCapacity: FrameLoadCapacity;
@@ -954,6 +1308,39 @@ export function resolveEquippedHardwareStats(state: OrionState): {
   prismaticUniversalAffinity: boolean;
   enablesInertiaHud: boolean;
   activeArmorCombos: Array<{ slot: 'plating' | 'head' | 'arms'; combo: ArmorGemResonanceCombo }>;
+  /** Energy v2.1 resolved reactor & sub-system bus parameters */
+  energyPerCycle: number;
+  cycleIntervalSec: number;
+  thermalEfficiency: number;
+  passiveHeatVent: number;
+  maxEnergy: number;
+  maxDischargePerSec: number;
+  hardwareUpkeepPerSec: number;
+  upkeepMultDelta: number;
+  actionEnergyCostMultDelta: number;
+  activeLoadingPulseMult: number;
+  dashEnergyCostMult: number;
+  emergencyReserveBuffer: boolean;
+  overflowRoutingMode:
+    | 'beam_overcharge'
+    | 'aegis_shunt'
+    | 'heat_vent'
+    | 'shield_pulse'
+    | null;
+  allowOvercurrentSurge: boolean;
+  overcurrentHeatPerExcessE: number;
+  shieldEmergencyShunt: boolean;
+  activeLoadingMode:
+    | 'rad_dynamo'
+    | 'kinetic_dynamo'
+    | 'vx_siphon'
+    | 'phase_siphon'
+    | 'sanc_cycler'
+    | 'sanc_harmonic'
+    | 'harmonic_cycler'
+    | 'hematite_turbine'
+    | 'spinel_flywheel'
+    | null;
 } {
   const fallbackProfile = TRAIT_REGISTRY[state.traitLine] || TRAIT_REGISTRY.Warrior;
 
@@ -983,6 +1370,11 @@ export function resolveEquippedHardwareStats(state: OrionState): {
   const equippedLegsItem = findHardwareItemByNameOrId(state.equipmentSlots?.legs);
   const equippedSensoryA = findHardwareItemByNameOrId(state.equipmentSlots?.sensoryA);
   const equippedSensoryB = findHardwareItemByNameOrId(state.equipmentSlots?.sensoryB);
+  const equippedReactorStorage = findHardwareItemByNameOrId(state.equipmentSlots?.reactorStorage);
+  const equippedReactorDischarge = findHardwareItemByNameOrId(
+    state.equipmentSlots?.reactorDischarge
+  );
+  const equippedReactorLoader = findHardwareItemByNameOrId(state.equipmentSlots?.reactorLoader);
 
   const baseLoadCapacity: FrameLoadCapacity =
     equippedTorsoItem?.baseLoadCapacity ||
@@ -1047,6 +1439,9 @@ export function resolveEquippedHardwareStats(state: OrionState): {
   // All non-torso hardware pieces can contribute Shield, Light, and Mechanical Domain stats
   for (const hw of [
     equippedReactorItem,
+    equippedReactorStorage,
+    equippedReactorDischarge,
+    equippedReactorLoader,
     equippedHeadItem,
     equippedOpticsItem,
     equippedArmsItem,
@@ -1128,6 +1523,64 @@ export function resolveEquippedHardwareStats(state: OrionState): {
       equippedSensoryA?.enablesInertiaHud
   );
 
+  // ─── Energy System Overhaul v2.1: Resolve Reactor & 0G Parallel Sub-System Bus ───
+  const baseEnergyPerCycle = equippedReactorItem?.energyPerCycle ?? 18;
+  const baseCycleIntervalSec = equippedReactorItem?.cycleIntervalSec ?? 1.25;
+  const storageCadenceBonus =
+    equippedReactorStorage?.subSystemModifiers?.reactorCadencePct ?? 0;
+  const cycleIntervalSec = Number(
+    Math.max(0.45, baseCycleIntervalSec * (1 - storageCadenceBonus)).toFixed(3)
+  );
+  const thermalEfficiency = Number(
+    Math.max(
+      0.5,
+      Math.min(0.98, equippedReactorItem?.thermalEfficiency ?? 0.78)
+    ).toFixed(3)
+  );
+  const passiveHeatVent = Number(
+    ((equippedReactorItem?.passiveHeatVent ?? 8.5) * heatVentMult).toFixed(2)
+  );
+
+  const storageMaxEnergy = equippedReactorStorage?.maxEnergy ?? 100;
+  const reactorGemEnergyBonus = equippedReactorItem?.maxEnergy ?? 0;
+  const maxEnergy = Math.max(40, storageMaxEnergy + reactorGemEnergyBonus);
+  const maxDischargePerSec = equippedReactorDischarge?.maxDischargePerSec ?? 35;
+
+  let hardwareUpkeepPerSec = 0;
+  for (const hw of [
+    equippedTorsoItem,
+    equippedHeadItem,
+    equippedArmsItem,
+    equippedOpticsItem,
+    equippedSensoryA,
+    equippedSensoryB,
+    equippedActuatorsItem,
+    equippedLegsItem,
+  ]) {
+    hardwareUpkeepPerSec += getHardwareConstantUpkeep(hw);
+  }
+  hardwareUpkeepPerSec = Number(hardwareUpkeepPerSec.toFixed(2));
+
+  const upkeepMultDelta =
+    (equippedReactorStorage?.upkeepMultDelta ?? 0) +
+    (equippedReactorDischarge?.upkeepMultDelta ?? 0) +
+    (equippedReactorLoader?.upkeepMultDelta ?? 0);
+  const actionEnergyCostMultDelta =
+    (equippedReactorStorage?.actionEnergyCostMultDelta ?? 0) +
+    (equippedReactorDischarge?.actionEnergyCostMultDelta ?? 0) +
+    (equippedReactorLoader?.actionEnergyCostMultDelta ?? 0);
+  const activeLoadingPulseMult = Number(
+    (
+      1 + (equippedReactorItem?.subSystemModifiers?.activeLoadingPulsePct ?? 0)
+    ).toFixed(3)
+  );
+  const dashEnergyCostMult = Number(
+    Math.max(
+      0.4,
+      1 + (equippedReactorItem?.subSystemModifiers?.dashEnergyCostMultDelta ?? 0)
+    ).toFixed(3)
+  );
+
   return {
     baseLoadCapacity,
     baseLoadCapacityNumber,
@@ -1168,6 +1621,26 @@ export function resolveEquippedHardwareStats(state: OrionState): {
     prismaticUniversalAffinity,
     enablesInertiaHud,
     activeArmorCombos,
+    energyPerCycle: baseEnergyPerCycle,
+    cycleIntervalSec,
+    thermalEfficiency,
+    passiveHeatVent,
+    maxEnergy,
+    maxDischargePerSec,
+    hardwareUpkeepPerSec,
+    upkeepMultDelta: Number(upkeepMultDelta.toFixed(3)),
+    actionEnergyCostMultDelta: Number(actionEnergyCostMultDelta.toFixed(3)),
+    activeLoadingPulseMult,
+    dashEnergyCostMult,
+    emergencyReserveBuffer: Boolean(equippedReactorStorage?.emergencyReserveBuffer),
+    overflowRoutingMode: equippedReactorDischarge?.overflowRoutingMode ?? null,
+    allowOvercurrentSurge: Boolean(equippedReactorDischarge?.allowOvercurrentSurge),
+    overcurrentHeatPerExcessE: equippedReactorDischarge?.overcurrentHeatPerExcessE ?? (equippedReactorDischarge?.allowOvercurrentSurge ? 1.5 : 0),
+    shieldEmergencyShunt: Boolean(
+      equippedReactorDischarge?.shieldEmergencyShunt ||
+        equippedReactorDischarge?.overflowRoutingMode === 'aegis_shunt'
+    ),
+    activeLoadingMode: equippedReactorLoader?.activeLoadingMode ?? null,
   };
 }
 

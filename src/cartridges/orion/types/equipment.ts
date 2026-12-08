@@ -366,7 +366,19 @@ export interface WeaponComponentStatModifiers {
   shieldDurabilityDelta?: number;
   armorThresholdDelta?: number;
   armorRatingDelta?: number;
+  armorDurabilityDelta?: number;
   guardMitigationMultDelta?: number;
+  activeGuardDisruptionDelta?: number;
+  guardPostureDelta?: number;
+  guardBreakStunMultDelta?: number;
+  restoreBasicFieldOnBash?: boolean;
+  energyShieldPoolDelta?: number;
+  postCooldownSnapDelta?: number;
+  breakCooldownSecDelta?: number;
+  heatRechargeRatioOverride?: number;
+  chargeRateMultDelta?: number;
+  flatEnergyReductionDelta?: number;
+  heatPerHitAbsorbedDelta?: number;
   internalAmmoDelta?: number;
   projectileVelocityMultDelta?: number;
 }
@@ -1038,9 +1050,29 @@ export interface WeaponDefinition {
   projectileWeight?: number;
   /** True if this weapon is an equippable blocking weapon (Skill 4 is always Block) */
   canBlock?: boolean;
-  /** Passive Shield Capacity bonus when equipped (e.g. Heater / Buckler / Pavise shields) */
+  /** v2.1 Shield Class ('physical' = 1H hand weapon in slot1/slot2 with active guard & armor profile; 'advanced_energy' = slot3 Aux projector with 0 actions) */
+  shieldClass?: 'physical' | 'advanced_energy';
+  /** Flat Active Guard Disruption subtracted post-modifier while holding Action 4 Mode A with a Physical Shield (+8..+18) */
+  activeGuardDisruption?: number;
+  /** Flat Guard Posture pool bonus granted by a Physical Shield (+10..+55) */
+  guardPostureBonus?: number;
+  /** Extra degrees added to frontal guard cone width (e.g. +15 deg on Norman shield) */
+  guardConeBonusDeg?: number;
+  /** Layer 2 Armor profile contributed by a Physical Shield (DUR / RTG / THR) */
+  armorProfile?: {
+    durability: number;
+    rating: number;
+    threshold: number;
+  };
+  /** Base Advanced Energy Shield Pool (90..185 HP) when equipped in slot3 (Aux) */
+  baseEnergyShieldPool?: number;
+  /** Base recharge rate (shield points per second, 14..20/s) during 'heat_charging' (30% -> 100%) */
+  energyChargeRatePerSec?: number;
+  /** Heat-to-shield recharge ratio for this projector (default 4 = 4:1; VX-10 = 5 = 5:1) */
+  energyHeatEfficiencyRatio?: number;
+  /** Passive Shield Capacity bonus when equipped (e.g. Energy Shield base pool or hardware bonus) */
   passiveShieldBonus?: number;
-  /** Passive Armor Durability bonus when equipped (e.g. Kinetic Recycling / Martyrdom / Repair Auxiliaries) */
+  /** Passive Armor Durability bonus when equipped (e.g. Kinetic Recycling / Martyrdom / Repair Auxiliaries / Physical Shield DUR) */
   passiveArmorBonus?: number;
   /** Passive Light stat bonus in tiles when equipped in Main Hand, Side Hand, or Aux */
   passiveLightBonus?: number;

@@ -1131,6 +1131,7 @@ export function createInitialEquipmentSlots(traitLine: TraitLine = 'Warrior'): O
 
   const starterCustomizableIds = [
     'shield_01_buckler',
+    'shield_07_mote',
     'bow_01_self',
     'caster_01_bolt',
     'spear_01_short',

@@ -55,16 +55,144 @@ export interface DamageLayerOptions {
   durShredMultiplier?: number;
   /** Layer 1 Shield damage multiplier from weapon components */
   shieldDamageMultiplier?: number;
-  /** True when Excalibur's Sovereign's Decree bypasses Layer 1 Energy Shields completely */
+  /** True when Excalibur's Sovereign's Decree or 4.X3 Dimensional Strike bypasses Layer 1 Shields */
   bypassShields?: boolean;
+  /** True when defender is actively guarding with a Physical Shield within their frontal guard cone (or passive 50% dash/fire guard) */
+  activePhysicalGuard?: boolean;
+  /** Multiplier for Physical Shield flat Guard Value (1.0 for held Action 4 Mode A, 0.5 for 0.2 Momentum Guard / M-02 Guarded Fire) */
+  physicalGuardMultiplier?: number;
+  /** Defender Stability (S) used for Physical Shield Posture drain and Guard-Break Stun calculation */
+  defenderStability?: number;
+  /** Multiplier on Guard-Break Stun duration from Physical Shield components/gems */
+  guardBreakStunMult?: number;
+  /** Optional incoming impact impulse J for Physical Shield Posture drain */
+  incomingImpulseJ?: number;
+  /** True when 2.B3 Barrier Network is active (-25% Beam/Wave/Blast while Energy Shield Pool > 50%) */
+  hasBarrierNetwork?: boolean;
+  /** True when Rhomboid Bulwark Array (shield_09_rhom) is equipped (-20% Blast/Beam against Energy Shield Pool) */
+  hasRhomboidBulwark?: boolean;
+  /** Callback invoked when Physical Shield Guard Posture reaches 0 and breaks guard */
+  onGuardBreak?: (stunDurationSec: number) => void;
+  /** Callback invoked when Advanced Energy Shield Pool transitions from > 0 to 0 */
+  onEnergyShieldBreak?: () => void;
+  /** Callback invoked when Advanced Energy Shield Pool absorbs damage */
+  onEnergyHitAbsorbed?: (absorbedAmount: number) => void;
   /** Optional callback to trigger a sprite silhouette flash frame on the defender */
   onFlash?: (color: string, durationSec: number, kind: string) => void;
+}
+
+/**
+ * Restores the player's Layer 1 Shield state according to the v2.1 Three-Class Shield System:
+ * - In `'advanced_energy'` mode: restores `amount` to `energyPool` (`capacity`) and optionally ends break cooldown.
+ * - In `'basic_field'` mode: re-ignites a broken Basic Aether Field when `canReigniteBrokenBasicField` is true, and optionally grants overload-break immunity.
+ * - Optionally restores `guardPosture` on equipped Physical Shields.
+ */
+export function restorePlayerLayer1Shield(
+  state: OrionState,
+  amount: number,
+  options?: {
+    canReigniteBrokenBasicField?: boolean;
+    endEnergyCooldown?: boolean;
+    restoreGuardPosture?: boolean;
+    postureAmount?: number;
+    overloadImmunitySec?: number;
+  }
+): void {
+  const s = state.shields;
+  const isAdv = s.mode === 'advanced_energy';
+
+  if (isAdv) {
+    const maxP = Math.max(1, s.maxEnergyPool ?? s.maxCapacity);
+    if (options?.endEnergyCooldown && (s.energyPhase === 'cooldown' || s.overloaded)) {
+      s.energyPhase = 'heat_charging';
+      s.cooldownTimer = 0;
+      s.overloaded = false;
+      s.overloadTimer = 0;
+    }
+    if (s.energyPhase !== 'cooldown' && !s.overloaded) {
+      const curP = s.energyPool ?? s.capacity;
+      const nextP = Math.min(maxP, curP + Math.max(0, amount));
+      s.energyPool = nextP;
+      s.capacity = nextP;
+      s.maxCapacity = maxP;
+      s.maxEnergyPool = maxP;
+      if (nextP >= maxP) {
+        s.energyPhase = 'active';
+      }
+    }
+  } else {
+    const basicVal = Math.max(1, s.basicValue ?? s.maxCapacity ?? 1);
+    if (options?.canReigniteBrokenBasicField) {
+      s.basicBroken = false;
+      s.overloaded = false;
+      s.basicReigniteTimer = 0;
+      s.overloadTimer = 0;
+      s.maxCapacity = basicVal;
+      s.capacity = basicVal;
+    }
+    if (options?.overloadImmunitySec && options.overloadImmunitySec > 0) {
+      s.basicOverloadImmuneTimer = Math.max(
+        s.basicOverloadImmuneTimer || 0,
+        options.overloadImmunitySec
+      );
+    }
+  }
+
+  if (options?.restoreGuardPosture) {
+    const maxPosture = s.maxGuardPosture || 100;
+    const pGain = options.postureAmount ?? Math.max(15, amount);
+    s.guardPosture = Math.min(maxPosture, (s.guardPosture ?? maxPosture) + pGain);
+  }
+}
+
+/**
+ * Triggers the radial blind/stagger flash when an Advanced Energy Shield breaks while
+ * `TI-350 Radiant Corona` (`shield_06_corona` / `ti350_radiant_corona`) or `2.B1 Radiant Ward Flare` is active.
+ */
+export function triggerEnergyShieldBreakFlare(
+  state: OrionState,
+  ctx?: OrionCombatContext
+): void {
+  const slot3Id = state.equipmentSlots?.slot3 || '';
+  const hasRadiantCorona =
+    slot3Id.includes('shield_06_corona') || slot3Id.includes('ti350_radiant_corona');
+  const equipped = (state.equippedFeats || [])
+    .map((fid) => normalizeCanonicalFeatId(fid))
+    .filter((fid) => doesPilotMeetFeatEquipmentRequirement(state, fid).met);
+  const hasWardFlare =
+    equipped.includes('radiant_ward_flare') || equipped.includes('reactive_overload');
+
+  if (!hasRadiantCorona && !hasWardFlare) return;
+
+  const blindSec = hasRadiantCorona && hasWardFlare ? 2.5 : hasRadiantCorona ? 1.5 : 1.1;
+  const flareRadius = hasRadiantCorona && hasWardFlare ? 54 : 38;
+  for (const target of state.enemies) {
+    if (target.frame.integrity <= 0 || target.isSubmerged) continue;
+    if (target.type === 'town_npc' && target.npcDisposition !== 'feral') continue;
+    if (Math.hypot(target.x - state.x, target.y - state.y) <= flareRadius) {
+      target.stun = Math.max(target.stun, blindSec);
+      target.state = 'stagger';
+      target.stateTimer = blindSec;
+      target.stateMaxTimer = blindSec;
+      if (hasWardFlare) {
+        applyDamageToLayers(target.shields, target.armor, target.frame, 14, 'Pulse');
+      }
+    }
+  }
+  ctx?.spawnParticles(
+    state.x,
+    state.y,
+    state.z + 10,
+    10,
+    '#38bdf8',
+    hasRadiantCorona ? 'CORONA BLIND FLARE!' : 'WARD FLARE!'
+  );
 }
 
 // [ORION-ANCHOR: COMBAT-DEFENSE-MATH]
 /**
  * Canonical 6 Damage Types (`Impact`, `Pierce`, `Blast`, `Beam`, `Pulse`, `Wave`)
- * × 3 Defense Layers (`Shields`, `Armor` [`Ablative`, `Reactive`, `Hardened`, `Layered`], `Frame Integrity`).
+ * × 3 Defense Layers (`v2.1` Three-Class Shields, `Armor` [`Ablative`, `Reactive`, `Hardened`, `Layered`], `Frame Integrity`).
  */
 export function applyDamageToLayers(
   shields: ShieldState,
@@ -75,7 +203,8 @@ export function applyDamageToLayers(
   spawnParticles?: (count: number, color: string, label: string) => void,
   options?: DamageLayerOptions
 ): { absorbedByShield: number; stoppedByArmor: boolean; frameDamage: number } {
-  let remaining = Math.max(1, rawDamage);
+  const postModDamage = Math.max(1, rawDamage);
+  let remaining = postModDamage;
   let absorbedByShield = 0;
   let stoppedByArmor = false;
   let frameDamage = 0;
@@ -85,54 +214,141 @@ export function applyDamageToLayers(
   const compDurShredMult = options?.durShredMultiplier ?? 1.0;
   const compShieldDmgMult = options?.shieldDamageMultiplier ?? 1.0;
 
-  // 1. SHIELD LAYER (Pulse & Beam disrupt shields; Wave partially bleeds through shields; Pierce is resisted by full shields)
-  // Excalibur (BYPASS_LAYER1_SHIELDS) unconditionally bypasses Layer 1 Shields on melee strikes.
-  if (shields.capacity > 0 && !options?.bypassShields) {
-    const shieldEfficiencyMult =
-      (damageType === 'Pulse'
-        ? 1.3
-        : damageType === 'Beam'
-          ? 1.2
-          : damageType === 'Wave'
-            ? 1.15
-            : damageType === 'Impact'
-              ? 1.1
-              : damageType === 'Pierce'
-                ? 0.85
-                : 1.0) * compShieldDmgMult;
+  // 1. LAYER 1 SHIELD & ACTIVE GUARD RESOLUTION (v2.1 Three-Class Shield Architecture)
+  // Step 1: Layer 1 Bypass Evaluation (Excalibur BYPASS_LAYER1_SHIELDS or 4.X3 Dimensional Strike)
+  if (!options?.bypassShields) {
+    const isAdvancedEnergy =
+      shields.mode === 'advanced_energy' || (!shields.mode && shields.type === 'energy');
 
-    // Wave (Mana) channels harmonic resonance that bleeds 20% directly past active shields
-    let waveBleed = 0;
-    if (damageType === 'Wave' && remaining >= 4) {
-      waveBleed = Math.max(1, Math.round(remaining * 0.2));
-      remaining = Math.max(1, remaining - waveBleed);
-    }
+    if (isAdvancedEnergy) {
+      // Branch A — Pilot or Enemy has an Advanced Energy Shield
+      const maxPool = Math.max(1, shields.maxEnergyPool ?? shields.maxCapacity ?? 1);
+      // Keep energyPool & capacity synchronized if external code mutated capacity/overloaded
+      if (!shields.overloaded && shields.energyPhase === 'cooldown') {
+        shields.energyPhase = shields.capacity >= maxPool ? 'active' : 'heat_charging';
+        shields.cooldownTimer = 0;
+      }
+      const currentPool = Math.max(0, shields.capacity);
+      shields.energyPool = currentPool;
+      shields.maxEnergyPool = maxPool;
 
-    const effectiveShieldDrain = Math.max(1, Math.round(remaining * shieldEfficiencyMult));
+      if (currentPool > 0 && shields.energyPhase !== 'cooldown' && !shields.overloaded) {
+        // Apply flat energy damage reduction (e.g. Aether-Refraction Prism -3)
+        let energyHit = Math.max(1, remaining - (shields.flatEnergyDamageReduction || 0));
+        // Rhomboid Bulwark Array (-20% Blast and Beam damage against Energy Shield Pool)
+        if (options?.hasRhomboidBulwark && (damageType === 'Blast' || damageType === 'Beam')) {
+          energyHit = Math.max(1, Math.round(energyHit * 0.8));
+        }
+        // 2.B3 Barrier Network (-25% Beam, Wave, and Blast while Energy Shield > 50%)
+        if (
+          options?.hasBarrierNetwork &&
+          currentPool > maxPool * 0.5 &&
+          (damageType === 'Beam' || damageType === 'Wave' || damageType === 'Blast')
+        ) {
+          energyHit = Math.max(1, Math.round(energyHit * 0.75));
+        }
 
-    if (effectiveShieldDrain <= shields.capacity) {
-      shields.capacity -= effectiveShieldDrain;
-      absorbedByShield = remaining;
-      remaining = waveBleed;
-      shields.rechargeDelay = damageType === 'Pulse' ? 4.0 : 3.0;
-      if (remaining === 0) {
-        const shieldColor = damageType === 'Pulse' ? '#38bdf8' : '#77c7ff';
-        spawnParticles?.(5, shieldColor, '');
-        options?.onFlash?.('#38bdf8', 0.1, 'shield');
-        return { absorbedByShield, stoppedByArmor: false, frameDamage: 0 };
+        const effectiveDrain = Math.max(1, Math.round(energyHit * compShieldDmgMult));
+        const absorbed = Math.min(currentPool, effectiveDrain);
+        shields.capacity = Math.max(0, currentPool - absorbed);
+        shields.energyPool = shields.capacity;
+        absorbedByShield += Math.min(remaining, absorbed);
+        remaining = Math.max(0, energyHit - absorbed);
+        options?.onEnergyHitAbsorbed?.(absorbed);
+
+        if (shields.capacity <= 0) {
+          shields.capacity = 0;
+          shields.energyPool = 0;
+          shields.energyPhase = 'cooldown';
+          shields.overloaded = true;
+          const baseCd = Math.max(1, Math.floor(maxPool / 50));
+          const cdSec = Math.max(1, baseCd);
+          shields.cooldownTimer = cdSec;
+          shields.overloadTimer = cdSec;
+          spawnParticles?.(10, '#c084fc', 'SHIELD BREAK');
+          options?.onFlash?.('#c084fc', 0.18, 'shield_break');
+          options?.onEnergyShieldBreak?.();
+        } else if (remaining === 0) {
+          const shieldColor = damageType === 'Pulse' ? '#38bdf8' : '#77c7ff';
+          spawnParticles?.(5, shieldColor, '');
+          options?.onFlash?.('#38bdf8', 0.1, 'shield');
+          return { absorbedByShield, stoppedByArmor: false, frameDamage: 0 };
+        }
       }
     } else {
-      absorbedByShield = shields.capacity;
-      const unabsorbedRatio = Math.max(
-        0,
-        (effectiveShieldDrain - shields.capacity) / effectiveShieldDrain
+      // Branch B — Basic Aether Field + Optional Physical Shield Active Guard
+      if (!shields.overloaded && shields.basicBroken && shields.capacity > 0) {
+        shields.basicBroken = false;
+      }
+      const basicVal = Math.max(
+        1,
+        shields.basicValue ?? Math.max(2, Math.round((shields.maxCapacity || 8) * 0.25))
       );
-      remaining = Math.max(1, Math.round(remaining * unabsorbedRatio)) + waveBleed;
-      shields.capacity = 0;
-      shields.overloaded = true;
-      shields.overloadTimer = damageType === 'Pulse' ? 5.0 : 4.0;
-      spawnParticles?.(10, '#c084fc', '');
-      options?.onFlash?.('#c084fc', 0.18, 'shield_break');
+      const overloadLimit = Math.max(
+        basicVal + 1,
+        shields.basicOverloadLimit ?? basicVal * 2
+      );
+      shields.basicValue = basicVal;
+      shields.basicOverloadLimit = overloadLimit;
+
+      if (!shields.basicBroken && !shields.overloaded && shields.capacity > 0) {
+        const basicDisrupt = Math.min(remaining, basicVal);
+        remaining = Math.max(0, remaining - basicDisrupt);
+        absorbedByShield += basicDisrupt;
+
+        // Overload Break Rule (§2.2): single hit whose post-modifier damage > 2x Basic Field Value breaks the field AFTER subtracting 1x Basic Field Value
+        if (postModDamage > overloadLimit && (shields.basicOverloadImmuneTimer || 0) <= 0) {
+          shields.basicBroken = true;
+          shields.overloaded = true;
+          shields.capacity = 0;
+          spawnParticles?.(9, '#c084fc', 'FIELD OVERLOAD!');
+          options?.onFlash?.('#c084fc', 0.16, 'shield_break');
+        }
+      }
+    }
+
+    // Physical Shield Active Guard (stacks with Basic Aether Field flat disruption)
+    const guardMult = options?.physicalGuardMultiplier ?? 1.0;
+    const rawGuardVal =
+      shields.physicalGuardValue ??
+      (!shields.mode && shields.type === 'physical'
+        ? Math.max(2, Math.round((shields.maxCapacity || 10) * 0.2))
+        : 0);
+    const guardVal = Math.max(0, Math.round(rawGuardVal * guardMult));
+
+    if (options?.activePhysicalGuard && guardVal > 0 && remaining > 0) {
+      const guardDisrupt = Math.min(remaining, guardVal);
+      remaining = Math.max(0, remaining - guardDisrupt);
+      absorbedByShield += guardDisrupt;
+      shields.guardIdleTimer = 0;
+
+      // Guard Posture drain only applies during held Mode A block (guardMult >= 1.0) and when not Aegis UNBREAKABLE_DIRECTIONAL_GUARD
+      if (guardMult >= 1.0 && !shields.unbreakableGuard) {
+        const S = options?.defenderStability ?? 20;
+        const rawImpulse = options?.incomingImpulseJ
+          ? options.incomingImpulseJ * 0.18
+          : postModDamage * 0.55;
+        const postureDrain = Math.max(3, Math.round(rawImpulse - S * 0.22));
+        const maxPosture = shields.maxGuardPosture || 100;
+        const curPosture = shields.guardPosture ?? maxPosture;
+        shields.guardPosture = Math.max(0, curPosture - postureDrain);
+
+        if (shields.guardPosture <= 0) {
+          const baseStun = Math.max(0.45, Math.min(1.6, 1.6 - 0.015 * S));
+          const stunSec = Number(
+            (baseStun * (options?.guardBreakStunMult ?? 1.0)).toFixed(2)
+          );
+          spawnParticles?.(10, '#f97316', 'GUARD BROKEN!');
+          options?.onFlash?.('#f97316', 0.22, 'stagger');
+          options?.onGuardBreak?.(stunSec);
+        }
+      }
+    }
+
+    if (remaining <= 0) {
+      spawnParticles?.(5, '#38bdf8', '');
+      options?.onFlash?.('#38bdf8', 0.1, 'shield');
+      return { absorbedByShield, stoppedByArmor: false, frameDamage: 0 };
     }
   }
 
@@ -208,7 +424,7 @@ export function applyDamageToLayers(
     const effThreshold = baseThrAfterPierce * durRatio * thresholdMult * positionalArmorScale;
     const effRating = armor.rating * durRatio * ratingMult * positionalArmorScale;
 
-    if (remaining < effThreshold) {
+    if (remaining <= effThreshold) {
       stoppedByArmor = true;
       spawnParticles?.(6, '#fbbf24', '');
       options?.onFlash?.('#fbbf24', 0.1, 'armor_deflect');
@@ -318,6 +534,99 @@ export function triggerGorgonsGazeCone(
     return true;
   }
   return false;
+}
+
+/**
+ * Builds `DamageLayerOptions` for an incoming hit against the player (`state`), wiring
+ * Physical Shield Active Guard (or passive `50%` guard during `0.2 Momentum Guard` dash / `M-02 Guarded Fire`),
+ * Guard-Break Stun callback, `2.B3 Barrier Network`, `Rhomboid Bulwark Array`, `TI-350` / `2.B1` break flare,
+ * `VX-10 Eclipse Disc` emergency Phase Shroud, and `Aether-Refraction Prism` heat gain.
+ */
+export function buildPlayerDamageLayerOptions(
+  state: OrionState,
+  ctx?: OrionCombatContext,
+  overrides?: Partial<DamageLayerOptions>
+): DamageLayerOptions {
+  const equipped = (state.equippedFeats || [])
+    .map((fid) => normalizeCanonicalFeatId(fid))
+    .filter((fid) => doesPilotMeetFeatEquipmentRequirement(state, fid).met);
+  const playerProf = resolvePlayerInertiaProfile(state);
+  const slot3Id = state.equipmentSlots?.slot3 || '';
+  const slot3Mod = slot3Id
+    ? getWeaponGemCombatModifiers(state, slot3Id).modificationProfile
+    : undefined;
+  const blockWpnId =
+    state.blockingWeaponId ||
+    state.equipmentSlots?.slot2 ||
+    state.equipmentSlots?.slot1 ||
+    undefined;
+  const blockMod = blockWpnId
+    ? getWeaponGemCombatModifiers(state, blockWpnId).modificationProfile
+    : undefined;
+
+  const isDashingWithMomentumGuard =
+    (state.isBoosterDashing || state.isContinuousBoosting) &&
+    equipped.includes('momentum_guard') &&
+    (state.shields.physicalGuardValue || 0) > 0;
+  const isFiringWithGuardedFire =
+    (state.activeSkillSlot !== null || state.activeActionId !== null) &&
+    equipped.includes('guarded_fire') &&
+    (state.shields.physicalGuardValue || 0) > 0;
+  const passiveGuardActive = isDashingWithMomentumGuard || isFiringWithGuardedFire;
+
+  return {
+    defenderStability: playerProf.stability,
+    guardBreakStunMult: blockMod?.guardBreakStunMultiplier ?? 1.0,
+    hasBarrierNetwork: equipped.includes('barrier_network'),
+    hasRhomboidBulwark: slot3Id.includes('shield_09_rhom'),
+    activePhysicalGuard: overrides?.activePhysicalGuard ?? passiveGuardActive,
+    physicalGuardMultiplier:
+      overrides?.physicalGuardMultiplier ?? (passiveGuardActive ? 0.5 : 1.0),
+    onGuardBreak: (stunSec) => {
+      state.isHoldingBlock = false;
+      state.blockTimer = 0;
+      state.staggerRecoveryTimer = Math.max(state.staggerRecoveryTimer || 0, stunSec);
+      state.isContinuousBoosting = false;
+      state.isBoosterDashing = false;
+      ctx?.say(`GUARD BROKEN (${stunSec.toFixed(2)}S STUN)!`);
+    },
+    onEnergyShieldBreak: () => {
+      triggerEnergyShieldBreakFlare(state, ctx);
+    },
+    onEnergyHitAbsorbed: () => {
+      const heatPerHit = slot3Mod?.heatPerHitAbsorbedDelta ?? 0;
+      if (heatPerHit > 0) {
+        state.heat = Math.min(state.maxHeat, state.heat + heatPerHit);
+      }
+      // VX-10 Eclipse Disc (shield_08_disc / vx10_eclipse_disc): 1.2s Phase Shroud when Energy Pool drops below 35% (12s ICD)
+      const isEclipseDisc =
+        slot3Id.includes('shield_08_disc') || slot3Id.includes('vx10_eclipse_disc');
+      state.actionCooldowns = state.actionCooldowns || {};
+      if (
+        isEclipseDisc &&
+        state.shields.capacity > 0 &&
+        state.shields.capacity < state.shields.maxCapacity * 0.35 &&
+        (state.actionCooldowns['vx10_eclipse_shroud_cd'] || 0) <= 0
+      ) {
+        state.darkMatterConcealmentTimer = Math.max(
+          state.darkMatterConcealmentTimer || 0,
+          1.2
+        );
+        state.stealthDrTimer = Math.max(state.stealthDrTimer || 0, 1.2);
+        state.actionCooldowns['vx10_eclipse_shroud_cd'] = 12.0;
+        ctx?.spawnParticles(
+          state.x,
+          state.y,
+          state.z + 10,
+          8,
+          '#c084fc',
+          'ECLIPSE PHASE SHROUD (1.2S)'
+        );
+      }
+    },
+    onFlash: (color, dur, kind) => triggerEntityFlash(state, color, dur, kind),
+    ...overrides,
+  };
 }
 
 /**
@@ -476,6 +785,7 @@ export function resolveEnemyMeleeAttacks(
             (state.blockingWeaponId &&
               (state.blockingWeaponId.includes('shield') ||
                 state.blockingWeaponId.includes('aegis'))) ||
+              (state.shields.physicalGuardValue || 0) > 0 ||
               activeHooks.has('UNBREAKABLE_DIRECTIONAL_GUARD')
           );
           const blockWpnMod = getWeaponGemCombatModifiers(
@@ -489,6 +799,7 @@ export function resolveEnemyMeleeAttacks(
           const hasOffHandDeflection = equipped.some((f) =>
             ['off_hand_deflection', 'cqc_deflection', 'feat_def_09'].includes(f)
           );
+          const hasStabilizerPulse = equipped.includes('stabilizer_pulse');
           const specEval = evaluateActiveSpecialistStance(state);
           const isPerfectParryOrCounter =
             (isParryMode || action4Profile.overrideKind === 'balmung_gram_counter') &&
@@ -499,7 +810,7 @@ export function resolveEnemyMeleeAttacks(
                 (hasOffHandDeflection ? 0.06 : 0);
 
           if (isPerfectParryOrCounter) {
-            // Mode B (Timed Parry) or Priority 1 Balmung Gram Counter: 0 damage taken, heavy parry stagger, shield restore & heat vent!
+            // Mode B (Timed Parry) or Priority 1 Balmung Gram Counter: 0 damage taken, heavy parry stagger, v2.1 shield/posture restore & heat vent!
             const parryStun =
               (isShieldBlock ? 1.85 : 1.55) + (isShockDampeningActive ? 0.35 : 0);
             e.stun = Math.max(e.stun, parryStun);
@@ -511,10 +822,14 @@ export function resolveEnemyMeleeAttacks(
             state.hitstopTimer = activeHooks.has('ZERO_HIT_STOP')
               ? 0
               : Math.max(state.hitstopTimer || 0, 0.06);
-            state.shields.overloaded = false;
-            state.shields.capacity = Math.min(
-              state.shields.maxCapacity,
-              state.shields.capacity + (isShieldBlock ? 22 : 14)
+            restorePlayerLayer1Shield(
+              state,
+              hasStabilizerPulse ? 18 : isShieldBlock ? 22 : 14,
+              {
+                canReigniteBrokenBasicField: hasOffHandDeflection || hasStabilizerPulse,
+                restoreGuardPosture: true,
+                postureAmount: hasStabilizerPulse ? 25 : 15,
+              }
             );
             state.heat = Math.max(0, state.heat - (14 + compHeatVentOnBlock));
             soundSystem.playPowerup();
@@ -596,15 +911,6 @@ export function resolveEnemyMeleeAttacks(
             state.knockbackVy = 0;
           }
 
-          const baseBlockMult = activeHooks.has('UNBREAKABLE_DIRECTIONAL_GUARD')
-            ? 0.12
-            : isShieldBlock
-              ? 0.15
-              : hasOffHandDeflection
-                ? 0.21
-                : 0.28;
-          const blockMult = Math.max(0.05, baseBlockMult / compGuardMitigationMult);
-          const blockedDamage = Math.max(0, Math.round(hitDamage * blockMult));
           const guardStun =
             (isShieldBlock ? 0.95 : 0.7) + (isShockDampeningActive ? 0.35 : 0);
           e.stun = Math.max(e.stun, guardStun);
@@ -627,18 +933,37 @@ export function resolveEnemyMeleeAttacks(
                 ? 'SHOCK DAMPENING PUSHBACK'
                 : ''
           );
-          if (blockedDamage > 0) {
+
+          if (isShieldBlock && (state.shields.physicalGuardValue || 0) > 0) {
+            // v2.1 Physical Shield Active Guard: resolved inside applyDamageToLayers via flat physicalGuardValue (-X) & Guard Posture drain
             applyDamageToLayers(
               state.shields,
               state.armor,
               state.frame,
-              blockedDamage,
+              hitDamage,
               e.damageType,
               undefined,
-              {
-                onFlash: (color, dur, kind) => triggerEntityFlash(state, color, dur, kind),
-              }
+              buildPlayerDamageLayerOptions(state, ctx, {
+                activePhysicalGuard: true,
+                physicalGuardMultiplier: 1.0,
+              })
             );
+          } else {
+            // Non-shield weapon Mode A block mitigation
+            const baseBlockMult = hasOffHandDeflection ? 0.21 : 0.28;
+            const blockMult = Math.max(0.05, baseBlockMult / compGuardMitigationMult);
+            const blockedDamage = Math.max(0, Math.round(hitDamage * blockMult));
+            if (blockedDamage > 0) {
+              applyDamageToLayers(
+                state.shields,
+                state.armor,
+                state.frame,
+                blockedDamage,
+                e.damageType,
+                undefined,
+                buildPlayerDamageLayerOptions(state, ctx)
+              );
+            }
           }
           continue;
         }
@@ -776,12 +1101,11 @@ export function resolveEnemyMeleeAttacks(
         }
 
         soundSystem.playHit();
-        const hadShieldBeforeHit = state.shields.capacity > 0;
         if (equipped.includes('attrition_guard')) {
-          state.shields.capacity = Math.min(
-            state.shields.maxCapacity,
-            state.shields.capacity + 4
-          );
+          restorePlayerLayer1Shield(state, 4, {
+            restoreGuardPosture: true,
+            postureAmount: 4,
+          });
         }
         if (hasUnyieldingBulwark) {
           const reflectDmg = Math.max(2, Math.round(hitDamage * 0.35));
@@ -794,38 +1118,10 @@ export function resolveEnemyMeleeAttacks(
           hitDamage,
           e.damageType,
           (count, color) => ctx.spawnParticles(state.x, state.y, state.z + 8, count, color, ''),
-          {
-            onFlash: (color, dur, kind) => triggerEntityFlash(state, color, dur, kind),
-          }
+          buildPlayerDamageLayerOptions(state, ctx, { incomingImpulseJ: impulseJ })
         );
 
-        // 2.B1 Radiant Ward Flare / 3.A2 Reactive Overload: Shield break emits a 36px stagger pulse
-        if (
-          hadShieldBeforeHit &&
-          state.shields.capacity <= 0 &&
-          (equipped.includes('radiant_ward_flare') || equipped.includes('reactive_overload'))
-        ) {
-          for (const target of state.enemies) {
-            if (target.frame.integrity <= 0 || target.isSubmerged) continue;
-            if (Math.hypot(target.x - state.x, target.y - state.y) <= 38) {
-              target.stun = Math.max(target.stun, 1.1);
-              target.state = 'stagger';
-              target.stateTimer = 1.1;
-              target.stateMaxTimer = 1.1;
-              applyDamageToLayers(target.shields, target.armor, target.frame, 14, 'Pulse');
-            }
-          }
-          ctx.spawnParticles(
-            state.x,
-            state.y,
-            state.z + 10,
-            10,
-            '#38bdf8',
-            'WARD FLARE!'
-          );
-        }
-
-        // 2.A3 Selfless Sacrifice: Lethal hit prevention at 1 HP with +50 Shield & 3.0s invulnerability (45s CD)
+        // 2.A3 Selfless Sacrifice: Lethal hit prevention at 15 HP with 50% Energy Shield / re-ignited Basic Field + 4s overload immunity & 100% Guard Posture (45s CD)
         state.actionCooldowns = state.actionCooldowns || {};
         if (
           state.frame.integrity <= 0 &&
@@ -834,8 +1130,14 @@ export function resolveEnemyMeleeAttacks(
         ) {
           state.frame.integrity = 15;
           state.frame.state = 'Critical';
-          state.shields.overloaded = false;
-          state.shields.capacity = Math.min(state.shields.maxCapacity, 50);
+          const halfPool = Math.max(25, Math.floor((state.shields.maxCapacity || 50) * 0.5));
+          restorePlayerLayer1Shield(state, halfPool, {
+            canReigniteBrokenBasicField: true,
+            endEnergyCooldown: true,
+            restoreGuardPosture: true,
+            postureAmount: 100,
+            overloadImmunitySec: 4.0,
+          });
           state.dashIFrameTimer = Math.max(state.dashIFrameTimer || 0, 3.0);
           state.actionCooldowns['feat_selfless_sacrifice_cd'] = 45.0;
           soundSystem.playPowerup();

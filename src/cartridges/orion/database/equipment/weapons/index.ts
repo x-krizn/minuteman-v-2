@@ -161,28 +161,68 @@ export function getWeaponDefinition(id: string): WeaponDefinition | undefined {
   if (!baseDef) return undefined;
   if (populatedSlotCount === 0 && installedGems.length === 0) return baseDef;
 
-  const allowsArmorBonus = baseDef.equipmentRole === 'shield';
+  const isEnergyProjector = baseDef.shieldClass === 'advanced_energy';
+  const isPhysicalShield =
+    baseDef.shieldClass === 'physical' ||
+    (baseDef.equipmentRole === 'shield' && !isEnergyProjector);
   let extraShield = 0;
   let extraArmor = 0;
+  let extraArmorRating = 0;
+  let extraActiveGuard = 0;
+  let extraGuardPosture = 0;
   let extraLight = 0;
   for (const gem of installedGems) {
-    if (gem === 'titanite') extraShield += 15;
-    if (gem === 'moonstone') extraShield += 8;
-    if (allowsArmorBonus && gem === 'hematite') extraArmor += 8;
-    if (allowsArmorBonus && gem === 'carnelian') extraArmor += 6;
+    if (isEnergyProjector) {
+      if (gem === 'moonstone') extraShield += 14;
+      if (gem === 'titanite') extraShield += 16;
+      if (gem === 'kyanite') extraShield += 18;
+    } else if (isPhysicalShield) {
+      if (gem === 'moonstone') extraGuardPosture += 15;
+      if (gem === 'titanite') extraActiveGuard += 2;
+      if (gem === 'hematite') {
+        extraArmor += 12;
+        extraArmorRating += 1;
+      }
+      if (gem === 'carnelian') extraArmor += 6;
+    } else {
+      if (gem === 'titanite') extraShield += 15;
+      if (gem === 'moonstone') extraShield += 8;
+    }
     if (gem === 'kyanite' || gem === 'charoite') extraLight += 0.25;
   }
+
+  const derivedArmorProfile =
+    isPhysicalShield && baseDef.armorProfile
+      ? {
+          durability: baseDef.armorProfile.durability + extraArmor,
+          rating: baseDef.armorProfile.rating + extraArmorRating,
+          threshold: baseDef.armorProfile.threshold,
+        }
+      : baseDef.armorProfile;
 
   const derived: WeaponDefinition = {
     ...baseDef,
     id,
     name: formatModifiedEquipmentName(baseDef.name, slotTokens, populatedSlotCount),
+    armorProfile: derivedArmorProfile,
+    activeGuardDisruption:
+      baseDef.activeGuardDisruption !== undefined
+        ? baseDef.activeGuardDisruption + extraActiveGuard
+        : undefined,
+    guardPostureBonus:
+      baseDef.guardPostureBonus !== undefined
+        ? baseDef.guardPostureBonus + extraGuardPosture
+        : undefined,
+    baseEnergyShieldPool:
+      baseDef.baseEnergyShieldPool !== undefined
+        ? baseDef.baseEnergyShieldPool + extraShield
+        : undefined,
     passiveShieldBonus:
-      (baseDef.passiveShieldBonus || 0) + extraShield > 0
+      !isPhysicalShield && (baseDef.passiveShieldBonus || 0) + extraShield > 0
         ? (baseDef.passiveShieldBonus || 0) + extraShield
         : undefined,
     passiveArmorBonus:
-      allowsArmorBonus && (baseDef.passiveArmorBonus || 0) + extraArmor > 0
+      isPhysicalShield && (baseDef.passiveArmorBonus || 0) + extraArmor > 0
         ? (baseDef.passiveArmorBonus || 0) + extraArmor
         : undefined,
     passiveLightBonus:
@@ -195,13 +235,55 @@ export function getWeaponDefinition(id: string): WeaponDefinition | undefined {
 }
 
 /**
- * Launchers, Carriers, Quivers, and Dorsal Catalyst Arrays are Back-Mounted Auxiliaries (`slot3` only).
- * They remain mounted on the back even when taking active skill ownership of Skills 4 and 5.
+ * Class II Advanced Energy Shields (`Mote`, `CL-150 Ward Mote`, `Disc`, `VX-10 Eclipse Disc`, `Corona`, `TI-350 Radiant Corona`, `Rhom`).
+ * Strictly equipped in `slot3` (`Aux [BACK]`), provide a `1:1` Layer 1 Energy Shield Pool, and own `0` active skills (`docs/Shield System Overhaul Specification (v2.1).md` §3).
+ */
+export function isAdvancedEnergyShieldEquipment(
+  weaponOrId?: WeaponDefinition | string | null
+): boolean {
+  if (!weaponOrId) return false;
+  const def = typeof weaponOrId === 'string' ? getWeaponDefinition(weaponOrId) : weaponOrId;
+  if (!def) return false;
+  if (def.shieldClass === 'advanced_energy') return true;
+  const baseId = parseEquipmentInstanceId(def.id).baseId;
+  return (
+    baseId === 'shield_07_mote' ||
+    baseId === 'cl150_ward_mote' ||
+    baseId === 'shield_08_disc' ||
+    baseId === 'vx10_eclipse_disc' ||
+    baseId === 'shield_06_corona' ||
+    baseId === 'ti350_radiant_corona' ||
+    baseId === 'shield_09_rhom'
+  );
+}
+
+/**
+ * Class III Physical Shields (`Buckler`, `TI-110 Aegis Buckler`, `Heater`, `Norman`, `Scutum`, `TI-400 Aegis Scutum`, `Tower`, `Aegis`).
+ * 1H Hand Weapons equipped in `slot2` (`Side`) or `slot1` (`Main`) with full `Actions 1–5`, Layer 2 Armor contribution, and Active Guard Posture (`docs/Shield System Overhaul Specification (v2.1).md` §4).
+ */
+export function isPhysicalShieldEquipment(
+  weaponOrId?: WeaponDefinition | string | null
+): boolean {
+  if (!weaponOrId) return false;
+  const def = typeof weaponOrId === 'string' ? getWeaponDefinition(weaponOrId) : weaponOrId;
+  if (!def) return false;
+  if (isAdvancedEnergyShieldEquipment(def)) return false;
+  return (
+    def.shieldClass === 'physical' ||
+    def.equipmentRole === 'shield' ||
+    def.category === 'Shields'
+  );
+}
+
+/**
+ * Launchers, Carriers, Quivers, and Dorsal Catalyst Arrays are Back-Mounted Auxiliaries (`slot3` or `slot2`).
+ * Note: Advanced Energy Shields (`isAdvancedEnergyShieldEquipment`) also mount in `slot3` (`Aux`), but have `0` active skills.
  */
 export function isLauncherEquipment(weaponOrId?: WeaponDefinition | string | null): boolean {
   if (!weaponOrId) return false;
   const def = typeof weaponOrId === 'string' ? getWeaponDefinition(weaponOrId) : weaponOrId;
   if (!def) return false;
+  if (isAdvancedEnergyShieldEquipment(def)) return false;
   const baseId = parseEquipmentInstanceId(def.id).baseId;
   return (
     def.gripMode === 'DORSAL_CARRIER' ||
@@ -215,8 +297,10 @@ export function isLauncherEquipment(weaponOrId?: WeaponDefinition | string | nul
 }
 
 /**
- * Shields, Launchers, Quivers, and Catalysts are designated Auxiliaries (own Skill 4 and Skill 5).
- * Note: Shields are 1H weapons that equip in Main or Side slot, whereas Launchers/Carriers equip in Aux (Back) slot only.
+ * Shields, Launchers, Quivers, and Catalysts are designated Auxiliaries.
+ * - Physical Shields are 1H hand weapons (`slot1`/`slot2`) with full Actions 1–5.
+ * - Launchers/Carriers equip in `slot3` (`Aux`) or `slot2` (`Side`) and provide Skills 4 & 5.
+ * - Advanced Energy Shields equip strictly in `slot3` (`Aux`) with `0` active skills.
  */
 export function isAuxiliaryEquipment(weaponOrId?: WeaponDefinition | string | null): boolean {
   if (!weaponOrId) return false;
@@ -224,13 +308,13 @@ export function isAuxiliaryEquipment(weaponOrId?: WeaponDefinition | string | nu
   if (!def) return false;
   return (
     isLauncherEquipment(def) ||
-    def.equipmentRole === 'shield' ||
-    def.category === 'Shields'
+    isAdvancedEnergyShieldEquipment(def) ||
+    isPhysicalShieldEquipment(def)
   );
 }
 
 /**
- * True WEAPONs (occupy Main Hand or Side Hand weapon slots; distinct from Auxiliaries that only provide Skills 4 & 5).
+ * True WEAPONs (occupy Main Hand or Side Hand weapon slots; distinct from Auxiliaries).
  */
 export function isTrueWeaponEquipment(weaponOrId?: WeaponDefinition | string | null): boolean {
   if (!weaponOrId) return false;
@@ -240,16 +324,16 @@ export function isTrueWeaponEquipment(weaponOrId?: WeaponDefinition | string | n
 }
 
 /**
- * 1-Handed weapons and Shields can be equipped in either Main Hand (`slot1`) or Side Hand (`slot2`).
+ * 1-Handed weapons and Physical Shields can be equipped in either Main Hand (`slot1`) or Side Hand (`slot2`).
+ * Advanced Energy Shields and Launchers are not 1H hand weapons.
  */
 export function isOneHandWeapon(weaponOrId?: WeaponDefinition | string | null): boolean {
   if (!weaponOrId) return false;
   const def = typeof weaponOrId === 'string' ? getWeaponDefinition(weaponOrId) : weaponOrId;
-  if (!def || isLauncherEquipment(def)) return false;
+  if (!def || isLauncherEquipment(def) || isAdvancedEnergyShieldEquipment(def)) return false;
   return (
     def.handing === '1-hand' ||
-    def.category === 'Shields' ||
-    def.equipmentRole === 'shield'
+    isPhysicalShieldEquipment(def)
   );
 }
 
@@ -260,7 +344,7 @@ export function isOneHandWeapon(weaponOrId?: WeaponDefinition | string | null): 
 export function isTwoHandWeapon(weaponOrId?: WeaponDefinition | string | null): boolean {
   if (!weaponOrId) return false;
   const def = typeof weaponOrId === 'string' ? getWeaponDefinition(weaponOrId) : weaponOrId;
-  if (!def || isLauncherEquipment(def)) return false;
+  if (!def || isLauncherEquipment(def) || isAdvancedEnergyShieldEquipment(def)) return false;
   const baseId = parseEquipmentInstanceId(def.id).baseId;
   return (
     def.handing === '2-hand' ||
@@ -358,11 +442,11 @@ export function isTwoHandOnlyWeapon(
 }
 
 /**
- * Validates whether a weapon can be equipped into `slot1` (Main), `slot2` (Side), or `slot3` (Aux Back).
+ * Validates whether a weapon can be equipped into `slot1` (Main), `slot2` (Side), or `slot3` (Aux Back) (`docs/Shield System Overhaul Specification (v2.1).md` §1, §3, §4):
+ * - Class II Advanced Energy Shields (`Mote`, `Disc`, `Corona`, `Rhom`) are strictly restricted to `slot3` (`Aux [BACK]`).
+ * - Class III Physical Shields (`Buckler`, `Heater`, `Norman`, `Scutum`, `Tower`, `Aegis`) are 1H Hand Weapons (`slot1` Main or `slot2` Side).
+ * - Launchers (`Carriers & Munitions`) can be equipped in either Side Hand (`slot2`) or Aux Back (`slot3`).
  * - 2H weapons are Main Slot (`slot1`) only unless overridden by Feat, Unique, Legendary, or variable.
- * - 1H weapons (including Shields) are Main (`slot1`) or Side (`slot2`) slot.
- * - Launchers (`Carriers & Munitions`) can be equipped in either Side Hand (`slot2`) or Aux Back (`slot3`),
- *   and always render dorsally on the back without altering rendered sprite positions.
  */
 export function canEquipWeaponInSlot(
   weaponOrId: WeaponDefinition | string | null | undefined,
@@ -373,13 +457,23 @@ export function canEquipWeaponInSlot(
   const def = typeof weaponOrId === 'string' ? getWeaponDefinition(weaponOrId) : weaponOrId;
   if (!def) return { allowed: false, reason: 'Unknown weapon definition.' };
 
+  if (isAdvancedEnergyShieldEquipment(def)) {
+    if (slot === 'slot3') {
+      return { allowed: true };
+    }
+    return {
+      allowed: false,
+      reason: 'Advanced Energy Shields can only be equipped in AUX [BACK] (Slot 3).',
+    };
+  }
+
   if (slot === 'slot3') {
     if (isLauncherEquipment(def)) {
       return { allowed: true };
     }
     return {
       allowed: false,
-      reason: 'AUX [BACK] slot only accepts Launchers & Carriers.',
+      reason: 'AUX [BACK] slot only accepts Advanced Energy Shields or Launchers & Carriers.',
     };
   }
 
@@ -430,16 +524,17 @@ export function canEquipWeaponInSlot(
 }
 
 /**
- * Equippable blocking weapons (all Shields and Melee weapons).
+ * Equippable blocking weapons (all Physical Shields and Melee weapons; excludes Class II Advanced Energy Shields).
  * Skill 4 (moveset[3]) is always Block for all equippable blocking weapons.
  */
 export function isBlockingWeapon(weaponOrId?: WeaponDefinition | string | null): boolean {
   if (!weaponOrId) return false;
   const def = typeof weaponOrId === 'string' ? getWeaponDefinition(weaponOrId) : weaponOrId;
   if (!def) return false;
+  if (isAdvancedEnergyShieldEquipment(def)) return false;
   return Boolean(
     def.canBlock ||
-      def.equipmentRole === 'shield' ||
+      isPhysicalShieldEquipment(def) ||
       def.equipmentRole === 'melee' ||
       Boolean(def.moveset[3]?.isBlock)
   );

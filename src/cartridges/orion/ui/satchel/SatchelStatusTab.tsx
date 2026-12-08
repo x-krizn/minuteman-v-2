@@ -251,42 +251,106 @@ export const SatchelStatusTab: React.FC<SatchelStatusTabProps> = ({
                 </span>
               </div>
 
-              {/* Layer 1: Shield */}
-              <div className="space-y-0.5">
-                <div className="flex justify-between text-[9px]">
-                  <span className="text-[#77c7ff] font-bold">
-                    Layer 1 · Shield ({state.shields.type.toUpperCase()})
-                  </span>
-                  <span className="font-mono tabular-nums">
-                    {devMode
-                      ? `${Math.round(state.shields.capacity)} / ${state.shields.maxCapacity} ${
-                          state.shields.overloaded ? '⚠ OVERLOADED' : ''
-                        }`
-                      : state.shields.overloaded
-                        ? '⚠ OVERLOADED'
-                        : `${Math.round(state.shields.capacity)} / ${state.shields.maxCapacity}`}
-                  </span>
-                </div>
-                <svg
-                  viewBox="0 0 100 4"
-                  preserveAspectRatio="none"
-                  className="w-full h-1.5 rounded-xs bg-[#1e293b] overflow-hidden"
-                >
-                  <rect
-                    x="0"
-                    y="0"
-                    width={
-                      state.shields.maxCapacity > 0
-                        ? Math.max(
-                            0,
-                            Math.min(100, (state.shields.capacity / state.shields.maxCapacity) * 100)
-                          )
-                        : 0
-                    }
-                    height="4"
-                    fill="#77c7ff"
-                  />
-                </svg>
+              {/* Layer 1: Shield (v2.1 Three-Class Shield System) */}
+              <div className="space-y-1">
+                {state.shields.mode === 'advanced_energy' ? (
+                  <div className="space-y-0.5">
+                    <div className="flex justify-between text-[9px]">
+                      <span className="text-[#38bdf8] font-bold">
+                        Layer 1 · Advanced Energy Shield ({state.shields.type.toUpperCase()}) ·{' '}
+                        {Math.round(state.shields.chargeRatePerSec || 15)}/s Chg
+                      </span>
+                      <span className="font-mono tabular-nums text-[#7dd3fc]">
+                        {(state.shields.cooldownTimer ?? 0) > 0
+                          ? `⚠ BREAK CD ${(state.shields.cooldownTimer ?? 0).toFixed(1)}s`
+                          : state.shields.energyPhase === 'heat_charging'
+                            ? `⚡ CHARGING ${Math.round(state.shields.energyPool ?? state.shields.capacity)} / ${state.shields.maxEnergyPool ?? state.shields.maxCapacity}`
+                            : `${Math.round(state.shields.energyPool ?? state.shields.capacity)} / ${state.shields.maxEnergyPool ?? state.shields.maxCapacity}`}
+                      </span>
+                    </div>
+                    <svg
+                      viewBox="0 0 100 4"
+                      preserveAspectRatio="none"
+                      className="w-full h-1.5 rounded-xs bg-[#1e293b] overflow-hidden"
+                    >
+                      <rect
+                        x="0"
+                        y="0"
+                        width={
+                          (state.shields.maxEnergyPool ?? state.shields.maxCapacity) > 0
+                            ? Math.max(
+                                0,
+                                Math.min(
+                                  100,
+                                  ((state.shields.energyPool ?? state.shields.capacity) /
+                                    (state.shields.maxEnergyPool ?? state.shields.maxCapacity)) *
+                                    100
+                                )
+                              )
+                            : 0
+                        }
+                        height="4"
+                        fill={
+                          (state.shields.cooldownTimer ?? 0) > 0
+                            ? '#ef4444'
+                            : state.shields.energyPhase === 'heat_charging'
+                              ? '#38bdf8'
+                              : '#77c7ff'
+                        }
+                      />
+                    </svg>
+                  </div>
+                ) : (
+                  <div className="space-y-0.5">
+                    <div className="flex justify-between text-[9px]">
+                      <span className="text-[#77c7ff] font-bold">
+                        Layer 1 · Basic Aether Field ({state.shields.type.toUpperCase()}) · Overload &gt;{' '}
+                        {Math.round(
+                          state.shields.basicOverloadLimit ??
+                            (state.shields.basicValue || state.shields.maxCapacity) * 2
+                        )}
+                      </span>
+                      <span className="font-mono tabular-nums">
+                        {state.shields.basicBroken || state.shields.overloaded ? (
+                          <span className="text-[#fca5a5] font-bold">⚠ BROKEN (IGNITE VIA REACTOR/KIT)</span>
+                        ) : (
+                          <span className="text-[#7dd3fc] font-bold">
+                            ACTIVE · -{Math.round(state.shields.basicValue || state.shields.maxCapacity)} FLAT DISRUPTION / HIT
+                          </span>
+                        )}
+                      </span>
+                    </div>
+                    <svg
+                      viewBox="0 0 100 4"
+                      preserveAspectRatio="none"
+                      className="w-full h-1.5 rounded-xs bg-[#1e293b] overflow-hidden"
+                    >
+                      <rect
+                        x="0"
+                        y="0"
+                        width={state.shields.basicBroken || state.shields.overloaded ? 0 : 100}
+                        height="4"
+                        fill={
+                          state.shields.basicBroken || state.shields.overloaded
+                            ? '#ef4444'
+                            : '#77c7ff'
+                        }
+                      />
+                    </svg>
+                  </div>
+                )}
+
+                {(state.shields.physicalGuardValue ?? 0) > 0 && (
+                  <div className="flex justify-between text-[9px] text-[#93c5fd] pt-0.5">
+                    <span className="font-semibold">
+                      Class III Physical Guard · -{Math.round(state.shields.physicalGuardValue ?? 0)} Flat Disruption (Directional Block)
+                    </span>
+                    <span className="font-mono tabular-nums">
+                      Posture {Math.round(state.shields.guardPosture ?? 100)} /{' '}
+                      {Math.round(state.shields.maxGuardPosture ?? 100)}
+                    </span>
+                  </div>
+                )}
               </div>
 
               {/* Layer 2: Armor */}

@@ -198,17 +198,13 @@ const EXPLICIT_FUNCTIONAL_TYPE_BY_ID: Record<string, string> = {
   ti110_aegis_buckler: 'Buckler',
   aegis_charge_buckler: 'Buckler',
   buckler_shield: 'Buckler',
-  aux3_pnsy_rockweiler_buckler: 'Buckler',
   heater_shield: 'Heater',
   pavise_shield: 'Tower',
   ti400_aegis_scutum: 'Scutum',
   utility_sanctum_font: 'Scutum',
   ti350_radiant_corona: 'Corona',
-  aux4_ti_radiant_sphere: 'Corona',
   cl150_ward_mote: 'Mote',
   vx10_eclipse_disc: 'Disc',
-  aux3_ti_aegis_hardlight: 'Disc',
-  aux3_arc_prismatic_barrier: 'Rhom',
   leg_aegis: 'Scutum',
   aegis: 'Scutum',
 
@@ -290,25 +286,17 @@ const EXPLICIT_FUNCTIONAL_TYPE_BY_ID: Record<string, string> = {
   // Carriers & Munitions
   n20_rotary_bandolier: 'Bandolier',
   utility_phantom_shroud: 'Bandolier',
-  aux4_rad_ether_vapor: 'Bandolier',
   m10_bodkin_quiver: 'Quiver',
   quiver: 'Quiver',
   vx15_ghost_yebira: 'Yebira',
-  aux3_vx_eclipse_cloak: 'Yebira',
-  aux4_vx_phase_shift: 'Yebira',
   aether_catalyst: 'Battery',
   utility_arclight_capacitor: 'Battery',
-  aux4_arc_feedback_capacitor: 'Battery',
   utility_aegis_pulse: 'Battery',
-  aux3_sanc_restoration_field: 'Battery',
   utility_ichor_surge: 'Sheaf',
   utility_siege_brace: 'Sheaf',
-  aux3_rad_kinetic_recycling: 'Sheaf',
   ln1200_avalanche: 'Rack',
   lg950_tomahawk: 'Rack',
-  aux4_pnsy_rough_rider_booster: 'Rack',
   n12_plumbata_pod: 'Plumbata',
-  aux4_sanc_martyrdom_plating: 'Pangao',
 };
 
 /**
@@ -775,6 +763,18 @@ export interface MagitechWeaponSeed {
   equipmentRole: 'ranged' | 'melee' | 'shield' | 'catalyst' | 'quiver';
   handing?: '1-hand' | '2-hand' | 'off-hand-only' | 'buff-accessory';
   canBlock?: boolean;
+  shieldClass?: 'physical' | 'advanced_energy';
+  activeGuardDisruption?: number;
+  guardPostureBonus?: number;
+  guardConeBonusDeg?: number;
+  armorProfile?: {
+    durability: number;
+    rating: number;
+    threshold: number;
+  };
+  baseEnergyShieldPool?: number;
+  energyChargeRatePerSec?: number;
+  energyHeatEfficiencyRatio?: number;
   passiveShieldBonus?: number;
   passiveArmorBonus?: number;
   passiveLightBonus?: number;
@@ -956,7 +956,18 @@ export function buildMagitechWeapon(seed: MagitechWeaponSeed): WeaponDefinition 
     baseAttackWeight: defaultAttackWeight,
     baseAttackSpeed: defaultAttackSpeed,
     projectileWeight: defaultProjectileWeight,
-    canBlock: Boolean(seed.canBlock || seed.equipmentRole === 'melee' || seed.equipmentRole === 'shield'),
+    canBlock:
+      seed.shieldClass === 'advanced_energy'
+        ? false
+        : Boolean(seed.canBlock || seed.equipmentRole === 'melee' || seed.equipmentRole === 'shield'),
+    shieldClass: seed.shieldClass,
+    activeGuardDisruption: seed.activeGuardDisruption,
+    guardPostureBonus: seed.guardPostureBonus,
+    guardConeBonusDeg: seed.guardConeBonusDeg,
+    armorProfile: seed.armorProfile,
+    baseEnergyShieldPool: seed.baseEnergyShieldPool,
+    energyChargeRatePerSec: seed.energyChargeRatePerSec,
+    energyHeatEfficiencyRatio: seed.energyHeatEfficiencyRatio,
     passiveShieldBonus: seed.passiveShieldBonus,
     passiveArmorBonus: seed.passiveArmorBonus,
     passiveLightBonus: seed.passiveLightBonus,
@@ -1495,7 +1506,235 @@ function normalizeSkillBcuParameters(
  * 2. `Melee & Shields`: Never reload (`noReload = true`, `reloadDurationSec = 0`), fluid functional-type combo sequence anchored to Medium (`0.45s/strike`) with `±30%` spread, full chain normalized to BCU budget.
  * 3. `Ranged Weapons`: 100% increase (`2×`) on Basic Attack (`Slot 0`) ammo (`shotsPerChain`), per-shot cadence decoupled from magazine size and anchored to Medium (`0.34s/shot` with `±30%` spread), reference salvo normalized to BCU budget, reload strictly on Slot 0 (`noReload = true` on Slots 1–4).
  */
-export function normalizeWeaponCombatFunctions(weapon: WeaponDefinition): WeaponDefinition {
+export interface V21ShieldCatalogOverride {
+  shieldClass: 'physical' | 'advanced_energy';
+  explicitEquipWeight: number;
+  weightClass: WeaponWeightClass;
+  armorProfile?: { durability: number; rating: number; threshold: number };
+  activeGuardDisruption?: number;
+  guardPostureBonus?: number;
+  guardConeBonusDeg?: number;
+  baseEnergyShieldPool?: number;
+  energyChargeRatePerSec?: number;
+  energyHeatEfficiencyRatio?: number;
+}
+
+/**
+ * Canonical v2.1 Shield System Overhaul catalog specification (`docs/Shield System Overhaul Specification (v2.1).md` §3.1 & §4.1).
+ * Partitioning the 15 shields into 7 Advanced Energy Shields (`slot3` `Aux` only, `0` actions) and 8 Physical Shields (`slot1`/`slot2` 1H weapons, `5` actions).
+ */
+export const V21_SHIELD_CATALOG_OVERRIDES: Record<string, V21ShieldCatalogOverride> = {
+  // Class II: Advanced Energy Shields (7 items, slot3 Aux only, 0 active skills)
+  shield_07_mote: {
+    shieldClass: 'advanced_energy',
+    explicitEquipWeight: 6,
+    weightClass: 'light',
+    baseEnergyShieldPool: 90,
+    energyChargeRatePerSec: 18,
+    energyHeatEfficiencyRatio: 4,
+  },
+  cl150_ward_mote: {
+    shieldClass: 'advanced_energy',
+    explicitEquipWeight: 6,
+    weightClass: 'light',
+    baseEnergyShieldPool: 105,
+    energyChargeRatePerSec: 20,
+    energyHeatEfficiencyRatio: 4,
+  },
+  shield_08_disc: {
+    shieldClass: 'advanced_energy',
+    explicitEquipWeight: 7,
+    weightClass: 'light',
+    baseEnergyShieldPool: 110,
+    energyChargeRatePerSec: 16,
+    energyHeatEfficiencyRatio: 4,
+  },
+  vx10_eclipse_disc: {
+    shieldClass: 'advanced_energy',
+    explicitEquipWeight: 6,
+    weightClass: 'light',
+    baseEnergyShieldPool: 120,
+    energyChargeRatePerSec: 18,
+    energyHeatEfficiencyRatio: 5,
+  },
+  shield_06_corona: {
+    shieldClass: 'advanced_energy',
+    explicitEquipWeight: 11,
+    weightClass: 'medium',
+    baseEnergyShieldPool: 140,
+    energyChargeRatePerSec: 15,
+    energyHeatEfficiencyRatio: 4,
+  },
+  ti350_radiant_corona: {
+    shieldClass: 'advanced_energy',
+    explicitEquipWeight: 11,
+    weightClass: 'medium',
+    baseEnergyShieldPool: 155,
+    energyChargeRatePerSec: 16,
+    energyHeatEfficiencyRatio: 4,
+  },
+  shield_09_rhom: {
+    shieldClass: 'advanced_energy',
+    explicitEquipWeight: 18,
+    weightClass: 'heavy',
+    baseEnergyShieldPool: 185,
+    energyChargeRatePerSec: 14,
+    energyHeatEfficiencyRatio: 4,
+  },
+
+  // Class III: Physical Shields (8 canonical items + 2 starting aliases, 1H slot1/slot2, 5 active skills, 0 passive Layer 1 shielding)
+  shield_01_buckler: {
+    shieldClass: 'physical',
+    explicitEquipWeight: 5,
+    weightClass: 'light',
+    armorProfile: { durability: 35, rating: 2, threshold: 1 },
+    activeGuardDisruption: 8,
+    guardPostureBonus: 10,
+  },
+  ti110_aegis_buckler: {
+    shieldClass: 'physical',
+    explicitEquipWeight: 5,
+    weightClass: 'light',
+    armorProfile: { durability: 42, rating: 3, threshold: 2 },
+    activeGuardDisruption: 10,
+    guardPostureBonus: 15,
+  },
+  shield_02_heater: {
+    shieldClass: 'physical',
+    explicitEquipWeight: 10,
+    weightClass: 'medium',
+    armorProfile: { durability: 65, rating: 4, threshold: 3 },
+    activeGuardDisruption: 11,
+    guardPostureBonus: 22,
+  },
+  heater_shield: {
+    shieldClass: 'physical',
+    explicitEquipWeight: 10,
+    weightClass: 'medium',
+    armorProfile: { durability: 65, rating: 4, threshold: 3 },
+    activeGuardDisruption: 11,
+    guardPostureBonus: 22,
+  },
+  shield_04_norman: {
+    shieldClass: 'physical',
+    explicitEquipWeight: 13,
+    weightClass: 'medium',
+    armorProfile: { durability: 80, rating: 5, threshold: 3 },
+    activeGuardDisruption: 12,
+    guardPostureBonus: 28,
+    guardConeBonusDeg: 15,
+  },
+  shield_05_scutum: {
+    shieldClass: 'physical',
+    explicitEquipWeight: 19,
+    weightClass: 'heavy',
+    armorProfile: { durability: 115, rating: 7, threshold: 5 },
+    activeGuardDisruption: 15,
+    guardPostureBonus: 40,
+  },
+  ti400_aegis_scutum: {
+    shieldClass: 'physical',
+    explicitEquipWeight: 18,
+    weightClass: 'heavy',
+    armorProfile: { durability: 130, rating: 8, threshold: 6 },
+    activeGuardDisruption: 16,
+    guardPostureBonus: 48,
+  },
+  shield_03_tower: {
+    shieldClass: 'physical',
+    explicitEquipWeight: 22,
+    weightClass: 'heavy',
+    armorProfile: { durability: 145, rating: 9, threshold: 6 },
+    activeGuardDisruption: 18,
+    guardPostureBonus: 55,
+  },
+  pavise_shield: {
+    shieldClass: 'physical',
+    explicitEquipWeight: 22,
+    weightClass: 'heavy',
+    armorProfile: { durability: 145, rating: 9, threshold: 6 },
+    activeGuardDisruption: 18,
+    guardPostureBonus: 55,
+  },
+  leg_aegis: {
+    shieldClass: 'physical',
+    explicitEquipWeight: 14,
+    weightClass: 'heavy',
+    armorProfile: { durability: 165, rating: 14, threshold: 10 },
+    activeGuardDisruption: 16,
+    guardPostureBonus: 9999,
+  },
+};
+
+export function applyV21ShieldCatalogOverride(weapon: WeaponDefinition): WeaponDefinition {
+  const cleanId = (weapon.id || '').toLowerCase().split('::')[0];
+  const spec = V21_SHIELD_CATALOG_OVERRIDES[cleanId];
+  if (!spec) return weapon;
+
+  if (spec.shieldClass === 'advanced_energy') {
+    const breakCdSec = Math.max(1, Math.floor((spec.baseEnergyShieldPool || 100) / 50));
+    const heatRatio = spec.energyHeatEfficiencyRatio ?? 4;
+    const summaryBadge = `[Class II Advanced Energy Shield · Aux [Slot 3] Only · 0 Actions · ${spec.explicitEquipWeight} WT · ${spec.baseEnergyShieldPool} HP Energy Pool · ${breakCdSec}s Break CD → 30% Snap → ${spec.energyChargeRatePerSec}/s (${heatRatio}:1 Heat Charge)]`;
+    return {
+      ...weapon,
+      category: 'Shields',
+      equipmentRole: 'shield',
+      shieldClass: 'advanced_energy',
+      gripMode: 'DORSAL_CARRIER',
+      handing: 'buff-accessory',
+      loadoutSlots: ['Aux 1'],
+      skillCount: 0,
+      canBlock: false,
+      explicitEquipWeight: spec.explicitEquipWeight,
+      weightClass: spec.weightClass,
+      baseEnergyShieldPool: spec.baseEnergyShieldPool,
+      energyChargeRatePerSec: spec.energyChargeRatePerSec,
+      energyHeatEfficiencyRatio: heatRatio,
+      passiveShieldBonus: spec.baseEnergyShieldPool,
+      passiveArmorBonus: undefined,
+      armorProfile: undefined,
+      activeGuardDisruption: undefined,
+      guardPostureBonus: undefined,
+      description: weapon.description.includes('Class II Advanced Energy Shield')
+        ? weapon.description
+        : `${weapon.description} ${summaryBadge}`,
+    };
+  }
+
+  const ap = spec.armorProfile ?? { durability: 65, rating: 4, threshold: 3 };
+  const postureLabel =
+    (spec.guardPostureBonus || 0) >= 1000 ? 'Infinite Posture' : `+${spec.guardPostureBonus} Posture`;
+  const coneLabel = spec.guardConeBonusDeg ? ` · +${spec.guardConeBonusDeg}° Guard Cone` : '';
+  const summaryBadge = `[Class III Physical Shield · 1H [Main/Side] · 5 Actions · ${spec.explicitEquipWeight} WT · ${ap.durability} DUR / ${ap.rating} RTG / ${ap.threshold} THR Layer 2 Armor · +${spec.activeGuardDisruption} Active Guard Disruption · ${postureLabel}${coneLabel}]`;
+  return {
+    ...weapon,
+    category: 'Shields',
+    equipmentRole: 'shield',
+    shieldClass: 'physical',
+    gripMode: '1H',
+    handing: '1-hand',
+    loadoutSlots: ['Weapon 1', 'Weapon 2'],
+    skillCount: 5,
+    canBlock: true,
+    explicitEquipWeight: spec.explicitEquipWeight,
+    weightClass: spec.weightClass,
+    armorProfile: spec.armorProfile,
+    activeGuardDisruption: spec.activeGuardDisruption,
+    guardPostureBonus: spec.guardPostureBonus,
+    guardConeBonusDeg: spec.guardConeBonusDeg,
+    passiveShieldBonus: undefined,
+    passiveArmorBonus: spec.armorProfile?.durability,
+    baseEnergyShieldPool: undefined,
+    energyChargeRatePerSec: undefined,
+    energyHeatEfficiencyRatio: undefined,
+    description: weapon.description.includes('Class III Physical Shield')
+      ? weapon.description
+      : `${weapon.description} ${summaryBadge}`,
+  };
+}
+
+export function normalizeWeaponCombatFunctions(rawWeaponInput: WeaponDefinition): WeaponDefinition {
+  const weapon = applyV21ShieldCatalogOverride(rawWeaponInput);
   if (
     weapon.moveset[0]?.isChargeable ||
     weapon.moveset[0]?.comboSequence ||
@@ -1786,6 +2025,19 @@ export interface CustomizableWeaponSeed {
   damagePerShot: number;
   chainDuration: number;
   reloadDuration: number;
+  explicitEquipWeight?: number;
+  shieldClass?: 'physical' | 'advanced_energy';
+  activeGuardDisruption?: number;
+  guardPostureBonus?: number;
+  guardConeBonusDeg?: number;
+  armorProfile?: {
+    durability: number;
+    rating: number;
+    threshold: number;
+  };
+  baseEnergyShieldPool?: number;
+  energyChargeRatePerSec?: number;
+  energyHeatEfficiencyRatio?: number;
   canBlock?: boolean;
   passiveArmorBonus?: number;
   passiveShieldBonus?: number;
@@ -1807,10 +2059,12 @@ export interface CustomizableWeaponSeed {
 export function buildCustomizableWeapon(seed: CustomizableWeaponSeed): WeaponDefinition {
   const normalizedWeight: WeaponWeightClass =
     seed.weightClass.toLowerCase() as WeaponWeightClass;
-  const isBlockSlot4 = Boolean(
-    seed.canBlock || seed.equipmentRole === 'melee' || seed.equipmentRole === 'shield'
-  );
+  const isEnergyShield = seed.shieldClass === 'advanced_energy';
+  const isBlockSlot4 = isEnergyShield
+    ? false
+    : Boolean(seed.canBlock || seed.equipmentRole === 'melee' || seed.equipmentRole === 'shield');
   const loadoutSlots =
+    isEnergyShield ||
     seed.category === 'Carriers & Munitions' ||
     seed.equipmentRole === 'quiver' ||
     seed.equipmentRole === 'catalyst'
@@ -1837,10 +2091,19 @@ export function buildCustomizableWeapon(seed: CustomizableWeaponSeed): WeaponDef
     weaponClass: seed.name,
     primaryDamageType: seed.primaryDamageType,
     weightClass: normalizedWeight,
+    explicitEquipWeight: seed.explicitEquipWeight,
     loadoutSlots,
     equipmentRole: seed.equipmentRole,
     handing: seed.handing,
     canBlock: isBlockSlot4,
+    shieldClass: seed.shieldClass,
+    activeGuardDisruption: seed.activeGuardDisruption,
+    guardPostureBonus: seed.guardPostureBonus,
+    guardConeBonusDeg: seed.guardConeBonusDeg,
+    armorProfile: seed.armorProfile,
+    baseEnergyShieldPool: seed.baseEnergyShieldPool,
+    energyChargeRatePerSec: seed.energyChargeRatePerSec,
+    energyHeatEfficiencyRatio: seed.energyHeatEfficiencyRatio,
     passiveShieldBonus: seed.passiveShieldBonus,
     passiveArmorBonus: seed.passiveArmorBonus,
     passiveLightBonus: seed.passiveLightBonus,

@@ -158,34 +158,124 @@ export const HudDefenseBars: React.FC<HudDefenseBarsProps> = ({
 
         {/* Crisp Retro-Modern Segmented Defense Gauges Stack */}
         <div className="flex flex-col gap-0.5 bg-transparent">
-          {/* Layer 1: Shield */}
-          <div className="flex flex-col">
-            <div className="flex justify-between items-center text-[9px] font-bold leading-none">
-              <span className="text-[#38bdf8] tracking-wider">SHLD</span>
-              <span className={isShieldOverloaded ? 'text-[#ef4444] animate-pulse font-black' : 'text-[#7dd3fc] tabular-nums'}>
-                {isShieldOverloaded
-                  ? devMode
-                    ? `OVLD ${state.shields.overloadTimer.toFixed(1)}s`
-                    : 'OVERLOAD'
-                  : devMode
-                    ? `${Math.round(shieldCap)}/${shieldMax}`
-                    : ''}
-              </span>
-            </div>
-            <svg viewBox="0 0 100 4" preserveAspectRatio="none" className="w-full h-1.5 mt-0.5 overflow-visible">
-              <rect x="0" y="0" width="100" height="4" fill="#090d16" stroke="#020617" strokeWidth="1.2" />
-              <rect
-                x="0"
-                y="0"
-                width={isShieldOverloaded ? 100 : shieldPct}
-                height="4"
-                fill={isShieldOverloaded ? '#ef4444' : '#38bdf8'}
-              />
-              <line x1="25" y1="0" x2="25" y2="4" stroke="#020617" strokeWidth="0.8" />
-              <line x1="50" y1="0" x2="50" y2="4" stroke="#020617" strokeWidth="0.8" />
-              <line x1="75" y1="0" x2="75" y2="4" stroke="#020617" strokeWidth="0.8" />
-            </svg>
-          </div>
+          {/* Layer 1: v2.1 Shield (Basic Aether Field vs Advanced Energy Shield) */}
+          {(() => {
+            const isAdvEnergy = state.shields.mode === 'advanced_energy';
+            const basicVal = state.shields.basicValue || shieldMax;
+            const isBroken = isAdvEnergy
+              ? isShieldOverloaded || state.shields.energyPhase === 'cooldown'
+              : Boolean(state.shields.basicBroken || isShieldOverloaded);
+            const isCharging =
+              isAdvEnergy &&
+              !isBroken &&
+              (state.shields.energyPhase === 'heat_charging' || shieldCap < shieldMax);
+            const cdTimer =
+              state.shields.cooldownTimer ?? state.shields.overloadTimer ?? 0;
+
+            return (
+              <div className="flex flex-col">
+                <div className="flex justify-between items-center text-[9px] font-bold leading-none">
+                  <span className="text-[#38bdf8] tracking-wider">
+                    {isAdvEnergy ? 'ESHD' : 'AETH'}
+                  </span>
+                  <span
+                    className={
+                      isBroken
+                        ? 'text-[#ef4444] animate-pulse font-black tabular-nums'
+                        : isCharging
+                          ? 'text-[#38bdf8] tabular-nums'
+                          : 'text-[#7dd3fc] tabular-nums'
+                    }
+                  >
+                    {isAdvEnergy
+                      ? isBroken
+                        ? `CD ${cdTimer.toFixed(1)}s`
+                        : isCharging
+                          ? `CHG ${Math.round(shieldCap)}/${shieldMax}`
+                          : `${Math.round(shieldCap)}/${shieldMax}`
+                      : isBroken
+                        ? 'BROKEN'
+                        : `-${basicVal}${
+                            devMode ? ` (≤${state.shields.basicOverloadLimit || basicVal * 2})` : ''
+                          }`}
+                  </span>
+                </div>
+                <svg
+                  viewBox="0 0 100 4"
+                  preserveAspectRatio="none"
+                  className="w-full h-1.5 mt-0.5 overflow-visible"
+                >
+                  <rect
+                    x="0"
+                    y="0"
+                    width="100"
+                    height="4"
+                    fill="#090d16"
+                    stroke="#020617"
+                    strokeWidth="1.2"
+                  />
+                  <rect
+                    x="0"
+                    y="0"
+                    width={isBroken ? 100 : isAdvEnergy ? shieldPct : 100}
+                    height="4"
+                    fill={isBroken ? '#ef4444' : isCharging ? '#0ea5e9' : '#38bdf8'}
+                  />
+                  <line x1="25" y1="0" x2="25" y2="4" stroke="#020617" strokeWidth="0.8" />
+                  <line x1="50" y1="0" x2="50" y2="4" stroke="#020617" strokeWidth="0.8" />
+                  <line x1="75" y1="0" x2="75" y2="4" stroke="#020617" strokeWidth="0.8" />
+                </svg>
+              </div>
+            );
+          })()}
+
+          {/* Class III Physical Shield Active Guard & Guard Posture Bar (shown when guarding or Posture < 100%) */}
+          {(() => {
+            const guardVal = state.shields.physicalGuardValue || 0;
+            const maxPosture = state.shields.maxGuardPosture || 100;
+            const curPosture = state.shields.guardPosture ?? maxPosture;
+            const posturePct = Math.max(0, Math.min(100, (curPosture / maxPosture) * 100));
+            const isGuarding = Boolean(state.isHoldingBlock || (state.blockTimer || 0) > 0);
+            if (guardVal <= 0 || (!isGuarding && curPosture >= maxPosture && !devMode)) {
+              return null;
+            }
+            return (
+              <div className="flex flex-col">
+                <div className="flex justify-between items-center text-[9px] font-bold leading-none">
+                  <span className="text-[#93c5fd] tracking-wider">
+                    GRD (-{guardVal})
+                  </span>
+                  <span className="text-[#bae6fd] tabular-nums">
+                    {state.shields.unbreakableGuard
+                      ? 'AEGIS ∞'
+                      : `${Math.round(curPosture)}/${maxPosture}`}
+                  </span>
+                </div>
+                <svg
+                  viewBox="0 0 100 3"
+                  preserveAspectRatio="none"
+                  className="w-full h-1 mt-0.5 overflow-visible"
+                >
+                  <rect
+                    x="0"
+                    y="0"
+                    width="100"
+                    height="3"
+                    fill="#090d16"
+                    stroke="#020617"
+                    strokeWidth="1.2"
+                  />
+                  <rect
+                    x="0"
+                    y="0"
+                    width={state.shields.unbreakableGuard ? 100 : posturePct}
+                    height="3"
+                    fill={isGuarding ? '#60a5fa' : '#38bdf8'}
+                  />
+                </svg>
+              </div>
+            );
+          })()}
 
           {/* Layer 2: Armor */}
           <div className="flex flex-col">

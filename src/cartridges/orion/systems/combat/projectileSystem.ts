@@ -49,7 +49,9 @@ import {
 } from './combatHelpers';
 import {
   applyDamageToLayers,
+  buildPlayerDamageLayerOptions,
   PERFECT_BLOCK_WINDOW_SEC,
+  restorePlayerLayer1Shield,
   triggerGorgonsGazeCone,
 } from './damageSystem';
 import {
@@ -517,14 +519,20 @@ export function executeBasicAttackShot(
         if (gemCombatMods.presenceGainOnHit > 0) {
           state.presence = Math.min(100, (state.presence || 0) + gemCombatMods.presenceGainOnHit);
         }
+        if (
+          arch.isShield &&
+          (modProfile?.restoreBasicFieldOnBash || activeFeats.includes('unyielding_bulwark'))
+        ) {
+          restorePlayerLayer1Shield(state, 12, {
+            canReigniteBrokenBasicField: true,
+            restoreGuardPosture: true,
+            postureAmount: 10,
+          });
+        }
         if (weapon?.supportPulseOnHit) {
           const sp = weapon.supportPulseOnHit;
           if (sp.shieldRestore) {
-            state.shields.overloaded = false;
-            state.shields.capacity = Math.min(
-              state.shields.maxCapacity,
-              state.shields.capacity + sp.shieldRestore
-            );
+            restorePlayerLayer1Shield(state, sp.shieldRestore);
           }
           if (sp.armorRestore) {
             state.armor.durability = Math.min(
@@ -1683,10 +1691,13 @@ export function updateProjectiles(
           soundSystem.playPowerup();
           triggerEntityFlash(state, '#fde047', 0.16, 'parry');
           state.hitstopTimer = hasZeroHitStop ? 0 : Math.max(state.hitstopTimer || 0, 0.05);
-          state.shields.capacity = Math.min(
-            state.shields.maxCapacity,
-            state.shields.capacity + 10
-          );
+          restorePlayerLayer1Shield(state, 14, {
+            canReigniteBrokenBasicField:
+              equippedFeats.includes('off_hand_deflection') ||
+              equippedFeats.includes('stabilizer_pulse'),
+            restoreGuardPosture: true,
+            postureAmount: equippedFeats.includes('stabilizer_pulse') ? 25 : 15,
+          });
           const extraKineticVent =
             isShockDampeningActive && equippedFeats.includes('kinetic_compensation') ? 8 : 0;
           state.heat = Math.max(0, state.heat - (8 + extraKineticVent));
@@ -1696,10 +1707,16 @@ export function updateProjectiles(
           }
         } else {
           soundSystem.playHit();
+          const hasPhysicalShieldGuard =
+            isGuarding && (state.shields.physicalGuardValue || 0) > 0;
           const finalProjDamage = Math.max(
             1,
-            Math.round((isGuarding ? Math.round(p.damage * 0.35) : p.damage) * phaseDrMult)
+            Math.round(
+              (isGuarding && !hasPhysicalShieldGuard ? Math.round(p.damage * 0.35) : p.damage) *
+                phaseDrMult
+            )
           );
+          let projImpulseJ = 0;
           if (isGuarding) {
             if (isShockDampeningActive && equippedFeats.includes('kinetic_compensation')) {
               state.heat = Math.max(0, state.heat - 8);
@@ -1726,6 +1743,7 @@ export function updateProjectiles(
             const projWeight = p.projectileWeight ?? 14;
             const shockDampMult = isShockDampeningActive ? 0.65 : 1.0;
             const impulseJ = computeRangedImpulse(projWeight, projSpeed) * shockDampMult;
+            projImpulseJ = impulseJ;
             const playerProf = resolvePlayerInertiaProfile(state);
             const defenderMu = computeMomentumFraction(state.vx, state.vy, -p.vx, -p.vy);
             const existingPlayerKb = Math.hypot(state.knockbackVx || 0, state.knockbackVy || 0);
@@ -1812,9 +1830,11 @@ export function updateProjectiles(
             p.damageType,
             (count, color) =>
               ctx.spawnParticles(state.x, state.y, state.z + 8, count, color, ''),
-            {
-              onFlash: (color, dur, kind) => triggerEntityFlash(state, color, dur, kind),
-            }
+            buildPlayerDamageLayerOptions(state, ctx, {
+              activePhysicalGuard: hasPhysicalShieldGuard ? true : undefined,
+              physicalGuardMultiplier: hasPhysicalShieldGuard ? 1.0 : undefined,
+              incomingImpulseJ: projImpulseJ || undefined,
+            })
           );
           if (isGuarding && hasUnbreakableGuard && state.armor.durability <= 0 && preHitArmorDur > 0) {
             state.armor.durability = 1;

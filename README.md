@@ -35,7 +35,7 @@
    - [6.4 Whispers, Rumors & What Lies Ahead](#64-whispers-rumors--what-lies-ahead)
 7. **[Complete Equipment, Weapons, Hardware & Items Reference](#7-complete-equipment-weapons-hardware--items-reference)**
    - [7.1 All 115 Canonical Weapons Across the 8 Weapon Classes (`72 Custom` + `37 Magitech` + `6 Legendary` + `3 Lore-Bound Relics` + `9 Starting-Kit Field Weapons`)](#71-all-115-canonical-weapons-across-the-8-weapon-classes-72-custom--37-magitech--6-legendary--3-lore-bound-relics--9-starting-kit-field-weapons)
-   - [7.2 All 61 Bespoke Weapon Modification Components (`28 Crafted` + `33 Looted`)](#72-all-61-bespoke-weapon-modification-components-28-crafted--33-looted)
+   - [7.2 All 65 Bespoke Weapon Modification Components (`29 Crafted` + `36 Looted`)](#72-all-65-bespoke-weapon-modification-components-29-crafted--36-looted)
    - [7.3 Core Frame Platings (`10 Coreplates`) & Cyclopean Dwarf Forge Armor Blueprints (`4 Blueprints` · `12 Recipes`)](#73-core-frame-platings-10-coreplates--cyclopean-dwarf-forge-armor-blueprints-4-blueprints--12-recipes)
    - [7.4 Core Systems, Reactors & Energy Storage (`11 Modules`)](#74-core-systems-reactors--energy-storage-11-modules)
    - [7.5 Tactical Utility (`Action 6`), Assignable Hardware/Reactor Trigger Modules & Mobility Kit `[B]` (`13 Modules` + Built-In Mobility Kit)](#75-tactical-utility-action-6-assignable-hardwarereactor-trigger-modules--mobility-kit-b-13-modules--built-in-mobility-kit)
@@ -138,23 +138,33 @@ Press **SELECT / SHIFT** (`Tab` / `Backspace`) at any time to open the Pilot Sat
 
 ---
 
-### 3.2 The Three Defense Layers (`Shields → Armor → Frame`)
+### 3.2 The Three Defense Layers (`Three-Class Shields v2.1 → Armor → Frame`)
 
-Incoming damage cascades sequentially through three distinct defensive layers:
+Incoming damage cascades sequentially through three distinct defensive layers, beginning with the **`v2.1` Three-Class Shield System**:
 
 ```
    INCOMING HIT
         │
         ▼
 ┌───────────────────────────────────────────────────────────────────┐
-│ LAYER 1: SHIELDS (Energy Barrier)                                 │
-│ • Absorbs damage first; regenerates automatically out of combat   │
-│   or via Guardian/Cleric shield skills and reactor overflow.      │
+│ LAYER 1: THREE-CLASS SHIELD SYSTEM (v2.1)                         │
+│ • Class I — Basic Aether Field (Default Chassis Field, Value X):  │
+│   - Not a pool: shaves flat -X disruption off EVERY incoming hit  │
+│   - Overload Break: single hit > 2.0× X shatters field for 5.0s   │
+│ • Class II — Advanced Energy Shield (Strictly Slot 3 Aux, 0 Skills)│
+│   - Corona, Mote, Disc, Rhom replace Basic Field with a true Pool │
+│   - Break Cooldown = floor(MaxPool / 50)s, then snaps back to     │
+│     30% Max Pool instantly and charges via 4:1 Reactor Heat       │
+│ • Class III — Physical Shields (Main Slot 1 / Side Slot 2):       │
+│   - Buckler, Heater, Tower, Norman, Scutum, Aegis keep your       │
+│     Basic Field (or Aux Energy Pool) active, grant Layer 2 Armor, │
+│     and add directional Active Guard Disruption (-X) + Stability  │
+│     Guard Posture (45 + 1.2·S) & Guard-Break Stun (1.60 - 0.015·S)│
 └───────┬───────────────────────────────────────────────────────────┘
-        │ (Overflow when Shields are depleted or bypassed)
+        │ (Remaining damage after Layer 1 Field / Pool / Guard)
         ▼
 ┌───────────────────────────────────────────────────────────────────┐
-│ LAYER 2: ARMOR (Physical Plating & Shields)                       │
+│ LAYER 2: ARMOR (Physical Plating & Physical Shields)              │
 │ • Governed by three values:                                       │
 │   - Threshold (THR) : Flat damage ignored from light grazing hits │
 │   - Rating (RTG)    : Percentage mitigation applied to the hit    │
@@ -265,10 +275,10 @@ You never need to read equations to master inertia—just remember the **Dynamic
 
 - **`LOADOUT` (`Mech Doll`)**: Organizes your equipped weapons and hardware around an anatomical diagram of your chassis (`Head Dome`, `Frame Plating`, `Arm Assembly`, `Leg Striders`, `Main Hand`, `Side Hand`, `Auxiliary Back Mount`, and `[L]`/`[R]` Trigger Binds). Includes a dedicated **Active Stance Drop-Down Selector (`<select>`)** below the Mech Doll canvas and in the weapon slot inspector (listing `Base Weapon Moveset` alongside all currently socketed and weapon-eligible Specialist Stances), plus quick actions to **Equip / Swap**, **Unequip**, **Toggle 1H / 2H Grip**, or jump directly to **Modify in Armory**.
   - **Nested 3-Tier Weapon Selector**: Organizes items into **8 Weapon Classes** ▸ **9 Shared Functional Weapon Types** ▸ **`Custom` / `Magitech` / `Legendary` Subtypes** (for example, `Blades: Curved` ▸ `Khopesh` ▸ `Khopesh (Custom)`, `S-2 Turbine Khopesh (Magitech)`, and `Knives of the Lake of Fire (Legendary)`).
-  - **2H Hip-Holstering & Dorsal Back Launchers (`LOCKED`)**: **2H weapons** equip in the **Main Slot (`slot1`)** only unless overridden by a Feat, Unique counterbalanced trait, Legendary flag (except `Balmung`, which enforces `strictTwoHandedNoOffhand: true`), or versatile grip (`Bastard Sword`, `Excalibur`). When wielding a 2H weapon in `slot1` while a 1H weapon or Shield is equipped in `slot2`, the **Side weapon stays in `slot2` and is rendered holstered at the hip**. **Carriers & Munitions** equip in either **Side (`slot2`)** or **Aux (`slot3`, Back Mount)** while *always* rendering dorsally on the back; pressing `[L]` toggles active Back Launcher ownership of **Skills 4 & 5** without moving the launcher into the hand.
+  - **2H Hip-Holstering, Physical Shields (`slot1`/`slot2`), Advanced Energy Shields (`slot3` Only) & Dorsal Back Launchers (`LOCKED v2.1`)**: **2H weapons** equip in the **Main Slot (`slot1`)** only unless overridden by a Feat, Unique counterbalanced trait, Legendary flag (except `Balmung`, which enforces `strictTwoHandedNoOffhand: true`), or versatile grip (`Bastard Sword`, `Excalibur`). When wielding a 2H weapon in `slot1` while a 1H weapon or Physical Shield is equipped in `slot2`, the **Side weapon stays in `slot2` and is rendered holstered at the hip**. **Physical Shields** (`Buckler`, `Heater`, `Tower`, `Norman`, `Scutum`, `Aegis`) equip in **Main (`slot1`)** or **Side (`slot2`)** and provide full 5-action martial movesets alongside directional `Active Guard Disruption (-X)` and Stability-scaled Guard Posture (`45 + 1.2·S`). **Advanced Energy Shields** (`Corona`, `Mote`, `Disc`, `Rhom` and their Magitech variants) equip **strictly in the Aux (`slot3`, Back Mount) slot**, carry **`0` active weapon skills**, and project a true regenerating Layer 1 Energy Shield Pool (`Break Cooldown = floor(MaxPool / 50)` sec, instant `30%` snap on recovery, and `4:1` reactor heat charging). **Carriers & Munitions** equip in either **Side (`slot2`)** or **Aux (`slot3`, Back Mount)** while *always* rendering dorsally on the back; pressing `[L]` toggles active Back Launcher ownership of **Skills 4 & 5** without moving the launcher into the hand.
 - **`ARMORY` (`Modification Workbench`)**: Houses all deep engineering:
   - **115 Canonical Weapons Across 3 Subtype Tiers (`72 Custom` + `37 Magitech` + `6 Legendary`)**:
-    - **`Custom` Subtype (`72` Archetypes across 8 Weapon Classes × 9 Functional Types + `9` Field Legacy Weapons)**: Feature **3 Non-Sequential Component Slots** (`CONTACT`, `DELIVERY`, `REGULATION`), allowing you to install any of the **61 Bespoke Weapon Components** (`28 Crafted` + `33 Looted`) and socket Gemstones into each component (`1G` on Crafted components, `1–3G` on Looted field salvage).
+    - **`Custom` Subtype (`72` Archetypes across 8 Weapon Classes × 9 Functional Types + `9` Field Legacy Weapons)**: Feature **3 Non-Sequential Component Slots** (`CONTACT`, `DELIVERY`, `REGULATION`), allowing you to install any of the **65 Bespoke Weapon Components** (`29 Crafted` + `36 Looted`) and socket Gemstones into each component (`1G` on Crafted components, `1–3G` on Looted field salvage).
     - **`Magitech` Subtype (`37` Unique Purist Relics)**: Share the same 8 Weapon Classes and 9 Functional Weapon Types per class while defining named manufacturer relics governed by **Four Hardware Architecture Tiers** (`0–3` open physical component mounts + `1G` dedicated Factory Resonance Gem Socket) and **Purist Resonance Passives** paired with the 22 Specialist Martial Stances and 5 Core Feat Chains (`C-03`, `C-04`, `C-10`, `C-14`, `C-18`).
     - **`Legendary` Subtype (`6` Playable Folklore Artifacts across 5 World Entries + `3` Lore-Bound Companion Mounts)**: Reject standard physical components (`allowStandardMods: false`) and elemental gemstones (`maxGemSlots: 0`). Each carries a permanent rule-breaking **Engine Hook** (`LegendaryEngineHook`) tied to its origin world's folklore, and 3 of the 5 entries expose **1 Lore-Bound Companion Mount** (*The Scabbard of Avalon* on *Excalibur*, *Juuchi Yosamu* on *Yawarakai-Te*, and *Medusa's Head* on *Aegis*).
   - **Non-Sequential Slot Order & `CONTACT`-Only Damage Conversion**: Install, replace, or strip modifications in **any slot order** (`Slot 1`, `Slot 2`, or `Slot 3`). Only **`CONTACT`** domain components can convert a weapon's Action 1 `DamageType`.
@@ -452,10 +462,10 @@ You make planetfall on the southeast dry stone pad of the **Starting Clearing (`
 
 - **One-Way, Boss-Gated, Resetting Progression Mini-Dungeons**: Every progression sub-area in The Bog and the Spoke Keeps uses a **one-way entrance** (`oneWayEntry = true`), a **boss-gated exit** (`bossGatedExit = true`), and **resets in full if you leave before defeating its guardian** (`resetOnLeaveBeforeBoss = true`), while opened Reliquary Chests (`V`) and Caches (`C`) remain permanently looted (`preserveLootedCaches = true`):
   1. **Eastern Orc Ravine (`1,0` — First Orc Party Mini-Dungeon)**: East of the First Campfire (`0,0`). Guarded by the **Orc War-Chief & Scout Pair** (`first_orc_party_cleared`). Defeating them unseals the northern ridge to **Bedivere's Corpse & Camp (`1,-1`)**, whose hidden cache yields the **Rusted Gate Key** (`rusted_gate_key`), **Bedivere's Signet Ring** (`bedivere_ring`), and **Bedivere's Numbered List** (`bedivere_numbered_list`).
-  2. **Sunken Reliquary (`-1,2` — Knight Relic I Mini-Dungeon)**: Guarded by **Sir Percival & the Reliquary Wurm** (`mini_dng_percival_cleared`), yielding **Knight Relic I: Tarnished Grail Chalice** (`bedivere_relic_chalice`).
+  2. **Sunken Reliquary (`-1,-2` — Knight Relic I Mini-Dungeon)**: Guarded by **Sir Percival & the Reliquary Wurm** (`mini_dng_percival_cleared`), yielding **Knight Relic I: Tarnished Grail Chalice** (`bedivere_relic_chalice`).
   3. **Drowned Chapel (`1,2` — Knight Relic II Mini-Dungeon)**: Guarded by **Sir Tristan & the Corrupted Chapel Warden** (`mini_dng_tristan_cleared`), yielding **Knight Relic II: Broken Spur of Camlann** (`bedivere_relic_spur`).
   4. **Sunken Watchtower (`2,-2` — Knight Relic III Mini-Dungeon)**: Guarded by **Sir Bors & Mire Chieftain Gorgath** (`mini_dng_bors_cleared`), yielding **Knight Relic III: Vial of Avalon Dew** (`bedivere_relic_dew`).
-  5. **Flooded Cathedral Courtyard (`2,2`) & West Cathedral Sub-Vault (`2,1`)**: Surrounded by an impassable perimeter fence (`#`) with a single **Northwest (`NW`) breach**, an outer `SE` rim walkway connecting `South ↔ East`, an inner **`NE` Wurm Nest**, and a low-water causeway leading West to the **West Cathedral Door & Lady of the Lake Sanctum (`2,1`)**.
+  5. **Flooded Cathedral Courtyard (`2,2`) & Lady of the Lake Arena (`2,1`)**: Surrounded by an impassable perimeter fence (`#`) with a single **Northwest (`NW`) breach**, an outer `SE` rim walkway connecting `South ↔ East`, an inner **`NE` Wurm Nest**, and a walled sanctum vestibule leading West into the `40×30` **Lady of the Lake Arena (`2,1`)**.
 
 > [!TIP]
 > **Choices in the Mist (Spoiler-Free Hints)**:
@@ -465,23 +475,23 @@ You make planetfall on the southeast dry stone pad of the **Starting Clearing (`
 
 ---
 
-### 6.2 Stage 2: Camelot Border Town, Civilian Survival AI & Victory Map Reveal (Levels 3–6)
+### 6.2 Stage 2: Camelot Border Town (`40×30` 5-Gate Seamless Settlement), Civilian Survival AI & Victory Map Reveal (Levels 3–6)
 
-Unlocking the **Border Town South Gate (`3,0`)** with the `rusted_gate_key` leads into a populated frontier settlement divided into three districts (`4,0` Market District, `4,-1` Barracks Quarter, and `5,0` Cathedral District):
+Unlocking the **Border Town West Bog Gate (`3,0` → `4,0`)** with the `rusted_gate_key` leads into a seamless `40×30` walled frontier settlement featuring **5 Gates** (`West Bog Gate`, `North Gate` to the North Cathedral Courtyard `2,2`, `Northwest Gate` to the Sunken Watchtower `2,-2`, `South Gate` to the South Cathedral Courtyard Graveyard `4,2` and its walled Crypt Vestibule `Q`, and `East Citadel Gate` to the `5,0` Cathedral Sanctum):
 
 | Persona / AI Class | Role & Location | Behavior During Peace & Orc Invasion (`orc_raid_active`) |
 | :--- | :--- | :--- |
 | **Non-Combative Civilians** (`npcAiClass: 'civilian_non_combat'`) | **Quartermaster Garrick**, **Old Aldous**, **Mirella**, **Master Oswin**, **Sister Elspeth**, **Brother Caelum**, **Wounded Scout Hale** & **Townsfolk** | **Never initiate combat against the player** (`provokedByPlayer === false`) unless struck first by the pilot. During an Orc Raid (`orc_raid_active`), civilians flee from Orc Raiders toward shelter while raiders actively hunt them. |
 | **Militant Guards** (`npcAiClass: 'militant_guard'`) | **Border Town Guards** & **Loyalist Sentries** | Actively engage Orc Raiders during invasions to defend civilians. Only turn hostile toward the pilot if attacked first or if a Camelot loyalist spots you carrying Bedivere's stolen Signet Ring (`bedivere_ring_choice === 'taken'`). |
 
-- **Victory in Border Town Defense (`border_town_raid_victory`)**: Repelling the Orc Invasion wave sets `border_town_raid_victory = true`, **reveals the safe northern perimeter route around The Bog to the `NW` Cathedral Courtyard breach (`3,0 → 3,-2 → 2,-2 → 2,2`) on your Local Mini-Map (`MAP` tab)**, and unlocks gratitude dialogue from survivors directing you to the three Bog Knight Mini-Dungeons (`-1,2`, `1,2`, `2,-2`) and the West Cathedral Sanctum (`2,1`).
+- **Victory in Border Town Defense (`border_town_raid_victory`)**: Repelling the Orc Invasion wave sets `border_town_raid_victory = true`, **reveals the safe northern perimeter route around The Bog to the `NW` Cathedral Courtyard breach (`3,0 → 2,-2 → 2,2`) on your Local Mini-Map (`MAP` tab)**, and unlocks gratitude dialogue from survivors directing you to the three Bog Knight Mini-Dungeons (`-1,-2`, `1,2`, `2,-2`) and the Lady of the Lake Sanctum (`2,1`).
 
 ---
 
 ### 6.3 Stage 3: The Secret Lady of the Lake Sanctum (`2,1`) & Multi-Floor Keep Conduits
 
-- **Dynamic 3-Relic Inventory Verification**: At the center of the **West Cathedral Sub-Vault & Lady of the Lake Sanctum (`2,1`)** stands the **Lake Shrine Pedestal (`!`)**. Interacting with the pedestal dynamically checks your inventory and clear flags for all **3 Bog Knight Relics** (`bedivere_relic_chalice`, `bedivere_relic_spur`, and `bedivere_relic_dew`). Offering all three awakens the optional secret boss **The Lady of the Lake**, whose defeat awards **The Scabbard of Avalon** (`scabbard_of_avalon`, Lore-Bound companion relic for **Excalibur**).
-- **Multi-Floor Dungeon Conduits (`Looping`, `Linear`, `Roundhouse`)**: Conduits (`Q`) at the Bog Threshold (`3,2`), West Cathedral Sub-Vault (`2,1`), and all four Spoke Capital Knight Keeps (`8,-1`, `8,1`, `8,2`, `9,-1`) allow you to dive into coherent multi-floor dungeon architectures (`B1F–B4F` with outer floor borders and two-way floor conduits) and scale **Dungeon Depth** on full clear.
+- **Dynamic 3-Relic Inventory Verification**: On the center island of the `40×30` **Lady of the Lake Arena (`2,1`)**, entered through the walled sanctum vestibule of the North Cathedral Courtyard (`2,2`), stands the **Sunken Avalon Pedestal (`^`)**. Interacting with the pedestal dynamically checks your inventory and clear flags for all **3 Bog Knight Relics** (`bedivere_relic_chalice` from `-1,-2`, `bedivere_relic_spur` from `1,2`, and `bedivere_relic_dew` from `2,-2`). Offering all three awakens the optional secret boss **The Lady of the Lake**, whose defeat awards **The Scabbard of Avalon** (`scabbard_of_avalon`, Lore-Bound companion relic for **Excalibur**).
+- **Multi-Floor Dungeon Conduits (`Looping`, `Linear`, `Roundhouse`)**: Conduits (`Q`) at the South Cathedral Courtyard Graveyard's walled Crypt Vestibule (`4,2`), the West Cathedral Sub-Vault (`2,1`), and all four Spoke Capital Knight Keeps (`8,-1`, `8,1`, `8,2`, `9,-1`) allow you to dive into coherent multi-floor dungeon architectures (`B1F–B4F` with outer floor borders, phase-barrier puzzle switches, and two-way floor conduits) and scale **Dungeon Depth** on full clear.
 
 ---
 
@@ -511,9 +521,9 @@ Beyond the Border Town Cathedral (`5,0`) lies the **Albion Heartland Hub** and i
 ### 7.1 All 115 Canonical Weapons Across the 8 Weapon Classes (`72 Custom` + `37 Magitech` + `6 Legendary` + `3 Lore-Bound Relics` + `9 Starting-Kit Field Weapons`)
 
 Project Orion features **115 canonical weapons** organized into **8 Weapon Classes**, each containing **9 shared Functional Weapon Types**, plus **3 Lore-Bound Legendary Companion Relics** and **9 Starting-Kit / Field Legacy Weapons**:
-- **`Custom` Subtype (`weaponTier: 'customizable'` · `72` Archetypes · `9` per Class)**: Feature **3 Non-Sequential Component Slots** (`3S`: `CONTACT`, `DELIVERY`, `REGULATION`) in the Armory Workbench for installing any of the **61 Bespoke Weapon Components** (`28 Crafted` with `1G` socket, `33 Looted` with `1–3G` sockets).
+- **`Custom` Subtype (`weaponTier: 'customizable'` · `72` Archetypes · `9` per Class)**: Feature **3 Non-Sequential Component Slots** (`3S`: `CONTACT`, `DELIVERY`, `REGULATION`) in the Armory Workbench for installing any of the **65 Bespoke Weapon Components** (`29 Crafted` with `1G` socket, `36 Looted` with `1–3G` sockets).
 - **`Magitech` Subtype (`weaponTier: 'unique'` · `37` Unique Purist Relics)**: Named manufacturer relics that share a functional weapon class with their customizable counterparts while preserving legacy epithets (*"the Siegebreaker"*, *"this hallowed scepter"*, *"Grace Edge"*, *"the Aegis Charge Buckler"*). Governed by **Four Hardware Architecture Tiers** (`0S + 1G` `SEALED_MONOLITH`, `1S + 1G` `SEMI_SEALED_ASSEMBLY`, `2S + 1G` `MODULAR_FRAME_RELIC`, and `3S + 1G` `REFERENCE_PLATFORM` on `N-55 Gladius`) plus **Purist Resonance Passives** paired with the **22 Specialist Martial Stances** and **5 Core Feat Chains (`C-03`, `C-04`, `C-10`, `C-14`, `C-18`)**.
-- **`Legendary` Subtype (`weaponTier: 'legendary'` · `6` Playable Folklore Artifacts across `5` World Entries + `3` Lore-Bound Companion Mounts)**: Reject all 61 standard components (`allowStandardMods: false`) and elemental gemstones (`maxGemSlots: 0`). Each carries permanent rule-breaking **Engine Hooks** (`LegendaryEngineHook`) tied to its origin world's folklore, and 3 of the 5 entries expose **1 Lore-Bound Companion Mount** (*The Scabbard of Avalon* on *Excalibur*, *Juuchi Yosamu* on *Yawarakai-Te*, and *Medusa's Head* on *Aegis*).
+- **`Legendary` Subtype (`weaponTier: 'legendary'` · `6` Playable Folklore Artifacts across `5` World Entries + `3` Lore-Bound Companion Mounts)**: Reject all 65 standard components (`allowStandardMods: false`) and elemental gemstones (`maxGemSlots: 0`). Each carries permanent rule-breaking **Engine Hooks** (`LegendaryEngineHook`) tied to its origin world's folklore, and 3 of the 5 entries expose **1 Lore-Bound Companion Mount** (*The Scabbard of Avalon* on *Excalibur*, *Juuchi Yosamu* on *Yawarakai-Te*, and *Medusa's Head* on *Aegis*).
 
 #### 1. Shields (`9 Custom` + `5 Magitech` + `1 Legendary` = `15`)
 | Subtype | Functional Class | Weapon Name (& Preserved Epithet) | Damage Type | Weight Class | Architecture / Slots | Combat Identity & Paired Doctrine / Hook |
@@ -693,9 +703,9 @@ Project Orion features **115 canonical weapons** organized into **8 Weapon Class
 
 ---
 
-### 7.2 All 61 Bespoke Weapon Modification Components (`28 Crafted` + `33 Looted`)
+### 7.2 All 65 Bespoke Weapon Modification Components (`29 Crafted` + `36 Looted`)
 
-Every `Custom` weapon (`3` open mounts) and every non-monolith `Magitech` Purist relic (`1–3` open mounts) can install bespoke physical components from `BESPOKE_WEAPON_COMPONENT_CATALOG` across three anatomical domains—**`CONTACT`**, **`DELIVERY`**, and **`REGULATION`**. **`CRAFTED`** blueprints (`28` total) are forged at the Armory Workbench using **Scrap + 1 Gemstone** and expose **`1G` socket**. **`LOOTED`** field salvage parts (`33` total) are recovered from caches and enemy drops and expose **`1–3G` sockets**. Only **`CONTACT`** components with a `damageTypeOverride` can convert a weapon's Action 1 `DamageType`.
+Every `Custom` weapon (`3` open mounts) and every non-monolith `Magitech` Purist relic (`1–3` open mounts) can install bespoke physical components from `BESPOKE_WEAPON_COMPONENT_CATALOG` across three anatomical domains—**`CONTACT`**, **`DELIVERY`**, and **`REGULATION`**. **`CRAFTED`** blueprints (`29` total) are forged at the Armory Workbench using **Scrap + 1 Gemstone** and expose **`1G` socket**. **`LOOTED`** field salvage parts (`36` total) are recovered from caches and enemy drops and expose **`1–3G` sockets**. Only **`CONTACT`** components with a `damageTypeOverride` can convert a weapon's Action 1 `DamageType`.
 
 #### 1. Blades: Straight Components (`3 Crafted` + `5 Looted` = `8`)
 | Component ID | Component Name | Domain | Origin & Sockets | Crafting Recipe / Damage Override | Effect Summary | Zero-Sum Trade-Off |
@@ -768,7 +778,7 @@ Every `Custom` weapon (`3` open mounts) and every non-monolith `Magitech` Purist
 | `wmod_caster_overclocked_coil` | **Overclocked Induction Coil** | `DELIVERY` | `LOOTED` (`2G`) | Field Salvage (`Rubellite` affinity) | `+20%` BCU scaling & `+20%` Ranged Impulse (`J_ranged`) | `+25%` Reactor Heat, `-10%` tempo |
 | `wmod_caster_magnetic_recoil_stock` | **Magnetic Recoil Stock** | `REGULATION` | `LOOTED` (`2G`) | Field Salvage (`Titanite` affinity) | `-45%` Ranged Recoil & `+4` Stability (`S`) | `+4 WT`, `+15%` swap time |
 
-#### 7. Shields Components (`3 Crafted` + `4 Looted` = `7` · *Only Weapon Class Permitted to Modify Layer 2 Armor*)
+#### 7. Shields & Energy Projectors Components (`4 Crafted` + `7 Looted` = `11` · *Physical Shield Mods Modify Layer 2 Armor & Guard; Energy Projector Mods Tune Slot 3 Aux Energy Pools*)
 | Component ID | Component Name | Domain | Origin & Sockets | Crafting Recipe / Damage Override | Effect Summary | Zero-Sum Trade-Off |
 | :--- | :--- | :---: | :---: | :--- | :--- | :--- |
 | `wmod_shield_hardened_rim` | **Hardened Rim Band** | `CONTACT` | `CRAFTED` (`1G`) | `24 Scrap` + `1 Titanite` | `+25` Shield Durability (`DUR`) & `+2` `THR` | `+3 WT` |
@@ -778,6 +788,10 @@ Every `Custom` weapon (`3` open mounts) and every non-monolith `Magitech` Purist
 | `wmod_shield_capacitor_rim` | **Capacitor Rim Emitter** | `CONTACT` | `LOOTED` (`3G`) | Overrides to **`Pulse`** + Bash Pulse | Converts Action 1 Shield Bash to `Pulse` (`+20%` Shield damage & `2.2m` stun jolt) | `-15` Shield Durability (`DUR`) |
 | `wmod_shield_pivot_grip_boss` | **Pivot Center-Grip Boss** | `DELIVERY` | `LOOTED` (`2G`) | Field Salvage (`Demantoid` affinity) | `+0.05s` Action 4 Perfect Block window | `-5` Stability (`S`) on heavy hits |
 | `wmod_shield_reactive_vent_lattice` | **Reactive Vent Lattice** | `REGULATION` | `LOOTED` (`2G`) | Field Salvage (`Hematite` affinity) | Blocking vents `-4` Reactor Heat per hit | `-2` Armor Rating (`RTG`) |
+| `wmod_eshield_focusing_lens` | **Collimated Focusing Lens** | `CONTACT` | `CRAFTED` (`1G`) | `24 Scrap` + `1 Moonstone` | `+25` Energy Shield Pool Capacity (`slot3` Energy Projectors) | `+0.5s` Break Recovery Cooldown, `+2 WT` |
+| `wmod_eshield_prism_diffuser` | **Harmonic Prism Diffuser** | `CONTACT` | `LOOTED` (`2G`) | Field Salvage (`Kyanite` affinity) | `+40` Energy Shield Pool Capacity (`slot3` Energy Projectors) | `-15%` Passive Shield Regen Rate, `+3 WT` |
+| `wmod_eshield_snap_capacitor` | **Quick-Snap Recovery Capacitor** | `DELIVERY` | `LOOTED` (`2G`) | Field Salvage (`Demantoid` affinity) | `-1.0s` Break Cooldown & `+10%` Snap-Back Pool (`30% → 40%`) | `-20` Energy Shield Pool Capacity |
+| `wmod_eshield_thermal_siphon_coil` | **Thermal-Siphon Induction Coil** | `REGULATION` | `LOOTED` (`3G`) | Field Salvage (`Hematite` affinity) | Boosts Reactor Heat-to-Shield charging efficiency (`4:1 → 5.5:1`) & `+20%` Regen Rate | `+10%` Weapon Reactor Heat Generation |
 
 #### 8. Carriers & Munitions Components (`4 Crafted` + `3 Looted` = `7`)
 | Component ID | Component Name | Domain | Origin & Sockets | Crafting Recipe / Damage Override | Effect Summary | Zero-Sum Trade-Off |

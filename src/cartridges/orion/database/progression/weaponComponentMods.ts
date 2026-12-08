@@ -153,6 +153,30 @@ export interface ResolvedWeaponModificationProfile {
   armorRatingDelta: number;
   /** Active guard mitigation multiplier (`1.0 + sum(guardMitigationMultDelta)`) */
   guardMitigationMultiplier: number;
+  /** Physical Shield flat Active Guard Disruption delta (`+2`..`+5`) */
+  activeGuardDisruptionDelta: number;
+  /** Physical Shield Guard Posture pool delta (`+12`..`+25`) */
+  guardPostureDelta: number;
+  /** Physical Shield guard-break stun duration multiplier (`1.0 + sum(guardBreakStunMultDelta)`) */
+  guardBreakStunMultiplier: number;
+  /** True when Action 1 Shield Bash hit restores a broken Basic Aether Field (`12s` CD, `wmod_shield_capacitor_rim`) */
+  restoreBasicFieldOnBash: boolean;
+  /** Advanced Energy Shield Max Pool delta (`+14`..`+24`) */
+  energyShieldPoolDelta: number;
+  /** Post-cooldown instant snap ratio delta (`+0.05` = `30% -> 35%`) */
+  postCooldownSnapDelta: number;
+  /** Break cooldown duration delta in seconds (`-1` or `+1`) */
+  breakCooldownSecDelta: number;
+  /** Heat-to-shield recharge ratio override (`5` or `6` instead of `4`) */
+  heatRechargeRatioOverride: number | null;
+  /** Advanced Energy Shield heat-charge rate multiplier (`1.0 + sum(chargeRateMultDelta)`) */
+  chargeRateMultiplier: number;
+  /** Multiplier on Reactor Heat generated while heat-charging (`1.0` default; `0.75` with Hematite) */
+  chargeHeatGeneratedMultiplier: number;
+  /** Flat damage reduction before draining Advanced Energy Pool (`+4` from `wmod_eshield_aether_prism`) */
+  flatEnergyReductionDelta: number;
+  /** Extra Reactor Heat added per hit absorbed by Advanced Energy Pool (`+1` from `wmod_eshield_aether_prism`) */
+  heatPerHitAbsorbedDelta: number;
   /** Internal ammo capacity delta for carriers */
   internalAmmoDelta: number;
   /** Projectile velocity multiplier (`1.0 + sum(projectileVelocityMultDelta)`) */
@@ -204,6 +228,18 @@ export interface ResolvedWeaponModificationProfile {
     armorThresholdDelta: number;
     armorRatingDelta: number;
     guardMitigationMultiplier: number;
+    activeGuardDisruptionDelta: number;
+    guardPostureDelta: number;
+    guardBreakStunMultiplier: number;
+    restoreBasicFieldOnBash: boolean;
+    energyShieldPoolDelta: number;
+    postCooldownSnapDelta: number;
+    breakCooldownSecDelta: number;
+    heatRechargeRatioOverride: number | null;
+    chargeRateMultiplier: number;
+    chargeHeatGeneratedMultiplier: number;
+    flatEnergyReductionDelta: number;
+    heatPerHitAbsorbedDelta: number;
     internalAmmoDelta: number;
     projectileVelocityMultiplier: number;
   };
@@ -774,6 +810,18 @@ export function resolveWeaponModificationProfile(
   let armorThresholdDelta = 0;
   let armorRatingDelta = 0;
   let guardMitigationMultDelta = 0;
+  let activeGuardDisruptionDelta = 0;
+  let guardPostureDelta = 0;
+  let guardBreakStunMultDelta = 0;
+  let restoreBasicFieldOnBash = false;
+  let energyShieldPoolDelta = 0;
+  let postCooldownSnapDelta = 0;
+  let breakCooldownSecDelta = 0;
+  let heatRechargeRatioOverride: number | null = null;
+  let chargeRateMultDelta = 0;
+  let chargeHeatGeneratedMultDelta = 0;
+  let flatEnergyReductionDelta = 0;
+  let heatPerHitAbsorbedDelta = 0;
   let internalAmmoDelta = 0;
   let projectileVelocityMultDelta = 0;
 
@@ -820,11 +868,29 @@ export function resolveWeaponModificationProfile(
     if ((s.eliminateMoveAimSway ?? 0) > 0) {
       eliminateMoveAimSway = true;
     }
-    // Physical Domain Separation (§2.5): Only Shields modify Layer 2 Armor stats
+    // Physical Domain Separation (§2.5): Only Shields modify Layer 2 Armor stats & v2.1 Shield parameters
     if (weaponClass === 'Shields') {
-      shieldDurabilityDelta += s.shieldDurabilityDelta ?? 0;
+      shieldDurabilityDelta += s.shieldDurabilityDelta ?? s.armorDurabilityDelta ?? 0;
       armorThresholdDelta += s.armorThresholdDelta ?? 0;
       armorRatingDelta += s.armorRatingDelta ?? 0;
+      activeGuardDisruptionDelta += s.activeGuardDisruptionDelta ?? 0;
+      guardPostureDelta += s.guardPostureDelta ?? 0;
+      guardBreakStunMultDelta += s.guardBreakStunMultDelta ?? 0;
+      if (s.restoreBasicFieldOnBash) {
+        restoreBasicFieldOnBash = true;
+      }
+      energyShieldPoolDelta += s.energyShieldPoolDelta ?? 0;
+      postCooldownSnapDelta += s.postCooldownSnapDelta ?? 0;
+      breakCooldownSecDelta += s.breakCooldownSecDelta ?? 0;
+      if (s.heatRechargeRatioOverride) {
+        heatRechargeRatioOverride = Math.max(
+          heatRechargeRatioOverride ?? 0,
+          s.heatRechargeRatioOverride
+        );
+      }
+      chargeRateMultDelta += s.chargeRateMultDelta ?? 0;
+      flatEnergyReductionDelta += s.flatEnergyReductionDelta ?? 0;
+      heatPerHitAbsorbedDelta += s.heatPerHitAbsorbedDelta ?? 0;
     }
     guardMitigationMultDelta += s.guardMitigationMultDelta ?? 0;
     internalAmmoDelta += s.internalAmmoDelta ?? 0;
@@ -988,8 +1054,77 @@ export function resolveWeaponModificationProfile(
   }
 
   // Apply resonance modifiers from Gemstones (1G Factory Resonance Gem + Gems socketed inside open-domain components)
+  const isEnergyProjector = baseDef?.shieldClass === 'advanced_energy';
+  const isPhysicalShield =
+    baseDef?.shieldClass === 'physical' ||
+    (weaponClass === 'Shields' && !isEnergyProjector);
+
   for (const g of socketedGems) {
     weightDelta += GEM_SOCKET_WEIGHT_DELTA[g] ?? 0;
+    if (isEnergyProjector) {
+      // v2.1 §5.2.3: Gemstone Sockets in Energy Shield Projectors (slot3)
+      switch (g) {
+        case 'moonstone':
+          energyShieldPoolDelta += 14;
+          chargeRateMultDelta += 0.08;
+          break;
+        case 'titanite':
+          energyShieldPoolDelta += 16;
+          postCooldownSnapDelta += 0.05;
+          break;
+        case 'demantoid':
+          heatRechargeRatioOverride = Math.max(heatRechargeRatioOverride ?? 4, 5);
+          break;
+        case 'hematite':
+          chargeHeatGeneratedMultDelta -= 0.25;
+          chargeRateMultDelta -= 0.1;
+          break;
+        case 'kyanite':
+          energyShieldPoolDelta += 18;
+          breakCooldownSecDelta += 1;
+          break;
+        default:
+          break;
+      }
+      continue;
+    }
+    if (isPhysicalShield) {
+      // v2.1 §5.2.2: Gemstone Sockets in Physical Shields (slot2 / slot1)
+      switch (g) {
+        case 'moonstone':
+          guardPostureDelta += 15;
+          bcuMultDelta -= 0.04;
+          break;
+        case 'titanite':
+          activeGuardDisruptionDelta += 2;
+          guardBreakStunMultDelta -= 0.12;
+          stabilityDelta += 2;
+          break;
+        case 'demantoid':
+          heatVentOnBlock += 1;
+          break;
+        case 'hematite':
+          shieldDurabilityDelta += 12;
+          armorRatingDelta += 1;
+          break;
+        case 'kyanite':
+          bcuMultDelta += 0.06;
+          heatCostMultDelta += 0.04;
+          break;
+        case 'carnelian':
+          durShredMultDelta += 0.1;
+          impulseMultDelta += 0.1;
+          tempoDelta -= 0.04;
+          break;
+        case 'charoite':
+          tempoDelta += 0.05;
+          impulseMultDelta -= 0.06;
+          break;
+        default:
+          break;
+      }
+      continue;
+    }
     switch (g) {
       case 'moonstone':
         shieldDmgMultDelta += 0.08;
@@ -1007,9 +1142,6 @@ export function resolveWeaponModificationProfile(
         break;
       case 'titanite':
         stabilityDelta += 2;
-        if (weaponClass === 'Shields') {
-          shieldDurabilityDelta += 10;
-        }
         break;
       case 'demantoid':
         heatCostMultDelta -= 0.1;
@@ -1128,6 +1260,22 @@ export function resolveWeaponModificationProfile(
     guardMitigationMultiplier: Number(
       Math.max(0.5, 1 + guardMitigationMultDelta).toFixed(2)
     ),
+    activeGuardDisruptionDelta,
+    guardPostureDelta,
+    guardBreakStunMultiplier: Number(
+      Math.max(0.25, 1 + guardBreakStunMultDelta).toFixed(2)
+    ),
+    restoreBasicFieldOnBash,
+    energyShieldPoolDelta,
+    postCooldownSnapDelta: Number(postCooldownSnapDelta.toFixed(2)),
+    breakCooldownSecDelta,
+    heatRechargeRatioOverride,
+    chargeRateMultiplier: Number(Math.max(0.3, 1 + chargeRateMultDelta).toFixed(2)),
+    chargeHeatGeneratedMultiplier: Number(
+      Math.max(0, 1 + chargeHeatGeneratedMultDelta).toFixed(2)
+    ),
+    flatEnergyReductionDelta,
+    heatPerHitAbsorbedDelta,
     internalAmmoDelta,
     projectileVelocityMultiplier: Number(
       Math.max(0.5, 1 + projectileVelocityMultDelta).toFixed(2)
@@ -1201,6 +1349,7 @@ export function resolveWeaponModificationProfile(
  * Validates whether a bespoke weapon component (`candidatePartId`) can be installed into `targetSlotIndex` (`0 | 1 | 2`)
  * on `weaponInstanceId`, enforcing:
  * 1. Weapon Class Match (`mod.weaponClass === weapon.category`)
+ * 1b. v2.1 Shield Class Match (`wmod_eshield_*` on Advanced Energy Shields only; `wmod_shield_*` on Physical Shields only)
  * 2. Magitech Sealed vs. Exposed Domain Rules (`canInstallComponentOnMagitech` when `weaponTier === 'unique'`)
  * 3. Domain Uniqueness Guardrail (at most one component per `CONTACT`, `DELIVERY`, or `REGULATION` domain)
  * 4. Single-Behavior Guardrail (at most one `BEHAVIORAL` Action 1 override)
@@ -1244,6 +1393,22 @@ export function validateWeaponComponentInstallation(
     return {
       valid: false,
       reason: `Requires weapon class ${mod.weaponClass} (current: ${wDef.category || 'Unknown'})`,
+      conflictingDomainSlotIndex: null,
+      conflictingBehavioralSlotIndex: null,
+    };
+  }
+  if (mod.id.startsWith('wmod_eshield_') && wDef.shieldClass !== 'advanced_energy') {
+    return {
+      valid: false,
+      reason: 'Requires an Advanced Energy Shield projector (Mote, Disc, Corona, Rhom).',
+      conflictingDomainSlotIndex: null,
+      conflictingBehavioralSlotIndex: null,
+    };
+  }
+  if (mod.id.startsWith('wmod_shield_') && wDef.shieldClass === 'advanced_energy') {
+    return {
+      valid: false,
+      reason: 'Requires a Physical Shield (Buckler, Heater, Norman, Scutum, Tower).',
       conflictingDomainSlotIndex: null,
       conflictingBehavioralSlotIndex: null,
     };

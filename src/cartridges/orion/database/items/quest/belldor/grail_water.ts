@@ -16,7 +16,8 @@ export const grailWaterItem: ItemWikiDefinition = {
   id: 'grail_water',
   name: 'Moonstone Grail Flask',
   category: 'consumable',
-  description: 'Restores +45 Shield Capacity and clears Shield Overload (Frame HP is only repairable at a Campfire or Waygate).',
+  description:
+    'Basic Aether Field: Immediately restores broken field and grants 3.0s overload-break immunity. Advanced Energy Shield: Restores +45 Energy Shield Pool and ends active break cooldown.',
   lore: 'Luminescent Moonstone-distilled Grail water from Camelot desynchronization rifts.',
   buyPrice: 35,
   sellPrice: 15,
@@ -30,9 +31,29 @@ export const grailWaterItem: ItemWikiDefinition = {
   onUse(state: OrionState, ctx: OrionExecutionContext) {
     state.shields.overloaded = false;
     state.shields.overloadTimer = 0;
-    state.shields.capacity = Math.min(state.shields.maxCapacity, state.shields.capacity + 45);
-    ctx.sound.playHeal();
-    ctx.say('MOONSTONE FLASK: +45 SHIELD CAPACITY');
+    if (state.shields.mode === 'advanced_energy') {
+      const maxPool = state.shields.maxEnergyPool || state.shields.maxCapacity || 100;
+      const wasCooldown = state.shields.energyPhase === 'cooldown';
+      const basePool = wasCooldown
+        ? Math.floor(maxPool * (state.shields.snapRatio ?? 0.3))
+        : state.shields.energyPool ?? state.shields.capacity;
+      const nextPool = Math.min(maxPool, basePool + 45);
+      state.shields.energyPool = nextPool;
+      state.shields.capacity = nextPool;
+      state.shields.cooldownTimer = 0;
+      state.shields.energyPhase = nextPool >= maxPool ? 'active' : 'heat_charging';
+      ctx.sound.playHeal();
+      ctx.say('MOONSTONE FLASK: +45 ENERGY SHIELD & COOLDOWN CLEARED');
+    } else {
+      state.shields.basicBroken = false;
+      state.shields.basicOverloadImmuneTimer = Math.max(
+        state.shields.basicOverloadImmuneTimer || 0,
+        3.0
+      );
+      state.shields.capacity = state.shields.maxCapacity;
+      ctx.sound.playHeal();
+      ctx.say('MOONSTONE FLASK: AETHER FIELD RESTORED (3.0S OVERLOAD IMMUNE)');
+    }
     return true;
   },
 };

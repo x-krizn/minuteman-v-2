@@ -63,7 +63,7 @@ export const reactorAegisPulseAction: OrionActionDescriptor = {
   hardwareSlot: 'Reactor',
   sortOrder: 22,
   description:
-    'Channels reactor energy (+18 Heat) into Layer 1 Shields, restoring +35 Shield Capacity and clearing Shield Overload.',
+    'Channels reactor energy (+18 Heat) into Layer 1 Shields: restores a broken Basic Aether Field or restores +35 Advanced Energy Shield Pool (ending break cooldown), and refills Physical Guard Posture.',
   tellDurationSec: 0.16,
   actionDurationSec: 0.28,
   cooldownSec: 7.5,

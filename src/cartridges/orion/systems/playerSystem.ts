@@ -36,8 +36,10 @@ import {
   createInitialPilotSkills,
   createStarterFeatLoadout,
   createStarterGemPouch,
+  doesPilotMeetFeatEquipmentRequirement,
   evaluateActiveSpecialistStance,
   GEMSTONE_REGISTRY,
+  getActiveLegendaryEngineHooks,
   getLevelBand,
   getWeaponGemCombatModifiers,
   isStandardProgressionUnlocked,
@@ -53,7 +55,9 @@ import {
   clampTempoMultiplier,
   classifyWeaponCombatArchetype,
   getWeaponDefinition,
+  isAdvancedEnergyShieldEquipment,
   isLauncherEquipment,
+  isPhysicalShieldEquipment,
   isTwoHandOnlyWeapon,
 } from '../database/equipment/weapons';
 import { getBiomeDefinition, getTileDefinition } from '../database/world';
@@ -68,6 +72,7 @@ import {
   activateAssignedBAction,
   applyDamageToLayers,
   getEffectiveBActionId,
+  restorePlayerLayer1Shield,
   triggerEntityFlash,
   updateTargetLock,
 } from './combatSystem';
@@ -1089,8 +1094,27 @@ export function syncStateGates(state: OrionState): OrionCapabilityGates {
   if (state.equipmentSlots.slot3 === undefined) {
     state.equipmentSlots.slot3 = null;
   }
-  // Enforce: Non-Launcher weapons in `slot3` (from legacy saves) move to `slot2` (holstered if 2H)
-  if (state.equipmentSlots.slot3 && !isLauncherEquipment(state.equipmentSlots.slot3)) {
+
+  // v2.1 Auto-Migration: Any Advanced Energy Shield in slot1 or slot2 automatically migrates to slot3 (Aux [BACK])
+  if (state.equipmentSlots.slot2 && isAdvancedEnergyShieldEquipment(state.equipmentSlots.slot2)) {
+    state.equipmentSlots.slot3 = state.equipmentSlots.slot2;
+    state.equipmentSlots.slot2 = 'shield_01_buckler';
+    state.equipmentSlots.auxActive = false;
+  }
+  if (state.equipmentSlots.slot1 && isAdvancedEnergyShieldEquipment(state.equipmentSlots.slot1)) {
+    state.equipmentSlots.slot3 = state.equipmentSlots.slot1;
+    const fallbackMain =
+      state.equippedWeapons.find((w) => !isAdvancedEnergyShieldEquipment(w)) || 'long_sword';
+    state.equipmentSlots.slot1 = fallbackMain;
+    state.equipmentSlots.auxActive = false;
+  }
+
+  // Enforce: Only Launchers/Carriers and Advanced Energy Shields may occupy `slot3` (`Aux [BACK]`)
+  if (
+    state.equipmentSlots.slot3 &&
+    !isLauncherEquipment(state.equipmentSlots.slot3) &&
+    !isAdvancedEnergyShieldEquipment(state.equipmentSlots.slot3)
+  ) {
     if (
       !state.equipmentSlots.slot2 &&
       !isTwoHandOnlyWeapon(state.equipmentSlots.slot3, state)
@@ -1100,7 +1124,7 @@ export function syncStateGates(state: OrionState): OrionCapabilityGates {
     state.equipmentSlots.slot3 = 'carrier_01_bandolier';
     state.equipmentSlots.auxActive = false;
   }
-  if (!state.equipmentSlots.slot3) {
+  if (!state.equipmentSlots.slot3 || isAdvancedEnergyShieldEquipment(state.equipmentSlots.slot3)) {
     state.equipmentSlots.auxActive = false;
   }
   if (isTwoHandOnlyWeapon(state.equipmentSlots.slot1, state)) {
@@ -1135,13 +1159,17 @@ export function syncStateGates(state: OrionState): OrionCapabilityGates {
   state.reactor = hwStats.reactorFamily;
   state.armor.type = hwStats.armorType;
 
-  // Apply Static Budget Interface Feat Modifiers + Equipped Shield/Hardware Passive Bonuses + Gem Bonus to Max Shield
+  // Apply Static Budget Interface Feat Modifiers + v2.1 Three-Class Shield & Layer 2 Armor Resolution
   const featMods = computeInterfaceFeatModifiers(state.equippedFeats || []);
-  const allGear = [
-    state.equipmentSlots.slot1,
-    state.equipmentSlots.slot2,
-    state.equipmentSlots.slot3,
-  ].filter((id): id is string => Boolean(id));
+  const activeFeats = (state.equippedFeats || [])
+    .map((fid) => normalizeCanonicalFeatId(fid))
+    .filter((fid) => doesPilotMeetFeatEquipmentRequirement(state, fid).met);
+
+  const handSlots = [state.equipmentSlots.slot1, state.equipmentSlots.slot2].filter(
+    (id): id is string => Boolean(id)
+  );
+  const slot3Id = state.equipmentSlots.slot3;
+  const allGear = [...handSlots, ...(slot3Id ? [slot3Id] : [])];
 
   let shieldArmorDurDelta = 0;
   let shieldArmorThrDelta = 0;
@@ -1152,33 +1180,75 @@ export function syncStateGates(state: OrionState): OrionCapabilityGates {
   let legendaryArmorFloorRtg = 0;
   let legendaryArmorFloorThr = 0;
 
-  const shieldBonusFromGear = allGear.reduce((sum, wId) => {
+  let physicalGuardValue = 0;
+  let maxGuardPosture = 100;
+  let hasPhysicalShield = false;
+  let unbreakableGuard = false;
+  let nonShieldGearBonus = 0;
+
+  for (const wId of allGear) {
     const def = getWeaponDefinition(wId);
     const gemMod = getWeaponGemCombatModifiers(state, wId);
     const modProf = gemMod.modificationProfile;
+    const isPhysShield = isPhysicalShieldEquipment(wId);
+    const isAdvEnergy = isAdvancedEnergyShieldEquipment(wId);
+
     if (modProf) {
-      // Physical Domain Separation (§2.5): only Shields modify Layer 2 Armor stats
       shieldArmorDurDelta += modProf.shieldDurabilityDelta;
       shieldArmorThrDelta += modProf.armorThresholdDelta;
       shieldArmorRtgDelta += modProf.armorRatingDelta;
       componentStabilityDelta += modProf.stabilityDelta;
     }
-    if (def?.legendarySpec?.armorProfile) {
-      legendaryArmorFloorDur = Math.max(
-        legendaryArmorFloorDur,
-        def.legendarySpec.armorProfile.durability
-      );
-      legendaryArmorFloorRtg = Math.max(
-        legendaryArmorFloorRtg,
-        def.legendarySpec.armorProfile.rating
-      );
-      legendaryArmorFloorThr = Math.max(
-        legendaryArmorFloorThr,
-        def.legendarySpec.armorProfile.threshold
-      );
+
+    if (isPhysShield && def) {
+      hasPhysicalShield = true;
+      if (def.legendarySpec?.armorProfile) {
+        legendaryArmorFloorDur = Math.max(
+          legendaryArmorFloorDur,
+          def.legendarySpec.armorProfile.durability
+        );
+        legendaryArmorFloorRtg = Math.max(
+          legendaryArmorFloorRtg,
+          def.legendarySpec.armorProfile.rating
+        );
+        legendaryArmorFloorThr = Math.max(
+          legendaryArmorFloorThr,
+          def.legendarySpec.armorProfile.threshold
+        );
+      } else if (def.armorProfile) {
+        shieldArmorDurDelta += def.armorProfile.durability;
+        shieldArmorRtgDelta += def.armorProfile.rating;
+        shieldArmorThrDelta += def.armorProfile.threshold;
+      }
+      const thisGuardVal =
+        (def.activeGuardDisruption || 0) + (modProf?.activeGuardDisruptionDelta || 0);
+      physicalGuardValue = Math.max(physicalGuardValue, thisGuardVal);
+      maxGuardPosture += (def.guardPostureBonus || 0) + (modProf?.guardPostureDelta || 0);
+      if (
+        wId.includes('leg_aegis') ||
+        getActiveLegendaryEngineHooks(state, wId).has('UNBREAKABLE_DIRECTIONAL_GUARD')
+      ) {
+        unbreakableGuard = true;
+      }
+    } else if (!isAdvEnergy) {
+      nonShieldGearBonus += (def?.passiveShieldBonus || 0) + gemMod.maxShieldBonus;
     }
-    return sum + (def?.passiveShieldBonus || 0) + gemMod.maxShieldBonus;
-  }, 0);
+  }
+
+  if (hasPhysicalShield) {
+    if (activeFeats.includes('stabilizer_pulse')) physicalGuardValue += 3;
+    if (activeFeats.includes('siege_ward')) {
+      physicalGuardValue += 4;
+      maxGuardPosture += 25;
+    }
+    if (activeFeats.includes('unfaltering')) {
+      physicalGuardValue += 6;
+      maxGuardPosture += 40;
+    }
+    if (activeFeats.includes('hardening_light')) {
+      physicalGuardValue += 4;
+    }
+  }
 
   state.armor.threshold = Math.max(
     1,
@@ -1191,20 +1261,114 @@ export function syncStateGates(state: OrionState): OrionCapabilityGates {
     hwStats.armorRating + shieldArmorRtgDelta
   );
 
-  const targetMaxShield = Math.max(
-    0,
-    hwStats.baseShieldCapacity +
-      hwStats.hardwareShieldBonus +
-      featMods.shieldCapDelta +
-      shieldBonusFromGear
+  // Class I: Basic Aether Field value & overload limit (§2.1–§2.2)
+  const totalHardwareShield =
+    hwStats.baseShieldCapacity + hwStats.hardwareShieldBonus + nonShieldGearBonus;
+  const clvl = Math.max(1, state.level || 1);
+  const basicFeatBonus =
+    (activeFeats.includes('stabilizer_pulse') ? 3 : 0) +
+    (activeFeats.includes('empowered_ward') ? 4 : 0);
+  const basicValue = clvl + Math.floor(totalHardwareShield / 20) + basicFeatBonus;
+  const overloadMult =
+    activeFeats.includes('unfaltering') || activeFeats.includes('hardening_light')
+      ? 3.0
+      : activeFeats.includes('siege_ward')
+        ? 2.5
+        : 2.0;
+  const basicOverloadLimit = Math.floor(basicValue * overloadMult);
+
+  state.shields.basicValue = basicValue;
+  state.shields.basicOverloadLimit = basicOverloadLimit;
+  state.shields.physicalGuardValue = physicalGuardValue;
+  state.shields.maxGuardPosture = maxGuardPosture;
+  state.shields.guardPosture = Math.min(
+    maxGuardPosture,
+    state.shields.guardPosture ?? maxGuardPosture
   );
-  if (state.shields.maxCapacity !== targetMaxShield) {
-    const diff = targetMaxShield - state.shields.maxCapacity;
-    state.shields.maxCapacity = targetMaxShield;
-    if (diff > 0) {
-      state.shields.capacity = Math.min(state.shields.maxCapacity, state.shields.capacity + diff);
+  state.shields.unbreakableGuard = unbreakableGuard;
+
+  // Class II: Advanced Energy Shield (strictly when slot3 has an Advanced Energy Shield)
+  const hasAdvancedEnergyShield = Boolean(
+    slot3Id && isAdvancedEnergyShieldEquipment(slot3Id)
+  );
+  const prevMode = state.shields.mode;
+
+  if (hasAdvancedEnergyShield && slot3Id) {
+    const eDef = getWeaponDefinition(slot3Id);
+    const eGemMod = getWeaponGemCombatModifiers(state, slot3Id);
+    const eModProf = eGemMod.modificationProfile;
+    const basePool = eDef?.baseEnergyShieldPool ?? eDef?.passiveShieldBonus ?? 45;
+    const featPoolBonus =
+      featMods.shieldCapDelta +
+      (activeFeats.includes('stabilizer_pulse') ? 15 : 0) +
+      (activeFeats.includes('empowered_ward') ? 25 : 0) +
+      (activeFeats.includes('hardening_light') ? 35 : 0);
+    const targetEnergyPool = Math.max(
+      10,
+      basePool + totalHardwareShield + (eModProf?.energyShieldPoolDelta || 0) + featPoolBonus
+    );
+    const baseChargeRate = eDef?.energyChargeRatePerSec ?? 12;
+    const chargeRateMult =
+      (eModProf?.chargeRateMultiplier || 1.0) *
+      (activeFeats.includes('thermal_siphon') && state.heat >= 50 ? 1.25 : 1.0);
+    const chargeRatePerSec = Number((baseChargeRate * chargeRateMult).toFixed(2));
+    const effectiveRatio =
+      eModProf?.heatRechargeRatioOverride ?? eDef?.energyHeatEfficiencyRatio ?? 4;
+    const heatPerShieldRatio = effectiveRatio > 0 ? Number((1 / effectiveRatio).toFixed(4)) : 0.25;
+    const snapRatio =
+      activeFeats.includes('unfaltering') || activeFeats.includes('hardening_light')
+        ? 0.5
+        : Math.min(0.6, 0.3 + (eModProf?.postCooldownSnapDelta || 0));
+    const flatEnergyDamageReduction =
+      (eModProf?.flatEnergyReductionDelta || 0) +
+      (activeFeats.includes('empowered_ward') ? 2 : 0) +
+      (activeFeats.includes('hardening_light') ? 4 : 0);
+
+    state.shields.mode = 'advanced_energy';
+    state.shields.type = 'energy';
+    state.shields.maxEnergyPool = targetEnergyPool;
+    state.shields.chargeRatePerSec = chargeRatePerSec;
+    state.shields.heatPerShieldRatio = heatPerShieldRatio;
+    state.shields.snapRatio = snapRatio;
+    state.shields.flatEnergyDamageReduction = flatEnergyDamageReduction;
+
+    if (prevMode !== 'advanced_energy') {
+      state.shields.maxCapacity = targetEnergyPool;
+      state.shields.capacity = targetEnergyPool;
+      state.shields.energyPool = targetEnergyPool;
+      state.shields.energyPhase = 'active';
+      state.shields.cooldownTimer = 0;
+      state.shields.overloaded = false;
+      state.shields.overloadTimer = 0;
+    } else if (state.shields.maxCapacity !== targetEnergyPool) {
+      const diff = targetEnergyPool - state.shields.maxCapacity;
+      state.shields.maxCapacity = targetEnergyPool;
+      if (diff > 0 && !state.shields.overloaded) {
+        state.shields.capacity = Math.min(
+          state.shields.maxCapacity,
+          state.shields.capacity + diff
+        );
+      } else {
+        state.shields.capacity = Math.min(state.shields.capacity, state.shields.maxCapacity);
+      }
+      state.shields.energyPool = state.shields.capacity;
     } else {
-      state.shields.capacity = Math.min(state.shields.capacity, state.shields.maxCapacity);
+      state.shields.energyPool = state.shields.capacity;
+    }
+  } else {
+    state.shields.mode = 'basic_field';
+    state.shields.type = hasPhysicalShield ? 'physical' : 'energy';
+    state.shields.maxEnergyPool = 0;
+    state.shields.energyPool = 0;
+    state.shields.maxCapacity = basicValue;
+    if (prevMode === 'advanced_energy') {
+      state.shields.basicBroken = false;
+      state.shields.overloaded = false;
+      state.shields.overloadTimer = 0;
+      state.shields.capacity = basicValue;
+    } else {
+      state.shields.capacity = state.shields.basicBroken ? 0 : basicValue;
+      state.shields.overloaded = Boolean(state.shields.basicBroken);
     }
   }
 
@@ -2648,11 +2812,7 @@ export function updatePlayerSystem(
 
       // 0.3 Radiant Dash: emits a consecrated thruster pulse that blinds/slows nearby enemies and restores +6 Shield
       if (equipped.includes('radiant_dash')) {
-        state.shields.overloaded = false;
-        state.shields.capacity = Math.min(
-          state.shields.maxCapacity,
-          state.shields.capacity + 6
-        );
+        restorePlayerLayer1Shield(state, 6);
         for (const e of state.enemies) {
           if (e.frame.integrity <= 0 || e.isSubmerged) continue;
           if (e.type === 'town_npc' && e.npcDisposition !== 'feral') continue;
@@ -2672,11 +2832,10 @@ export function updatePlayerSystem(
 
       // 0.13 Guardian's Dash: grants +18 Shield barrier and knocks back adjacent hostiles
       if (equipped.includes('guardians_dash')) {
-        state.shields.overloaded = false;
-        state.shields.capacity = Math.min(
-          state.shields.maxCapacity,
-          state.shields.capacity + 18
-        );
+        restorePlayerLayer1Shield(state, 18, {
+          restoreGuardPosture: true,
+          postureAmount: 18,
+        });
         for (const e of state.enemies) {
           if (e.frame.integrity <= 0 || e.isSubmerged) continue;
           if (e.type === 'town_npc' && e.npcDisposition !== 'feral') continue;
@@ -2809,11 +2968,7 @@ export function updatePlayerSystem(
         }
         if (hasWakeStabilizer && state.lockedTargetId !== null && blinkTraveledPx > 4) {
           const shieldGain = Math.max(4, Math.round((blinkTraveledPx / 40) * 14));
-          state.shields.overloaded = false;
-          state.shields.capacity = Math.min(
-            state.shields.maxCapacity,
-            state.shields.capacity + shieldGain
-          );
+          restorePlayerLayer1Shield(state, shieldGain);
         }
         soundSystem.playDash();
         triggerEntityFlash(state, '#a855f7', 0.14, 'ready');
@@ -3053,11 +3208,7 @@ export function updatePlayerSystem(
       stepMovedPx > 0
     ) {
       const shieldRegen = stepMovedPx * 0.36;
-      state.shields.overloaded = false;
-      state.shields.capacity = Math.min(
-        state.shields.maxCapacity,
-        state.shields.capacity + shieldRegen
-      );
+      restorePlayerLayer1Shield(state, shieldRegen);
     }
     // III. Inertia Management: While Shock Dampening is active, sustained forward boost (μ > 0) staggers enemies on contact
     if (

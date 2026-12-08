@@ -20,8 +20,10 @@ import {
 import {
   canBypassTwoHandRestriction,
   getWeaponDefinition,
+  isAdvancedEnergyShieldEquipment,
   isAuxiliaryEquipment,
   isLauncherEquipment,
+  isPhysicalShieldEquipment,
   isTwoHandOnlyWeapon,
   isTwoHandWeapon,
   WEAPON_REGISTRY,
@@ -109,13 +111,17 @@ export const WeaponStatReadout: React.FC<{
   const primaryAction = w.moveset?.[0];
   const primaryFamily = primaryAction?.damageFamily || 'Kinetic';
   const primaryRange = primaryAction?.range ?? 64;
-  const handingLabel = isLauncherEquipment(w)
-    ? 'SIDE / AUX [DORSAL]'
-    : isTwoHandWeapon(w)
-      ? canBypassTwoHandRestriction(w, state)
-        ? '2H (1H OVERRIDE ACTIVE)'
-        : '2H [MAIN ONLY]'
-      : '1H [MAIN / SIDE]';
+  const isAdvEnergyShield = isAdvancedEnergyShieldEquipment(w);
+  const isPhysShield = isPhysicalShieldEquipment(w);
+  const handingLabel = isAdvEnergyShield
+    ? 'AUX [BACK ONLY · 0 SKILLS]'
+    : isLauncherEquipment(w)
+      ? 'SIDE / AUX [DORSAL]'
+      : isTwoHandWeapon(w)
+        ? canBypassTwoHandRestriction(w, state)
+          ? '2H (1H OVERRIDE ACTIVE)'
+          : '2H [MAIN ONLY]'
+        : '1H [MAIN / SIDE]';
 
   const incBadges: string[] = [];
   const decBadges: string[] = [];
@@ -128,19 +134,40 @@ export const WeaponStatReadout: React.FC<{
     decBadges.push('PREREQ FEAT REQUIRED TO WIELD');
   }
 
-  if (w.passiveShieldBonus) {
-    if (w.passiveShieldBonus > 0) incBadges.push(`+${w.passiveShieldBonus} SHD`);
-    else decBadges.push(`${w.passiveShieldBonus} SHD`);
-  }
-  if (w.passiveArmorBonus && w.equipmentRole === 'shield') {
-    if (w.passiveArmorBonus > 0) incBadges.push(`+${w.passiveArmorBonus} ARM DUR`);
-    else decBadges.push(`${w.passiveArmorBonus} ARM DUR`);
+  if (isAdvEnergyShield) {
+    const pool = w.baseEnergyShieldPool ?? w.passiveShieldBonus ?? 0;
+    const chgRate = w.energyChargeRatePerSec ?? 15;
+    const brkCd = Math.max(1, Math.floor(pool / 50));
+    const heatRatio = w.energyHeatEfficiencyRatio ?? 4;
+    incBadges.push(
+      `+${pool} ESHD POOL · ${chgRate}/s CHG · ${brkCd}s BRK CD · ${heatRatio}:1 HEAT RATIO`
+    );
+  } else if (isPhysShield) {
+    if (w.activeGuardDisruption) {
+      incBadges.push(`-${w.activeGuardDisruption} ACTIVE GUARD DISRUPT`);
+    }
+    if (w.armorProfile) {
+      incBadges.push(
+        `+${w.armorProfile.durability} DUR / +${w.armorProfile.rating} RTG / +${w.armorProfile.threshold} THR`
+      );
+    } else if (w.passiveArmorBonus) {
+      incBadges.push(`+${w.passiveArmorBonus} ARM DUR`);
+    }
+  } else {
+    if (w.passiveShieldBonus) {
+      if (w.passiveShieldBonus > 0) incBadges.push(`+${w.passiveShieldBonus} SHD`);
+      else decBadges.push(`${w.passiveShieldBonus} SHD`);
+    }
+    if (w.passiveArmorBonus && w.equipmentRole === 'shield') {
+      if (w.passiveArmorBonus > 0) incBadges.push(`+${w.passiveArmorBonus} ARM DUR`);
+      else decBadges.push(`${w.passiveArmorBonus} ARM DUR`);
+    }
   }
   if (w.passiveLightBonus) {
     if (w.passiveLightBonus > 0) incBadges.push(`+${w.passiveLightBonus} LGT`);
     else decBadges.push(`${w.passiveLightBonus} LGT`);
   }
-  if (w.canBlock) {
+  if (w.canBlock && !isAdvEnergyShield) {
     incBadges.push('BLOCK GUARD');
   }
   if (w.supportPulseOnHit) {
@@ -242,18 +269,24 @@ export const WeaponStatReadout: React.FC<{
         <span>{handingLabel}</span>
         <span className="text-[#64748b]">·</span>
         <span className="text-[#7dd3fc] font-bold">
-          {effectiveDmg > 0
-            ? primaryAction?.isChargeable
-              ? `${effectiveDmg}–${Math.round(effectiveDmg * 1.85)} DMG (Charge Bow)`
-              : primaryAction?.noReload || w.equipmentRole === 'melee' || w.equipmentRole === 'shield'
-                ? `${effectiveDmg} DMG (${primaryAction?.comboSequence?.length || w.shotsPerChain}-Step Combo)`
-                : `${effectiveDmg} DMG × ${effectiveChain} Ammo`
-            : 'Support / Guard'}
+          {isAdvEnergyShield
+            ? 'PASSIVE ENERGY SHIELD (0 ACTIVE SKILLS)'
+            : effectiveDmg > 0
+              ? primaryAction?.isChargeable
+                ? `${effectiveDmg}–${Math.round(effectiveDmg * 1.85)} DMG (Charge Bow)`
+                : primaryAction?.noReload || w.equipmentRole === 'melee' || w.equipmentRole === 'shield'
+                  ? `${effectiveDmg} DMG (${primaryAction?.comboSequence?.length || w.shotsPerChain}-Step Combo)`
+                  : `${effectiveDmg} DMG × ${effectiveChain} Ammo`
+              : 'Support / Guard'}
         </span>
-        <span className="text-[#64748b]">·</span>
-        <span className="text-[#38bdf8]">
-          {w.primaryDamageType} ({primaryFamily}) · {primaryRange}px RNG
-        </span>
+        {!isAdvEnergyShield && (
+          <>
+            <span className="text-[#64748b]">·</span>
+            <span className="text-[#38bdf8]">
+              {w.primaryDamageType} ({primaryFamily}) · {primaryRange}px RNG
+            </span>
+          </>
+        )}
       </div>
 
       {(incBadges.length > 0 || decBadges.length > 0) && (
@@ -900,7 +933,9 @@ export const SatchelLoadoutTab: React.FC<SatchelLoadoutTabProps> = ({
             ? editingSlot
             : 'slot1';
 
-        if (isLauncherEquipment(w)) {
+        if (isAdvancedEnergyShieldEquipment(w)) {
+          targetSlot = 'slot3';
+        } else if (isLauncherEquipment(w)) {
           targetSlot = editingSlot === 'slot2' ? 'slot2' : 'slot3';
         } else if (targetSlot === 'slot3') {
           targetSlot = isTwoHandOnlyWeapon(w, state) ? 'slot1' : 'slot2';
@@ -2719,7 +2754,14 @@ export const SatchelInventoryTab: React.FC<SatchelInventoryTabProps> = ({
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
-                          onOpenArmory(isAuxiliaryEquipment(w) ? 'slot2' : 'slot1', instanceId);
+                          onOpenArmory(
+                            isAdvancedEnergyShieldEquipment(w)
+                              ? 'slot3'
+                              : isAuxiliaryEquipment(w)
+                                ? 'slot2'
+                                : 'slot1',
+                            instanceId
+                          );
                         }}
                         className="px-2 py-0.5 bg-[#451a03] hover:bg-[#78350f] text-[#fdba74] border border-[#fb923c]/60 rounded-xs text-[9px] font-bold cursor-pointer"
                       >
@@ -2730,7 +2772,13 @@ export const SatchelInventoryTab: React.FC<SatchelInventoryTabProps> = ({
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
-                        openSlotEditor(isAuxiliaryEquipment(w) ? 'slot2' : 'slot1');
+                        openSlotEditor(
+                          isAdvancedEnergyShieldEquipment(w)
+                            ? 'slot3'
+                            : isAuxiliaryEquipment(w)
+                              ? 'slot2'
+                              : 'slot1'
+                        );
                       }}
                       className="px-2 py-0.5 bg-[#1e293b] hover:bg-[#334155] text-[#38bdf8] border border-[#38bdf8]/50 rounded-xs text-[9px] font-bold cursor-pointer"
                     >
@@ -3000,7 +3048,11 @@ export const SatchelInventoryTab: React.FC<SatchelInventoryTabProps> = ({
                             onClick={() => {
                               setInspectedEntry(null);
                               onOpenArmory(
-                                isAuxiliaryEquipment(w) ? 'slot2' : 'slot1',
+                                isAdvancedEnergyShieldEquipment(w)
+                                  ? 'slot3'
+                                  : isAuxiliaryEquipment(w)
+                                    ? 'slot2'
+                                    : 'slot1',
                                 inspectedEntry.id
                               );
                             }}
@@ -3013,7 +3065,13 @@ export const SatchelInventoryTab: React.FC<SatchelInventoryTabProps> = ({
                           type="button"
                           onClick={() => {
                             setInspectedEntry(null);
-                            openSlotEditor(isAuxiliaryEquipment(w) ? 'slot2' : 'slot1');
+                            openSlotEditor(
+                              isAdvancedEnergyShieldEquipment(w)
+                                ? 'slot3'
+                                : isAuxiliaryEquipment(w)
+                                  ? 'slot2'
+                                  : 'slot1'
+                            );
                           }}
                           className="px-2.5 py-1 bg-[#1e293b] hover:bg-[#334155] text-[#38bdf8] border border-[#38bdf8]/50 rounded-xs text-[10px] font-bold cursor-pointer"
                         >

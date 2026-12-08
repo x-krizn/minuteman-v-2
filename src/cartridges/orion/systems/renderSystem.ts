@@ -25,7 +25,6 @@ import { renderDepthSortedEntitiesAndProps } from './render/entityRenderer';
 import { renderWorldLayer0And1 } from './render/worldRenderer';
 import {
   drawAetherFogWayfindingTells,
-  drawCanonicalHud,
   drawOutlinedCanvasText,
 } from './renderHudAndFogTells';
 import { updateChunkedRoomStreaming } from './worldSystem';
@@ -34,7 +33,7 @@ export * from './render/spriteAtlasCache';
 export * from './render/worldRenderer';
 export * from './render/effectsRenderer';
 export * from './render/entityRenderer';
-export { drawAetherFogWayfindingTells, drawCanonicalHud, drawOutlinedCanvasText };
+export { drawAetherFogWayfindingTells, drawOutlinedCanvasText };
 
 // ─── 1X PIXEL-ART BASE BUFFER FOR HYBRID ASPECT-LOCKED POST-FX UPSCALING ─────
 

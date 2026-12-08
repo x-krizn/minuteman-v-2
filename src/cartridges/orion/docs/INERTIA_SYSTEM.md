@@ -151,8 +151,9 @@ Hit reaction
 - Both sides of a melee hit use the same shape: a base weight plus a momentum-scaled bonus. [INF]
 - **Ranged Knockback Reduction & Grounded Knockdown (`LOCKED`)**:
   - Ranged projectile weights (`light: 5`, `medium: 11`, `heavy: 24`) and ranged displacement scaling (`0.42×`) are tuned so ranged weapons never push enemies off screen before breaking shields.
-  - While a defender's **Layer 1 Shields** (`shields.capacity > 0`) hold, physical knockback displacement speed is dampened (`0.35×`).
+  - While a defender's **Layer 1 Shields** (`shields.capacity > 0` or active `basicFieldValue > 0`) hold, physical knockback displacement speed is dampened (`0.35×`).
   - Total knockback push speed is capped (`MAX_KNOCKBACK_SPEED_PX = 105`), and excessive effective velocity change (`Δv_eff >= 72` or cumulative impulse exceeding the push cap) converts excess force into a grounded **Knockdown** state (`outcome = 'knockdown'`, `0.65s–1.15s`), flooring the target in place rather than launching them across the room.
+  - **v2.1 Physical Shield Guard Posture & Stability-Scaled Guard-Break Stun (`LOCKED`)**: Physical Shields (`Buckler`, `Targe`, `Heater Shield`, `Kite Shield`, `Round Shield`, `Tower Shield`, `Spiked Pavise`, plus `Aegis`) derive **Maximum Guard Posture** (`guardPostureMax = 45 + 1.2 × S + shieldPostureBonus`) and **Guard-Break Stun Duration** (`guardBreakStunSec = clamp(1.60 - 0.015 × S, 0.45, 1.60)`) directly from Frame Stability (`S`), so high-Stability frames absorb heavier guarded impacts before breaking and recover faster if guard-broken.
 - A restitution (bounce) factor was considered and folded into tuning for simplicity. Whether it should vary per attack is OD-INR-08. [INF]
 - Band thresholds are UNDEFINED (OD-INR-03).
 - Whether `recovery` is continuous (as above) or snapped to fixed values is UNDEFINED (OD-INR-09). See §10 for the conflict with fixed CC durations.
@@ -168,13 +169,13 @@ Hit reaction
 | Axis | Controlled by | Effect |
 |---|---|---|
 | Displacement | Weight (`m`) | How hard the body is pushed |
-| Reaction | Stability (`S`) | Whether the body reacts at all, and how fast it recovers |
+| Reaction | Stability (`S`) | Whether the body reacts at all, how fast it recovers, Physical Shield Guard Posture capacity (`45 + 1.2·S`), and Guard-Break Stun recovery (`clamp(1.60 - 0.015·S, 0.45, 1.60)`) |
 
 Consequences [INF]:
 
 - A superheavy gets both benefits by default.
 - A light frame with high `S` is pushed far but recovers fast.
-- A single `S` drives both jobs (deadband and recovery) via two constants. Splitting into two values is deferred unless playtesting requires it. [A, decision accepted]
+- A single `S` drives both jobs (deadband and recovery, plus `v2.1` Physical Shield Guard Posture and Guard-Break recovery) via unified constants. Splitting into two values is deferred unless playtesting requires it. [A, decision accepted]
 
 Default derivation: from frame weight plus components (armor, stabilizers). Exact function UNDEFINED (OD-INR-06). [P1 says "derived from armor + weight"]
 

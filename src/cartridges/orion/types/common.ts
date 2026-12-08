@@ -33,10 +33,68 @@ export type DamageType = 'Pierce' | 'Impact' | 'Blast' | 'Beam' | 'Pulse' | 'Wav
 export type ArmorType = 'Ablative' | 'Reactive' | 'Hardened' | 'Layered';
 
 /**
- * Defense Layer 1: Shields.
+ * Active Layer 1 Shield Mode (`docs/Shield System Overhaul Specification (v2.1).md` §1 & §8).
+ * - `'basic_field'`: Class I Basic Aether Field (`slot3` is empty or holds a Carrier/Munition).
+ * - `'advanced_energy'`: Class II Advanced Energy Shield (`slot3` holds a Mote, Disc, Corona, or Rhom).
+ */
+export type ShieldSystemMode = 'basic_field' | 'advanced_energy';
+
+/**
+ * Recharge phase for Class II Advanced Energy Shields (`docs/Shield System Overhaul Specification (v2.1).md` §3.2 & §8).
+ */
+export type EnergyShieldPhase = 'active' | 'cooldown' | 'heat_charging';
+
+/**
+ * Defense Layer 1: Shields (`docs/Shield System Overhaul Specification (v2.1).md` §8).
  */
 export interface ShieldState {
   type: 'energy' | 'physical';
+  /** Active Layer 1 shield mode ('basic_field' | 'advanced_energy') */
+  mode?: ShieldSystemMode;
+
+  // --- Class I: Basic Aether Field (Active when mode === 'basic_field') ---
+  /** Flat post-modifier damage reduction per hit (clvl + floor(totalHardwareShield / 20) + basicBonus) */
+  basicValue?: number;
+  /** Overload break threshold (2 * basicValue default; 2.5x with 2.A2; 3.0x with 2.V1) */
+  basicOverloadLimit?: number;
+  /** True if overloaded by a single post-modifier hit > basicOverloadLimit */
+  basicBroken?: boolean;
+  /** Seconds remaining of overload-break immunity (e.g. from grail_water) */
+  basicOverloadImmuneTimer?: number;
+  /** Out-of-combat re-ignition timer for Moonstone or 3.V1 Infinite Wellspring */
+  basicReigniteTimer?: number;
+
+  // --- Class II: Advanced Energy Shield (Active when mode === 'advanced_energy') ---
+  /** Current Energy Shield pool (0 .. maxEnergyPool) */
+  energyPool?: number;
+  /** Maximum Energy Shield pool (baseShieldPool + totalHardwareShield + mod/gem/feat bonuses) */
+  maxEnergyPool?: number;
+  /** Current Energy Shield recharge phase ('active' | 'cooldown' | 'heat_charging') */
+  energyPhase?: EnergyShieldPhase;
+  /** Break cooldown timer in seconds (max(1, floor(maxEnergyPool / 50) + cdDelta)) */
+  cooldownTimer?: number;
+  /** Recharge rate in shield points per second during 'heat_charging' (30% -> 100%) */
+  chargeRatePerSec?: number;
+  /** Reactor Heat added per 1 Shield point restored during 'heat_charging' (default 0.25 = 4:1; 0.20 = 5:1; 0.1667 = 6:1; 0 = free) */
+  heatPerShieldRatio?: number;
+  /** Instant post-cooldown snap ratio (default 0.30; +0.05 from Capacitance Coil or Titanite; 0.50 from 2.V1) */
+  snapRatio?: number;
+  /** Flat reduction subtracted before draining energyPool (e.g. +4 from wmod_eshield_aether_prism) */
+  flatEnergyDamageReduction?: number;
+
+  // --- Class III: Physical Shield Active Guard (Active while holding Action 4 Mode A) ---
+  /** Flat post-modifier damage subtracted while actively blocking within the frontal guard cone */
+  physicalGuardValue?: number;
+  /** Current Physical Shield Guard Posture (0 .. maxGuardPosture) */
+  guardPosture?: number;
+  /** Maximum Physical Shield Guard Posture (round(45 + S * 1.2 + shieldPostureBonus)) */
+  maxGuardPosture?: number;
+  /** Seconds spent not blocking (Posture regenerates at 22/s once guardIdleTimer >= 1.0s) */
+  guardIdleTimer?: number;
+  /** True when equipped with Legendary Aegis (UNBREAKABLE_DIRECTIONAL_GUARD: infinite posture, 0s guard-break stun) */
+  unbreakableGuard?: boolean;
+
+  // --- Synchronized Legacy / Enemy Compatibility Fields ---
   capacity: number;
   maxCapacity: number;
   overloaded: boolean;

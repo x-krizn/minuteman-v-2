@@ -465,28 +465,30 @@ export function updateCombat(
       (state.skillActiveTimers?.['util_cloak'] || 0) > 0) &&
     (state.revealedTimer || 0) <= 0;
 
-  // 4.A2 Healing Shadow (Eclipse Regeneration): while stealthed, regenerates +12 Shield/sec and +4 Armor DUR/sec
+  // 4.A2 Healing Shadow (Eclipse Regeneration): while stealthed, regenerates +12 Energy Shield/sec (or restores broken Basic Field) and +4 Armor DUR/sec
   if (isPlayerStealthed && equipped.includes('healing_shadow')) {
-    state.shields.overloaded = false;
-    state.shields.capacity = Math.min(
-      state.shields.maxCapacity,
-      state.shields.capacity + 12 * dt
-    );
+    if (state.shields.mode === 'advanced_energy') {
+      if (!state.shields.overloaded) {
+        state.shields.capacity = Math.min(
+          state.shields.maxCapacity,
+          state.shields.capacity + 12 * dt
+        );
+        state.shields.energyPool = state.shields.capacity;
+      }
+    } else if (state.shields.basicBroken) {
+      state.shields.basicBroken = false;
+      state.shields.overloaded = false;
+      state.shields.capacity = state.shields.maxCapacity;
+    }
     state.armor.durability = Math.min(
       state.armor.maxDurability,
       state.armor.durability + 4 * dt
     );
   }
 
-  // 3.V2 Infinite Wellspring: passively vents +8 Heat/sec and regenerates +6 Shield/sec even during combat
+  // 3.V2 Infinite Wellspring: passively vents +8 Heat/sec; while Energy > 25%, Energy Shield charging costs 0 Heat and broken Basic Field re-ignites after 4.0s
   if (equipped.includes('infinite_wellspring')) {
     state.heat = Math.max(0, state.heat - 8 * dt);
-    if (!state.shields.overloaded && state.shields.capacity < state.shields.maxCapacity) {
-      state.shields.capacity = Math.min(
-        state.shields.maxCapacity,
-        state.shields.capacity + 6 * dt
-      );
-    }
   }
 
   // 3.V1 Core Overclock: reaching >=98% Heat triggers 5.0s Overdrive and vents 35 Heat instead of overheating lockout
@@ -504,7 +506,7 @@ export function updateCombat(
     ctx.spawnParticles(state.x, state.y, state.z + 10, 10, '#f97316', 'CORE OVERCLOCK!');
   }
 
-  // 3.A1 Overclock Guard: reaching >=85% Heat auto-vents 25 Heat and grants 2.5s thermal DR barrier (18s CD)
+  // 3.A1 Overclock Guard: reaching >=85% Heat auto-vents 25 Heat, grants 2.5s thermal DR barrier, and restores Energy Shield / Guard Posture or Basic Field
   if (
     equipped.includes('overclock_guard') &&
     state.heat >= state.maxHeat * 0.85 &&
@@ -512,34 +514,202 @@ export function updateCombat(
   ) {
     state.heat = Math.max(0, state.heat - 25);
     state.stealthDrTimer = Math.max(state.stealthDrTimer || 0, 2.5);
-    state.shields.capacity = Math.min(
-      state.shields.maxCapacity,
-      state.shields.capacity + 15
+    if (state.shields.mode === 'advanced_energy') {
+      if (!state.shields.overloaded) {
+        state.shields.capacity = Math.min(
+          state.shields.maxCapacity,
+          state.shields.capacity + 25
+        );
+        state.shields.energyPool = state.shields.capacity;
+      }
+    } else {
+      state.shields.basicBroken = false;
+      state.shields.overloaded = false;
+      state.shields.capacity = state.shields.maxCapacity;
+    }
+    state.shields.guardPosture = Math.min(
+      state.shields.maxGuardPosture || 100,
+      (state.shields.guardPosture ?? 100) + 25
     );
     state.actionCooldowns['feat_overclock_guard_cd'] = 18;
     triggerEntityFlash(state, '#fb923c', 0.16, 'shield');
     ctx.spawnParticles(state.x, state.y, state.z + 10, 8, '#fb923c', 'OVERCLOCK GUARD (-25 HEAT)');
   }
 
-  if (state.shields.type === 'energy') {
-    if (state.shields.overloaded) {
-      state.shields.overloadTimer -= dt;
-      if (state.shields.overloadTimer <= 0) {
+  // ─── v2.1 Three-Class Shield Frame Tick (§6.2) ─────────────────────────────
+  // 1. Advanced Energy Shield Tick (Slot 3 Aux Projector)
+  if (state.shields.mode === 'advanced_energy') {
+    const maxPool = Math.max(1, state.shields.maxEnergyPool ?? state.shields.maxCapacity);
+    state.shields.maxCapacity = maxPool;
+    state.shields.maxEnergyPool = maxPool;
+
+    // Sync if external code (e.g. Campfire/Waygate rest) reset overloaded = false & capacity = maxCapacity
+    if (!state.shields.overloaded && state.shields.energyPhase === 'cooldown') {
+      state.shields.cooldownTimer = 0;
+      state.shields.energyPhase =
+        state.shields.capacity >= maxPool ? 'active' : 'heat_charging';
+    }
+
+    if (state.shields.energyPhase === 'cooldown' || state.shields.overloaded) {
+      const nextCd = Math.max(
+        0,
+        (state.shields.cooldownTimer ?? state.shields.overloadTimer ?? 0) - dt
+      );
+      state.shields.cooldownTimer = nextCd;
+      state.shields.overloadTimer = nextCd;
+      if (nextCd <= 0) {
         state.shields.overloaded = false;
+        state.shields.cooldownTimer = 0;
+        state.shields.overloadTimer = 0;
+        const snapRatio = state.shields.snapRatio ?? 0.3;
+        const snapAmount = Math.max(1, Math.floor(maxPool * snapRatio));
+        state.shields.capacity = Math.min(maxPool, snapAmount);
+        state.shields.energyPool = state.shields.capacity;
+        state.shields.energyPhase =
+          state.shields.capacity >= maxPool ? 'active' : 'heat_charging';
+        // CL-150 Ward Mote (shield_07_mote / cl150_ward_mote): cleanses 1 active DoT / restriction on post-cooldown snap
+        const slot3Id = state.equipmentSlots?.slot3 || '';
+        if (slot3Id.includes('shield_07_mote') || slot3Id.includes('cl150_ward_mote')) {
+          state.recoilRestrictionTimer = 0;
+        }
+        triggerEntityFlash(state, '#38bdf8', 0.12, 'shield');
       }
-    } else if (state.shields.capacity < state.shields.maxCapacity) {
-      if (state.shields.rechargeDelay > 0) {
-        // 1.1 Light Armor reduces shield recharge delay by 15%
-        const delayTickMult = equipped.includes('tree1_light_armor') ? 1.18 : 1.0;
-        state.shields.rechargeDelay -= dt * delayTickMult;
-      } else {
-        const hasHealingShadow =
-          equipped.includes('healing_shadow') && (state.revealedTimer || 0) <= 0;
-        const shieldRegenRate = hasHealingShadow ? 22.5 : 15;
-        state.shields.capacity = Math.min(
-          state.shields.maxCapacity,
-          state.shields.capacity + shieldRegenRate * dt
+    } else if (state.shields.capacity < maxPool) {
+      state.shields.energyPhase = 'heat_charging';
+      // Reactor Overheat Lockout Rule (§3.2): pauses charging when Reactor hits 100% Heat until Heat drops below 80%
+      if (state.heat >= state.maxHeat) {
+        state.actionCooldowns['eshield_overheat_pause'] = 1;
+      } else if (state.heat < state.maxHeat * 0.8) {
+        state.actionCooldowns['eshield_overheat_pause'] = 0;
+      }
+      const isOverheatPaused = (state.actionCooldowns['eshield_overheat_pause'] || 0) > 0;
+      if (!isOverheatPaused) {
+        const chargeRate = state.shields.chargeRatePerSec || 12;
+        const deltaS = Math.min(maxPool - state.shields.capacity, chargeRate * dt);
+        state.shields.capacity = Math.min(maxPool, state.shields.capacity + deltaS);
+        state.shields.energyPool = state.shields.capacity;
+
+        const zeroHeatCharge =
+          equipped.includes('unfaltering') ||
+          equipped.includes('hardening_light') ||
+          (equipped.includes('infinite_wellspring') &&
+            state.energy > state.maxEnergy * 0.25);
+        if (!zeroHeatCharge && deltaS > 0) {
+          const heatRatio = state.shields.heatPerShieldRatio ?? 0.25;
+          state.heat = Math.min(state.maxHeat, state.heat + deltaS * heatRatio);
+        }
+        if (state.shields.capacity >= maxPool) {
+          state.shields.energyPhase = 'active';
+        }
+      }
+    } else {
+      state.shields.energyPhase = 'active';
+      state.shields.energyPool = maxPool;
+    }
+  } else {
+    // 2. Basic Aether Field Tick (Default When Slot 3 Has No Advanced Energy Shield)
+    const basicVal = Math.max(1, state.shields.basicValue ?? state.shields.maxCapacity ?? 1);
+    state.shields.maxCapacity = basicVal;
+    if (!state.shields.overloaded && state.shields.basicBroken && state.shields.capacity > 0) {
+      state.shields.basicBroken = false;
+      state.shields.basicReigniteTimer = 0;
+    }
+    if ((state.shields.basicOverloadImmuneTimer || 0) > 0) {
+      state.shields.basicOverloadImmuneTimer = Math.max(
+        0,
+        (state.shields.basicOverloadImmuneTimer || 0) - dt
+      );
+    }
+
+    if (state.shields.basicBroken || state.shields.overloaded) {
+      state.shields.basicBroken = true;
+      state.shields.overloaded = true;
+      state.shields.capacity = 0;
+
+      // 3.V2 Infinite Wellspring (4.0s re-ignition while Energy > 25%) or Moonstone out-of-combat re-ignition (6.0s / 4.5s Mana Core)
+      const hasWellspringReignite =
+        equipped.includes('infinite_wellspring') && state.energy > state.maxEnergy * 0.25;
+      const allGearIds = [
+        state.equipmentSlots?.slot1,
+        state.equipmentSlots?.slot2,
+        state.equipmentSlots?.slot3,
+      ].filter((id): id is string => Boolean(id));
+      const hasMoonstone = allGearIds.some(
+        (wId) => getWeaponGemVisuals(state, wId).gemId === 'moonstone'
+      );
+      const isOutOfCombat = !state.enemies.some(
+        (e) =>
+          e.frame.integrity > 0 &&
+          (e.state === 'attack' || e.state === 'windup') &&
+          Math.hypot(e.x - state.x, e.y - state.y) <= 108
+      );
+
+      if (hasWellspringReignite || (hasMoonstone && isOutOfCombat)) {
+        const targetSec = hasWellspringReignite
+          ? 4.0
+          : state.reactor === 'Mana'
+            ? 4.5
+            : 6.0;
+        state.shields.basicReigniteTimer = (state.shields.basicReigniteTimer || 0) + dt;
+        state.shields.overloadTimer = Math.max(
+          0,
+          targetSec - state.shields.basicReigniteTimer
         );
+        if (state.shields.basicReigniteTimer >= targetSec) {
+          state.shields.basicBroken = false;
+          state.shields.overloaded = false;
+          state.shields.basicReigniteTimer = 0;
+          state.shields.overloadTimer = 0;
+          state.shields.capacity = basicVal;
+          triggerEntityFlash(state, '#38bdf8', 0.12, 'shield');
+        }
+      }
+    } else {
+      state.shields.capacity = basicVal;
+    }
+  }
+
+  // 3. Physical Shield Guard Posture Tick (Regenerates at 22/s after 1.0s of not blocking)
+  const maxPosture = state.shields.maxGuardPosture || 100;
+  if (state.isHoldingBlock || (state.blockTimer || 0) > 0) {
+    state.shields.guardIdleTimer = 0;
+  } else {
+    state.shields.guardIdleTimer = (state.shields.guardIdleTimer || 0) + dt;
+    if (
+      state.shields.guardIdleTimer >= 1.0 &&
+      (state.shields.guardPosture ?? maxPosture) < maxPosture
+    ) {
+      state.shields.guardPosture = Math.min(
+        maxPosture,
+        (state.shields.guardPosture ?? maxPosture) + 22 * dt
+      );
+    }
+  }
+
+  // 4. Enemy Layer 1 Shield Tick (Enemy Energy Shields follow v2.1 Cooldown -> 30% Snap -> Recharge)
+  for (const e of state.enemies) {
+    if (e.frame.integrity <= 0) continue;
+    if (e.shields.type === 'energy' && e.shields.maxCapacity > 0) {
+      if (e.shields.overloaded) {
+        e.shields.overloadTimer = Math.max(0, (e.shields.overloadTimer || 0) - dt);
+        e.shields.cooldownTimer = e.shields.overloadTimer;
+        if (e.shields.overloadTimer <= 0) {
+          e.shields.overloaded = false;
+          e.shields.energyPhase = 'heat_charging';
+          const snapAmt = Math.max(1, Math.floor(e.shields.maxCapacity * 0.3));
+          e.shields.capacity = snapAmt;
+          e.shields.energyPool = snapAmt;
+        }
+      } else if (e.shields.capacity < e.shields.maxCapacity) {
+        const eChargeRate = e.shields.chargeRatePerSec || 10;
+        e.shields.capacity = Math.min(
+          e.shields.maxCapacity,
+          e.shields.capacity + eChargeRate * dt
+        );
+        e.shields.energyPool = e.shields.capacity;
+        if (e.shields.capacity >= e.shields.maxCapacity) {
+          e.shields.energyPhase = 'active';
+        }
       }
     }
   }

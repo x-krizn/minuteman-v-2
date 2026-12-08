@@ -1003,7 +1003,7 @@ export const BESPOKE_WEAPON_COMPONENT_CATALOG: WeaponComponentMod[] = [
     tradeOffSummary: '+4 WT, +15% swap time',
   },
 
-  // ─── 3.7 SHIELDS (7 Components: 3 Crafted, 4 Looted) ───────────────────────
+  // ─── 3.7 SHIELDS (7 Physical Shield Components + 4 Energy Projector Components) ───
   {
     id: 'wmod_shield_hardened_rim',
     name: 'Hardened Rim Band',
@@ -1014,11 +1014,13 @@ export const BESPOKE_WEAPON_COMPONENT_CATALOG: WeaponComponentMod[] = [
     recipe: { scrapCost: 24, gemstoneType: 'Titanite', gemstoneCount: 1 },
     primaryGemId: 'titanite',
     statModifiers: {
+      armorDurabilityDelta: 25,
       shieldDurabilityDelta: 25,
       armorThresholdDelta: 2,
+      activeGuardDisruptionDelta: 2,
       weightDelta: 3,
     },
-    effectSummary: '+25 Shield Durability (DUR) & +2 THR',
+    effectSummary: '+25 Armor DUR, +2 Armor THR, & +2 Active Guard Disruption',
     tradeOffSummary: '+3 WT',
   },
   {
@@ -1032,9 +1034,10 @@ export const BESPOKE_WEAPON_COMPONENT_CATALOG: WeaponComponentMod[] = [
     primaryGemId: 'carnelian',
     statModifiers: {
       stabilityDelta: 6,
+      guardPostureDelta: 20,
       swapSpeedMultDelta: -0.15,
     },
-    effectSummary: '+6 Stability (S) while guarding',
+    effectSummary: '+6 Stability (S) & +20 Guard Posture while guarding',
     tradeOffSummary: '+15% weapon swap time',
   },
   {
@@ -1049,10 +1052,12 @@ export const BESPOKE_WEAPON_COMPONENT_CATALOG: WeaponComponentMod[] = [
     statModifiers: {
       weightDelta: -3,
       tempoDelta: 0.1,
+      guardBreakStunMultDelta: -0.15,
+      armorDurabilityDelta: -20,
       shieldDurabilityDelta: -20,
     },
-    effectSummary: '-3 WT & +10% guard-raise speed',
-    tradeOffSummary: '-20 Shield Durability (DUR)',
+    effectSummary: '-3 WT, +10% guard-raise speed, & -15% guard-break stun duration',
+    tradeOffSummary: '-20 Armor DUR',
   },
   {
     id: 'wmod_shield_spiked_boss',
@@ -1093,10 +1098,13 @@ export const BESPOKE_WEAPON_COMPONENT_CATALOG: WeaponComponentMod[] = [
     },
     statModifiers: {
       shieldDmgMultDelta: 0.2,
+      restoreBasicFieldOnBash: true,
+      armorDurabilityDelta: -15,
       shieldDurabilityDelta: -15,
     },
-    effectSummary: 'Converts Action 1 Shield Bash to Pulse (+20% Shield damage & stun jolt)',
-    tradeOffSummary: '-15 Shield Durability (DUR)',
+    effectSummary:
+      'Converts Action 1 Shield Bash to Pulse (+20% damage to enemy shields; Action 1 Bash hit restores broken Basic Aether Field, 12s CD)',
+    tradeOffSummary: '-15 Armor DUR',
   },
   {
     id: 'wmod_shield_pivot_grip_boss',
@@ -1110,9 +1118,10 @@ export const BESPOKE_WEAPON_COMPONENT_CATALOG: WeaponComponentMod[] = [
     statModifiers: {
       parryWindowBonusSec: 0.05,
       stabilityDelta: -5,
+      guardPostureDelta: -15,
     },
-    effectSummary: '+0.05s Action 4 Perfect Block window',
-    tradeOffSummary: '-5 Stability (S) on heavy hits',
+    effectSummary: '+0.05s Action 4 Mode B Perfect Block window',
+    tradeOffSummary: '-5 Stability (S) & -15 Guard Posture on heavy sustained hits',
   },
   {
     id: 'wmod_shield_reactive_vent_lattice',
@@ -1129,6 +1138,71 @@ export const BESPOKE_WEAPON_COMPONENT_CATALOG: WeaponComponentMod[] = [
     },
     effectSummary: 'Blocking vents -4 Reactor Heat per hit',
     tradeOffSummary: '-2 Armor Rating (RTG)',
+  },
+  {
+    id: 'wmod_eshield_capacitance_coil',
+    name: 'High-Density Capacitance Coil',
+    weaponClass: 'Shields',
+    domain: 'DELIVERY',
+    acquisitionSource: 'CRAFTED',
+    maxGemSlots: 1,
+    recipe: { scrapCost: 24, gemstoneType: 'Moonstone', gemstoneCount: 1 },
+    primaryGemId: 'moonstone',
+    statModifiers: {
+      energyShieldPoolDelta: 24,
+      postCooldownSnapDelta: 0.05,
+      weightDelta: 2,
+    },
+    effectSummary: '+24 Max Energy Shield Pool & +5% post-cooldown snap (30% → 35%)',
+    tradeOffSummary: '+2 WT',
+  },
+  {
+    id: 'wmod_eshield_cryo_baffle',
+    name: 'Cryo-Insulated Charge Baffle',
+    weaponClass: 'Shields',
+    domain: 'REGULATION',
+    acquisitionSource: 'CRAFTED',
+    maxGemSlots: 1,
+    recipe: { scrapCost: 22, gemstoneType: 'Demantoid', gemstoneCount: 1 },
+    primaryGemId: 'demantoid',
+    statModifiers: {
+      heatRechargeRatioOverride: 6,
+      chargeRateMultDelta: -0.15,
+    },
+    effectSummary: 'Improves Heat-to-Shield recharge ratio from 4:1 to 6:1 (+0.167 Heat per Shield point)',
+    tradeOffSummary: '-15% heat-charge rate/s',
+  },
+  {
+    id: 'wmod_eshield_flash_capacitor',
+    name: 'Flash-Reboot Capacitor',
+    weaponClass: 'Shields',
+    domain: 'DELIVERY',
+    acquisitionSource: 'LOOTED',
+    maxGemSlots: 2,
+    recipe: null,
+    primaryGemId: 'kyanite',
+    statModifiers: {
+      breakCooldownSecDelta: -1,
+      energyShieldPoolDelta: -18,
+    },
+    effectSummary: '-1.0s break cooldown timer (minimum 1.0s)',
+    tradeOffSummary: '-18 Max Energy Shield Pool',
+  },
+  {
+    id: 'wmod_eshield_aether_prism',
+    name: 'Refractive Aether Prism',
+    weaponClass: 'Shields',
+    domain: 'CONTACT',
+    acquisitionSource: 'LOOTED',
+    maxGemSlots: 2,
+    recipe: null,
+    primaryGemId: 'titanite',
+    statModifiers: {
+      flatEnergyReductionDelta: 4,
+      heatPerHitAbsorbedDelta: 1,
+    },
+    effectSummary: 'Reduces incoming Energy-family damage to the shield pool by 4 flat before draining',
+    tradeOffSummary: '+1 Heat per hit absorbed',
   },
 
   // ─── 3.8 CARRIERS & MUNITIONS (7 Components: 4 Crafted, 3 Looted) ──────────

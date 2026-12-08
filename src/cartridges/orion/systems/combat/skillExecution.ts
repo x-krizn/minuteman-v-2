@@ -75,6 +75,7 @@ import {
 import {
   DamageLayerOptions,
   PERFECT_BLOCK_WINDOW_SEC,
+  restorePlayerLayer1Shield,
   triggerGorgonsGazeCone,
 } from './damageSystem';
 import {
@@ -538,6 +539,10 @@ export function breakDarkMatterConcealmentOnAction(
     state.stealthDrTimer = wasConcealed ? Math.max(state.stealthDrTimer || 0, 0.65) : 0;
     // 4.A2 Healing Shadow reduces the Revealed lockout from 0.75s to 0.35s
     state.revealedTimer = activeFeats.includes('healing_shadow') ? 0.35 : 0.75;
+    // 4.0 Dark Matter Shift: breaking stealth with an attack restores +15 Energy Shield Pool or re-ignites a broken Basic Aether Field
+    if (wasConcealed && activeFeats.includes('dark_matter_shift')) {
+      restorePlayerLayer1Shield(state, 15, { canReigniteBrokenBasicField: true });
+    }
   }
 
   if (
@@ -2977,6 +2982,14 @@ export function executeActionPayload(
 
   // 3. REACTOR & CORE ABILITIES
   if (actionId === 'reactor_thermal_vent') {
+    const activeFeats = (state.equippedFeats || []).map((f) => normalizeCanonicalFeatId(f));
+    if (activeFeats.includes('thermal_equilibrium')) {
+      restorePlayerLayer1Shield(state, 15, {
+        canReigniteBrokenBasicField: true,
+        restoreGuardPosture: true,
+        postureAmount: 15,
+      });
+    }
     soundSystem.playPowerup();
     state.bladeTrails = state.bladeTrails || [];
     state.bladeTrails.push({
@@ -3019,12 +3032,13 @@ export function executeActionPayload(
   }
 
   if (actionId === 'reactor_aegis_pulse') {
-    state.shields.overloaded = false;
-    state.shields.overloadTimer = 0;
-    state.shields.capacity = Math.min(
-      state.shields.maxCapacity,
-      state.shields.capacity + 35
-    );
+    restorePlayerLayer1Shield(state, 35, {
+      canReigniteBrokenBasicField: true,
+      endEnergyCooldown: true,
+      restoreGuardPosture: true,
+      postureAmount: 35,
+      overloadImmunitySec: 2.0,
+    });
     state.bladeTrails = state.bladeTrails || [];
     state.bladeTrails.push({
       x: state.x,
@@ -3051,12 +3065,13 @@ export function executeActionPayload(
       state.traitLine
     );
     if (utilDef.shieldRestore > 0) {
-      state.shields.overloaded = false;
-      state.shields.overloadTimer = 0;
-      state.shields.capacity = Math.min(
-        state.shields.maxCapacity,
-        state.shields.capacity + utilDef.shieldRestore
-      );
+      restorePlayerLayer1Shield(state, utilDef.shieldRestore, {
+        canReigniteBrokenBasicField: true,
+        endEnergyCooldown: true,
+        restoreGuardPosture: true,
+        postureAmount: 30,
+        overloadImmunitySec: 2.0,
+      });
     }
     if (utilDef.armorRestore > 0) {
       state.armor.durability = Math.min(

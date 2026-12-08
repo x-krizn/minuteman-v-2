@@ -98,18 +98,37 @@ export const titaniteFlaskItem: ItemWikiDefinition = {
   id: 'titanite_flask',
   name: 'Titanite Bastion Phial',
   category: 'consumable',
-  description: 'Restores +40 Shield Capacity and +30 Armor Durability.',
-  lore: 'Guardian-line Titanite suspension that fortifies outer shield and armor layers.',
+  description:
+    'Basic Aether Field: Restores broken field, refills Physical Shield Guard Posture to 100%, and restores +30 Armor DUR. Advanced Energy Shield: Restores +40 Energy Shield Pool and +30 Armor DUR.',
+  lore: 'Guardian-line Titanite suspension that fortifies outer shield, posture, and armor layers.',
   buyPrice: 28,
   sellPrice: 12,
   iconColor: '#facc15',
   iconSprite: { base64: FLASK_TITANITE_BASE64, cellWidth: 16, cellHeight: 16, anchor: 'bottom-center' },
   onUse(state: OrionState, ctx: OrionExecutionContext) {
     state.shields.overloaded = false;
-    state.shields.capacity = Math.min(state.shields.maxCapacity, state.shields.capacity + 40);
+    state.shields.overloadTimer = 0;
     state.armor.durability = Math.min(state.armor.maxDurability, state.armor.durability + 30);
-    ctx.sound.playHeal();
-    ctx.say('TITANITE FLASK: +40 SHIELD & +30 ARMOR');
+    if (state.shields.maxGuardPosture) {
+      state.shields.guardPosture = state.shields.maxGuardPosture;
+    }
+    if (state.shields.mode === 'advanced_energy') {
+      const maxPool = state.shields.maxEnergyPool || state.shields.maxCapacity || 100;
+      const nextPool = Math.min(maxPool, (state.shields.energyPool ?? state.shields.capacity) + 40);
+      state.shields.energyPool = nextPool;
+      state.shields.capacity = nextPool;
+      if (state.shields.energyPhase === 'cooldown') {
+        state.shields.cooldownTimer = 0;
+        state.shields.energyPhase = nextPool >= maxPool ? 'active' : 'heat_charging';
+      }
+      ctx.sound.playHeal();
+      ctx.say('TITANITE FLASK: +40 ENERGY SHIELD & +30 ARMOR');
+    } else {
+      state.shields.basicBroken = false;
+      state.shields.capacity = state.shields.maxCapacity;
+      ctx.sound.playHeal();
+      ctx.say('TITANITE FLASK: AETHER FIELD + POSTURE FULL & +30 ARMOR');
+    }
     return true;
   },
 };

@@ -216,7 +216,7 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
     cat: 'Frame Plating & Defense',
     reqEq: 'Mobility Kit [B]',
     effect:
-      'Maintains 30% directional mitigation and +15 Stability during active `[B]` boost/dash frames.',
+      'Maintains 30% directional mitigation and +15 Stability during active `[B]` boost/dash frames. Physical Shields: Dashing while holding Action 4 Mode A retains 50% of active guard disruption and costs 0 Guard Posture.',
     tradeOff: '+2 Heat per dash',
     gems: ['titanite'],
     modifiers: { armorDurabilityDelta: 15, heatGenMult: 1.04 },
@@ -326,7 +326,7 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
     cat: 'Frame Plating & Defense',
     reqEq: 'Mobility Kit [B] (Toggleable Stance)',
     effect:
-      "'Toggleable' — replaces 'dash'. Boosters counter-act incoming hit inertia; blocking/parrying pushes back attackers (`[B]` + `[Y]` overlap) and adds thruster mass (`μ`) to melee/shield strikes while venting minor heat on block/parry.",
+      "'Toggleable' — replaces 'dash'. Boosters counter-act incoming hit inertia; Action 4 Mode B Perfect Block restores a broken Basic Aether Field OR refunds +12 Advanced Energy Shield Pool (0 heat cost) and vents -6 Reactor Heat.",
     tradeOff: 'Mutually exclusive with 0.5 Artillery Assist',
     gems: ['titanite'],
     modifiers: { armorDurabilityDelta: 18, shieldCapDelta: 14 },
@@ -911,10 +911,10 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
     cat: 'Frame Plating & Defense',
     reqEq: 'Any Frame Chassis',
     effect:
-      '+12 Stability (`S`) and +15 Max Shield Capacity; reduces stagger recovery duration by 20%.',
+      '+12 Stability (`S`), +3 flat Basic Aether Field disruption, and +20 Max Advanced Energy Shield Pool; executing a Mode B Perfect Block restores a broken Basic Field OR restores +15 Energy Shield Pool.',
     tradeOff: 'None (Root Defense node)',
     gems: ['titanite'],
-    modifiers: { armorDurabilityDelta: 12, shieldCapDelta: 15 },
+    modifiers: { armorDurabilityDelta: 12, shieldCapDelta: 20 },
   },
   {
     id: 'attrition_guard',
@@ -934,9 +934,9 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
     prerequisiteFeatId: 'stabilizer_pulse',
     prerequisiteLabel: '2.0 Impact & Barrier Routing',
     cat: 'Frame Plating & Defense',
-    reqEq: 'Layer 2 Armor Plating',
+    reqEq: 'Layer 2 Armor Plating / Physical Shield',
     effect:
-      'Reduces Armor Durability (`DUR`) dent loss from Kinetic/Impact hits by 30% and converts 15% of blocked damage into Heat venting.',
+      'Reduces Armor Durability (`DUR`) dent loss from Kinetic/Impact hits by 30%, grants +3 Active Guard Disruption and +25 Guard Posture on Physical Shields, and converts 15% of blocked damage into Heat venting.',
     tradeOff: '-5% Shield Recharge Rate',
     gems: ['titanite'],
     modifiers: { armorDurabilityDelta: 24, heatVentMult: 1.12 },
@@ -961,7 +961,7 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
     cat: 'Frame Plating & Defense',
     reqEq: 'Stationary (μ = 0)',
     effect:
-      'While stationary (`μ = 0`), deploys magnetic ground-locks granting +25% Armor Rating (`AR`) and +35 Knockback Resistance.',
+      'While stationary (`μ = 0`), deploys magnetic ground-locks granting +25% Armor Rating (`AR`) and +35 Knockback Resistance. Raises Basic Aether Field overload limit from 2.0x to 2.5x; while Energy Pool > 50%, grants +2 Layer 2 Armor THR.',
     tradeOff: '-15% initial acceleration from rest',
     gems: ['titanite', 'demantoid'],
     modifiers: { armorDurabilityDelta: 32, moveSpeedMult: 0.94 },
@@ -986,7 +986,7 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
     cat: 'Frame Plating & Defense',
     reqEq: 'Lethal Frame Damage Trigger',
     effect:
-      'Intercepts lethal frame damage by blowing reactive outer plates, granting `3.0s` of total damage immunity and venting 50% Heat (`60s` CD).',
+      'Intercepts lethal frame damage by blowing reactive outer plates (`3.0s` total damage immunity, vents 50% Heat, restores broken Basic Aether Field or +50% Energy Pool, `60s` CD). Also reduces Physical Shield guard-break stun duration by -35%.',
     tradeOff: 'Sheds 25% of current Armor Durability on trigger',
     gems: ['demantoid', 'moonstone'],
     modifiers: { armorDurabilityDelta: 36, shieldCapDelta: 24 },
@@ -1012,7 +1012,7 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
     cat: 'Frame Plating & Defense',
     reqEq: 'Heavy Armor + Directional Guard [Y]',
     effect:
-      'Holding Directional Guard (`Action 4 [Y]`) in Heavy Armor grants 100% frontal knockback immunity and reflects 35% of melee impact impulse back to the attacker.',
+      'Holding Directional Guard (`Action 4 [Y]`) in Heavy Armor grants 100% frontal knockback immunity, halves Physical Shield guard-break stun duration (`0.5x`), and causes Action 1 Shield Bash finishers to restore a broken Basic Aether Field (`10s` CD).',
     tradeOff: '+20% guard heat drain',
     gems: ['titanite', 'hematite'],
     modifiers: { armorDurabilityDelta: 42, heatGenMult: 1.12 },
@@ -1037,7 +1037,7 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
     cat: 'Frame Plating & Defense',
     reqEq: 'Layer 2 Armor Plating (DUR > 0)',
     effect:
-      'Capstone: Permanent Hyper-Armor during all melee and heavy ranged wind-ups while Armor Durability > 0; incoming attacks cannot interrupt or stagger your actions.',
+      'Capstone: Permanent Hyper-Armor during all melee and heavy ranged wind-ups while Armor Durability > 0. Raises Basic Aether Field overload limit to 3.0x (`3 * basicValue`); Advanced Energy Shields snap to 50% after cooldown (instead of 30%) and recharge from 50% → 100% with 0 Heat cost.',
     tradeOff: '-12% dash distance; +10% repair scrap cost',
     gems: ['titanite', 'demantoid'],
     modifiers: { armorDurabilityDelta: 55, shieldCapDelta: 25, moveSpeedMult: 0.94 },
@@ -1062,7 +1062,7 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
     cat: 'Frame Plating & Defense',
     reqEq: 'Layer 1 Shield Generator',
     effect:
-      'When Layer 1 Shields absorb a heavy hit or break, emits a blinding 3m flash that reduces attacker accuracy by 35% for 3s.',
+      'When your Basic Aether Field overloads or your Advanced Energy Shield breaks, emits a blinding 3m flash that reduces attacker accuracy by 35% for 3s.',
     tradeOff: '+0.4s shield recharge delay',
     gems: ['moonstone'],
     modifiers: { shieldCapDelta: 22, lightDelta: 0.5 },
@@ -1087,10 +1087,10 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
     cat: 'Frame Plating & Defense',
     reqEq: 'Layer 1 Shield Generator',
     effect:
-      '+35 Max Shield Capacity and -25% Shield Recharge Delay; Perfect Blocks immediately restore +18 Shield.',
+      'Basic Aether Field: +4 flat disruption; triggering Reactor Overdrive or Utility Slot immediately restores a broken field. Advanced Energy Shield: +25 Max Pool and -1.0s break cooldown (min 1.0s).',
     tradeOff: '+8% reactor heat from energy weapons',
     gems: ['moonstone', 'kyanite'],
-    modifiers: { shieldCapDelta: 35, heatGenMult: 1.06 },
+    modifiers: { shieldCapDelta: 25, heatGenMult: 1.06 },
   },
   {
     id: 'barrier_network',
@@ -1110,9 +1110,9 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
     prerequisiteFeatId: 'empowered_ward',
     prerequisiteLabel: '2.B2 Capacitor Bypass Relay',
     cat: 'Frame Plating & Defense',
-    reqEq: 'Layer 1 Shield > 50%',
+    reqEq: 'Layer 1 Shield / Physical Shield',
     effect:
-      'While Shields are above 50%, projects a harmonic field that reduces incoming Beam/Wave/Blast damage by 25% and prevents bleed-through to Armor.',
+      'While Basic Aether Field is unbroken or Advanced Energy Shield is above 50%, reduces incoming Beam/Wave/Blast damage by 25%, grants +4 Active Guard Disruption while blocking, and halves Physical Shield guard-break stun duration (`0.5x`).',
     tradeOff: '-10% weapon swap speed',
     gems: ['moonstone', 'demantoid'],
     modifiers: { shieldCapDelta: 40, swapTimeMult: 1.08 },
@@ -1138,7 +1138,7 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
     cat: 'Frame Plating & Defense',
     reqEq: 'Reactor Heat Venting + Layer 1 Shield',
     effect:
-      'Venting Reactor Heat converts 60% of vented heat directly into instant Layer 1 Overshield (up to +50 Overshield).',
+      'Advanced Energy Shield: Improves Heat-to-Shield recharge ratio from 4:1 to 6:1 (+0.167 Heat/Shield) and +20% charge rate/s. Physical Shield: Reduces guard-break stun duration by -35%.',
     tradeOff: 'Overshield decays at 5/sec outside combat',
     gems: ['kyanite', 'carnelian'],
     modifiers: { shieldCapDelta: 38, heatVentMult: 1.18 },
@@ -1161,9 +1161,9 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
     anyPrerequisiteFeatIds: ['barrier_network', 'overclocked_ward'],
     prerequisiteLabel: '2.B3 Projection Dome Coupler or 2.X2 Thermal-to-Barrier Shunt',
     cat: 'Frame Plating & Defense',
-    reqEq: 'Layer 1 Energy Shield',
+    reqEq: 'Layer 1 Shield Generator',
     effect:
-      'Capstone: Hits against your active Shield reflect 40% of pre-mitigation damage as a piercing Light Wave and vent 6 Reactor Heat (`0.5s` internal CD).',
+      'Capstone: Raises Basic Aether Field overload limit to 3.0x (`3 * basicValue`); Advanced Energy Shields snap to 50% after break cooldown (instead of 30%) and recharge from 50% → 100% with 0 Heat cost; hits against active shields reflect 40% pre-mitigation damage as a Light Wave (`0.5s` CD).',
     tradeOff: '+25% shield rebuild delay if completely broken',
     gems: ['moonstone', 'kyanite', 'titanite'],
     modifiers: { shieldCapDelta: 48, heatVentMult: 1.25, damageMult: 1.15 },
@@ -1191,7 +1191,7 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
     cat: 'Reactor & Thermal',
     reqEq: 'Any Reactor Core',
     effect:
-      '+15 Max Reactor Heat Capacity and +10% passive Heat Dissipation; skills triggered above 60% Heat deal +10% bonus damage.',
+      '+15 Max Reactor Heat Capacity and +10% passive Heat Dissipation; venting >= 20 Reactor Heat in a single action restores a broken Basic Aether Field OR restores +15 Advanced Energy Shield Pool (0 heat cost).',
     tradeOff: 'None (Root Reactor node)',
     gems: ['carnelian'],
     modifiers: { heatVentMult: 1.1, damageMult: 1.08 },
@@ -1216,7 +1216,7 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
     cat: 'Reactor & Thermal',
     reqEq: 'Reactor Heat >= 85%',
     effect:
-      'Reaching 85% Heat automatically opens emergency louvers, venting 25 Heat and granting +30% Damage Reduction for `2.5s` (`18s` CD).',
+      'Reaching 85% Heat automatically opens emergency louvers, venting 25 Heat, restoring a broken Basic Aether Field or +20 Energy Shield Pool, and granting +30% Damage Reduction for `2.5s` (`18s` CD).',
     tradeOff: 'Emits a bright thermal flare (breaks stealth)',
     gems: ['carnelian'],
     modifiers: { heatVentMult: 1.16, armorDurabilityDelta: 16 },
@@ -1340,7 +1340,7 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
     cat: 'Reactor & Thermal',
     reqEq: 'Any Reactor Core',
     effect:
-      'Reduces all skill cooldowns by 12% and refunds 6 Reactor Heat whenever an enemy is staggered or eliminated.',
+      'Reduces all skill cooldowns by 12%, refunds 6 Reactor Heat on stagger/kill, and restores a broken Basic Aether Field OR +10 Advanced Energy Shield Pool whenever an enemy is staggered or eliminated.',
     tradeOff: '-5% peak single-hit burst damage',
     gems: ['kyanite'],
     modifiers: { cooldownMult: 0.88, heatVentMult: 1.14 },
@@ -1441,7 +1441,7 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
     cat: 'Reactor & Thermal',
     reqEq: 'Reactor Energy Sustain',
     effect:
-      'Capstone: Continuous harmonic circulation vents 8 Heat/sec passively, regenerates +6 Shield/sec even during combat, and reduces all Caster/Support heat costs by 35%.',
+      'Capstone: While Reactor Energy > 25%, automatically restores a broken Basic Aether Field after 4.0s OR allows Advanced Energy Shields to charge from 30% → 100% with 0 Reactor Heat cost while venting 8 Heat/sec passively.',
     tradeOff: 'Caps maximum single-hit Kinetic crit multiplier at 1.75x',
     gems: ['kyanite', 'moonstone', 'demantoid'],
     modifiers: { heatVentMult: 1.35, shieldCapDelta: 34, cooldownMult: 0.82 },
@@ -1468,7 +1468,7 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
     cat: 'Optics & Support',
     reqEq: 'Head Optics Sub-System',
     effect:
-      '+1.5m Optics & Light Radius, +15% Target Lock Acquisition Speed, and +12% Weak-Point / Armor Seam Crit Chance.',
+      '+1.5m Optics & Light Radius, +15% Target Lock Acquisition Speed, and +12% Weak-Point Crit Chance; breaking stealth with a flanking/backstab hit restores a broken Basic Aether Field (`12s` CD).',
     tradeOff: 'None (Root Optics node)',
     gems: ['charoite'],
     modifiers: { accuracyMult: 1.14, lightDelta: 1.0 },
@@ -2007,9 +2007,9 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
     chainStep: 1,
     prerequisiteLabel: 'None',
     cat: 'Frame Plating & Defense',
-    reqEq: 'Shields: Buckler, Heater, Tower, Norman, Scutum, Corona, Mote, Disc, Rhom',
+    reqEq: 'Physical Shields: Buckler, Heater, Tower, Norman, Scutum, Aegis',
     effect:
-      'Forward dash/sprint while holding Block (`[Y]`) slams into targets with `1.4x` directional charge mass (`m_eff`), dealing Impact damage and +35% Stagger.',
+      'Requires a Physical Shield in `slot1` or `slot2`. Action 2 Shield Charge adds +30% Impact impulse (`J`) and restores +20 Guard Posture on hit.',
     tradeOff: '+4 Heat on impact',
     gems: ['titanite'],
     modifiers: { damageMult: 1.12, armorDurabilityDelta: 14 },
@@ -2032,9 +2032,9 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
     prerequisiteLabel: 'M-01 Shield Charge',
     cat: 'Frame Plating & Defense',
     reqEq:
-      '1H Caster / Bow (Bolt Caster, Beam Caster, Arc Caster, Pulse Caster, Wave Caster, Blast Caster, Self Bow, Short Bow) + Shield (Buckler, Heater, Tower, Norman, Scutum, Corona, Mote, Disc, Rhom)',
+      '1H Weapon / Caster + Physical Shield (Buckler, Heater, Tower, Norman, Scutum, Aegis)',
     effect:
-      'Allows firing 1H Ranged/Caster weapons while maintaining Sustained Directional Block (`Mode A`) at 70% mitigation.',
+      'Requires a 1H Weapon + Physical Shield. Allows firing or thrusting while holding Action 4 Mode A at 50% Active Guard Disruption.',
     tradeOff: '+20% weapon spread & +3 Heat per guarded shot',
     gems: ['titanite'],
     modifiers: { shieldCapDelta: 16, accuracyMult: 1.06, heatGenMult: 1.06 },

@@ -79,7 +79,7 @@ export const CLASS_UTILITY_CATALOG: ClassUtilityItemDefinition[] = [
     traitLine: 'Guardian',
     frameModel: 'Trinity DE-14',
     description:
-      'Converts excess reactor energy to subsystem and shield repair (Action 6): Restores +50 Layer 1 Shield Capacity, clears Shield Overload, and mends +30 Armor Durability.',
+      'Converts excess reactor energy to subsystem and shield repair (Action 6): Restores a broken Basic Aether Field or +50 Advanced Energy Shield Pool (ending break cooldown), refills Guard Posture, and mends +30 Armor Durability.',
     tellDurationSec: 0.15,
     actionDurationSec: 0.26,
     cooldownSec: 8.5,

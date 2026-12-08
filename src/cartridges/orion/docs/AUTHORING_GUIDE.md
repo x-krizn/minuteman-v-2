@@ -35,7 +35,7 @@ Every critical registry, world-composer boundary, and engine hook in the codebas
 | `[ORION-ANCHOR: PROG-FEAT-SYNERGY]` | `src/cartridges/orion/database/progression/index.ts` | `doesPilotMeetFeatEquipmentRequirement()` classless hardware and canonical functional weapon name verifier (with zero weight/load-bracket gates on `M-01..M-15` and `S-01..S-19`) for the `v2.0` Master Feats & Martial Codices catalog (`104` Nodes + `S-19` Legendary Override + `Knight's Oath`). |
 | `[ORION-ANCHOR: PROG-SPECIALIST-STANCES]` | `src/cartridges/orion/database/progression/specialistStances.ts` | `SPECIALIST_FEAT_DEFINITIONS`, `evaluateActiveSpecialistStance()`, `getEligibleSpecialistStances()`, `setActiveSpecialistStance()`, and `buildActionDefinitionFromStanceOverride()` for all `18+1` Specialist Martial Codices (`S-01..S-19`). |
 | `[ORION-ANCHOR: COMBAT-ACTION-PAYLOAD]` | `src/cartridges/orion/systems/combat/skillExecution.ts` | `executeActionPayload()` resolving multi-source `[L]`/`[R]` actions, weapon skills, adaptive damage types, and support pulses. |
-| `[ORION-ANCHOR: COMBAT-DEFENSE-MATH]` | `src/cartridges/orion/systems/combat/damageSystem.ts` | `applyDamageToLayers()` Three Defense Layers resolution (`Layer 1 Shields → Layer 2 Armor → Layer 3 200 Frame HP`). |
+| `[ORION-ANCHOR: COMBAT-DEFENSE-MATH]` | `src/cartridges/orion/systems/combat/damageSystem.ts` | `applyDamageToLayers()` Three Defense Layers resolution (`Layer 1 Three-Class Shields [v2.1 Basic Field / Advanced Energy Pool / Physical Guard] → Layer 2 Armor → Layer 3 200 Frame HP`). |
 | `[ORION-ANCHOR: INERTIA-PHYSICS-ENGINE]` | `src/cartridges/orion/systems/inertiaSystem.ts` | `resolveHitInertiaReaction()` & `applyRangedRecoilImpulse()` implementing `Δv = J / m_eff`, Stability `S` deadband/recovery, directional charge `μ`, and recoil restriction. |
 
 ---
@@ -49,7 +49,7 @@ src/cartridges/orion/
 ├── docs/                         # Consolidated Canonical Design & Authoring Docs
 │   ├── INDEX.md                  # Narrative worldbuilding, Belldor stages & doc index
 │   ├── AUTHORING_GUIDE.md        # Technical architecture & content authoring manual
-│   ├── EQUIPMENT_AND_FEATS.md    # 115 weapons (72 Custom + 37 Magitech + 6 Legendary across 8 Classes), 84 hardware items & v2.0 Master Feats & Martial Codices (104 nodes + S-19 + Knight's Oath)
+│   ├── EQUIPMENT_AND_FEATS.md    # 115 weapons (72 Custom + 37 Magitech + 6 Legendary across 8 Classes), 65 bespoke weapon components (29 Crafted + 36 Looted), 84 hardware items & v2.0 Master Feats & Martial Codices (104 nodes + S-19 + Knight's Oath)
 │   └── INERTIA_SYSTEM.md         # Inertia v0.1 physics & stability specification
 │
 ├── types/                        # Domain-Organized TypeScript Schemas
@@ -102,7 +102,7 @@ src/cartridges/orion/
 │   │   └── tutorialSystem.ts     # Desync walls, environmental hazards, raids, bosses & world interactions
 │   ├── combatSystem.ts           # Combat orchestrator (`updateCombat`) & barrel re-export
 │   ├── renderSystem.ts           # Render orchestrator (`drawOrionGame`) & barrel re-export
-│   ├── renderHudAndFogTells.ts   # In-world Aether Fog wayfinding tells (`drawAetherFogWayfindingTells`) & legacy canvas HUD helper
+│   ├── renderHudAndFogTells.ts   # In-world Aether Fog wayfinding tells (`drawAetherFogWayfindingTells`)
 │   ├── playerSpriteSystem.ts     # 3-pass anatomical Mech & Weapon layerer, class-tailored 2.5D N/S perspective projection & hip-holster/gauntlet overlays
 │   ├── worldSystem.ts            # World barrel re-export
 │   ├── playerSystem.ts           # State store, save/load, ORION_<Character_name>.save (.save/.json) export/import, 2.5D physics, player controller & state gates

@@ -20,6 +20,7 @@ import {
 } from '../database/progression';
 import { getWeaponDefinition } from '../database/equipment/weapons';
 import { EnemyEntity, OrionCombatContext, OrionExecutionContext, OrionState } from '../types';
+import { restorePlayerLayer1Shield } from './combat/damageSystem';
 import {
   computeEffectiveWeight,
   computeMomentumFraction,
@@ -157,6 +158,25 @@ export function spawnEnemyByType(
       overloaded: false,
       overloadTimer: 0,
       rechargeDelay: 0,
+      mode: def.shields.type === 'energy' ? 'advanced_energy' : 'basic_field',
+      basicValue:
+        def.shields.type === 'physical'
+          ? Math.max(2, Math.round(def.shields.capacity * 0.25))
+          : 0,
+      basicOverloadLimit:
+        def.shields.type === 'physical'
+          ? Math.max(4, Math.round(def.shields.capacity * 0.5))
+          : 0,
+      basicBroken: false,
+      energyPool: def.shields.type === 'energy' ? def.shields.capacity : 0,
+      maxEnergyPool: def.shields.type === 'energy' ? def.shields.capacity : 0,
+      energyPhase: 'active',
+      cooldownTimer: 0,
+      chargeRatePerSec: 10,
+      physicalGuardValue:
+        def.shields.type === 'physical'
+          ? Math.max(2, Math.round(def.shields.capacity * 0.2))
+          : 0,
     },
     armor: { ...def.armor, maxDurability: def.armor.durability },
     frame: {
@@ -652,8 +672,12 @@ export function updateEnemies(
           state.darkMatterConcealmentTimer = Math.max(state.darkMatterConcealmentTimer || 0, 3.5);
           state.stealthDrTimer = Math.max(state.stealthDrTimer || 0, 3.5);
           state.revealedTimer = 0;
-          state.shields.overloaded = false;
-          state.shields.capacity = Math.min(state.shields.maxCapacity, state.shields.capacity + 35);
+          restorePlayerLayer1Shield(state, 35, {
+            canReigniteBrokenBasicField: true,
+            endEnergyCooldown: true,
+            restoreGuardPosture: true,
+            postureAmount: 35,
+          });
           state.armor.durability = Math.min(
             state.armor.maxDurability,
             state.armor.durability + 20
@@ -689,10 +713,15 @@ export function updateEnemies(
         }
 
         if (
+          activeKillFeats.includes('thermal_siphon') ||
           activeKillFeats.includes('thermal_equilibrium') ||
           activeKillFeats.includes('attrition_guard')
         ) {
-          state.shields.capacity = Math.min(state.shields.maxCapacity, state.shields.capacity + 8);
+          restorePlayerLayer1Shield(state, 10, {
+            canReigniteBrokenBasicField: activeKillFeats.includes('thermal_siphon'),
+            restoreGuardPosture: true,
+            postureAmount: 10,
+          });
           state.heat = Math.max(0, state.heat - 6);
         }
       }

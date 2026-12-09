@@ -143,18 +143,21 @@ export const townNpcEntity: EnemyWikiDefinition = {
   lootTable: [{ itemId: 'trade_coin', chance: 0.8, count: 5 }],
   customSpawnSetup(state, px, py, spawnCountOfType) {
     let persona: BorderTownNpcPersona | undefined;
-    // In Border Town (4,0), the northwest contained building (col < 12, row < 9) is The Forge,
+    const tileX = Math.floor(px / 16);
+    const tileY = Math.floor(py / 16);
+    // In Border Town (4,0), the northwest contained building (tileX < 12, tileY < 9) is The Forge,
     // which houses all 4 Cyclopean Dwarf Vendors together as a single forge shop.
     const isInsideBorderTownForgeShop =
-      state.room === '4,0' && px < 12 * 16 && py < 9 * 16;
+      state.room === '4,0' && tileX < 12 && tileY < 9;
 
     if (state.room === '6,-1') {
-      const vendorId =
-        ARTISAN_BAILEY_VENDOR_ORDER[spawnCountOfType % ARTISAN_BAILEY_VENDOR_ORDER.length];
+      const baileyVendorIndex =
+        tileY <= 5 ? (tileX < 6 ? 0 : 1) : tileX < 6 ? 2 : 3;
+      const vendorId = ARTISAN_BAILEY_VENDOR_ORDER[baileyVendorIndex];
       persona = CYCLOPEAN_VENDOR_PERSONAS[vendorId];
     } else if (isInsideBorderTownForgeShop) {
       const forgeVendorIndex =
-        py < 6.5 * 16 ? (px < 8 * 16 ? 0 : 1) : px < 8 * 16 ? 2 : 3;
+        tileY <= 6 ? (tileX < 8 ? 0 : 1) : tileX < 8 ? 2 : 3;
       const vendorId = ARTISAN_BAILEY_VENDOR_ORDER[forgeVendorIndex];
       persona = CYCLOPEAN_VENDOR_PERSONAS[vendorId];
     } else if (state.room === '5,0') {
@@ -224,6 +227,29 @@ export const townNpcEntity: EnemyWikiDefinition = {
       return;
     }
     if (e.attackCd > 0) e.attackCd -= dt;
+
+    // Self-heal any already-spawned Forge vendor entities so each of the 4 stations always holds its unique specialist
+    const tileX = Math.floor(e.x / 16);
+    const tileY = Math.floor(e.y / 16);
+    if (state.room === '4,0' && tileX < 12 && tileY < 9) {
+      const forgeVendorIndex =
+        tileY <= 6 ? (tileX < 8 ? 0 : 1) : tileX < 8 ? 2 : 3;
+      const expectedId = ARTISAN_BAILEY_VENDOR_ORDER[forgeVendorIndex];
+      const expectedPersona = CYCLOPEAN_VENDOR_PERSONAS[expectedId];
+      if (e.npcRoleId !== expectedPersona.roleId) {
+        e.npcRoleId = expectedPersona.roleId;
+        e.name = expectedPersona.name;
+      }
+    } else if (state.room === '6,-1') {
+      const baileyVendorIndex =
+        tileY <= 5 ? (tileX < 6 ? 0 : 1) : tileX < 6 ? 2 : 3;
+      const expectedId = ARTISAN_BAILEY_VENDOR_ORDER[baileyVendorIndex];
+      const expectedPersona = CYCLOPEAN_VENDOR_PERSONAS[expectedId];
+      if (e.npcRoleId !== expectedPersona.roleId) {
+        e.npcRoleId = expectedPersona.roleId;
+        e.name = expectedPersona.name;
+      }
+    }
 
     const isMilitant = e.npcAiClass === 'militant_guard';
 

@@ -379,8 +379,15 @@ export interface OrionState {
   titleMenuOptionCursor?: number; // Selected setting row inside the Options subview
   /** Active World Map modal access authority: 'menu' (view-only), 'campfire' (within world), or 'waygate' (world-to-world & within world) */
   worldMapModalMode?: 'none' | 'menu' | 'campfire' | 'waygate';
-  /** True when the Campfire Hearth 10:1 Gemstone Exchange modal is open */
+  /** True when the Campfire Hearth / Magitech Artificer 10:1 Gemstone Exchange modal is open */
   campfireGemExchangeOpen?: boolean;
+  /** Active in-world Cyclopean Dwarf Vendor & Forge modal ID (v2.1.2 Vendor & Forge Architecture) */
+  activeVendorModal?:
+    | 'cyclopse_vendor_custom'
+    | 'cyclopse_vendor_crafting'
+    | 'cyclopse_vendor_magitech'
+    | 'cyclopse_vendor_legendary'
+    | null;
   /** Active Campfire Rest fade-out / full-black midpoint refresh / fade-in sequence state */
   restSequence?: OrionCampfireRestSequenceState | null;
 }

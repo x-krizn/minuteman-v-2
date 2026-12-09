@@ -28,6 +28,7 @@ import {
 } from './hud/HudSkillDeck';
 import { HudTitleModal } from './hud/HudTitleModal';
 import { CampfireGemExchangeModal } from './hud/CampfireGemExchangeModal';
+import { OrionVendorModal } from './hud/OrionVendorModal';
 import { SatchelWorldTab } from './satchel/SatchelWorldTab';
 
 /**
@@ -149,6 +150,19 @@ export const OrionHud: React.FC = () => {
         setShowPilotModal={setShowPilotModal}
         canResumeCockpit={showPilotModal}
         forceRerender={() => setTick((t) => t + 1)}
+      />
+    );
+  }
+
+  if (state.activeVendorModal) {
+    return (
+      <OrionVendorModal
+        state={state}
+        initialVendorId={state.activeVendorModal}
+        onClose={() => {
+          state.activeVendorModal = null;
+          setTick((t) => t + 1);
+        }}
       />
     );
   }

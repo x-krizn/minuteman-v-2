@@ -21,6 +21,10 @@ import {
   getWeaponDefinition,
   WEAPON_REGISTRY,
 } from '../../database/equipment/weapons';
+import {
+  CyclopeanVendorId,
+  isCyclopeanVendorRoleId,
+} from '../../database/enemies/belldor/cyclopse_vendor_sprites';
 import { ARMOR_BLUEPRINTS } from '../../database/items/blueprints';
 import {
   countBrokenSovereignSeals,
@@ -693,7 +697,18 @@ export function checkWorldInteractivePrompt(
     }
   } else if (nearbyCalmNpc) {
     candidateKey = `${effectiveRoom}:npc:${nearbyCalmNpc.id}`;
-    candidateText = nearbyCalmNpc.isLoyalist ? '[A] SPEAK' : '[A] TRADE';
+    if (isCyclopeanVendorRoleId(nearbyCalmNpc.npcRoleId)) {
+      candidateText =
+        nearbyCalmNpc.npcRoleId === 'cyclopse_vendor_custom'
+          ? '[A] CUSTOM OUTFITTER'
+          : nearbyCalmNpc.npcRoleId === 'cyclopse_vendor_crafting'
+            ? '[A] MASTER CRAFTER FORGE'
+            : nearbyCalmNpc.npcRoleId === 'cyclopse_vendor_magitech'
+              ? '[A] MAGITECH ARTIFICER'
+              : '[A] RELIC FORGEMASTER';
+    } else {
+      candidateText = nearbyCalmNpc.isLoyalist ? '[A] SPEAK' : '[A] TRADE';
+    }
     candidateWx = nearbyCalmNpc.x;
     candidateWy = nearbyCalmNpc.y;
   } else if ((currentTile === 'D' || facingTile === 'D') && state.room === '-4,0') {
@@ -1065,6 +1080,12 @@ export function performDirectWorldInteraction(
   );
   if (nearbyCalmNpc) {
     const roleId = nearbyCalmNpc.npcRoleId || '';
+    if (isCyclopeanVendorRoleId(roleId)) {
+      state.activeVendorModal = roleId;
+      soundSystem.playSelect();
+      notifyOrionStateChange();
+      return true;
+    }
     if (nearbyCalmNpc.isLoyalist) {
       if (state.flags.bedivere_ring_choice === 'taken') {
         nearbyCalmNpc.provokedByPlayer = true;
@@ -2200,6 +2221,54 @@ export function executeWorldInteraction(
       Math.hypot(e.x - state.x, e.y - state.y) < 24
   );
   if (nearbyCalmNpc) {
+    if (isCyclopeanVendorRoleId(nearbyCalmNpc.npcRoleId)) {
+      const vRole = nearbyCalmNpc.npcRoleId;
+      const vendorMeta =
+        vRole === 'cyclopse_vendor_custom'
+          ? {
+              title: 'CYCLOPEAN CUSTOM OUTFITTER',
+              subtitle:
+                'Purchase base Custom weapons across all 8 weapon classes plus Belt Flasks and Field Kits for Scrap.',
+              actionLabel: 'Open Custom Outfitter Catalog',
+            }
+          : vRole === 'cyclopse_vendor_crafting'
+            ? {
+                title: 'CYCLOPEAN MASTER CRAFTER',
+                subtitle:
+                  'Fabricate 29 Crafted Weapon Components, 17 Material-Crafted Chassis Sub-Systems, and 4 Dwarf Forge Armor Blueprints (Sets 12–15).',
+                actionLabel: 'Open Master Crafter & Dwarf Forge',
+              }
+            : vRole === 'cyclopse_vendor_magitech'
+              ? {
+                  title: 'CYCLOPEAN MAGITECH ARTIFICER',
+                  subtitle:
+                    'Requisition 37 Magitech Purist Relics, 48 Manufacturer Sub-Systems, and execute 10:1 Gemstone Transmutation.',
+                  actionLabel: 'Open Artificer & 10:1 Gem Crucible',
+                }
+              : {
+                  title: 'CYCLOPEAN RELIC FORGEMASTER',
+                  subtitle:
+                    'Bind 6 Legendary Folklore Artifacts with their 3 Lore-Bound Companion Relics (Excalibur + Avalon, Yawarakai-Te + Juuchi Yosamu, Aegis + Medusa’s Head).',
+                  actionLabel: 'Open Relic Forgemaster Anvil',
+                };
+      return openFilteredContextMenu({
+        title: vendorMeta.title,
+        subtitle: vendorMeta.subtitle,
+        targetType: 'npc',
+        targetKey: `${effectiveRoom}:npc:${nearbyCalmNpc.id}`,
+        x: nearbyCalmNpc.x,
+        y: nearbyCalmNpc.y,
+        selectedIndex: 0,
+        options: [
+          {
+            id: `vendor_open:${vRole}`,
+            label: vendorMeta.actionLabel,
+          },
+          { id: 'inspect', label: 'Inspect' },
+          { id: 'leave', label: 'Step Back' },
+        ],
+      });
+    }
     return openFilteredContextMenu({
       title: nearbyCalmNpc.isLoyalist ? 'BORDER TOWN WATCHER' : 'MIRE SCAVENGER',
       targetType: 'npc',
@@ -2253,10 +2322,6 @@ export function executeWorldInteraction(
           effectiveRoom === '0,0' && !isLit
             ? 'Kindle the Hearth'
             : 'Rest by the Fire',
-      },
-      {
-        id: 'campfire_gem_exchange',
-        label: 'Transmute Gemstones (10:1 Exchange)',
       },
       {
         id: 'world_map_campfire',
@@ -2744,12 +2809,18 @@ export function executeContextMenuOption(
     return true;
   }
 
+  if (chosen.id.startsWith('vendor_open:')) {
+    const vendorRole = chosen.id.slice('vendor_open:'.length);
+    if (isCyclopeanVendorRoleId(vendorRole)) {
+      state.activeVendorModal = vendorRole as CyclopeanVendorId;
+      soundSystem.playSelect();
+      notifyOrionStateChange();
+      return true;
+    }
+  }
+
   if (chosen.id === 'campfire_gem_exchange') {
-    state.flags = state.flags || {};
-    state.flags.campfire_unlocked = true;
-    state.flags.first_campfire_lit = true;
-    state.campfireGemExchangeOpen = true;
-    syncStateGates(state);
+    state.activeVendorModal = 'cyclopse_vendor_magitech';
     soundSystem.playSelect();
     notifyOrionStateChange();
     return true;

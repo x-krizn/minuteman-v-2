@@ -9,7 +9,13 @@ import {
   idlePatrolEnemy,
   stepEnemyWithCollision,
 } from '../../../systems/enemyHelpers';
+import { drawBase64Sprite } from '../../../systems/render/spriteAtlasCache';
 import { EnemyEntity, EnemyWikiDefinition, OrionState } from '../../../types';
+import {
+  CYCLOPEAN_VENDOR_SPRITE_CONFIGS,
+  CyclopeanVendorId,
+  isCyclopeanVendorRoleId,
+} from './cyclopse_vendor_sprites';
 
 interface BorderTownNpcPersona {
   roleId: string;
@@ -17,6 +23,40 @@ interface BorderTownNpcPersona {
   aiClass: 'civilian_non_combat' | 'militant_guard';
   isLoyalist: boolean;
 }
+
+const CYCLOPEAN_VENDOR_PERSONAS: Record<CyclopeanVendorId, BorderTownNpcPersona> = {
+  cyclopse_vendor_custom: {
+    roleId: 'cyclopse_vendor_custom',
+    name: 'Cyclopean Custom Outfitter (Ordnance & Field Kits)',
+    aiClass: 'civilian_non_combat',
+    isLoyalist: false,
+  },
+  cyclopse_vendor_crafting: {
+    roleId: 'cyclopse_vendor_crafting',
+    name: 'Cyclopean Master Crafter (Components, Sub-Systems & Armor Forge)',
+    aiClass: 'civilian_non_combat',
+    isLoyalist: false,
+  },
+  cyclopse_vendor_magitech: {
+    roleId: 'cyclopse_vendor_magitech',
+    name: 'Cyclopean Magitech Artificer (Purist Relics & 10:1 Gem Crucible)',
+    aiClass: 'civilian_non_combat',
+    isLoyalist: false,
+  },
+  cyclopse_vendor_legendary: {
+    roleId: 'cyclopse_vendor_legendary',
+    name: 'Cyclopean Relic Forgemaster (Legendary Companion Binding)',
+    aiClass: 'civilian_non_combat',
+    isLoyalist: false,
+  },
+};
+
+const ARTISAN_BAILEY_VENDOR_ORDER: readonly CyclopeanVendorId[] = [
+  'cyclopse_vendor_custom',
+  'cyclopse_vendor_crafting',
+  'cyclopse_vendor_magitech',
+  'cyclopse_vendor_legendary',
+];
 
 const BORDER_TOWN_NPC_ROSTER: readonly BorderTownNpcPersona[] = [
   {
@@ -77,7 +117,8 @@ const BORDER_TOWN_NPC_ROSTER: readonly BorderTownNpcPersona[] = [
 
 /**
  * Canonical database definition for `townNpcEntity` (`Border Town Survivor`, id `'town_npc'`) —
- * Populates Border Town (`4,0`, `4,2`, `5,0`) with named residents, non-combative civilians (who never initiate combat unless struck first by the player), and militant town guards (who actively fight orc raiders during the Border Town invasion).
+ * Populates Border Town (`4,0`, `4,2`, `5,0`), The Artisan Bailey (`6,-1`), and Round Table Concourse (`8,0`)
+ * with Cyclopean Dwarf Vendors, named residents, non-combative civilians, and militant town guards.
  */
 export const townNpcEntity: EnemyWikiDefinition = {
   type: 'town_npc',
@@ -88,9 +129,9 @@ export const townNpcEntity: EnemyWikiDefinition = {
   tellRadius: 24,
   visionRadiusTiles: 5,
   description:
-    'Named residents, non-combative civilians, and militant guards of the Camelot Border Town.',
+    'Cyclopean Dwarf Forge Specialists, named residents, non-combative civilians, and militant guards of Camelot.',
   lore:
-    'Civilians are non-combative and never initiate combat unless struck first by the player, seeking cover during the Orc Invasion while Militant Guards clash with orc raiders and challenge anyone carrying Bedivere’s Signet Ring.',
+    'All four specialized Cyclopean Dwarf vendors occupy the shared Forge shop in Camelot Border Town (4,0) and The Artisan Bailey (6,-1), while civilians and Militant Guards defend Border Town during the Orc Invasion.',
   shields: { type: 'physical', capacity: 25 },
   armor: { type: 'Hardened', threshold: 4, rating: 2, durability: 35 },
   frameIntegrity: 65,
@@ -100,23 +141,61 @@ export const townNpcEntity: EnemyWikiDefinition = {
   tellDurationSec: 0.68,
   attackCooldownSec: 2.2,
   lootTable: [{ itemId: 'trade_coin', chance: 0.8, count: 5 }],
-  customSpawnSetup(state, _px, _py, spawnCountOfType) {
-    let rosterIndex = spawnCountOfType % BORDER_TOWN_NPC_ROSTER.length;
-    if (state.room === '5,0') {
-      rosterIndex = 5 + (spawnCountOfType % 2); // Sister Elspeth & Brother Caelum at Cathedral
+  customSpawnSetup(state, px, py, spawnCountOfType) {
+    let persona: BorderTownNpcPersona | undefined;
+    // In Border Town (4,0), the northwest contained building (col < 12, row < 9) is The Forge,
+    // which houses all 4 Cyclopean Dwarf Vendors together as a single forge shop.
+    const isInsideBorderTownForgeShop =
+      state.room === '4,0' && px < 12 * 16 && py < 9 * 16;
+
+    if (state.room === '6,-1') {
+      const vendorId =
+        ARTISAN_BAILEY_VENDOR_ORDER[spawnCountOfType % ARTISAN_BAILEY_VENDOR_ORDER.length];
+      persona = CYCLOPEAN_VENDOR_PERSONAS[vendorId];
+    } else if (isInsideBorderTownForgeShop) {
+      const forgeVendorIndex =
+        py < 6.5 * 16 ? (px < 8 * 16 ? 0 : 1) : px < 8 * 16 ? 2 : 3;
+      const vendorId = ARTISAN_BAILEY_VENDOR_ORDER[forgeVendorIndex];
+      persona = CYCLOPEAN_VENDOR_PERSONAS[vendorId];
+    } else if (state.room === '5,0') {
+      const rosterIndex = 5 + (spawnCountOfType % 2); // Sister Elspeth & Brother Caelum at Cathedral
+      persona = BORDER_TOWN_NPC_ROSTER[rosterIndex];
+    } else {
+      const rosterIndex = spawnCountOfType % BORDER_TOWN_NPC_ROSTER.length;
+      persona = BORDER_TOWN_NPC_ROSTER[rosterIndex];
     }
-    const persona = BORDER_TOWN_NPC_ROSTER[rosterIndex] || BORDER_TOWN_NPC_ROSTER[0];
+    const resolved = persona || BORDER_TOWN_NPC_ROSTER[0];
     return {
-      npcRoleId: persona.roleId,
-      npcAiClass: persona.aiClass,
+      npcRoleId: resolved.roleId,
+      npcAiClass: resolved.aiClass,
       npcDisposition: 'calm',
-      isLoyalist: persona.isLoyalist,
+      isLoyalist: resolved.isLoyalist,
       provokedByPlayer: false,
       faction: 'npc',
-      name: persona.name,
+      name: resolved.name,
     };
   },
-  render25D(g, e, _state, ey, isHurt, isWindup) {
+  render25D(g, e, state, ey, isHurt, isWindup) {
+    if (isCyclopeanVendorRoleId(e.npcRoleId)) {
+      const cfg = CYCLOPEAN_VENDOR_SPRITE_CONFIGS[e.npcRoleId];
+      const drew = drawBase64Sprite(g, cfg, e.x, ey, state.t, {
+        isHurt,
+        defaultAnchor: 'bottom-center',
+      });
+      // Subtle vendor specialty aura marker above Cyclopean Vendor head
+      const badgeColor =
+        e.npcRoleId === 'cyclopse_vendor_custom'
+          ? '#38bdf8'
+          : e.npcRoleId === 'cyclopse_vendor_crafting'
+            ? '#fb923c'
+            : e.npcRoleId === 'cyclopse_vendor_magitech'
+              ? '#c084fc'
+              : '#fde047';
+      g.fillStyle = badgeColor;
+      g.fillRect(e.x - 2, ey - 19, 4, 2);
+      if (drew) return;
+    }
+
     const maxT = Math.max(0.05, e.stateMaxTimer || this.tellDurationSec);
     const windupPct = isWindup ? Math.max(0, Math.min(1, 1 - e.stateTimer / maxT)) : 0;
     const isMilitant = e.npcAiClass === 'militant_guard';
@@ -157,6 +236,13 @@ export const townNpcEntity: EnemyWikiDefinition = {
       e.flashTimer = 0.22;
       e.flashMaxTimer = 0.22;
       e.flashKind = 'stagger';
+    }
+
+    // Cyclopean Dwarf Vendors remain stationed at their forge posts unless directly provoked
+    if (isCyclopeanVendorRoleId(e.npcRoleId) && !e.provokedByPlayer) {
+      e.vx = 0;
+      e.vy = 0;
+      return;
     }
 
     // Militant Loyalist Guards also turn hostile to the player if the player robbed Bedivere's Signet Ring

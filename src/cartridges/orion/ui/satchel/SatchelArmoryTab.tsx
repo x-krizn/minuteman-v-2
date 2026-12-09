@@ -461,15 +461,23 @@ export const SatchelArmoryTab: React.FC<SatchelArmoryTabProps> = ({
             {(legSpec.maxObtainableCopies ?? 1) > 1 && (
               <button
                 type="button"
+                disabled={!devMode && !isCheatMode}
                 onClick={() => {
+                  if (!devMode && !isCheatMode) return;
                   const ok = acquireAdditionalWeaponCopy(state, targetInstanceId, sayCtx);
                   if (ok) soundSystem.playPowerup();
                   else soundSystem.playMenuBeep();
                   notifyOrionStateChange();
                 }}
-                className="px-2 py-0.5 bg-[#0f172a] hover:bg-[#1e293b] text-[#38bdf8] border border-[#38bdf8]/50 rounded-xs text-[9px] font-bold cursor-pointer"
+                className={`px-2 py-0.5 rounded-xs text-[9px] font-bold border ${
+                  devMode || isCheatMode
+                    ? 'bg-[#0f172a] hover:bg-[#1e293b] text-[#38bdf8] border-[#38bdf8]/50 cursor-pointer'
+                    : 'bg-[#090d14] text-[#94a3b8] border-[#334155] cursor-not-allowed'
+                }`}
               >
-                + ACQUIRE PAIRED COPY (MAX {legSpec.maxObtainableCopies})
+                {devMode || isCheatMode
+                  ? `+ [DEV BYPASS] BIND PAIRED COPY (MAX ${legSpec.maxObtainableCopies})`
+                  : '⚒ VISIT RELIC FORGEMASTER (6,-1) TO BIND PAIRED COPY'}
               </button>
             )}
           </div>
@@ -549,7 +557,9 @@ export const SatchelArmoryTab: React.FC<SatchelArmoryTabProps> = ({
                   {installedRelic ? (
                     <button
                       type="button"
+                      disabled={!devMode && !isCheatMode}
                       onClick={() => {
+                        if (!devMode && !isCheatMode) return;
                         const ok = removeLoreBoundRelicFromLegendary(
                           state,
                           targetInstanceId,
@@ -564,15 +574,22 @@ export const SatchelArmoryTab: React.FC<SatchelArmoryTabProps> = ({
                           soundSystem.playMenuBeep();
                         }
                       }}
-                      className="px-2 py-0.5 bg-[#450a0a] hover:bg-[#7f1d1d] text-[#fca5a5] border border-[#ef4444]/60 rounded-xs text-[9px] font-bold cursor-pointer"
+                      className={`px-2 py-0.5 rounded-xs text-[9px] font-bold border ${
+                        devMode || isCheatMode
+                          ? 'bg-[#450a0a] hover:bg-[#7f1d1d] text-[#fca5a5] border-[#ef4444]/60 cursor-pointer'
+                          : 'bg-[#090d14] text-[#fde047] border-[#f59e0b]/40 cursor-not-allowed'
+                      }`}
                     >
-                      UNMOUNT {boundRelicSlot.name.toUpperCase()}
+                      {devMode || isCheatMode
+                        ? `[DEV] UNMOUNT ${boundRelicSlot.name.toUpperCase()}`
+                        : 'FUSED · VISIT RELIC FORGEMASTER (6,-1) TO UNBIND'}
                     </button>
                   ) : (
                     <button
                       type="button"
-                      disabled={!isRelicUnlocked}
+                      disabled={!isRelicUnlocked || (!devMode && !isCheatMode)}
                       onClick={() => {
+                        if (!devMode && !isCheatMode) return;
                         const ok = installLoreBoundRelicOnLegendary(
                           state,
                           targetInstanceId,
@@ -589,14 +606,16 @@ export const SatchelArmoryTab: React.FC<SatchelArmoryTabProps> = ({
                         }
                       }}
                       className={`px-2 py-0.5 rounded-xs text-[9px] font-bold border ${
-                        isRelicUnlocked
+                        isRelicUnlocked && (devMode || isCheatMode)
                           ? 'bg-[#052e16] hover:bg-[#14532d] text-[#86efac] border-[#22c55e]/60 cursor-pointer'
-                          : 'bg-[#0f172a] text-[#475569] border-[#1e293b] cursor-not-allowed'
+                          : 'bg-[#0f172a] text-[#fde047] border-[#f59e0b]/40 cursor-not-allowed'
                       }`}
                     >
-                      {isRelicUnlocked
-                        ? `MOUNT ${boundRelicSlot.name.toUpperCase()}`
-                        : 'RELIC NOT YET ACQUIRED'}
+                      {!isRelicUnlocked
+                        ? 'RELIC NOT YET ACQUIRED'
+                        : devMode || isCheatMode
+                          ? `[DEV BYPASS] FUSE ${boundRelicSlot.name.toUpperCase()}`
+                          : '⚒ FUSE AT CYCLOPEAN RELIC FORGEMASTER (6,-1)'}
                     </button>
                   )}
                 </div>
@@ -700,15 +719,25 @@ export const SatchelArmoryTab: React.FC<SatchelArmoryTabProps> = ({
             </div>
             <button
               type="button"
+              disabled={!devMode && !isCheatMode}
               onClick={() => {
+                if (!devMode && !isCheatMode) return;
                 const ok = acquireAdditionalWeaponCopy(state, targetInstanceId, sayCtx);
                 if (ok) soundSystem.playPowerup();
                 else soundSystem.playMenuBeep();
                 notifyOrionStateChange();
               }}
-              className="px-2 py-0.5 bg-[#0f172a] hover:bg-[#1e293b] text-[#38bdf8] border border-[#38bdf8]/50 rounded-xs text-[9px] font-bold cursor-pointer"
+              className={`px-2 py-0.5 rounded-xs text-[9px] font-bold border ${
+                devMode || isCheatMode
+                  ? 'bg-[#0f172a] hover:bg-[#1e293b] text-[#38bdf8] border-[#38bdf8]/50 cursor-pointer'
+                  : 'bg-[#090d14] text-[#94a3b8] border-[#334155] cursor-not-allowed'
+              }`}
             >
-              + ACQUIRE 2ND COPY (PAIRED STANCE)
+              {devMode || isCheatMode
+                ? '+ [DEV BYPASS] ACQUIRE 2ND COPY (PAIRED)'
+                : isUniqueWeapon
+                  ? '2ND COPY: VISIT MAGITECH ARTIFICER (6,-1 / 8,0)'
+                  : '2ND COPY: VISIT CUSTOM OUTFITTER (4,0 / 6,-1)'}
             </button>
           </div>
 
@@ -1334,13 +1363,21 @@ export const SatchelArmoryTab: React.FC<SatchelArmoryTabProps> = ({
 
                       <div className="flex items-center justify-between gap-1 pt-1 border-t border-[#1e293b]/80">
                         <span className="text-[9px] text-[#cbd5e1]">
-                          {part.acquisitionSource === 'CRAFTED' ? 'Recipe: ' : ''}
+                          {part.acquisitionSource === 'CRAFTED' ? 'Master Crafter Recipe: ' : ''}
                           <b className="text-[#ffd27d]">{costLabel}</b>
                         </span>
                         <button
                           type="button"
-                          disabled={!validation.valid || isInstalledHere || isDomainSealedOnRelic}
+                          disabled={
+                            !validation.valid ||
+                            isInstalledHere ||
+                            isDomainSealedOnRelic ||
+                            (part.acquisitionSource === 'CRAFTED' && !devMode && !isCheatMode)
+                          }
                           onClick={() => {
+                            if (part.acquisitionSource === 'CRAFTED' && !devMode && !isCheatMode) {
+                              return;
+                            }
                             const nextId = installBespokeWeaponComponent(
                               state,
                               targetInstanceId,
@@ -1360,25 +1397,29 @@ export const SatchelArmoryTab: React.FC<SatchelArmoryTabProps> = ({
                               soundSystem.playMenuBeep();
                             }
                           }}
-                          className={`px-2 py-0.5 rounded-xs text-[9px] font-bold border cursor-pointer shrink-0 ${
+                          className={`px-2 py-0.5 rounded-xs text-[9px] font-bold border shrink-0 ${
                             isInstalledHere
                               ? 'bg-[#1e293b] text-[#fde047] border-[#fde047]/50 cursor-default'
                               : isDomainSealedOnRelic
                                 ? 'bg-[#1e1b4b] text-[#a78bfa] border-[#4c1d95]/50 cursor-not-allowed'
-                                : validation.valid
-                                  ? 'bg-[#052e16] hover:bg-[#14532d] text-[#86efac] border-[#22c55e]/60'
-                                  : 'bg-[#0f172a] text-[#475569] border-[#1e293b] cursor-not-allowed'
+                                : part.acquisitionSource === 'CRAFTED' && !devMode && !isCheatMode
+                                  ? 'bg-[#090d14] text-[#fb923c] border-[#fb923c]/40 cursor-not-allowed'
+                                  : validation.valid
+                                    ? 'bg-[#052e16] hover:bg-[#14532d] text-[#86efac] border-[#22c55e]/60 cursor-pointer'
+                                    : 'bg-[#0f172a] text-[#475569] border-[#1e293b] cursor-not-allowed'
                           }`}
                         >
                           {isInstalledHere
                             ? 'INSTALLED'
                             : isDomainSealedOnRelic
                               ? `SEALED (${part.domain})`
-                              : existingDomainSlot
-                                ? `REPLACE ${part.domain}`
-                                : part.acquisitionSource === 'CRAFTED'
-                                  ? `FORGE → ${isUniqueWeapon ? part.domain : `SLOT ${targetSlotForPart + 1}`}`
-                                  : `INSTALL → ${isUniqueWeapon ? part.domain : `SLOT ${targetSlotForPart + 1}`}`}
+                              : part.acquisitionSource === 'CRAFTED' && !devMode && !isCheatMode
+                                ? '⚒ FORGE AT MASTER CRAFTER (6,-1)'
+                                : existingDomainSlot
+                                  ? `REPLACE ${part.domain}`
+                                  : part.acquisitionSource === 'CRAFTED'
+                                    ? `[DEV] FORGE → ${isUniqueWeapon ? part.domain : `SLOT ${targetSlotForPart + 1}`}`
+                                    : `INSTALL → ${isUniqueWeapon ? part.domain : `SLOT ${targetSlotForPart + 1}`}`}
                         </button>
                       </div>
                     </div>
@@ -1798,6 +1839,11 @@ export const SatchelArmoryTab: React.FC<SatchelArmoryTabProps> = ({
         </div>
 
         <div className="flex items-center gap-2">
+          <span className="px-1.5 py-0.5 rounded-xs bg-[#052e16] text-[#86efac] border border-[#22c55e]/50 text-[8px] font-bold">
+            {devMode || isCheatMode
+              ? 'FIELD RIG + [DEV CRAFT BYPASS]'
+              : 'PORTABLE FIELD MAINTENANCE RIG (OWNED GEAR & GEMS ONLY)'}
+          </span>
           <span className="text-[9px] font-mono tabular-nums text-[#94a3b8]">
             Load <b className="text-[#fde047]">{loadMetrics.equippedWeight}/{loadMetrics.maxCapacity} WT</b> ({loadMetrics.loadPct}%)
           </span>
@@ -2514,10 +2560,12 @@ export const SatchelArmoryTab: React.FC<SatchelArmoryTabProps> = ({
                                 type="button"
                                 disabled={
                                   isEquipped ||
-                                  (!alreadyOwned && !forgeCheck.canForge)
+                                  (!alreadyOwned &&
+                                    (!forgeCheck.canForge || (!devMode && !isCheatMode)))
                                 }
                                 onClick={() => {
                                   if (!alreadyOwned) {
+                                    if (!devMode && !isCheatMode) return;
                                     const ok = forgeExteriorArmorPieceAtCyclopeanForge(
                                       state,
                                       piece.id,
@@ -2533,25 +2581,27 @@ export const SatchelArmoryTab: React.FC<SatchelArmoryTabProps> = ({
                                   const targetId = instances[0] || piece.id;
                                   setEquippedHardwareIdForSlot(activeHardwareSlot, targetId);
                                   sayCtx.say(
-                                    `FORGED & EQUIPPED ${piece.name.toUpperCase()} IN ${activeHardwareSlot.toUpperCase()}`
+                                    `EQUIPPED ${piece.name.toUpperCase()} IN ${activeHardwareSlot.toUpperCase()}`
                                   );
                                   notifyOrionStateChange();
                                 }}
-                                className={`px-2 py-0.5 rounded-xs text-[9px] font-bold border cursor-pointer shrink-0 ${
+                                className={`px-2 py-0.5 rounded-xs text-[9px] font-bold border shrink-0 ${
                                   isEquipped
                                     ? 'bg-[#1e293b] text-[#fde047] border-[#fde047]/50 cursor-default'
                                     : alreadyOwned
-                                      ? 'bg-[#052e16] hover:bg-[#14532d] text-[#86efac] border-[#22c55e]/60'
-                                      : forgeCheck.canForge
-                                        ? 'bg-[#431407] hover:bg-[#7c2d12] text-[#fdba74] border-[#f97316]/60'
-                                        : 'bg-[#0f172a] text-[#475569] border-[#1e293b] cursor-not-allowed'
+                                      ? 'bg-[#052e16] hover:bg-[#14532d] text-[#86efac] border-[#22c55e]/60 cursor-pointer'
+                                      : forgeCheck.canForge && (devMode || isCheatMode)
+                                        ? 'bg-[#431407] hover:bg-[#7c2d12] text-[#fdba74] border-[#f97316]/60 cursor-pointer'
+                                        : 'bg-[#090d14] text-[#fb923c] border-[#fb923c]/40 cursor-not-allowed'
                                 }`}
                               >
                                 {isEquipped
                                   ? 'EQUIPPED'
                                   : alreadyOwned
                                     ? 'EQUIP FORGED PIECE'
-                                    : '⚒ FORGE & EQUIP'}
+                                    : devMode || isCheatMode
+                                      ? '⚒ [DEV] FORGE & EQUIP'
+                                      : '⚒ FORGE AT MASTER CRAFTER (6,-1)'}
                               </button>
                             </div>
                           </div>
@@ -2665,10 +2715,12 @@ export const SatchelArmoryTab: React.FC<SatchelArmoryTabProps> = ({
                               disabled={
                                 isEquipped ||
                                 (!unlocked &&
-                                  !canCraft &&
-                                  !(isForgeBpPiece && forgeStatus?.canForge))
+                                  (!devMode && !isCheatMode
+                                    ? true
+                                    : !canCraft && !(isForgeBpPiece && forgeStatus?.canForge)))
                               }
                               onClick={() => {
+                                if (!unlocked && !devMode && !isCheatMode) return;
                                 if (!unlocked && isForgeBpPiece && forgeStatus?.canForge) {
                                   const ok = forgeExteriorArmorPieceAtCyclopeanForge(
                                     state,
@@ -2709,23 +2761,33 @@ export const SatchelArmoryTab: React.FC<SatchelArmoryTabProps> = ({
                                 );
                                 notifyOrionStateChange();
                               }}
-                              className={`px-2 py-0.5 rounded-xs text-[9px] font-bold border cursor-pointer ${
+                              className={`px-2 py-0.5 rounded-xs text-[9px] font-bold border ${
                                 isEquipped
                                   ? 'bg-[#1e293b] text-[#fde047] border-[#fde047]/50 cursor-default'
-                                  : unlocked || canCraft || (isForgeBpPiece && forgeStatus?.canForge)
-                                    ? 'bg-[#052e16] hover:bg-[#14532d] text-[#86efac] border-[#22c55e]/60'
-                                    : 'bg-[#0f172a] text-[#475569] border-[#1e293b] cursor-not-allowed'
+                                  : unlocked ||
+                                      ((devMode || isCheatMode) &&
+                                        (canCraft || (isForgeBpPiece && forgeStatus?.canForge)))
+                                    ? 'bg-[#052e16] hover:bg-[#14532d] text-[#86efac] border-[#22c55e]/60 cursor-pointer'
+                                    : 'bg-[#0f172a] text-[#94a3b8] border-[#1e293b] cursor-not-allowed'
                               }`}
                             >
                               {isEquipped
                                 ? 'EQUIPPED'
-                                : !unlocked && isForgeBpPiece
-                                  ? forgeStatus?.canForge
-                                    ? '⚒ FORGE & INSTALL'
-                                    : 'BLUEPRINT / MATS REQ'
-                                  : !unlocked && isCrafted
-                                    ? 'CRAFT & INSTALL'
-                                    : 'INSTALL'}
+                                : unlocked
+                                  ? 'INSTALL'
+                                  : !devMode && !isCheatMode
+                                    ? hw.subSystemOrigin === 'mech_unique_tech'
+                                      ? 'VISIT MAGITECH ARTIFICER (6,-1 / 8,0)'
+                                      : isForgeBpPiece || isCrafted
+                                        ? '⚒ VISIT MASTER CRAFTER (6,-1)'
+                                        : 'NOT YET SALVAGED'
+                                    : isForgeBpPiece
+                                      ? forgeStatus?.canForge
+                                        ? '⚒ [DEV] FORGE & INSTALL'
+                                        : 'BLUEPRINT / MATS REQ'
+                                      : isCrafted
+                                        ? '[DEV] CRAFT & INSTALL'
+                                        : 'LOCKED'}
                             </button>
                           </div>
                         </div>
@@ -2864,8 +2926,9 @@ export const SatchelArmoryTab: React.FC<SatchelArmoryTabProps> = ({
                       ) : (
                         <button
                           type="button"
-                          disabled={!canGenerate}
+                          disabled={!canGenerate || (!devMode && !isCheatMode)}
                           onClick={() => {
+                            if (!devMode && !isCheatMode) return;
                             const ok = generateEquipmentModWithGems(state, mod.id, sayCtx);
                             if (ok) {
                               eq.installedMods = eq.installedMods || {};
@@ -2876,13 +2939,15 @@ export const SatchelArmoryTab: React.FC<SatchelArmoryTabProps> = ({
                               soundSystem.playMenuBeep();
                             }
                           }}
-                          className={`px-2 py-0.5 rounded-xs text-[9px] font-bold border cursor-pointer ${
-                            canGenerate
-                              ? 'bg-[#3b0764] hover:bg-[#581c87] text-[#e9d5ff] border-[#c084fc]'
-                              : 'bg-[#0f172a] text-[#475569] border-[#1e293b] cursor-not-allowed'
+                          className={`px-2 py-0.5 rounded-xs text-[9px] font-bold border ${
+                            canGenerate && (devMode || isCheatMode)
+                              ? 'bg-[#3b0764] hover:bg-[#581c87] text-[#e9d5ff] border-[#c084fc] cursor-pointer'
+                              : 'bg-[#0f172a] text-[#94a3b8] border-[#1e293b] cursor-not-allowed'
                           }`}
                         >
-                          SYNTHESIZE & INSTALL
+                          {devMode || isCheatMode
+                            ? '[DEV] SYNTHESIZE & INSTALL'
+                            : '⚒ SYNTHESIZE AT MASTER CRAFTER (6,-1)'}
                         </button>
                       )}
                     </div>

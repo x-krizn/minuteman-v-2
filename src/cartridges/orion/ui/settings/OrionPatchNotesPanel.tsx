@@ -10,13 +10,40 @@ export interface OrionPatchNotesPanelProps {
   onBack?: () => void;
 }
 
-type PatchNotesSectionId = 'v211' | 'v21_systems' | 'tester_guide';
+type PatchNotesSectionId = 'v212' | 'v211' | 'v21_systems' | 'tester_guide';
 
 interface PatchBullet {
   title: string;
   summary: string;
   metricTag: string;
 }
+
+const V212_PATCH_ITEMS: PatchBullet[] = [
+  {
+    title: 'Portable Satchel Armory Field Maintenance vs. Heavy Town Forging',
+    metricTag: 'OWNED GEAR & GEMS IN FIELD',
+    summary:
+      'The portable Satchel [LOADOUT → ARMORY] workbench now operates as a dedicated Field Maintenance Rig: you can freely install, swap, or strip already-owned weapon components and internal sub-systems and socket/unsocket Gemstones (100% refund) anywhere in the field, while heavy Scrap + Gemstone synthesis and blueprint forging move to in-world Cyclopean Dwarf Vendors (with a Dev Mode field-craft bypass for testers).',
+  },
+  {
+    title: 'Four Cyclopean Dwarf Vendors Co-Located Inside the Forge Shop',
+    metricTag: 'BORDER TOWN FORGE [4,0] · ARTISAN BAILEY [6,-1]',
+    summary:
+      'All four specialized Cyclopean Vendors—the Custom Outfitter, Master Crafter, Magitech Artificer, and Relic Forgemaster—stand stationed together at their posts inside The Forge in Camelot Border Town (4,0) and The Artisan Bailey (6,-1). Interact with any vendor using [A] to open their dedicated forge & trade modal.',
+  },
+  {
+    title: 'Custom Outfitter & Bedivere’s Signet Ring Surcharge',
+    metricTag: '72 CUSTOM WEAPONS · +25% RING PENALTY AT [4,0]',
+    summary:
+      'The Cyclopean Custom Outfitter stocks all 72 canonical Custom weapon archetypes across the 8 weapon classes (25 Light / 35 Medium / 45 Heavy Scrap) plus field flasks and repair kits. In Camelot Border Town (4,0), carrying Sir Bedivere’s stolen Signet Ring without clearing the Orc Raid applies a +25% loyalist Scrap surcharge.',
+  },
+  {
+    title: 'Master Crafter, Magitech Artificer & Relic Forgemaster',
+    metricTag: 'BLUEPRINTS · 10:1 GEM CRUCIBLE · RELIC FUSION',
+    summary:
+      'The Master Crafter synthesizes all 29 Crafted Weapon Components, 17 Crafted Internal Sub-Systems, and 12 Cyclopean Armor Blueprint pieces (Sets 12–15). The Magitech Artificer hosts the 10:1 Gemstone Transmutation Crucible (moved exclusively from Campfires), 37 Magitech Relics, and 48 manufacturer sub-systems. The Relic Forgemaster binds Lore-Bound Companions (Scabbard of Avalon, Juuchi Yosamu, Medusa’s Head) and honors Lake of Fire Knives and Balmung.',
+  },
+];
 
 const V211_PATCH_ITEMS: PatchBullet[] = [
   {
@@ -92,22 +119,24 @@ const TESTER_GUIDE_ITEMS: PatchBullet[] = [
       'Top-left gauges display Layer 1 (AETH flat shave or ESHD pool + reboot countdown), GRD (Class III Physical Shield Guard Posture when blocking), Layer 2 ARM durability, Layer 3 FRAME integrity, ENR (stored Energy + blue pulse cycle progress tick along the bottom edge), and HEAT.',
   },
   {
-    title: 'Developer Telemetry Toggle (Dev Mode)',
+    title: 'Developer Telemetry & Field Craft Bypass (Dev Mode)',
     metricTag: 'F3 / BACKTICK OR PAUSE MENU',
     summary:
-      'Testers can toggle Developer Mode in the [START] Pause Menu or Settings to inspect exact BCU damage values, inertia Δv / stability deadbands, equipment IDs, and room coordinates.',
+      'Testers can toggle Developer Mode in the [START] Pause Menu or Settings (or press [F3] / [`]) to inspect exact BCU damage values, inertia Δv / stability deadbands, equipment IDs, and room coordinates, and to unlock the [DEV CRAFT BYPASS] inside the portable Satchel Armory.',
   },
 ];
 
 export const OrionPatchNotesPanel: React.FC<OrionPatchNotesPanelProps> = ({ onBack }) => {
-  const [activeTab, setActiveTab] = useState<PatchNotesSectionId>('v211');
+  const [activeTab, setActiveTab] = useState<PatchNotesSectionId>('v212');
 
   const items =
-    activeTab === 'v211'
-      ? V211_PATCH_ITEMS
-      : activeTab === 'v21_systems'
-        ? V21_OVERHAUL_ITEMS
-        : TESTER_GUIDE_ITEMS;
+    activeTab === 'v212'
+      ? V212_PATCH_ITEMS
+      : activeTab === 'v211'
+        ? V211_PATCH_ITEMS
+        : activeTab === 'v21_systems'
+          ? V21_OVERHAUL_ITEMS
+          : TESTER_GUIDE_ITEMS;
 
   return (
     <div className="flex-1 min-h-0 flex flex-col justify-between gap-2 text-[10px] font-mono text-[#e2e8f0] overflow-hidden">
@@ -118,11 +147,25 @@ export const OrionPatchNotesPanel: React.FC<OrionPatchNotesPanelProps> = ({ onBa
             PROJECT ORION — PATCH NOTES &amp; TESTER BRIEFING
           </div>
           <div className="text-[9px] text-[#94a3b8]">
-            Build v2.1.1 Combat, Shield &amp; Reactor Balance Update · Player-Facing Overview
+            Build v2.1.2 Vendor &amp; Forge Architecture Update · Player-Facing Overview
           </div>
         </div>
 
-        <div className="flex items-center gap-1">
+        <div className="flex flex-wrap items-center gap-1">
+          <button
+            type="button"
+            onClick={() => {
+              soundSystem.playSelect();
+              setActiveTab('v212');
+            }}
+            className={`px-2 py-1 rounded-xs text-[9px] font-bold border cursor-pointer transition-colors ${
+              activeTab === 'v212'
+                ? 'bg-[#1e293b] text-[#ffd27d] border-[#f59e0b]'
+                : 'bg-[#090d16] text-[#94a3b8] border-[#1e293b] hover:border-[#475569]'
+            }`}
+          >
+            v2.1.2 Vendors &amp; Forge
+          </button>
           <button
             type="button"
             onClick={() => {
@@ -192,7 +235,7 @@ export const OrionPatchNotesPanel: React.FC<OrionPatchNotesPanelProps> = ({ onBa
 
       {/* Footer Bar */}
       <div className="pt-1.5 border-t border-[#1e293b] flex items-center justify-between text-[9px] text-[#94a3b8] shrink-0">
-        <span>ACTIVE BUILD: v2.1.1 · BELLDOR EXPEDITION</span>
+        <span>ACTIVE BUILD: v2.1.2 · BELLDOR EXPEDITION</span>
         {onBack && (
           <button
             type="button"

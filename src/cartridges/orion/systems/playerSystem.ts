@@ -3330,6 +3330,17 @@ export function updatePlayerSystem(
   const h = input.held;
   const stick = input.stick;
 
+  // Intercept input if an in-world Cyclopean Vendor & Forge modal is currently open
+  if (state.activeVendorModal) {
+    if (p.b) {
+      state.activeVendorModal = null;
+      soundSystem.playMenuBeep();
+      notifyOrionStateChange();
+    }
+    updateParticles(state, dt);
+    return true;
+  }
+
   // Intercept input if the Campfire Gemstone Exchange modal is currently open
   if (state.campfireGemExchangeOpen) {
     if (p.b) {

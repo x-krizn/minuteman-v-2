@@ -4,6 +4,23 @@
  */
 
 import { EnemySpawnMap, EnemySpawnOverride, EnemyWikiDefinition } from '../../types';
+import {
+  applyEnemyLoadoutAtSpawn,
+  BELLDOR_ENEMY_EQUIPMENT_LOADOUTS,
+  getEnemyEquipmentLoadout,
+  getEnemyLoadoutDropPool,
+  getEnemyLoadoutGemPool,
+  resolveEnemyLoadoutCombatProfile,
+} from './belldor/enemyLoadouts';
+
+export {
+  applyEnemyLoadoutAtSpawn,
+  BELLDOR_ENEMY_EQUIPMENT_LOADOUTS,
+  getEnemyEquipmentLoadout,
+  getEnemyLoadoutDropPool,
+  getEnemyLoadoutGemPool,
+  resolveEnemyLoadoutCombatProfile,
+};
 
 // [ORION-ANCHOR: ENEMY-GLOB-REGISTRY]
 // Auto-discover all enemy entity modules in this directory (including subfolders) via Vite import.meta.glob
@@ -37,6 +54,12 @@ for (const [path, mod] of Object.entries(modules)) {
   if (path === './index.ts') continue;
   for (const exportedValue of Object.values(mod)) {
     if (isEnemyWikiDefinition(exportedValue)) {
+      const canonicalLoadout =
+        exportedValue.equipmentLoadout || BELLDOR_ENEMY_EQUIPMENT_LOADOUTS[exportedValue.type];
+      if (canonicalLoadout) {
+        exportedValue.equipmentLoadout = canonicalLoadout;
+        exportedValue.equipmentLootPool = getEnemyLoadoutDropPool(exportedValue.type);
+      }
       ENEMY_REGISTRY[exportedValue.type] = exportedValue;
       if (exportedValue.spawnChar) {
         const existing = CHAR_TO_ENEMY_TYPE[exportedValue.spawnChar];

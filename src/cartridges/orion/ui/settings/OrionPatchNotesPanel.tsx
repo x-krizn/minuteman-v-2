@@ -43,6 +43,18 @@ const V212_PATCH_ITEMS: PatchBullet[] = [
     summary:
       'The Master Crafter synthesizes all 29 Crafted Weapon Components, 17 Crafted Internal Sub-Systems, and 12 Cyclopean Armor Blueprint pieces (Sets 12–15). The Magitech Artificer hosts the 10:1 Gemstone Transmutation Crucible (moved exclusively from Campfires), 37 Magitech Relics, and 48 manufacturer sub-systems. The Relic Forgemaster binds Lore-Bound Companions (Scabbard of Avalon, Juuchi Yosamu, Medusa’s Head) and honors Lake of Fire Knives and Balmung.',
   },
+  {
+    title: 'Three-Faction Belldor Enemy Equipment, Active Feats & Forge Blueprint Drops',
+    metricTag: 'ICHOR L3 · MANA L2 · ETHER L1 · SETS 12–15 BLUEPRINTS',
+    summary:
+      'All Belldor enemies and bosses now deploy their exact three-faction kits—Novarin Orc Warbands (Ichor / High Layer 3 Frame HP), Camelot Knights & Grail Champions (Mana / High Layer 2 Armor), and Æther & Bog Creatures (Ether / High Layer 1 Shields). Defeating enemies rolls drops directly from their equipped weapons, looted weapon components (wmod_*), non-crafted hardware, and socketed gemstones, while Novarin Orcs and Grail Knights wearing Sets 12–15 drop their Forge Armor Blueprints (bp_armor_*) to craft at the Cyclopean Master Crafter (inspectable in CODEX → BESTIARY).',
+  },
+  {
+    title: 'Sir Tristan Reworked into Canonical Dawnblade Duelist',
+    metricTag: 'HL-110 DAWNBLADE · TI-110 AEGIS BUCKLER · SET 12',
+    summary:
+      'Sir Tristan has been rebuilt from a kiting archer into his canonical Grail Knight Dawnblade Duelist doctrine: clad in Set 12 Camelot Knight Errant plate and S-04 Knightly Bastard-Sword posture, he advances behind his TI-110 Aegis Buckler frontal guard and unleashes HL-110 Dawnblade melee counter-lunges paired with Conduit-Vented golden beam-cleave waves.',
+  },
 ];
 
 const V211_PATCH_ITEMS: PatchBullet[] = [

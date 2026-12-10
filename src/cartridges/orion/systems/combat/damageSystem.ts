@@ -4,6 +4,7 @@
  */
 
 import { soundSystem } from '../../../../engine/core/soundSystem';
+import { resolveEnemyLoadoutCombatProfile } from '../../database/enemies/belldor/enemyLoadouts';
 import {
   doesPilotMeetFeatEquipmentRequirement,
   evaluateActiveSpecialistStance,
@@ -882,7 +883,7 @@ export function resolveEnemyMeleeAttacks(
   for (const e of state.enemies) {
     if (e.type === 'bog_poe') continue;
     if (e.type === 'town_npc' && e.npcDisposition !== 'feral') continue;
-    if (e.type === 'orc_scout' || e.type === 'tristan_knight') continue;
+    if (e.type === 'orc_scout') continue;
 
     if (
       e.state === 'attack' &&
@@ -901,6 +902,9 @@ export function resolveEnemyMeleeAttacks(
           // Normal Sir Bors: Heavy frontal mace/maul slam impact zone
           isHit = isTargetInImpactZone(e.x, e.y, ang, 12, 20, state.x, state.y);
         }
+      } else if (e.type === 'tristan_knight') {
+        // Sir Tristan (Dawnblade Duelist): HL-110 Dawnblade radiant cleave lunge arc
+        isHit = isTargetInDirectionalArc(e.x, e.y, ang, 27, Math.PI * 0.82, state.x, state.y);
       } else if (e.type === 'percival_knight' || e.type === 'camelot_knight') {
         // Sir Percival / Camelot Knight-Errant: Wide directional shield-wall charge bash / broadsword cleave
         isHit = isTargetInDirectionalArc(e.x, e.y, ang, 26, Math.PI * 0.8, state.x, state.y);
@@ -929,16 +933,38 @@ export function resolveEnemyMeleeAttacks(
       if (isHit) {
         e.hasStruckThisAttack = true;
         e.stateTimer = 0.05;
-        let hitDamage = e.damage;
+        const enemyLoadoutProf = resolveEnemyLoadoutCombatProfile(e, state);
+        const hitDmgType = enemyLoadoutProf.effectiveDamageType;
+        let hitDamage = Math.round(e.damage * enemyLoadoutProf.outgoingDamageMult);
         if (e.type === 'bors_knight') {
           e.hitsLanded = (e.hitsLanded || 0) + 1;
-          hitDamage = Math.round(e.damage * (1 + 0.1 * (e.hitsLanded - 1)));
+          hitDamage = Math.round(hitDamage * (1 + 0.1 * (e.hitsLanded - 1)));
+        }
+
+        // M-06 Radiant Cleave / Conduit-Vented Crossguard: bonus Wave arc trail on melee strike
+        if (enemyLoadoutProf.emitsRadiantWaveArc) {
+          state.bladeTrails = state.bladeTrails || [];
+          state.bladeTrails.push({
+            x: e.x,
+            y: e.y,
+            z: e.z + 2,
+            angle: ang,
+            arcSpan: Math.PI * 0.85,
+            radius: 30,
+            width: 14,
+            style: 'slash',
+            color: '#38bdf8',
+            coreColor: '#e0f2fe',
+            life: 0.22,
+            maxLife: 0.22,
+            isEnemy: true,
+          });
         }
 
         // v2.1.1 §4 (Rule P-08 Amendment): Multiplicative Non-Guard DR Capped at 35% (multiplier >= 0.65)
         const nonGuardDrMult = computeCappedPlayerNonGuardDamageMultiplier(
           state,
-          e.damageType
+          hitDmgType
         );
         hitDamage = Math.max(1, Math.round(hitDamage * nonGuardDrMult));
         const activeHooks = getActiveLegendaryEngineHooks(state);
@@ -1133,11 +1159,14 @@ export function resolveEnemyMeleeAttacks(
               state.armor,
               state.frame,
               hitDamage,
-              e.damageType,
+              hitDmgType,
               undefined,
               buildPlayerDamageLayerOptions(state, ctx, {
                 activePhysicalGuard: true,
                 physicalGuardMultiplier: 1.0,
+                thrPierceDelta: enemyLoadoutProf.thrPierceDelta,
+                durShredMultiplier: enemyLoadoutProf.durShredMultiplier,
+                shieldDamageMultiplier: enemyLoadoutProf.shieldDamageMultiplier,
               })
             );
           } else {
@@ -1151,9 +1180,13 @@ export function resolveEnemyMeleeAttacks(
                 state.armor,
                 state.frame,
                 blockedDamage,
-                e.damageType,
+                hitDmgType,
                 undefined,
-                buildPlayerDamageLayerOptions(state, ctx)
+                buildPlayerDamageLayerOptions(state, ctx, {
+                  thrPierceDelta: enemyLoadoutProf.thrPierceDelta,
+                  durShredMultiplier: enemyLoadoutProf.durShredMultiplier,
+                  shieldDamageMultiplier: enemyLoadoutProf.shieldDamageMultiplier,
+                })
               );
             }
           }
@@ -1178,7 +1211,9 @@ export function resolveEnemyMeleeAttacks(
             eProf.baseWeight,
             enemyAttackMu,
             eProf.commitment
-          ) * shockDampMult;
+          ) *
+          enemyLoadoutProf.impulseMultiplier *
+          shockDampMult;
 
         const playerProf = resolvePlayerInertiaProfile(state);
         // Directional Charge Bonus (§6): only applies while player is moving TOWARD the incoming hit!
@@ -1305,14 +1340,26 @@ export function resolveEnemyMeleeAttacks(
           const reflectDmg = Math.max(2, Math.round(hitDamage * 0.35));
           applyDamageToLayers(e.shields, e.armor, e.frame, reflectDmg, 'Impact');
         }
+        if (enemyLoadoutProf.inflictsSuppression) {
+          state.recoilRestrictionTimer = Math.max(
+            state.recoilRestrictionTimer || 0,
+            0.55
+          );
+          state.recoilSpeedMult = Math.min(state.recoilSpeedMult || 1.0, 0.72);
+        }
         applyDamageToLayers(
           state.shields,
           state.armor,
           state.frame,
           hitDamage,
-          e.damageType,
+          hitDmgType,
           (count, color) => ctx.spawnParticles(state.x, state.y, state.z + 8, count, color, ''),
-          buildPlayerDamageLayerOptions(state, ctx, { incomingImpulseJ: impulseJ })
+          buildPlayerDamageLayerOptions(state, ctx, {
+            incomingImpulseJ: impulseJ,
+            thrPierceDelta: enemyLoadoutProf.thrPierceDelta,
+            durShredMultiplier: enemyLoadoutProf.durShredMultiplier,
+            shieldDamageMultiplier: enemyLoadoutProf.shieldDamageMultiplier,
+          })
         );
 
         // 2.A3 Selfless Sacrifice: Lethal hit prevention at 15 HP with 50% Energy Shield / re-ignited Basic Field + 4s overload immunity & 100% Guard Posture (45s CD)

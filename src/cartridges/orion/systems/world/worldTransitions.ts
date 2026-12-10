@@ -969,7 +969,7 @@ function spawnDynamicNodeFeatures(
           ]
         : [
             { type: 'percival_knight', title: `Drifting Grail Warden (Depth ${depth} Boss)` },
-            { type: 'tristan_knight', title: `Mist-Stalker Ranger (Depth ${depth} Boss)` },
+            { type: 'tristan_knight', title: `Mist-Bound Dawnblade (Depth ${depth} Boss)` },
             { type: 'bors_knight', title: `Desynchronized Berserker (Depth ${depth} Boss)` },
           ];
       const pick = fogBossPool[node.id.length % fogBossPool.length];

@@ -18,6 +18,38 @@ import type {
 import type { OrionState } from './state';
 
 /**
+ * Canonical Equipment, Hardware, Component, Gemstone, and Active Feat Loadout for an enemy combatant.
+ * Governs both live combat behavior (weapon movesets, shield/armor stats, active feat modifiers)
+ * and direct loadout-driven drop tables upon defeat.
+ */
+export interface EnemyEquipmentLoadout {
+  /** Primary Main Hand weapon ID (`slot1`) */
+  mainWeaponId: string;
+  /** Optional Side Hand weapon or Class III Physical Shield ID (`slot2`) */
+  sideWeaponId?: string | null;
+  /** Optional Dorsal Aux Carrier or Class II Advanced Energy Shield ID (`slot3`) */
+  auxWeaponId?: string | null;
+  /** Optional additional variant weapons carried in this archetype's field kit (eligible for loadout drops) */
+  variantWeaponIds?: string[];
+  /** Exterior Armor & Internal Sub-System hardware IDs equipped on this enemy's chassis */
+  hardwareIds: string[];
+  /** Bespoke Weapon Component IDs (`wmod_*`, looted field salvage) installed on the enemy's weapons */
+  installedComponentIds: string[];
+  /** Canonical Gemstone IDs socketed into the enemy's weapons and hardware */
+  socketedGemIds: string[];
+  /** Active Feat & Martial Technique IDs (`Trees 0–5` & `Bucket A: M-01..M-15`) enacted in combat */
+  activeFeatIds: string[];
+  /** Optional active Specialist Martial Codex ID (`Bucket B: S-01..S-18`) */
+  activeCodexId?: string | null;
+  /** Emergent Historical Meta-Class / Tactical Doctrine title */
+  doctrineTitle: string;
+  /** Optional Cyclopean Dwarf Forge Armor Blueprint ID (`bp_armor_*`) unlocked on kill when this enemy wears Sets 12–15 (`forge_blueprint`) */
+  blueprintDropId?: string;
+  /** Base probability (`0.0..1.0`) to roll an equipment/component drop from this enemy's loadout on defeat */
+  dropBaseChance?: number;
+}
+
+/**
  * Enemy / NPC / Spirit Entity.
  */
 export interface EnemyEntity {
@@ -113,6 +145,14 @@ export interface EnemyEntity {
   ccDrWindowTimer?: number;
   /** v2.1.1 §3: Remaining seconds of 3.0s Unstoppable Grace after 3rd Hard CC within 6.0s */
   unstoppableTimer?: number;
+  /** Canonical equipped weapon, hardware, component, gem, and active feat loadout */
+  equipmentLoadout?: EnemyEquipmentLoadout;
+  /** Current combo step index (0..N-1) when executing weapon moveset combos */
+  comboStepIndex?: number;
+  /** Remaining seconds of active frontal physical shield guard or stance defense */
+  activeGuardTimer?: number;
+  /** True when enemy's 2.A3 Selfless Sacrifice or lethal-save feat has already triggered */
+  selflessSacrificeUsed?: boolean;
 }
 
 /**
@@ -160,6 +200,8 @@ export interface EnemyWikiDefinition {
   equipmentLootPool?: string[];
   /** Base chance (0..1) for this enemy to drop a weapon/equipment piece from its pool */
   equipmentDropChance?: number;
+  /** Canonical equipped weapon, hardware, component, gem, and active feat loadout */
+  equipmentLoadout?: EnemyEquipmentLoadout;
   /** Optional embedded Base64 PNG sprite or grid animation/directional spritesheet */
   sprite?: Base64SpriteConfig;
   shouldSkipSpawn?: (state: OrionState) => boolean;

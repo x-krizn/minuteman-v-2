@@ -158,11 +158,11 @@ The road out of the bog drops you at the outer edge of a large contested settlem
 
 | Knight | Fights as | What to expect |
 | --- | --- | --- |
-| **Percival**, Grail Knight | A guardian. A shield wall that has to be flanked or broken, and a charge that closes distance. | Protects his comrades. Recovers shields when badly hurt, so don't let up. |
-| **Tristan**, Corrupted Ranger | A kiting archer. Volleys of arrows, smoke to escape corners, and a sight that finds you behind cover. | Fragile if you catch him. Punishes anyone who sits still. |
-| **Bors**, Berserk Striker | A relentless brawler who grows stronger with every hit he lands. | Turns enraged at half health. His killing lunge is telegraphed, and deadly if you miss it. |
+| **Percival**, Phalanx Guardian | A guardian wielding `HL-310 Sarissa Pike`, `TI-400 Aegis Scutum`, and `TI-350 Radiant Corona`. A shield wall that has to be flanked or broken, and a charge that closes distance. | Protects his comrades. Recovers shields when badly hurt, so don't let up. |
+| **Tristan**, Dawnblade Duelist | A swift Camelot duelist wielding `HL-110 Dawnblade` and `TI-110 Aegis Buckler` in `S-04 Knightly Bastard` posture. Advances behind a frontal buckler guard and unleashes radiant beam-cleave lunges. | Parries frontal pressure and punishes sloppy spacing with Conduit-Vented golden beam waves. |
+| **Bors**, Siege Bulwark | A relentless brawler wielding `Bastard Sword`, `Aegis Pavise Tower Shield`, and `CL-150 Ward Mote` who grows stronger with every hit he lands. | Turns enraged at half health. His killing lunge is telegraphed, and deadly if you miss it. |
 
-You can take them one at a time, or all at once for a better reward, a feat called **Knight's Oath**, which gives permanent bonus damage against Camelot's enemies.
+You can take them one at a time, or all at once for a better reward, a feat called **Knight's Oath**, which gives permanent bonus damage against Camelot's enemies. Defeating the corrupted Grail Knights also drops the **Camelot Knight Errant Armor Blueprint** (`Set 12`) to craft at the Cyclopean Master Crafter inside The Forge.
 
 **The Dungeon Vestibule.** Inside the walled Crypt Vestibule of the South Cathedral Courtyard Graveyard (`4,2`) and the Cathedral Sanctum (`5,0`), sealed great doors (`M`) guard the descent toward the Camelot Waygate (`6,0`). There are three ways to unseal them:
 

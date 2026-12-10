@@ -1310,6 +1310,15 @@ export function isEquipmentUnlocked(state: OrionState, itemIdOrName: string): bo
   if (targetBase === 'leg_lake_of_fire_knife' && state.flags?.golem_gatekeepers_defeated) return true;
   if (targetBase === 'leg_balmung' && state.flags?.siegfried_defeated) return true;
 
+  const bespokeMod = BESPOKE_WEAPON_COMPONENT_BY_ID[targetBase];
+  if (bespokeMod) {
+    if ((eq?.ownedLootedComponents?.[bespokeMod.id] || 0) > 0) return true;
+  }
+
+  if (targetBase.startsWith('bp_armor_')) {
+    if ((eq?.unlockedBlueprints || []).includes(targetBase)) return true;
+  }
+
   return false;
 }
 
@@ -1320,6 +1329,11 @@ export function getOwnedWeaponCount(state: OrionState, itemIdOrName: string): nu
   if (!itemIdOrName) return 0;
   const normKey = normalizeEquipmentInstanceKey(itemIdOrName);
   const { baseId } = parseEquipmentInstanceId(normKey);
+  const bespokeMod = BESPOKE_WEAPON_COMPONENT_BY_ID[baseId];
+  if (bespokeMod) {
+    if (state.bypassProgressionGates || state.room === '-4,0') return 2;
+    return getOwnedLootedComponentCount(state, bespokeMod.id);
+  }
   const wDef = getWeaponDefinition(baseId);
   if (state.bypassProgressionGates || state.room === '-4,0') {
     if (wDef?.legendarySpec?.maxObtainableCopies) {

@@ -1,0 +1,903 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import { DamageType, EnemyEntity, EnemyEquipmentLoadout, OrionState } from '../../../types';
+import { getWeaponDefinition, isPhysicalShieldEquipment } from '../../equipment/weapons';
+import { findHardwareItemByNameOrId } from '../../equipment/chassis_hardware';
+import { BESPOKE_WEAPON_COMPONENT_BY_ID } from '../../progression/weaponComponentCatalog';
+
+/**
+ * Canonical Equipment, Weapon Component, Hardware, Gemstone, and Active Feat Loadouts
+ * for all Belldor Enemy Archetypes, Named Grail Knights, Relic Guardians, and Regional Bosses.
+ *
+ * Architectural Law ("What You Fight Is What You Drop"):
+ * 1. Every Belldor enemy's active combat stats, weapon moveset behavior, Layer 1/2/3 defenses,
+ *    and active feat modifiers derive directly from their `EnemyEquipmentLoadout`.
+ * 2. When defeated, `resolveContextualEquipmentDrop` and `resolveContextualGemPool` roll directly
+ *    from the defeated enemy's equipped loadout items and socketed gemstones.
+ */
+export const BELLDOR_ENEMY_EQUIPMENT_LOADOUTS: Record<string, EnemyEquipmentLoadout> = {
+  // ─── 1. ÆTHER & BOG CREATURES (HIGH LAYER 1 SHIELDS · ETHER FAMILY) ─────────
+  bog_crawler: {
+    mainWeaponId: 's2_turbine_khopesh',
+    sideWeaponId: 's4_whisper_wakizashi',
+    auxWeaponId: 'n20_rotary_bandolier',
+    variantWeaponIds: [
+      'curved_03_khopesh',
+      'curved_01_wakizashi',
+      's3_viper_partisan',
+      'arc_conductor',
+      'n12_plumbata_pod',
+    ],
+    hardwareIds: [
+      'sensory_a_mat_copper_capacitor',
+      'sensory_b_inertial_gyro_telemetry',
+      'optics_mat_quartz_vent_lens',
+      'actuators_mat_torsion_counterweight',
+      'legs_mat_baffled_radiator_strut',
+    ],
+    installedComponentIds: [
+      'wmod_curved_serrated_sawback',
+      'wmod_curved_canted_duelling_hilt',
+      'wmod_carrier_rotary_indexing_feed',
+    ],
+    socketedGemIds: ['hematite', 'spinel', 'charoite'],
+    activeFeatIds: [
+      'dynamic_engagement',
+      'deft_advance',
+      'tree1_light_frame',
+      'tree1_light_weapons',
+      'backstab_mastery',
+    ],
+    activeCodexId: 'daisho_specialist',
+    doctrineTitle: 'Mire Ambush Skirmisher (S-01 Daisho / Hook-Lunge)',
+    dropBaseChance: 0.22,
+  },
+
+  bog_wurm: {
+    mainWeaponId: 'caster_03_arc',
+    sideWeaponId: 'arc_conductor',
+    auxWeaponId: 'vx10_eclipse_disc',
+    variantWeaponIds: [
+      'ls900_swordspear',
+      'wz450_sparkstrike',
+      'wz310_aether_spatha',
+    ],
+    hardwareIds: [
+      'coreplate_shadowcraft_recon',
+      'head_vx_veilsight_helm',
+      'arms_shadowcraft_silencer',
+      'reactor_vx_phantom_mk3',
+      'rstore_crafted_kyanite_stack',
+      'rdisch_crafted_rubellite_rail',
+      'rload_vx_phase_siphon',
+      'optics_veilsight',
+      'sensory_a_vx_phantom_net',
+      'sensory_b_vx_echonull',
+      'arms_vx_whisperblade_gauntlets',
+      'legs_crafted_charoite_featherstep',
+    ],
+    installedComponentIds: [
+      'wmod_caster_concussive_pulse_barrel',
+      'wmod_caster_cyclic_capacitor',
+      'wmod_caster_finned_heatsink',
+      'wmod_caster_wide_scatter_diffuser',
+      'wmod_caster_overclocked_coil',
+    ],
+    socketedGemIds: ['rubellite', 'kyanite', 'charoite', 'moonstone'],
+    activeFeatIds: [
+      'shadow_step',
+      'deft_advance',
+      'backstep',
+      'surgical_precision',
+      'phantom_strike',
+      'healing_shadow',
+      'phase_beam',
+      'void_strike',
+      'sidearm_twin_link',
+    ],
+    activeCodexId: 'scepter_orb_specialist',
+    doctrineTitle: 'Submerged Bog & Reliquary Wurm (Ether L1 · Set 3 Shadowcraft Recon · S-18 Scepter & Spellblade)',
+    dropBaseChance: 0.45,
+  },
+
+  // ─── 2. NOVARIN ORC WARBANDS (HIGH LAYER 3 FRAME HP · ICHOR FAMILY) ─────────
+  orc_scout: {
+    mainWeaponId: 'curved_06_kilij',
+    sideWeaponId: 'm300_cantabrian_recurve',
+    auxWeaponId: 'carrier_03_yebira',
+    variantWeaponIds: ['sv12_viper', 'vx15_ghost_yebira'],
+    hardwareIds: [
+      'plating_novarin_outrider',
+      'head_novarin_outrider',
+      'arms_novarin_outrider',
+      'reactor_pnsy_turbine_mk4',
+      'rstore_vx_micro_cell',
+      'rdisch_pnsy_overcurrent_relay',
+      'rload_crafted_spinel_flywheel',
+      'optics_embersight',
+      'sensory_a_federated_t7',
+      'sensory_b_federated_echopulse',
+      'actuators_crafted_spinel_overdrive',
+      'legs_bwi_gatecrasher',
+    ],
+    installedComponentIds: [
+      'wmod_curved_broadened_belly',
+      'wmod_curved_canted_duelling_hilt',
+      'wmod_curved_resonance_core',
+      'wmod_bow_sinew_cord',
+      'wmod_bow_weighted_riser',
+      'wmod_carrier_dual_feed_hopper',
+      'wmod_carrier_rotary_indexing_feed',
+      'wmod_carrier_counter_balanced_frame',
+    ],
+    socketedGemIds: ['hematite', 'spinel', 'carnelian', 'charoite'],
+    activeFeatIds: [
+      'dynamic_engagement',
+      'momentum_guard',
+      'suppression_chainfire',
+      'suppression_link',
+      'backstab_mastery',
+      'assassinate',
+      'phantom_sniper',
+    ],
+    activeCodexId: 'mounted_archer_specialist',
+    blueprintDropId: 'bp_armor_novarin_outrider',
+    doctrineTitle: 'Novarin Orc Outrider & Bog Scout (Ichor L3 · Set 13 Steppe Outrider · S-14 Mounted Archer)',
+    dropBaseChance: 0.28,
+  },
+
+  orc_warrior: {
+    mainWeaponId: 'hafted_09_battle',
+    sideWeaponId: 's2_turbine_khopesh',
+    auxWeaponId: 'carrier_01_bandolier',
+    variantWeaponIds: ['b25_brushcutter', 'n20_rotary_bandolier'],
+    hardwareIds: [
+      'plating_novarin_keshig',
+      'head_novarin_keshig',
+      'arms_novarin_keshig',
+      'reactor_pnsy_turbine_mk4',
+      'rstore_cd_lodestone_bank',
+      'rdisch_pnsy_overcurrent_relay',
+      'rload_rad_kinetic_dynamo',
+      'optics_embersight',
+      'sensory_a_nds_arcpulse',
+      'sensory_b_federated_echopulse',
+      'arms_cd_striker_vambraces',
+      'legs_bwi_gatecrasher',
+    ],
+    installedComponentIds: [
+      'wmod_hafted_flanged_crown',
+      'wmod_hafted_steel_langets',
+      'wmod_hafted_lead_ballast_cap',
+      'wmod_curved_canted_duelling_hilt',
+      'wmod_curved_heavy_guard_disc',
+      'wmod_carrier_concussive_shock_charge',
+      'wmod_carrier_quick_draw_latch',
+      'wmod_carrier_blast_dampened_housing',
+    ],
+    socketedGemIds: ['hematite', 'spinel', 'carnelian'],
+    activeFeatIds: [
+      'dynamic_engagement',
+      'momentum_guard',
+      'attrition_riposte',
+      'suppression_chainfire',
+      'reactive_overload',
+      'suppression_link',
+      'sidearm_twin_link',
+      'cleave_counter',
+      'assassinate',
+    ],
+    activeCodexId: 'viking_raider_specialist',
+    blueprintDropId: 'bp_armor_novarin_keshig',
+    doctrineTitle: 'Novarin Keshig War-Chief (Ichor L3 · Set 14 Royal Keshig · S-07 Viking Raider)',
+    dropBaseChance: 0.34,
+  },
+
+  // Special Loadout Override for Mire Chieftain Gorgath (`2,-2` Relic Guardian III)
+  bog_relic_boss_3: {
+    mainWeaponId: 'b55_skjaldborg_axe',
+    sideWeaponId: 'm350_mauler',
+    auxWeaponId: 'ln1200_avalanche',
+    variantWeaponIds: ['b80_doppelsoldner_greatsword', 'lg950_tomahawk'],
+    hardwareIds: [
+      'plating_novarin_tarkhan',
+      'head_novarin_tarkhan',
+      'arms_novarin_tarkhan',
+      'reactor_rad_battleheart_mk5',
+      'rstore_cd_lodestone_bank',
+      'rdisch_arc_flux_busbar',
+      'rload_crafted_hematite_turbine',
+      'optics_be_foresight',
+      'sensory_a_nds_arcpulse',
+      'sensory_b_nds_echostorm',
+      'actuators_crafted_carnelian_piston',
+      'legs_crafted_carnelian_outriggers',
+    ],
+    installedComponentIds: [
+      'wmod_hafted_ash_haft',
+      'wmod_caster_wide_scatter_diffuser',
+      'wmod_caster_magnetic_recoil_stock',
+      'wmod_carrier_blast_dampened_housing',
+    ],
+    socketedGemIds: ['hematite', 'spinel', 'carnelian', 'titanite'],
+    activeFeatIds: [
+      'momentum_guard',
+      'wake_stabilizer',
+      'inertia_management',
+      'suppression_chainfire',
+      'reactive_overload',
+      'overclock_guard',
+      'overclock_barrage',
+      'suppression_link',
+      'attrition_guard',
+      'siege_ward',
+      'main_weapon_twin_link',
+      'avalanche_surge',
+    ],
+    activeCodexId: 'artillery_battery_specialist',
+    blueprintDropId: 'bp_armor_novarin_tarkhan',
+    doctrineTitle: 'Novarin Iron Tarkhan & Mire Chieftain Gorgath (Ichor L3 · Set 15 Iron Tarkhan · S-17 Siege Battery)',
+    dropBaseChance: 1.0,
+  },
+
+  // ─── 3. CAMELOT KNIGHTS & CORRUPTED GRAIL CHAMPIONS (HIGH LAYER 2 ARMOR · MANA FAMILY) ───
+  camelot_knight: {
+    mainWeaponId: 'short_spear',
+    sideWeaponId: 'heater_shield',
+    auxWeaponId: 'carrier_07_plumbata',
+    variantWeaponIds: ['shield_02_heater', 'n12_plumbata_pod', 'n60_limitanei_spatha'],
+    hardwareIds: [
+      'coreplate_dawnforge_guardian',
+      'head_aegis_halo_dome',
+      'arms_solbright_cleaver',
+      'reactor_ti_manaheart_mk4',
+      'rstore_cd_lodestone_bank',
+      'rdisch_ti_aegis_shunt',
+      'rload_sanc_harmonic_cycler',
+      'optics_aegis_radiant',
+      'sensory_a_solbright_flux',
+      'sensory_b_aegis_lightveil',
+      'arms_aegis_radiant_vambraces',
+      'legs_dawnforge_stabilizer',
+    ],
+    installedComponentIds: [
+      'wmod_spear_narrow_bodkin',
+      'wmod_spear_iron_shod_haft',
+      'wmod_spear_bronze_sauroter',
+      'wmod_shield_hardened_rim',
+      'wmod_shield_forearm_straps',
+      'wmod_shield_reactive_vent_lattice',
+      'wmod_carrier_ap_sabot_pack',
+      'wmod_carrier_quick_draw_latch',
+      'wmod_carrier_blast_dampened_housing',
+    ],
+    socketedGemIds: ['moonstone', 'titanite', 'demantoid'],
+    activeFeatIds: [
+      'momentum_guard',
+      'off_hand_deflection',
+      'stabilizer_pulse',
+      'radiant_ward_flare',
+      'siege_ward',
+      'unyielding_bulwark',
+      'shield_charge',
+      'guarded_fire',
+    ],
+    activeCodexId: 'phalanx_specialist',
+    doctrineTitle: 'Border Town Loyalist Sentry & Garrison Spear-Guard (Mana L2 · Set 2 Dawnforge Guardian · S-05 Spear & Shield)',
+    dropBaseChance: 0.38,
+  },
+
+  percival_knight: {
+    mainWeaponId: 'hl310_sarissa_pike',
+    sideWeaponId: 'ti400_aegis_scutum',
+    auxWeaponId: 'ti350_radiant_corona',
+    variantWeaponIds: ['hl220_lightburst_lance', 'rs450_radiant_projector'],
+    hardwareIds: [
+      'plating_camelot_knight',
+      'head_camelot_knight',
+      'arms_camelot_knight',
+      'reactor_ti_manaheart_mk4',
+      'rstore_crafted_moonstone_tank',
+      'rdisch_ti_aegis_shunt',
+      'rload_sanc_harmonic_cycler',
+      'optics_aegis_radiant',
+      'sensory_a_solbright_flux',
+      'sensory_b_crafted_titanite_gyro',
+      'arms_aegis_radiant_vambraces',
+      'legs_dawnforge_stabilizer',
+    ],
+    installedComponentIds: [
+      'wmod_spear_boar_stop_crossbar',
+      'wmod_shield_reactive_vent_lattice',
+    ],
+    socketedGemIds: ['moonstone', 'titanite', 'demantoid'],
+    activeFeatIds: [
+      'momentum_guard',
+      'off_hand_deflection',
+      'attrition_riposte',
+      'stabilizer_pulse',
+      'radiant_ward_flare',
+      'empowered_ward',
+      'siege_ward',
+      'unyielding_bulwark',
+      'unfaltering',
+      'shield_charge',
+      'radiant_cleave',
+      'vital_strike',
+    ],
+    activeCodexId: 'cataphract_specialist',
+    blueprintDropId: 'bp_armor_camelot_knight',
+    doctrineTitle: 'Sir Percival — Phalanx Guardian (Mana L2 · Set 12 Camelot Knight Errant · S-12 Cataphract & Phalanx)',
+    dropBaseChance: 1.0,
+  },
+
+  tristan_knight: {
+    mainWeaponId: 'hl110_dawnblade',
+    sideWeaponId: 'ti110_aegis_buckler',
+    auxWeaponId: null,
+    variantWeaponIds: ['n75_praetorian_spatha'],
+    hardwareIds: [
+      'plating_camelot_knight',
+      'head_camelot_knight',
+      'arms_camelot_knight',
+      'reactor_ti_manaheart_mk4',
+      'rstore_crafted_moonstone_tank',
+      'rdisch_ti_aegis_shunt',
+      'rload_sanc_harmonic_cycler',
+      'optics_aegis_radiant',
+      'sensory_a_solbright_flux',
+      'sensory_b_crafted_titanite_gyro',
+      'arms_aegis_radiant_vambraces',
+      'legs_dawnforge_stabilizer',
+    ],
+    installedComponentIds: [
+      'wmod_straight_conduit_crossguard',
+      'wmod_straight_thermal_tang',
+      'wmod_shield_pivot_grip_boss',
+    ],
+    socketedGemIds: ['moonstone', 'titanite', 'demantoid'],
+    activeFeatIds: [
+      'momentum_guard',
+      'off_hand_deflection',
+      'attrition_riposte',
+      'stabilizer_pulse',
+      'radiant_ward_flare',
+      'empowered_ward',
+      'siege_ward',
+      'unyielding_bulwark',
+      'unfaltering',
+      'shield_charge',
+      'radiant_cleave',
+      'vital_strike',
+    ],
+    activeCodexId: 'knightly_bastard_specialist',
+    blueprintDropId: 'bp_armor_camelot_knight',
+    doctrineTitle: 'Sir Tristan — Dawnblade Duelist (Mana L2 · Set 12 Camelot Knight Errant · S-04 Knightly Bastard)',
+    dropBaseChance: 1.0,
+  },
+
+  bors_knight: {
+    mainWeaponId: 'straight_05_bastard',
+    sideWeaponId: 'pavise_shield',
+    auxWeaponId: 'cl150_ward_mote',
+    variantWeaponIds: ['shield_03_tower'],
+    hardwareIds: [
+      'plating_camelot_knight',
+      'head_camelot_knight',
+      'arms_camelot_knight',
+      'reactor_ti_manaheart_mk4',
+      'rstore_crafted_moonstone_tank',
+      'rdisch_ti_aegis_shunt',
+      'rload_sanc_harmonic_cycler',
+      'optics_aegis_radiant',
+      'sensory_a_solbright_flux',
+      'sensory_b_crafted_titanite_gyro',
+      'arms_aegis_radiant_vambraces',
+      'legs_dawnforge_stabilizer',
+    ],
+    installedComponentIds: [
+      'wmod_straight_bodkin_tip',
+      'wmod_straight_parrying_lugs',
+      'wmod_straight_wheel_pommel',
+      'wmod_shield_hardened_rim',
+      'wmod_shield_forearm_straps',
+      'wmod_shield_reactive_vent_lattice',
+    ],
+    socketedGemIds: ['moonstone', 'titanite', 'demantoid'],
+    activeFeatIds: [
+      'momentum_guard',
+      'off_hand_deflection',
+      'attrition_riposte',
+      'stabilizer_pulse',
+      'radiant_ward_flare',
+      'empowered_ward',
+      'siege_ward',
+      'unyielding_bulwark',
+      'unfaltering',
+      'shield_charge',
+      'radiant_cleave',
+      'vital_strike',
+    ],
+    activeCodexId: 'knightly_bastard_specialist',
+    blueprintDropId: 'bp_armor_camelot_knight',
+    doctrineTitle: 'Sir Bors — Siege Bulwark (Mana L2 · Set 12 Camelot Knight Errant · S-04 Knightly Bastard)',
+    dropBaseChance: 1.0,
+  },
+
+  // ─── 4. THE LADY OF THE LAKE (2,1 AVALON SANCTUM SECRET BOSS · ETHER FAMILY) ─
+  lady_of_the_lake: {
+    mainWeaponId: 'wz200_manacore_staff',
+    sideWeaponId: 'cl500_absolution',
+    auxWeaponId: 'shield_09_rhom',
+    variantWeaponIds: ['wz800_arclight_cannon', 'wz650_prism_lance'],
+    hardwareIds: [
+      'coreplate_arcanum_projector',
+      'head_arc_omniscient_dome',
+      'arms_arcanum_channeler',
+      'reactor_arc_infinite_well_mk6',
+      'rstore_arc_well_reservoir',
+      'rdisch_arc_flux_busbar',
+      'rload_sanc_harmonic_cycler',
+      'optics_crafted_kyanite_pinpoint',
+      'sensory_a_arc_manaflow',
+      'sensory_b_arc_convergence',
+      'arms_arc_prism_refractors',
+      'legs_arcanum_anchor',
+    ],
+    installedComponentIds: [
+      'wmod_spear_telescoping_haft',
+      'wmod_caster_finned_heatsink',
+      'wmod_eshield_aether_prism',
+      'wmod_eshield_flash_capacitor',
+      'wmod_eshield_capacitance_coil',
+    ],
+    socketedGemIds: ['rubellite', 'kyanite', 'charoite', 'moonstone', 'demantoid'],
+    activeFeatIds: [
+      'radiant_dash',
+      'deft_advance',
+      'backstep',
+      'radiant_overflow',
+      'empowered_ward',
+      'anchored_focus',
+      'arcane_mastery',
+      'font_of_power',
+      'spectral_volley',
+      'arcane_annihilation',
+      'phantom_sniper',
+    ],
+    activeCodexId: 'manacore_staff_specialist',
+    doctrineTitle: 'The Lady of the Lake — Avalon Sovereign (Ether L1 · Set 4 Arcanum Heavy Projector · S-16 Archmage Staff)',
+    dropBaseChance: 1.0,
+  },
+};
+
+/**
+ * Resolves the canonical `EnemyEquipmentLoadout` for an enemy archetype (`enemyType`)
+ * and optional `spawnKey` (such as `'relic_boss:bog_relic_boss_3'` for Mire Chieftain Gorgath).
+ */
+export function getEnemyEquipmentLoadout(
+  enemyType: string,
+  spawnKey?: string
+): EnemyEquipmentLoadout | undefined {
+  if (spawnKey && spawnKey.includes('bog_relic_boss_3')) {
+    return BELLDOR_ENEMY_EQUIPMENT_LOADOUTS.bog_relic_boss_3;
+  }
+  return BELLDOR_ENEMY_EQUIPMENT_LOADOUTS[enemyType];
+}
+
+/**
+ * Builds the ordered salvageable equipment drop pool directly from an enemy's canonical `EnemyEquipmentLoadout`:
+ * 1. Forge Armor Blueprint (`blueprintDropId`, for Sets 12–15 enemies — unlocks Master Crafter recipe)
+ * 2. Primary equipped weapons (`mainWeaponId`, `sideWeaponId`, `auxWeaponId`)
+ * 3. Installed `LOOTED` Bespoke Weapon Components (`installedComponentIds`, e.g. `wmod_*`)
+ * 4. Archetype variant weapons (`variantWeaponIds`)
+ * 5. Droppable Chassis Hardware & Internal Sub-Systems (`hardwareIds`, excluding `forge_blueprint` and `material_crafted` items)
+ */
+export function getEnemyLoadoutDropPool(
+  enemyType: string,
+  spawnKey?: string
+): string[] {
+  const loadout = getEnemyEquipmentLoadout(enemyType, spawnKey);
+  if (!loadout) return [];
+
+  const droppableComponents = loadout.installedComponentIds.filter((compId) => {
+    const comp = BESPOKE_WEAPON_COMPONENT_BY_ID[compId];
+    return Boolean(comp && comp.acquisitionSource === 'LOOTED');
+  });
+
+  const droppableHardware = loadout.hardwareIds.filter((hwId) => {
+    const hw = findHardwareItemByNameOrId(hwId);
+    if (!hw) return false;
+    return (
+      hw.acquisition !== 'forge_blueprint' &&
+      hw.subSystemOrigin !== 'material_crafted' &&
+      hw.origin !== 'crafted'
+    );
+  });
+
+  const orderedIds: string[] = [
+    ...(loadout.blueprintDropId ? [loadout.blueprintDropId] : []),
+    loadout.mainWeaponId,
+    ...(loadout.sideWeaponId ? [loadout.sideWeaponId] : []),
+    ...(loadout.auxWeaponId ? [loadout.auxWeaponId] : []),
+    ...droppableComponents,
+    ...(loadout.variantWeaponIds || []),
+    ...droppableHardware,
+  ].filter(Boolean);
+
+  return Array.from(new Set(orderedIds));
+}
+
+/**
+ * Returns the canonical Gemstone drop pool directly from an enemy's socketed gemstones.
+ */
+export function getEnemyLoadoutGemPool(
+  enemyType: string,
+  spawnKey?: string
+): string[] | undefined {
+  const loadout = getEnemyEquipmentLoadout(enemyType, spawnKey);
+  if (!loadout || loadout.socketedGemIds.length === 0) return undefined;
+  return loadout.socketedGemIds;
+}
+
+/**
+ * Resolved live combat modifiers from an enemy's equipped weapon, components, hardware,
+ * socketed gemstones, and active feats.
+ */
+export interface EnemyLoadoutCombatProfile {
+  /** Primary weapon definition equipped in `mainWeaponId` */
+  mainWeaponName: string;
+  /** Primary damage type enacted by main weapon + installed `CONTACT` component override */
+  effectiveDamageType: DamageType;
+  /** Outgoing damage multiplier from active feats, stances, and socketed gems (hard-capped at `1.35x` per `Rule P-08`) */
+  outgoingDamageMult: number;
+  /** Flat Layer 2 Armor Threshold (`THR`) penetration bonus */
+  thrPierceDelta: number;
+  /** Layer 2 Armor Durability (`DUR`) shred multiplier */
+  durShredMultiplier: number;
+  /** Layer 1 Shield damage multiplier */
+  shieldDamageMultiplier: number;
+  /** Melee / Ranged Inertia Impulse (`J`) multiplier */
+  impulseMultiplier: number;
+  /** Incoming non-guard Damage Reduction multiplier when the player strikes this enemy (`>= 0.65` per `Rule P-08`) */
+  incomingDamageMult: number;
+  /** True when the enemy has an active frontal Class III Physical Shield guard facing the incoming attack */
+  activeFrontalPhysicalGuard: boolean;
+  /** Flat physical guard mitigation value from equipped Class III Physical Shield */
+  physicalGuardValue: number;
+  /** True when the enemy has `2.V1 Unfaltering` or `2.X1 Unyielding Bulwark` hyper-armor during windup/attack */
+  hasHyperArmorDuringAttack: boolean;
+  /** True when `M-06 Radiant Cleave` or `wmod_straight_conduit_crossguard` emits a bonus Wave arc on melee swings */
+  emitsRadiantWaveArc: boolean;
+  /** True when `M-12 Vital Strike` or `wmod_curved_serrated_sawback` inflicts flux/bleed pressure on sweet-spot hits */
+  inflictsVitalBleed: boolean;
+  /** True when `5.B1 Suppression Link` or `M-08 Cleave Suppression` inflicts concussive slow on hit */
+  inflictsSuppression: boolean;
+  /** True when `2.B3 Barrier Network` is active (`-25%` Beam/Wave/Blast while shields > 50%) */
+  hasBarrierNetwork: boolean;
+}
+
+/**
+ * Computes the live combat modifiers enacted by `e.equipmentLoadout` during enemy attacks
+ * and when resolving player attacks against `e`.
+ */
+export function resolveEnemyLoadoutCombatProfile(
+  e: EnemyEntity,
+  state: OrionState,
+  options?: {
+    incomingFromX?: number;
+    incomingFromY?: number;
+    incomingDamageType?: DamageType;
+  }
+): EnemyLoadoutCombatProfile {
+  const loadout = e.equipmentLoadout || getEnemyEquipmentLoadout(e.type, e.spawnKey);
+  if (!loadout) {
+    return {
+      mainWeaponName: e.name,
+      effectiveDamageType: e.damageType,
+      outgoingDamageMult: 1.0,
+      thrPierceDelta: 0,
+      durShredMultiplier: 1.0,
+      shieldDamageMultiplier: 1.0,
+      impulseMultiplier: 1.0,
+      incomingDamageMult: 1.0,
+      activeFrontalPhysicalGuard: false,
+      physicalGuardValue: e.shields.physicalGuardValue || 0,
+      hasHyperArmorDuringAttack: false,
+      emitsRadiantWaveArc: false,
+      inflictsVitalBleed: false,
+      inflictsSuppression: false,
+      hasBarrierNetwork: false,
+    };
+  }
+
+  const mainWpn = getWeaponDefinition(loadout.mainWeaponId);
+  const sideWpn = loadout.sideWeaponId ? getWeaponDefinition(loadout.sideWeaponId) : undefined;
+  const feats = new Set(loadout.activeFeatIds);
+  const codex = loadout.activeCodexId || null;
+  const gems = new Set(loadout.socketedGemIds);
+
+  let effectiveDamageType: DamageType = mainWpn?.primaryDamageType || e.damageType;
+  let outgoingDamageMult = 1.0;
+  let thrPierceDelta = 0;
+  let durShredMultiplier = 1.0;
+  let shieldDamageMultiplier = 1.0;
+  let impulseMultiplier = 1.0;
+
+  // 1. Installed Bespoke Weapon Components (`wmod_*`)
+  for (const compId of loadout.installedComponentIds) {
+    const comp = BESPOKE_WEAPON_COMPONENT_BY_ID[compId];
+    if (!comp) continue;
+    if (comp.domain === 'CONTACT' && comp.damageTypeOverride) {
+      effectiveDamageType = comp.damageTypeOverride;
+    }
+    if (comp.statModifiers.thrPierceDelta) {
+      thrPierceDelta += comp.statModifiers.thrPierceDelta;
+    }
+    if (comp.statModifiers.durShredMultDelta) {
+      durShredMultiplier += comp.statModifiers.durShredMultDelta;
+    }
+    if (comp.statModifiers.shieldDmgMultDelta) {
+      shieldDamageMultiplier += comp.statModifiers.shieldDmgMultDelta;
+    }
+    if (comp.statModifiers.impulseMultDelta) {
+      impulseMultiplier += comp.statModifiers.impulseMultDelta;
+    }
+    if (comp.statModifiers.rangedImpulseMultDelta) {
+      impulseMultiplier += comp.statModifiers.rangedImpulseMultDelta;
+    }
+  }
+
+  // 2. Socketed Gemstones
+  if (gems.has('hematite')) thrPierceDelta += 2;
+  if (gems.has('carnelian')) {
+    durShredMultiplier *= 1.1;
+    impulseMultiplier *= 1.12;
+  }
+  if (gems.has('moonstone')) shieldDamageMultiplier *= 1.12;
+  if (gems.has('rubellite')) {
+    shieldDamageMultiplier *= 1.1;
+    outgoingDamageMult *= 1.06;
+  }
+  if (gems.has('spinel')) outgoingDamageMult *= 1.05;
+
+  // 3. Active Offensive Feats & Stances
+  // M-09 Backstab Mastery: +20% damage & +2 THR pierce when striking player from rear/flank arc
+  if (feats.has('backstab_mastery')) {
+    const playerFacingAng =
+      state.dir === 'E'
+        ? 0
+        : state.dir === 'S'
+          ? Math.PI * 0.5
+          : state.dir === 'W'
+            ? Math.PI
+            : -Math.PI * 0.5;
+    const attackDirToPlayer = Math.atan2(state.y - e.y, state.x - e.x);
+    let diff = Math.abs(attackDirToPlayer - playerFacingAng);
+    while (diff > Math.PI) diff = Math.abs(diff - Math.PI * 2);
+    // If enemy attacks along the same direction the player faces (striking player's back)
+    if (diff < Math.PI * 0.45) {
+      outgoingDamageMult *= 1.18;
+      thrPierceDelta += 2;
+    }
+  }
+
+  // M-11 Perfect Ambush: +15% damage & shield bypass against targets above 80% HP
+  if (
+    feats.has('perfect_ambush') &&
+    state.frame.integrity >= state.frame.maxIntegrity * 0.8
+  ) {
+    outgoingDamageMult *= 1.12;
+    shieldDamageMultiplier *= 1.25;
+  }
+
+  // 3.A3 Overclock Barrage / M-07 Overload Cleave (active when enraged or below 65% HP)
+  if (
+    (feats.has('overclock_barrage') || feats.has('overload_cleave')) &&
+    (e.enraged || e.frame.integrity <= e.frame.maxIntegrity * 0.65)
+  ) {
+    outgoingDamageMult *= 1.15;
+    durShredMultiplier *= 1.2;
+  }
+
+  // Tree 1 Weapon Clearances
+  if (feats.has('tree1_heavy_weapons') || feats.has('tree1_superheavy_weapons')) {
+    durShredMultiplier *= 1.15;
+  }
+  if (feats.has('tree1_medium_weapons')) {
+    impulseMultiplier *= 1.1;
+  }
+  if (feats.has('shield_charge') && e.state === 'attack') {
+    impulseMultiplier *= 1.25;
+  }
+  if (codex === 'zweihander_specialist' || feats.has('phantom_strike')) {
+    thrPierceDelta += 2;
+  }
+
+  // Rule P-08: Hard-cap cumulative passive damage multiplier at 1.35x
+  outgoingDamageMult = Math.min(1.35, outgoingDamageMult);
+
+  // 4. Active Defensive Feats & Physical Shield Frontal Guard
+  let incomingDamageMult = 1.0;
+  const incomingType = options?.incomingDamageType || 'Impact';
+  const isStationary = Math.hypot(e.vx || 0, e.vy || 0) < 6;
+
+  if (
+    feats.has('siege_ward') &&
+    (incomingType === 'Impact' || incomingType === 'Blast') &&
+    isStationary
+  ) {
+    incomingDamageMult *= 0.82;
+  }
+  if (e.shields.capacity > 0) {
+    if (feats.has('hardening_light')) {
+      incomingDamageMult *= 0.82;
+    } else if (feats.has('empowered_ward')) {
+      incomingDamageMult *= 0.9;
+    }
+  }
+  if (
+    feats.has('martyrs_resolve') &&
+    e.frame.integrity <= e.frame.maxIntegrity * 0.5
+  ) {
+    incomingDamageMult *= 0.82;
+  }
+  if (feats.has('attrition_guard') && incomingType === 'Impact') {
+    incomingDamageMult *= 0.88;
+  }
+
+  // Rule P-08: Hard-cap non-guard Damage Reduction at 35% (multiplier >= 0.65)
+  incomingDamageMult = Math.max(0.65, incomingDamageMult);
+
+  // Check if enemy has a Class III Physical Shield equipped and is facing the attacker
+  const hasPhysShield =
+    (mainWpn && isPhysicalShieldEquipment(mainWpn)) ||
+    (sideWpn && isPhysicalShieldEquipment(sideWpn));
+  let activeFrontalPhysicalGuard = false;
+  if (
+    hasPhysShield &&
+    (e.stun || 0) <= 0 &&
+    (e.knockdownTimer || 0) <= 0 &&
+    e.state !== 'recovery' &&
+    e.state !== 'stagger'
+  ) {
+    const canGuardWhileAttacking =
+      feats.has('guarded_fire') ||
+      codex === 'phalanx_specialist' ||
+      e.state !== 'attack';
+    if (canGuardWhileAttacking) {
+      const fromX = options?.incomingFromX ?? state.x;
+      const fromY = options?.incomingFromY ?? state.y;
+      const angleToAttacker = Math.atan2(fromY - e.y, fromX - e.x);
+      const enemyFacingAngle =
+        e.attackAngle ??
+        (e.dir === 'E'
+          ? 0
+          : e.dir === 'S'
+            ? Math.PI * 0.5
+            : e.dir === 'W'
+              ? Math.PI
+              : -Math.PI * 0.5);
+      let angleDiff = Math.abs(angleToAttacker - enemyFacingAngle);
+      while (angleDiff > Math.PI) angleDiff = Math.abs(angleDiff - Math.PI * 2);
+      if (angleDiff <= Math.PI * 0.52) {
+        activeFrontalPhysicalGuard = true;
+      }
+    }
+  }
+
+  const physicalGuardValue =
+    sideWpn?.activeGuardDisruption ||
+    mainWpn?.activeGuardDisruption ||
+    e.shields.physicalGuardValue ||
+    (hasPhysShield ? 10 : 0);
+
+  const hasHyperArmorDuringAttack =
+    (feats.has('unfaltering') ||
+      feats.has('unyielding_bulwark') ||
+      feats.has('tree1_superheavy_armor') ||
+      codex === 'doppelsoldner_codex') &&
+    e.armor.durability > 0 &&
+    (e.state === 'windup' || e.state === 'attack');
+
+  const emitsRadiantWaveArc =
+    feats.has('radiant_cleave') ||
+    loadout.installedComponentIds.includes('wmod_straight_conduit_crossguard');
+
+  const inflictsVitalBleed =
+    feats.has('vital_strike') ||
+    loadout.installedComponentIds.includes('wmod_curved_serrated_sawback');
+
+  const inflictsSuppression =
+    feats.has('suppression_link') || feats.has('cleave_suppression');
+
+  const hasBarrierNetwork =
+    feats.has('barrier_network') &&
+    e.shields.capacity > e.shields.maxCapacity * 0.5;
+
+  return {
+    mainWeaponName: mainWpn?.name || e.name,
+    effectiveDamageType,
+    outgoingDamageMult,
+    thrPierceDelta,
+    durShredMultiplier,
+    shieldDamageMultiplier,
+    impulseMultiplier,
+    incomingDamageMult,
+    activeFrontalPhysicalGuard,
+    physicalGuardValue,
+    hasHyperArmorDuringAttack,
+    emitsRadiantWaveArc,
+    inflictsVitalBleed,
+    inflictsSuppression,
+    hasBarrierNetwork,
+  };
+}
+
+/**
+ * Derives baseline Layer 1 Shield, Layer 2 Armor, and Inertia Weight/Stability enhancements
+ * from an enemy's `EnemyEquipmentLoadout` at spawn time (`spawnEnemyByType`).
+ */
+export function applyEnemyLoadoutAtSpawn(e: EnemyEntity): void {
+  const loadout = e.equipmentLoadout || getEnemyEquipmentLoadout(e.type, e.spawnKey);
+  if (!loadout) return;
+  e.equipmentLoadout = loadout;
+
+  const mainWpn = getWeaponDefinition(loadout.mainWeaponId);
+  const sideWpn = loadout.sideWeaponId ? getWeaponDefinition(loadout.sideWeaponId) : undefined;
+  const auxWpn = loadout.auxWeaponId ? getWeaponDefinition(loadout.auxWeaponId) : undefined;
+
+  if (mainWpn?.primaryDamageType) {
+    e.damageType = mainWpn.primaryDamageType;
+  }
+  for (const compId of loadout.installedComponentIds) {
+    const comp = BESPOKE_WEAPON_COMPONENT_BY_ID[compId];
+    if (comp?.domain === 'CONTACT' && comp.damageTypeOverride) {
+      e.damageType = comp.damageTypeOverride;
+    }
+  }
+
+  // Apply physical shield guard value if carrying a Class III Physical Shield in Main or Side slot
+  const physShieldWpn =
+    sideWpn && isPhysicalShieldEquipment(sideWpn)
+      ? sideWpn
+      : mainWpn && isPhysicalShieldEquipment(mainWpn)
+        ? mainWpn
+        : undefined;
+  if (physShieldWpn) {
+    e.shields.physicalGuardValue = Math.max(
+      e.shields.physicalGuardValue || 0,
+      physShieldWpn.activeGuardDisruption || 10
+    );
+  }
+
+  // If carrying a Class II Advanced Energy Shield in Aux (`slot3`), configure `advanced_energy` mode
+  if (auxWpn && auxWpn.shieldClass === 'advanced_energy') {
+    e.shields.mode = 'advanced_energy';
+    const pool = Math.max(e.shields.maxCapacity, auxWpn.baseEnergyShieldPool || 60);
+    e.shields.maxCapacity = pool;
+    e.shields.capacity = pool;
+    e.shields.maxEnergyPool = pool;
+    e.shields.energyPool = pool;
+  }
+
+  // Apply Tree 2 & hardware stability/shield bonuses
+  const feats = new Set(loadout.activeFeatIds);
+  if (feats.has('stabilizer_pulse')) {
+    e.stability = (e.stability || 48) + 8;
+  }
+  if (feats.has('tree1_heavy_armor') || feats.has('tree1_superheavy_armor')) {
+    e.armor.threshold += 1;
+  }
+
+  // Ensure any hardware items in loadout are valid canonical references
+  for (const hwId of loadout.hardwareIds) {
+    const hw = findHardwareItemByNameOrId(hwId);
+    if (hw?.stabilityBonus && hw.stabilityBonus > 0) {
+      e.stability = (e.stability || 48) + Math.round(hw.stabilityBonus * 0.35);
+    }
+  }
+}

@@ -5,11 +5,16 @@
 
 import { soundSystem } from '../../../engine/core/soundSystem';
 import { GRAVITY, TILE_SIZE } from '../constants';
-import { getEnemyDefinition } from '../database/enemies';
+import {
+  applyEnemyLoadoutAtSpawn,
+  getEnemyDefinition,
+  getEnemyEquipmentLoadout,
+} from '../database/enemies';
 import { getItemDefinition } from '../database/items';
 import { resolveRoomEnemyTypeAtChar } from '../database/world';
 import { parseBogDungeonRoomCoord } from '../database/world/overworld/topology';
 import {
+  BESPOKE_WEAPON_COMPONENT_BY_ID,
   doesPilotMeetFeatEquipmentRequirement,
   findHardwareItemByNameOrId,
   getWeaponGemCombatModifiers,
@@ -213,6 +218,8 @@ export function spawnEnemyByType(
     ...overrides,
     name: overrides?.name || def.name,
   };
+
+  applyEnemyLoadoutAtSpawn(entity);
 
   const inertiaProf = resolveEnemyInertiaProfile(entity);
   entity.baseWeight = inertiaProf.baseWeight;
@@ -613,7 +620,7 @@ export function updateEnemies(
           1,
           baseChance * (1 + effDepth * 0.22 + effFogIntensity * 0.42)
         );
-        const pool = resolveContextualGemPool(state, e.type);
+        const pool = resolveContextualGemPool(state, e.type, e.spawnKey);
         if (Math.random() <= dropChance) {
           const chosenGemId = pool[Math.floor(Math.random() * pool.length)];
           const gemDef = getItemDefinition(chosenGemId);
@@ -726,13 +733,17 @@ export function updateEnemies(
         }
       }
 
-      // Contextual Enemy -> Room -> Area -> Region Equipment & 2nd Copy Drop Roll
+      // Contextual Enemy Loadout -> Room -> Area -> Region Equipment, Component & 2nd Copy Drop Roll
       if (e.faction !== 'poe' && e.faction !== 'npc') {
+        const enemyLoadout = getEnemyEquipmentLoadout(e.type, e.spawnKey);
         const enemyEquipConfig = ENEMY_EQUIPMENT_DROP_POOLS[e.type];
         const baseEquipChance =
           e.isFogBoss || e.isDungeonGuardian
             ? 1.0
-            : def?.equipmentDropChance ?? enemyEquipConfig?.baseChance ?? 0.12;
+            : enemyLoadout?.dropBaseChance ??
+              def?.equipmentDropChance ??
+              enemyEquipConfig?.baseChance ??
+              0.12;
         const scaledEquipChance = Math.min(
           1,
           baseEquipChance * (1 + effDepth * 0.25 + effFogIntensity * 0.45)
@@ -740,6 +751,7 @@ export function updateEnemies(
         if (Math.random() <= scaledEquipChance) {
           const droppedEquipId = resolveContextualEquipmentDrop(state, {
             enemyType: e.type,
+            spawnKey: e.spawnKey,
             roomCoord: state.room,
             areaId: state.areaId,
             regionId: state.regionId,
@@ -985,6 +997,8 @@ export function updatePickups(
       } else if (p.itemId) {
         const weaponDef = getWeaponDefinition(p.itemId);
         const hwDef = !weaponDef ? findHardwareItemByNameOrId(p.itemId) : undefined;
+        const bespokeMod =
+          !weaponDef && !hwDef ? BESPOKE_WEAPON_COMPONENT_BY_ID[p.itemId] : undefined;
         if (weaponDef) {
           state.discoveredCodex = state.discoveredCodex || {};
           state.discoveredCodex.weapons = state.discoveredCodex.weapons || {};
@@ -1004,6 +1018,15 @@ export function updatePickups(
             wasFirstCopy
               ? `SALVAGED CHASSIS HARDWARE: ${hwDef.name.toUpperCase()} UNLOCKED!`
               : `SALVAGED EXTRA COPY: ${hwDef.name.toUpperCase()}!`
+          );
+          notifyOrionStateChange();
+        } else if (bespokeMod) {
+          const wasFirstCopy = unlockEquipmentItem(state, bespokeMod.id);
+          soundSystem.playPowerup();
+          ctx.say(
+            wasFirstCopy
+              ? `SALVAGED WEAPON COMPONENT: ${bespokeMod.name.toUpperCase()} UNLOCKED!`
+              : `SALVAGED EXTRA COMPONENT: ${bespokeMod.name.toUpperCase()}!`
           );
           notifyOrionStateChange();
         } else {

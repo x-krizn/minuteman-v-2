@@ -5,6 +5,7 @@
 
 import { soundSystem } from '../../../../engine/core/soundSystem';
 import { TILE_SIZE } from '../../constants';
+import { resolveEnemyLoadoutCombatProfile } from '../../database/enemies/belldor/enemyLoadouts';
 import {
   clampTempoMultiplier,
   classifyWeaponCombatArchetype,
@@ -481,7 +482,7 @@ export function executeBasicAttackShot(
       const eProf = resolveEnemyInertiaProfile(e);
       const defenderMu = computeMomentumFraction(e.vx || 0, e.vy || 0, -impDx, -impDy);
       const existingSpeed = Math.hypot(e.knockbackVx || 0, e.knockbackVy || 0);
-      const inertiaRes = resolveHitInertia({
+      const rawInertiaRes = resolveHitInertia({
         impulseJ,
         defenderWeight: eProf.baseWeight,
         defenderMu,
@@ -490,6 +491,21 @@ export function executeBasicAttackShot(
         defenderShieldsActive: e.shields.capacity > 0,
         existingKnockbackSpeedPx: existingSpeed,
       });
+      const enemyLoadoutProf = resolveEnemyLoadoutCombatProfile(e, state, {
+        incomingFromX: state.x,
+        incomingFromY: state.y,
+        incomingDamageType: effectiveAction1DamageType,
+      });
+      const inertiaRes = enemyLoadoutProf.hasHyperArmorDuringAttack
+        ? {
+            ...rawInertiaRes,
+            outcome: 'none' as const,
+            displacementSpeedPx: 0,
+            recoverySec: 0,
+            knockdownSec: 0,
+            hitstopSec: 0,
+          }
+        : rawInertiaRes;
 
       let nextKvx = (e.knockbackVx || 0) + impDx * inertiaRes.displacementSpeedPx;
       let nextKvy = (e.knockbackVy || 0) + impDy * inertiaRes.displacementSpeedPx;
@@ -514,7 +530,14 @@ export function executeBasicAttackShot(
 
       if (inertiaRes.outcome === 'none') {
         triggerEntityFlash(e, '#94a3b8', 0.08, 'armor_deflect');
-        ctx.spawnParticles(e.x, e.y, e.z + 10, 3, '#94a3b8', '');
+        ctx.spawnParticles(
+          e.x,
+          e.y,
+          e.z + 10,
+          3,
+          '#94a3b8',
+          enemyLoadoutProf.hasHyperArmorDuringAttack ? 'HYPER ARMOR' : ''
+        );
       } else if (inertiaRes.outcome === 'knockdown') {
         applyHardCrowdControl(e, inertiaRes.knockdownSec, 'knockdown', {
           ctx,
@@ -613,15 +636,19 @@ export function executeBasicAttackShot(
         e.vx = (e.vx || 0) * 0.65;
         e.vy = (e.vy || 0) * 0.65;
       }
-      const effDamage = Math.round(
-        shotDmg *
-          hitEval.damageMult *
-          oathMult *
-          opticMult *
-          charoiteMult *
-          adaptiveMult *
-          execMult *
-          backstabMult
+      const effDamage = Math.max(
+        1,
+        Math.round(
+          shotDmg *
+            hitEval.damageMult *
+            oathMult *
+            opticMult *
+            charoiteMult *
+            adaptiveMult *
+            execMult *
+            backstabMult *
+            enemyLoadoutProf.incomingDamageMult
+        )
       );
       const resolvedDmgType = weapon?.adaptiveDamageTypes
         ? e.shields.capacity > 0
@@ -644,6 +671,19 @@ export function executeBasicAttackShot(
           (isLockedOrStaggered && activeFeats.includes('suppression_chainfire') ? 1.25 : 1.0),
         shieldDamageMultiplier: shieldDmgMult,
         hitQuality: effectiveHitQuality,
+        activePhysicalGuard: enemyLoadoutProf.activeFrontalPhysicalGuard,
+        physicalGuardMultiplier: 1.0,
+        defenderStability: eProf.stability,
+        incomingImpulseJ: impulseJ,
+        hasBarrierNetwork: enemyLoadoutProf.hasBarrierNetwork,
+        onGuardBreak: (stunSec: number) => {
+          applyHardCrowdControl(e, stunSec, 'stun', {
+            ctx,
+            x: e.x,
+            y: e.y,
+            z: e.z,
+          });
+        },
         onFlash: (color: string, dur: number, kind: string) =>
           triggerEntityFlash(e, color, dur, kind),
       };
@@ -1448,7 +1488,7 @@ export function updateProjectiles(
           const eProf = resolveEnemyInertiaProfile(e);
           const defenderMu = computeMomentumFraction(e.vx || 0, e.vy || 0, -p.vx, -p.vy);
           const existingSpeed = Math.hypot(e.knockbackVx || 0, e.knockbackVy || 0);
-          const inertiaRes = resolveHitInertia({
+          const rawInertiaRes = resolveHitInertia({
             impulseJ,
             defenderWeight: eProf.baseWeight,
             defenderMu,
@@ -1457,6 +1497,21 @@ export function updateProjectiles(
             defenderShieldsActive: e.shields.capacity > 0,
             existingKnockbackSpeedPx: existingSpeed,
           });
+          const enemyLoadoutProf = resolveEnemyLoadoutCombatProfile(e, state, {
+            incomingFromX: p.x - p.vx * 0.05,
+            incomingFromY: p.y - p.vy * 0.05,
+            incomingDamageType: p.damageType,
+          });
+          const inertiaRes = enemyLoadoutProf.hasHyperArmorDuringAttack
+            ? {
+                ...rawInertiaRes,
+                outcome: 'none' as const,
+                displacementSpeedPx: 0,
+                recoverySec: 0,
+                knockdownSec: 0,
+                hitstopSec: 0,
+              }
+            : rawInertiaRes;
 
           const pNorm = Math.hypot(p.vx, p.vy) || 1;
           const impDx = p.vx / pNorm;
@@ -1480,7 +1535,14 @@ export function updateProjectiles(
 
           if (inertiaRes.outcome === 'none') {
             triggerEntityFlash(e, '#94a3b8', 0.08, 'armor_deflect');
-            ctx.spawnParticles(e.x, e.y, e.z + 10, 3, '#94a3b8', '');
+            ctx.spawnParticles(
+              e.x,
+              e.y,
+              e.z + 10,
+              3,
+              '#94a3b8',
+              enemyLoadoutProf.hasHyperArmorDuringAttack ? 'HYPER ARMOR' : ''
+            );
           } else if (inertiaRes.outcome === 'knockdown') {
             applyHardCrowdControl(e, inertiaRes.knockdownSec, 'knockdown', {
               ctx,
@@ -1545,8 +1607,17 @@ export function updateProjectiles(
           }
           const isStealthShot =
             (state.stealthDrTimer || 0) > 0 || (state.darkMatterConcealmentTimer || 0) > 0;
-          const effDamage = Math.round(
-            p.damage * hitEval.damageMult * oathMult * opticMult * beamMult * execMult
+          const effDamage = Math.max(
+            1,
+            Math.round(
+              p.damage *
+                hitEval.damageMult *
+                oathMult *
+                opticMult *
+                beamMult *
+                execMult *
+                enemyLoadoutProf.incomingDamageMult
+            )
           );
           if (
             effDamage > 0 &&
@@ -1587,6 +1658,19 @@ export function updateProjectiles(
                 isStealthShot && activeProjFeats.includes('perfect_ambush')
                   ? 'sweet'
                   : hitEval.quality,
+              activePhysicalGuard: enemyLoadoutProf.activeFrontalPhysicalGuard,
+              physicalGuardMultiplier: 1.0,
+              defenderStability: eProf.stability,
+              incomingImpulseJ: impulseJ,
+              hasBarrierNetwork: enemyLoadoutProf.hasBarrierNetwork,
+              onGuardBreak: (stunSec: number) => {
+                applyHardCrowdControl(e, stunSec, 'stun', {
+                  ctx,
+                  x: e.x,
+                  y: e.y,
+                  z: e.z,
+                });
+              },
               onFlash: (color, dur, kind) => triggerEntityFlash(e, color, dur, kind),
             }
           );

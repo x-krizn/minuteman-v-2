@@ -6,12 +6,17 @@
 import React, { useMemo, useState } from 'react';
 import { soundSystem } from '../../../../engine/core/soundSystem';
 import { TRAIT_REGISTRY } from '../../database/characters';
-import { ENEMY_REGISTRY } from '../../database/enemies';
+import { ENEMY_REGISTRY, getEnemyLoadoutDropPool } from '../../database/enemies';
 import { GEM_MOD_PREFIX_BY_ID } from '../../database/equipment';
-import { getHardwareGemBonusDescription } from '../../database/equipment/chassis_hardware';
-import { WEAPON_REGISTRY } from '../../database/equipment/weapons';
+import {
+  findHardwareItemByNameOrId,
+  getHardwareGemBonusDescription,
+} from '../../database/equipment/chassis_hardware';
+import { getWeaponDefinition, WEAPON_REGISTRY } from '../../database/equipment/weapons';
 import { ITEM_REGISTRY } from '../../database/items';
 import {
+  BESPOKE_WEAPON_COMPONENT_BY_ID,
+  CANONICAL_FRAME_FEAT_CATALOG,
   GEMSTONE_REGISTRY,
   getWeaponComponentSlots,
   getWeaponInstanceEquipWeight,
@@ -824,6 +829,189 @@ export const SatchelCodexTab: React.FC<SatchelCodexTabProps> = ({ state }) => {
                       “{activeEnemy.lore}”
                     </div>
                   </div>
+
+                  {activeEnemy.equipmentLoadout && (
+                    <div className="p-2.5 bg-[#090d14] border border-[#38bdf8]/40 rounded-xs space-y-2 text-[9px]">
+                      <div className="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-[#1e293b]">
+                        <div>
+                          <div className="font-bold text-[#38bdf8] uppercase tracking-wider">
+                            Equipped Frame Loadout &amp; Combat Doctrine
+                          </div>
+                          <div className="text-[#fde047] font-semibold">
+                            {activeEnemy.equipmentLoadout.doctrineTitle}
+                          </div>
+                        </div>
+                        <span className="font-mono text-[#4ade80]">
+                          Salvage Drop Chance:{' '}
+                          {Math.round(
+                            (activeEnemy.equipmentLoadout.dropBaseChance ??
+                              (activeEnemy.type.includes('knight') ||
+                              activeEnemy.type.includes('lady')
+                                ? 1.0
+                                : 0.28)) * 100
+                          )}
+                          %
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <div className="p-2 bg-[#05070a] border border-[#1e293b] rounded-xs space-y-1">
+                          <div className="text-[8px] font-bold text-[#94a3b8] uppercase">
+                            Equipped Armaments &amp; Installed Components
+                          </div>
+                          {[
+                            { label: 'Main (S1)', id: activeEnemy.equipmentLoadout.mainWeaponId },
+                            { label: 'Side (S2)', id: activeEnemy.equipmentLoadout.sideWeaponId },
+                            { label: 'Aux (S3)', id: activeEnemy.equipmentLoadout.auxWeaponId },
+                          ]
+                            .filter((slot) => Boolean(slot.id))
+                            .map((slot) => {
+                              const wDef = getWeaponDefinition(slot.id!);
+                              const owned = isEquipmentUnlocked(state, slot.id!);
+                              return (
+                                <div
+                                  key={`${slot.label}-${slot.id}`}
+                                  className="flex items-center justify-between gap-1"
+                                >
+                                  <span className="text-[#ffd27d] font-semibold truncate">
+                                    {slot.label}: {wDef?.name || slot.id}
+                                  </span>
+                                  <span
+                                    className={`font-mono text-[8px] shrink-0 ${
+                                      owned ? 'text-[#4ade80]' : 'text-[#64748b]'
+                                    }`}
+                                  >
+                                    {owned ? 'SALVAGED ✓' : 'UNSALVAGED'}
+                                  </span>
+                                </div>
+                              );
+                            })}
+                          {activeEnemy.equipmentLoadout.blueprintDropId && (() => {
+                            const bpId = activeEnemy.equipmentLoadout.blueprintDropId;
+                            const bpDef = ITEM_REGISTRY[bpId];
+                            const unlocked = isEquipmentUnlocked(state, bpId);
+                            return (
+                              <div className="flex items-center justify-between gap-1 pt-1 border-t border-[#1e293b]/70 text-[#fbbf24]">
+                                <span className="font-semibold truncate">
+                                  Forge Blueprint: {bpDef?.name || bpId}
+                                </span>
+                                <span
+                                  className={`font-mono text-[8px] shrink-0 ${
+                                    unlocked ? 'text-[#4ade80]' : 'text-[#fbbf24]'
+                                  }`}
+                                >
+                                  {unlocked ? 'BLUEPRINT UNLOCKED ✓' : 'FORGE BLUEPRINT DROP'}
+                                </span>
+                              </div>
+                            );
+                          })()}
+                          {activeEnemy.equipmentLoadout.installedComponentIds.map((compId: string) => {
+                            const comp = BESPOKE_WEAPON_COMPONENT_BY_ID[compId];
+                            const owned = isEquipmentUnlocked(state, compId);
+                            return (
+                              <div
+                                key={compId}
+                                className="flex items-center justify-between gap-1 text-[#7dd3fc]"
+                              >
+                                <span className="truncate">
+                                  Mod: {comp?.name || compId} ({comp?.acquisitionSource || 'MOD'})
+                                </span>
+                                <span
+                                  className={`font-mono text-[8px] shrink-0 ${
+                                    owned ? 'text-[#4ade80]' : 'text-[#64748b]'
+                                  }`}
+                                >
+                                  {comp?.acquisitionSource === 'LOOTED'
+                                    ? owned
+                                      ? 'SALVAGED ✓'
+                                      : 'DROPS ON KILL'
+                                    : 'FORGE MOD'}
+                                </span>
+                              </div>
+                            );
+                          })}
+                        </div>
+
+                        <div className="p-2 bg-[#05070a] border border-[#1e293b] rounded-xs space-y-1">
+                          <div className="text-[8px] font-bold text-[#94a3b8] uppercase">
+                            Active Feats, Specialist Stances &amp; Socketed Gems
+                          </div>
+                          {activeEnemy.equipmentLoadout.activeCodexId && (
+                            <div className="text-[#fde047] truncate">
+                              ★{' '}
+                              <b>
+                                Codex:{' '}
+                                {CANONICAL_FRAME_FEAT_CATALOG.find(
+                                  (f) => f.id === activeEnemy.equipmentLoadout?.activeCodexId
+                                )?.name || activeEnemy.equipmentLoadout.activeCodexId}
+                              </b>
+                            </div>
+                          )}
+                          {activeEnemy.equipmentLoadout.activeFeatIds.map((featId: string) => {
+                            const fDef = CANONICAL_FRAME_FEAT_CATALOG.find(
+                              (f) => f.id === featId
+                            );
+                            return (
+                              <div key={featId} className="text-[#c084fc] truncate">
+                                ★{' '}
+                                <b className="text-[#f5d0fe]">
+                                  {fDef
+                                    ? `${fDef.nodeCode ? `${fDef.nodeCode} ` : ''}${fDef.name}`
+                                    : featId}
+                                </b>
+                                {fDef ? ` — ${fDef.gainDescription}` : ''}
+                              </div>
+                            );
+                          })}
+                          {activeEnemy.equipmentLoadout.socketedGemIds.length > 0 && (
+                            <div className="pt-1 border-t border-[#1e293b] text-[#86efac]">
+                              <b>Socketed Gem Drops:</b>{' '}
+                              {activeEnemy.equipmentLoadout.socketedGemIds
+                                .map((g: string) => GEMSTONE_REGISTRY[g as GemId]?.name || g)
+                                .join(' · ')}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="p-2 bg-[#05070a] border border-[#1e293b] rounded-xs">
+                        <div className="text-[8px] font-bold text-[#94a3b8] uppercase mb-1">
+                          Salvageable Loadout Drop Pool (Rolled Directly From Equipped Gear &amp; Blueprints)
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {getEnemyLoadoutDropPool(activeEnemy.type).map((dropId) => {
+                            const isBlueprint = dropId.startsWith('bp_armor_');
+                            const itemDef = isBlueprint ? ITEM_REGISTRY[dropId] : undefined;
+                            const wDef = !isBlueprint ? getWeaponDefinition(dropId) : undefined;
+                            const hwDef =
+                              !isBlueprint && !wDef ? findHardwareItemByNameOrId(dropId) : undefined;
+                            const compDef =
+                              !isBlueprint && !wDef && !hwDef
+                                ? BESPOKE_WEAPON_COMPONENT_BY_ID[dropId]
+                                : undefined;
+                            const label =
+                              itemDef?.name || wDef?.name || hwDef?.name || compDef?.name || dropId;
+                            const unlocked = isEquipmentUnlocked(state, dropId);
+                            return (
+                              <span
+                                key={dropId}
+                                className={`px-1.5 py-0.5 rounded-xs border font-mono text-[8px] ${
+                                  unlocked
+                                    ? 'bg-[#064e3b]/40 border-[#10b981]/50 text-[#6ee7b7]'
+                                    : isBlueprint
+                                      ? 'bg-[#451a03]/50 border-[#f59e0b]/60 text-[#fde68a]'
+                                      : 'bg-[#0f172a] border-[#334155] text-[#cbd5e1]'
+                                }`}
+                              >
+                                {isBlueprint ? 'BP: ' : ''}
+                                {label} {unlocked ? '✓' : ''}
+                              </span>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </>
               )}
 

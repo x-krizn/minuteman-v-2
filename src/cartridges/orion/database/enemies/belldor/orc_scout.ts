@@ -130,8 +130,8 @@ export const orcScoutEnemy: EnemyWikiDefinition = {
           x: e.x + ldx * 8,
           y: e.y + ldy * 8,
           z: 6,
-          vx: ldx * 84,
-          vy: ldy * 84,
+          vx: ldx * 88,
+          vy: ldy * 88,
           vz: 0,
           damage: e.damage,
           damageType: 'Pierce',
@@ -141,6 +141,7 @@ export const orcScoutEnemy: EnemyWikiDefinition = {
           color: '#fb923c',
           trailColor: '#ea580c',
           lightRadius: 14,
+          visualShape: 'arrow',
         });
       }
       return;

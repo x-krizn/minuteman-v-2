@@ -135,21 +135,23 @@ export const ladyOfTheLakeEnemy: EnemyWikiDefinition = {
         });
         for (const offset of [-0.45, -0.22, 0, 0.22, 0.45]) {
           const ang = baseAngle + offset;
+          const isCenterBeam = offset === 0;
           state.projectiles.push({
             x: e.x + Math.cos(ang) * 10,
             y: e.y + Math.sin(ang) * 10,
             z: 8,
-            vx: Math.cos(ang) * 88,
-            vy: Math.sin(ang) * 88,
+            vx: Math.cos(ang) * (isCenterBeam ? 98 : 88),
+            vy: Math.sin(ang) * (isCenterBeam ? 98 : 88),
             vz: 0,
-            damage: e.damage,
+            damage: Math.round(e.damage * (isCenterBeam ? 1.15 : 1.08)),
             damageType: 'Wave',
             isPlayer: false,
             life: 1.65,
-            radius: 3.5,
-            color: '#38bdf8',
+            radius: isCenterBeam ? 4.0 : 3.5,
+            color: isCenterBeam ? '#f5d0fe' : '#38bdf8',
             trailColor: '#c084fc',
             lightRadius: 24,
+            visualShape: isCenterBeam ? 'beam' : 'wave',
           });
         }
       }

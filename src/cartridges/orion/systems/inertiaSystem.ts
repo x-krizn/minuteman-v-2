@@ -767,11 +767,12 @@ export function resolveEnemyInertiaProfile(e: EnemyEntity): EnemyInertiaProfile 
       defaultCommitment = 1.0;
       break;
     case 'tristan_knight':
-      defaultWeight = 105;
-      defaultAttackWeight = 28;
-      defaultAttackSpeed = 130;
-      defaultCommitment = 0.5;
-      defaultProjWeight = 26;
+      // Sir Tristan (Dawnblade Duelist): Set 12 Camelot Knight Errant plate + HL-110 Dawnblade counter-lunge
+      defaultWeight = 148;
+      defaultAttackWeight = 50;
+      defaultAttackSpeed = 162;
+      defaultCommitment = 0.85;
+      defaultProjWeight = 28;
       break;
     case 'bog_wurm':
     case 'lady_of_the_lake':

@@ -4,7 +4,14 @@
  */
 
 import { soundSystem } from '../../../engine/core/soundSystem';
-import { GRAVITY, TILE_SIZE } from '../constants';
+import {
+  CHUNK_COLS,
+  CHUNK_ROWS,
+  getEffectiveRoomCoord,
+  getUnifiedBogRoomPlacement,
+  GRAVITY,
+  TILE_SIZE,
+} from '../constants';
 import {
   applyEnemyLoadoutAtSpawn,
   getEnemyDefinition,
@@ -318,9 +325,6 @@ export function spawnRoomEnemies(
         },
       };
       const relicBossSpec = char === 'K' ? RELIC_BOSS_BY_ROOM[state.room] : undefined;
-      if (relicBossSpec && state.flags?.[relicBossSpec.flag]) {
-        continue;
-      }
 
       const enemySpawnKey = relicBossSpec
         ? `relic_boss:${relicBossSpec.flag}`
@@ -869,7 +873,7 @@ export function updateEnemies(
       }
 
       // Check progression Mini-Dungeon / Spoke Keep boss clear on room or Expanse chunk block
-      const effRoomCoord = `${state.rx},${state.ry}`;
+      const effRoomCoord = getEffectiveRoomCoord(state);
       const miniRoomKey = ORION_ROOM_METADATA[state.room]?.miniDungeonSpec
         ? state.room
         : ORION_ROOM_METADATA[effRoomCoord]?.miniDungeonSpec
@@ -877,8 +881,22 @@ export function updateEnemies(
           : null;
       const miniSpec = miniRoomKey ? ORION_ROOM_METADATA[miniRoomKey]?.miniDungeonSpec : undefined;
       if (miniRoomKey && miniSpec && !state.flags[miniSpec.bossClearFlag]) {
+        const arenaPlacement = isChunkedExpanseRoom(state.room)
+          ? getUnifiedBogRoomPlacement(miniRoomKey)
+          : undefined;
         const localRemaining = isChunkedExpanseRoom(state.room)
-          ? remainingHostiles.filter((rem) => Math.hypot(rem.x - e.x, rem.y - e.y) < 160)
+          ? arenaPlacement
+            ? remainingHostiles.filter((rem) => {
+                const gx = Math.floor(rem.x / TILE_SIZE);
+                const gy = Math.floor(rem.y / TILE_SIZE);
+                return (
+                  gx >= arenaPlacement.startCx * CHUNK_COLS &&
+                  gx < (arenaPlacement.startCx + arenaPlacement.chunksW) * CHUNK_COLS &&
+                  gy >= arenaPlacement.startCy * CHUNK_ROWS &&
+                  gy < (arenaPlacement.startCy + arenaPlacement.chunksH) * CHUNK_ROWS
+                );
+              })
+            : remainingHostiles.filter((rem) => Math.hypot(rem.x - e.x, rem.y - e.y) < 320)
           : remainingHostiles;
         if (localRemaining.length === 0) {
           state.flags[miniSpec.bossClearFlag] = true;

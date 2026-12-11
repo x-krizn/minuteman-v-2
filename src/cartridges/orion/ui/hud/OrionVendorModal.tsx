@@ -63,6 +63,9 @@ import {
 } from '../../types';
 import { SpriteCanvasIcon } from '../satchel/SatchelCanvases';
 
+/**
+ * Props for `OrionVendorModal`, supplying live `OrionState`, the interacted `CyclopeanVendorId`, and modal close callback. Supports the React overlay HUD.
+ */
 export interface OrionVendorModalProps {
   state: OrionState;
   initialVendorId: CyclopeanVendorId;

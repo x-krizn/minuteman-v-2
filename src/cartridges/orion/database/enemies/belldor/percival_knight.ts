@@ -23,8 +23,10 @@ function handleGrailKnightDefeat(
     state.flags[`grail_knight_defeated:${e.type}`] = true;
   }
   const curFrags = Number(state.flags.grail_fragments || 0);
-  state.flags.grail_fragments = Math.min(3, curFrags + 1);
-  addOrionInventoryItem(state, 'grail_fragment', 1);
+  if (curFrags < 3) {
+    state.flags.grail_fragments = Math.min(3, curFrags + 1);
+    addOrionInventoryItem(state, 'grail_fragment', 1);
+  }
 
   const remainingKnights = state.enemies.filter((rem) => rem.faction === 'camelot');
   if (remainingKnights.length === 0 && state.flags.knights_pulled_together) {
@@ -35,7 +37,7 @@ function handleGrailKnightDefeat(
     }
     soundSystem.playPowerup();
     ctx.say("3V1 VICTORY! FEAT EARNED: KNIGHT'S OATH (+25% VS CAMELOT)");
-  } else {
+  } else if (curFrags < 3) {
     ctx.say(`GRAIL FRAGMENT RECOVERED (${state.flags.grail_fragments}/3)`);
   }
   notifyOrionStateChange();

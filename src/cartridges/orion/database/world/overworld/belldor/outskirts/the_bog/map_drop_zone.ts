@@ -4,10 +4,11 @@
  */
 
 import { MapDefinition, RoomDefinition } from '../../../../../../types';
+import { BOG_DROP_ZONE_EXTENSION_COORDS } from './map_bog_mini_dungeons';
 
 /**
  * Canonical database definition for `mapBogDropZone` (`Mire Awakening Trail, First Campfire & Poe Branch`, id `'map_bog_drop_zone'`, scope `'local'`) —
- * Multi-screen opening trail of M00 The Bog: Mire Awakening Hollow (`-3,0`) -> 2-part Maze of Downed Trees (`-2,0` & `-1,0`) -> First Campfire Sanctuary (`0,0`) -> Drowned Monastic Colonnade (`0,-1`) & Poe Lantern Shrine (`0,-2`), or East through Sir Bedivere’s Shattered Temple (`1,0`).
+ * Multi-screen opening trail of M00 The Bog: expanded Starting Clearing (`-3,0`) -> dry causeway to First Campfire Sanctuary (`0,0`) -> Poe Lantern Shrine (`0,-2`), 4-room trail West to the Sunken Reliquary Mini-Dungeon (`-1,2`), and 4-room trail East to the Eastern Orc Ravine Mini-Dungeon (`1,0`) & Sir Bedivere's Camp (`1,-1`).
  */
 export const mapBogDropZone: MapDefinition = {
   id: 'map_bog_drop_zone',
@@ -19,7 +20,7 @@ export const mapBogDropZone: MapDefinition = {
   specStatus: 'LOCKED',
   docRef: 'bog-v2.md · Belldor Regional Atlas §3',
   description:
-    'Act I Outskirts crossing: Starting Clearing (-3,0, SE dry pad with corrosive bog water North/West, dry stone East to First Campfire, South cobbled road to Border Town Gate) -> First Campfire (0,0) -> East into the One-Way First Orc Party Mini-Dungeon (1,0) -> North to Sir Bedivere’s Corpse & Hidden Cache (1,-1).',
+    'Act I Outskirts crossing: expanded Starting Clearing (-3,0, spacious dry ground sanctuary with corrosive bog water North/West, dry stone East to First Campfire, South cobbled road to Border Town Gate) -> First Campfire (0,0) -> 4-room Eastern Ravine Trail -> 6-room Eastern Orc Ravine Mini-Dungeon & Large Boss Arena (1,0) -> North to Sir Bedivere’s Corpse & Hidden Cache (1,-1), plus 4-room Western Trail -> 6-room Sunken Reliquary Mini-Dungeon & Large Boss Arena (-1,2).',
   localRoomCoords: [
     '-4,0',
     '-3,0',
@@ -33,6 +34,7 @@ export const mapBogDropZone: MapDefinition = {
     '0,-2',
     '1,0',
     '1,-1',
+    ...BOG_DROP_ZONE_EXTENSION_COORDS,
   ],
   globalRoomSlots: [
     {
@@ -41,26 +43,26 @@ export const mapBogDropZone: MapDefinition = {
       biomeId: 'belldor_bog',
       title: 'Southern Mud Causeway (Backward Loop)',
       bannerTitle: 'SOUTHERN MUD CAUSEWAY · BACKWARD MIRE LOOP',
-      chunkPlacement: { rx: 0, ry: 1, startCx: 15, startCy: 12, chunksW: 2, chunksH: 2 },
+      chunkPlacement: { rx: 0, ry: 1, startCx: 22, startCy: 24, chunksW: 2, chunksH: 2 },
     },
   ],
   connectedMapIds: ['map_deep_bog_maze', 'map_bog_chunked_expanse', 'global_wetland_expanse_map'],
   zoneFeatures: [
     {
-      name: 'Starting Clearing (SE Dry Pad · Corrosive N/W Mire · Dry East Causeway · South Town Gate Road)',
+      name: 'Starting Clearing (Spacious Dry Ground Sanctuary · Corrosive N/W Mire · Dry East Causeway · South Town Gate Road)',
       status: 'LOCKED',
       coord: '-3,0',
     },
-    { name: 'Maze of downed trees & corrosive cul-de-sacs', status: 'LOCKED', coord: '-2,0' },
+    { name: 'Western Mire Trail & Sunken Reliquary Approach (4 rooms)', status: 'LOCKED', coord: '-2,0' },
     {
-      name: 'Sunken Reliquary Mini-Dungeon (One-Way · Sir Percival · Knight Relic I)',
+      name: 'Sunken Reliquary Mini-Dungeon (6 Rooms + Large Boss Arena · Sir Percival · Knight Relic I)',
       status: 'LOCKED',
       coord: '-1,2',
     },
     { name: 'First Campfire Waystation (Respawn & Lv 1–20 Unlock)', status: 'LOCKED', coord: '0,0' },
     { name: 'The Poe & Poe Lantern (Companion Choice)', status: 'LOCKED', coord: '0,-2' },
     {
-      name: 'Eastern Orc Ravine (One-Way First Orc Party Mini-Dungeon)',
+      name: 'Eastern Orc Ravine Mini-Dungeon (4-Room Trail + 6 Rooms + Large Boss Arena · First Orc Party)',
       status: 'LOCKED',
       coord: '1,0',
     },
@@ -120,7 +122,7 @@ export const roomCheatPodBay: RoomDefinition = {
 
 /**
  * Canonical database definition for `roomDropPodCrater` (`Starting Clearing`, id `'room_neg3_0_drop_pod_crater'`, coord `"-3,0"`, scope `'local'`, safety tier `'sanctuary'`).
- * Pilot spawns on the dry SE stone pad; North and West are flooded with corrosive bog water (`~`) that strips Layer 2 Armor Durability (`DUR`), while an unbroken dry causeway (`:`) leads East toward the First Campfire and a cobbled road runs South toward the Border Town Gate (`3,0`).
+ * Expanded 3x3 chunk (26x22 authored) starting clearing: pilot spawns squarely on a spacious dry stone & moss clearing with ample dry ground all around, corrosive bog water (`~`) framing the North & West perimeter, an unbroken dry causeway (`:`) leading East toward the First Campfire, and a cobbled road running South toward the Border Town Gate (`3,0`).
  */
 export const roomDropPodCrater: RoomDefinition = {
   id: 'room_neg3_0_drop_pod_crater',
@@ -131,16 +133,16 @@ export const roomDropPodCrater: RoomDefinition = {
   areaId: 'm00_the_bog',
   regionId: 'region_belldor_outskirts',
   biomeId: 'belldor_bog',
-  title: 'Starting Clearing (SE Dry Pad)',
-  bannerTitle: 'STARTING CLEARING · SE DRY PAD & CORROSIVE MIRE',
-  landmarkLabel: 'SE DRY STONE CAUSEWAY (EAST TO CAMPFIRE · SOUTH TO TOWN GATE · N/W CORROSIVE MIRE)',
-  cols: 16,
-  rows: 12,
+  title: 'Starting Clearing (Dry Sanctuary Pad)',
+  bannerTitle: 'STARTING CLEARING · DRY SANCTUARY PAD & MIRE SHORE',
+  landmarkLabel: 'SPACIOUS DRY STONE CLEARING (EAST TO CAMPFIRE · SOUTH TO TOWN GATE · WEST TO MIRE TRAIL)',
+  cols: 26,
+  rows: 22,
   lighting: {
     safetyTier: 'sanctuary',
-    ambientDarkness: 0.28,
-    cornerShadowIntensity: 0.52,
-    playerVisionRadiusPx: 96,
+    ambientDarkness: 0.26,
+    cornerShadowIntensity: 0.48,
+    playerVisionRadiusPx: 104,
     ambientTintColor: '#38bdf8',
   },
   lootPool: {
@@ -154,20 +156,30 @@ export const roomDropPodCrater: RoomDefinition = {
     N: { targetKeyCoord: '2,2', routeTotal: 0 },
     W: { targetKeyCoord: '-2,0', routeTotal: 0 },
   },
-  chunkPlacement: { rx: -3, ry: 0, startCx: 9, startCy: 9, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: -3, ry: 0, startCx: 25, startCy: 20, chunksW: 3, chunksH: 3 },
   grid: [
-    '~~~~~~~~~~~~~~~~',
-    '~~~~~~~~~~~~~~~~',
-    '~~~~P~~~~~~P~~~~',
-    '~~~~~~~~~~~~~~~~',
-    '~~~~~~~~~..::::#',
-    '~~~~~~~~..::::::',
-    '~~~~~~~~..::::::',
-    '~~~~~~~..::::::#',
-    '~~~~P~~..::::P:#',
-    '~~~~~~~..::::::#',
-    '#,,,,..::::::,,#',
-    '######::::######',
+    '~~~~~~~~~~~~~~~~~~~~~~~~~~',
+    '~~~~~~~~~~~~~~~~~~~~~~~~~~',
+    '~~~~P~~~~~~~~P~~~~~~~~P~~~',
+    '~~~~~~~~~~~~~~~~~~~~..::::',
+    '~~~~~~~~~~~~~~~....:::::::',
+    '~~~~~~~~~~~~~....:::::::::',
+    '~~~~~~~~~~~...::::::::::::',
+    '~~~~~~~~~...::::P::::P::::',
+    '~~~~~~~~...:::::::::::::::',
+    '~~~~~~~...::::::::::::::::',
+    '~~~~~~...:::::::::::::::::',
+    '~~~~~~~..:::::::::::::::::',
+    '~~~~~~~..:::::::::::::::::',
+    '~~~~P~~..:::::::::::::::::',
+    '~~~~~~~..::::::P::::P:::::',
+    '~~~~~~~...::::::::::::::::',
+    '~~~~~~~~...::::::::::::,,#',
+    '~~~~~~~~~...::::::::::,,,#',
+    '~~~~P~~~~~...::::::::,,,P#',
+    '#,,,,......:::::::::,,,,,#',
+    '#,,,,,,,,..:::::::::,,,,,#',
+    '##########:::::::::#######',
   ],
 };
 
@@ -184,7 +196,7 @@ export const roomDownedTreesWest: RoomDefinition = {
   regionId: 'region_belldor_outskirts',
   biomeId: 'belldor_bog',
   title: 'Downed Trees West',
-  bannerTitle: 'MAZE OF DOWNED TREES (WEST) · DRY EAST CAUSEWAY',
+  bannerTitle: 'MAZE OF DOWNED TREES (WEST) · RELIQUARY APPROACH (1/4)',
   landmarkLabel: 'DRY STONE CAUSEWAY & CORROSIVE SIDE CUL-DE-SACS',
   cols: 16,
   rows: 12,
@@ -202,17 +214,17 @@ export const roomDownedTreesWest: RoomDefinition = {
   routes: {
     E: { targetKeyCoord: '-3,0', routeTotal: 0 },
     W: { targetKeyCoord: '-1,0', routeTotal: 0 },
-    S: { targetKeyCoord: '-1,1', routeTotal: 0 },
+    S: { targetKeyCoord: '0,1', routeTotal: 0 },
   },
-  chunkPlacement: { rx: -2, ry: 0, startCx: 6, startCy: 9, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: -2, ry: 0, startCx: 22, startCy: 20, chunksW: 2, chunksH: 2 },
   grid: [
     ',,,,~~,,,,~~,,,,',
     ',~~~P~~~~~~P~~~,',
     ',~~~~~~###~~~~,,',
     ',~~~~~~###.s..,,',
     ',~~~~..P::::::,,',
-    '~~~~~~~::::::::~',
-    '~~~~~~~::::::::~',
+    '::::::::::::::::',
+    '::::::::::::::::',
     ',,..s..###.~~~,,',
     ',,,....P...~~~,,',
     ',~~~P~~~~~~P~~~,',
@@ -234,28 +246,29 @@ export const roomDownedTreesEast: RoomDefinition = {
   regionId: 'region_belldor_outskirts',
   biomeId: 'belldor_bog',
   title: 'Far Western Mire Trail',
-  bannerTitle: 'FAR WESTERN MIRE · OPEN WILDERNESS TRAIL',
-  landmarkLabel: 'CORROSIVE FEN & OPEN WESTERN WILDERNESS PASSAGE',
+  bannerTitle: 'FAR WESTERN MIRE · RELIQUARY APPROACH (2/4)',
+  landmarkLabel: 'CORROSIVE FEN & WESTERN RELIQUARY TRAIL',
   cols: 16,
   rows: 12,
   lighting: {
     safetyTier: 'trail',
-    ambientDarkness: 0.44,
-    cornerShadowIntensity: 0.65,
+    ambientDarkness: 0.46,
+    cornerShadowIntensity: 0.66,
     playerVisionRadiusPx: 80,
   },
   routes: {
     E: { targetKeyCoord: '-2,0', routeTotal: 0 },
+    W: { targetKeyCoord: 'bog_perc_p3', routeTotal: 0 },
   },
-  chunkPlacement: { rx: -1, ry: 0, startCx: 3, startCy: 9, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: -1, ry: 0, startCx: 19, startCy: 20, chunksW: 2, chunksH: 2 },
   grid: [
     ',,,,,,....,,,,,,',
     ',,,~~~~,,~~~~,,,',
     ',,P,~~~..~~~,P,,',
     ',,..s..::....,,,',
     ',,###..::..###,,',
-    '.,:::::::::::::,',
-    '.,:::::::::::::,',
+    '::::::::::::::::',
+    '::::::::::::::::',
     ',,###..::..###,,',
     ',,....s..~~~,P,,',
     ',,,P,~~~.~~~~,,,',
@@ -266,7 +279,7 @@ export const roomDownedTreesEast: RoomDefinition = {
 
 /**
  * Canonical database definition for `roomNeg21FallenRootHollow` (`Sunken Reliquary West Vault`, id `'room_neg2_1_fallen_root_hollow'`, coord `"-2,1"`, scope `'local'`, safety tier `'hazard'`).
- * Self-contained West Side-Wing chamber inside the Sunken Reliquary Mini-Dungeon Complex, enclosed by solid walls on North, West, and South and accessible only from the Reliquary Antechamber (`-1,1`).
+ * Interior chamber inside the 6-room Sunken Reliquary Mini-Dungeon Complex connecting `-1,1`, `bog_perc_d4`, and `bog_perc_d6`.
  */
 export const roomNeg21FallenRootHollow: RoomDefinition = {
   id: 'room_neg2_1_fallen_root_hollow',
@@ -278,8 +291,9 @@ export const roomNeg21FallenRootHollow: RoomDefinition = {
   regionId: 'region_belldor_outskirts',
   biomeId: 'belldor_bog',
   title: 'Sunken Reliquary West Vault',
-  bannerTitle: 'SUNKEN RELIQUARY WEST VAULT · WALLED SIDE SANCTUM',
-  landmarkLabel: 'WALLED RELIQUARY SIDE-WING CHAMBER',
+  bannerTitle: 'SUNKEN RELIQUARY WEST VAULT · WALLED INNER SANCTUM',
+  landmarkLabel: 'WALLED RELIQUARY INNER CROSSING (WEST TO CHOIR · SOUTH TO CULVERT)',
+  isWalledComplex: true,
   cols: 16,
   rows: 12,
   lighting: {
@@ -296,21 +310,23 @@ export const roomNeg21FallenRootHollow: RoomDefinition = {
   },
   routes: {
     E: { targetKeyCoord: '-1,1', routeTotal: 0 },
+    W: { targetKeyCoord: 'bog_perc_d4', routeTotal: 0 },
+    S: { targetKeyCoord: 'bog_perc_d6', routeTotal: 0 },
   },
-  chunkPlacement: { rx: -2, ry: 1, startCx: 3, startCy: 12, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: -2, ry: 1, startCx: 10, startCy: 23, chunksW: 2, chunksH: 2 },
   grid: [
     '################',
     '#~~P~~~::~~~P~~#',
     '#~~~~~~::~~~~~~#',
-    '#~~~~~~::~~~~s~#',
+    '#~~~o~~::~~~~s~#',
     '#,###..::..###,#',
-    '#,....::::....::',
-    '#,....::::....::',
+    '::::::::::::::::',
+    '::::::::::::::::',
     '#,###..::..###,#',
-    '#~~~~s~::~~~~~~#',
-    '#~~P~~~::~~~~~~#',
-    '#~~~~~~~~~~~~~~#',
-    '################',
+    '#~~~~s~::~~~o~~#',
+    '#~~P~~~::~~~P~~#',
+    '#,,,,,::::,,,,,#',
+    '######::::######',
   ],
 };
 
@@ -329,7 +345,8 @@ export const roomNeg11RottingTimberApproach: RoomDefinition = {
   biomeId: 'belldor_bog',
   title: 'Sunken Reliquary Antechamber',
   bannerTitle: 'SUNKEN RELIQUARY ANTECHAMBER · OUTER MINI-DUNGEON THRESHOLD',
-  landmarkLabel: 'OUTER RELIQUARY GATEHOUSE (WEST TO VAULT WING · SOUTH TO SIR PERCIVAL SANCTUM)',
+  landmarkLabel: 'OUTER RELIQUARY GATEHOUSE (WEST TO VAULT · SOUTH TO OSSUARY HALL)',
+  isWalledComplex: true,
   cols: 16,
   rows: 12,
   lighting: {
@@ -345,11 +362,11 @@ export const roomNeg11RottingTimberApproach: RoomDefinition = {
     equipmentDropChance: 0.55,
   },
   routes: {
-    N: { targetKeyCoord: '-2,0', routeTotal: 0 },
+    N: { targetKeyCoord: 'bog_perc_p4', routeTotal: 0 },
     W: { targetKeyCoord: '-2,1', routeTotal: 0 },
-    S: { targetKeyCoord: '-1,2', routeTotal: 0 },
+    S: { targetKeyCoord: 'bog_perc_d3', routeTotal: 0 },
   },
-  chunkPlacement: { rx: -1, ry: 1, startCx: 6, startCy: 12, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: -1, ry: 1, startCx: 13, startCy: 23, chunksW: 2, chunksH: 2 },
   grid: [
     '######::::######',
     '#,,P,#L:::#,P,,#',
@@ -367,8 +384,8 @@ export const roomNeg11RottingTimberApproach: RoomDefinition = {
 };
 
 /**
- * Canonical database definition for `roomNeg12TimberGoliathLair` (`Sunken Reliquary Mini-Dungeon`, id `'room_neg1_2_timber_goliath_lair'`, coord `"-1,2"`, scope `'local'`, safety tier `'hazard'`).
- * Bog Mini-Dungeon #2: One-Way entry (`N` seals behind pilot), boss-gated by Sir Percival (`percival_knight`) & Reliquary Wurm (`bog_wurm`), resets completely on early leave while preserving looted caches, and awards Knight Relic I (`bedivere_relic_chalice`).
+ * Canonical database definition for `roomNeg12TimberGoliathLair` (`Sunken Reliquary Boss Arena`, id `'room_neg1_2_timber_goliath_lair'`, coord `"-1,2"`, scope `'local'`, safety tier `'hazard'`).
+ * Dedicated 3x3 chunk (28x24 authored) large boss arena for Sir Percival (`percival_knight`) & Reliquary Wurm (`bog_wurm`), awarding Knight Relic I (`bedivere_relic_chalice`).
  */
 export const roomNeg12TimberGoliathLair: RoomDefinition = {
   id: 'room_neg1_2_timber_goliath_lair',
@@ -379,16 +396,17 @@ export const roomNeg12TimberGoliathLair: RoomDefinition = {
   areaId: 'm00_the_bog',
   regionId: 'region_belldor_outskirts',
   biomeId: 'belldor_bog',
-  title: 'Sunken Reliquary (Sir Percival Mini-Dungeon)',
-  bannerTitle: 'SUNKEN RELIQUARY · ONE-WAY KNIGHT MINI-DUNGEON (SIR PERCIVAL)',
-  landmarkLabel: 'COLLAPSED CULVERT SANCTUM OF SIR PERCIVAL (KNIGHT RELIC I: TARNISHED GRAIL CHALICE)',
-  cols: 18,
-  rows: 13,
+  title: 'Sunken Reliquary Boss Arena (Sir Percival)',
+  bannerTitle: 'SUNKEN RELIQUARY BOSS ARENA · SIR PERCIVAL & RELIQUARY WURM',
+  landmarkLabel: 'GRAND FLOODED RELIQUARY SANCTUM (KNIGHT RELIC I: TARNISHED GRAIL CHALICE)',
+  isWalledComplex: true,
+  cols: 28,
+  rows: 24,
   lighting: {
     safetyTier: 'hazard',
     ambientDarkness: 0.58,
     cornerShadowIntensity: 0.8,
-    playerVisionRadiusPx: 84,
+    playerVisionRadiusPx: 92,
     ambientTintColor: '#38bdf8',
   },
   enemySpawnTypes: {
@@ -404,8 +422,8 @@ export const roomNeg12TimberGoliathLair: RoomDefinition = {
   miniDungeonSpec: {
     id: 'mini_dng_sunken_reliquary',
     title: 'Sunken Reliquary (Sir Percival)',
-    entryRoomCoord: '-1,2',
-    roomCoords: ['-1,2'],
+    entryRoomCoord: '-1,1',
+    roomCoords: ['-1,1', '-2,1', 'bog_perc_d3', 'bog_perc_d4', 'bog_perc_d5', 'bog_perc_d6', '-1,2'],
     oneWayEntry: true,
     bossGatedExit: true,
     resetOnLeaveBeforeBoss: true,
@@ -416,23 +434,34 @@ export const roomNeg12TimberGoliathLair: RoomDefinition = {
     guardianName: 'Sir Percival & Reliquary Wurm',
   },
   routes: {
-    N: { targetKeyCoord: '-1,1', routeTotal: 0 },
+    N: { targetKeyCoord: 'bog_perc_d6', routeTotal: 0 },
   },
-  chunkPlacement: { rx: -1, ry: 2, startCx: 6, startCy: 15, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: -1, ry: 2, startCx: 10, startCy: 29, chunksW: 3, chunksH: 3 },
   grid: [
-    '#######::::#######',
-    '#,,P,..::::..,P,,#',
-    '#,..~~~::::~~~..,#',
-    '#,..~::::::::~..,#',
-    '#,..s::::::::W..,#',
-    '#,..:::P::P:::..,#',
-    '#,..::::K:::::..,#',
-    '#,..:::P::P:::..,#',
-    '#,..~::::::::~V.,#',
-    '#,..~~~::::~~~..,#',
-    '#,,P,..::::..,P,,#',
-    '#,,,,........,,,,#',
-    '##################',
+    '###::::::::::::#############',
+    '#,,::::::::::::~~,,,,~~,,P,#',
+    '#,~::::::::::::~~~~~~~~~,,,#',
+    '#,~~::::::::::::::::::::~~,#',
+    '#,~~::P::::::::::::::P::~~,#',
+    '#,::::::::::::::::::::::::,#',
+    '#,::::s::::::::::::::W::::,#',
+    '#,:::::::P::::::::P:::::::,#',
+    '#,::::::::::::::::::::::::,#',
+    '#,~~::::::::::::::::::::~~,#',
+    '#,~~::::::P::::::P::::::~~,#',
+    '#,~~:::::::::K::::::::::~~,#',
+    '#,~~::::::::::::::::::::~~,#',
+    '#,~~::::::P::::::P::::::~~,#',
+    '#,::::::::::::::::::::::::,#',
+    '#,::::::::::::::::::::::::,#',
+    '#,:::::::P::::::::P:::::::,#',
+    '#,::::W::::::::::::::s::::,#',
+    '#,::::::::::::::::::::::::,#',
+    '#,~~::P::::::::::::::P::~~,#',
+    '#,~~:::::::::V::::::::::~~,#',
+    '#,~~~::::::::::::::::::~~~,#',
+    '#,,P,~~~~::::::::::~~~~,P,,#',
+    '############################',
   ],
   cache: {
     scrap: 35,
@@ -458,7 +487,7 @@ export const room00DropPodCrater: RoomDefinition = {
   biomeId: 'belldor_bog',
   title: 'Bog Outskirts Campfire',
   bannerTitle: 'FIRST CAMPFIRE CLEARING · WAYSTATION SANCTUARY',
-  landmarkLabel: 'WAYSTATION HEARTH & ANCIENT FLAGSTONE RING (EAST TO FIRST ORC PARTY)',
+  landmarkLabel: 'WAYSTATION HEARTH & ANCIENT FLAGSTONE RING (EAST TO EASTERN RAVINE TRAIL)',
   cols: 16,
   rows: 12,
   lighting: {
@@ -476,10 +505,10 @@ export const room00DropPodCrater: RoomDefinition = {
   routes: {
     W: { targetKeyCoord: '-3,0', routeTotal: 0 },
     N: { targetKeyCoord: '0,-1', routeTotal: 0 },
-    E: { targetKeyCoord: '1,0', routeTotal: 0 },
+    E: { targetKeyCoord: 'bog_orc_p1', routeTotal: 0 },
     S: { targetKeyCoord: '3,2', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 0, ry: 0, startCx: 12, startCy: 9, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 0, ry: 0, startCx: 30, startCy: 20, chunksW: 2, chunksH: 2 },
   grid: [
     ',,,,,..::::..,,,',
     ',,,,P..::::..P,,',
@@ -522,9 +551,9 @@ export const room0Neg1RuinBranch: RoomDefinition = {
   routes: {
     S: { targetKeyCoord: '0,0', routeTotal: 0 },
     N: { targetKeyCoord: '0,-2', routeTotal: 0 },
-    W: { targetKeyCoord: '-3,0', routeTotal: 0 },
+    W: { targetKeyCoord: '2,2', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 0, ry: -1, startCx: 12, startCy: 6, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 0, ry: -1, startCx: 30, startCy: 17, chunksW: 2, chunksH: 2 },
   grid: [
     ',,,,,..::::..,,,',
     ',::::..::::..::,',
@@ -532,8 +561,8 @@ export const room0Neg1RuinBranch: RoomDefinition = {
     ',,,..~~~~~~..,,,',
     ',,..s.::::..s.,,',
     ',,~~~~::::~~~~,,',
-    ',,....::::....::',
-    ',,....::::....::',
+    '::....::::....::',
+    '::....::::....::',
     ',,~~~~::::~~~~,,',
     ',,..P.::::.P..,,',
     ',,,,..::::..,,,,',
@@ -556,7 +585,7 @@ export const room0Neg2PoeLanternSanctuary: RoomDefinition = {
   biomeId: 'belldor_bog',
   title: 'Poe Lantern Clearing',
   bannerTitle: 'POE LANTERN CLEARING · LANTERN SHRINE',
-  landmarkLabel: 'SUNKEN LANTERN SHRINE OF THE POE',
+  landmarkLabel: 'SUNKEN LANTERN SHRINE OF THE POE (EAST TO WATCHTOWER TRAIL · WEST TO FEN BRIDGE)',
   cols: 16,
   rows: 12,
   lighting: {
@@ -573,17 +602,18 @@ export const room0Neg2PoeLanternSanctuary: RoomDefinition = {
   },
   routes: {
     S: { targetKeyCoord: '0,-1', routeTotal: 0 },
-    E: { targetKeyCoord: '2,-2', routeTotal: 0 },
+    W: { targetKeyCoord: '3,-2', routeTotal: 0 },
+    E: { targetKeyCoord: 'bog_bors_p1', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 0, ry: -2, startCx: 12, startCy: 3, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 0, ry: -2, startCx: 30, startCy: 14, chunksW: 2, chunksH: 2 },
   grid: [
     ',,,,,..::::..,,,',
     ',:::P::::::P:::,',
     ',::..::::::..::,',
     ',::..::L.::..::,',
     ',,,..::::::..,,,',
-    ':,~~~.::::.~~~::',
-    ':,~~~.::p:.~~~::',
+    ':::::.::::.:::::',
+    ':::::.::p:.:::::',
     ',,....::::....,,',
     ',,,P,.::::.,P,,,',
     ',,,,..::::..,,,,',
@@ -593,8 +623,8 @@ export const room0Neg2PoeLanternSanctuary: RoomDefinition = {
 };
 
 /**
- * Canonical database definition for `room10SunkenPylonTrail` (`Eastern Orc Ravine (First Orc Party Mini-Dungeon)`, id `'room_1_0_sunken_pylon_trail'`, coord `"1,0"`, scope `'local'`, safety tier `'hazard'`).
- * Bog Mini-Dungeon #1: Pushing East of the First Campfire drops into a one-way ravine guarded by the First Orc Party (Orc War-Chief & Scout Pair). Defeating the patrol unseals the northern ridge (`1,-1`) to Sir Bedivere's Corpse & Camp.
+ * Canonical database definition for `room10SunkenPylonTrail` (`Eastern Orc Ravine Boss Arena (First Orc Party)`, id `'room_1_0_sunken_pylon_trail'`, coord `"1,0"`, scope `'local'`, safety tier `'hazard'`).
+ * Dedicated 3x3 chunk (28x24 authored) large boss arena for the First Orc Party (Orc War-Chief & Guard). Defeating the war-band unbars the northern ridge (`1,-1`) to Sir Bedivere's Corpse & Camp and the eastern exit (`2,0`).
  */
 export const room10SunkenPylonTrail: RoomDefinition = {
   id: 'room_1_0_sunken_pylon_trail',
@@ -605,16 +635,17 @@ export const room10SunkenPylonTrail: RoomDefinition = {
   areaId: 'm00_the_bog',
   regionId: 'region_belldor_outskirts',
   biomeId: 'belldor_bog',
-  title: 'Eastern Orc Ravine (First Orc Party)',
-  bannerTitle: 'EASTERN ORC RAVINE · WALLED MINI-DUNGEON VESTIBULE',
-  landmarkLabel: "WALLED VESTIBULE & ONE-WAY RAVINE AMBUSH (DEFEAT ORC WAR-CHIEF TO UNSEAL NORTH)",
-  cols: 18,
-  rows: 12,
+  title: 'Eastern Orc Ravine Boss Arena (First Orc Party)',
+  bannerTitle: 'EASTERN ORC RAVINE BOSS ARENA · FIRST ORC PARTY',
+  landmarkLabel: 'RAVINE WAR-PIT ARENA (DEFEAT FIRST ORC PARTY TO UNSEAL NORTH TO BEDIVERE CAMP)',
+  isWalledComplex: true,
+  cols: 28,
+  rows: 24,
   lighting: {
     safetyTier: 'hazard',
     ambientDarkness: 0.52,
     cornerShadowIntensity: 0.74,
-    playerVisionRadiusPx: 80,
+    playerVisionRadiusPx: 92,
   },
   enemySpawnTypes: {
     o: 'orc_warrior',
@@ -623,46 +654,58 @@ export const room10SunkenPylonTrail: RoomDefinition = {
   lootPool: {
     equipmentIds: ['s2_turbine_khopesh', 'm300_hasta', 'tig_edge', 's4_whisper_blade'],
     gemIds: ['titanite', 'spinel', 'hematite'],
-    equipmentDropChance: 0.55,
+    equipmentDropChance: 0.75,
   },
   miniDungeonSpec: {
     id: 'mini_dng_first_orc_party',
-    title: "Eastern Orc Ravine (First Orc Party)",
-    entryRoomCoord: '1,0',
-    roomCoords: ['1,0'],
+    title: 'Eastern Orc Ravine (First Orc Party)',
+    entryRoomCoord: 'bog_orc_d1',
+    roomCoords: ['bog_orc_d1', 'bog_orc_d2', 'bog_orc_d3', 'bog_orc_d4', 'bog_orc_d5', 'bog_orc_d6', '1,0'],
     oneWayEntry: true,
     bossGatedExit: true,
     resetOnLeaveBeforeBoss: true,
     preserveLootedCaches: true,
     bossClearFlag: 'first_orc_party_cleared',
     lockedRetreatDir: 'W',
-    guardianName: 'Orc War-Chief & Scout Pair',
+    guardianName: 'Orc War-Chief & Ravine Guard',
   },
   routes: {
-    W: { targetKeyCoord: '0,0', routeTotal: 0 },
+    W: { targetKeyCoord: 'bog_orc_d4', routeTotal: 0 },
     N: { targetKeyCoord: '1,-1', routeTotal: 0 },
     E: { targetKeyCoord: '2,0', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 1, ry: 0, startCx: 15, startCy: 9, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 1, ry: 0, startCx: 51, startCy: 22, chunksW: 3, chunksH: 3 },
   grid: [
-    '#######GGGG#######',
-    '#:::P,,::::,,P:::#',
-    '#:::..::::::..:::#',
-    '#,P,..::o:::..,P,#',
-    '####~~::::::~~~,,#',
-    '::LG~~..::..~~~.:G',
-    ':::G....::......:G',
-    '####;;..::..;;;,,#',
-    '#,P,s...::...o,P,#',
-    '#,,,...::::...,,,#',
-    '#,,,,........,,,,#',
-    '##################',
+    '###GGGGGGGGGGGG#############',
+    '#,,::::::::::::,,P,,,,,,P,,#',
+    '#,~~~:::::::::::::::::::~~~#',
+    '#,~~:::::::::::::::::::::::G',
+    '#,~~::P::::::::::::::P:::::G',
+    '#,:::::::::::::::::::::::::G',
+    '#,::::s::::::::::::::o:::::G',
+    '#,:::::::P::::::::P::::::::G',
+    '#,:::::::::::::::::::::::::G',
+    '#,~~:::::::::::::::::::::::G',
+    '#,~~::::::P::::::P::::::~~~#',
+    ':::::::::::::o::::::::::~~~#',
+    ':::::::::s:::::::o::::::~~~#',
+    ':::::::::::::o::::::::::~~~#',
+    '::::::P::::::P::::::::::~~~#',
+    ':::::::::::::s::::::::::~~~#',
+    ':::::::P::::::::P::::::::,,#',
+    '#,::::::::::::::::::::::::,#',
+    '#,::::o::::::::::::::s::::,#',
+    '#,~~::P::::::::::::::P::~~,#',
+    '#,~~::::::::::::::::::::~~,#',
+    '#,~~~::::::::::::::::::~~~,#',
+    '#,,P,~~~~::::::::::~~~~,P,,#',
+    '############################',
   ],
 };
 
 /**
  * Canonical database definition for `room1Neg1BedivereCamp` (`Bedivere's Corpse & Abandoned Camp`, id `'room_1_neg1_bedivere_camp'`, coord `"1,-1"`, scope `'local'`, safety tier `'sanctuary'`).
- * Located directly North of the First Orc Party (`1,0`). Houses Sir Bedivere's corpse (`S`) and his concealed supply cache (`C`) containing `rusted_gate_key`, `bedivere_ring`, and `bedivere_numbered_list`.
+ * Located directly North of the First Orc Party Boss Arena (`1,0`). Houses Sir Bedivere's corpse (`S`) and his concealed supply cache (`C`) containing `rusted_gate_key`, `bedivere_ring`, and `bedivere_numbered_list`.
  */
 export const room1Neg1BedivereCamp: RoomDefinition = {
   id: 'room_1_neg1_bedivere_camp',
@@ -692,10 +735,8 @@ export const room1Neg1BedivereCamp: RoomDefinition = {
   },
   routes: {
     S: { targetKeyCoord: '1,0', routeTotal: 0 },
-    W: { targetKeyCoord: '0,-1', routeTotal: 0 },
-    E: { targetKeyCoord: '2,-1', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 1, ry: -1, startCx: 15, startCy: 6, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 1, ry: -1, startCx: 51, startCy: 19, chunksW: 2, chunksH: 2 },
   grid: [
     ',,,,,..::::..,,,',
     ',,,P,::::::,P,,,',

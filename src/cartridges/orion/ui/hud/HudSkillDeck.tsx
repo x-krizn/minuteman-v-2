@@ -37,53 +37,6 @@ import { OrionState } from '../../types';
 export const OUTLINED_TEXT =
   '[text-shadow:_-1px_-1px_0_#020617,_1px_-1px_0_#020617,_-1px_1px_0_#020617,_1px_1px_0_#020617,_0_1px_3px_#020617]';
 
-const WORLD_X_CLASSES = [
-  'left-[18%]',
-  'left-[26%]',
-  'left-[34%]',
-  'left-[42%]',
-  'left-[50%]',
-  'left-[58%]',
-  'left-[66%]',
-  'left-[74%]',
-  'left-[82%]',
-] as const;
-
-const WORLD_Y_CLASSES = [
-  'top-[16%]',
-  'top-[24%]',
-  'top-[32%]',
-  'top-[40%]',
-  'top-[48%]',
-  'top-[56%]',
-  'top-[64%]',
-  'top-[72%]',
-] as const;
-
-/**
- * Computes Tailwind positioning classes anchoring floating prompts or toasts relative to the pilot's screen-space position. Supports the React overlay HUD.
- */
-export function getWorldRelativeClasses(
-  state: OrionState,
-  wx: number,
-  wy: number,
-  wz: number = 0
-): string {
-  const camX = Math.round(state.camX || 0);
-  const camY = Math.round(state.camY || 0);
-  const normX = Math.max(0, Math.min(1, (wx - camX) / 160));
-  const normY = Math.max(0, Math.min(1, (wy - wz * 0.75 - 16 - camY) / 144));
-  const xIdx = Math.min(
-    WORLD_X_CLASSES.length - 1,
-    Math.max(0, Math.round(normX * (WORLD_X_CLASSES.length - 1)))
-  );
-  const yIdx = Math.min(
-    WORLD_Y_CLASSES.length - 1,
-    Math.max(0, Math.round(normY * (WORLD_Y_CLASSES.length - 1)))
-  );
-  return `${WORLD_X_CLASSES[xIdx]} ${WORLD_Y_CLASSES[yIdx]} -translate-x-1/2 -translate-y-1/2`;
-}
-
 /**
  * Resolves unified bottom-center placement and semantic border/text color classes for HUD notification toasts. Supports the React overlay HUD.
  */

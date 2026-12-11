@@ -240,27 +240,6 @@ export const JUMP_VELOCITY = 175;
 export const GRAVITY = 560;
 
 /**
- * Canonical HUD and telemetry hex color (`#77c7ff`) for Defense Layer 1 (Shields).
- */
-export const COLOR_SHIELD = '#77c7ff'; // Cyan / Blue
-/**
- * Canonical HUD and telemetry hex color (`#ffd27d`) for Defense Layer 2 (Armor).
- */
-export const COLOR_ARMOR = '#ffd27d'; // Amber / Gold
-/**
- * Canonical HUD and telemetry hex color (`#8dd7ad`) for Defense Layer 3 (Frame Integrity).
- */
-export const COLOR_FRAME = '#8dd7ad'; // Emerald green
-/**
- * Canonical HUD and telemetry hex color (`#ff9b9b`) for Critical Frame state (`<= 40` HP).
- */
-export const COLOR_CRITICAL = '#ff9b9b'; // Crimson
-/**
- * Canonical HUD and telemetry hex color (`#f97316`) for Reactor Heat warnings.
- */
-export const COLOR_HEAT = '#f97316'; // Orange
-
-/**
  * Normalized 2D unit vectors (`x`, `y`) for all 8 canonical `OrionDir` compass directions (`N`, `NE`, `E`, `SE`, `S`, `SW`, `W`, `NW`).
  */
 export const DIR_VECTORS: Record<OrionDir, { dx: number; dy: number; angle: number }> = {
@@ -579,7 +558,7 @@ export function getDoorwayAetherTransitionInfo(
   };
 }
 
-// ─── UNIFIED 26×18 SEAMLESS BOG GRID, ROOM NODES & OFF-PATH FOG METRICS ──────
+// ─── UNIFIED 62×50 SEAMLESS BOG GRID, ROOM NODES & OFF-PATH FOG METRICS ──────
 
 /**
  * Width of a single streaming expanse chunk in tiles (`10` `tiles` = `160` `px`).
@@ -599,21 +578,38 @@ export const CHUNK_W_PX = CHUNK_COLS * TILE_SIZE; // 160 px
 export const CHUNK_H_PX = CHUNK_ROWS * TILE_SIZE; // 144 px
 
 /**
- * Horizontal chunk count (`26` chunks) across the Unified Sunken Bog Expanse (`4160` `px` total width).
+ * Horizontal chunk count (`62` chunks) across the Unified Sunken Bog Expanse (`9920` `px` total width).
  */
-export const EXPANSE_CHUNKS_X = 26; // 260 tiles wide (4,160 px)
+export const EXPANSE_CHUNKS_X = 62; // 620 tiles wide (9,920 px)
 /**
- * Vertical chunk count (`18` chunks) across the Unified Sunken Bog Expanse (`2592` `px` total height).
+ * Vertical chunk count (`50` chunks) across the Unified Sunken Bog Expanse (`7200` `px` total height).
  */
-export const EXPANSE_CHUNKS_Y = 18; // 162 tiles tall (2,592 px)
+export const EXPANSE_CHUNKS_Y = 50; // 450 tiles tall (7,200 px)
 /**
- * Total tile columns (`260` `tiles`) across the Unified Sunken Bog Expanse.
+ * Total tile columns (`620` `tiles`) across the Unified Sunken Bog Expanse.
  */
-export const EXPANSE_TOTAL_COLS = EXPANSE_CHUNKS_X * CHUNK_COLS; // 260
+export const EXPANSE_TOTAL_COLS = EXPANSE_CHUNKS_X * CHUNK_COLS; // 620
 /**
- * Total tile rows (`162` `tiles`) across the Unified Sunken Bog Expanse.
+ * Total tile rows (`450` `tiles`) across the Unified Sunken Bog Expanse.
  */
-export const EXPANSE_TOTAL_ROWS = EXPANSE_CHUNKS_Y * CHUNK_ROWS; // 162
+export const EXPANSE_TOTAL_ROWS = EXPANSE_CHUNKS_Y * CHUNK_ROWS; // 450
+
+/**
+ * Authored width in `tiles` (`26` `tiles`) of the Starting Clearing (`-3,0`) dry sanctuary room.
+ */
+export const BOG_SPAWN_LOCAL_COLS = 26;
+/**
+ * Authored height in `tiles` (`22` `tiles`) of the Starting Clearing (`-3,0`) dry sanctuary room.
+ */
+export const BOG_SPAWN_LOCAL_ROWS = 22;
+/**
+ * Local horizontal spawn coordinate (`272` `px`, tile col `17`) inside the Starting Clearing (`-3,0`) dry stone pad.
+ */
+export const BOG_SPAWN_LOCAL_X = 272;
+/**
+ * Local vertical spawn coordinate (`184` `px`, tile row `11.5`) inside the Starting Clearing (`-3,0`) dry stone pad.
+ */
+export const BOG_SPAWN_LOCAL_Y = 184;
 
 /**
  * Re-exported Unified Sunken Bog Expanse room placements, Set Path corridor chunks, and chunk lookup helpers sourced from `database/world/overworld/topology.ts`.
@@ -659,7 +655,7 @@ export function getEffectiveRoomCoord(state: OrionState): string {
 
 /**
  * Converts a local Bog room coordinate (`'-3,0'`, `'0,0'`, `'0,-2'`, `'1,0'`, `'2,1'`, `'3,0'`, etc.)
- * and optional local room pixel `(localX, localY)` into world pixels `(x, y)` on the 26×18 Unified Bog Grid.
+ * and optional local room pixel `(localX, localY)` into world pixels `(x, y)` on the Unified Bog Grid.
  */
 export function convertBogRoomPosToUnifiedPx(
   roomCoord: string,
@@ -673,8 +669,8 @@ export function convertBogRoomPosToUnifiedPx(
 
   const blockStartTileX = placement.startCx * CHUNK_COLS;
   const blockStartTileY = placement.startCy * CHUNK_ROWS;
-  const blockW = placement.chunksW * CHUNK_COLS; // 20
-  const blockH = placement.chunksH * CHUNK_ROWS; // 18
+  const blockW = placement.chunksW * CHUNK_COLS;
+  const blockH = placement.chunksH * CHUNK_ROWS;
   const padLeft = Math.max(0, Math.floor((blockW - roomCols) / 2));
   const padTop = Math.max(0, Math.floor((blockH - roomRows) / 2));
 
@@ -709,6 +705,28 @@ export function convertBogRoomPosToUnifiedPx(
 }
 
 /**
+ * Returns the canonical dry-ground player spawn position inside the expanded Starting Clearing (`-3,0`) on the Unified Bog Grid.
+ */
+export function getBogStartingClearingSpawnPx(): {
+  x: number;
+  y: number;
+  rx: number;
+  ry: number;
+  cx: number;
+  cy: number;
+} {
+  const pos = convertBogRoomPosToUnifiedPx(
+    '-3,0',
+    BOG_SPAWN_LOCAL_X,
+    BOG_SPAWN_LOCAL_Y,
+    BOG_SPAWN_LOCAL_COLS,
+    BOG_SPAWN_LOCAL_ROWS
+  );
+  const { cx, cy } = getChunkCoordsFromPx(pos.x, pos.y);
+  return { ...pos, cx, cy };
+}
+
+/**
  * Computed Æther Fog depth (`0..4`), Manhattan distance from the Set Path, and deep-fog dungeon status for a chunk `(cx, cy)`.
  */
 export interface ChunkFogMetrics {
@@ -736,7 +754,7 @@ function hashChunk2D(seed: number, cx: number, cy: number, salt: number = 0): nu
 }
 
 /**
- * Returns `true` if `roomId` uses the continuous `26x18` chunk-streaming expanse architecture.
+ * Returns `true` if `roomId` uses the continuous chunk-streaming expanse architecture.
  */
 export function isChunkedExpanseRoom(roomId: string | undefined): boolean {
   if (!roomId) return false;
@@ -744,7 +762,7 @@ export function isChunkedExpanseRoom(roomId: string | undefined): boolean {
 }
 
 /**
- * Converts world pixel coordinates `(x, y)` in `px` into clamped chunk indices `{ cx, cy }` (`0..25`, `0..17`).
+ * Converts world pixel coordinates `(x, y)` in `px` into clamped chunk indices `{ cx, cy }`.
  */
 export function getChunkCoordsFromPx(
   x: number,
@@ -783,17 +801,17 @@ export function isDeepFogDungeonChunk(seed: number, cx: number, cy: number): boo
   if (dist < 3) return false;
   // Guarantee signature deep-fog dungeons in outer off-path quadrants plus deterministic rolls
   if (
-    (cx === 1 && cy === 9) ||
-    (cx === 6 && cy === 4) ||
-    (cx === 8 && cy === 14) ||
-    (cx === 17 && cy === 2) ||
-    (cx === 24 && cy === 9) ||
-    (cx === 23 && cy === 14)
+    (cx === 3 && cy === 16) ||
+    (cx === 14 && cy === 8) ||
+    (cx === 18 && cy === 38) ||
+    (cx === 48 && cy === 13) ||
+    (cx === 58 && cy === 32) ||
+    (cx === 48 && cy === 45)
   ) {
     return true;
   }
   const h = hashChunk2D(seed, cx, cy, 77);
-  return h % 6 === 0 || (dist >= 4 && h % 4 === 0);
+  return h % 8 === 0 || (dist >= 5 && h % 5 === 0);
 }
 
 /**

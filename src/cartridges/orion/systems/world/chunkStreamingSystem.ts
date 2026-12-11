@@ -16,6 +16,7 @@ import {
   EXPANSE_CHUNKS_Y,
   EXPANSE_TOTAL_COLS,
   EXPANSE_TOTAL_ROWS,
+  getBogStartingClearingSpawnPx,
   getChunkCoordsFromPx,
   getChunkDistanceFromSetPath,
   getEffectiveRoomCoord,
@@ -29,6 +30,7 @@ import {
   SET_PATH_CORRIDOR_CHUNKS,
   SET_PATH_SPINE_COORDS,
   SET_PATH_SPINE_SET,
+  SetPathCorridorSpec,
   SUNKEN_BOG_EXPANSE_ROOM_ID,
   TILE_SIZE,
   UNIFIED_BOG_ROOM_PLACEMENTS,
@@ -48,7 +50,7 @@ import {
   resolveContextualGemPool,
 } from './worldPersistence';
 
-// ─── UNIFIED BOG 26×18 CHUNK STREAMING & 3×3 ENEMY HIBERNATION (260×162 TILES) ─
+// ─── UNIFIED BOG 62×50 CHUNK STREAMING & 3×3 ENEMY HIBERNATION (620×450 TILES) ─
 
 export {
   CHUNK_COLS,
@@ -61,6 +63,7 @@ export {
   EXPANSE_CHUNKS_Y,
   EXPANSE_TOTAL_COLS,
   EXPANSE_TOTAL_ROWS,
+  getBogStartingClearingSpawnPx,
   getChunkCoordsFromPx,
   getChunkDistanceFromSetPath,
   getEffectiveRoomCoord,
@@ -121,21 +124,29 @@ function isDoorwayOpeningTile(ch: string | undefined): boolean {
 
 /**
  * Checks whether a chunk `(cx, cy)` is inside or immediately adjacent (Chebyshev distance <= 1)
- * to a Sanctuary Room Node: Starting Clearing (`-3,0` at `cx=9..10, cy=9..10`),
- * First Campfire (`0,0` at `cx=12..13, cy=9..10`), or Bog Threshold Campfire (`3,2` at `cx=12..13, cy=12..13`).
+ * to a Sanctuary Room Node: Starting Clearing (`-3,0`), First Campfire (`0,0`), or Bog Threshold Campfire (`3,2`).
  */
 export function isNearSanctuaryRoom(cx: number, cy: number): boolean {
-  const nearDropPod = cx >= 8 && cx <= 11 && cy >= 8 && cy <= 11;
-  const nearCampfire = cx >= 11 && cx <= 14 && cy >= 8 && cy <= 11;
-  const nearBogThresholdCampfire = cx >= 11 && cx <= 14 && cy >= 11 && cy <= 14;
-  return nearDropPod || nearCampfire || nearBogThresholdCampfire;
+  for (const coord of ['-3,0', '0,0', '3,2']) {
+    const p = getUnifiedBogRoomPlacement(coord);
+    if (!p) continue;
+    if (
+      cx >= p.startCx - 1 &&
+      cx <= p.startCx + p.chunksW &&
+      cy >= p.startCy - 1 &&
+      cy <= p.startCy + p.chunksH
+    ) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /**
- * Stamps an authored `m00_the_bog` RoomDefinition (`16×12` up to `20×15` tiles)
- * directly onto its `2×2` chunk (`20×18` tile) block on the Unified Bog Grid.
- * Unfilled room-padding tiles default to solid walls (`#`), and causeways (`:`)
- * are only carved on cardinal sides where the room actually has a doorway opening.
+ * Stamps an authored `m00_the_bog` RoomDefinition (`16×12` up to `28×24` tiles)
+ * directly onto its `chunksW×chunksH` chunk block on the Unified Bog Grid.
+ * Unfilled room-padding tiles default to solid walls (`#`) for walled complexes or natural marsh (`,`),
+ * and causeways (`:`) are only carved on cardinal sides where the room actually has a doorway opening.
  */
 const WALLED_BOG_ROOM_COORDS = new Set<string>([
   '-1,1',
@@ -160,15 +171,17 @@ function stampAuthoredRoomToChunk10x9(
     ORION_TUTORIAL_ROOMS[placement.roomCoord] ||
     ROOM_REGISTRY['0,0']?.grid ||
     [];
-  const blockCols = CHUNK_COLS * 2; // 20
-  const blockRows = CHUNK_ROWS * 2; // 18
+  const blockCols = placement.chunksW * CHUNK_COLS;
+  const blockRows = placement.chunksH * CHUNK_ROWS;
 
   const rawRows = rawGrid.length;
   const rawCols = Math.max(1, ...rawGrid.map((r) => (r ? r.length : 0)));
   const offsetCol = Math.max(0, Math.floor((blockCols - rawCols) / 2));
   const offsetRow = Math.max(0, Math.floor((blockRows - rawRows) / 2));
 
-  const isWalledComplexRoom = WALLED_BOG_ROOM_COORDS.has(placement.roomCoord);
+  const isWalledComplexRoom = Boolean(
+    roomDef?.isWalledComplex || WALLED_BOG_ROOM_COORDS.has(placement.roomCoord)
+  );
 
   // Walled mini-dungeons & gatehouses initialize padding with solid walls ('#'),
   // whereas open campaign trail & marsh rooms initialize padding with natural reed/peat terrain (',')
@@ -178,7 +191,7 @@ function stampAuthoredRoomToChunk10x9(
     Array.from({ length: blockCols }, () => defaultPadChar)
   );
 
-  // Stamp the authored RoomDefinition grid into the center of the 20x18 block
+  // Stamp the authored RoomDefinition grid into the center of the chunk block
   for (let r = 0; r < rawRows && offsetRow + r < blockRows; r++) {
     const line = rawGrid[r] || '';
     for (let c = 0; c < rawCols && offsetCol + c < blockCols; c++) {
@@ -231,8 +244,9 @@ function stampAuthoredRoomToChunk10x9(
   }
 
   if (placement.roomCoord === '-3,0') {
-    // Starting Clearing ('-3,0'): SE dry stone pad with corrosive bog water ('~') open to the North and West,
-    // dry stone causeway (':') leading East to First Campfire ('0,0'), and cobbled road (':') leading South to Border Town Gate ('3,0').
+    // Expanded 3x3 Starting Clearing ('-3,0'): spacious dry stone pad with corrosive bog water ('~')
+    // framing the North & West perimeter, dry stone causeway (':') projected East to First Campfire ('0,0'),
+    // and cobbled road (':') projected South to Border Town Gate ('3,0').
     for (let r = 0; r < offsetRow; r++) {
       for (let c = 0; c < blockCols; c++) {
         block[r][c] = '~';
@@ -243,14 +257,25 @@ function stampAuthoredRoomToChunk10x9(
         block[r][c] = '~';
       }
     }
-    for (let r = 4; r <= 14; r++) {
+    const eastEdgeCol = offsetCol + rawCols - 1;
+    for (let r = offsetRow; r < offsetRow + rawRows && r < blockRows; r++) {
+      const edgeCh = block[r]?.[eastEdgeCol] || ',';
+      const padCh = edgeCh === ':' || edgeCh === '.' ? ':' : edgeCh === '~' ? '~' : '#';
       for (let c = offsetCol + rawCols; c < blockCols; c++) {
-        block[r][c] = ':';
+        block[r][c] = padCh;
+      }
+    }
+    const southEdgeRow = offsetRow + rawRows - 1;
+    for (let c = offsetCol; c < offsetCol + rawCols && c < blockCols; c++) {
+      const edgeCh = block[southEdgeRow]?.[c] || '#';
+      const padCh = edgeCh === ':' || edgeCh === '.' ? ':' : '#';
+      for (let r = offsetRow + rawRows; r < blockRows; r++) {
+        block[r][c] = padCh;
       }
     }
     for (let r = offsetRow + rawRows; r < blockRows; r++) {
-      for (let c = 4; c <= 16; c++) {
-        block[r][c] = ':';
+      for (let c = offsetCol + rawCols; c < blockCols; c++) {
+        block[r][c] = '#';
       }
     }
   } else if (placement.roomCoord === '2,2') {
@@ -283,20 +308,71 @@ function stampAuthoredRoomToChunk10x9(
         block[r][c] = ':';
       }
     }
-  } else {
-    // Carve padding causeways on cardinal sides that have a doorway opening
+  } else if (placement.chunksW > 2 || placement.chunksH > 2) {
+    // Large multi-chunk rooms (3x3 boss arenas such as 1,0, -1,2, 1,2, 2,-2):
+    // project every walkable or gate ('G') tile on each routed perimeter straight through padding to the outer border.
     if (hasNorthDoor) {
       const northEdgeRow = offsetRow;
-      if (placement.roomCoord === '1,0') {
-        for (let c = offsetCol; c < offsetCol + rawCols && c < blockCols; c++) {
-          if (block[northEdgeRow]?.[c] === 'G') {
-            block[northEdgeRow][c] = ':';
-          }
+      for (let c = offsetCol; c < offsetCol + rawCols && c < blockCols; c++) {
+        const edgeCh = block[northEdgeRow]?.[c];
+        if (!isDoorwayOpeningTile(edgeCh)) continue;
+        const isGate = edgeCh === 'G';
+        if (isGate && offsetRow > 0) {
+          block[northEdgeRow][c] = ':';
+        }
+        for (let r = 0; r < offsetRow; r++) {
+          block[r][c] = isGate && r === 0 ? 'G' : ':';
         }
       }
+    }
+    if (hasSouthDoor) {
+      const southEdgeRow = offsetRow + rawRows - 1;
+      for (let c = offsetCol; c < offsetCol + rawCols && c < blockCols; c++) {
+        const edgeCh = block[southEdgeRow]?.[c];
+        if (!isDoorwayOpeningTile(edgeCh)) continue;
+        const isGate = edgeCh === 'G';
+        if (isGate && southEdgeRow < blockRows - 1) {
+          block[southEdgeRow][c] = ':';
+        }
+        for (let r = offsetRow + rawRows; r < blockRows; r++) {
+          block[r][c] = isGate && r === blockRows - 1 ? 'G' : ':';
+        }
+      }
+    }
+    if (hasWestDoor) {
+      const westEdgeCol = offsetCol;
+      for (let r = offsetRow; r < offsetRow + rawRows && r < blockRows; r++) {
+        const edgeCh = block[r]?.[westEdgeCol];
+        if (!isDoorwayOpeningTile(edgeCh)) continue;
+        const isGate = edgeCh === 'G';
+        if (isGate && offsetCol > 0) {
+          block[r][westEdgeCol] = ':';
+        }
+        for (let c = 0; c < offsetCol; c++) {
+          block[r][c] = isGate && c === 0 ? 'G' : ':';
+        }
+      }
+    }
+    if (hasEastDoor) {
+      const eastEdgeCol = offsetCol + rawCols - 1;
+      for (let r = offsetRow; r < offsetRow + rawRows && r < blockRows; r++) {
+        const edgeCh = block[r]?.[eastEdgeCol];
+        if (!isDoorwayOpeningTile(edgeCh)) continue;
+        const isGate = edgeCh === 'G';
+        if (isGate && eastEdgeCol < blockCols - 1) {
+          block[r][eastEdgeCol] = ':';
+        }
+        for (let c = offsetCol + rawCols; c < blockCols; c++) {
+          block[r][c] = isGate && c === blockCols - 1 ? 'G' : ':';
+        }
+      }
+    }
+  } else {
+    // Standard 2x2 rooms: carve padding causeways on cardinal sides that have a doorway opening
+    if (hasNorthDoor) {
       for (let r = 0; r < offsetRow; r++) {
         for (let c = 4; c <= 15; c++) {
-          block[r][c] = placement.roomCoord === '1,0' && r === 0 ? 'G' : ':';
+          block[r][c] = ':';
         }
       }
       for (let c = 8; c <= 11; c++) {
@@ -339,7 +415,7 @@ function stampAuthoredRoomToChunk10x9(
 
     if (hasEastDoor) {
       const eastEdgeCol = offsetCol + rawCols - 1;
-      if (placement.roomCoord === '3,0' || placement.roomCoord === '1,0') {
+      if (placement.roomCoord === '3,0') {
         for (let r = offsetRow; r < offsetRow + rawRows && r < blockRows; r++) {
           if (block[r]?.[eastEdgeCol] === 'G') {
             block[r][eastEdgeCol] = ':';
@@ -349,10 +425,7 @@ function stampAuthoredRoomToChunk10x9(
       for (let r = 4; r <= 13; r++) {
         for (let c = offsetCol + rawCols; c < blockCols; c++) {
           block[r][c] =
-            (placement.roomCoord === '3,0' || placement.roomCoord === '1,0') &&
-            c === blockCols - 1
-              ? 'G'
-              : ':';
+            placement.roomCoord === '3,0' && c === blockCols - 1 ? 'G' : ':';
         }
       }
       for (const r of [8, 9]) {
@@ -370,15 +443,6 @@ function stampAuthoredRoomToChunk10x9(
       block[blockRows - 1][c] = 'G';
     }
   }
-  // For '1,0' (Eastern Orc Ravine), ensure both North and East exits are barred with 'G' until First Orc Party is cleared
-  if (placement.roomCoord === '1,0') {
-    for (let r = 4; r <= 13; r++) {
-      block[r][blockCols - 1] = 'G';
-    }
-    for (let c = 4; c <= 15; c++) {
-      block[0][c] = 'G';
-    }
-  }
 
   const startR = subCy * CHUNK_ROWS;
   const startC = subCx * CHUNK_COLS;
@@ -387,7 +451,9 @@ function stampAuthoredRoomToChunk10x9(
     grid10x9.push(block[startR + r].slice(startC, startC + CHUNK_COLS).join(''));
   }
 
-  const quadrantTag = `${subCy === 0 ? 'N' : 'S'}${subCx === 0 ? 'W' : 'E'}`;
+  const rowTag = placement.chunksH > 2 ? (subCy === 0 ? 'N' : subCy === 1 ? 'C' : 'S') : subCy === 0 ? 'N' : 'S';
+  const colTag = placement.chunksW > 2 ? (subCx === 0 ? 'W' : subCx === 1 ? 'C' : 'E') : subCx === 0 ? 'W' : 'E';
+  const quadrantTag = `${rowTag}${colTag}`;
   const cleanTitle = (roomDef?.title || placement.title).replace(/^M0\d\s+THE\s+BOG\s*[·—-]\s*/i, '');
   return {
     title: `${cleanTitle} (${quadrantTag})`,
@@ -397,18 +463,15 @@ function stampAuthoredRoomToChunk10x9(
 
 /**
  * Builds a `10×9` Set-Path Corridor chunk connecting two adjacent authored Bog RoomDefinitions.
- * Corridors adjacent to Sanctuary nodes (`-3,0` Drop-Pod or `0,0` Campfire) have 0 spawns;
+ * Corridors adjacent to Sanctuary nodes (`-3,0` Starting Clearing or `0,0` Campfire) have 0 spawns;
  * other Set-Path corridors spawn 0–1 enemy.
  */
 function buildSetPathCorridorChunk10x9(
-  cx: number,
-  cy: number,
-  orientation: 'H' | 'V' | 'CROSS',
-  label: string,
+  corridor: SetPathCorridorSpec,
   chunkHash: number
 ): ChunkBlueprint {
-  const isCorrosiveMireChannel =
-    (cx === 8 && (cy === 9 || cy === 10)) || ((cx === 9 || cx === 10) && cy === 8);
+  const { cx, cy, orientation, title: label } = corridor;
+  const isCorrosiveMireChannel = Boolean(corridor.isCorrosiveChannel);
 
   const grid10x9 = isCorrosiveMireChannel
     ? orientation === 'H'
@@ -489,8 +552,8 @@ function buildSetPathCorridorChunk10x9(
  * Canonical database definition for `AUTHORED_LANDMARK_CHUNKS` (`Reliquary Mire Wurm`, id `'bog_wurm'`).
  */
 export const AUTHORED_LANDMARK_CHUNKS: Record<string, ChunkBlueprint> = {
-  // Drowned Reliquary Shrine at Chunk (2, 3) (Off-Path Landmark)
-  '2,3': {
+  // Drowned Reliquary Shrine at Chunk (4, 6) (Off-Path Landmark)
+  '4,6': {
     title: 'Drowned Reliquary Shrine',
     isLandmark: true,
     isSetPath: false,
@@ -523,8 +586,8 @@ export const AUTHORED_LANDMARK_CHUNKS: Record<string, ChunkBlueprint> = {
     ],
   },
 
-  // Overgrown Munitions Depot at Chunk (23, 3) (Off-Path Landmark)
-  '23,3': {
+  // Overgrown Munitions Depot at Chunk (57, 10) (Off-Path Landmark)
+  '57,10': {
     title: 'Overgrown Munitions Depot',
     isLandmark: true,
     isSetPath: false,
@@ -677,7 +740,8 @@ function finalizeChunkGridBorders(
   _isLandmark: boolean,
   _distFromSetPath: number,
   hasDeepDungeon: boolean,
-  isAuthoredRoom: boolean = false
+  isAuthoredRoom: boolean = false,
+  walledSides?: Array<'N' | 'S' | 'E' | 'W'>
 ): string[] {
   const matrix = Array.from({ length: CHUNK_ROWS }, (_, r) => {
     const row = String(rawGrid10x9[r] ?? '');
@@ -689,7 +753,7 @@ function finalizeChunkGridBorders(
   });
 
   // Ensure internal chunk seam openings are walkable for procedural / corridor chunks
-  // (Authored 20x18 room blocks already carve their exact doorway openings and keep closed walls solid '#',
+  // (Authored room blocks already carve their exact doorway openings and keep closed walls solid '#',
   // and Deep-Fog pocket mini-dungeons have only a single West entrance at row 4, col 0)
   if (hasDeepDungeon) {
     for (let c = 0; c < CHUNK_COLS; c++) {
@@ -720,47 +784,32 @@ function finalizeChunkGridBorders(
     }
 
     // Seal the outer walls of all Walled Mini-Dungeon Complex corridors & approach chutes
-    // so players cannot step sideways out of a mini-dungeon corridor into the Off-Path Wilds.
-    const isWalledHorizontalCorridorTop =
-      (cx === 5 && cy === 12) ||
-      (cx === 14 && cy === 15) ||
-      (cx >= 14 && cx <= 17 && cy === 3) ||
-      (cx === 14 && cy === 9);
-    const isWalledHorizontalCorridorBottom =
-      (cx === 5 && cy === 13) ||
-      (cx === 14 && cy === 16) ||
-      (cx >= 14 && cx <= 17 && cy === 4) ||
-      (cx === 14 && cy === 10);
-    const isWalledVerticalCorridorLeft =
-      (cx === 6 && (cy === 11 || cy === 14)) ||
-      (cx === 12 && cy === 14);
-    const isWalledVerticalCorridorRight =
-      (cx === 7 && (cy === 11 || cy === 14)) ||
-      (cx === 13 && cy === 14);
-
-    if (isWalledHorizontalCorridorTop) {
-      for (let c = 0; c < CHUNK_COLS; c++) {
-        matrix[0][c] = '#';
+    // driven directly by each corridor chunk's `walledSides` specification.
+    if (walledSides && walledSides.length > 0) {
+      if (walledSides.includes('N')) {
+        for (let c = 0; c < CHUNK_COLS; c++) {
+          matrix[0][c] = '#';
+        }
       }
-    }
-    if (isWalledHorizontalCorridorBottom) {
-      for (let c = 0; c < CHUNK_COLS; c++) {
-        matrix[CHUNK_ROWS - 1][c] = '#';
+      if (walledSides.includes('S')) {
+        for (let c = 0; c < CHUNK_COLS; c++) {
+          matrix[CHUNK_ROWS - 1][c] = '#';
+        }
       }
-    }
-    if (isWalledVerticalCorridorLeft) {
-      for (let r = 0; r < CHUNK_ROWS; r++) {
-        matrix[r][0] = '#';
+      if (walledSides.includes('W')) {
+        for (let r = 0; r < CHUNK_ROWS; r++) {
+          matrix[r][0] = '#';
+        }
       }
-    }
-    if (isWalledVerticalCorridorRight) {
-      for (let r = 0; r < CHUNK_ROWS; r++) {
-        matrix[r][CHUNK_COLS - 1] = '#';
+      if (walledSides.includes('E')) {
+        for (let r = 0; r < CHUNK_ROWS; r++) {
+          matrix[r][CHUNK_COLS - 1] = '#';
+        }
       }
     }
   }
 
-  // Open the outer perimeter of the Wilds (cy=0, cy=17, cx=0, cx=25) with natural marsh passages
+  // Open the outer perimeter of the Wilds (cy=0, cy=49, cx=0, cx=61) with natural marsh passages
   // so players wandering deep into the Wilds can walk completely off the map into endless Aether Fog.
   if (cy === 0 && !hasDeepDungeon) {
     for (let c = 0; c < CHUNK_COLS; c++) {
@@ -799,7 +848,7 @@ export function resolveChunkBlueprint(
   const chunkHash = hashChunk2D(seed, cx, cy) >>> 0;
   const distFromSetPath = getChunkDistanceFromSetPath(cx, cy);
 
-  // 1. Authored M00 Bog RoomDefinition Node (2x2 chunk = 20x18 tile block)
+  // 1. Authored M00 Bog RoomDefinition Node (2x2 or 3x3 chunk block)
   const bogRoomPlacement = getUnifiedBogRoomAtChunk(cx, cy);
   if (bogRoomPlacement) {
     const subCx = cx - bogRoomPlacement.startCx;
@@ -825,16 +874,10 @@ export function resolveChunkBlueprint(
     };
   }
 
-  // 2. Set-Path Causeway Corridor Chunk (1-chunk connector between Bog rooms)
+  // 2. Set-Path Causeway Corridor Chunk (connector between Bog rooms)
   const corridor = SET_PATH_CORRIDOR_BY_CHUNK[key];
   if (corridor) {
-    const corrBp = buildSetPathCorridorChunk10x9(
-      cx,
-      cy,
-      corridor.orientation,
-      corridor.title,
-      chunkHash
-    );
+    const corrBp = buildSetPathCorridorChunk10x9(corridor, chunkHash);
     return {
       ...corrBp,
       grid10x9: finalizeChunkGridBorders(
@@ -845,7 +888,8 @@ export function resolveChunkBlueprint(
         true,
         0,
         false,
-        false
+        false,
+        corridor.walledSides
       ),
     };
   }
@@ -1034,7 +1078,7 @@ export function getActiveChunkLandmarkLabel(state: OrionState): string | null {
 }
 
 /**
- * Ensures the target room grid is initialized to 260×162 tiles (`162` strings of length `260`),
+ * Ensures the target room grid is initialized to `620×450` tiles (`450` strings of length `620`),
  * defaulting all ungenerated tiles to solid walls (`#`).
  */
 export function ensureExpanseGridAllocated(
@@ -1057,8 +1101,9 @@ export function ensureExpanseGridAllocated(
 }
 
 /**
- * Despawns all active/hibernated enemies, clears non-boss enemy cleared flags so standard enemies respawn,
- * re-rolls the off-path Aether Fog seed, and resets dynamic off-path chunk tiles so they regenerate on death or fast travel.
+ * Despawns all active/hibernated enemies, clears ALL enemy & boss cleared markers so every enemy
+ * (standard foes, elites, mini-dungeon enemies, mini-bosses, relic bosses, and Grail Knights) respawns
+ * upon resting at a campfire, re-rolls the off-path Aether Fog seed, and resets dynamic chunk tiles.
  */
 export function regenerateWorldEnemiesAndOffPathTiles(
   rooms: Record<string, string[]>,
@@ -1073,10 +1118,14 @@ export function regenerateWorldEnemiesAndOffPathTiles(
   state.hibernatedChunkEnemies = {};
   state.lockedTargetId = null;
 
-  if (state.clearedRooms) {
-    for (const key of Object.keys(state.clearedRooms)) {
-      if (!key.endsWith(':mini_boss') && !key.startsWith('relic_boss:')) {
-        delete state.clearedRooms[key];
+  // Clear ALL clearedRooms entries (regular enemies, rooms, mini-bosses, relic bosses, Lady of the Lake)
+  // so every hostile enemy across the world respawns on campfire rest, while keeping permanent story/gate flags intact.
+  state.clearedRooms = {};
+
+  if (state.flags) {
+    for (const flagKey of Object.keys(state.flags)) {
+      if (flagKey.startsWith('grail_knight_defeated:')) {
+        delete state.flags[flagKey];
       }
     }
   }
@@ -1090,7 +1139,7 @@ export function regenerateWorldEnemiesAndOffPathTiles(
 }
 
 /**
- * Stitches a `10×9` chunk grid into the `260×162` room array at chunk `(cx, cy)`.
+ * Stitches a `10×9` chunk grid into the `620×450` room array at chunk `(cx, cy)`.
  */
 function stitchChunkIntoExpanseGrid(
   roomGrid: string[],
@@ -1115,7 +1164,7 @@ function stitchChunkIntoExpanseGrid(
 }
 
 /**
- * Mutates a single tile `(gx, gy)` inside the `260×162` expanse grid.
+ * Mutates a single tile `(gx, gy)` inside the `620×450` expanse grid.
  */
 export function setExpanseGridTileAt(
   roomGrid: string[],
@@ -1263,9 +1312,6 @@ function spawnChunkInitialEnemies(
       const gx = startCol + c;
       const gy = startRow + r;
       const relicBossSpec = ch === 'K' ? RELIC_BOSS_BY_ROOM[authoredRoomCoord] : undefined;
-      if (relicBossSpec && state.flags?.[relicBossSpec.flag]) {
-        continue;
-      }
       const enemySpawnKey = relicBossSpec
         ? `relic_boss:${relicBossSpec.flag}`
         : `${canonicalRoomKey}:enemy:${gx},${gy}`;
@@ -1370,10 +1416,233 @@ export function checkAndUnlockClearedDeepFogDungeon(
 }
 
 /**
+ * Dynamic tile-bound specification for one of the four walled M00 Bog Mini-Dungeon Complexes.
+ * Derived directly from `UNIFIED_BOG_ROOM_PLACEMENTS` so both gate lockdown and interaction prompts
+ * stay synchronized with the expanded 62×50 Bog layout.
+ */
+export interface BogMiniDungeonComplexSpec {
+  complexId: string;
+  title: string;
+  entryRoomCoord: string;
+  bossRoomCoord: string;
+  roomCoords: string[];
+  entryDir: 'N' | 'W';
+  vestibuleMinGx: number;
+  vestibuleMaxGx: number;
+  vestibuleMinGy: number;
+  vestibuleMaxGy: number;
+  lanternGx: number;
+  lanternGy: number;
+  gateFixedCoord: number;
+  gateSpanStart: number;
+  gateSpanEnd: number;
+  enterX: number;
+  enterY: number;
+  unbarBounds: { minGx: number; maxGx: number; minGy: number; maxGy: number };
+  enterPrompt: string;
+  sealedPrompt: string;
+  enterToast: string;
+  sealedToast: string;
+  isCleared: (state: OrionState) => boolean;
+}
+
+function buildMiniDungeonComplexSpec(config: {
+  complexId: string;
+  title: string;
+  entryRoomCoord: string;
+  bossRoomCoord: string;
+  roomCoords: string[];
+  entryDir: 'N' | 'W';
+  enterPrompt: string;
+  sealedPrompt: string;
+  enterToast: string;
+  sealedToast: string;
+  isCleared: (state: OrionState) => boolean;
+}): BogMiniDungeonComplexSpec | null {
+  const entry = getUnifiedBogRoomPlacement(config.entryRoomCoord);
+  if (!entry) return null;
+
+  let minGx = Infinity;
+  let maxGx = -Infinity;
+  let minGy = Infinity;
+  let maxGy = -Infinity;
+  for (const rc of config.roomCoords) {
+    const p = getUnifiedBogRoomPlacement(rc);
+    if (!p) continue;
+    minGx = Math.min(minGx, p.startCx * CHUNK_COLS);
+    maxGx = Math.max(maxGx, (p.startCx + p.chunksW) * CHUNK_COLS - 1);
+    minGy = Math.min(minGy, p.startCy * CHUNK_ROWS);
+    maxGy = Math.max(maxGy, (p.startCy + p.chunksH) * CHUNK_ROWS - 1);
+  }
+
+  const baseGx = entry.startCx * CHUNK_COLS;
+  const baseGy = entry.startCy * CHUNK_ROWS;
+
+  if (config.entryDir === 'N') {
+    const vestibuleMinGx = baseGx + 7;
+    const vestibuleMaxGx = baseGx + 12;
+    const vestibuleMinGy = baseGy;
+    const vestibuleMaxGy = baseGy + 3;
+    const gateFixedCoord = baseGy + 3;
+    const gateSpanStart = baseGx + 9;
+    const gateSpanEnd = baseGx + 10;
+    return {
+      ...config,
+      vestibuleMinGx,
+      vestibuleMaxGx,
+      vestibuleMinGy,
+      vestibuleMaxGy,
+      lanternGx: baseGx + 8,
+      lanternGy: baseGy + 1,
+      gateFixedCoord,
+      gateSpanStart,
+      gateSpanEnd,
+      enterX: (gateSpanStart + 1) * TILE_SIZE,
+      enterY: (gateFixedCoord + 2) * TILE_SIZE + 8,
+      unbarBounds: { minGx, maxGx, minGy, maxGy },
+    };
+  }
+
+  const vestibuleMinGx = baseGx;
+  const vestibuleMaxGx = baseGx + 3;
+  const vestibuleMinGy = baseGy + 6;
+  const vestibuleMaxGy = baseGy + 11;
+  const gateFixedCoord = baseGx + 3;
+  const gateSpanStart = baseGy + 8;
+  const gateSpanEnd = baseGy + 9;
+  return {
+    ...config,
+    vestibuleMinGx,
+    vestibuleMaxGx,
+    vestibuleMinGy,
+    vestibuleMaxGy,
+    lanternGx: baseGx + 1,
+    lanternGy: baseGy + 7,
+    gateFixedCoord,
+    gateSpanStart,
+    gateSpanEnd,
+    enterX: (gateFixedCoord + 2) * TILE_SIZE + 8,
+    enterY: (gateSpanStart + 1) * TILE_SIZE,
+    unbarBounds: { minGx, maxGx, minGy, maxGy },
+  };
+}
+
+let cachedMiniDungeonComplexSpecs: BogMiniDungeonComplexSpec[] | null = null;
+
+/**
+ * Returns the dynamic tile-bound specifications for all 4 walled M00 Bog Mini-Dungeon Complexes.
+ */
+export function getBogMiniDungeonComplexSpecs(): BogMiniDungeonComplexSpec[] {
+  if (cachedMiniDungeonComplexSpecs) return cachedMiniDungeonComplexSpecs;
+  const raw: Array<BogMiniDungeonComplexSpec | null> = [
+    buildMiniDungeonComplexSpec({
+      complexId: 'sunken_reliquary_complex',
+      title: 'Sunken Reliquary',
+      entryRoomCoord: '-1,1',
+      bossRoomCoord: '-1,2',
+      roomCoords: ['-1,1', '-2,1', 'bog_perc_d3', 'bog_perc_d4', 'bog_perc_d5', 'bog_perc_d6', '-1,2'],
+      entryDir: 'N',
+      enterPrompt: '[A] ENTER SUNKEN RELIQUARY',
+      sealedPrompt: 'SEALED UNTIL PERCIVAL DEFEATED',
+      enterToast:
+        'ENTERED SUNKEN RELIQUARY MINI-DUNGEON — VESTIBULE GATE SEALED BEHIND YOU UNTIL SIR PERCIVAL IS DEFEATED!',
+      sealedToast:
+        'SUNKEN RELIQUARY SEALED BEHIND YOU — VANQUISH SIR PERCIVAL & THE RELIQUARY WURM [-1,2] TO UNBAR THE VESTIBULE!',
+      isCleared: (state) =>
+        Boolean(
+          state.flags?.mini_dng_percival_cleared ||
+            state.flags?.bog_relic_boss_1 ||
+            state.unlockedGates?.['-1,2']
+        ),
+    }),
+    buildMiniDungeonComplexSpec({
+      complexId: 'drowned_chapel_complex',
+      title: 'Drowned Chapel',
+      entryRoomCoord: '0,2',
+      bossRoomCoord: '1,2',
+      roomCoords: ['0,2', 'bog_tris_d2', 'bog_tris_d3', 'bog_tris_d4', 'bog_tris_d5', 'bog_tris_d6', '1,2'],
+      entryDir: 'N',
+      enterPrompt: '[A] ENTER DROWNED CHAPEL',
+      sealedPrompt: 'SEALED UNTIL TRISTAN DEFEATED',
+      enterToast:
+        'ENTERED DROWNED CHAPEL MINI-DUNGEON — VESTIBULE GATE SEALED BEHIND YOU UNTIL SIR TRISTAN IS DEFEATED!',
+      sealedToast:
+        'DROWNED CHAPEL SEALED BEHIND YOU — VANQUISH SIR TRISTAN [1,2] TO UNBAR THE VESTIBULE!',
+      isCleared: (state) =>
+        Boolean(
+          state.flags?.mini_dng_tristan_cleared ||
+            state.flags?.bog_relic_boss_2 ||
+            state.unlockedGates?.['1,2']
+        ),
+    }),
+    buildMiniDungeonComplexSpec({
+      complexId: 'sunken_watchtower_complex',
+      title: 'Sunken Watchtower',
+      entryRoomCoord: 'bog_bors_d1',
+      bossRoomCoord: '2,-2',
+      roomCoords: [
+        'bog_bors_d1',
+        'bog_bors_d2',
+        'bog_bors_d3',
+        'bog_bors_d4',
+        'bog_bors_d5',
+        'bog_bors_d6',
+        '2,-2',
+      ],
+      entryDir: 'W',
+      enterPrompt: '[A] ENTER SUNKEN WATCHTOWER',
+      sealedPrompt: 'SEALED UNTIL BORS DEFEATED',
+      enterToast:
+        'ENTERED SUNKEN WATCHTOWER MINI-DUNGEON — VESTIBULE GATE SEALED BEHIND YOU UNTIL SIR BORS IS DEFEATED!',
+      sealedToast:
+        'SUNKEN WATCHTOWER SEALED BEHIND YOU — VANQUISH SIR BORS [2,-2] TO UNBAR THE VESTIBULE!',
+      isCleared: (state) =>
+        Boolean(
+          state.flags?.mini_dng_bors_cleared ||
+            state.flags?.bog_relic_boss_3 ||
+            state.unlockedGates?.['2,-2']
+        ),
+    }),
+    buildMiniDungeonComplexSpec({
+      complexId: 'orc_ravine_complex',
+      title: 'Eastern Orc Ravine',
+      entryRoomCoord: 'bog_orc_d1',
+      bossRoomCoord: '1,0',
+      roomCoords: [
+        'bog_orc_d1',
+        'bog_orc_d2',
+        'bog_orc_d3',
+        'bog_orc_d4',
+        'bog_orc_d5',
+        'bog_orc_d6',
+        '1,0',
+      ],
+      entryDir: 'W',
+      enterPrompt: '[A] ENTER EASTERN ORC RAVINE',
+      sealedPrompt: 'SEALED UNTIL ORC PARTY DEFEATED',
+      enterToast:
+        'ENTERED EASTERN ORC RAVINE MINI-DUNGEON — VESTIBULE GATE SEALED BEHIND YOU UNTIL THE ORC PARTY IS DEFEATED!',
+      sealedToast:
+        'EASTERN ORC RAVINE SEALED BEHIND YOU — DEFEAT THE FIRST ORC PARTY TO UNBAR THE RAVINE GATES!',
+      isCleared: (state) =>
+        Boolean(
+          state.flags?.first_orc_party_cleared ||
+            state.unlockedGates?.['1,0'] ||
+            state.clearedRooms?.['1,0']
+        ),
+    }),
+  ];
+  cachedMiniDungeonComplexSpecs = raw.filter(
+    (s): s is BogMiniDungeonComplexSpec => s !== null
+  );
+  return cachedMiniDungeonComplexSpecs;
+}
+
+/**
  * Dynamically seals the single outer threshold gate (`G`) behind the player upon stepping inside an uncleared
- * multi-room walled Mini-Dungeon Complex (`Sunken Reliquary Complex`, `Drowned Chapel Complex`,
- * `Sunken Watchtower Complex`, `Eastern Orc Ravine`, or a Deep-Fog pocket mini-dungeon), and unbars all
- * `'G'` gates across that mini-dungeon complex (`G -> :`) as soon as its guardians are cleared.
+ * multi-room walled Mini-Dungeon Complex (`Sunken Reliquary`, `Drowned Chapel`, `Sunken Watchtower`,
+ * `Eastern Orc Ravine`, or a Deep-Fog pocket mini-dungeon), and unbars all `'G'` gates across that
+ * mini-dungeon complex (`G -> :`) as soon as its guardians are cleared.
  */
 export function syncActiveMiniDungeonGateLockdown(
   roomGrid: string[],
@@ -1383,188 +1652,69 @@ export function syncActiveMiniDungeonGateLockdown(
   state.flags = state.flags || {};
 
   const playerGx = Math.floor(state.x / TILE_SIZE);
-  const playerGy = Math.floor(state.y / TILE_SIZE);
+  const specs = getBogMiniDungeonComplexSpecs();
 
-  const MINI_DUNGEON_LOCKDOWN_SPECS: Array<{
-    complexId: string;
-    entryDir: 'N' | 'W';
-    vestibuleMinGx: number;
-    vestibuleMaxGx: number;
-    vestibuleMinGy: number;
-    vestibuleMaxGy: number;
-    lanternGx: number;
-    lanternGy: number;
-    gateFixedCoord: number;
-    gateSpanStart: number;
-    gateSpanEnd: number;
-    unbarBounds: { minGx: number; maxGx: number; minGy: number; maxGy: number };
-    isInsideComplex: () => boolean;
-    isCleared: () => boolean;
-    sealToast: string;
-  }> = [
-    {
-      // Sunken Reliquary Complex: Antechamber -1,1 (6..7, 12..13), West Bridge (5, 12..13),
-      // West Vault -2,1 (3..4, 12..13), Culvert (6..7, 14), and Boss Sanctum -1,2 (6..7, 15..16)
-      complexId: 'sunken_reliquary_complex',
-      entryDir: 'N',
-      vestibuleMinGx: 67,
-      vestibuleMaxGx: 72,
-      vestibuleMinGy: 108,
-      vestibuleMaxGy: 111,
-      lanternGx: 68,
-      lanternGy: 109,
-      gateFixedCoord: 111, // Inner South wall of the North Vestibule Foyer
-      gateSpanStart: 69,
-      gateSpanEnd: 70,
-      unbarBounds: { minGx: 30, maxGx: 79, minGy: 108, maxGy: 152 },
-      isInsideComplex: () =>
-        (playerGx >= 61 && playerGx <= 78 && playerGy >= 112 && playerGy <= 151) ||
-        (playerGx >= 31 && playerGx <= 60 && playerGy >= 109 && playerGy <= 124),
-      isCleared: () =>
-        Boolean(
-          state.flags?.mini_dng_percival_cleared ||
-            state.flags?.bog_relic_boss_1 ||
-            state.unlockedGates?.['-1,2']
-        ),
-      sealToast:
-        'SUNKEN RELIQUARY COMPLEX SEALED BEHIND YOU — VANQUISH SIR PERCIVAL & THE WURM TO UNBAR THE GATE!',
-    },
-    {
-      // Drowned Chapel Complex: Antechamber 0,2 (12..13, 15..16), Cloister Corridor (14, 15..16),
-      // and Boss Sanctum 1,2 (15..16, 15..16)
-      complexId: 'drowned_chapel_complex',
-      entryDir: 'N',
-      vestibuleMinGx: 127,
-      vestibuleMaxGx: 132,
-      vestibuleMinGy: 135,
-      vestibuleMaxGy: 138,
-      lanternGx: 128,
-      lanternGy: 136,
-      gateFixedCoord: 138, // Inner South wall of the North Vestibule Foyer
-      gateSpanStart: 129,
-      gateSpanEnd: 130,
-      unbarBounds: { minGx: 120, maxGx: 169, minGy: 135, maxGy: 152 },
-      isInsideComplex: () =>
-        (playerGx >= 121 && playerGx <= 139 && playerGy >= 139 && playerGy <= 151) ||
-        (playerGx >= 140 && playerGx <= 168 && playerGy >= 136 && playerGy <= 151),
-      isCleared: () =>
-        Boolean(
-          state.flags?.mini_dng_tristan_cleared ||
-            state.flags?.bog_relic_boss_2 ||
-            state.unlockedGates?.['1,2']
-        ),
-      sealToast:
-        'DROWNED CHAPEL COMPLEX SEALED BEHIND YOU — VANQUISH SIR TRISTAN TO UNBAR THE GATE!',
-    },
-    {
-      // Sunken Watchtower Complex: Walled Causeway Antechamber & Bridge (14..17, 3..4)
-      // and Boss Sanctum 2,-2 (18..19, 3..4)
-      complexId: 'sunken_watchtower_complex',
-      entryDir: 'W',
-      vestibuleMinGx: 140,
-      vestibuleMaxGx: 143,
-      vestibuleMinGy: 33,
-      vestibuleMaxGy: 38,
-      lanternGx: 141,
-      lanternGy: 34,
-      gateFixedCoord: 143, // Inner East wall of the West Vestibule Foyer
-      gateSpanStart: 35,
-      gateSpanEnd: 36,
-      unbarBounds: { minGx: 140, maxGx: 199, minGy: 27, maxGy: 44 },
-      isInsideComplex: () =>
-        playerGx >= 144 && playerGx <= 198 && playerGy >= 28 && playerGy <= 43,
-      isCleared: () =>
-        Boolean(
-          state.flags?.mini_dng_bors_cleared ||
-            state.flags?.bog_relic_boss_3 ||
-            state.unlockedGates?.['2,-2']
-        ),
-      sealToast:
-        'SUNKEN WATCHTOWER COMPLEX SEALED BEHIND YOU — VANQUISH SIR BORS & THE CHIEFTAIN TO UNBAR THE GATE!',
-    },
-    {
-      // Eastern Orc Ravine Complex: Walled Ravine Approach (14, 9..10) and Orc Ravine 1,0 (15..16, 9..10)
-      complexId: 'orc_ravine_complex',
-      entryDir: 'W',
-      vestibuleMinGx: 150,
-      vestibuleMaxGx: 153,
-      vestibuleMinGy: 87,
-      vestibuleMaxGy: 92,
-      lanternGx: 151,
-      lanternGy: 88,
-      gateFixedCoord: 153, // Inner East wall of the West Vestibule Foyer
-      gateSpanStart: 89,
-      gateSpanEnd: 90,
-      unbarBounds: { minGx: 150, maxGx: 169, minGy: 81, maxGy: 98 },
-      isInsideComplex: () =>
-        playerGx >= 154 && playerGx <= 168 && playerGy >= 82 && playerGy <= 97,
-      isCleared: () =>
-        Boolean(
-          state.flags?.first_orc_party_cleared ||
-            state.unlockedGates?.['1,0'] ||
-            state.clearedRooms?.['1,0']
-        ),
-      sealToast:
-        'ORC RAVINE SEALED BEHIND YOU — DEFEAT THE FIRST ORC PARTY TO UNBAR THE RAVINE GATES!',
-    },
-  ];
-
-  for (const spec of MINI_DUNGEON_LOCKDOWN_SPECS) {
+  for (const spec of specs) {
     const { minGx, maxGx, minGy, maxGy } = spec.unbarBounds;
-    const cleared = spec.isCleared();
+    const cleared = spec.isCleared(state);
 
-    // Stamp the explicit walled vestibule foyer and Poe Lantern (L) so the player can enter the foyer
-    // safely without ever accidentally wandering into the mini-dungeon complex.
-    if (spec.entryDir === 'N') {
-      for (let gy = spec.vestibuleMinGy; gy <= spec.vestibuleMaxGy; gy++) {
-        if (!roomGrid[gy]) continue;
-        for (let gx = spec.vestibuleMinGx; gx <= spec.vestibuleMaxGx; gx++) {
-          const isSideWall = gx === spec.vestibuleMinGx || gx === spec.vestibuleMaxGx;
-          const isInnerGateRow = gy === spec.gateFixedCoord;
-          const isGateSpan = gx >= spec.gateSpanStart && gx <= spec.gateSpanEnd;
-          if (isInnerGateRow) {
-            setExpanseGridTileAt(roomGrid, gx, gy, isGateSpan ? (cleared ? ':' : 'G') : '#');
-          } else if (isSideWall) {
-            setExpanseGridTileAt(roomGrid, gx, gy, '#');
-          } else if (gx === spec.lanternGx && gy === spec.lanternGy) {
-            setExpanseGridTileAt(roomGrid, gx, gy, 'L');
-          } else {
-            setExpanseGridTileAt(roomGrid, gx, gy, ':');
+    // Only stamp vestibule tiles if the vestibule chunks have already been generated
+    const vestCx = Math.floor(spec.vestibuleMinGx / CHUNK_COLS);
+    const vestCy = Math.floor(spec.vestibuleMinGy / CHUNK_ROWS);
+    const vestChunkKey = makeChunkPersistenceKey(state.room, vestCx, vestCy);
+
+    if (state.generatedChunks?.[vestChunkKey]) {
+      if (spec.entryDir === 'N') {
+        for (let gy = spec.vestibuleMinGy; gy <= spec.vestibuleMaxGy; gy++) {
+          if (!roomGrid[gy]) continue;
+          for (let gx = spec.vestibuleMinGx; gx <= spec.vestibuleMaxGx; gx++) {
+            const isSideWall = gx === spec.vestibuleMinGx || gx === spec.vestibuleMaxGx;
+            const isInnerGateRow = gy === spec.gateFixedCoord;
+            const isGateSpan = gx >= spec.gateSpanStart && gx <= spec.gateSpanEnd;
+            if (isInnerGateRow) {
+              setExpanseGridTileAt(roomGrid, gx, gy, isGateSpan ? (cleared ? ':' : 'G') : '#');
+            } else if (isSideWall) {
+              setExpanseGridTileAt(roomGrid, gx, gy, '#');
+            } else if (gx === spec.lanternGx && gy === spec.lanternGy) {
+              setExpanseGridTileAt(roomGrid, gx, gy, 'L');
+            } else {
+              setExpanseGridTileAt(roomGrid, gx, gy, ':');
+            }
           }
         }
-      }
-      // Ensure 2 tiles immediately south of the vestibule threshold gate are walkable floor
-      for (let gx = spec.gateSpanStart; gx <= spec.gateSpanEnd; gx++) {
-        if (roomGrid[spec.gateFixedCoord + 1]) {
-          setExpanseGridTileAt(roomGrid, gx, spec.gateFixedCoord + 1, ':');
-        }
-        if (roomGrid[spec.gateFixedCoord + 2]) {
-          setExpanseGridTileAt(roomGrid, gx, spec.gateFixedCoord + 2, ':');
-        }
-      }
-    } else {
-      for (let gy = spec.vestibuleMinGy; gy <= spec.vestibuleMaxGy; gy++) {
-        if (!roomGrid[gy]) continue;
-        for (let gx = spec.vestibuleMinGx; gx <= spec.vestibuleMaxGx; gx++) {
-          const isSideWall = gy === spec.vestibuleMinGy || gy === spec.vestibuleMaxGy;
-          const isInnerGateCol = gx === spec.gateFixedCoord;
-          const isGateSpan = gy >= spec.gateSpanStart && gy <= spec.gateSpanEnd;
-          if (isInnerGateCol) {
-            setExpanseGridTileAt(roomGrid, gx, gy, isGateSpan ? (cleared ? ':' : 'G') : '#');
-          } else if (isSideWall) {
-            setExpanseGridTileAt(roomGrid, gx, gy, '#');
-          } else if (gx === spec.lanternGx && gy === spec.lanternGy) {
-            setExpanseGridTileAt(roomGrid, gx, gy, 'L');
-          } else {
-            setExpanseGridTileAt(roomGrid, gx, gy, ':');
+        // Ensure 2 tiles immediately south of the vestibule threshold gate are walkable floor
+        for (let gx = spec.gateSpanStart; gx <= spec.gateSpanEnd; gx++) {
+          if (roomGrid[spec.gateFixedCoord + 1]) {
+            setExpanseGridTileAt(roomGrid, gx, spec.gateFixedCoord + 1, ':');
+          }
+          if (roomGrid[spec.gateFixedCoord + 2]) {
+            setExpanseGridTileAt(roomGrid, gx, spec.gateFixedCoord + 2, ':');
           }
         }
-      }
-      // Ensure 2 tiles immediately east of the vestibule threshold gate are walkable floor
-      for (let gy = spec.gateSpanStart; gy <= spec.gateSpanEnd; gy++) {
-        if (roomGrid[gy]) {
-          setExpanseGridTileAt(roomGrid, spec.gateFixedCoord + 1, gy, ':');
-          setExpanseGridTileAt(roomGrid, spec.gateFixedCoord + 2, gy, ':');
+      } else {
+        for (let gy = spec.vestibuleMinGy; gy <= spec.vestibuleMaxGy; gy++) {
+          if (!roomGrid[gy]) continue;
+          for (let gx = spec.vestibuleMinGx; gx <= spec.vestibuleMaxGx; gx++) {
+            const isSideWall = gy === spec.vestibuleMinGy || gy === spec.vestibuleMaxGy;
+            const isInnerGateCol = gx === spec.gateFixedCoord;
+            const isGateSpan = gy >= spec.gateSpanStart && gy <= spec.gateSpanEnd;
+            if (isInnerGateCol) {
+              setExpanseGridTileAt(roomGrid, gx, gy, isGateSpan ? (cleared ? ':' : 'G') : '#');
+            } else if (isSideWall) {
+              setExpanseGridTileAt(roomGrid, gx, gy, '#');
+            } else if (gx === spec.lanternGx && gy === spec.lanternGy) {
+              setExpanseGridTileAt(roomGrid, gx, gy, 'L');
+            } else {
+              setExpanseGridTileAt(roomGrid, gx, gy, ':');
+            }
+          }
+        }
+        // Ensure 2 tiles immediately east of the vestibule threshold gate are walkable floor
+        for (let gy = spec.gateSpanStart; gy <= spec.gateSpanEnd; gy++) {
+          if (roomGrid[gy]) {
+            setExpanseGridTileAt(roomGrid, spec.gateFixedCoord + 1, gy, ':');
+            setExpanseGridTileAt(roomGrid, spec.gateFixedCoord + 2, gy, ':');
+          }
         }
       }
     }
@@ -1659,11 +1809,12 @@ export function fastTravelFromDeepDungeonToSafeSpot(
   state.shields.overloaded = false;
   state.heat = 0;
 
-  const defaultStart = convertBogRoomPosToUnifiedPx('-3,0', 216, 152, 16, 12);
+  const defaultStart = getBogStartingClearingSpawnPx();
+  const startPlacement = getUnifiedBogRoomPlacement('-3,0');
   const safeSpot = state.lastSafeChunkCoord || {
     roomId: SUNKEN_BOG_EXPANSE_ROOM_ID,
-    cx: 9,
-    cy: 9,
+    cx: startPlacement ? startPlacement.startCx + 1 : 26,
+    cy: startPlacement ? startPlacement.startCy + 1 : 21,
     x: defaultStart.x,
     y: defaultStart.y,
     title: 'Starting Clearing',
@@ -1697,7 +1848,7 @@ export function fastTravelFromDeepDungeonToSafeSpot(
 }
 
 /**
- * Dynamically streams the `3×3` active chunk window around the player in the `260×162` (`26×18` chunks) Unified Bog Grid,
+ * Dynamically streams the `3×3` active chunk window around the player in the `620×450` (`62×50` chunks) Unified Bog Grid,
  * generating unvisited off-screen chunks on-demand and hibernating/waking enemies outside the `3×3` window.
  */
 export function updateChunkedRoomStreaming(
@@ -1740,9 +1891,16 @@ export function updateChunkedRoomStreaming(
     prevBogRoom.roomCoord !== activeBogRoom?.roomCoord
   ) {
     const prevMiniSpec = ORION_ROOM_METADATA[prevBogRoom.roomCoord]?.miniDungeonSpec;
+    const stillInsideSameComplex =
+      Boolean(
+        prevMiniSpec?.roomCoords &&
+          activeBogRoom &&
+          prevMiniSpec.roomCoords.includes(activeBogRoom.roomCoord)
+      ) || Boolean(activeCorridor?.walledSides?.length);
     if (
       prevMiniSpec &&
       prevMiniSpec.resetOnLeaveBeforeBoss &&
+      !stillInsideSameComplex &&
       !state.flags?.[prevMiniSpec.bossClearFlag]
     ) {
       const canonicalRoomKey = getCanonicalRoomPersistenceKey(state, state.room);
@@ -1825,13 +1983,17 @@ export function updateChunkedRoomStreaming(
           spawnChunkInitialEnemies(state, state.room, cx, cy, blueprint);
         }
 
-        // If First Orc Party ('1,0') was cleared, ensure North 'G' tiles in chunks (15..16, 9) are open
+        // Dynamically resolve chunk bounds for gate-unbarring rooms ('1,0', '3,0', '3,2')
+        const orcArenaPlacement = getUnifiedBogRoomPlacement('1,0');
         if (
+          orcArenaPlacement &&
           (state.flags?.first_orc_party_cleared ||
             state.unlockedGates?.['1,0'] ||
             state.clearedRooms?.['1,0']) &&
-          (cx === 15 || cx === 16) &&
-          cy === 9
+          cx >= orcArenaPlacement.startCx &&
+          cx < orcArenaPlacement.startCx + orcArenaPlacement.chunksW &&
+          cy >= orcArenaPlacement.startCy &&
+          cy < orcArenaPlacement.startCy + orcArenaPlacement.chunksH
         ) {
           for (let r = 0; r < CHUNK_ROWS; r++) {
             const gy = cy * CHUNK_ROWS + r;
@@ -1843,13 +2005,16 @@ export function updateChunkedRoomStreaming(
             }
           }
         }
-        // If Border Town Gate ('3,0') was unlocked, ensure 'G' tiles in chunks (9..10, 12..13) are open
+        const townGatePlacement = getUnifiedBogRoomPlacement('3,0');
         if (
+          townGatePlacement &&
           (state.unlockedGates?.['3,0'] ||
             state.unlockedGates?.[state.room] ||
             state.flags?.bog_exit_revealed) &&
-          (cx === 9 || cx === 10) &&
-          (cy === 12 || cy === 13)
+          cx >= townGatePlacement.startCx &&
+          cx < townGatePlacement.startCx + townGatePlacement.chunksW &&
+          cy >= townGatePlacement.startCy &&
+          cy < townGatePlacement.startCy + townGatePlacement.chunksH
         ) {
           for (let r = 0; r < CHUNK_ROWS; r++) {
             const gy = cy * CHUNK_ROWS + r;
@@ -1861,13 +2026,16 @@ export function updateChunkedRoomStreaming(
             }
           }
         }
-        // If dungeon entrance '3,2' was unsealed, ensure 'M' tiles in chunks (12..13, 12..13) are open
+        const thresholdPlacement = getUnifiedBogRoomPlacement('3,2');
         if (
+          thresholdPlacement &&
           (state.flags?.bog_dungeon_open ||
             state.flags?.cathedral_door_open ||
             state.unlockedGates?.['3,2:M']) &&
-          (cx === 12 || cx === 13) &&
-          (cy === 12 || cy === 13)
+          cx >= thresholdPlacement.startCx &&
+          cx < thresholdPlacement.startCx + thresholdPlacement.chunksW &&
+          cy >= thresholdPlacement.startCy &&
+          cy < thresholdPlacement.startCy + thresholdPlacement.chunksH
         ) {
           for (let r = 0; r < CHUNK_ROWS; r++) {
             const gy = cy * CHUNK_ROWS + r;

@@ -85,7 +85,17 @@ export const HudTitleModal: React.FC<HudTitleModalProps> = ({
 }) => {
   const bgCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const saveImportInputRef = useRef<HTMLInputElement | null>(null);
+  const saveFeedbackTimerRef = useRef<number | null>(null);
   const [saveFeedback, setSaveFeedback] = useState<string | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (saveFeedbackTimerRef.current !== null) {
+        window.clearTimeout(saveFeedbackTimerRef.current);
+        saveFeedbackTimerRef.current = null;
+      }
+    };
+  }, []);
 
   const subView: TitleMenuView = state.titleMenuSubView || 'root';
   const setSubView = (nextView: TitleMenuView) => {
@@ -106,7 +116,11 @@ export const HudTitleModal: React.FC<HudTitleModalProps> = ({
 
   const showSaveFeedback = (msg: string) => {
     setSaveFeedback(msg);
-    window.setTimeout(() => {
+    if (saveFeedbackTimerRef.current !== null) {
+      window.clearTimeout(saveFeedbackTimerRef.current);
+    }
+    saveFeedbackTimerRef.current = window.setTimeout(() => {
+      saveFeedbackTimerRef.current = null;
       setSaveFeedback((prev) => (prev === msg ? null : prev));
     }, 2600);
   };
@@ -423,7 +437,7 @@ export const HudTitleModal: React.FC<HudTitleModalProps> = ({
                   : subView === 'load'
                     ? `LOAD GAME — SAVED PILOT ROSTER (${roster.length})`
                     : subView === 'patch_notes'
-                      ? 'PATCH NOTES — v2.1.1 BALANCE & SYSTEMS BRIEFING'
+                      ? 'PATCH NOTES — v2.1.3 EXPANDED BOG & SYSTEMS BRIEFING'
                       : 'SETTINGS — CONTROLS, GRAPHICS & AUDIO'}
               </span>
             </div>

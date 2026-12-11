@@ -34,7 +34,7 @@ export const m00TheBogArea: AreaWikiDefinition = {
   ],
   globalMapIds: ['global_wetland_expanse_map'],
   connectedAreaIds: ['camelot_border_town', 'global_shattered_wilds_area'],
-  spawnAnchor: { room: '-3,0', x: 120, y: 88 },
+  spawnAnchor: { room: '-3,0', x: 272, y: 184 },
   exitAnchor: { room: '3,0', x: 248, y: 104 },
   waystation: {
     id: 'ws_bog_first_campfire',
@@ -63,9 +63,9 @@ export const m00TheBogArea: AreaWikiDefinition = {
     equipmentDropChance: 0.45,
   },
   zoneFeatures: [
-    { name: 'Starting Clearing (SE Dry Stone Causeway)', status: 'LOCKED', coord: '-3,0' },
-    { name: 'Sunken Bog Expanse (26x18 Seamless Chunks)', status: 'LOCKED', coord: '-3,-1' },
-    { name: 'Downed trees trail', status: 'LOCKED', coord: '-2,0' },
+    { name: 'Starting Clearing (Expanded Dry Sanctuary Pad)', status: 'LOCKED', coord: '-3,0' },
+    { name: 'Sunken Bog Expanse (62x50 Seamless Chunks)', status: 'LOCKED', coord: '-3,-1' },
+    { name: 'Western Mire Trail & Sunken Reliquary Approach', status: 'LOCKED', coord: '-2,0' },
     { name: 'First Campfire (Respawn & Transit)', status: 'LOCKED', coord: '0,0' },
     {
       name: 'The Poe & Poe Lantern (2-room branch)',

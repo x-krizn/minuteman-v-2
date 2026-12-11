@@ -5,8 +5,11 @@
 
 import { soundSystem } from '../../../../engine/core/soundSystem';
 import {
+  CHUNK_COLS,
+  CHUNK_ROWS,
   convertBogRoomPosToUnifiedPx,
   DIR_VECTORS,
+  getBogStartingClearingSpawnPx,
   getEffectiveRoomCoord,
   getRoomDimensions,
   getUnifiedBogRoomPlacement,
@@ -85,6 +88,7 @@ import {
 import {
   computeChunkFogMetrics,
   fastTravelFromDeepDungeonToSafeSpot,
+  getBogMiniDungeonComplexSpecs,
   hibernateAllActiveExpanseEnemies,
   isChunkedExpanseRoom,
   SUNKEN_BOG_EXPANSE_ROOM_ID,
@@ -374,27 +378,6 @@ export function enterDungeonRoomByCoord(
 }
 
 /**
- * Enters or transitions to a target floor (`1..4`) of the Sunken Bog Crypts Looping Dungeon (`dng_f1_r1`..`dng_f4_r1`).
- */
-export function enterBogSunkenCryptFloor(
-  rooms: Record<string, string[]>,
-  state: OrionState,
-  targetFloor: 1 | 2 | 3 | 4,
-  loopCycle: number,
-  resetFloors: boolean,
-  ctx?: OrionCombatContext
-): boolean {
-  return enterDungeonRoomByCoord(
-    rooms,
-    state,
-    `dng_f${targetFloor}_r1`,
-    loopCycle,
-    resetFloors,
-    ctx
-  );
-}
-
-/**
  * Extracts the pilot from the Sunken Bog Crypts Looping Dungeon back to the surface conduit they entered from (defaulting to `'3,2'`).
  */
 export function extractFromBogSunkenCryptToCampfire(
@@ -571,7 +554,7 @@ export function awakenLadyOfTheLake(state: OrionState, ctx?: OrionCombatContext)
     return false;
   }
   const existing = state.enemies.some((e) => e.type === 'lady_of_the_lake');
-  if (existing || state.flags.lady_of_the_lake_defeated) return false;
+  if (existing || state.clearedRooms?.['2,1:lady_of_the_lake']) return false;
 
   const relicCount = countRecoveredBogKnightRelics(state.inventorySlots, state.flags);
   if (relicCount < 3 && !state.bypassProgressionGates) {
@@ -818,7 +801,7 @@ export function checkWorldInteractivePrompt(
       candidateText = '[A] TERMINAL 4: WARP';
     } else if (effectiveRoom === '2,1' || state.room === '2,1') {
       if (
-        !state.flags.lady_of_the_lake_defeated &&
+        !state.clearedRooms?.['2,1:lady_of_the_lake'] &&
         !state.enemies.some((e) => e.type === 'lady_of_the_lake')
       ) {
         const relicCount = countRecoveredBogKnightRelics(state.inventorySlots, state.flags);
@@ -839,25 +822,32 @@ export function checkWorldInteractivePrompt(
     candidateWx = gTx * TILE_SIZE + 8;
     candidateWy = gTy * TILE_SIZE + 8;
     if (isChunkedExpanseRoom(state.room)) {
-      if (gTx >= 67 && gTx <= 72 && gTy >= 108 && gTy <= 113) {
-        candidateKey = `vestibule:sunken_reliquary:${ty >= 112 ? 'in' : 'out'}`;
-        candidateText =
-          ty >= 112 ? 'SEALED UNTIL PERCIVAL DEFEATED' : '[A] ENTER SUNKEN RELIQUARY';
-      } else if (gTx >= 127 && gTx <= 132 && gTy >= 135 && gTy <= 140) {
-        candidateKey = `vestibule:drowned_chapel:${ty >= 139 ? 'in' : 'out'}`;
-        candidateText =
-          ty >= 139 ? 'SEALED UNTIL TRISTAN DEFEATED' : '[A] ENTER DROWNED CHAPEL';
-      } else if (gTx >= 140 && gTx <= 145 && gTy >= 33 && gTy <= 38) {
-        candidateKey = `vestibule:sunken_watchtower:${tx >= 144 ? 'in' : 'out'}`;
-        candidateText =
-          tx >= 144 ? 'SEALED UNTIL BORS DEFEATED' : '[A] ENTER SUNKEN WATCHTOWER';
-      } else if (gTx >= 150 && gTx <= 155 && gTy >= 87 && gTy <= 92) {
-        candidateKey = `vestibule:orc_ravine:${tx >= 154 ? 'in' : 'out'}`;
-        candidateText =
-          tx >= 154 ? 'SEALED UNTIL ORC PARTY DEFEATED' : '[A] ENTER EASTERN ORC RAVINE';
-      } else if (gTx >= 154 && gTx <= 165 && gTy >= 80 && gTy <= 83) {
-        candidateKey = 'vestibule:orc_ravine_north_gate';
-        candidateText = 'DEFEAT ORC PARTY TO UNBAR';
+      const matchedSpec = getBogMiniDungeonComplexSpecs().find(
+        (spec) =>
+          gTx >= spec.vestibuleMinGx &&
+          gTx <= spec.vestibuleMaxGx + 2 &&
+          gTy >= spec.vestibuleMinGy &&
+          gTy <= spec.vestibuleMaxGy + 2
+      );
+      if (matchedSpec) {
+        const isInside =
+          matchedSpec.entryDir === 'N'
+            ? ty > matchedSpec.gateFixedCoord
+            : tx > matchedSpec.gateFixedCoord;
+        candidateKey = `vestibule:${matchedSpec.complexId}:${isInside ? 'in' : 'out'}`;
+        candidateText = isInside ? matchedSpec.sealedPrompt : matchedSpec.enterPrompt;
+      } else {
+        const orcArena = getUnifiedBogRoomPlacement('1,0');
+        if (
+          orcArena &&
+          gTx >= orcArena.startCx * CHUNK_COLS &&
+          gTx < (orcArena.startCx + orcArena.chunksW) * CHUNK_COLS &&
+          gTy >= orcArena.startCy * CHUNK_ROWS &&
+          gTy <= orcArena.startCy * CHUNK_ROWS + 2
+        ) {
+          candidateKey = 'vestibule:orc_ravine_north_gate';
+          candidateText = 'DEFEAT ORC PARTY TO UNBAR';
+        }
       }
     }
     if (!candidateKey) {
@@ -1174,7 +1164,7 @@ export function performDirectWorldInteraction(
         }
         state.preTrainingReturnAnchor = undefined;
       } else {
-        const craterPos = convertBogRoomPosToUnifiedPx('-3,0', 120, 88, 16, 12);
+        const craterPos = getBogStartingClearingSpawnPx();
         state.room = SUNKEN_BOG_EXPANSE_ROOM_ID;
         state.rx = -3;
         state.ry = 0;
@@ -1313,7 +1303,7 @@ export function performDirectWorldInteraction(
       state.shields.overloaded = false;
       state.heat = 0;
 
-      const craterPos = convertBogRoomPosToUnifiedPx('-3,0', 136, 84, 16, 12);
+      const craterPos = getBogStartingClearingSpawnPx();
       state.room = SUNKEN_BOG_EXPANSE_ROOM_ID;
       state.rx = -3;
       state.ry = 0;
@@ -1332,7 +1322,7 @@ export function performDirectWorldInteraction(
       syncRoomHierarchyState(state);
       updateChunkedRoomStreaming(rooms, state, true);
       soundSystem.playPowerup();
-      ctx.say('WAYGATE TRANSIT -> UNIFIED BOG GRID (26×18 CHUNKS · SET-PATH SPINE)');
+      ctx.say('WAYGATE TRANSIT -> UNIFIED BOG GRID (62×50 CHUNKS · SET-PATH SPINE)');
       notifyOrionStateChange();
       return true;
     }
@@ -1766,95 +1756,43 @@ export function performDirectWorldInteraction(
     const gTx = facingTile === 'G' ? ax : tx;
     const gTy = facingTile === 'G' ? ay : ty;
     if (isChunkedExpanseRoom(state.room)) {
-      if (gTx >= 67 && gTx <= 72 && gTy >= 108 && gTy <= 113) {
-        if (ty >= 112) {
+      const matchedSpec = getBogMiniDungeonComplexSpecs().find(
+        (spec) =>
+          gTx >= spec.vestibuleMinGx &&
+          gTx <= spec.vestibuleMaxGx + 2 &&
+          gTy >= spec.vestibuleMinGy &&
+          gTy <= spec.vestibuleMaxGy + 2
+      );
+      if (matchedSpec) {
+        const isInside =
+          matchedSpec.entryDir === 'N'
+            ? ty > matchedSpec.gateFixedCoord
+            : tx > matchedSpec.gateFixedCoord;
+        if (isInside) {
           soundSystem.playMenuBeep();
-          ctx.say(
-            'SUNKEN RELIQUARY SEALED BEHIND YOU — VANQUISH SIR PERCIVAL & THE RELIQUARY WURM [-1,2] TO UNBAR THE VESTIBULE!'
-          );
+          ctx.say(matchedSpec.sealedToast);
           return true;
         }
-        state.x = 70 * TILE_SIZE;
-        state.y = 113 * TILE_SIZE + 8;
+        state.x = matchedSpec.enterX;
+        state.y = matchedSpec.enterY;
         if (state.poeCompanion) {
           state.poeCompanion.x = state.x - 10;
           state.poeCompanion.y = state.y - 10;
         }
         updateChunkedRoomStreaming(rooms, state, true);
         soundSystem.playPowerup();
-        ctx.say(
-          'ENTERED SUNKEN RELIQUARY MINI-DUNGEON — VESTIBULE GATE SEALED BEHIND YOU UNTIL SIR PERCIVAL IS DEFEATED!'
-        );
+        ctx.say(matchedSpec.enterToast);
         notifyOrionStateChange();
         return true;
       }
-      if (gTx >= 127 && gTx <= 132 && gTy >= 135 && gTy <= 140) {
-        if (ty >= 139) {
-          soundSystem.playMenuBeep();
-          ctx.say(
-            'DROWNED CHAPEL SEALED BEHIND YOU — VANQUISH SIR TRISTAN [1,2] TO UNBAR THE VESTIBULE!'
-          );
-          return true;
-        }
-        state.x = 130 * TILE_SIZE;
-        state.y = 140 * TILE_SIZE + 8;
-        if (state.poeCompanion) {
-          state.poeCompanion.x = state.x - 10;
-          state.poeCompanion.y = state.y - 10;
-        }
-        updateChunkedRoomStreaming(rooms, state, true);
-        soundSystem.playPowerup();
-        ctx.say(
-          'ENTERED DROWNED CHAPEL MINI-DUNGEON — VESTIBULE GATE SEALED BEHIND YOU UNTIL SIR TRISTAN IS DEFEATED!'
-        );
-        notifyOrionStateChange();
-        return true;
-      }
-      if (gTx >= 140 && gTx <= 145 && gTy >= 33 && gTy <= 38) {
-        if (tx >= 144) {
-          soundSystem.playMenuBeep();
-          ctx.say(
-            'SUNKEN WATCHTOWER SEALED BEHIND YOU — VANQUISH SIR BORS [2,-2] TO UNBAR THE VESTIBULE!'
-          );
-          return true;
-        }
-        state.x = 145 * TILE_SIZE + 8;
-        state.y = 36 * TILE_SIZE;
-        if (state.poeCompanion) {
-          state.poeCompanion.x = state.x - 10;
-          state.poeCompanion.y = state.y - 10;
-        }
-        updateChunkedRoomStreaming(rooms, state, true);
-        soundSystem.playPowerup();
-        ctx.say(
-          'ENTERED SUNKEN WATCHTOWER MINI-DUNGEON — VESTIBULE GATE SEALED BEHIND YOU UNTIL SIR BORS IS DEFEATED!'
-        );
-        notifyOrionStateChange();
-        return true;
-      }
-      if (gTx >= 150 && gTx <= 155 && gTy >= 87 && gTy <= 92) {
-        if (tx >= 154) {
-          soundSystem.playMenuBeep();
-          ctx.say(
-            'EASTERN ORC RAVINE SEALED BEHIND YOU — DEFEAT THE FIRST ORC PARTY TO UNBAR THE RAVINE GATES!'
-          );
-          return true;
-        }
-        state.x = 155 * TILE_SIZE + 8;
-        state.y = 90 * TILE_SIZE;
-        if (state.poeCompanion) {
-          state.poeCompanion.x = state.x - 10;
-          state.poeCompanion.y = state.y - 10;
-        }
-        updateChunkedRoomStreaming(rooms, state, true);
-        soundSystem.playPowerup();
-        ctx.say(
-          'ENTERED EASTERN ORC RAVINE MINI-DUNGEON — VESTIBULE GATE SEALED BEHIND YOU UNTIL THE ORC PARTY IS DEFEATED!'
-        );
-        notifyOrionStateChange();
-        return true;
-      }
-      if (gTx >= 154 && gTx <= 165 && gTy >= 80 && gTy <= 83) {
+      const orcArena = getUnifiedBogRoomPlacement('1,0');
+      if (
+        orcArena &&
+        gTx >= orcArena.startCx * CHUNK_COLS &&
+        gTx < (orcArena.startCx + orcArena.chunksW) * CHUNK_COLS &&
+        gTy >= orcArena.startCy * CHUNK_ROWS &&
+        gTy <= orcArena.startCy * CHUNK_ROWS + 2
+      ) {
         soundSystem.playMenuBeep();
         ctx.say(
           "DEFEAT THE FIRST ORC PARTY IN THE RAVINE TO UNBAR THE NORTHERN RIDGE GATE TO SIR BEDIVERE'S CAMP!"
@@ -3027,7 +2965,7 @@ export function toggleTrainingSandboxRoom(
       }
       state.preTrainingReturnAnchor = undefined;
     } else {
-      const startPos = convertBogRoomPosToUnifiedPx('-3,0', 120, 88, 16, 12);
+      const startPos = getBogStartingClearingSpawnPx();
       state.room = SUNKEN_BOG_EXPANSE_ROOM_ID;
       state.rx = -3;
       state.ry = 0;

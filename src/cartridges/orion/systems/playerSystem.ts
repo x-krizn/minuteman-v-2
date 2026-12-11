@@ -10,8 +10,11 @@ import {
   BOOSTER_DASH_DURATION,
   BOOSTER_HEAT_COST,
   BOOSTER_SPEED,
+  CHUNK_COLS,
+  CHUNK_ROWS,
   convertBogRoomPosToUnifiedPx,
   DIR_VECTORS,
+  getBogStartingClearingSpawnPx,
   getDirFromVector,
   getEffectiveRoomCoord,
   getRoomDimensions,
@@ -746,7 +749,7 @@ export function createInitialOrionState(
       ? [...defaultTrait.startingWeapons]
       : ['gladius_boltcaster', 'khopesh'];
   const primaryWeaponDef = getWeaponDefinition(startingWeapons[0]);
-  const startPos = convertBogRoomPosToUnifiedPx('-3,0', 120, 88, 16, 12);
+  const startPos = getBogStartingClearingSpawnPx();
   const starterFeats = createStarterFeatLoadout(traitLine);
   return {
     pilotId: `pilot_${traitLine.toLowerCase()}_${pilotName
@@ -2503,13 +2506,16 @@ export function isSolidAt(
     if (state.room === '0,0' && tx >= 15 && ty >= 4 && ty <= 7) {
       return true;
     }
-    if (
-      state.room === SUNKEN_BOG_EXPANSE_ROOM_ID &&
-      tx === 139 &&
-      ty >= 84 &&
-      ty <= 94
-    ) {
-      return true;
+    if (state.room === SUNKEN_BOG_EXPANSE_ROOM_ID) {
+      const camp00 = getUnifiedBogRoomPlacement('0,0');
+      if (camp00) {
+        const barrierTx = (camp00.startCx + camp00.chunksW) * CHUNK_COLS - 1;
+        const barrierMinTy = camp00.startCy * CHUNK_ROWS + 3;
+        const barrierMaxTy = (camp00.startCy + camp00.chunksH) * CHUNK_ROWS - 4;
+        if (tx === barrierTx && ty >= barrierMinTy && ty <= barrierMaxTy) {
+          return true;
+        }
+      }
     }
   }
 

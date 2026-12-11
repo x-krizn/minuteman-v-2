@@ -47,6 +47,9 @@ import {
   room3Neg2FenWatchBridge,
 } from './belldor/outskirts/the_bog/map_deep_maze';
 import {
+  BOG_MINI_DUNGEON_EXTENSION_ROOMS,
+} from './belldor/outskirts/the_bog/map_bog_mini_dungeons';
+import {
   mapBogDropZone,
   room00DropPodCrater,
   room0Neg1RuinBranch,
@@ -87,7 +90,7 @@ export {
 export type { KeyNodeRouteDescriptor, RoomChunkPlacementSpec, SetPathCorridorSpec };
 
 /**
- * Canonical room identifier (`'-3,-1'`) for the unified `26x18`-chunk Sunken Bog Expanse.
+ * Canonical room identifier (`'-3,-1'`) for the unified Sunken Bog Expanse.
  * Wiring: Imported by `src/cartridges/orion/constants.ts` and re-exported across the engine.
  * Removal: Replaced inline constant in `src/cartridges/orion/constants.ts`.
  */
@@ -132,6 +135,7 @@ const AUTHORED_OVERWORLD_ROOMS: RoomDefinition[] = [
   room3Neg1BogLoopHollow,
   room30BogExitPerimeter,
   room32BogDungeonCampfire,
+  ...BOG_MINI_DUNGEON_EXTENSION_ROOMS,
   ...BOG_SUNKEN_CRYPT_DUNGEON_ROOMS,
   room40BorderTownMarket,
   room42SouthCathedralGraveyard,
@@ -212,46 +216,53 @@ function parseRoomCoordPair(coord: string): { rx: number; ry: number } {
 
 function buildUnifiedBogRoomPlacements(): UnifiedBogRoomPlacement[] {
   const byCoord: Record<string, UnifiedBogRoomPlacement> = {};
+  const extraCoords: string[] = [];
 
   for (const room of AUTHORED_OVERWORLD_ROOMS) {
     if (!room.chunkPlacement) continue;
-    const { rx, ry } = parseRoomCoordPair(room.coord);
+    const parsed = parseRoomCoordPair(room.coord);
     byCoord[room.coord] = {
       roomCoord: room.coord,
-      rx,
-      ry,
+      rx: Number.isFinite(room.chunkPlacement.rx) ? room.chunkPlacement.rx : parsed.rx,
+      ry: Number.isFinite(room.chunkPlacement.ry) ? room.chunkPlacement.ry : parsed.ry,
       startCx: room.chunkPlacement.startCx,
       startCy: room.chunkPlacement.startCy,
       chunksW: room.chunkPlacement.chunksW,
       chunksH: room.chunkPlacement.chunksH,
       title: room.chunkPlacement.title ?? room.title,
     };
+    if (!BOG_PLACEMENT_COORD_ORDER.includes(room.coord)) {
+      extraCoords.push(room.coord);
+    }
   }
 
   for (const mapDef of [mapBogDropZone, mapDeepBogMaze]) {
     for (const slot of mapDef.globalRoomSlots) {
       if (!slot.chunkPlacement || byCoord[slot.coord]) continue;
-      const { rx, ry } = parseRoomCoordPair(slot.coord);
+      const parsed = parseRoomCoordPair(slot.coord);
       byCoord[slot.coord] = {
         roomCoord: slot.coord,
-        rx,
-        ry,
+        rx: Number.isFinite(slot.chunkPlacement.rx) ? slot.chunkPlacement.rx : parsed.rx,
+        ry: Number.isFinite(slot.chunkPlacement.ry) ? slot.chunkPlacement.ry : parsed.ry,
         startCx: slot.chunkPlacement.startCx,
         startCy: slot.chunkPlacement.startCy,
         chunksW: slot.chunkPlacement.chunksW,
         chunksH: slot.chunkPlacement.chunksH,
         title: slot.chunkPlacement.title ?? slot.title ?? slot.coord,
       };
+      if (!BOG_PLACEMENT_COORD_ORDER.includes(slot.coord)) {
+        extraCoords.push(slot.coord);
+      }
     }
   }
 
-  return BOG_PLACEMENT_COORD_ORDER.map((coord) => byCoord[coord]).filter(
-    (entry): entry is UnifiedBogRoomPlacement => Boolean(entry)
-  );
+  return [...BOG_PLACEMENT_COORD_ORDER, ...extraCoords]
+    .map((coord) => byCoord[coord])
+    .filter((entry): entry is UnifiedBogRoomPlacement => Boolean(entry));
 }
 
 /**
- * Every authored RoomDefinition and procedural slot in M00 The Bog placed onto the `26x18` chunk grid, aggregated from `overworld/belldor/outskirts/the_bog/`.
+ * Every authored RoomDefinition and procedural slot in M00 The Bog placed onto the Unified Bog chunk grid, aggregated from `overworld/belldor/outskirts/the_bog/`.
  * Wiring: Imported and re-exported by `src/cartridges/orion/constants.ts`.
  * Removal: Replaced inline `UNIFIED_BOG_ROOM_PLACEMENTS` array in `src/cartridges/orion/constants.ts`.
  */

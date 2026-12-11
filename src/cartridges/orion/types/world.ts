@@ -329,6 +329,10 @@ export interface SetPathCorridorSpec {
   cy: number;
   title: string;
   orientation: 'H' | 'V' | 'CROSS';
+  /** Optional corridor sides sealed with solid '#' walls (e.g., for walled mini-dungeon interior passages) */
+  walledSides?: Array<'N' | 'S' | 'E' | 'W'>;
+  /** Optional flag marking a corrosive bog-water mire channel instead of a dry stone causeway */
+  isCorrosiveChannel?: boolean;
 }
 
 /**
@@ -355,12 +359,14 @@ export interface RoomDefinition {
   enemySpawnTypes?: EnemySpawnMap;
   /** Optional cardinal Set-Path route connections originating from this key room */
   routes?: Partial<Record<AetherCardinalDir, KeyNodeRouteDescriptor>>;
-  /** Optional 2x2 chunk footprint placement on the Unified Bog Grid */
+  /** Optional chunk footprint placement on the Unified Bog Grid */
   chunkPlacement?: RoomChunkPlacementSpec;
+  /** Optional flag marking this room as a walled mini-dungeon / gatehouse complex on the Unified Bog Grid */
+  isWalledComplex?: boolean;
   /** Optional explicit grid column/row dimensions (derived automatically from grid if omitted) */
   cols?: number;
   rows?: number;
-  /** True if this room uses dynamic 10x10 screen chunk streaming (100x90 tiles) */
+  /** True if this room uses dynamic chunk streaming */
   isChunkedExpanse?: boolean;
   grid: string[];
   /** Allowed doorway directions for global procedural template rooms */

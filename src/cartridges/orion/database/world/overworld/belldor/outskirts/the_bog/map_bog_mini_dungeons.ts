@@ -1,0 +1,1734 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import { RoomDefinition } from '../../../../../../types';
+
+// ─── 1. EASTERN ORC RAVINE APPROACH PATH (4 ROOMS EAST OF 0,0) ───────────────
+
+/**
+ * Canonical database definition for `roomBogOrcPath1` (`Sunken Causeway Outpost`, coord `"bog_orc_p1"`).
+ */
+export const roomBogOrcPath1: RoomDefinition = {
+  id: 'room_bog_orc_p1_causeway_outpost',
+  scope: 'local',
+  nodeType: 'key',
+  coord: 'bog_orc_p1',
+  mapId: 'map_bog_drop_zone',
+  areaId: 'm00_the_bog',
+  regionId: 'region_belldor_outskirts',
+  biomeId: 'belldor_bog',
+  title: 'Sunken Causeway Outpost',
+  bannerTitle: 'SUNKEN CAUSEWAY OUTPOST · EASTERN RAVINE TRAIL (1/4)',
+  landmarkLabel: 'BROKEN FLAGSTONE CAUSEWAY & ORC SCOUT WATCH',
+  cols: 16,
+  rows: 12,
+  lighting: {
+    safetyTier: 'trail',
+    ambientDarkness: 0.46,
+    cornerShadowIntensity: 0.66,
+    playerVisionRadiusPx: 84,
+  },
+  routes: {
+    W: { targetKeyCoord: '0,0', routeTotal: 0 },
+    E: { targetKeyCoord: 'bog_orc_p2', routeTotal: 0 },
+  },
+  chunkPlacement: { rx: 10, ry: 0, startCx: 33, startCy: 20, chunksW: 2, chunksH: 2 },
+  grid: [
+    ',,,,~~~~,,,,~~~~',
+    ',,,P~~~~,,,,P~~~',
+    ',,~~~..::::..~~~',
+    ',,~~..s::::...~~',
+    ',,..::P::::P::..',
+    '::::::::::::::::',
+    '::::::::::::::::',
+    ',,..::P::::P::..',
+    ',,~~...::::s..~~',
+    ',,~~~..::::..~~~',
+    ',,,P~~~~,,,,P~~~',
+    ',,,,~~~~,,,,~~~~',
+  ],
+};
+
+/**
+ * Canonical database definition for `roomBogOrcPath2` (`Shattered Pylon Crossing`, coord `"bog_orc_p2"`).
+ */
+export const roomBogOrcPath2: RoomDefinition = {
+  id: 'room_bog_orc_p2_pylon_crossing',
+  scope: 'local',
+  nodeType: 'key',
+  coord: 'bog_orc_p2',
+  mapId: 'map_bog_drop_zone',
+  areaId: 'm00_the_bog',
+  regionId: 'region_belldor_outskirts',
+  biomeId: 'belldor_bog',
+  title: 'Shattered Pylon Crossing',
+  bannerTitle: 'SHATTERED PYLON CROSSING · EASTERN RAVINE TRAIL (2/4)',
+  landmarkLabel: 'TOPPLED AETHER PYLONS & MIRE TRENCHES',
+  cols: 16,
+  rows: 12,
+  lighting: {
+    safetyTier: 'trail',
+    ambientDarkness: 0.48,
+    cornerShadowIntensity: 0.68,
+    playerVisionRadiusPx: 82,
+  },
+  routes: {
+    W: { targetKeyCoord: 'bog_orc_p1', routeTotal: 0 },
+    E: { targetKeyCoord: 'bog_orc_p3', routeTotal: 0 },
+  },
+  chunkPlacement: { rx: 11, ry: 0, startCx: 36, startCy: 20, chunksW: 2, chunksH: 2 },
+  grid: [
+    ',,,~~~~~~,,~~~~,',
+    ',,P~~~~~~..~~~P,',
+    ',,~~###::::###~,',
+    ',,~~..o::::..~~,',
+    ',,..:::P::P:::..',
+    '::::::::::::::::',
+    '::::::::::::::::',
+    ',,..:::P::P:::..',
+    ',,~~..s::::o.~~,',
+    ',,~~###::::###~,',
+    ',,P~~~~~~..~~~P,',
+    ',,,~~~~~~,,~~~~,',
+  ],
+};
+
+/**
+ * Canonical database definition for `roomBogOrcPath3` (`Mudslide Timber Barricade`, coord `"bog_orc_p3"`).
+ */
+export const roomBogOrcPath3: RoomDefinition = {
+  id: 'room_bog_orc_p3_timber_barricade',
+  scope: 'local',
+  nodeType: 'key',
+  coord: 'bog_orc_p3',
+  mapId: 'map_bog_drop_zone',
+  areaId: 'm00_the_bog',
+  regionId: 'region_belldor_outskirts',
+  biomeId: 'belldor_bog',
+  title: 'Mudslide Timber Barricade',
+  bannerTitle: 'MUDSLIDE TIMBER BARRICADE · EASTERN RAVINE TRAIL (3/4)',
+  landmarkLabel: 'CRUDE ORC TIMBER DEFENSES & BOG FEN',
+  cols: 16,
+  rows: 12,
+  lighting: {
+    safetyTier: 'hazard',
+    ambientDarkness: 0.5,
+    cornerShadowIntensity: 0.7,
+    playerVisionRadiusPx: 82,
+  },
+  routes: {
+    W: { targetKeyCoord: 'bog_orc_p2', routeTotal: 0 },
+    E: { targetKeyCoord: 'bog_orc_p4', routeTotal: 0 },
+  },
+  chunkPlacement: { rx: 12, ry: 0, startCx: 39, startCy: 20, chunksW: 2, chunksH: 2 },
+  grid: [
+    ',,,,~~~~~~,,,,,,',
+    ',,P,~~~::~~~,P,,',
+    ',,~~..o::s..~~,,',
+    ',,;;.##::##.;;,,',
+    ',,.....::.....,,',
+    ':::::::P::::::::',
+    '::::::::P:::::::',
+    ',,.....::.....,,',
+    ',,;;.##::##.;;,,',
+    ',,~~..s::o..~~,,',
+    ',,P,~~~~~~~~,P,,',
+    ',,,,~~~~~~~~,,,,',
+  ],
+};
+
+/**
+ * Canonical database definition for `roomBogOrcPath4` (`Ravine Overlook Gate-Approach`, coord `"bog_orc_p4"`).
+ */
+export const roomBogOrcPath4: RoomDefinition = {
+  id: 'room_bog_orc_p4_ravine_overlook',
+  scope: 'local',
+  nodeType: 'key',
+  coord: 'bog_orc_p4',
+  mapId: 'map_bog_drop_zone',
+  areaId: 'm00_the_bog',
+  regionId: 'region_belldor_outskirts',
+  biomeId: 'belldor_bog',
+  title: 'Ravine Overlook Gate-Approach',
+  bannerTitle: 'RAVINE OVERLOOK · EASTERN ORC RAVINE APPROACH (4/4)',
+  landmarkLabel: 'RAVINE THRESHOLD BRIDGE (EAST TO ORC RAVINE MINI-DUNGEON)',
+  cols: 16,
+  rows: 12,
+  lighting: {
+    safetyTier: 'hazard',
+    ambientDarkness: 0.52,
+    cornerShadowIntensity: 0.72,
+    playerVisionRadiusPx: 82,
+  },
+  routes: {
+    W: { targetKeyCoord: 'bog_orc_p3', routeTotal: 0 },
+    E: { targetKeyCoord: 'bog_orc_d1', routeTotal: 0 },
+  },
+  chunkPlacement: { rx: 13, ry: 0, startCx: 42, startCy: 20, chunksW: 2, chunksH: 2 },
+  grid: [
+    ',,,,~~~~~~~~,,,,',
+    ',,P,~~~::~~~,P,,',
+    ',,~~~.::::.~~~,,',
+    ',,~~..o:::s.~~,,',
+    ',,..P::::::P..,,',
+    '::::::::::::::::',
+    '::::::::::::::::',
+    ',,..P::::::P..,,',
+    ',,~~.s:::o..~~,,',
+    ',,~~~.::::.~~~,,',
+    ',,P,~~~~~~~~,P,,',
+    ',,,,~~~~~~~~,,,,',
+  ],
+};
+
+// ─── 2. EASTERN ORC RAVINE MINI-DUNGEON INTERIOR (6 ROOMS + BOSS 1,0) ────────
+
+/**
+ * Canonical database definition for `roomBogOrcDng1` (`Orc Ravine Gatehouse`, coord `"bog_orc_d1"`).
+ */
+export const roomBogOrcDng1: RoomDefinition = {
+  id: 'room_bog_orc_d1_gatehouse',
+  scope: 'local',
+  nodeType: 'key',
+  coord: 'bog_orc_d1',
+  mapId: 'map_bog_drop_zone',
+  areaId: 'm00_the_bog',
+  regionId: 'region_belldor_outskirts',
+  biomeId: 'belldor_bog',
+  title: 'Orc Ravine Gatehouse',
+  bannerTitle: 'EASTERN ORC RAVINE · WALLED GATEHOUSE VESTIBULE',
+  landmarkLabel: 'ONE-WAY ORC RAVINE VESTIBULE (EAST TO PALISADE · SOUTH TO KENNEL)',
+  isWalledComplex: true,
+  cols: 16,
+  rows: 12,
+  lighting: {
+    safetyTier: 'hazard',
+    ambientDarkness: 0.52,
+    cornerShadowIntensity: 0.76,
+    playerVisionRadiusPx: 82,
+  },
+  enemySpawnTypes: { o: 'orc_warrior', s: 'orc_scout' },
+  routes: {
+    W: { targetKeyCoord: 'bog_orc_p4', routeTotal: 0 },
+    E: { targetKeyCoord: 'bog_orc_d2', routeTotal: 0 },
+    S: { targetKeyCoord: 'bog_orc_d3', routeTotal: 0 },
+  },
+  chunkPlacement: { rx: 14, ry: 0, startCx: 45, startCy: 20, chunksW: 2, chunksH: 2 },
+  grid: [
+    '################',
+    '#,,,P..::..P,,,#',
+    '#,,..::::::..o,#',
+    '####~::P:::~~,,#',
+    '::LG..::::::..:#',
+    ':::G::::::::::::',
+    ':::G::::::::::::',
+    '####;..::::..;;#',
+    '#,,s..:P::::..,#',
+    '#,,,P..::..P,,,#',
+    '#,,,,,::::,,,,,#',
+    '######::::######',
+  ],
+};
+
+/**
+ * Canonical database definition for `roomBogOrcDng2` (`Raider Palisade Courtyard`, coord `"bog_orc_d2"`).
+ */
+export const roomBogOrcDng2: RoomDefinition = {
+  id: 'room_bog_orc_d2_palisade_courtyard',
+  scope: 'local',
+  nodeType: 'key',
+  coord: 'bog_orc_d2',
+  mapId: 'map_bog_drop_zone',
+  areaId: 'm00_the_bog',
+  regionId: 'region_belldor_outskirts',
+  biomeId: 'belldor_bog',
+  title: 'Raider Palisade Courtyard',
+  bannerTitle: 'EASTERN ORC RAVINE · RAIDER PALISADE COURTYARD',
+  landmarkLabel: 'FORTIFIED ORC STOCKADE & FLANKING PILLARS',
+  isWalledComplex: true,
+  cols: 16,
+  rows: 12,
+  lighting: {
+    safetyTier: 'hazard',
+    ambientDarkness: 0.54,
+    cornerShadowIntensity: 0.76,
+    playerVisionRadiusPx: 82,
+  },
+  enemySpawnTypes: { o: 'orc_warrior', s: 'orc_scout' },
+  routes: {
+    W: { targetKeyCoord: 'bog_orc_d1', routeTotal: 0 },
+    S: { targetKeyCoord: 'bog_orc_d4', routeTotal: 0 },
+  },
+  chunkPlacement: { rx: 15, ry: 0, startCx: 48, startCy: 20, chunksW: 2, chunksH: 2 },
+  grid: [
+    '################',
+    '#,,P,~~~~~~,P,,#',
+    '#,..o::::::s..,#',
+    '#,..::P##P::..,#',
+    '#,..::::::::..,#',
+    '::::::::::::..,#',
+    '::::::::::::..,#',
+    '#,..::P::P::..,#',
+    '#,..s::::::o..,#',
+    '#,,P,..::..,P,,#',
+    '#,,,,..::..,,,,#',
+    '######::::######',
+  ],
+};
+
+/**
+ * Canonical database definition for `roomBogOrcDng3` (`Flooded Forager Kennel`, coord `"bog_orc_d3"`).
+ */
+export const roomBogOrcDng3: RoomDefinition = {
+  id: 'room_bog_orc_d3_forager_kennel',
+  scope: 'local',
+  nodeType: 'key',
+  coord: 'bog_orc_d3',
+  mapId: 'map_bog_drop_zone',
+  areaId: 'm00_the_bog',
+  regionId: 'region_belldor_outskirts',
+  biomeId: 'belldor_bog',
+  title: 'Flooded Forager Kennel',
+  bannerTitle: 'EASTERN ORC RAVINE · FLOODED FORAGER KENNEL',
+  landmarkLabel: 'SUNKEN RAIDER PITS & ACIDIC TRENCHES',
+  isWalledComplex: true,
+  cols: 16,
+  rows: 12,
+  lighting: {
+    safetyTier: 'hazard',
+    ambientDarkness: 0.54,
+    cornerShadowIntensity: 0.78,
+    playerVisionRadiusPx: 82,
+  },
+  enemySpawnTypes: { o: 'orc_warrior', s: 'orc_scout' },
+  routes: {
+    N: { targetKeyCoord: 'bog_orc_d1', routeTotal: 0 },
+    E: { targetKeyCoord: 'bog_orc_d4', routeTotal: 0 },
+    S: { targetKeyCoord: 'bog_orc_d5', routeTotal: 0 },
+  },
+  chunkPlacement: { rx: 14, ry: 1, startCx: 45, startCy: 23, chunksW: 2, chunksH: 2 },
+  grid: [
+    '######::::######',
+    '#,,P..::::..P,,#',
+    '#,~~~.::::.~~~,#',
+    '#,~~.s::::o.~~,#',
+    '#,..::P::P::..,#',
+    '#,..::::::::::::',
+    '#,..::::::::::::',
+    '#,..::P::P::..,#',
+    '#,~~.o::::s.~~,#',
+    '#,,P..::::..P,,#',
+    '#,,,,.::::.,,,,#',
+    '######::::######',
+  ],
+};
+
+/**
+ * Canonical database definition for `roomBogOrcDng4` (`War-Drum Garrison Pit`, coord `"bog_orc_d4"`).
+ */
+export const roomBogOrcDng4: RoomDefinition = {
+  id: 'room_bog_orc_d4_wardrum_pit',
+  scope: 'local',
+  nodeType: 'key',
+  coord: 'bog_orc_d4',
+  mapId: 'map_bog_drop_zone',
+  areaId: 'm00_the_bog',
+  regionId: 'region_belldor_outskirts',
+  biomeId: 'belldor_bog',
+  title: 'War-Drum Garrison Pit',
+  bannerTitle: 'EASTERN ORC RAVINE · WAR-DRUM GARRISON PIT',
+  landmarkLabel: 'RAIDER GARRISON CROSSROADS (EAST TO FIRST ORC PARTY BOSS ARENA)',
+  isWalledComplex: true,
+  cols: 16,
+  rows: 12,
+  lighting: {
+    safetyTier: 'hazard',
+    ambientDarkness: 0.55,
+    cornerShadowIntensity: 0.78,
+    playerVisionRadiusPx: 82,
+  },
+  enemySpawnTypes: { o: 'orc_warrior', s: 'orc_scout' },
+  routes: {
+    N: { targetKeyCoord: 'bog_orc_d2', routeTotal: 0 },
+    W: { targetKeyCoord: 'bog_orc_d3', routeTotal: 0 },
+    S: { targetKeyCoord: 'bog_orc_d6', routeTotal: 0 },
+    E: { targetKeyCoord: '1,0', routeTotal: 0 },
+  },
+  chunkPlacement: { rx: 15, ry: 1, startCx: 48, startCy: 23, chunksW: 2, chunksH: 2 },
+  grid: [
+    '######::::######',
+    '#,,P..::::..P,,#',
+    '#,..o::::::o..,#',
+    '#,..::P::P::..,#',
+    '#,..::::::::..,#',
+    '::::::::::::::::',
+    '::::::::::::::::',
+    '#,..::P::P::..,#',
+    '#,..s::::::s..,#',
+    '#,,P..::::..P,,#',
+    '#,,,,.::::.,,,,#',
+    '######::::######',
+  ],
+};
+
+/**
+ * Canonical database definition for `roomBogOrcDng5` (`Plundered Supply Dugout`, coord `"bog_orc_d5"`).
+ */
+export const roomBogOrcDng5: RoomDefinition = {
+  id: 'room_bog_orc_d5_supply_dugout',
+  scope: 'local',
+  nodeType: 'key',
+  coord: 'bog_orc_d5',
+  mapId: 'map_bog_drop_zone',
+  areaId: 'm00_the_bog',
+  regionId: 'region_belldor_outskirts',
+  biomeId: 'belldor_bog',
+  title: 'Plundered Supply Dugout',
+  bannerTitle: 'EASTERN ORC RAVINE · PLUNDERED SUPPLY DUGOUT',
+  landmarkLabel: 'STOLEN CAMELOT PROVISIONS & ORC AMBUSHERS',
+  isWalledComplex: true,
+  cols: 16,
+  rows: 12,
+  lighting: {
+    safetyTier: 'hazard',
+    ambientDarkness: 0.55,
+    cornerShadowIntensity: 0.78,
+    playerVisionRadiusPx: 82,
+  },
+  enemySpawnTypes: { o: 'orc_warrior', s: 'orc_scout' },
+  routes: {
+    N: { targetKeyCoord: 'bog_orc_d3', routeTotal: 0 },
+    E: { targetKeyCoord: 'bog_orc_d6', routeTotal: 0 },
+  },
+  chunkPlacement: { rx: 14, ry: 2, startCx: 45, startCy: 26, chunksW: 2, chunksH: 2 },
+  grid: [
+    '######::::######',
+    '#,,P..::::..P,,#',
+    '#,C...::::..s.,#',
+    '#,###.::::.###,#',
+    '#,....::::....,#',
+    '#,..::::::::::::',
+    '#,..::::::::::::',
+    '#,..::P::P::..,#',
+    '#,..o::::::o..,#',
+    '#,,P~~~~~~~~P,,#',
+    '#,,,,......,,,,#',
+    '################',
+  ],
+  cache: {
+    scrap: 28,
+    items: [{ itemId: 'demantoid_flask', count: 1 }],
+    toast: 'LOOTED ORC SUPPLY DUGOUT: +28 SCRAP & DEMANTOID FLASK',
+  },
+};
+
+/**
+ * Canonical database definition for `roomBogOrcDng6` (`Chieftain's Blood-Bridge`, coord `"bog_orc_d6"`).
+ */
+export const roomBogOrcDng6: RoomDefinition = {
+  id: 'room_bog_orc_d6_blood_bridge',
+  scope: 'local',
+  nodeType: 'key',
+  coord: 'bog_orc_d6',
+  mapId: 'map_bog_drop_zone',
+  areaId: 'm00_the_bog',
+  regionId: 'region_belldor_outskirts',
+  biomeId: 'belldor_bog',
+  title: "Chieftain's Blood-Bridge",
+  bannerTitle: "EASTERN ORC RAVINE · CHIEFTAIN'S BLOOD-BRIDGE",
+  landmarkLabel: 'SOUTHERN FLANK VAULT & HEAVY ORC GUARD',
+  isWalledComplex: true,
+  cols: 16,
+  rows: 12,
+  lighting: {
+    safetyTier: 'hazard',
+    ambientDarkness: 0.56,
+    cornerShadowIntensity: 0.8,
+    playerVisionRadiusPx: 82,
+  },
+  enemySpawnTypes: { o: 'orc_warrior', W: 'bog_wurm', s: 'orc_scout' },
+  routes: {
+    N: { targetKeyCoord: 'bog_orc_d4', routeTotal: 0 },
+    W: { targetKeyCoord: 'bog_orc_d5', routeTotal: 0 },
+  },
+  chunkPlacement: { rx: 15, ry: 2, startCx: 48, startCy: 26, chunksW: 2, chunksH: 2 },
+  grid: [
+    '######::::######',
+    '#,,P..::::..P,,#',
+    '#,..o::::::W..,#',
+    '#,..::P::P::..,#',
+    '#,..::::::::..,#',
+    '::::::::::::..,#',
+    '::::::::::::..,#',
+    '#,..::P::P::..,#',
+    '#,..s::::::V..,#',
+    '#,,P~~~~~~~~P,,#',
+    '#,,,,......,,,,#',
+    '################',
+  ],
+  cache: {
+    scrap: 32,
+    items: [{ itemId: 'grail_water', count: 1 }],
+    toast: 'LOOTED RAVINE WAR-CHEST: +32 SCRAP & GRAIL WATER',
+  },
+};
+
+// ─── 3. SUNKEN RELIQUARY APPROACH PATH (ROOMS 3 & 4 WEST OF -1,0) ────────────
+
+/**
+ * Canonical database definition for `roomBogPercPath3` (`Sunken Root-Causeway`, coord `"bog_perc_p3"`).
+ */
+export const roomBogPercPath3: RoomDefinition = {
+  id: 'room_bog_perc_p3_root_causeway',
+  scope: 'local',
+  nodeType: 'key',
+  coord: 'bog_perc_p3',
+  mapId: 'map_bog_drop_zone',
+  areaId: 'm00_the_bog',
+  regionId: 'region_belldor_outskirts',
+  biomeId: 'belldor_bog',
+  title: 'Sunken Root-Causeway',
+  bannerTitle: 'SUNKEN ROOT-CAUSEWAY · RELIQUARY APPROACH (3/4)',
+  landmarkLabel: 'TANGLED BOG ROOTS & CORROSIVE FEN POOLS',
+  cols: 16,
+  rows: 12,
+  lighting: {
+    safetyTier: 'hazard',
+    ambientDarkness: 0.48,
+    cornerShadowIntensity: 0.7,
+    playerVisionRadiusPx: 82,
+  },
+  routes: {
+    E: { targetKeyCoord: '-1,0', routeTotal: 0 },
+    W: { targetKeyCoord: 'bog_perc_p4', routeTotal: 0 },
+  },
+  chunkPlacement: { rx: -10, ry: 0, startCx: 16, startCy: 20, chunksW: 2, chunksH: 2 },
+  grid: [
+    ',,,,~~~~,,,,~~~~',
+    ',,P,~~~~..~~P,,,',
+    ',,~~~..s::::..~~',
+    ',,##...::::::.##',
+    ',,..:::P::::P::.',
+    '::::::::::::::::',
+    '::::::::::::::::',
+    ',,..:::P::::P::.',
+    ',,##...::::o..##',
+    ',,~~~..::::..~~~',
+    ',,P,~~~~..~~P,,,',
+    ',,,,~~~~,,,,~~~~',
+  ],
+};
+
+/**
+ * Canonical database definition for `roomBogPercPath4` (`Reliquary Causeway Arch`, coord `"bog_perc_p4"`).
+ */
+export const roomBogPercPath4: RoomDefinition = {
+  id: 'room_bog_perc_p4_reliquary_arch',
+  scope: 'local',
+  nodeType: 'key',
+  coord: 'bog_perc_p4',
+  mapId: 'map_bog_drop_zone',
+  areaId: 'm00_the_bog',
+  regionId: 'region_belldor_outskirts',
+  biomeId: 'belldor_bog',
+  title: 'Reliquary Causeway Arch',
+  bannerTitle: 'RELIQUARY CAUSEWAY ARCH · RELIQUARY APPROACH (4/4)',
+  landmarkLabel: 'WEATHERED RELIQUARY ARCHWAY (SOUTH TO SUNKEN RELIQUARY MINI-DUNGEON)',
+  cols: 16,
+  rows: 12,
+  lighting: {
+    safetyTier: 'hazard',
+    ambientDarkness: 0.52,
+    cornerShadowIntensity: 0.74,
+    playerVisionRadiusPx: 82,
+  },
+  routes: {
+    E: { targetKeyCoord: 'bog_perc_p3', routeTotal: 0 },
+    S: { targetKeyCoord: '-1,1', routeTotal: 0 },
+  },
+  chunkPlacement: { rx: -11, ry: 0, startCx: 13, startCy: 20, chunksW: 2, chunksH: 2 },
+  grid: [
+    ',,,,~~~~~~~~,,,,',
+    ',,P,~~~~~~~~,P,,',
+    ',,~~..::::..~~,,',
+    ',,~~.s::::o.~~,,',
+    ',,..::P::P::::..',
+    ',,..::::::::::::',
+    ',,..::::::::::::',
+    ',,..::P::P::..,#',
+    ',,~~..::::..~~,,',
+    ',,P,..::::..,P,,',
+    ',,,,,.::::.,,,,,',
+    ',,,,,.::::.,,,,,',
+  ],
+};
+
+// ─── 4. SUNKEN RELIQUARY MINI-DUNGEON INTERIOR (ROOMS 3-6 + -1,1 + -2,1 + BOSS -1,2) ─
+
+/**
+ * Canonical database definition for `roomBogPercDng3` (`Flooded Ossuary Hall`, coord `"bog_perc_d3"`).
+ */
+export const roomBogPercDng3: RoomDefinition = {
+  id: 'room_bog_perc_d3_ossuary_hall',
+  scope: 'local',
+  nodeType: 'key',
+  coord: 'bog_perc_d3',
+  mapId: 'map_bog_drop_zone',
+  areaId: 'm00_the_bog',
+  regionId: 'region_belldor_outskirts',
+  biomeId: 'belldor_bog',
+  title: 'Flooded Ossuary Hall',
+  bannerTitle: 'SUNKEN RELIQUARY · FLOODED OSSUARY HALL',
+  landmarkLabel: 'SUBMERGED MONASTIC RELIEFS & MIRE WURM AMBUSH',
+  isWalledComplex: true,
+  cols: 16,
+  rows: 12,
+  lighting: {
+    safetyTier: 'hazard',
+    ambientDarkness: 0.54,
+    cornerShadowIntensity: 0.76,
+    playerVisionRadiusPx: 84,
+    ambientTintColor: '#38bdf8',
+  },
+  routes: {
+    N: { targetKeyCoord: '-1,1', routeTotal: 0 },
+    W: { targetKeyCoord: 'bog_perc_d6', routeTotal: 0 },
+  },
+  chunkPlacement: { rx: -11, ry: 2, startCx: 13, startCy: 26, chunksW: 2, chunksH: 2 },
+  grid: [
+    '######::::######',
+    '#,,P..::::..P,,#',
+    '#,~~~.::::.~~~,#',
+    '#,~~.s::::W.~~,#',
+    '#,..::P::P::..,#',
+    '::::::::::::..,#',
+    '::::::::::::..,#',
+    '#,..::P::P::..,#',
+    '#,~~..::::s.~~,#',
+    '#,,P~~~~~~~~P,,#',
+    '#,,,,......,,,,#',
+    '################',
+  ],
+};
+
+/**
+ * Canonical database definition for `roomBogPercDng4` (`Drowned Choir Gallery`, coord `"bog_perc_d4"`).
+ */
+export const roomBogPercDng4: RoomDefinition = {
+  id: 'room_bog_perc_d4_choir_gallery',
+  scope: 'local',
+  nodeType: 'key',
+  coord: 'bog_perc_d4',
+  mapId: 'map_bog_drop_zone',
+  areaId: 'm00_the_bog',
+  regionId: 'region_belldor_outskirts',
+  biomeId: 'belldor_bog',
+  title: 'Drowned Choir Gallery',
+  bannerTitle: 'SUNKEN RELIQUARY · DROWNED CHOIR GALLERY',
+  landmarkLabel: 'COLLAPSED CHOIR ARCHES & SEALED CACHE',
+  isWalledComplex: true,
+  cols: 16,
+  rows: 12,
+  lighting: {
+    safetyTier: 'hazard',
+    ambientDarkness: 0.54,
+    cornerShadowIntensity: 0.76,
+    playerVisionRadiusPx: 84,
+    ambientTintColor: '#38bdf8',
+  },
+  routes: {
+    E: { targetKeyCoord: '-2,1', routeTotal: 0 },
+    S: { targetKeyCoord: 'bog_perc_d5', routeTotal: 0 },
+  },
+  chunkPlacement: { rx: -13, ry: 1, startCx: 7, startCy: 23, chunksW: 2, chunksH: 2 },
+  grid: [
+    '################',
+    '#,,P,~~~~~~,P,,#',
+    '#,C..::::::o..,#',
+    '#,###::P:::###,#',
+    '#,..::::::::..,#',
+    '#,..::::::::::::',
+    '#,..::::::::::::',
+    '#,..::P::P::..,#',
+    '#,..s::::::s..,#',
+    '#,,P..::::..P,,#',
+    '#,,,,.::::.,,,,#',
+    '######::::######',
+  ],
+  cache: {
+    scrap: 30,
+    items: [{ itemId: 'demantoid_flask', count: 1 }],
+    toast: 'LOOTED CHOIR GALLERY: +30 SCRAP & DEMANTOID FLASK',
+  },
+};
+
+/**
+ * Canonical database definition for `roomBogPercDng5` (`Collapsed Reliquary Crypt`, coord `"bog_perc_d5"`).
+ */
+export const roomBogPercDng5: RoomDefinition = {
+  id: 'room_bog_perc_d5_reliquary_crypt',
+  scope: 'local',
+  nodeType: 'key',
+  coord: 'bog_perc_d5',
+  mapId: 'map_bog_drop_zone',
+  areaId: 'm00_the_bog',
+  regionId: 'region_belldor_outskirts',
+  biomeId: 'belldor_bog',
+  title: 'Collapsed Reliquary Crypt',
+  bannerTitle: 'SUNKEN RELIQUARY · COLLAPSED RELIQUARY CRYPT',
+  landmarkLabel: 'ACID-CARVED CRYPT PILLARS & WURM DEN',
+  isWalledComplex: true,
+  cols: 16,
+  rows: 12,
+  lighting: {
+    safetyTier: 'hazard',
+    ambientDarkness: 0.56,
+    cornerShadowIntensity: 0.78,
+    playerVisionRadiusPx: 84,
+    ambientTintColor: '#38bdf8',
+  },
+  routes: {
+    N: { targetKeyCoord: 'bog_perc_d4', routeTotal: 0 },
+    E: { targetKeyCoord: 'bog_perc_d6', routeTotal: 0 },
+  },
+  chunkPlacement: { rx: -13, ry: 2, startCx: 7, startCy: 26, chunksW: 2, chunksH: 2 },
+  grid: [
+    '######::::######',
+    '#,,P..::::..P,,#',
+    '#,~~~.::::.~~~,#',
+    '#,~~.o::::W.~~,#',
+    '#,..::P::P::..,#',
+    '#,..::::::::::::',
+    '#,..::::::::::::',
+    '#,..::P::P::..,#',
+    '#,~~..::::o.~~,#',
+    '#,,P~~~~~~~~P,,#',
+    '#,,,,......,,,,#',
+    '################',
+  ],
+};
+
+/**
+ * Canonical database definition for `roomBogPercDng6` (`Sanctum Culvert Antechamber`, coord `"bog_perc_d6"`).
+ */
+export const roomBogPercDng6: RoomDefinition = {
+  id: 'room_bog_perc_d6_culvert_antechamber',
+  scope: 'local',
+  nodeType: 'key',
+  coord: 'bog_perc_d6',
+  mapId: 'map_bog_drop_zone',
+  areaId: 'm00_the_bog',
+  regionId: 'region_belldor_outskirts',
+  biomeId: 'belldor_bog',
+  title: 'Sanctum Culvert Antechamber',
+  bannerTitle: 'SUNKEN RELIQUARY · SANCTUM CULVERT ANTECHAMBER',
+  landmarkLabel: 'FINAL GUARD CHAMBER (SOUTH TO SIR PERCIVAL BOSS ARENA)',
+  isWalledComplex: true,
+  cols: 16,
+  rows: 12,
+  lighting: {
+    safetyTier: 'hazard',
+    ambientDarkness: 0.56,
+    cornerShadowIntensity: 0.8,
+    playerVisionRadiusPx: 84,
+    ambientTintColor: '#38bdf8',
+  },
+  routes: {
+    N: { targetKeyCoord: '-2,1', routeTotal: 0 },
+    W: { targetKeyCoord: 'bog_perc_d5', routeTotal: 0 },
+    E: { targetKeyCoord: 'bog_perc_d3', routeTotal: 0 },
+    S: { targetKeyCoord: '-1,2', routeTotal: 0 },
+  },
+  chunkPlacement: { rx: -12, ry: 2, startCx: 10, startCy: 26, chunksW: 2, chunksH: 2 },
+  grid: [
+    '######::::######',
+    '#,,P..::::..P,,#',
+    '#,..o::::::s..,#',
+    '#,..::P::P::..,#',
+    '#,..::::::::..,#',
+    '::::::::::::::::',
+    '::::::::::::::::',
+    '#,..::P::P::..,#',
+    '#,..W::::::o..,#',
+    '#,,P..::::..P,,#',
+    '#,,,,.::::.,,,,#',
+    '######::::######',
+  ],
+};
+
+// ─── 5. DROWNED CHAPEL APPROACH PATH (4 ROOMS SOUTH OF 3,2) ──────────────────
+
+/**
+ * Canonical database definition for `roomBogTrisPath1` (`Submerged Cloister Road`, coord `"bog_tris_p1"`).
+ */
+export const roomBogTrisPath1: RoomDefinition = {
+  id: 'room_bog_tris_p1_cloister_road',
+  scope: 'local',
+  nodeType: 'key',
+  coord: 'bog_tris_p1',
+  mapId: 'map_deep_bog_maze',
+  areaId: 'm00_the_bog',
+  regionId: 'region_belldor_outskirts',
+  biomeId: 'belldor_bog',
+  title: 'Submerged Cloister Road',
+  bannerTitle: 'SUBMERGED CLOISTER ROAD · DROWNED CHAPEL TRAIL (1/4)',
+  landmarkLabel: 'SUNKEN MONASTIC ROAD & BOG SKITTERERS',
+  cols: 16,
+  rows: 12,
+  lighting: {
+    safetyTier: 'trail',
+    ambientDarkness: 0.48,
+    cornerShadowIntensity: 0.68,
+    playerVisionRadiusPx: 84,
+  },
+  routes: {
+    N: { targetKeyCoord: '3,2', routeTotal: 0 },
+    S: { targetKeyCoord: 'bog_tris_p2', routeTotal: 0 },
+  },
+  chunkPlacement: { rx: 0, ry: 10, startCx: 30, startCy: 27, chunksW: 2, chunksH: 2 },
+  grid: [
+    ',,,,,.::::.,,,,,',
+    ',,,P,.::::.,P,,,',
+    ',,~~~.::::.~~~,,',
+    ',,~~.s::::..~~,,',
+    ',,~~.P::::P.~~,,',
+    ',,....::::....,,',
+    ',,....::::....,,',
+    ',,~~.P::::P.~~,,',
+    ',,~~..::::s.~~,,',
+    ',,~~~.::::.~~~,,',
+    ',,,P,.::::.,P,,,',
+    ',,,,,.::::.,,,,,',
+  ],
+};
+
+/**
+ * Canonical database definition for `roomBogTrisPath2` (`Sunken Gargoyle Causeway`, coord `"bog_tris_p2"`).
+ */
+export const roomBogTrisPath2: RoomDefinition = {
+  id: 'room_bog_tris_p2_gargoyle_causeway',
+  scope: 'local',
+  nodeType: 'key',
+  coord: 'bog_tris_p2',
+  mapId: 'map_deep_bog_maze',
+  areaId: 'm00_the_bog',
+  regionId: 'region_belldor_outskirts',
+  biomeId: 'belldor_bog',
+  title: 'Sunken Gargoyle Causeway',
+  bannerTitle: 'SUNKEN GARGOYLE CAUSEWAY · DROWNED CHAPEL TRAIL (2/4)',
+  landmarkLabel: 'BROKEN STATUARY & CORROSIVE DRAINAGE',
+  cols: 16,
+  rows: 12,
+  lighting: {
+    safetyTier: 'hazard',
+    ambientDarkness: 0.5,
+    cornerShadowIntensity: 0.72,
+    playerVisionRadiusPx: 84,
+  },
+  routes: {
+    N: { targetKeyCoord: 'bog_tris_p1', routeTotal: 0 },
+    S: { targetKeyCoord: 'bog_tris_p3', routeTotal: 0 },
+  },
+  chunkPlacement: { rx: 0, ry: 11, startCx: 30, startCy: 30, chunksW: 2, chunksH: 2 },
+  grid: [
+    ',,,,,.::::.,,,,,',
+    ',,,P..::::..P,,,',
+    ',,##..::::..##,,',
+    ',,~~.o::::s.~~,,',
+    ',,~~..::::..~~,,',
+    ',,..::P::P::..,,',
+    ',,..::::::::..,,',
+    ',,~~..::::..~~,,',
+    ',,~~.s::::o.~~,,',
+    ',,##..::::..##,,',
+    ',,,P..::::..P,,,',
+    ',,,,,.::::.,,,,,',
+  ],
+};
+
+/**
+ * Canonical database definition for `roomBogTrisPath3` (`Bell-Mire Pilgrim Steps`, coord `"bog_tris_p3"`).
+ */
+export const roomBogTrisPath3: RoomDefinition = {
+  id: 'room_bog_tris_p3_pilgrim_steps',
+  scope: 'local',
+  nodeType: 'key',
+  coord: 'bog_tris_p3',
+  mapId: 'map_deep_bog_maze',
+  areaId: 'm00_the_bog',
+  regionId: 'region_belldor_outskirts',
+  biomeId: 'belldor_bog',
+  title: 'Bell-Mire Pilgrim Steps',
+  bannerTitle: 'BELL-MIRE PILGRIM STEPS · DROWNED CHAPEL TRAIL (3/4)',
+  landmarkLabel: 'SUBMERGED PILGRIM STAIRS & WURM CHANNEL',
+  cols: 16,
+  rows: 12,
+  lighting: {
+    safetyTier: 'hazard',
+    ambientDarkness: 0.52,
+    cornerShadowIntensity: 0.74,
+    playerVisionRadiusPx: 84,
+  },
+  routes: {
+    N: { targetKeyCoord: 'bog_tris_p2', routeTotal: 0 },
+    S: { targetKeyCoord: 'bog_tris_p4', routeTotal: 0 },
+  },
+  chunkPlacement: { rx: 0, ry: 12, startCx: 30, startCy: 33, chunksW: 2, chunksH: 2 },
+  grid: [
+    ',,,,,.::::.,,,,,',
+    ',,,P..::::..P,,,',
+    ',,~~~.::::.~~~,,',
+    ',,~~.W::::..~~,,',
+    ',,....::::....,,',
+    ',,..P::::::P..,,',
+    ',,..P::::::P..,,',
+    ',,....::::....,,',
+    ',,~~..::::o.~~,,',
+    ',,~~~.::::.~~~,,',
+    ',,,P..::::..P,,,',
+    ',,,,,.::::.,,,,,',
+  ],
+};
+
+/**
+ * Canonical database definition for `roomBogTrisPath4` (`Drowned Narthex Threshold`, coord `"bog_tris_p4"`).
+ */
+export const roomBogTrisPath4: RoomDefinition = {
+  id: 'room_bog_tris_p4_narthex_threshold',
+  scope: 'local',
+  nodeType: 'key',
+  coord: 'bog_tris_p4',
+  mapId: 'map_deep_bog_maze',
+  areaId: 'm00_the_bog',
+  regionId: 'region_belldor_outskirts',
+  biomeId: 'belldor_bog',
+  title: 'Drowned Narthex Threshold',
+  bannerTitle: 'DROWNED NARTHEX THRESHOLD · DROWNED CHAPEL TRAIL (4/4)',
+  landmarkLabel: 'CHAPEL COURTYARD APPROACH (SOUTH TO DROWNED CHAPEL MINI-DUNGEON)',
+  cols: 16,
+  rows: 12,
+  lighting: {
+    safetyTier: 'hazard',
+    ambientDarkness: 0.54,
+    cornerShadowIntensity: 0.74,
+    playerVisionRadiusPx: 84,
+  },
+  routes: {
+    N: { targetKeyCoord: 'bog_tris_p3', routeTotal: 0 },
+    S: { targetKeyCoord: '0,2', routeTotal: 0 },
+  },
+  chunkPlacement: { rx: 0, ry: 13, startCx: 30, startCy: 36, chunksW: 2, chunksH: 2 },
+  grid: [
+    ',,,,,.::::.,,,,,',
+    ',,,P..::::..P,,,',
+    ',,~~..::::..~~,,',
+    ',,~~.o::::s.~~,,',
+    ',,..P::::::P..,,',
+    ',,..::::::::..,,',
+    ',,..::::::::..,,',
+    ',,..P::::::P..,,',
+    ',,~~.s::::o.~~,,',
+    ',,~~..::::..~~,,',
+    ',,,P..::::..P,,,',
+    ',,,,,.::::.,,,,,',
+  ],
+};
+
+// ─── 6. DROWNED CHAPEL MINI-DUNGEON INTERIOR (ROOMS 2-6 + 0,2 + BOSS 1,2) ────
+
+/**
+ * Canonical database definition for `roomBogTrisDng2` (`Flooded Nave Colonnade`, coord `"bog_tris_d2"`).
+ */
+export const roomBogTrisDng2: RoomDefinition = {
+  id: 'room_bog_tris_d2_nave_colonnade',
+  scope: 'local',
+  nodeType: 'key',
+  coord: 'bog_tris_d2',
+  mapId: 'map_deep_bog_maze',
+  areaId: 'm00_the_bog',
+  regionId: 'region_belldor_outskirts',
+  biomeId: 'belldor_bog',
+  title: 'Flooded Nave Colonnade',
+  bannerTitle: 'DROWNED CHAPEL · FLOODED NAVE COLONNADE',
+  landmarkLabel: 'SUNKEN CHAPEL NAVE & STONE ARCHES',
+  isWalledComplex: true,
+  cols: 16,
+  rows: 12,
+  lighting: {
+    safetyTier: 'hazard',
+    ambientDarkness: 0.56,
+    cornerShadowIntensity: 0.78,
+    playerVisionRadiusPx: 84,
+    ambientTintColor: '#38bdf8',
+  },
+  routes: {
+    W: { targetKeyCoord: '0,2', routeTotal: 0 },
+    E: { targetKeyCoord: 'bog_tris_d3', routeTotal: 0 },
+    S: { targetKeyCoord: 'bog_tris_d5', routeTotal: 0 },
+  },
+  chunkPlacement: { rx: 1, ry: 14, startCx: 33, startCy: 39, chunksW: 2, chunksH: 2 },
+  grid: [
+    '################',
+    '#,,P,~~~~~~,P,,#',
+    '#,..o::::::s..,#',
+    '#,..::P::P::..,#',
+    '#,..::::::::..,#',
+    '::::::::::::::::',
+    '::::::::::::::::',
+    '#,..::P::P::..,#',
+    '#,..s::::::o..,#',
+    '#,,P..::::..P,,#',
+    '#,,,,.::::.,,,,#',
+    '######::::######',
+  ],
+};
+
+/**
+ * Canonical database definition for `roomBogTrisDng3` (`Sunken Sacristy Vault`, coord `"bog_tris_d3"`).
+ */
+export const roomBogTrisDng3: RoomDefinition = {
+  id: 'room_bog_tris_d3_sacristy_vault',
+  scope: 'local',
+  nodeType: 'key',
+  coord: 'bog_tris_d3',
+  mapId: 'map_deep_bog_maze',
+  areaId: 'm00_the_bog',
+  regionId: 'region_belldor_outskirts',
+  biomeId: 'belldor_bog',
+  title: 'Sunken Sacristy Vault',
+  bannerTitle: 'DROWNED CHAPEL · SUNKEN SACRISTY VAULT',
+  landmarkLabel: 'WATERLOGGED SACRISTY & VESTMENT CACHE',
+  isWalledComplex: true,
+  cols: 16,
+  rows: 12,
+  lighting: {
+    safetyTier: 'hazard',
+    ambientDarkness: 0.56,
+    cornerShadowIntensity: 0.78,
+    playerVisionRadiusPx: 84,
+    ambientTintColor: '#38bdf8',
+  },
+  routes: {
+    W: { targetKeyCoord: 'bog_tris_d2', routeTotal: 0 },
+    S: { targetKeyCoord: 'bog_tris_d6', routeTotal: 0 },
+  },
+  chunkPlacement: { rx: 2, ry: 14, startCx: 36, startCy: 39, chunksW: 2, chunksH: 2 },
+  grid: [
+    '################',
+    '#,,P,~~~~~~,P,,#',
+    '#,..W::::::C..,#',
+    '#,..::P##P::..,#',
+    '#,..::::::::..,#',
+    '::::::::::::..,#',
+    '::::::::::::..,#',
+    '#,..::P::P::..,#',
+    '#,..o::::::s..,#',
+    '#,,P..::::..P,,#',
+    '#,,,,.::::.,,,,#',
+    '######::::######',
+  ],
+  cache: {
+    scrap: 34,
+    items: [{ itemId: 'grail_water', count: 1 }],
+    toast: 'LOOTED SACRISTY VAULT: +34 SCRAP & GRAIL WATER',
+  },
+};
+
+/**
+ * Canonical database definition for `roomBogTrisDng4` (`Submerged Baptistery`, coord `"bog_tris_d4"`).
+ */
+export const roomBogTrisDng4: RoomDefinition = {
+  id: 'room_bog_tris_d4_baptistery',
+  scope: 'local',
+  nodeType: 'key',
+  coord: 'bog_tris_d4',
+  mapId: 'map_deep_bog_maze',
+  areaId: 'm00_the_bog',
+  regionId: 'region_belldor_outskirts',
+  biomeId: 'belldor_bog',
+  title: 'Submerged Baptistery',
+  bannerTitle: 'DROWNED CHAPEL · SUBMERGED BAPTISTERY',
+  landmarkLabel: 'CORROSIVE FONT BASIN & WURM LAIR',
+  isWalledComplex: true,
+  cols: 16,
+  rows: 12,
+  lighting: {
+    safetyTier: 'hazard',
+    ambientDarkness: 0.56,
+    cornerShadowIntensity: 0.78,
+    playerVisionRadiusPx: 84,
+    ambientTintColor: '#38bdf8',
+  },
+  routes: {
+    N: { targetKeyCoord: '0,2', routeTotal: 0 },
+    E: { targetKeyCoord: 'bog_tris_d5', routeTotal: 0 },
+  },
+  chunkPlacement: { rx: 0, ry: 15, startCx: 30, startCy: 42, chunksW: 2, chunksH: 2 },
+  grid: [
+    '######::::######',
+    '#,,P..::::..P,,#',
+    '#,~~~.::::.~~~,#',
+    '#,~~.s::::W.~~,#',
+    '#,..::P::P::..,#',
+    '#,..::::::::::::',
+    '#,..::::::::::::',
+    '#,..::P::P::..,#',
+    '#,~~..::::s.~~,#',
+    '#,,P~~~~~~~~P,,#',
+    '#,,,,......,,,,#',
+    '################',
+  ],
+};
+
+/**
+ * Canonical database definition for `roomBogTrisDng5` (`Broken Chancel Crossing`, coord `"bog_tris_d5"`).
+ */
+export const roomBogTrisDng5: RoomDefinition = {
+  id: 'room_bog_tris_d5_chancel_crossing',
+  scope: 'local',
+  nodeType: 'key',
+  coord: 'bog_tris_d5',
+  mapId: 'map_deep_bog_maze',
+  areaId: 'm00_the_bog',
+  regionId: 'region_belldor_outskirts',
+  biomeId: 'belldor_bog',
+  title: 'Broken Chancel Crossing',
+  bannerTitle: 'DROWNED CHAPEL · BROKEN CHANCEL CROSSING',
+  landmarkLabel: 'CENTRAL CHAPEL CROSSING & GUARD PATROL',
+  isWalledComplex: true,
+  cols: 16,
+  rows: 12,
+  lighting: {
+    safetyTier: 'hazard',
+    ambientDarkness: 0.56,
+    cornerShadowIntensity: 0.8,
+    playerVisionRadiusPx: 84,
+    ambientTintColor: '#38bdf8',
+  },
+  routes: {
+    N: { targetKeyCoord: 'bog_tris_d2', routeTotal: 0 },
+    W: { targetKeyCoord: 'bog_tris_d4', routeTotal: 0 },
+    E: { targetKeyCoord: 'bog_tris_d6', routeTotal: 0 },
+  },
+  chunkPlacement: { rx: 1, ry: 15, startCx: 33, startCy: 42, chunksW: 2, chunksH: 2 },
+  grid: [
+    '######::::######',
+    '#,,P..::::..P,,#',
+    '#,..o::::::o..,#',
+    '#,..::P::P::..,#',
+    '#,..::::::::..,#',
+    '::::::::::::::::',
+    '::::::::::::::::',
+    '#,..::P::P::..,#',
+    '#,..s::::::s..,#',
+    '#,,P~~~~~~~~P,,#',
+    '#,,,,......,,,,#',
+    '################',
+  ],
+};
+
+/**
+ * Canonical database definition for `roomBogTrisDng6` (`Choir-Stall Ambush Hall`, coord `"bog_tris_d6"`).
+ */
+export const roomBogTrisDng6: RoomDefinition = {
+  id: 'room_bog_tris_d6_choir_ambush',
+  scope: 'local',
+  nodeType: 'key',
+  coord: 'bog_tris_d6',
+  mapId: 'map_deep_bog_maze',
+  areaId: 'm00_the_bog',
+  regionId: 'region_belldor_outskirts',
+  biomeId: 'belldor_bog',
+  title: 'Choir-Stall Ambush Hall',
+  bannerTitle: 'DROWNED CHAPEL · CHOIR-STALL AMBUSH HALL',
+  landmarkLabel: 'SANCTUM THRESHOLD GUARD (EAST TO SIR TRISTAN BOSS ARENA)',
+  isWalledComplex: true,
+  cols: 16,
+  rows: 12,
+  lighting: {
+    safetyTier: 'hazard',
+    ambientDarkness: 0.58,
+    cornerShadowIntensity: 0.8,
+    playerVisionRadiusPx: 84,
+    ambientTintColor: '#38bdf8',
+  },
+  routes: {
+    N: { targetKeyCoord: 'bog_tris_d3', routeTotal: 0 },
+    W: { targetKeyCoord: 'bog_tris_d5', routeTotal: 0 },
+    E: { targetKeyCoord: '1,2', routeTotal: 0 },
+  },
+  chunkPlacement: { rx: 2, ry: 15, startCx: 36, startCy: 42, chunksW: 2, chunksH: 2 },
+  grid: [
+    '######::::######',
+    '#,,P..::::..P,,#',
+    '#,..o::::::W..,#',
+    '#,..::P::P::..,#',
+    '#,..::::::::..,#',
+    '::::::::::::::::',
+    '::::::::::::::::',
+    '#,..::P::P::..,#',
+    '#,..s::::::o..,#',
+    '#,,P~~~~~~~~P,,#',
+    '#,,,,......,,,,#',
+    '################',
+  ],
+};
+
+// ─── 7. SUNKEN WATCHTOWER APPROACH PATH (4 ROOMS EAST/NORTH OF 0,-2) ─────────
+
+/**
+ * Canonical database definition for `roomBogBorsPath1` (`Lantern Mist-Fen Causeway`, coord `"bog_bors_p1"`).
+ */
+export const roomBogBorsPath1: RoomDefinition = {
+  id: 'room_bog_bors_p1_mist_fen',
+  scope: 'local',
+  nodeType: 'key',
+  coord: 'bog_bors_p1',
+  mapId: 'map_deep_bog_maze',
+  areaId: 'm00_the_bog',
+  regionId: 'region_belldor_outskirts',
+  biomeId: 'belldor_bog',
+  title: 'Lantern Mist-Fen Causeway',
+  bannerTitle: 'LANTERN MIST-FEN CAUSEWAY · WATCHTOWER TRAIL (1/4)',
+  landmarkLabel: 'MIST-DRENCHED STONE ROAD EAST OF POE SHRINE',
+  cols: 16,
+  rows: 12,
+  lighting: {
+    safetyTier: 'hazard',
+    ambientDarkness: 0.52,
+    cornerShadowIntensity: 0.72,
+    playerVisionRadiusPx: 84,
+    ambientTintColor: '#a855f7',
+  },
+  routes: {
+    W: { targetKeyCoord: '0,-2', routeTotal: 0 },
+    E: { targetKeyCoord: 'bog_bors_p2', routeTotal: 0 },
+  },
+  chunkPlacement: { rx: 10, ry: -10, startCx: 33, startCy: 14, chunksW: 2, chunksH: 2 },
+  grid: [
+    ',,,,~~~~,,,,~~~~',
+    ',,P,~~~~..~~P,,,',
+    ',,~~~..s::::..~~',
+    ',,~~...::::::.~~',
+    ',,..::P::::P::..',
+    '::::::::::::::::',
+    '::::::::::::::::',
+    ',,..::P::::P::..',
+    ',,~~..o::::...~~',
+    ',,~~~..::::..~~~',
+    ',,P,~~~~..~~P,,,',
+    ',,,,~~~~,,,,~~~~',
+  ],
+};
+
+/**
+ * Canonical database definition for `roomBogBorsPath2` (`Sunken Signal-Cairn`, coord `"bog_bors_p2"`).
+ */
+export const roomBogBorsPath2: RoomDefinition = {
+  id: 'room_bog_bors_p2_signal_cairn',
+  scope: 'local',
+  nodeType: 'key',
+  coord: 'bog_bors_p2',
+  mapId: 'map_deep_bog_maze',
+  areaId: 'm00_the_bog',
+  regionId: 'region_belldor_outskirts',
+  biomeId: 'belldor_bog',
+  title: 'Sunken Signal-Cairn',
+  bannerTitle: 'SUNKEN SIGNAL-CAIRN · WATCHTOWER TRAIL (2/4)',
+  landmarkLabel: 'RUINED BEACON CAIRN (TURNS NORTH TOWARD WATCHTOWER)',
+  cols: 16,
+  rows: 12,
+  lighting: {
+    safetyTier: 'hazard',
+    ambientDarkness: 0.54,
+    cornerShadowIntensity: 0.74,
+    playerVisionRadiusPx: 84,
+    ambientTintColor: '#a855f7',
+  },
+  routes: {
+    W: { targetKeyCoord: 'bog_bors_p1', routeTotal: 0 },
+    N: { targetKeyCoord: 'bog_bors_p3', routeTotal: 0 },
+  },
+  chunkPlacement: { rx: 11, ry: -10, startCx: 36, startCy: 14, chunksW: 2, chunksH: 2 },
+  grid: [
+    ',,,,,.::::.,,,,,',
+    ',,,P..::::..P,,,',
+    ',,~~..::::..~~,,',
+    ',,~~.o::::s.~~,,',
+    ',,..::P::P::..,,',
+    '::::::::::::..,,',
+    '::::::::::::..,,',
+    ',,..::P::P::..,,',
+    ',,~~..W:::..~~,,',
+    ',,~~~.~~~~.~~~,,',
+    ',,,P,~~~~~~,P,,,',
+    ',,,,~~~~~~~~,,,,',
+  ],
+};
+
+/**
+ * Canonical database definition for `roomBogBorsPath3` (`Mist-Bound Garrison Causeway`, coord `"bog_bors_p3"`).
+ */
+export const roomBogBorsPath3: RoomDefinition = {
+  id: 'room_bog_bors_p3_garrison_causeway',
+  scope: 'local',
+  nodeType: 'key',
+  coord: 'bog_bors_p3',
+  mapId: 'map_deep_bog_maze',
+  areaId: 'm00_the_bog',
+  regionId: 'region_belldor_outskirts',
+  biomeId: 'belldor_bog',
+  title: 'Mist-Bound Garrison Causeway',
+  bannerTitle: 'MIST-BOUND GARRISON CAUSEWAY · WATCHTOWER TRAIL (3/4)',
+  landmarkLabel: 'FLOODED SENTRY BRIDGE & ORC MARAUDERS',
+  cols: 16,
+  rows: 12,
+  lighting: {
+    safetyTier: 'hazard',
+    ambientDarkness: 0.56,
+    cornerShadowIntensity: 0.76,
+    playerVisionRadiusPx: 84,
+    ambientTintColor: '#a855f7',
+  },
+  routes: {
+    S: { targetKeyCoord: 'bog_bors_p2', routeTotal: 0 },
+    N: { targetKeyCoord: 'bog_bors_p4', routeTotal: 0 },
+  },
+  chunkPlacement: { rx: 11, ry: -11, startCx: 36, startCy: 11, chunksW: 2, chunksH: 2 },
+  grid: [
+    ',,,,,.::::.,,,,,',
+    ',,,P..::::..P,,,',
+    ',,~~.s::::o.~~,,',
+    ',,##..::::..##,,',
+    ',,..::P::P::..,,',
+    ',,..::::::::..,,',
+    ',,..::::::::..,,',
+    ',,..::P::P::..,,',
+    ',,##..::::..##,,',
+    ',,~~.o::::s.~~,,',
+    ',,,P..::::..P,,,',
+    ',,,,,.::::.,,,,,',
+  ],
+};
+
+/**
+ * Canonical database definition for `roomBogBorsPath4` (`Watchtower Outer Rampart`, coord `"bog_bors_p4"`).
+ */
+export const roomBogBorsPath4: RoomDefinition = {
+  id: 'room_bog_bors_p4_outer_rampart',
+  scope: 'local',
+  nodeType: 'key',
+  coord: 'bog_bors_p4',
+  mapId: 'map_deep_bog_maze',
+  areaId: 'm00_the_bog',
+  regionId: 'region_belldor_outskirts',
+  biomeId: 'belldor_bog',
+  title: 'Watchtower Outer Rampart',
+  bannerTitle: 'WATCHTOWER OUTER RAMPART · WATCHTOWER TRAIL (4/4)',
+  landmarkLabel: 'GARRISON GATE APPROACH (EAST TO SUNKEN WATCHTOWER MINI-DUNGEON)',
+  cols: 16,
+  rows: 12,
+  lighting: {
+    safetyTier: 'hazard',
+    ambientDarkness: 0.56,
+    cornerShadowIntensity: 0.78,
+    playerVisionRadiusPx: 84,
+    ambientTintColor: '#a855f7',
+  },
+  routes: {
+    S: { targetKeyCoord: 'bog_bors_p3', routeTotal: 0 },
+    E: { targetKeyCoord: 'bog_bors_d1', routeTotal: 0 },
+  },
+  chunkPlacement: { rx: 11, ry: -12, startCx: 36, startCy: 8, chunksW: 2, chunksH: 2 },
+  grid: [
+    ',,,,~~~~~~~~,,,,',
+    ',,P,~~~~~~~~,P,,',
+    ',,~~..::::..~~,,',
+    ',,~~.o::::s.~~,,',
+    ',,..::P::P::..,,',
+    ',,..::::::::::::',
+    ',,..::::::::::::',
+    ',,..::P::P::..,,',
+    ',,~~.s::::..~~,,',
+    ',,,P..::::..P,,,',
+    ',,,,,.::::.,,,,,',
+    ',,,,,.::::.,,,,,',
+  ],
+};
+
+// ─── 8. SUNKEN WATCHTOWER MINI-DUNGEON INTERIOR (6 ROOMS + BOSS 2,-2) ────────
+
+/**
+ * Canonical database definition for `roomBogBorsDng1` (`Watchtower Outer Gatehouse`, coord `"bog_bors_d1"`).
+ */
+export const roomBogBorsDng1: RoomDefinition = {
+  id: 'room_bog_bors_d1_gatehouse',
+  scope: 'local',
+  nodeType: 'key',
+  coord: 'bog_bors_d1',
+  mapId: 'map_deep_bog_maze',
+  areaId: 'm00_the_bog',
+  regionId: 'region_belldor_outskirts',
+  biomeId: 'belldor_bog',
+  title: 'Watchtower Outer Gatehouse',
+  bannerTitle: 'SUNKEN WATCHTOWER · WALLED GATEHOUSE VESTIBULE',
+  landmarkLabel: 'ONE-WAY WATCHTOWER VESTIBULE (EAST TO BARRACKS · NORTH TO BATTLEMENT)',
+  isWalledComplex: true,
+  cols: 16,
+  rows: 12,
+  lighting: {
+    safetyTier: 'hazard',
+    ambientDarkness: 0.58,
+    cornerShadowIntensity: 0.8,
+    playerVisionRadiusPx: 84,
+    ambientTintColor: '#a855f7',
+  },
+  routes: {
+    W: { targetKeyCoord: 'bog_bors_p4', routeTotal: 0 },
+    E: { targetKeyCoord: 'bog_bors_d2', routeTotal: 0 },
+    N: { targetKeyCoord: 'bog_bors_d4', routeTotal: 0 },
+  },
+  chunkPlacement: { rx: 12, ry: -12, startCx: 39, startCy: 8, chunksW: 2, chunksH: 2 },
+  grid: [
+    '######::::######',
+    '#,,P..::::..P,,#',
+    '#,..o::::::s..,#',
+    '####~::P:::~~,,#',
+    '::LG..::::::..:#',
+    ':::G::::::::::::',
+    ':::G::::::::::::',
+    '####;..::::..;;#',
+    '#,,s..:P::::..,#',
+    '#,,P~~~~~~~~P,,#',
+    '#,,,,......,,,,#',
+    '################',
+  ],
+};
+
+/**
+ * Canonical database definition for `roomBogBorsDng2` (`Flooded Armory Barracks`, coord `"bog_bors_d2"`).
+ */
+export const roomBogBorsDng2: RoomDefinition = {
+  id: 'room_bog_bors_d2_armory_barracks',
+  scope: 'local',
+  nodeType: 'key',
+  coord: 'bog_bors_d2',
+  mapId: 'map_deep_bog_maze',
+  areaId: 'm00_the_bog',
+  regionId: 'region_belldor_outskirts',
+  biomeId: 'belldor_bog',
+  title: 'Flooded Armory Barracks',
+  bannerTitle: 'SUNKEN WATCHTOWER · FLOODED ARMORY BARRACKS',
+  landmarkLabel: 'SUNKEN GARRISON QUARTERS & HEAVY WARRIORS',
+  isWalledComplex: true,
+  cols: 16,
+  rows: 12,
+  lighting: {
+    safetyTier: 'hazard',
+    ambientDarkness: 0.58,
+    cornerShadowIntensity: 0.8,
+    playerVisionRadiusPx: 84,
+    ambientTintColor: '#a855f7',
+  },
+  routes: {
+    W: { targetKeyCoord: 'bog_bors_d1', routeTotal: 0 },
+    E: { targetKeyCoord: 'bog_bors_d3', routeTotal: 0 },
+    N: { targetKeyCoord: 'bog_bors_d5', routeTotal: 0 },
+  },
+  chunkPlacement: { rx: 13, ry: -12, startCx: 42, startCy: 8, chunksW: 2, chunksH: 2 },
+  grid: [
+    '######::::######',
+    '#,,P..::::..P,,#',
+    '#,..o::::::W..,#',
+    '#,..::P::P::..,#',
+    '#,..::::::::..,#',
+    '::::::::::::::::',
+    '::::::::::::::::',
+    '#,..::P::P::..,#',
+    '#,..s::::::o..,#',
+    '#,,P~~~~~~~~P,,#',
+    '#,,,,......,,,,#',
+    '################',
+  ],
+};
+
+/**
+ * Canonical database definition for `roomBogBorsDng3` (`Siege Munitions Vault`, coord `"bog_bors_d3"`).
+ */
+export const roomBogBorsDng3: RoomDefinition = {
+  id: 'room_bog_bors_d3_munitions_vault',
+  scope: 'local',
+  nodeType: 'key',
+  coord: 'bog_bors_d3',
+  mapId: 'map_deep_bog_maze',
+  areaId: 'm00_the_bog',
+  regionId: 'region_belldor_outskirts',
+  biomeId: 'belldor_bog',
+  title: 'Siege Munitions Vault',
+  bannerTitle: 'SUNKEN WATCHTOWER · SIEGE MUNITIONS VAULT',
+  landmarkLabel: 'FORTIFIED POWDER MAGAZINE & SIDE CACHE',
+  isWalledComplex: true,
+  cols: 16,
+  rows: 12,
+  lighting: {
+    safetyTier: 'hazard',
+    ambientDarkness: 0.58,
+    cornerShadowIntensity: 0.8,
+    playerVisionRadiusPx: 84,
+    ambientTintColor: '#a855f7',
+  },
+  routes: {
+    W: { targetKeyCoord: 'bog_bors_d2', routeTotal: 0 },
+    N: { targetKeyCoord: 'bog_bors_d6', routeTotal: 0 },
+  },
+  chunkPlacement: { rx: 14, ry: -12, startCx: 45, startCy: 8, chunksW: 2, chunksH: 2 },
+  grid: [
+    '######::::######',
+    '#,,P..::::..P,,#',
+    '#,..o::::::s..,#',
+    '#,..::P##P::..,#',
+    '#,..::::::::..,#',
+    '::::::::::::..,#',
+    '::::::::::::..,#',
+    '#,..::P::P::..,#',
+    '#,..s::::::C..,#',
+    '#,,P~~~~~~~~P,,#',
+    '#,,,,......,,,,#',
+    '################',
+  ],
+  cache: {
+    scrap: 38,
+    items: [{ itemId: 'demantoid_flask', count: 1 }],
+    toast: 'LOOTED SIEGE MUNITIONS VAULT: +38 SCRAP & DEMANTOID FLASK',
+  },
+};
+
+/**
+ * Canonical database definition for `roomBogBorsDng4` (`Collapsed Battlement Walk`, coord `"bog_bors_d4"`).
+ */
+export const roomBogBorsDng4: RoomDefinition = {
+  id: 'room_bog_bors_d4_battlement_walk',
+  scope: 'local',
+  nodeType: 'key',
+  coord: 'bog_bors_d4',
+  mapId: 'map_deep_bog_maze',
+  areaId: 'm00_the_bog',
+  regionId: 'region_belldor_outskirts',
+  biomeId: 'belldor_bog',
+  title: 'Collapsed Battlement Walk',
+  bannerTitle: 'SUNKEN WATCHTOWER · COLLAPSED BATTLEMENT WALK',
+  landmarkLabel: 'CRUMBLED PARAPET & CORROSIVE MOAT',
+  isWalledComplex: true,
+  cols: 16,
+  rows: 12,
+  lighting: {
+    safetyTier: 'hazard',
+    ambientDarkness: 0.58,
+    cornerShadowIntensity: 0.8,
+    playerVisionRadiusPx: 84,
+    ambientTintColor: '#a855f7',
+  },
+  routes: {
+    S: { targetKeyCoord: 'bog_bors_d1', routeTotal: 0 },
+    E: { targetKeyCoord: 'bog_bors_d5', routeTotal: 0 },
+  },
+  chunkPlacement: { rx: 12, ry: -13, startCx: 39, startCy: 5, chunksW: 2, chunksH: 2 },
+  grid: [
+    '################',
+    '#,,P,~~~~~~,P,,#',
+    '#,~~~.::::.~~~,#',
+    '#,~~.s::::W.~~,#',
+    '#,..::P::P::..,#',
+    '#,..::::::::::::',
+    '#,..::::::::::::',
+    '#,..::P::P::..,#',
+    '#,~~..::::o.~~,#',
+    '#,,P..::::..P,,#',
+    '#,,,,.::::.,,,,#',
+    '######::::######',
+  ],
+};
+
+/**
+ * Canonical database definition for `roomBogBorsDng5` (`Iron-Tarkhan War Hall`, coord `"bog_bors_d5"`).
+ */
+export const roomBogBorsDng5: RoomDefinition = {
+  id: 'room_bog_bors_d5_war_hall',
+  scope: 'local',
+  nodeType: 'key',
+  coord: 'bog_bors_d5',
+  mapId: 'map_deep_bog_maze',
+  areaId: 'm00_the_bog',
+  regionId: 'region_belldor_outskirts',
+  biomeId: 'belldor_bog',
+  title: 'Iron-Tarkhan War Hall',
+  bannerTitle: 'SUNKEN WATCHTOWER · IRON-TARKHAN WAR HALL',
+  landmarkLabel: 'SIEGE GARRISON HALL & ELITE VANGUARD',
+  isWalledComplex: true,
+  cols: 16,
+  rows: 12,
+  lighting: {
+    safetyTier: 'hazard',
+    ambientDarkness: 0.58,
+    cornerShadowIntensity: 0.82,
+    playerVisionRadiusPx: 84,
+    ambientTintColor: '#a855f7',
+  },
+  routes: {
+    S: { targetKeyCoord: 'bog_bors_d2', routeTotal: 0 },
+    W: { targetKeyCoord: 'bog_bors_d4', routeTotal: 0 },
+    E: { targetKeyCoord: 'bog_bors_d6', routeTotal: 0 },
+  },
+  chunkPlacement: { rx: 13, ry: -13, startCx: 42, startCy: 5, chunksW: 2, chunksH: 2 },
+  grid: [
+    '################',
+    '#,,P,~~~~~~,P,,#',
+    '#,..o::::::o..,#',
+    '#,..::P::P::..,#',
+    '#,..::::::::..,#',
+    '::::::::::::::::',
+    '::::::::::::::::',
+    '#,..::P::P::..,#',
+    '#,..s::::::o..,#',
+    '#,,P..::::..P,,#',
+    '#,,,,.::::.,,,,#',
+    '######::::######',
+  ],
+};
+
+/**
+ * Canonical database definition for `roomBogBorsDng6` (`Watchtower Command Antechamber`, coord `"bog_bors_d6"`).
+ */
+export const roomBogBorsDng6: RoomDefinition = {
+  id: 'room_bog_bors_d6_command_antechamber',
+  scope: 'local',
+  nodeType: 'key',
+  coord: 'bog_bors_d6',
+  mapId: 'map_deep_bog_maze',
+  areaId: 'm00_the_bog',
+  regionId: 'region_belldor_outskirts',
+  biomeId: 'belldor_bog',
+  title: 'Watchtower Command Antechamber',
+  bannerTitle: 'SUNKEN WATCHTOWER · COMMAND ANTECHAMBER',
+  landmarkLabel: 'KEEP INNER GUARDROOM (EAST TO SIR BORS BOSS ARENA)',
+  isWalledComplex: true,
+  cols: 16,
+  rows: 12,
+  lighting: {
+    safetyTier: 'hazard',
+    ambientDarkness: 0.6,
+    cornerShadowIntensity: 0.82,
+    playerVisionRadiusPx: 84,
+    ambientTintColor: '#a855f7',
+  },
+  routes: {
+    S: { targetKeyCoord: 'bog_bors_d3', routeTotal: 0 },
+    W: { targetKeyCoord: 'bog_bors_d5', routeTotal: 0 },
+    E: { targetKeyCoord: '2,-2', routeTotal: 0 },
+  },
+  chunkPlacement: { rx: 14, ry: -13, startCx: 45, startCy: 5, chunksW: 2, chunksH: 2 },
+  grid: [
+    '################',
+    '#,,P,~~~~~~,P,,#',
+    '#,..o::::::W..,#',
+    '#,..::P::P::..,#',
+    '#,..::::::::..,#',
+    '::::::::::::::::',
+    '::::::::::::::::',
+    '#,..::P::P::..,#',
+    '#,..s::::::o..,#',
+    '#,,P..::::..P,,#',
+    '#,,,,.::::.,,,,#',
+    '######::::######',
+  ],
+};
+
+/**
+ * Aggregated list of all expanded Bog approach-path and mini-dungeon interior rooms.
+ */
+export const BOG_MINI_DUNGEON_EXTENSION_ROOMS: RoomDefinition[] = [
+  roomBogOrcPath1,
+  roomBogOrcPath2,
+  roomBogOrcPath3,
+  roomBogOrcPath4,
+  roomBogOrcDng1,
+  roomBogOrcDng2,
+  roomBogOrcDng3,
+  roomBogOrcDng4,
+  roomBogOrcDng5,
+  roomBogOrcDng6,
+  roomBogPercPath3,
+  roomBogPercPath4,
+  roomBogPercDng3,
+  roomBogPercDng4,
+  roomBogPercDng5,
+  roomBogPercDng6,
+  roomBogTrisPath1,
+  roomBogTrisPath2,
+  roomBogTrisPath3,
+  roomBogTrisPath4,
+  roomBogTrisDng2,
+  roomBogTrisDng3,
+  roomBogTrisDng4,
+  roomBogTrisDng5,
+  roomBogTrisDng6,
+  roomBogBorsPath1,
+  roomBogBorsPath2,
+  roomBogBorsPath3,
+  roomBogBorsPath4,
+  roomBogBorsDng1,
+  roomBogBorsDng2,
+  roomBogBorsDng3,
+  roomBogBorsDng4,
+  roomBogBorsDng5,
+  roomBogBorsDng6,
+];
+
+/**
+ * Room coordinates added to `map_bog_drop_zone` for Eastern Orc Ravine & Sunken Reliquary extensions.
+ */
+export const BOG_DROP_ZONE_EXTENSION_COORDS: string[] = [
+  'bog_orc_p1',
+  'bog_orc_p2',
+  'bog_orc_p3',
+  'bog_orc_p4',
+  'bog_orc_d1',
+  'bog_orc_d2',
+  'bog_orc_d3',
+  'bog_orc_d4',
+  'bog_orc_d5',
+  'bog_orc_d6',
+  'bog_perc_p3',
+  'bog_perc_p4',
+  'bog_perc_d3',
+  'bog_perc_d4',
+  'bog_perc_d5',
+  'bog_perc_d6',
+];
+
+/**
+ * Room coordinates added to `map_deep_bog_maze` for Drowned Chapel & Sunken Watchtower extensions.
+ */
+export const BOG_DEEP_MAZE_EXTENSION_COORDS: string[] = [
+  'bog_tris_p1',
+  'bog_tris_p2',
+  'bog_tris_p3',
+  'bog_tris_p4',
+  'bog_tris_d2',
+  'bog_tris_d3',
+  'bog_tris_d4',
+  'bog_tris_d5',
+  'bog_tris_d6',
+  'bog_bors_p1',
+  'bog_bors_p2',
+  'bog_bors_p3',
+  'bog_bors_p4',
+  'bog_bors_d1',
+  'bog_bors_d2',
+  'bog_bors_d3',
+  'bog_bors_d4',
+  'bog_bors_d5',
+  'bog_bors_d6',
+];

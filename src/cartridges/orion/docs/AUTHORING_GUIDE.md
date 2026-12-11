@@ -70,9 +70,9 @@ src/cartridges/orion/
 │   │   │   ├── templates.ts      # Canonical DEFAULT_BIOME_TILE_TYPES & DEFAULT_BIOME_ENEMY_SPAWN_TYPES
 │   │   │   └── biomes/general/tiles/ # Shared tile & 2.5D prop definitions + embedded 16x16 base tiles & atlases
 │   │   └── overworld/            # Self-Contained Authored Overworld Hierarchies (<world>/<region>/<area>/map_<sector>.ts)
-│   │       ├── topology.ts       # Co-located Set-Path routes (KEY_NODE_ROUTES), Unified Bog placements & corridor chunk aggregator
+│   │       ├── topology.ts       # Co-located Set-Path routes (KEY_NODE_ROUTES), Unified 62x50 Bog placements & corridor chunk aggregator
 │   │       ├── aether_drift/     # Inter-world Aether Sea Expanse & procedural Aether Fog zones (shattered_wilds, drift_corridor)
-│   │       ├── belldor/          # 1. Belldor (Camelot) — Arthurian, canon (outskirts/the_bog, camelot_heartland/{border_town,camelot_interior})
+│   │       ├── belldor/          # 1. Belldor (Camelot) — Arthurian, canon (outskirts/the_bog [incl. map_bog_mini_dungeons.ts], camelot_heartland/{border_town,camelot_interior})
 │   │       └── tyrranus/         # 2. Tyrranus (Greek/Roman, non-canon · frontier/marble_gatehead)
 │   ├── enemies/                  # [ORION-ANCHOR: ENEMY-GLOB-REGISTRY] Self-contained Enemy, Boss & NPC modules
 │   ├── items/                    # Consumables, 9 Gemstones, Currency & Quest Relics
@@ -96,6 +96,7 @@ src/cartridges/orion/
 │   │   ├── entityRenderer.ts     # Depth-sorted 2.5D entities, props, telegraphs, player mech rendering & stealth phase-shroud contour/duration bar
 │   │   └── effectsRenderer.ts    # [ORION-ANCHOR: RENDER-POST-PROCESS] Blade trails, description-matched projectile/beam/arc rendering, weather & lighting
 │   ├── world/                    # Modular World Subsystem
+│   │   ├── chunkStreamingSystem.ts # Seamless 62×50-chunk (620×450-tile) Bog Expanse streaming, walled mini-dungeon stamping & full campfire enemy respawn
 │   │   ├── roomLoader.ts         # [ORION-ANCHOR: WORLD-COMPOSER-INIT] & [ORION-ANCHOR: WORLD-KEY-ROUTES]
 │   │   ├── worldPersistence.ts   # Persistent caches, contextual loot pools & Cathedral Door evaluator
 │   │   ├── worldTransitions.ts   # [ORION-ANCHOR: AETHER-FOG-TOPOLOGY] & [ORION-ANCHOR: WAYSTATION-WAYGATE-TRAVEL]
@@ -160,7 +161,7 @@ Every character in a `10 × 9` Room `grid` resolves through two passes:
 | `P` | `pylon_pillar` | `global/biomes/general/tiles/pylon_pillar.ts` | Layer 2 · **Solid** | 2.5D depth-sorted single pillar / tree trunk (`blocksHeight: 2`). |
 | `_` | `chasm` | `global/biomes/general/tiles/chasm.ts` | Layer 0 · Pitfall | Open pitfall/sinkhole (`isChasm: true`); player must Jump `[A]` or Booster Dash `[B]` across. |
 | `%` | `desync_wall` | `global/biomes/general/tiles/desync_wall.ts` | Layer 1 · **Dynamic** | Temporal barrier that phases between solid and passable every `biome.tileRules.desyncPeriodSec`. |
-| `D` | `drop_pod` | `global/biomes/general/tiles/drop_pod.ts` | Layer 2 · **Solid** | Drop-Pod Spawn Anchor (`0,0`) & initial repair/attunement point. |
+| `D` | `drop_pod` | `global/biomes/general/tiles/drop_pod.ts` | Layer 2 · **Solid** | Drop-Pod Spawn Anchor (`-3,0` Starting Clearing dry stone pad) & initial repair/attunement point. |
 | `S` | `fallen_scout` | `global/biomes/general/tiles/fallen_scout.ts` | Layer 2 · **Solid** | Bedivere's Fallen Scout Wreckage (`-1,0`); interactive lore/loot object on `[A]`. |
 | `C` | `cache` | `global/biomes/general/tiles/cache.ts` | Layer 2 · **Solid** | Lootable Supply Cache (`room.cache` rewards on `[A]`). |
 | `V` | `chest` | `global/biomes/general/tiles/chest.ts` | Layer 2 · **Solid** | Interactive Treasure Chest (`doodads_01` sprite; rewards gemstones & equipment on `[A]`). |
@@ -238,7 +239,7 @@ Project Orion uses a **weight-vs-weight classical mechanics Inertia & Stability 
   - Interacting with an **Æther Waystation (`A`, Campfire)** opens the Campfire Hearth context menu providing **Rest at Campfire** and **Planet Map** (`worldMapModalMode = 'campfire'`), which displays the planetary region/area atlas and allows fast travel between attuned Waystations on the current world.
   - Interacting with any of the four in-world **Cyclopean Dwarf Vendors** (`[A]`) opens `OrionVendorModal.tsx` (`state.activeVendorModal`), providing Custom Outfitter requisitioning (`cyclopse_vendor_custom`), Master Crafter synthesis (`cyclopse_vendor_crafting`), Magitech Artificer requisitioning & the **`10:1` Gemstone Transmutation Crucible** (`cyclopse_vendor_magitech`), and Relic Forgemaster companion binding (`cyclopse_vendor_legendary`).
   - Interacting with a **Colossal Waygate (`Q`)** opens the **Æther Map** (`worldMapModalMode = 'waygate'`), displaying the 20-world `u00` cosmic orb for inter-world and regional teleportation.
-- **Campfire Rest Fade-to-Black & Post-Rest Story Hook Registry (`systems/world/tutorialSystem.ts`)**: Selecting **Rest at Campfire** initiates a `1.3s` fade-to-black / full-black hold / fade-in sequence (`startCampfireRestSequence`, `updateCampfireRestSequence`, `drawCampfireRestFadeOverlay`) without opening a fast-travel modal. At the full-black midpoint (`midpointTriggered`), the engine restores all Three Defense Layers (Shields, Armor Durability, and `200` Frame HP), vents Reactor Heat, resets enemy patrols across the local zone, and evaluates `CAMPFIRE_REST_STORY_HOOKS` (location- and flag-gated post-rest narrative events, spawns, and lore captions).
+- **Campfire Rest Fade-to-Black, Full Enemy Respawn & Post-Rest Story Hook Registry (`systems/world/tutorialSystem.ts`, `systems/world/chunkStreamingSystem.ts`)**: Selecting **Rest at Campfire** initiates a `1.3s` fade-to-black / full-black hold / fade-in sequence (`startCampfireRestSequence`, `updateCampfireRestSequence`, `drawCampfireRestFadeOverlay`) without opening a fast-travel modal. At the full-black midpoint (`midpointTriggered`), the engine restores all Three Defense Layers (Shields, Armor Durability, and `200` Frame HP), vents Reactor Heat, clears all `state.clearedRooms` and `grail_knight_defeated:*` flags so **all enemies and bosses across the world respawn** (standard patrols, elites, mini-dungeon garrisons, mini-bosses, relic bosses, Grail Knights, and Lady of the Lake re-summoning) while keeping permanent story/gate progression intact and guarding unique quest relics against duplication, and evaluates `CAMPFIRE_REST_STORY_HOOKS` (location- and flag-gated post-rest narrative events, spawns, and lore captions).
 
 ### 4E. Unified 4-Tier `9px`–`13px` UI Typography & Multi-Line Toast Standard (`ui/`)
 - **Strict 4-Tier Pixel-Aligned Font Scale**: All 17 React overlay files under `src/cartridges/orion/ui/` enforce a bounded `9px`–`13px` typography hierarchy with zero sub-`9px` micro-text and zero oversized display classes:

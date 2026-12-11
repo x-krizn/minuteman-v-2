@@ -43,18 +43,25 @@ export const ladyOfTheLakeEnemy: EnemyWikiDefinition = {
   ],
   onDeath(state, _e, ctx) {
     state.flags = state.flags || {};
+    state.clearedRooms = state.clearedRooms || {};
+    state.clearedRooms['2,1:lady_of_the_lake'] = true;
+    const firstVictory = !state.flags.lady_of_the_lake_defeated;
     state.flags.lady_of_the_lake_defeated = true;
-    addOrionInventoryItem(state, 'scabbard_of_avalon', 1);
-    if (state.equipmentSlots) {
-      state.equipmentSlots.ownedLoreBoundRelics =
-        state.equipmentSlots.ownedLoreBoundRelics || {};
-      state.equipmentSlots.ownedLoreBoundRelics.scabbard_of_avalon =
-        (state.equipmentSlots.ownedLoreBoundRelics.scabbard_of_avalon || 0) + 1;
+    if (firstVictory) {
+      addOrionInventoryItem(state, 'scabbard_of_avalon', 1);
+      if (state.equipmentSlots) {
+        state.equipmentSlots.ownedLoreBoundRelics =
+          state.equipmentSlots.ownedLoreBoundRelics || {};
+        state.equipmentSlots.ownedLoreBoundRelics.scabbard_of_avalon =
+          (state.equipmentSlots.ownedLoreBoundRelics.scabbard_of_avalon || 0) + 1;
+      }
+      ctx.say(
+        'THE LADY OF THE LAKE VANQUISHED! · CLAIMED LORE-BOUND RELIC: THE SCABBARD OF AVALON!'
+      );
+    } else {
+      ctx.say('THE LADY OF THE LAKE VANQUISHED ONCE MORE — WATERS CALM UNTIL NEXT REST.');
     }
     soundSystem.playPowerup();
-    ctx.say(
-      'THE LADY OF THE LAKE VANQUISHED! · CLAIMED LORE-BOUND RELIC: THE SCABBARD OF AVALON!'
-    );
     notifyOrionStateChange();
   },
   render25D(g, e, state, ey, isHurt, isWindup) {

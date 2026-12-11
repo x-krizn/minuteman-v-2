@@ -10,6 +10,7 @@ import {
   CHUNK_W_PX,
   convertBogRoomPosToUnifiedPx,
   deterministicAetherHash,
+  getBogStartingClearingSpawnPx,
   getEffectiveRoomCoord,
   getKeyBorderBranchType,
   getRoomDimensions,
@@ -1084,80 +1085,6 @@ function spawnDynamicNodeFeatures(
 }
 
 /**
- * Spawns an Æther Fog Loop (`1 → 2 → 3 → 2 → 1`) as an Off-Path Deep-Fog Dungeon (`D` at `distFromSetPath >= 3`).
- * Clearing the Fog Loop (by defeating the Max-Depth Boss or retracing `3 → 2 → 1 → 0`) awards the dungeon cache
- * and fast-travels the pilot back to `state.lastSafeChunkCoord` on the Set-Path Spine.
- */
-export function enterOffPathFogLoopDungeon(
-  rooms: Record<string, string[]>,
-  state: OrionState,
-  dungeonChunkKey: string,
-  cx: number,
-  cy: number,
-  ctx?: OrionCombatContext
-): boolean {
-  const graph = ensureAetherFogGraph(state);
-  const anchorNode =
-    graph.nodes[SUNKEN_BOG_EXPANSE_ROOM_ID] || getActiveAetherNode(state);
-
-  hibernateAllActiveExpanseEnemies(state);
-  state.flags = state.flags || {};
-  state.flags.__active_fog_dungeon_chunk = dungeonChunkKey;
-  state.flags.__active_fog_dungeon_cx = cx;
-  state.flags.__active_fog_dungeon_cy = cy;
-
-  const maxDepth = getMaxAetherFogDepth(state);
-  const loopNode = createDynamicAetherNode(rooms, state, anchorNode, 'N', 'loop', {
-    loopStage: 1,
-    loopDepth: 1,
-    loopMaxDepth: maxDepth,
-    mapRx: cx,
-    mapRy: cy,
-    anchorSafeNodeId: SUNKEN_BOG_EXPANSE_ROOM_ID,
-  });
-  loopNode.title = `Fog Loop Dungeon [${cx},${cy} · Depth 1]`;
-  loopNode.bannerTitle = `FOG LOOP DUNGEON [${cx},${cy}] · DEPTH 1/${maxDepth}`;
-  ORION_ROOM_METADATA[loopNode.id].title = loopNode.title;
-  ORION_ROOM_METADATA[loopNode.id].bannerTitle = loopNode.bannerTitle;
-
-  const targetGrid = rooms[loopNode.id];
-  const dim = getRoomDimensions(targetGrid);
-  state.room = loopNode.id;
-  state.rx = cx;
-  state.ry = cy;
-  state.x = Math.round(dim.widthPx * 0.5);
-  state.y = dim.heightPx - 24;
-  state.z = 0;
-  state.vz = 0;
-  state.vx = 0;
-  state.vy = 0;
-  state.projectiles = [];
-  state.pickups = [];
-  state.enemies = [];
-
-  graph.activeNodeId = loopNode.id;
-  graph.loopStage = 1;
-  graph.loopDepth = 1;
-  graph.loopMaxDepth = maxDepth;
-  state.flickerTimer = 0.45;
-
-  syncRoomHierarchyState(state);
-  spawnRoomEnemies(rooms, state);
-  spawnDynamicNodeFeatures(rooms, state, loopNode);
-
-  soundSystem.playPowerup();
-  const msg = `ENTERED ABYSSAL FOG LOOP DUNGEON [${cx},${cy}] · DEPTH 1/${maxDepth} (CLEAR TO FAST-TRAVEL TO SAFE PATH)`;
-  if (ctx) {
-    ctx.say(msg);
-  } else {
-    state.toastText = msg;
-    state.toastTimer = 3.0;
-  }
-  notifyOrionStateChange();
-  return true;
-}
-
-/**
  * Executes `clearAetherFogOnBossDefeat` (clear aether fog on boss defeat) in `worldTransitions.ts`. Mutates `state: OrionState`.
  */
 export function clearAetherFogOnBossDefeat(
@@ -1953,7 +1880,7 @@ export function rebootAtSpawnAnchor(
   resetUnclearedMiniDungeons(state, rooms);
   resetAetherFogGraph(rooms, state);
 
-  const defaultPos = convertBogRoomPosToUnifiedPx('-3,0', 120, 88, 16, 12);
+  const defaultPos = getBogStartingClearingSpawnPx();
   const anchor = anchorOverride || state.spawnAnchor || {
     areaId: 'm00_the_bog',
     room: SUNKEN_BOG_EXPANSE_ROOM_ID,
@@ -2029,18 +1956,20 @@ export function handleWorldRoomTransition(
         state.flags?.bog_dungeon_open ||
         state.flags?.bog_exit_revealed
     );
-    const exitGateSouthY = 14 * CHUNK_H_PX - 18;
-    const isExitingGateSouth =
-      state.x >= 9 * CHUNK_W_PX + 24 &&
-      state.x < 11 * CHUNK_W_PX - 24 &&
-      state.y >= exitGateSouthY &&
-      state.y < 14 * CHUNK_H_PX + 24;
-    const exitThresholdEastX = 14 * CHUNK_W_PX - 18;
-    const isExitingThresholdEast =
-      state.x >= exitThresholdEastX &&
-      state.x < 14 * CHUNK_W_PX + 24 &&
-      state.y >= 12 * CHUNK_H_PX + 24 &&
-      state.y < 14 * CHUNK_H_PX - 24;
+    const gatePlacement = getUnifiedBogRoomPlacement('3,0');
+    const isExitingGateSouth = gatePlacement
+      ? state.x >= gatePlacement.startCx * CHUNK_W_PX + 24 &&
+        state.x < (gatePlacement.startCx + gatePlacement.chunksW) * CHUNK_W_PX - 24 &&
+        state.y >= (gatePlacement.startCy + gatePlacement.chunksH) * CHUNK_H_PX - 18 &&
+        state.y < (gatePlacement.startCy + gatePlacement.chunksH) * CHUNK_H_PX + 24
+      : false;
+    const thresholdPlacement = getUnifiedBogRoomPlacement('3,2');
+    const isExitingThresholdEast = thresholdPlacement
+      ? state.x >= (thresholdPlacement.startCx + thresholdPlacement.chunksW) * CHUNK_W_PX - 18 &&
+        state.x < (thresholdPlacement.startCx + thresholdPlacement.chunksW) * CHUNK_W_PX + 24 &&
+        state.y >= thresholdPlacement.startCy * CHUNK_H_PX + 24 &&
+        state.y < (thresholdPlacement.startCy + thresholdPlacement.chunksH) * CHUNK_H_PX - 24
+      : false;
 
     if (
       gateUnlocked &&
@@ -2077,14 +2006,17 @@ export function handleWorldRoomTransition(
       return;
     }
 
-    // Walking West through the West Cathedral Door on the western edge of '2,2' (Flooded Cathedral Courtyard, cx=9..10, cy=6..7)
+    // Walking West through the West Cathedral Door on the western edge of '2,2' (Flooded Cathedral Courtyard)
     // transitions seamlessly into the dedicated 40x30 West Cathedral Sub-Vault & Secret Lady of the Lake Sanctum ('2,1')!
-    const courtyardWestX = 9 * CHUNK_W_PX + 18;
+    const courtyardPlacement = getUnifiedBogRoomPlacement('2,2');
+    const courtyardWestMinX = courtyardPlacement ? courtyardPlacement.startCx * CHUNK_W_PX : -9999;
+    const courtyardWestX = courtyardWestMinX + 18;
     if (
-      state.x >= 9 * CHUNK_W_PX - 16 &&
+      courtyardPlacement &&
+      state.x >= courtyardWestMinX - 16 &&
       state.x <= courtyardWestX &&
-      state.y >= 6 * CHUNK_H_PX + 48 &&
-      state.y < 8 * CHUNK_H_PX - 48
+      state.y >= courtyardPlacement.startCy * CHUNK_H_PX + 48 &&
+      state.y < (courtyardPlacement.startCy + courtyardPlacement.chunksH) * CHUNK_H_PX - 48
     ) {
       hibernateAllActiveExpanseEnemies(state);
       if (!rooms['2,1'] && ORION_TUTORIAL_ROOMS['2,1']) {

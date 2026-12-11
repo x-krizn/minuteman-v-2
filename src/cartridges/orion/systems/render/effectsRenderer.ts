@@ -4,11 +4,14 @@
  */
 
 import {
+  CHUNK_COLS,
+  CHUNK_ROWS,
   computeChunkFogMetrics,
   DIR_VECTORS,
   getDoorwayAetherTransitionInfo,
   getEffectiveRoomCoord,
   getRoomDoorwayCenterPx,
+  getUnifiedBogRoomPlacement,
   getVisibleTileBounds,
   hasPoeLanternGuidance,
   isChunkedExpanseRoom,
@@ -2789,9 +2792,22 @@ export function drawDynamicLightingAndBloomPass(
       const isStandalone00 = state.room === '0,0';
       const isExpanse = isChunkedExpanseRoom(state.room);
       if (isStandalone00 || isExpanse) {
-        const barrierTx = isStandalone00 ? 15 : 139;
-        const barrierMinTy = isStandalone00 ? 4 : 85;
-        const barrierMaxTy = isStandalone00 ? 7 : 92;
+        const camp00 = isExpanse ? getUnifiedBogRoomPlacement('0,0') : undefined;
+        const barrierTx = isStandalone00
+          ? 15
+          : camp00
+            ? (camp00.startCx + camp00.chunksW) * CHUNK_COLS - 1
+            : 319;
+        const barrierMinTy = isStandalone00
+          ? 4
+          : camp00
+            ? camp00.startCy * CHUNK_ROWS + 4
+            : 184;
+        const barrierMaxTy = isStandalone00
+          ? 7
+          : camp00
+            ? (camp00.startCy + camp00.chunksH) * CHUNK_ROWS - 5
+            : 193;
         if (barrierTx >= minTx && barrierTx <= maxTx) {
           g.save();
           g.translate(-camX, -camY);

@@ -3,26 +3,84 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { MapDefinition, RoomDefinition } from '../../../../../../types';
+import { MapDefinition, RoomDefinition, SetPathCorridorSpec } from '../../../../../../types';
 
-const INITIAL_EXPANSE_ROW = '#'.repeat(260);
-const INITIAL_EXPANSE_GRID: string[] = Array.from({ length: 162 }, () => INITIAL_EXPANSE_ROW);
+const INITIAL_EXPANSE_ROW = '#'.repeat(620);
+const INITIAL_EXPANSE_GRID: string[] = Array.from({ length: 450 }, () => INITIAL_EXPANSE_ROW);
+
+function hSpan(
+  startCx: number,
+  endCx: number,
+  topCy: number,
+  title: string,
+  opts?: { walled?: boolean; corrosive?: boolean }
+): SetPathCorridorSpec[] {
+  const out: SetPathCorridorSpec[] = [];
+  for (let cx = startCx; cx <= endCx; cx++) {
+    out.push({
+      cx,
+      cy: topCy,
+      title: `${title} (North)`,
+      orientation: 'H',
+      ...(opts?.walled ? { walledSides: ['N'] } : {}),
+      ...(opts?.corrosive ? { isCorrosiveChannel: true } : {}),
+    });
+    out.push({
+      cx,
+      cy: topCy + 1,
+      title: `${title} (South)`,
+      orientation: 'H',
+      ...(opts?.walled ? { walledSides: ['S'] } : {}),
+      ...(opts?.corrosive ? { isCorrosiveChannel: true } : {}),
+    });
+  }
+  return out;
+}
+
+function vSpan(
+  leftCx: number,
+  startCy: number,
+  endCy: number,
+  title: string,
+  opts?: { walled?: boolean; corrosive?: boolean }
+): SetPathCorridorSpec[] {
+  const out: SetPathCorridorSpec[] = [];
+  for (let cy = startCy; cy <= endCy; cy++) {
+    out.push({
+      cx: leftCx,
+      cy,
+      title: `${title} (West)`,
+      orientation: 'V',
+      ...(opts?.walled ? { walledSides: ['W'] } : {}),
+      ...(opts?.corrosive ? { isCorrosiveChannel: true } : {}),
+    });
+    out.push({
+      cx: leftCx + 1,
+      cy,
+      title: `${title} (East)`,
+      orientation: 'V',
+      ...(opts?.walled ? { walledSides: ['E'] } : {}),
+      ...(opts?.corrosive ? { isCorrosiveChannel: true } : {}),
+    });
+  }
+  return out;
+}
 
 /**
- * Canonical database definition for `mapBogChunkedExpanse` (`Unified Bog Grid (26x18 Seamless Room-Node & Fog Sector)`, id `'map_bog_chunked_expanse'`, scope `'local'`) —
- * Unified `260 x 162` tile (`26 x 18` screen chunks, `4160 x 2592` `px`) seamless Bog sector where all authored M00 The Bog `RoomDefinition` nodes are placed directly onto the grid by coordinate and connected by co-located Set-Path corridor chunks.
+ * Canonical database definition for `mapBogChunkedExpanse` (`Unified Bog Grid (62x50 Seamless Room-Node & Fog Sector)`, id `'map_bog_chunked_expanse'`, scope `'local'`) —
+ * Unified `620 x 450` tile (`62 x 50` screen chunks, `9920 x 7200` `px`) seamless Bog sector where all authored M00 The Bog `RoomDefinition` nodes, refined 4-room approach paths, and 6-room mini-dungeons with large `3x3` boss arenas are placed directly onto the grid and surrounded by dynamic off-path Aether Fog wilds.
  */
 export const mapBogChunkedExpanse: MapDefinition = {
   id: 'map_bog_chunked_expanse',
-  name: 'Unified Bog Grid (26x18 Seamless Room-Node & Fog Sector)',
-  title: 'M00 The Bog · Unified Seamless Room-Node & Off-Path Fog Grid',
+  name: 'Unified Bog Grid (62x50 Seamless Room-Node & Fog Sector)',
+  title: 'M00 The Bog · Expanded Seamless Room-Node & Off-Path Fog Grid',
   scope: 'local',
   areaId: 'm00_the_bog',
   biomeId: 'belldor_bog',
   specStatus: 'LOCKED',
   docRef: 'bog-v2.md',
   description:
-    'Unified 260x162 tile (26x18 screen chunks, 4,160x2,592 px) seamless Bog sector where all authored M00 The Bog RoomDefinitions (-3,0 Drop Pod through 3,0 Exit Gate, 0,-2 Poe Lantern, and 2,1 Lady of the Lake) are placed directly onto the grid by coordinate and size, connected by Set-Path corridor chunks, and surrounded by dynamic off-path Aether Fog with Lantern Anchors and Fog Loop Dungeons.',
+    'Unified 620x450 tile (62x50 screen chunks, 9,920x7,200 px) seamless Bog sector featuring an expanded dry Starting Clearing (-3,0), refined 4-room approach paths to all four campaign mini-dungeons, 6-room walled mini-dungeon complexes with large 3x3 boss arenas, and vast off-path Aether Fog wilds.',
   localRoomCoords: ['-3,-1'],
   globalRoomSlots: [],
   connectedMapIds: [
@@ -32,94 +90,116 @@ export const mapBogChunkedExpanse: MapDefinition = {
     'map_border_town_market',
   ],
   corridorChunks: [
-    // East-West Center Row Corridors (cy = 9..10: [-1,0 at 3..4] <-> [-2,0 at 6..7] <-> [-3,0 Starting Clearing at 9..10] <-> [0,0 First Campfire at 12..13] <-> [1,0 First Orc Party at 15..16] <-> [2,0 at 18..19] <-> [3,-1 at 21..22])
-    { cx: 5, cy: 9, title: 'Western Mire Cul-de-Sac Channel (North)', orientation: 'H' },
-    { cx: 5, cy: 10, title: 'Western Mire Cul-de-Sac Channel (South)', orientation: 'H' },
-    { cx: 8, cy: 9, title: 'Starting Clearing West Mire (North)', orientation: 'H' },
-    { cx: 8, cy: 10, title: 'Starting Clearing West Mire (South)', orientation: 'H' },
-    { cx: 11, cy: 9, title: 'Dry Stone Causeway to First Campfire (North)', orientation: 'H' },
-    { cx: 11, cy: 10, title: 'Dry Stone Causeway to First Campfire (South)', orientation: 'H' },
-    { cx: 14, cy: 9, title: 'Eastern Orc Ravine Approach (North)', orientation: 'H' },
-    { cx: 14, cy: 10, title: 'Eastern Orc Ravine Approach (South)', orientation: 'H' },
-    { cx: 17, cy: 9, title: 'Corrosive Marsh Basin Span (North)', orientation: 'H' },
-    { cx: 17, cy: 10, title: 'Corrosive Marsh Basin Span (South)', orientation: 'H' },
-    { cx: 20, cy: 9, title: 'Outer Mist Fen Crossing (North)', orientation: 'H' },
-    { cx: 20, cy: 10, title: 'Outer Mist Fen Crossing (South)', orientation: 'H' },
+    // ─── CENTRAL HUB CORRIDORS ───────────────────────────────────────────────
+    // Starting Clearing [-3,0 at 25..27, 20..22] <-> First Campfire [0,0 at 30..31, 20..21]
+    ...hSpan(28, 29, 20, 'Dry Stone Causeway to First Campfire'),
+    // Starting Clearing [-3,0] North -> Flooded Cathedral Courtyard [2,2 at 25..26, 17..18] (corrosive mire channel)
+    ...vSpan(25, 19, 19, 'Corrosive Mire to Cathedral Courtyard', { corrosive: true }),
+    // Starting Clearing [-3,0] South -> Border Town South Gate [3,0 at 25..26, 24..25]
+    ...vSpan(25, 23, 23, 'Cobbled Road to Border Town South Gate'),
+    // First Campfire [0,0] North -> Overgrown Ruin Approach [0,-1 at 30..31, 17..18] -> Poe Lantern [0,-2 at 30..31, 14..15]
+    ...vSpan(30, 19, 19, 'Monastic Ruin Steps'),
+    ...vSpan(30, 16, 16, 'Lantern Shrine Walk'),
+    // First Campfire [0,0] South -> Bog Threshold [3,2 at 30..31, 24..25]
+    ...vSpan(30, 22, 23, 'Threshold Waystation Walk'),
+    // Border Town Gate [3,0] <-> Bog Threshold [3,2] <-> Submerged Causeway [1,1 at 33..34, 24..25]
+    ...hSpan(27, 29, 24, 'Border Town Gatehouse Causeway'),
+    ...hSpan(32, 32, 24, 'Submerged Causeway Span'),
+    // Border Town Gate [3,0] West <-> Southern Mud Causeway [0,1 at 22..23, 24..25] <-> Downed Trees West [-2,0 at 22..23, 20..21]
+    ...hSpan(24, 24, 24, 'Southern Mud Causeway Span'),
+    ...vSpan(22, 22, 23, 'Western Mire Loop Trail'),
+    // Safe Northern Perimeter: Poe Lantern [0,-2] <-> Fen Watch-Bridge [3,-2 at 25..26, 14..15] -> NW Breach of [2,2]
+    ...hSpan(27, 29, 14, 'Safe Northern Perimeter Span'),
+    { cx: 25, cy: 16, title: 'NW Cathedral Courtyard Breach Approach', orientation: 'V' },
+    // Fen Watch-Bridge [3,-2] North -> Northern Reed Hollow [2,-1 at 25..26, 11..12]
+    ...vSpan(25, 13, 13, 'Northern Reed Hollow Trail'),
+    // Courtyard East Rim: [2,2 at 25..26, 17..18] <-> [0,-1 at 30..31, 17..18]
+    ...hSpan(27, 29, 17, 'Courtyard East Rim Causeway'),
 
-    // Direct North & South Connections from Starting Clearing [-3,0 at 9..10, 9..10]
-    { cx: 9, cy: 8, title: 'Corrosive Mire to Cathedral Courtyard (West)', orientation: 'V' },
-    { cx: 10, cy: 8, title: 'Corrosive Mire to Cathedral Courtyard (East)', orientation: 'V' },
-    { cx: 9, cy: 11, title: 'Cobbled Road to Border Town South Gate (West)', orientation: 'V' },
-    { cx: 10, cy: 11, title: 'Cobbled Road to Border Town South Gate (East)', orientation: 'V' },
+    // ─── AREA 1 (EAST): EASTERN ORC RAVINE APPROACH (4 ROOMS) + 6-ROOM DUNGEON + 3x3 BOSS [1,0] ─
+    ...hSpan(32, 32, 20, 'Eastern Ravine Approach I'),
+    ...hSpan(35, 35, 20, 'Eastern Ravine Approach II'),
+    ...hSpan(38, 38, 20, 'Eastern Ravine Approach III'),
+    ...hSpan(41, 41, 20, 'Eastern Ravine Approach IV'),
+    // Walled Mini-Dungeon Entrance & Interior Corridors
+    ...hSpan(44, 44, 20, 'Orc Ravine Vestibule Approach', { walled: true }),
+    ...hSpan(47, 47, 20, 'Palisade Stockade Passage', { walled: true }),
+    ...vSpan(45, 22, 22, 'Forager Kennel Descent', { walled: true }),
+    ...vSpan(48, 22, 22, 'Garrison Pit Descent', { walled: true }),
+    ...hSpan(47, 47, 23, 'War-Drum Crossing Passage', { walled: true }),
+    ...vSpan(45, 25, 25, 'Supply Dugout Descent', { walled: true }),
+    ...vSpan(48, 25, 25, 'Blood-Bridge Descent', { walled: true }),
+    ...hSpan(47, 47, 26, 'Southern Flank Trench', { walled: true }),
+    // Garrison Pit [bog_orc_d4 at 48..49, 23..24] -> Boss Arena [1,0 at 51..53, 22..24]
+    ...hSpan(50, 50, 23, 'First Orc Party Arena Gate', { walled: true }),
+    // Boss Arena [1,0] North -> Bedivere's Camp [1,-1 at 51..52, 19..20]
+    ...vSpan(51, 21, 21, "Northern Ridge to Bedivere's Camp"),
+    // Boss Arena [1,0] East -> Corrosive Marsh Trail [2,0 at 55..56, 22..23] -> Northern Bog Hollow [3,-1 at 55..56, 25..26]
+    ...hSpan(54, 54, 22, 'Corrosive Marsh Basin Span'),
+    ...vSpan(55, 24, 24, 'Outer Mist Fen Crossing'),
 
-    // Direct North Connection from First Orc Party [1,0 at 15..16, 9..10] to Bedivere's Camp [1,-1 at 15..16, 6..7]
-    { cx: 15, cy: 8, title: "Northern Ridge to Bedivere's Camp (West)", orientation: 'V' },
-    { cx: 16, cy: 8, title: "Northern Ridge to Bedivere's Camp (East)", orientation: 'V' },
+    // ─── AREA 2 (WEST): SUNKEN RELIQUARY APPROACH (4 ROOMS) + 6-ROOM DUNGEON + 3x3 BOSS [-1,2] ─
+    ...hSpan(24, 24, 20, 'Starting Clearing West Mire', { corrosive: true }),
+    ...hSpan(21, 21, 20, 'Western Mire Causeway II'),
+    ...hSpan(18, 18, 20, 'Sunken Root Approach III'),
+    ...hSpan(15, 15, 20, 'Reliquary Arch Approach IV'),
+    // Walled Mini-Dungeon Entrance & Interior Corridors
+    ...vSpan(13, 22, 22, 'Reliquary Gatehouse Descent', { walled: true }),
+    ...hSpan(12, 12, 23, 'Reliquary West Vault Passage', { walled: true }),
+    ...hSpan(9, 9, 23, 'Choir Gallery Passage', { walled: true }),
+    ...vSpan(13, 25, 25, 'Ossuary Hall Descent', { walled: true }),
+    ...vSpan(10, 25, 25, 'Culvert Antechamber Descent', { walled: true }),
+    ...vSpan(7, 25, 25, 'Reliquary Crypt Descent', { walled: true }),
+    ...hSpan(9, 9, 26, 'Crypt-to-Culvert Passage', { walled: true }),
+    ...hSpan(12, 12, 26, 'Ossuary-to-Culvert Passage', { walled: true }),
+    // Culvert Antechamber [bog_perc_d6 at 10..11, 26..27] -> Boss Arena [-1,2 at 10..12, 29..31]
+    ...vSpan(10, 28, 28, 'Sunken Reliquary Boss Culvert', { walled: true }),
 
-    // Safe Northern Bog Perimeter Route to NW Cathedral Breach (cy = 3..4 & cy = 5: [2,-2 at 18..19, 3..4] <-> [0,-2 at 12..13, 3..4] <-> [3,-2 at 9..10, 3..4] -> NW Breach of [2,2 at 9, 6])
-    { cx: 11, cy: 3, title: 'Safe Northern Perimeter Span (North)', orientation: 'H' },
-    { cx: 11, cy: 4, title: 'Safe Northern Perimeter Span (South)', orientation: 'H' },
-    { cx: 9, cy: 5, title: 'NW Cathedral Courtyard Breach Approach', orientation: 'V' },
-    { cx: 14, cy: 3, title: 'Lantern Mist-Fen Causeway', orientation: 'H' },
-    { cx: 14, cy: 4, title: 'Lantern Mist-Fen Causeway', orientation: 'H' },
-    { cx: 15, cy: 3, title: 'Lantern Mist-Fen Causeway', orientation: 'H' },
-    { cx: 15, cy: 4, title: 'Lantern Mist-Fen Causeway', orientation: 'H' },
-    { cx: 16, cy: 3, title: 'Lantern Mist-Fen Causeway', orientation: 'H' },
-    { cx: 16, cy: 4, title: 'Lantern Mist-Fen Causeway', orientation: 'H' },
-    { cx: 17, cy: 3, title: 'Lantern Mist-Fen Causeway', orientation: 'H' },
-    { cx: 17, cy: 4, title: 'Lantern Mist-Fen Causeway', orientation: 'H' },
+    // ─── AREA 3 (SOUTH): DROWNED CHAPEL APPROACH (4 ROOMS) + 6-ROOM DUNGEON + 3x3 BOSS [1,2] ─
+    ...vSpan(30, 26, 26, 'Cloister Road Approach I'),
+    ...vSpan(30, 29, 29, 'Gargoyle Causeway Approach II'),
+    ...vSpan(30, 32, 32, 'Pilgrim Steps Approach III'),
+    ...vSpan(30, 35, 35, 'Narthex Threshold Approach IV'),
+    // Walled Mini-Dungeon Entrance & Interior Corridors
+    ...vSpan(30, 38, 38, 'Drowned Chapel Vestibule Steps', { walled: true }),
+    ...hSpan(32, 32, 39, 'Flooded Nave Passage', { walled: true }),
+    ...hSpan(35, 35, 39, 'Sacristy Vault Passage', { walled: true }),
+    ...vSpan(30, 41, 41, 'Baptistery Descent', { walled: true }),
+    ...vSpan(33, 41, 41, 'Chancel Crossing Descent', { walled: true }),
+    ...vSpan(36, 41, 41, 'Choir-Stall Descent', { walled: true }),
+    ...hSpan(32, 32, 42, 'Baptistery-to-Chancel Passage', { walled: true }),
+    ...hSpan(35, 35, 42, 'Chancel-to-Choir Passage', { walled: true }),
+    // Choir-Stall Hall [bog_tris_d6 at 36..37, 42..43] -> Boss Arena [1,2 at 39..41, 41..43]
+    ...hSpan(38, 38, 42, 'Sir Tristan Sanctum Gate', { walled: true }),
 
-    // Upper-Mid Row Corridors (cy = 6..7: [2,2 Courtyard at 9..10] <-> [0,-1 at 12..13] <-> [1,-1 Bedivere Camp at 15..16] <-> [2,-1 at 18..19])
-    { cx: 11, cy: 6, title: 'Courtyard East Rim Causeway (North)', orientation: 'H' },
-    { cx: 11, cy: 7, title: 'Courtyard East Rim Causeway (South)', orientation: 'H' },
-    { cx: 14, cy: 6, title: 'Northern Reed Causeway (North)', orientation: 'H' },
-    { cx: 14, cy: 7, title: 'Northern Reed Causeway (South)', orientation: 'H' },
-    { cx: 17, cy: 6, title: 'Northern Mist Fen Trail (North)', orientation: 'H' },
-    { cx: 17, cy: 7, title: 'Northern Mist Fen Trail (South)', orientation: 'H' },
-
-    // Lower-Mid Row Corridors (cy = 12..13: [-2,1 at 3..4] <-> [-1,1 at 6..7], [3,0 Gate at 9..10] <-> [3,2 Threshold at 12..13] <-> [0,1 at 15..16] <-> [1,1 at 18..19])
-    { cx: 5, cy: 12, title: 'Fallen Root Bridge (North)', orientation: 'H' },
-    { cx: 5, cy: 13, title: 'Fallen Root Bridge (South)', orientation: 'H' },
-    { cx: 11, cy: 12, title: 'Border Town Gatehouse Causeway (North)', orientation: 'H' },
-    { cx: 11, cy: 13, title: 'Border Town Gatehouse Causeway (South)', orientation: 'H' },
-    { cx: 14, cy: 12, title: 'Southern Causeway Span (North)', orientation: 'H' },
-    { cx: 14, cy: 13, title: 'Southern Causeway Span (South)', orientation: 'H' },
-    { cx: 17, cy: 12, title: 'Submerged Causeway Span (North)', orientation: 'H' },
-    { cx: 17, cy: 13, title: 'Submerged Causeway Span (South)', orientation: 'H' },
-
-    // Southern Knight Mini-Dungeon Corridor (cy = 15..16: [0,2 at 12..13] -> [1,2 Sir Tristan at 15..16] via West entrance only)
-    { cx: 14, cy: 15, title: 'Cloister Sanctum Causeway (North)', orientation: 'H' },
-    { cx: 14, cy: 16, title: 'Cloister Sanctum Causeway (South)', orientation: 'H' },
-
-    // Additional North-South Connectors (cy = 5, 8, 11, 14)
-    { cx: 6, cy: 11, title: 'Rotting Timber Descent (West)', orientation: 'V' },
-    { cx: 7, cy: 11, title: 'Rotting Timber Descent (East)', orientation: 'V' },
-    { cx: 6, cy: 14, title: 'Sunken Reliquary Culvert (West)', orientation: 'V' },
-    { cx: 7, cy: 14, title: 'Sunken Reliquary Culvert (East)', orientation: 'V' },
-    { cx: 12, cy: 5, title: 'Lantern Shrine Walk (West)', orientation: 'V' },
-    { cx: 13, cy: 5, title: 'Lantern Shrine Walk (East)', orientation: 'V' },
-    { cx: 12, cy: 8, title: 'Monastic Ruin Steps (West)', orientation: 'V' },
-    { cx: 13, cy: 8, title: 'Monastic Ruin Steps (East)', orientation: 'V' },
-    { cx: 12, cy: 11, title: 'Threshold Waystation Walk (West)', orientation: 'V' },
-    { cx: 13, cy: 11, title: 'Threshold Waystation Walk (East)', orientation: 'V' },
-    { cx: 12, cy: 14, title: 'Bell-Tower Steps (West)', orientation: 'V' },
-    { cx: 13, cy: 14, title: 'Bell-Tower Steps (East)', orientation: 'V' },
-    { cx: 18, cy: 8, title: 'Reed Hollow Steps (West)', orientation: 'V' },
-    { cx: 19, cy: 8, title: 'Reed Hollow Steps (East)', orientation: 'V' },
-    { cx: 18, cy: 11, title: 'Drowned Sanctum Causeway (West)', orientation: 'V' },
-    { cx: 19, cy: 11, title: 'Drowned Sanctum Causeway (East)', orientation: 'V' },
+    // ─── AREA 4 (NE): SUNKEN WATCHTOWER APPROACH (4 ROOMS) + 6-ROOM DUNGEON + 3x3 BOSS [2,-2] ─
+    ...hSpan(32, 32, 14, 'Mist-Fen Watchtower Trail I'),
+    ...hSpan(35, 35, 14, 'Signal-Cairn Watchtower Trail II'),
+    ...vSpan(36, 13, 13, 'Garrison Causeway Trail III'),
+    ...vSpan(36, 10, 10, 'Outer Rampart Trail IV'),
+    // Walled Mini-Dungeon Entrance & Interior Corridors
+    ...hSpan(38, 38, 8, 'Watchtower Gatehouse Approach', { walled: true }),
+    ...hSpan(41, 41, 8, 'Armory Barracks Passage', { walled: true }),
+    ...hSpan(44, 44, 8, 'Munitions Vault Passage', { walled: true }),
+    ...vSpan(39, 7, 7, 'Battlement Walk Ascent', { walled: true }),
+    ...vSpan(42, 7, 7, 'War Hall Ascent', { walled: true }),
+    ...vSpan(45, 7, 7, 'Command Antechamber Ascent', { walled: true }),
+    ...hSpan(41, 41, 5, 'Battlement-to-War-Hall Passage', { walled: true }),
+    ...hSpan(44, 44, 5, 'War-Hall-to-Command Passage', { walled: true }),
+    // Command Antechamber [bog_bors_d6 at 45..46, 5..6] -> Boss Arena [2,-2 at 48..50, 5..7]
+    ...hSpan(47, 47, 5, 'Sir Bors Keep Gate', { walled: true }),
   ],
   zoneFeatures: [
-    { name: 'Starting Clearing (-3,0 · Chunks 9..10, 9..10 · SE Dry Pad)', status: 'LOCKED', coord: '-3,-1' },
-    { name: 'First Campfire Waystation (0,0 · Chunks 12..13, 9..10 · Direct East)', status: 'LOCKED', coord: '-3,-1' },
-    { name: 'First Orc Party Mini-Dungeon (1,0 · Chunks 15..16, 9..10)', status: 'LOCKED', coord: '-3,-1' },
-    { name: "Bedivere's Corpse & Camp (1,-1 · Chunks 15..16, 6..7 · North of Orcs)", status: 'LOCKED', coord: '-3,-1' },
-    { name: 'Border Town South Gate (3,0 · Chunks 9..10, 12..13 · Direct South)', status: 'LOCKED', coord: '-3,-1' },
-    { name: 'Flooded Cathedral Courtyard (2,2 · Chunks 9..10, 6..7 · Direct North)', status: 'LOCKED', coord: '-3,-1' },
+    { name: 'Starting Clearing (-3,0 · 3x3 Dry Sanctuary Pad)', status: 'LOCKED', coord: '-3,-1' },
+    { name: 'First Campfire Waystation (0,0 · Direct East)', status: 'LOCKED', coord: '-3,-1' },
+    { name: 'Eastern Orc Ravine Mini-Dungeon (4-Room Trail + 6 Rooms + 3x3 Boss Arena 1,0)', status: 'LOCKED', coord: '-3,-1' },
+    { name: "Bedivere's Corpse & Camp (1,-1 · North of Orc Arena)", status: 'LOCKED', coord: '-3,-1' },
+    { name: 'Border Town South Gate (3,0 · Direct South)', status: 'LOCKED', coord: '-3,-1' },
+    { name: 'Flooded Cathedral Courtyard (2,2 · Direct North)', status: 'LOCKED', coord: '-3,-1' },
     { name: 'West Cathedral Sub-Vault & Lady of the Lake Sanctum (2,1)', status: 'LOCKED', coord: '-3,-1' },
-    { name: 'Sunken Reliquary Mini-Dungeon (-1,2 · Chunks 6..7, 15..16 · Sir Percival)', status: 'LOCKED', coord: '-3,-1' },
-    { name: 'Drowned Chapel Mini-Dungeon (1,2 · Chunks 15..16, 15..16 · Sir Tristan)', status: 'LOCKED', coord: '-3,-1' },
-    { name: 'Sunken Watchtower Mini-Dungeon (2,-2 · Chunks 18..19, 3..4 · Sir Bors)', status: 'LOCKED', coord: '-3,-1' },
+    { name: 'Sunken Reliquary Mini-Dungeon (4-Room Trail + 6 Rooms + 3x3 Boss Arena -1,2 · Sir Percival)', status: 'LOCKED', coord: '-3,-1' },
+    { name: 'Drowned Chapel Mini-Dungeon (4-Room Trail + 6 Rooms + 3x3 Boss Arena 1,2 · Sir Tristan)', status: 'LOCKED', coord: '-3,-1' },
+    { name: 'Sunken Watchtower Mini-Dungeon (4-Room Trail + 6 Rooms + 3x3 Boss Arena 2,-2 · Sir Bors)', status: 'LOCKED', coord: '-3,-1' },
   ],
 };
 
@@ -137,9 +217,9 @@ export const roomSunkenBogExpanse: RoomDefinition = {
   biomeId: 'belldor_bog',
   title: 'M00 The Bog (Unified Grid)',
   bannerTitle: 'M00 THE BOG · SEAMLESS ROOM-NODE & FOG SECTOR',
-  landmarkLabel: 'DROP-POD IMPACT CRATER · SET PATH [-3,0]',
-  cols: 260,
-  rows: 162,
+  landmarkLabel: 'STARTING CLEARING · DRY SANCTUARY PAD [-3,0]',
+  cols: 620,
+  rows: 450,
   isChunkedExpanse: true,
   lighting: {
     safetyTier: 'trail',

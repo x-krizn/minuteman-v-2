@@ -1856,6 +1856,9 @@ export function resolveWeaponEnergyProfile(
   }
 }
 
+/**
+ * Applies `v2.1` Class II Advanced Energy Shield (`slot3` Aux, `0` actions) or Class III Physical Shield (`slot1`/`slot2`, `5` actions) overrides to a weapon definition when its canonical ID matches `V21_SHIELD_CATALOG_OVERRIDES`.
+ */
 export function applyV21ShieldCatalogOverride(weapon: WeaponDefinition): WeaponDefinition {
   const cleanId = (weapon.id || '').toLowerCase().split('::')[0];
   const spec = V21_SHIELD_CATALOG_OVERRIDES[cleanId];
@@ -1927,6 +1930,9 @@ export function applyV21ShieldCatalogOverride(weapon: WeaponDefinition): WeaponD
   };
 }
 
+/**
+ * Normalizes a `WeaponDefinition` with `v2.1` shield catalog overrides, weapon-class energy profiles, bow draw/melee combo cadence, and tempo-scaled windup tells.
+ */
 export function normalizeWeaponCombatFunctions(rawWeaponInput: WeaponDefinition): WeaponDefinition {
   const weapon = applyV21ShieldCatalogOverride(rawWeaponInput);
   if (

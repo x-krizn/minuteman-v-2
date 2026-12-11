@@ -691,7 +691,7 @@ export const OrionGameMenu: React.FC<OrionGameMenuProps> = ({
               }}
               className="w-full py-2 px-3 bg-[#0f172a] hover:bg-[#1e293b] border border-[#38bdf8]/50 rounded-xs text-[11px] font-bold flex items-center justify-between cursor-pointer"
             >
-              <span className="text-[#7dd3fc]">📋 PATCH NOTES (v2.1.1)</span>
+              <span className="text-[#7dd3fc]">📋 PATCH NOTES (v2.1.3)</span>
               <span className="text-[9px] text-[#94a3b8]">SYSTEMS &amp; TESTER BRIEFING →</span>
             </button>
           </div>

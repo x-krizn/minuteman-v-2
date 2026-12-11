@@ -4,10 +4,11 @@
  */
 
 import { MapDefinition, RoomDefinition } from '../../../../../../types';
+import { BOG_DEEP_MAZE_EXTENSION_COORDS } from './map_bog_mini_dungeons';
 
 /**
  * Canonical database definition for `mapDeepBogMaze` (`Main Bog Expanse & Lady of the Lake Arena`, id `'map_deep_bog_maze'`, scope `'local'`) —
- * Expansive multi-screen Main Bog sectors featuring deep corrosive mire basins, stepping-stone ruins, submerged Bog Wurm ambushes, repeatable exploration loops back to the Poe Lantern branch, and the `20 x 15` Lady of the Lake Sanctum arena.
+ * Expansive multi-screen Main Bog sectors featuring deep corrosive mire basins, stepping-stone ruins, submerged Bog Wurm ambushes, 4-room approaches into the Drowned Chapel & Sunken Watchtower mini-dungeons with large boss arenas, and the `40 x 30` Lady of the Lake Sanctum arena.
  */
 export const mapDeepBogMaze: MapDefinition = {
   id: 'map_deep_bog_maze',
@@ -20,7 +21,7 @@ export const mapDeepBogMaze: MapDefinition = {
   docRef: 'bog-v2.md',
   openDesignId: 'OD-BOG-01',
   description:
-    'Expansive multi-screen Main Bog sectors featuring deep corrosive mire basins, stepping-stone ruins, submerged Bog Wurm ambushes, three off-path Relic Boss branches, repeatable exploration loops, and the 40x30 Lady of the Lake Sanctum arena.',
+    'Expansive multi-screen Main Bog sectors featuring deep corrosive mire basins, stepping-stone ruins, submerged Bog Wurm ambushes, 4-room trails into multi-room Relic Boss mini-dungeons with large boss arenas, and the 40x30 Lady of the Lake Sanctum arena.',
   localRoomCoords: [
     '2,0',
     '3,0',
@@ -32,6 +33,7 @@ export const mapDeepBogMaze: MapDefinition = {
     '2,2',
     '2,1',
     '3,2',
+    ...BOG_DEEP_MAZE_EXTENSION_COORDS,
   ],
   globalRoomSlots: [
     {
@@ -40,7 +42,7 @@ export const mapDeepBogMaze: MapDefinition = {
       biomeId: 'belldor_bog',
       title: 'Submerged Causeway',
       bannerTitle: 'SUBMERGED CAUSEWAY · WETLAND EXPANSE',
-      chunkPlacement: { rx: 1, ry: 1, startCx: 15, startCy: 12, chunksW: 2, chunksH: 2 },
+      chunkPlacement: { rx: 1, ry: 1, startCx: 33, startCy: 24, chunksW: 2, chunksH: 2 },
     },
     {
       coord: '2,-1',
@@ -48,7 +50,7 @@ export const mapDeepBogMaze: MapDefinition = {
       biomeId: 'belldor_bog',
       title: 'Northern Reed Hollow',
       bannerTitle: 'NORTHERN REED HOLLOW',
-      chunkPlacement: { rx: 2, ry: -1, startCx: 18, startCy: 6, chunksW: 2, chunksH: 2 },
+      chunkPlacement: { rx: 2, ry: -1, startCx: 25, startCy: 11, chunksW: 2, chunksH: 2 },
     },
   ],
   connectedMapIds: [
@@ -61,12 +63,12 @@ export const mapDeepBogMaze: MapDefinition = {
   zoneFeatures: [
     { name: 'Corrosive bog water zones', status: 'LOCKED', coord: '2,0' },
     {
-      name: 'Drowned Cloister Boss Sanctum (Relic Boss #2)',
+      name: 'Drowned Chapel Mini-Dungeon (4-Room Trail + 6 Rooms + Large Boss Arena · Sir Tristan)',
       status: 'LOCKED',
       coord: '1,2',
     },
     {
-      name: 'Mist-Fen Leviathan Basin (Relic Boss #3)',
+      name: 'Sunken Watchtower Mini-Dungeon (4-Room Trail + 6 Rooms + Large Boss Arena · Sir Bors)',
       status: 'LOCKED',
       coord: '2,-2',
     },
@@ -119,20 +121,18 @@ export const room20DeepBogMaze: RoomDefinition = {
   },
   routes: {
     W: { targetKeyCoord: '1,0', routeTotal: 0 },
-    N: { targetKeyCoord: '2,-1', routeTotal: 0 },
-    E: { targetKeyCoord: '3,0', routeTotal: 0 },
-    S: { targetKeyCoord: '2,2', routeTotal: 0 },
+    S: { targetKeyCoord: '3,-1', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 2, ry: 0, startCx: 18, startCy: 9, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 2, ry: 0, startCx: 55, startCy: 22, chunksW: 2, chunksH: 2 },
   grid: [
     ',,,,,,..::::..,,,,',
     ',,,~~~~,,,,~~~~,,,',
     ',,P,~~~~..~~~~,P,,',
     ',,;;~~~::::~~~;;,,',
     ',,;;W..::::..W;;,,',
-    ',,.....::::.....::',
-    ',,:::::P::P:::::::',
-    ',,.....::::.....::',
+    '::::...::::.....::',
+    ':::::::P::P:::::::',
+    '::::...::::.....::',
     ',,;;s..::::..;;;,,',
     ',,;;~~~::::~~~;;,,',
     ',,P,~~~~..~~~~,P,,',
@@ -143,7 +143,7 @@ export const room20DeepBogMaze: RoomDefinition = {
 
 /**
  * Canonical database definition for `room22DrownedLakeCauseway` (`Flooded Cathedral Courtyard`, id `'room_2_2_drowned_lake_causeway'`, coord `"2,2"`, scope `'local'`, safety tier `'hazard'`).
- * Directly North of the Starting Clearing (`-3,0`) and South of the Corrosive Marsh (`2,0`). Surrounded by an impassable stone-and-iron fence (`#`) with a single Northwest (`NW`) breach, an outer Southeast (`SE`) rim walkway connecting `South ↔ East` outside the fence, an inner Northeast (`NE`) Wurm Nest (`W`), and a low-water path to the West Cathedral Door (`S` route to `2,1`).
+ * Directly North of the Starting Clearing (`-3,0`). Surrounded by an impassable stone-and-iron fence (`#`) with a single Northwest (`NW`) breach, an outer Southeast (`SE`) rim walkway connecting `South ↔ East` outside the fence, an inner Northeast (`NE`) Wurm Nest (`W`), and a low-water path to the West Cathedral Door (`W` route to `2,1`).
  */
 export const room22DrownedLakeCauseway: RoomDefinition = {
   id: 'room_2_2_drowned_lake_causeway',
@@ -157,6 +157,7 @@ export const room22DrownedLakeCauseway: RoomDefinition = {
   title: 'Flooded Cathedral Courtyard',
   bannerTitle: 'FLOODED CATHEDRAL COURTYARD · FENCED SANCTUARY & NW BREACH',
   landmarkLabel: 'IMPASSABLE COURTYARD FENCE, NW BREACH, NE WURM NEST & SE RIM PATH',
+  isWalledComplex: true,
   cols: 18,
   rows: 13,
   lighting: {
@@ -177,7 +178,7 @@ export const room22DrownedLakeCauseway: RoomDefinition = {
     E: { targetKeyCoord: '0,-1', routeTotal: 0 },
     S: { targetKeyCoord: '-3,0', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 2, ry: 2, startCx: 9, startCy: 6, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 2, ry: 2, startCx: 25, startCy: 17, chunksW: 2, chunksH: 2 },
   grid: [
     '##::::############',
     '#:..::~~~..~W~W~,#',
@@ -196,7 +197,7 @@ export const room22DrownedLakeCauseway: RoomDefinition = {
 };
 
 /**
- * Canonical database definition for `room02SunkenBellTowerSteps` (`Sunken Bell-Tower Steps`, id `'room_0_2_sunken_bell_tower_steps'`, coord `"0,2"`, scope `'local'`, safety tier `'hazard'`).
+ * Canonical database definition for `room02SunkenBellTowerSteps` (`Drowned Chapel Antechamber`, id `'room_0_2_sunken_bell_tower_steps'`, coord `"0,2"`, scope `'local'`, safety tier `'hazard'`).
  */
 export const room02SunkenBellTowerSteps: RoomDefinition = {
   id: 'room_0_2_sunken_bell_tower_steps',
@@ -209,7 +210,8 @@ export const room02SunkenBellTowerSteps: RoomDefinition = {
   biomeId: 'belldor_bog',
   title: 'Drowned Chapel Antechamber (Bell-Tower Steps)',
   bannerTitle: 'DROWNED CHAPEL ANTECHAMBER · WALLED MINI-DUNGEON VESTIBULE',
-  landmarkLabel: 'WALLED VESTIBULE FOYER & OUTER CHAPEL GATEHOUSE (EAST TO SIR TRISTAN SANCTUM)',
+  landmarkLabel: 'WALLED VESTIBULE FOYER & OUTER CHAPEL GATEHOUSE (EAST TO NAVE · SOUTH TO BAPTISTERY)',
+  isWalledComplex: true,
   cols: 16,
   rows: 12,
   lighting: {
@@ -225,10 +227,11 @@ export const room02SunkenBellTowerSteps: RoomDefinition = {
     equipmentDropChance: 0.55,
   },
   routes: {
-    N: { targetKeyCoord: '3,2', routeTotal: 0 },
-    E: { targetKeyCoord: '1,2', routeTotal: 0 },
+    N: { targetKeyCoord: 'bog_tris_p4', routeTotal: 0 },
+    E: { targetKeyCoord: 'bog_tris_d2', routeTotal: 0 },
+    S: { targetKeyCoord: 'bog_tris_d4', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 0, ry: 2, startCx: 12, startCy: 15, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 0, ry: 2, startCx: 30, startCy: 39, chunksW: 2, chunksH: 2 },
   grid: [
     '######::::######',
     '#,,P,#L:::#,P,,#',
@@ -240,14 +243,14 @@ export const room02SunkenBellTowerSteps: RoomDefinition = {
     '#,..~:::P::~~~,#',
     '#,..~~~::~~~..,#',
     '#,,P,..::..,P,,#',
-    '#,,,,......,,,,#',
-    '################',
+    '#,,,,..::..,,,,#',
+    '######::::######',
   ],
 };
 
 /**
- * Canonical database definition for `room12DrownedCloisterSanctum` (`Drowned Chapel Mini-Dungeon`, id `'room_1_2_drowned_cloister_sanctum'`, coord `"1,2"`, scope `'local'`, safety tier `'hazard'`).
- * One-Way · Boss-Gated · Reset-on-Leave Bog Mini-Dungeon II guarded by **Sir Tristan** & the Corrupted Chapel Warden, awarding **Knight Relic II: Broken Spur of Camlann** (`bedivere_relic_spur`).
+ * Canonical database definition for `room12DrownedCloisterSanctum` (`Drowned Chapel Boss Arena`, id `'room_1_2_drowned_cloister_sanctum'`, coord `"1,2"`, scope `'local'`, safety tier `'hazard'`).
+ * Dedicated 3x3 chunk (28x24 authored) large boss arena guarded by **Sir Tristan** & the Corrupted Chapel Warden, awarding **Knight Relic II: Broken Spur of Camlann** (`bedivere_relic_spur`).
  */
 export const room12DrownedCloisterSanctum: RoomDefinition = {
   id: 'room_1_2_drowned_cloister_sanctum',
@@ -258,31 +261,38 @@ export const room12DrownedCloisterSanctum: RoomDefinition = {
   areaId: 'm00_the_bog',
   regionId: 'region_belldor_outskirts',
   biomeId: 'belldor_bog',
-  title: 'Drowned Chapel Mini-Dungeon (Sir Tristan)',
-  bannerTitle: 'DROWNED CHAPEL MINI-DUNGEON · SIR TRISTAN & RELIC II',
-  landmarkLabel: 'ONE-WAY BOSS-GATED SANCTUM OF SIR TRISTAN (BROKEN SPUR OF CAMLANN)',
-  cols: 18,
-  rows: 13,
+  title: 'Drowned Chapel Boss Arena (Sir Tristan)',
+  bannerTitle: 'DROWNED CHAPEL BOSS ARENA · SIR TRISTAN & RELIC II',
+  landmarkLabel: 'GRAND FLOODED SANCTUM OF SIR TRISTAN (BROKEN SPUR OF CAMLANN)',
+  isWalledComplex: true,
+  cols: 28,
+  rows: 24,
   lighting: {
     safetyTier: 'hazard',
     ambientDarkness: 0.58,
     cornerShadowIntensity: 0.8,
-    playerVisionRadiusPx: 84,
+    playerVisionRadiusPx: 92,
     ambientTintColor: '#38bdf8',
   },
   enemySpawnTypes: {
     K: 'tristan_knight',
     s: 'bog_crawler',
+    W: 'bog_wurm',
   },
   miniDungeonSpec: {
+    id: 'mini_dng_drowned_chapel_tristan',
     miniDungeonId: 'mini_dng_drowned_chapel_tristan',
+    title: 'Drowned Chapel (Sir Tristan)',
+    entryRoomCoord: '0,2',
+    roomCoords: ['0,2', 'bog_tris_d2', 'bog_tris_d3', 'bog_tris_d4', 'bog_tris_d5', 'bog_tris_d6', '1,2'],
     oneWayEntry: true,
     bossGatedExit: true,
     resetOnLeaveBeforeBoss: true,
     preserveLootedCaches: true,
     bossClearFlag: 'mini_dng_tristan_cleared',
     relicRewardItemId: 'bedivere_relic_spur',
-    lockedRetreatDir: 'W',
+    lockedRetreatDir: 'N',
+    guardianName: 'Sir Tristan & Chapel Warden',
   },
   lootPool: {
     equipmentIds: ['grace_edge', 's4_whisper_blade', 'sv12_viper', 'cl350_litany'],
@@ -290,23 +300,34 @@ export const room12DrownedCloisterSanctum: RoomDefinition = {
     equipmentDropChance: 0.85,
   },
   routes: {
-    W: { targetKeyCoord: '0,2', routeTotal: 0 },
+    W: { targetKeyCoord: 'bog_tris_d6', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 1, ry: 2, startCx: 15, startCy: 15, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 1, ry: 2, startCx: 39, startCy: 41, chunksW: 3, chunksH: 3 },
   grid: [
-    '##################',
-    '#,,P,~~::::~~,P,,#',
-    '#,~~~~::::::~~~~,#',
-    '#,~~::::::::::~~,#',
-    '###~:P::::::P:~~,#',
-    ':::..:::K::::..::#',
-    ':::..::::::::..::#',
-    '###~:P::::::P:~~,#',
-    '#,~~s::::::::V~~,#',
-    '#,~~~~::::::~~~~,#',
-    '#,,P,~~~~~~~~,P,,#',
-    '#,,,,........,,,,#',
-    '##################',
+    '############################',
+    '#,,P,~~~~::::::::::~~~~,P,,#',
+    '#,~~~::::::::::::::::::~~~,#',
+    '#,~~::::::::::::::::::::~~,#',
+    '#,~~::P::::::::::::::P::~~,#',
+    '#,::::::::::::::::::::::::,#',
+    '#,::::s::::::::::::::W::::,#',
+    '#,:::::::P::::::::P:::::::,#',
+    '#,::::::::::::::::::::::::,#',
+    '#,~~::::::::::::::::::::~~,#',
+    '#,~~::::::P::::::P::::::~~,#',
+    ':::::::::::::K::::::::::~~,#',
+    '::::::::::::::::::::::::~~,#',
+    '::::::::::P::::::P::::::~~,#',
+    '::::::::::::::::::::::::~~,#',
+    '::::::::::::::::::::::::~~,#',
+    ':::::::P::::::::P:::::::::,#',
+    '#,::::s::::::::::::::s::::,#',
+    '#,::::::::::::::::::::::::,#',
+    '#,~~::P::::::::::::::P::~~,#',
+    '#,~~:::::::::V::::::::::~~,#',
+    '#,~~~::::::::::::::::::~~~,#',
+    '#,,P,~~~~::::::::::~~~~,P,,#',
+    '############################',
   ],
   cache: {
     scrap: 38,
@@ -319,8 +340,8 @@ export const room12DrownedCloisterSanctum: RoomDefinition = {
 };
 
 /**
- * Canonical database definition for `room2Neg2MistFenLeviathanBasin` (`Sunken Watchtower Mini-Dungeon`, id `'room_2_neg2_mist_fen_leviathan_basin'`, coord `"2,-2"`, scope `'local'`, safety tier `'hazard'`).
- * One-Way · Boss-Gated · Reset-on-Leave Bog Mini-Dungeon III guarded by **Sir Bors** & Mire Chieftain Gorgath, awarding **Knight Relic III: Vial of Avalon Dew** (`bedivere_relic_dew`).
+ * Canonical database definition for `room2Neg2MistFenLeviathanBasin` (`Sunken Watchtower Boss Arena`, id `'room_2_neg2_mist_fen_leviathan_basin'`, coord `"2,-2"`, scope `'local'`, safety tier `'hazard'`).
+ * Dedicated 3x3 chunk (28x24 authored) large boss arena guarded by **Sir Bors** & Mire Chieftain Gorgath, awarding **Knight Relic III: Vial of Avalon Dew** (`bedivere_relic_dew`).
  */
 export const room2Neg2MistFenLeviathanBasin: RoomDefinition = {
   id: 'room_2_neg2_mist_fen_leviathan_basin',
@@ -331,24 +352,30 @@ export const room2Neg2MistFenLeviathanBasin: RoomDefinition = {
   areaId: 'm00_the_bog',
   regionId: 'region_belldor_outskirts',
   biomeId: 'belldor_bog',
-  title: 'Sunken Watchtower Mini-Dungeon (Sir Bors)',
-  bannerTitle: 'SUNKEN WATCHTOWER MINI-DUNGEON · SIR BORS & RELIC III',
-  landmarkLabel: 'WALLED VESTIBULE & ONE-WAY BOSS-GATED SANCTUM OF SIR BORS (VIAL OF AVALON DEW)',
-  cols: 18,
-  rows: 13,
+  title: 'Sunken Watchtower Boss Arena (Sir Bors)',
+  bannerTitle: 'SUNKEN WATCHTOWER BOSS ARENA · SIR BORS & RELIC III',
+  landmarkLabel: 'GRAND CITADEL KEEP OF SIR BORS (VIAL OF AVALON DEW)',
+  isWalledComplex: true,
+  cols: 28,
+  rows: 24,
   lighting: {
     safetyTier: 'hazard',
     ambientDarkness: 0.6,
     cornerShadowIntensity: 0.82,
-    playerVisionRadiusPx: 84,
+    playerVisionRadiusPx: 92,
     ambientTintColor: '#a855f7',
   },
   enemySpawnTypes: {
     K: 'bors_knight',
     W: 'bog_wurm',
+    o: 'orc_warrior',
   },
   miniDungeonSpec: {
+    id: 'mini_dng_sunken_watchtower_bors',
     miniDungeonId: 'mini_dng_sunken_watchtower_bors',
+    title: 'Sunken Watchtower (Sir Bors)',
+    entryRoomCoord: 'bog_bors_d1',
+    roomCoords: ['bog_bors_d1', 'bog_bors_d2', 'bog_bors_d3', 'bog_bors_d4', 'bog_bors_d5', 'bog_bors_d6', '2,-2'],
     oneWayEntry: true,
     bossGatedExit: true,
     resetOnLeaveBeforeBoss: true,
@@ -356,6 +383,7 @@ export const room2Neg2MistFenLeviathanBasin: RoomDefinition = {
     bossClearFlag: 'mini_dng_bors_cleared',
     relicRewardItemId: 'bedivere_relic_dew',
     lockedRetreatDir: 'W',
+    guardianName: 'Sir Bors & Mire Chieftain',
   },
   lootPool: {
     equipmentIds: ['ls900_swordspear', 'wz450_sparkstrike', 'm450_pilum', 'arc_conductor'],
@@ -363,23 +391,34 @@ export const room2Neg2MistFenLeviathanBasin: RoomDefinition = {
     equipmentDropChance: 0.9,
   },
   routes: {
-    W: { targetKeyCoord: '0,-2', routeTotal: 0 },
+    W: { targetKeyCoord: 'bog_bors_d6', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 2, ry: -2, startCx: 18, startCy: 3, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 2, ry: -2, startCx: 48, startCy: 5, chunksW: 3, chunksH: 3 },
   grid: [
-    '##################',
-    '#,,P,~~~~~~~~,P,,#',
-    '#,~~~~::::::~~~~,#',
-    '#,~~::::::::::~~,#',
-    '####:P::::::P:~~,#',
-    '::LG.:::K::::...:#',
-    ':::G.:::W::::...:#',
-    '####:P::::::P:~~,#',
-    '#,~~:::::::::V~~,#',
-    '#,~~~~::::::~~~~,#',
-    '#,,P,~~::::~~,P,,#',
-    '#,,,,..::::..,,,,#',
-    '##################',
+    '############################',
+    '#,,P,~~~~::::::::::~~~~,P,,#',
+    '#,~~~::::::::::::::::::~~~,#',
+    '::::::::::::::::::::::::~~,#',
+    '::::::P::::::::::::::P::~~,#',
+    '::::::::::::::::::::::::::,#',
+    '::::::o::::::::::::::W::::,#',
+    ':::::::::P::::::::P:::::::,#',
+    '::::::::::::::::::::::::::,#',
+    '::::::::::::::::::::::::~~,#',
+    '::::::::::P::::::P::::::~~,#',
+    '#,~~:::::::::K::::::::::~~,#',
+    '#,~~:::::::::W::::::::::~~,#',
+    '#,~~::::::P::::::P::::::~~,#',
+    '#,::::::::::::::::::::::::,#',
+    '#,::::::::::::::::::::::::,#',
+    '#,:::::::P::::::::P:::::::,#',
+    '#,::::o::::::::::::::o::::,#',
+    '#,::::::::::::::::::::::::,#',
+    '#,~~::P::::::::::::::P::~~,#',
+    '#,~~:::::::::V::::::::::~~,#',
+    '#,~~~::::::::::::::::::~~~,#',
+    '#,,P,~~~~::::::::::~~~~,P,,#',
+    '############################',
   ],
   cache: {
     scrap: 42,
@@ -422,16 +461,17 @@ export const room3Neg2FenWatchBridge: RoomDefinition = {
   routes: {
     E: { targetKeyCoord: '0,-2', routeTotal: 0 },
     S: { targetKeyCoord: '2,2', routeTotal: 0 },
+    N: { targetKeyCoord: '2,-1', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 3, ry: -2, startCx: 9, startCy: 3, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 3, ry: -2, startCx: 25, startCy: 14, chunksW: 2, chunksH: 2 },
   grid: [
     ',,,,,..::::..,,,',
     ',,,P,~~~~~~,P,,,',
     ',,~~~::::::~~~,,',
     ',,~~.::::::.~~,,',
     ',,~~.s::::o.~~,,',
-    '..,:::::::::...:',
-    '..,:::::::::...:',
+    '..,:::::::::::::',
+    '..,:::::::::::::',
     ',,~~.::::::.~~,,',
     ',,~~~::::::~~~,,',
     ',,,P,..::..,P,,,',
@@ -560,10 +600,9 @@ export const room3Neg1BogLoopHollow: RoomDefinition = {
     equipmentDropChance: 0.5,
   },
   routes: {
-    W: { targetKeyCoord: '2,0', routeTotal: 0 },
-    N: { targetKeyCoord: '2,-1', routeTotal: 0 },
+    N: { targetKeyCoord: '2,0', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 3, ry: -1, startCx: 21, startCy: 9, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 3, ry: -1, startCx: 55, startCy: 25, chunksW: 2, chunksH: 2 },
   grid: [
     ',,,,,..::::..,,,',
     ',,,~~~~,,~~~~,,,',
@@ -596,6 +635,7 @@ export const room30BogExitPerimeter: RoomDefinition = {
   title: 'Border Town South Gate & Bog Exit',
   bannerTitle: 'BORDER TOWN SOUTH GATE · LOCKED IRON GATEHOUSE',
   landmarkLabel: 'FORTIFIED BORDER TOWN GATEHOUSE (REQUIRES RUSTED GATE KEY)',
+  isWalledComplex: true,
   cols: 18,
   rows: 13,
   lighting: {
@@ -619,17 +659,18 @@ export const room30BogExitPerimeter: RoomDefinition = {
   routes: {
     N: { targetKeyCoord: '-3,0', routeTotal: 0 },
     E: { targetKeyCoord: '3,2', routeTotal: 0 },
+    W: { targetKeyCoord: '0,1', routeTotal: 0 },
     S: { targetKeyCoord: '4,0', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 3, ry: 0, startCx: 9, startCy: 12, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 3, ry: 0, startCx: 25, startCy: 24, chunksW: 2, chunksH: 2 },
   grid: [
     '#######::::#######',
     '#,,,..::::::..:::#',
     '#,,P,::::::::,::P#',
     '#,,,.~~~~~~..::::#',
     '#,;;.~~~~~~.s#:::#',
-    '#.....o......::::G',
-    '#............::::G',
+    '::::..o......::::G',
+    '::::.........::::G',
     '#............#:::#',
     '#,;;.~~~~~~..::::#',
     '#,,P,~~W~~~.,P:::#',
@@ -653,7 +694,7 @@ export const room32BogDungeonCampfire: RoomDefinition = {
   biomeId: 'belldor_bog',
   title: 'Bog Threshold Campfire & Dungeon Waygate',
   bannerTitle: 'BOG THRESHOLD CAMPFIRE & WALLED DUNGEON VESTIBULE',
-  landmarkLabel: 'EASTERN WAYSTATION HEARTH & WALLED DUNGEON VESTIBULE CONDUIT',
+  landmarkLabel: 'EASTERN WAYSTATION HEARTH & WALLED DUNGEON VESTIBULE CONDUIT (SOUTH TO DROWNED CHAPEL TRAIL)',
   cols: 18,
   rows: 13,
   lighting: {
@@ -677,9 +718,10 @@ export const room32BogDungeonCampfire: RoomDefinition = {
   routes: {
     W: { targetKeyCoord: '3,0', routeTotal: 0 },
     N: { targetKeyCoord: '0,0', routeTotal: 0 },
-    E: { targetKeyCoord: '4,0', routeTotal: 0 },
+    E: { targetKeyCoord: '1,1', routeTotal: 0 },
+    S: { targetKeyCoord: 'bog_tris_p1', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 3, ry: 2, startCx: 12, startCy: 12, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 3, ry: 2, startCx: 30, startCy: 24, chunksW: 2, chunksH: 2 },
   grid: [
     ',,,,,,..::::..,,,,',
     ',,,P,::::::::,P,,,',

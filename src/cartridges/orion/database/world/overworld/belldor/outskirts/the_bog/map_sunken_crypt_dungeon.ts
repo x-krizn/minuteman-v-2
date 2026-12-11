@@ -1138,7 +1138,9 @@ export const BOG_SUNKEN_CRYPT_DUNGEON_ROOMS: readonly RoomDefinition[] = [
   ...roundhouseEntries.map((e) => e.room),
 ];
 
-// Named room exports for direct imports & auto-discovery
+/**
+ * Individual `RoomDefinition` exports for the 20 Sunken Bog Crypts Looping Dungeon rooms (`dng_f1_r1`..`dng_f4_r4`), auto-discovered by `database/world/index.ts`.
+ */
 export const [
   roomDngF1R1,
   roomDngF1R2,
@@ -1162,6 +1164,9 @@ export const [
   roomDngF4R4,
 ] = loopingEntries.map((e) => e.room);
 
+/**
+ * Individual `RoomDefinition` exports for the 16 Linear Keep Dungeon rooms (`dng_lin_f1_r1`..`dng_lin_f4_r4`), auto-discovered by `database/world/index.ts`.
+ */
 export const [
   roomDngLinF1R1,
   roomDngLinF1R2,
@@ -1181,6 +1186,9 @@ export const [
   roomDngLinF4R4,
 ] = linearEntries.map((e) => e.room);
 
+/**
+ * Individual `RoomDefinition` exports for the 20 Roundhouse Vault Dungeon rooms (`dng_rnd_f1_a`..`dng_rnd_f2_l`), auto-discovered by `database/world/index.ts`.
+ */
 export const [
   roomDngRndF1A,
   roomDngRndF1B,

@@ -6,17 +6,47 @@
 import React, { useState } from 'react';
 import { soundSystem } from '../../../../engine/core/soundSystem';
 
+/**
+ * Props for `OrionPatchNotesPanel`, providing an optional `onBack` callback for returning to the Title or Pause menu. Supports the React overlay HUD.
+ */
 export interface OrionPatchNotesPanelProps {
   onBack?: () => void;
 }
 
-type PatchNotesSectionId = 'v212' | 'v211' | 'v21_systems' | 'tester_guide';
+type PatchNotesSectionId = 'v213' | 'v212' | 'v211' | 'v21_systems' | 'tester_guide';
 
 interface PatchBullet {
   title: string;
   summary: string;
   metricTag: string;
 }
+
+const V213_PATCH_ITEMS: PatchBullet[] = [
+  {
+    title: 'Expanded 62×50 Unified Sunken Bog Expanse & Refined Causeways',
+    metricTag: '620×450 TILES · 58 AUTHORED ROOMS',
+    summary:
+      'The Unified Sunken Bog Expanse has expanded from 26×18 chunks to 62×50 chunks (620×450 tiles across 58 authored rooms) with refined dry stone causeways, walled channels, and cleaner sightlines connecting all major landmarks.',
+  },
+  {
+    title: 'Expanded Dry-Ground Starting Clearing [-3,0]',
+    metricTag: '3×3 CHUNKS (26×22) · DRY SANCTUARY PAD',
+    summary:
+      'The Starting Clearing (-3,0) has been enlarged to a 3×3-chunk sanctuary centered on a broad dry-stone landing pad so new pilots always deploy solidly on dry ground free of corrosive bog water.',
+  },
+  {
+    title: 'Four Structured Campaign Mini-Dungeons & Dedicated 3×3 Boss Arenas',
+    metricTag: '4-ROOM APPROACH · 6-ROOM COMPLEX · 28×24 ARENA',
+    summary:
+      'Eastern Orc Ravine (1,0), Sunken Reliquary (-1,-2), Drowned Chapel (1,2), and Sunken Watchtower (2,-2) now each feature a 4-room approach path leading into a 6-room walled enemy-populated mini-dungeon and culminate in a dedicated 3×3-chunk (28×24) boss arena.',
+  },
+  {
+    title: 'Full Campfire Enemy & Boss Respawning',
+    metricTag: 'ALL FOES & BOSSES RESPAWN · SAFE PROGRESSION',
+    summary:
+      'Resting at any Campfire Waystation now respawns all enemies across the world—including regular patrols, elites, mini-dungeon garrisons, mini-bosses, relic guardians, Grail Knights, and Lady of the Lake pedestal re-summoning—while preserving story flags, opened gates, and unique quest relics without duplication.',
+  },
+];
 
 const V212_PATCH_ITEMS: PatchBullet[] = [
   {
@@ -138,17 +168,22 @@ const TESTER_GUIDE_ITEMS: PatchBullet[] = [
   },
 ];
 
+/**
+ * Renders the player-facing Patch Notes & Tester Briefing panel inside the Title Menu and Pause Menu. Supports the React overlay HUD.
+ */
 export const OrionPatchNotesPanel: React.FC<OrionPatchNotesPanelProps> = ({ onBack }) => {
-  const [activeTab, setActiveTab] = useState<PatchNotesSectionId>('v212');
+  const [activeTab, setActiveTab] = useState<PatchNotesSectionId>('v213');
 
   const items =
-    activeTab === 'v212'
-      ? V212_PATCH_ITEMS
-      : activeTab === 'v211'
-        ? V211_PATCH_ITEMS
-        : activeTab === 'v21_systems'
-          ? V21_OVERHAUL_ITEMS
-          : TESTER_GUIDE_ITEMS;
+    activeTab === 'v213'
+      ? V213_PATCH_ITEMS
+      : activeTab === 'v212'
+        ? V212_PATCH_ITEMS
+        : activeTab === 'v211'
+          ? V211_PATCH_ITEMS
+          : activeTab === 'v21_systems'
+            ? V21_OVERHAUL_ITEMS
+            : TESTER_GUIDE_ITEMS;
 
   return (
     <div className="flex-1 min-h-0 flex flex-col justify-between gap-2 text-[10px] font-mono text-[#e2e8f0] overflow-hidden">
@@ -159,11 +194,25 @@ export const OrionPatchNotesPanel: React.FC<OrionPatchNotesPanelProps> = ({ onBa
             PROJECT ORION — PATCH NOTES &amp; TESTER BRIEFING
           </div>
           <div className="text-[9px] text-[#94a3b8]">
-            Build v2.1.2 Vendor &amp; Forge Architecture Update · Player-Facing Overview
+            Build v2.1.3 Expanded Bog &amp; Campfire Respawn Update · Player-Facing Overview
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-1">
+          <button
+            type="button"
+            onClick={() => {
+              soundSystem.playSelect();
+              setActiveTab('v213');
+            }}
+            className={`px-2 py-1 rounded-xs text-[9px] font-bold border cursor-pointer transition-colors ${
+              activeTab === 'v213'
+                ? 'bg-[#1e293b] text-[#5eead4] border-[#14b8a6]'
+                : 'bg-[#090d16] text-[#94a3b8] border-[#1e293b] hover:border-[#475569]'
+            }`}
+          >
+            v2.1.3 Bog &amp; Respawn
+          </button>
           <button
             type="button"
             onClick={() => {
@@ -247,7 +296,7 @@ export const OrionPatchNotesPanel: React.FC<OrionPatchNotesPanelProps> = ({ onBa
 
       {/* Footer Bar */}
       <div className="pt-1.5 border-t border-[#1e293b] flex items-center justify-between text-[9px] text-[#94a3b8] shrink-0">
-        <span>ACTIVE BUILD: v2.1.2 · BELLDOR EXPEDITION</span>
+        <span>ACTIVE BUILD: v2.1.3 · BELLDOR EXPEDITION</span>
         {onBack && (
           <button
             type="button"

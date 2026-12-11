@@ -510,21 +510,23 @@ export const SatchelFeatsTab: React.FC<SatchelFeatsTabProps> = ({
     if (!initialFocusFeatId) return;
     const normId = normalizeCanonicalFeatId(initialFocusFeatId);
     const targetNode = nodeById.get(normId);
-    if (targetNode) {
-      setSelectedFeatId(targetNode.feat.id);
-      setIsInspectorOpen(true);
-      setExpandedGroups((prev) => ({
-        ...prev,
-        [targetNode.catalogGroup]: true,
-      }));
-      setTimeout(() => {
-        rowRefs.current[targetNode.feat.id]?.scrollIntoView({
-          behavior: 'smooth',
-          block: 'nearest',
-        });
-      }, 60);
-      if (onClearFocusFeatId) onClearFocusFeatId();
-    }
+    if (!targetNode) return;
+    setSelectedFeatId(targetNode.feat.id);
+    setIsInspectorOpen(true);
+    setExpandedGroups((prev) => ({
+      ...prev,
+      [targetNode.catalogGroup]: true,
+    }));
+    const scrollTimerId = window.setTimeout(() => {
+      rowRefs.current[targetNode.feat.id]?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'nearest',
+      });
+    }, 60);
+    if (onClearFocusFeatId) onClearFocusFeatId();
+    return () => {
+      window.clearTimeout(scrollTimerId);
+    };
   }, [initialFocusFeatId, nodeById, onClearFocusFeatId]);
 
   const dependentDownstreamNodes = useMemo(

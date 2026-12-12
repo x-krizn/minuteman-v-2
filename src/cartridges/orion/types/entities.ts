@@ -18,6 +18,26 @@ import type {
 import type { OrionState } from './state';
 
 /**
+ * Canonical tactical combat maneuver identifiers executed by Belldor enemies via `enemyTacticalAI.ts`.
+ */
+export type EnemyTacticalManeuverId =
+  | 'primary_strike'
+  | 'flank_ambush'
+  | 'mire_surge'
+  | 'corrosive_spit'
+  | 'suppression_burst'
+  | 'guard_break_slam'
+  | 'shield_charge'
+  | 'corona_pulse'
+  | 'counter_lunge'
+  | 'radiant_cleave'
+  | 'aux_volley'
+  | 'avalanche_surge'
+  | 'execution_lunge'
+  | 'arcane_blink_burst'
+  | 'arcane_lance';
+
+/**
  * Canonical Equipment, Hardware, Component, Gemstone, and Active Feat Loadout for an enemy combatant.
  * Governs both live combat behavior (weapon movesets, shield/armor stats, active feat modifiers)
  * and direct loadout-driven drop tables upon defeat.
@@ -153,6 +173,20 @@ export interface EnemyEntity {
   activeGuardTimer?: number;
   /** True when enemy's 2.A3 Selfless Sacrifice or lethal-save feat has already triggered */
   selflessSacrificeUsed?: boolean;
+  /** Currently telegraphed or executing tactical maneuver identifier */
+  activeManeuverId?: EnemyTacticalManeuverId;
+  /** Per-maneuver cooldown timers in seconds for tactical AI decisions */
+  tacticalCooldowns?: Record<string, number>;
+  /** Preferred lateral flanking/strafing direction (`1` clockwise, `-1` counter-clockwise) */
+  tacticalStrafeDir?: 1 | -1;
+  /** Remaining timer before flipping tactical strafe direction */
+  tacticalStrafeTimer?: number;
+  /** Active windup tell accent color for the current tactical maneuver */
+  tacticalTellColor?: string;
+  /** Damage multiplier enacted by the active tactical maneuver */
+  activeManeuverDamageMult?: number;
+  /** Inertia & guard-posture impulse multiplier enacted by the active tactical maneuver */
+  activeManeuverImpulseMult?: number;
 }
 
 /**

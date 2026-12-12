@@ -9,6 +9,14 @@ import {
   idlePatrolEnemy,
   stepEnemyWithCollision,
 } from '../../../systems/enemyHelpers';
+import {
+  beginEnemyManeuverWindup,
+  buildEnemyTacticalContext,
+  capturePlayerCombatSnapshot,
+  clearEnemyActiveManeuver,
+  evaluateEnemyTacticalDecision,
+  tickEnemyTacticalTimers,
+} from '../../../systems/enemyTacticalAI';
 import { EnemyEntity, EnemyWikiDefinition, OrionState } from '../../../types';
 
 function getOrcTarget(
@@ -95,6 +103,7 @@ export const orcWarriorEnemy: EnemyWikiDefinition = {
     g.fillRect(e.x + 6, axeY, 4, 5);
   },
   update(rooms, state: OrionState, e: EnemyEntity, dt: number) {
+    tickEnemyTacticalTimers(e, dt);
     if (e.stun > 0) {
       e.stun -= dt;
       return;
@@ -114,28 +123,114 @@ export const orcWarriorEnemy: EnemyWikiDefinition = {
         e.stateMaxTimer = 0.24;
         e.hasStruckThisAttack = false;
         const ang = e.attackAngle ?? Math.atan2(dy, dx);
-        stepEnemyWithCollision(rooms, state, e, Math.cos(ang) * 15, Math.sin(ang) * 15);
+        const mId = e.activeManeuverId;
+        const isGorgath = Boolean(e.spawnKey?.includes('bog_relic_boss_3'));
         state.bladeTrails = state.bladeTrails || [];
-        state.bladeTrails.push({
-          x: e.x,
-          y: e.y,
-          z: e.z,
-          angle: ang,
-          arcSpan: Math.PI * 0.85,
-          radius: 26,
-          width: 16,
-          style: 'chop',
-          color: '#fb923c',
-          coreColor: '#ffedd5',
-          life: 0.24,
-          maxLife: 0.24,
-          isEnemy: true,
-        });
-        if (target.isNpc && target.npcEntity && dist < 24) {
-          target.npcEntity.frame.integrity = Math.max(
-            0,
-            target.npcEntity.frame.integrity - e.damage
+
+        if (mId === 'aux_volley') {
+          // Dorsal Bandolier concussive burst (Warrior) or LN-1200 Avalanche rocket salvo (Gorgath)
+          state.bladeTrails.push({
+            x: e.x,
+            y: e.y,
+            z: e.z,
+            angle: ang,
+            arcSpan: Math.PI * 0.65,
+            radius: 18,
+            style: 'volley',
+            color: isGorgath ? '#ef4444' : '#fb923c',
+            coreColor: '#fef3c7',
+            life: 0.22,
+            maxLife: 0.22,
+            isEnemy: true,
+          });
+          const offsets = isGorgath ? [-0.26, 0, 0.26] : [-0.14, 0.14];
+          for (const offset of offsets) {
+            const pa = ang + offset;
+            state.projectiles.push({
+              x: e.x + Math.cos(pa) * 9,
+              y: e.y + Math.sin(pa) * 9,
+              z: 7,
+              vx: Math.cos(pa) * (isGorgath ? 86 : 78),
+              vy: Math.sin(pa) * (isGorgath ? 86 : 78),
+              vz: 0,
+              damage: Math.max(8, Math.round(e.damage * (isGorgath ? 0.85 : 0.72))),
+              damageType: 'Blast',
+              isPlayer: false,
+              life: 1.3,
+              radius: isGorgath ? 3.6 : 2.8,
+              color: isGorgath ? '#ef4444' : '#fb923c',
+              trailColor: '#b91c1c',
+              lightRadius: isGorgath ? 20 : 14,
+              visualShape: isGorgath ? 'rocket' : 'blast_shell',
+            });
+          }
+        } else {
+          const lungeDist =
+            mId === 'avalanche_surge' ? 26 : mId === 'guard_break_slam' ? 19 : 15;
+          stepEnemyWithCollision(
+            rooms,
+            state,
+            e,
+            Math.cos(ang) * lungeDist,
+            Math.sin(ang) * lungeDist
           );
+          state.bladeTrails.push({
+            x: e.x,
+            y: e.y,
+            z: e.z,
+            angle: ang,
+            arcSpan: mId === 'guard_break_slam' ? Math.PI * 0.92 : Math.PI * 0.85,
+            radius: mId === 'avalanche_surge' ? 30 : 26,
+            width: mId === 'guard_break_slam' ? 20 : 16,
+            style: mId === 'guard_break_slam' || mId === 'avalanche_surge' ? 'slam' : 'chop',
+            color: mId === 'avalanche_surge' ? '#ef4444' : '#fb923c',
+            coreColor: '#ffedd5',
+            life: 0.26,
+            maxLife: 0.26,
+            isEnemy: true,
+          });
+          if (mId === 'avalanche_surge') {
+            state.bladeTrails.push({
+              x: e.x,
+              y: e.y,
+              z: e.z,
+              angle: ang,
+              arcSpan: Math.PI * 2,
+              radius: 30,
+              style: 'shockwave',
+              color: '#ef4444',
+              coreColor: '#fecaca',
+              life: 0.28,
+              maxLife: 0.28,
+              isEnemy: true,
+            });
+            for (const offset of [-0.35, 0.35]) {
+              const pa = ang + offset;
+              state.projectiles.push({
+                x: e.x + Math.cos(pa) * 10,
+                y: e.y + Math.sin(pa) * 10,
+                z: 7,
+                vx: Math.cos(pa) * 82,
+                vy: Math.sin(pa) * 82,
+                vz: 0,
+                damage: Math.max(8, Math.round(e.damage * 0.75)),
+                damageType: 'Blast',
+                isPlayer: false,
+                life: 1.1,
+                radius: 3.2,
+                color: '#ef4444',
+                trailColor: '#991b1b',
+                lightRadius: 18,
+                visualShape: 'rocket',
+              });
+            }
+          }
+          if (target.isNpc && target.npcEntity && dist < 26) {
+            target.npcEntity.frame.integrity = Math.max(
+              0,
+              target.npcEntity.frame.integrity - e.damage
+            );
+          }
         }
       }
       return;
@@ -145,8 +240,8 @@ export const orcWarriorEnemy: EnemyWikiDefinition = {
       e.stateTimer -= dt;
       if (e.stateTimer <= 0) {
         e.state = 'recovery';
-        e.stateTimer = 0.7;
-        e.stateMaxTimer = 0.7;
+        e.stateTimer = e.activeManeuverId === 'aux_volley' ? 0.56 : 0.7;
+        e.stateMaxTimer = e.stateTimer;
       }
       return;
     }
@@ -156,53 +251,34 @@ export const orcWarriorEnemy: EnemyWikiDefinition = {
       if (e.stateTimer <= 0) {
         e.state = 'idle';
         e.attackCd = this.attackCooldownSec;
+        clearEnemyActiveManeuver(e);
       }
       return;
     }
 
-    if (!target.isNpc && !canEnemyDetectPlayer(rooms, state, e, 84)) {
+    if (!target.isNpc && !canEnemyDetectPlayer(rooms, state, e, 96)) {
       idlePatrolEnemy(rooms, state, e, dt, 8);
       return;
     }
 
     e.dir = getDirFromVector(dx, dy);
+    const playerSnap = capturePlayerCombatSnapshot(state);
+    const tCtx = buildEnemyTacticalContext(rooms, state, e, target);
+    const decision = evaluateEnemyTacticalDecision(tCtx, playerSnap);
 
-    if (dist <= 26 && e.attackCd <= 0) {
-      e.state = 'windup';
-      e.stateTimer = this.tellDurationSec;
-      e.stateMaxTimer = this.tellDurationSec;
-      e.attackAngle = Math.atan2(dy, dx);
-      e.hasStruckThisAttack = false;
+    if (decision.maneuver) {
+      beginEnemyManeuverWindup(state, e, decision.maneuver);
       return;
     }
 
-    // Lore behavior: Orc Warrior intercepts the line between a wounded Orc Scout and the player
-    const woundedScout = state.enemies.find(
-      (ally) =>
-        ally.type === 'orc_scout' &&
-        ally.frame.integrity > 0 &&
-        ally.frame.integrity < ally.frame.maxIntegrity * 0.7 &&
-        Math.hypot(ally.x - e.x, ally.y - e.y) < 95
-    );
-    let moveDx = dx / dist;
-    let moveDy = dy / dist;
-    if (woundedScout && dist > 28) {
-      const screenX = (woundedScout.x + state.x) * 0.5;
-      const screenY = (woundedScout.y + state.y) * 0.5;
-      const sdx = screenX - e.x;
-      const sdy = screenY - e.y;
-      const sDist = Math.hypot(sdx, sdy) || 1;
-      moveDx = (moveDx * 0.65 + (sdx / sDist) * 0.35);
-      moveDy = (moveDy * 0.65 + (sdy / sDist) * 0.35);
-    }
-
-    if (dist > 16) {
+    if (decision.moveSpeedMult > 0) {
+      const step = e.speed * decision.moveSpeedMult * dt;
       stepEnemyWithCollision(
         rooms,
         state,
         e,
-        moveDx * e.speed * dt,
-        moveDy * e.speed * dt
+        decision.moveDirX * step,
+        decision.moveDirY * step
       );
     }
   },

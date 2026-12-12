@@ -1333,7 +1333,7 @@ export function evaluateChassisExteriorArmorHarmonics(params: {
 }
 
 /**
- * Formats a `StatDelta` into concise human-readable UI badges (e.g. `['+18 Shield', '+6% Shield Regen', '-8 Armor DUR']`).
+ * Formats a `StatDelta` into concise human-readable UI badges (e.g. `['+18 Shield', '+6% Shield Wait Speed', '-8 Armor DUR']`).
  */
 export function formatStatDeltaBadges(delta?: StatDelta | null): string[] {
   if (!delta) return [];
@@ -1360,7 +1360,7 @@ export function formatStatDeltaBadges(delta?: StatDelta | null): string[] {
   fmtInt(delta.armorRating, 'Armor RTG');
   fmtInt(delta.armorThreshold, 'Armor THR');
   fmtInt(delta.shieldCapacity, 'Shield');
-  fmtPct(delta.shieldRechargeRatePct, 'Shield Regen');
+  fmtPct(delta.shieldRechargeRatePct, 'Shield Wait Speed');
   fmtPct(delta.shieldRechargeDelayPct, 'Shield Delay');
   fmtInt(delta.stability, 'Stability');
   fmtInt(delta.chargeStability, 'Charge Stability');

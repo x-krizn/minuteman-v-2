@@ -3048,6 +3048,7 @@ export function executeActionPayload(
     restorePlayerLayer1Shield(state, 35, {
       canReigniteBrokenBasicField: true,
       endEnergyCooldown: true,
+      resetRechargeDelay: true,
       restoreGuardPosture: true,
       postureAmount: 35,
       overloadImmunitySec: 2.0,
@@ -3084,6 +3085,7 @@ export function executeActionPayload(
       restorePlayerLayer1Shield(state, utilDef.shieldRestore, {
         canReigniteBrokenBasicField: true,
         endEnergyCooldown: true,
+        resetRechargeDelay: true,
         restoreGuardPosture: true,
         postureAmount: 30,
         overloadImmunitySec: 2.0,

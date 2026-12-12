@@ -76,6 +76,7 @@ import {
 import {
   activateAssignedBAction,
   applyDamageToLayers,
+  computeEnergyShieldNoDamageDelaySec,
   getEffectiveBActionId,
   restorePlayerLayer1Shield,
   triggerEntityFlash,
@@ -1323,10 +1324,17 @@ export function syncStateGates(state: OrionState): OrionCapabilityGates {
       basePool + totalHardwareShield + (eModProf?.energyShieldPoolDelta || 0) + featPoolBonus
     );
     const baseChargeRate = eDef?.energyChargeRatePerSec ?? 12;
-    const chargeRateMult =
-      (eModProf?.chargeRateMultiplier || 1.0) *
-      (activeFeats.includes('thermal_siphon') && state.heat >= 50 ? 1.25 : 1.0);
-    const chargeRatePerSec = Number((baseChargeRate * chargeRateMult).toFixed(2));
+    const chargeRatePerSec = Number(baseChargeRate.toFixed(2));
+    const noDamageRechargeDelaySec = computeEnergyShieldNoDamageDelaySec({
+      componentChargeRateMult: eModProf?.chargeRateMultiplier || 1.0,
+      hardwareRechargeRateMult: hwStats.shieldRechargeRateMult,
+      hardwareRechargeDelayMult: hwStats.shieldRechargeDelayMult,
+      hasEmpoweredWard:
+        activeFeats.includes('empowered_ward') || activeFeats.includes('overclocked_ward'),
+      hasThermalSiphonHot: activeFeats.includes('thermal_siphon') && state.heat >= 50,
+      hasMediumArmorDelayPenalty: activeFeats.includes('tree1_medium_armor'),
+      hasRadiantWardFlarePenalty: activeFeats.includes('radiant_ward_flare'),
+    });
     const effectiveRatio =
       eModProf?.heatRechargeRatioOverride ?? eDef?.energyHeatEfficiencyRatio ?? 4;
     const heatPerShieldRatio = effectiveRatio > 0 ? Number((1 / effectiveRatio).toFixed(4)) : 0.25;
@@ -1343,6 +1351,7 @@ export function syncStateGates(state: OrionState): OrionCapabilityGates {
     state.shields.type = 'energy';
     state.shields.maxEnergyPool = targetEnergyPool;
     state.shields.chargeRatePerSec = chargeRatePerSec;
+    state.shields.noDamageRechargeDelaySec = noDamageRechargeDelaySec;
     state.shields.heatPerShieldRatio = heatPerShieldRatio;
     state.shields.snapRatio = snapRatio;
     state.shields.flatEnergyDamageReduction = flatEnergyDamageReduction;
@@ -1355,6 +1364,7 @@ export function syncStateGates(state: OrionState): OrionCapabilityGates {
       state.shields.cooldownTimer = 0;
       state.shields.overloaded = false;
       state.shields.overloadTimer = 0;
+      state.shields.rechargeDelay = 0;
     } else if (state.shields.maxCapacity !== targetEnergyPool) {
       const diff = targetEnergyPool - state.shields.maxCapacity;
       state.shields.maxCapacity = targetEnergyPool;

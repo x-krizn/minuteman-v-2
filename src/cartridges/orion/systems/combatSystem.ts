@@ -31,6 +31,12 @@ import {
 import { updateBladeTrails } from './renderSystem';
 import { cycleTargetLock, triggerEntityFlash } from './combat/combatHelpers';
 import { applyDamageToLayers, resolveEnemyMeleeAttacks } from './combat/damageSystem';
+import {
+  BASE_ENERGY_SHIELD_NO_DAMAGE_DELAY_SEC,
+  computeEnergyShieldNoDamageDelaySec,
+  isAdvancedEnergyShieldState,
+  tickAdvancedEnergyShield,
+} from './combat/energyShieldLogic';
 import { executeBasicAttackShot, firePrimarySalvoShot } from './combat/projectileSystem';
 import {
   activateAssignedLHoldAction,
@@ -46,6 +52,7 @@ import {
 
 export * from './combat/combatHelpers';
 export * from './combat/damageSystem';
+export * from './combat/energyShieldLogic';
 export * from './combat/projectileSystem';
 export * from './combat/skillExecution';
 export {
@@ -567,74 +574,53 @@ export function updateCombat(
   }
 
   // ─── v2.1 / v2.1.1 Three-Class Shield Frame Tick (§6.2 & v2.1.1 §1.2) ──────
-  // 1. Advanced Energy Shield Tick (Slot 3 Aux Projector)
+  // 1. Advanced Energy Shield Tick (Slot 3 Aux Projector — Broken Cooldown OR Modified 10s No-Damage Window -> Heat Charging)
   if (state.shields.mode === 'advanced_energy') {
-    const maxPool = Math.max(1, state.shields.maxEnergyPool ?? state.shields.maxCapacity);
-    state.shields.maxCapacity = maxPool;
-    state.shields.maxEnergyPool = maxPool;
-
-    // Sync if external code (e.g. Campfire/Waygate rest) reset overloaded = false & capacity = maxCapacity
-    if (!state.shields.overloaded && state.shields.energyPhase === 'cooldown') {
-      state.shields.cooldownTimer = 0;
-      state.shields.energyPhase =
-        state.shields.capacity >= maxPool ? 'active' : 'heat_charging';
+    const slot3Id = state.equipmentSlots?.slot3 || '';
+    // Keep live Thermal Siphon (Heat >= 50) no-damage delay modifier synchronized dynamically
+    if (equipped.includes('thermal_siphon') && slot3Id) {
+      const hwStats = resolveEquippedHardwareStats(state);
+      const eModProf = getWeaponGemCombatModifiers(state, slot3Id).modificationProfile;
+      state.shields.noDamageRechargeDelaySec = computeEnergyShieldNoDamageDelaySec({
+        componentChargeRateMult: eModProf?.chargeRateMultiplier || 1.0,
+        hardwareRechargeRateMult: hwStats.shieldRechargeRateMult,
+        hardwareRechargeDelayMult: hwStats.shieldRechargeDelayMult,
+        hasEmpoweredWard:
+          equipped.includes('empowered_ward') || equipped.includes('overclocked_ward'),
+        hasThermalSiphonHot: state.heat >= 50,
+        hasMediumArmorDelayPenalty: equipped.includes('tree1_medium_armor'),
+        hasRadiantWardFlarePenalty: equipped.includes('radiant_ward_flare'),
+      });
     }
 
-    if (state.shields.energyPhase === 'cooldown' || state.shields.overloaded) {
-      const nextCd = Math.max(
-        0,
-        (state.shields.cooldownTimer ?? state.shields.overloadTimer ?? 0) - dt
-      );
-      state.shields.cooldownTimer = nextCd;
-      state.shields.overloadTimer = nextCd;
-      if (nextCd <= 0) {
-        state.shields.overloaded = false;
-        state.shields.cooldownTimer = 0;
-        state.shields.overloadTimer = 0;
-        const snapRatio = state.shields.snapRatio ?? 0.3;
-        const snapAmount = Math.max(1, Math.floor(maxPool * snapRatio));
-        state.shields.capacity = Math.min(maxPool, snapAmount);
-        state.shields.energyPool = state.shields.capacity;
-        state.shields.energyPhase =
-          state.shields.capacity >= maxPool ? 'active' : 'heat_charging';
-        // CL-150 Ward Mote (shield_07_mote / cl150_ward_mote): cleanses 1 active DoT / restriction on post-cooldown snap
-        const slot3Id = state.equipmentSlots?.slot3 || '';
-        if (slot3Id.includes('shield_07_mote') || slot3Id.includes('cl150_ward_mote')) {
-          state.recoilRestrictionTimer = 0;
-        }
-        triggerEntityFlash(state, '#38bdf8', 0.12, 'shield');
-      }
-    } else if (state.shields.capacity < maxPool) {
-      state.shields.energyPhase = 'heat_charging';
-      // Reactor Overheat Lockout Rule (§3.2): pauses charging when Reactor hits 100% Heat until Heat drops below 80%
-      if (state.heat >= state.maxHeat) {
-        state.actionCooldowns['eshield_overheat_pause'] = 1;
-      } else if (state.heat < state.maxHeat * 0.8) {
-        state.actionCooldowns['eshield_overheat_pause'] = 0;
-      }
-      const isOverheatPaused = (state.actionCooldowns['eshield_overheat_pause'] || 0) > 0;
-      if (!isOverheatPaused) {
-        const chargeRate = state.shields.chargeRatePerSec || 12;
-        const deltaS = Math.min(maxPool - state.shields.capacity, chargeRate * dt);
-        state.shields.capacity = Math.min(maxPool, state.shields.capacity + deltaS);
-        state.shields.energyPool = state.shields.capacity;
+    // Reactor Overheat Lockout Rule (§3.2): pauses charging when Reactor hits 100% Heat until Heat drops below 80%
+    if (state.heat >= state.maxHeat) {
+      state.actionCooldowns['eshield_overheat_pause'] = 1;
+    } else if (state.heat < state.maxHeat * 0.8) {
+      state.actionCooldowns['eshield_overheat_pause'] = 0;
+    }
+    const isOverheatPaused = (state.actionCooldowns['eshield_overheat_pause'] || 0) > 0;
+    const zeroHeatCharge =
+      equipped.includes('unfaltering') ||
+      equipped.includes('hardening_light') ||
+      (equipped.includes('infinite_wellspring') && state.energy > state.maxEnergy * 0.25);
 
-        const zeroHeatCharge =
-          equipped.includes('unfaltering') ||
-          equipped.includes('hardening_light') ||
-          (equipped.includes('infinite_wellspring') &&
-            state.energy > state.maxEnergy * 0.25);
-        if (!zeroHeatCharge && deltaS > 0) {
-          const heatRatio = state.shields.heatPerShieldRatio ?? 0.25;
-          state.heat = Math.min(state.maxHeat, state.heat + deltaS * heatRatio);
-        }
-        if (state.shields.capacity >= maxPool) {
-          state.shields.energyPhase = 'active';
-        }
+    const tickRes = tickAdvancedEnergyShield(state.shields, dt, {
+      overheatPaused: isOverheatPaused,
+      zeroHeatCharge,
+      fallbackChargeRatePerSec: 12,
+      fallbackNoDamageDelaySec: BASE_ENERGY_SHIELD_NO_DAMAGE_DELAY_SEC,
+    });
+
+    if (tickRes.snappedOnline) {
+      // CL-150 Ward Mote (shield_07_mote / cl150_ward_mote): cleanses 1 active DoT / restriction on post-cooldown snap
+      if (slot3Id.includes('shield_07_mote') || slot3Id.includes('cl150_ward_mote')) {
+        state.recoilRestrictionTimer = 0;
       }
-    } else {
-      state.shields.energyPhase = 'active';
-      state.shields.energyPool = maxPool;
+      triggerEntityFlash(state, '#38bdf8', 0.12, 'shield');
+    }
+    if (tickRes.heatAdded > 0) {
+      state.heat = Math.min(state.maxHeat, state.heat + tickRes.heatAdded);
     }
   } else {
     // 2. Basic Aether Field Tick (Default When Slot 3 Has No Advanced Energy Shield)
@@ -752,31 +738,14 @@ export function updateCombat(
     }
   }
 
-  // 4. Enemy Layer 1 Shield Tick (Enemy Energy Shields follow v2.1 Cooldown -> 30% Snap -> Recharge)
+  // 4. Enemy Layer 1 Shield Tick (Unified Unification Law: identical broken-or-10s-no-damage state machine as pilot)
   for (const e of state.enemies) {
     if (e.frame.integrity <= 0) continue;
-    if (e.shields.type === 'energy' && e.shields.maxCapacity > 0) {
-      if (e.shields.overloaded) {
-        e.shields.overloadTimer = Math.max(0, (e.shields.overloadTimer || 0) - dt);
-        e.shields.cooldownTimer = e.shields.overloadTimer;
-        if (e.shields.overloadTimer <= 0) {
-          e.shields.overloaded = false;
-          e.shields.energyPhase = 'heat_charging';
-          const snapAmt = Math.max(1, Math.floor(e.shields.maxCapacity * 0.3));
-          e.shields.capacity = snapAmt;
-          e.shields.energyPool = snapAmt;
-        }
-      } else if (e.shields.capacity < e.shields.maxCapacity) {
-        const eChargeRate = e.shields.chargeRatePerSec || 10;
-        e.shields.capacity = Math.min(
-          e.shields.maxCapacity,
-          e.shields.capacity + eChargeRate * dt
-        );
-        e.shields.energyPool = e.shields.capacity;
-        if (e.shields.capacity >= e.shields.maxCapacity) {
-          e.shields.energyPhase = 'active';
-        }
-      }
+    if (isAdvancedEnergyShieldState(e.shields) && e.shields.maxCapacity > 0) {
+      tickAdvancedEnergyShield(e.shields, dt, {
+        fallbackChargeRatePerSec: 10,
+        fallbackNoDamageDelaySec: BASE_ENERGY_SHIELD_NO_DAMAGE_DELAY_SEC,
+      });
     }
   }
 

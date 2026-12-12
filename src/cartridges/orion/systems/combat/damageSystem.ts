@@ -42,6 +42,11 @@ import {
   PositionalHitQuality,
   triggerEntityFlash,
 } from './combatHelpers';
+import {
+  BASE_ENERGY_SHIELD_NO_DAMAGE_DELAY_SEC,
+  interruptEnergyShieldOnDamage,
+  isAdvancedEnergyShieldState,
+} from './energyShieldLogic';
 
 /**
  * Duration in seconds (`0.34` `s`) after raising a shield during which incoming hits trigger a Perfect Block (`mechanics-v1.md §5`).
@@ -62,6 +67,8 @@ export interface DamageLayerOptions {
   durShredMultiplier?: number;
   /** Layer 1 Shield damage multiplier from weapon components */
   shieldDamageMultiplier?: number;
+  /** Optional extra seconds added to an energy shield's no-damage recharge delay on hit */
+  shieldRegenDebuffSec?: number;
   /** True when Excalibur's Sovereign's Decree or 4.X3 Dimensional Strike bypasses Layer 1 Shields */
   bypassShields?: boolean;
   /** True when defender is actively guarding with a Physical Shield within their frontal guard cone (or passive 50% dash/fire guard) */
@@ -252,6 +259,7 @@ export function restorePlayerLayer1Shield(
   options?: {
     canReigniteBrokenBasicField?: boolean;
     endEnergyCooldown?: boolean;
+    resetRechargeDelay?: boolean;
     restoreGuardPosture?: boolean;
     postureAmount?: number;
     overloadImmunitySec?: number;
@@ -267,6 +275,7 @@ export function restorePlayerLayer1Shield(
       s.cooldownTimer = 0;
       s.overloaded = false;
       s.overloadTimer = 0;
+      s.rechargeDelay = 0;
     }
     if (s.energyPhase !== 'cooldown' && !s.overloaded) {
       const curP = s.energyPool ?? s.capacity;
@@ -277,6 +286,10 @@ export function restorePlayerLayer1Shield(
       s.maxEnergyPool = maxP;
       if (nextP >= maxP) {
         s.energyPhase = 'active';
+        s.rechargeDelay = 0;
+      } else if (options?.resetRechargeDelay) {
+        s.rechargeDelay = 0;
+        s.energyPhase = 'heat_charging';
       }
     }
   } else {
@@ -376,19 +389,27 @@ export function applyDamageToLayers(
   const compDurShredMult = options?.durShredMultiplier ?? 1.0;
   const compShieldDmgMult = options?.shieldDamageMultiplier ?? 1.0;
 
+  const isAdvancedEnergy = isAdvancedEnergyShieldState(shields);
+
   // 1. LAYER 1 SHIELD & ACTIVE GUARD RESOLUTION (v2.1 / v2.1.1 Three-Class Shield Architecture)
   // Step 1: Layer 1 Bypass Evaluation (Excalibur BYPASS_LAYER1_SHIELDS or 4.X3 Dimensional Strike)
   if (!options?.bypassShields) {
-    const isAdvancedEnergy =
-      shields.mode === 'advanced_energy' || (!shields.mode && shields.type === 'energy');
-
     if (isAdvancedEnergy) {
       // Branch A — Pilot or Enemy has an Advanced Energy Shield
       const maxPool = Math.max(1, shields.maxEnergyPool ?? shields.maxCapacity ?? 1);
       // Keep energyPool & capacity synchronized if external code mutated capacity/overloaded
       if (!shields.overloaded && shields.energyPhase === 'cooldown') {
-        shields.energyPhase = shields.capacity >= maxPool ? 'active' : 'heat_charging';
         shields.cooldownTimer = 0;
+        if (shields.capacity >= maxPool) {
+          shields.energyPhase = 'active';
+          shields.rechargeDelay = 0;
+        } else {
+          shields.energyPhase = 'standby';
+          if ((shields.rechargeDelay || 0) <= 0) {
+            shields.rechargeDelay =
+              shields.noDamageRechargeDelaySec ?? BASE_ENERGY_SHIELD_NO_DAMAGE_DELAY_SEC;
+          }
+        }
       }
       const currentPool = Math.max(0, shields.capacity);
       shields.energyPool = currentPool;
@@ -423,6 +444,7 @@ export function applyDamageToLayers(
           shields.energyPool = 0;
           shields.energyPhase = 'cooldown';
           shields.overloaded = true;
+          shields.rechargeDelay = 0;
           const baseCd = Math.max(1, Math.floor(maxPool / 50));
           const cdSec = Math.max(1, baseCd);
           shields.cooldownTimer = cdSec;
@@ -430,11 +452,15 @@ export function applyDamageToLayers(
           spawnParticles?.(10, '#c084fc', 'SHIELD BREAK');
           options?.onFlash?.('#c084fc', 0.18, 'shield_break');
           options?.onEnergyShieldBreak?.();
-        } else if (remaining === 0) {
-          const shieldColor = damageType === 'Pulse' ? '#38bdf8' : '#77c7ff';
-          spawnParticles?.(5, shieldColor, '');
-          options?.onFlash?.('#38bdf8', 0.1, 'shield');
-          return { absorbedByShield, stoppedByArmor: false, frameDamage: 0 };
+        } else {
+          // Unbroken shield took damage: cancel any active heat_charging & reset modified 10s no-damage countdown
+          interruptEnergyShieldOnDamage(shields, options?.shieldRegenDebuffSec || 0);
+          if (remaining === 0) {
+            const shieldColor = damageType === 'Pulse' ? '#38bdf8' : '#77c7ff';
+            spawnParticles?.(5, shieldColor, '');
+            options?.onFlash?.('#38bdf8', 0.1, 'shield');
+            return { absorbedByShield, stoppedByArmor: false, frameDamage: 0 };
+          }
         }
       }
     } else {
@@ -526,6 +552,9 @@ export function applyDamageToLayers(
       options?.onFlash?.('#38bdf8', 0.1, 'shield');
       return { absorbedByShield, stoppedByArmor: false, frameDamage: 0 };
     }
+  } else if (isAdvancedEnergy) {
+    // Even if an attack bypasses Layer 1 Shields, taking damage cancels unbroken heat_charging and resets the 10s no-damage timer
+    interruptEnergyShieldOnDamage(shields, options?.shieldRegenDebuffSec || 0);
   }
 
   // 2. ARMOR LAYER (Ablative, Reactive, Hardened, Layered vs 6 Damage Types)
@@ -891,10 +920,28 @@ export function resolveEnemyMeleeAttacks(
       !e.hasStruckThisAttack &&
       (state.dashIFrameTimer || 0) <= 0
     ) {
+      const mId = e.activeManeuverId;
+      // Pure ranged tactical maneuvers resolve via their spawned projectiles, not melee body contact
+      if (
+        mId === 'aux_volley' ||
+        mId === 'corrosive_spit' ||
+        mId === 'suppression_burst' ||
+        mId === 'radiant_cleave' ||
+        mId === 'arcane_lance'
+      ) {
+        continue;
+      }
+
       const ang = e.attackAngle ?? Math.atan2(state.y - e.y, state.x - e.x);
       let isHit = false;
 
-      if (e.type === 'bors_knight') {
+      if (mId === 'corona_pulse' || mId === 'arcane_blink_burst') {
+        isHit = Math.hypot(state.x - e.x, state.y - e.y) <= 32;
+      } else if (mId === 'execution_lunge' || mId === 'shield_charge') {
+        isHit = isTargetInThrustCorridor(e.x, e.y, ang, 34, 14, state.x, state.y);
+      } else if (mId === 'avalanche_surge' || mId === 'guard_break_slam') {
+        isHit = isTargetInImpactZone(e.x, e.y, ang, 14, 24, state.x, state.y);
+      } else if (e.type === 'bors_knight') {
         if (e.enraged) {
           // Enraged Sir Bors: Long linear piercing execution lunge corridor
           isHit = isTargetInThrustCorridor(e.x, e.y, ang, 34, 13, state.x, state.y);
@@ -935,7 +982,11 @@ export function resolveEnemyMeleeAttacks(
         e.stateTimer = 0.05;
         const enemyLoadoutProf = resolveEnemyLoadoutCombatProfile(e, state);
         const hitDmgType = enemyLoadoutProf.effectiveDamageType;
-        let hitDamage = Math.round(e.damage * enemyLoadoutProf.outgoingDamageMult);
+        const maneuverDmgMult = e.activeManeuverDamageMult ?? 1.0;
+        let hitDamage = Math.max(
+          1,
+          Math.round(e.damage * maneuverDmgMult * enemyLoadoutProf.outgoingDamageMult)
+        );
         if (e.type === 'bors_knight') {
           e.hitsLanded = (e.hitsLanded || 0) + 1;
           hitDamage = Math.round(hitDamage * (1 + 0.1 * (e.hitsLanded - 1)));
@@ -1154,6 +1205,18 @@ export function resolveEnemyMeleeAttacks(
 
           if (isShieldBlock && (state.shields.physicalGuardValue || 0) > 0) {
             // v2.1 Physical Shield Active Guard: resolved inside applyDamageToLayers via flat physicalGuardValue (-X) & Guard Posture drain
+            const maneuverImpMult = e.activeManeuverImpulseMult ?? 1.0;
+            const guardEProf = resolveEnemyInertiaProfile(e);
+            const blockedImpulseJ =
+              computeMeleeImpulse(
+                guardEProf.attackWeight,
+                guardEProf.attackSpeed,
+                guardEProf.baseWeight,
+                Math.max(0.35, e.currentMu || 0),
+                guardEProf.commitment
+              ) *
+              enemyLoadoutProf.impulseMultiplier *
+              maneuverImpMult;
             applyDamageToLayers(
               state.shields,
               state.armor,
@@ -1164,6 +1227,7 @@ export function resolveEnemyMeleeAttacks(
               buildPlayerDamageLayerOptions(state, ctx, {
                 activePhysicalGuard: true,
                 physicalGuardMultiplier: 1.0,
+                incomingImpulseJ: blockedImpulseJ,
                 thrPierceDelta: enemyLoadoutProf.thrPierceDelta,
                 durShredMultiplier: enemyLoadoutProf.durShredMultiplier,
                 shieldDamageMultiplier: enemyLoadoutProf.shieldDamageMultiplier,
@@ -1197,13 +1261,22 @@ export function resolveEnemyMeleeAttacks(
         const eProf = resolveEnemyInertiaProfile(e);
         const impDx = Math.cos(ang);
         const impDy = Math.sin(ang);
-        // Enemies lunging/charging into their attack (Percival shield rush, Bors lunge) carry forward momentum μ
+        // Enemies lunging/charging into their attack (Percival/Knight shield charge, Bors lunge, Gorgath avalanche) carry forward momentum μ
+        const isChargingManeuver =
+          e.activeManeuverId === 'shield_charge' ||
+          e.activeManeuverId === 'avalanche_surge' ||
+          e.activeManeuverId === 'execution_lunge' ||
+          e.activeManeuverId === 'mire_surge' ||
+          e.activeManeuverId === 'guard_break_slam';
         const enemyAttackMu =
-          e.type === 'percival_knight' || (e.type === 'bors_knight' && e.enraged)
+          isChargingManeuver ||
+          e.type === 'percival_knight' ||
+          (e.type === 'bors_knight' && e.enraged)
             ? 0.9
             : Math.max(0.25, e.currentMu || 0);
         // I. Shock Dampening: When active, boosters actuate to counter-act incoming hit inertia (-35%)
         const shockDampMult = isShockDampeningActive ? 0.65 : 1.0;
+        const maneuverImpulseMult = e.activeManeuverImpulseMult ?? 1.0;
         const impulseJ =
           computeMeleeImpulse(
             eProf.attackWeight,
@@ -1213,6 +1286,7 @@ export function resolveEnemyMeleeAttacks(
             eProf.commitment
           ) *
           enemyLoadoutProf.impulseMultiplier *
+          maneuverImpulseMult *
           shockDampMult;
 
         const playerProf = resolvePlayerInertiaProfile(state);

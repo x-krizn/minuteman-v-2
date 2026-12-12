@@ -10,6 +10,14 @@ import {
   idlePatrolEnemy,
   stepEnemyWithCollision,
 } from '../../../systems/enemyHelpers';
+import {
+  beginEnemyManeuverWindup,
+  buildEnemyTacticalContext,
+  capturePlayerCombatSnapshot,
+  clearEnemyActiveManeuver,
+  evaluateEnemyTacticalDecision,
+  tickEnemyTacticalTimers,
+} from '../../../systems/enemyTacticalAI';
 import { addOrionInventoryItem, notifyOrionStateChange } from '../../../systems/stateStore';
 import { EnemyEntity, EnemyWikiDefinition, OrionCombatContext, OrionState } from '../../../types';
 
@@ -75,27 +83,29 @@ export const percivalKnightEnemy: EnemyWikiDefinition = {
     const maxT = Math.max(0.05, e.stateMaxTimer || this.tellDurationSec);
     const windupPct = isWindup ? Math.max(0, Math.min(1, 1 - e.stateTimer / maxT)) : 0;
     const isAttack = e.state === 'attack';
-    const isRegenShields = e.frame.integrity < e.frame.maxIntegrity * 0.5 && e.hurt <= 0;
+    const isChargingShield = e.shields.energyPhase === 'heat_charging';
+    const isGuarding = (e.activeGuardTimer || 0) > 0;
     const crouchY = isWindup ? Math.round(windupPct * 2) : 0;
 
     // Heavy Camelot Guardian chassis
     g.fillStyle = isHurt ? '#ffffff' : '#1e3a8a';
     g.fillRect(e.x - 7, ey - 18 + crouchY, 14, 18 - crouchY);
 
-    // Tower Shield posture: locked front-center when charging or regenerating shields, held at side otherwise
-    const shieldCentered = isWindup || isAttack || isRegenShields;
+    // Tower Shield posture: locked front-center when charging, guarding, or heat-charging his TI-350 Radiant Corona
+    const shieldCentered = isWindup || isAttack || isGuarding || isChargingShield;
     const shieldX = shieldCentered ? e.x - 5 : e.x - 9;
     const shieldW = shieldCentered ? 10 : 5;
     g.fillStyle = isWindup && windupPct > 0.6 ? '#fde047' : '#7dd3fc';
     g.fillRect(shieldX, ey - 15 + crouchY, shieldW, 13);
 
-    if (isRegenShields && Math.floor(state.t * 6) % 2 === 0) {
+    if (isChargingShield && Math.floor(state.t * 6) % 2 === 0) {
       g.strokeStyle = '#38bdf8';
       g.lineWidth = 1;
       g.strokeRect(e.x - 8, ey - 19, 16, 19);
     }
   },
   update(rooms, state: OrionState, e: EnemyEntity, dt: number) {
+    tickEnemyTacticalTimers(e, dt);
     if (e.stun > 0) {
       e.stun -= dt;
       return;
@@ -104,11 +114,6 @@ export const percivalKnightEnemy: EnemyWikiDefinition = {
 
     const dx = state.x - e.x;
     const dy = state.y - e.y;
-    const dist = Math.hypot(dx, dy) || 1;
-
-    if (e.frame.integrity < e.frame.maxIntegrity * 0.5 && e.hurt <= 0) {
-      e.shields.capacity = Math.min(e.shields.maxCapacity, e.shields.capacity + 16 * dt);
-    }
 
     if (e.state === 'windup') {
       e.stateTimer -= dt;
@@ -118,23 +123,85 @@ export const percivalKnightEnemy: EnemyWikiDefinition = {
         e.stateMaxTimer = 0.28;
         e.hasStruckThisAttack = false;
         const ang = e.attackAngle ?? Math.atan2(dy, dx);
-        stepEnemyWithCollision(rooms, state, e, Math.cos(ang) * 24, Math.sin(ang) * 24);
+        const mId = e.activeManeuverId;
         state.bladeTrails = state.bladeTrails || [];
-        state.bladeTrails.push({
-          x: e.x,
-          y: e.y,
-          z: e.z,
-          angle: ang,
-          arcSpan: Math.PI * 0.72,
-          radius: 26,
-          width: 18,
-          style: 'bash',
-          color: '#60a5fa',
-          coreColor: '#e0f2fe',
-          life: 0.26,
-          maxLife: 0.26,
-          isEnemy: true,
-        });
+
+        if (mId === 'corona_pulse') {
+          // TI-350 Radiant Corona defensive shockwave pulse against close-range rushes
+          state.bladeTrails.push({
+            x: e.x,
+            y: e.y,
+            z: e.z,
+            angle: ang,
+            arcSpan: Math.PI * 2,
+            radius: 32,
+            style: 'shockwave',
+            color: '#38bdf8',
+            coreColor: '#fef08a',
+            life: 0.28,
+            maxLife: 0.28,
+            isEnemy: true,
+          });
+        } else if (mId === 'radiant_cleave') {
+          // Sarissa Pike radiant beam wave against kiting pilots
+          state.bladeTrails.push({
+            x: e.x,
+            y: e.y,
+            z: e.z,
+            angle: ang,
+            arcSpan: Math.PI * 0.72,
+            radius: 26,
+            style: 'slash',
+            color: '#fde047',
+            coreColor: '#fef9c3',
+            life: 0.22,
+            maxLife: 0.22,
+            isEnemy: true,
+          });
+          state.projectiles.push({
+            x: e.x + Math.cos(ang) * 10,
+            y: e.y + Math.sin(ang) * 10,
+            z: 6,
+            vx: Math.cos(ang) * 104,
+            vy: Math.sin(ang) * 104,
+            vz: 0,
+            damage: Math.max(8, Math.round(e.damage * 0.85)),
+            damageType: 'Beam',
+            isPlayer: false,
+            life: 0.9,
+            radius: 4,
+            color: '#fde047',
+            trailColor: '#38bdf8',
+            lightRadius: 20,
+            visualShape: 'wave',
+            waveSpanPx: 14,
+            initialLife: 0.9,
+          });
+        } else {
+          const lungeDist = mId === 'shield_charge' ? 30 : 22;
+          stepEnemyWithCollision(
+            rooms,
+            state,
+            e,
+            Math.cos(ang) * lungeDist,
+            Math.sin(ang) * lungeDist
+          );
+          state.bladeTrails.push({
+            x: e.x,
+            y: e.y,
+            z: e.z,
+            angle: ang,
+            arcSpan: Math.PI * 0.72,
+            radius: mId === 'shield_charge' ? 29 : 26,
+            width: 18,
+            style: 'bash',
+            color: '#60a5fa',
+            coreColor: '#e0f2fe',
+            life: 0.26,
+            maxLife: 0.26,
+            isEnemy: true,
+          });
+        }
       }
       return;
     }
@@ -143,8 +210,8 @@ export const percivalKnightEnemy: EnemyWikiDefinition = {
       e.stateTimer -= dt;
       if (e.stateTimer <= 0) {
         e.state = 'recovery';
-        e.stateTimer = 0.8;
-        e.stateMaxTimer = 0.8;
+        e.stateTimer = e.activeManeuverId === 'radiant_cleave' ? 0.62 : 0.76;
+        e.stateMaxTimer = e.stateTimer;
       }
       return;
     }
@@ -154,55 +221,39 @@ export const percivalKnightEnemy: EnemyWikiDefinition = {
       if (e.stateTimer <= 0) {
         e.state = 'idle';
         e.attackCd = this.attackCooldownSec;
+        clearEnemyActiveManeuver(e);
       }
       return;
     }
 
-    const aggroRange = state.flags?.knights_pulled_together || e.isFogBoss ? 130 : 105;
+    const aggroRange = state.flags?.knights_pulled_together || e.isFogBoss ? 132 : 110;
     if (!canEnemyDetectPlayer(rooms, state, e, aggroRange)) {
       idlePatrolEnemy(rooms, state, e, dt, 6);
       return;
     }
 
     e.dir = getDirFromVector(dx, dy);
+    const playerSnap = capturePlayerCombatSnapshot(state);
+    const tCtx = buildEnemyTacticalContext(rooms, state, e);
+    const decision = evaluateEnemyTacticalDecision(tCtx, playerSnap);
 
-    if (dist <= 48 && e.attackCd <= 0) {
-      e.state = 'windup';
-      e.stateTimer = this.tellDurationSec;
-      e.stateMaxTimer = this.tellDurationSec;
-      e.attackAngle = Math.atan2(dy, dx);
-      e.hasStruckThisAttack = false;
+    if (decision.raisePhysicalGuard) {
+      e.activeGuardTimer = Math.max(e.activeGuardTimer || 0, 0.4);
+    }
+
+    if (decision.maneuver) {
+      beginEnemyManeuverWindup(state, e, decision.maneuver);
       return;
     }
 
-    // Lore behavior: Sir Percival steps between wounded Camelot comrades (Tristan / Bors) and the player
-    const woundedComrade = state.enemies.find(
-      (ally) =>
-        ally.id !== e.id &&
-        ally.faction === 'camelot' &&
-        ally.frame.integrity > 0 &&
-        ally.frame.integrity < ally.frame.maxIntegrity * 0.75 &&
-        Math.hypot(ally.x - e.x, ally.y - e.y) < 110
-    );
-    let moveDx = dx / dist;
-    let moveDy = dy / dist;
-    if (woundedComrade && dist > 30) {
-      const guardX = (woundedComrade.x + state.x) * 0.5;
-      const guardY = (woundedComrade.y + state.y) * 0.5;
-      const gdx = guardX - e.x;
-      const gdy = guardY - e.y;
-      const gDist = Math.hypot(gdx, gdy) || 1;
-      moveDx = moveDx * 0.6 + (gdx / gDist) * 0.4;
-      moveDy = moveDy * 0.6 + (gdy / gDist) * 0.4;
-    }
-
-    if (dist > 20) {
+    if (decision.moveSpeedMult > 0) {
+      const step = e.speed * decision.moveSpeedMult * dt;
       stepEnemyWithCollision(
         rooms,
         state,
         e,
-        moveDx * e.speed * dt,
-        moveDy * e.speed * dt
+        decision.moveDirX * step,
+        decision.moveDirY * step
       );
     }
   },

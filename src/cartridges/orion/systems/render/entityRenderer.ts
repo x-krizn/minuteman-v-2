@@ -180,6 +180,35 @@ export function renderDepthSortedEntitiesAndProps(
         g.ellipse(e.x, e.y + 1, shadowR, shadowR * 0.5, 0, 0, Math.PI * 2);
         g.fill();
 
+        // Readable Tactical Windup Tell Ring (tightens toward strike release)
+        if (isWindup && e.type !== 'bog_poe') {
+          const maxT = Math.max(0.05, e.stateMaxTimer || 0.7);
+          const windupPct = Math.max(0, Math.min(1, 1 - e.stateTimer / maxT));
+          const tellColor = e.tacticalTellColor || e.emissiveColor || '#fbbf24';
+          const ringR = 14 - windupPct * 5;
+          g.save();
+          g.strokeStyle = windupPct > 0.72 ? '#ffffff' : tellColor;
+          g.globalAlpha = 0.45 + windupPct * 0.45;
+          g.lineWidth = windupPct > 0.72 ? 1.5 : 1;
+          g.beginPath();
+          g.ellipse(e.x, e.y + 1, ringR, ringR * 0.52, 0, 0, Math.PI * 2);
+          g.stroke();
+          g.restore();
+        }
+
+        // Active Physical Shield Frontal Guard Arc (when shield-bearers brace against ranged/charges)
+        if ((e.activeGuardTimer || 0) > 0 && !isWindup && e.state !== 'attack') {
+          const guardAng = Math.atan2(state.y - e.y, state.x - e.x);
+          g.save();
+          g.strokeStyle = '#93c5fd';
+          g.globalAlpha = 0.78;
+          g.lineWidth = 1.6;
+          g.beginPath();
+          g.arc(e.x, ey - 9, 10, guardAng - 0.75, guardAng + 0.75);
+          g.stroke();
+          g.restore();
+        }
+
         const drewEnemySprite = drawBase64Sprite(g, def?.sprite, e.x, ey, state.t, {
           dir: e.dir,
           stateName: e.state,
@@ -235,6 +264,27 @@ export function renderDepthSortedEntitiesAndProps(
           const framePct = Math.max(0, e.frame.integrity / e.frame.maxIntegrity);
           g.fillStyle = e.npcDisposition === 'calm' ? '#7dd3fc' : '#8dd7ad';
           g.fillRect(e.x - barW / 2, ey - 22, barW * framePct, 3);
+
+          // Thin Class II Energy Shield indicator bar above HP (cyan active/charging, muted slate in standby, red on break)
+          if (
+            (e.shields.mode === 'advanced_energy' || e.shields.type === 'energy') &&
+            e.shields.maxCapacity > 0 &&
+            e.type !== 'bog_poe'
+          ) {
+            const sPct = Math.max(0, Math.min(1, e.shields.capacity / e.shields.maxCapacity));
+            g.fillStyle = '#020617';
+            g.fillRect(e.x - barW / 2, ey - 25, barW, 2);
+            const sColor =
+              e.shields.overloaded || e.shields.energyPhase === 'cooldown'
+                ? '#ef4444'
+                : e.shields.energyPhase === 'standby'
+                  ? '#94a3b8'
+                  : e.shields.energyPhase === 'heat_charging'
+                    ? '#0ea5e9'
+                    : '#38bdf8';
+            g.fillStyle = sColor;
+            g.fillRect(e.x - barW / 2, ey - 25, barW * sPct, 2);
+          }
         }
 
         if (state.lockedTargetId === e.id) {

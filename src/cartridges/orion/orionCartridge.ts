@@ -12,6 +12,7 @@ import type {
   CartridgeSurface,
 } from '../../types/cartridge';
 import type { GameInput } from '../../types/input';
+import { ORION_BUILD_VERSION } from './constants';
 import { DEFAULT_CALLSIGNS, TRAIT_LIST } from './database';
 import {
   applyTraitLineProfile,
@@ -74,7 +75,7 @@ export function createOrionCartridge(): Cartridge {
   return {
     id: 'orion',
     name: 'ORION: BELLDOR EXPEDITION',
-    version: '1.0.0',
+    version: ORION_BUILD_VERSION,
     description:
       'A 2.5D action-adventure Metroid-Souls RPG with Golden Sun baked perspective, 8-way traversal, Three Defense Layers, and orbital drop-pod Belldor lore.',
 

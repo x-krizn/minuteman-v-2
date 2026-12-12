@@ -10,6 +10,14 @@ import {
   idlePatrolEnemy,
   stepEnemyWithCollision,
 } from '../../../systems/enemyHelpers';
+import {
+  beginEnemyManeuverWindup,
+  buildEnemyTacticalContext,
+  capturePlayerCombatSnapshot,
+  clearEnemyActiveManeuver,
+  evaluateEnemyTacticalDecision,
+  tickEnemyTacticalTimers,
+} from '../../../systems/enemyTacticalAI';
 import { addOrionInventoryItem, notifyOrionStateChange } from '../../../systems/stateStore';
 import { EnemyEntity, EnemyWikiDefinition, OrionCombatContext, OrionState } from '../../../types';
 
@@ -113,6 +121,7 @@ export const tristanKnightEnemy: EnemyWikiDefinition = {
     g.fillRect(bladeX - 2, bladeY + 2, 5, 2);
   },
   update(rooms, state: OrionState, e: EnemyEntity, dt: number) {
+    tickEnemyTacticalTimers(e, dt);
     if (e.stun > 0) {
       e.stun -= dt;
       return;
@@ -121,7 +130,6 @@ export const tristanKnightEnemy: EnemyWikiDefinition = {
 
     const dx = state.x - e.x;
     const dy = state.y - e.y;
-    const dist = Math.hypot(dx, dy) || 1;
 
     if (e.state === 'windup') {
       e.stateTimer -= dt;
@@ -131,55 +139,93 @@ export const tristanKnightEnemy: EnemyWikiDefinition = {
         e.stateMaxTimer = 0.24;
         e.hasStruckThisAttack = false;
         const baseAngle = e.attackAngle ?? Math.atan2(dy, dx);
-
-        // Fiore Dawnblade counter-lunge step forward
-        stepEnemyWithCollision(
-          rooms,
-          state,
-          e,
-          Math.cos(baseAngle) * 18,
-          Math.sin(baseAngle) * 18
-        );
-
-        // Golden HL-110 Dawnblade radiant cleave arc
+        const mId = e.activeManeuverId;
         state.bladeTrails = state.bladeTrails || [];
-        state.bladeTrails.push({
-          x: e.x,
-          y: e.y,
-          z: e.z,
-          angle: baseAngle,
-          arcSpan: Math.PI * 0.82,
-          radius: 26,
-          length: 24,
-          width: 12,
-          style: 'slash',
-          color: '#fbbf24',
-          coreColor: '#fef9c3',
-          life: 0.24,
-          maxLife: 0.24,
-          isEnemy: true,
-        });
 
-        // Conduit-Vented Crossguard / M-06 Radiant Cleave medium-range golden beam wave
-        state.projectiles.push({
-          x: e.x + Math.cos(baseAngle) * 10,
-          y: e.y + Math.sin(baseAngle) * 10,
-          z: 6,
-          vx: Math.cos(baseAngle) * 108,
-          vy: Math.sin(baseAngle) * 108,
-          vz: 0,
-          damage: Math.round(e.damage * 0.85),
-          damageType: 'Beam',
-          isPlayer: false,
-          life: 0.72,
-          radius: 4,
-          color: '#fde047',
-          trailColor: '#f59e0b',
-          lightRadius: 22,
-          visualShape: 'wave',
-          waveSpanPx: 14,
-          initialLife: 0.72,
-        });
+        if (mId === 'radiant_cleave') {
+          // Conduit-Vented Dawnblade ranged beam wave to punish kiting or turtling
+          state.bladeTrails.push({
+            x: e.x,
+            y: e.y,
+            z: e.z,
+            angle: baseAngle,
+            arcSpan: Math.PI * 0.88,
+            radius: 26,
+            length: 24,
+            width: 12,
+            style: 'slash',
+            color: '#fbbf24',
+            coreColor: '#fef9c3',
+            life: 0.24,
+            maxLife: 0.24,
+            isEnemy: true,
+          });
+          state.projectiles.push({
+            x: e.x + Math.cos(baseAngle) * 10,
+            y: e.y + Math.sin(baseAngle) * 10,
+            z: 6,
+            vx: Math.cos(baseAngle) * 116,
+            vy: Math.sin(baseAngle) * 116,
+            vz: 0,
+            damage: Math.round(e.damage * 0.9),
+            damageType: 'Beam',
+            isPlayer: false,
+            life: 0.95,
+            radius: 4.2,
+            color: '#fde047',
+            trailColor: '#f59e0b',
+            lightRadius: 22,
+            visualShape: 'wave',
+            waveSpanPx: 16,
+            initialLife: 0.95,
+          });
+        } else {
+          // Fiore Dawnblade counter-lunge step forward
+          const lungeDist = mId === 'counter_lunge' ? 24 : 18;
+          stepEnemyWithCollision(
+            rooms,
+            state,
+            e,
+            Math.cos(baseAngle) * lungeDist,
+            Math.sin(baseAngle) * lungeDist
+          );
+          state.bladeTrails.push({
+            x: e.x,
+            y: e.y,
+            z: e.z,
+            angle: baseAngle,
+            arcSpan: mId === 'counter_lunge' ? Math.PI * 0.55 : Math.PI * 0.82,
+            radius: mId === 'counter_lunge' ? 30 : 26,
+            length: mId === 'counter_lunge' ? 28 : 24,
+            width: 12,
+            style: mId === 'counter_lunge' ? 'thrust' : 'slash',
+            color: mId === 'counter_lunge' ? '#fde047' : '#fbbf24',
+            coreColor: '#fef9c3',
+            life: 0.24,
+            maxLife: 0.24,
+            isEnemy: true,
+          });
+          // Conduit-Vented Crossguard short golden wave pulse on melee follow-through
+          state.projectiles.push({
+            x: e.x + Math.cos(baseAngle) * 10,
+            y: e.y + Math.sin(baseAngle) * 10,
+            z: 6,
+            vx: Math.cos(baseAngle) * 108,
+            vy: Math.sin(baseAngle) * 108,
+            vz: 0,
+            damage: Math.round(e.damage * 0.8),
+            damageType: 'Beam',
+            isPlayer: false,
+            life: 0.65,
+            radius: 4,
+            color: '#fde047',
+            trailColor: '#f59e0b',
+            lightRadius: 20,
+            visualShape: 'wave',
+            waveSpanPx: 14,
+            initialLife: 0.65,
+          });
+        }
       }
       return;
     }
@@ -188,8 +234,8 @@ export const tristanKnightEnemy: EnemyWikiDefinition = {
       e.stateTimer -= dt;
       if (e.stateTimer <= 0) {
         e.state = 'recovery';
-        e.stateTimer = 0.52;
-        e.stateMaxTimer = 0.52;
+        e.stateTimer = e.activeManeuverId === 'counter_lunge' ? 0.46 : 0.52;
+        e.stateMaxTimer = e.stateTimer;
       }
       return;
     }
@@ -198,33 +244,42 @@ export const tristanKnightEnemy: EnemyWikiDefinition = {
       e.stateTimer -= dt;
       if (e.stateTimer <= 0) {
         e.state = 'idle';
-        e.attackCd = this.attackCooldownSec;
+        e.attackCd =
+          e.activeManeuverId === 'counter_lunge' ? 2.15 : this.attackCooldownSec;
+        clearEnemyActiveManeuver(e);
       }
       return;
     }
 
-    const aggroRange = state.flags?.knights_pulled_together || e.isFogBoss ? 132 : 108;
+    const aggroRange = state.flags?.knights_pulled_together || e.isFogBoss ? 132 : 112;
     if (!canEnemyDetectPlayer(rooms, state, e, aggroRange)) {
       idlePatrolEnemy(rooms, state, e, dt, 7);
       return;
     }
 
     e.dir = getDirFromVector(dx, dy);
+    const playerSnap = capturePlayerCombatSnapshot(state);
+    const tCtx = buildEnemyTacticalContext(rooms, state, e);
+    const decision = evaluateEnemyTacticalDecision(tCtx, playerSnap);
 
-    // Engage in Dawnblade melee lunge or mid-range Radiant Cleave wave
-    if (dist <= 46 && e.attackCd <= 0) {
-      e.state = 'windup';
-      e.stateTimer = this.tellDurationSec;
-      e.stateMaxTimer = this.tellDurationSec;
-      e.attackAngle = Math.atan2(dy, dx);
-      e.hasStruckThisAttack = false;
+    if (decision.raisePhysicalGuard) {
+      e.activeGuardTimer = Math.max(e.activeGuardTimer || 0, 0.35);
+    }
+
+    if (decision.maneuver) {
+      beginEnemyManeuverWindup(state, e, decision.maneuver);
       return;
     }
 
-    // Advance steadily behind TI-110 Aegis Buckler guard toward dueling distance
-    const step = e.speed * dt;
-    if (dist > 18) {
-      stepEnemyWithCollision(rooms, state, e, (dx / dist) * step, (dy / dist) * step);
+    if (decision.moveSpeedMult > 0) {
+      const step = e.speed * decision.moveSpeedMult * dt;
+      stepEnemyWithCollision(
+        rooms,
+        state,
+        e,
+        decision.moveDirX * step,
+        decision.moveDirY * step
+      );
     }
   },
 };

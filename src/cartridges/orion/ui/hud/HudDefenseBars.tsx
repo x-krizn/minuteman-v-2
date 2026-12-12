@@ -166,9 +166,13 @@ export const HudDefenseBars: React.FC<HudDefenseBarsProps> = ({
               ? isShieldOverloaded || state.shields.energyPhase === 'cooldown'
               : Boolean(state.shields.basicBroken || isShieldOverloaded);
             const isCharging =
+              isAdvEnergy && !isBroken && state.shields.energyPhase === 'heat_charging';
+            const isStandby =
               isAdvEnergy &&
               !isBroken &&
-              (state.shields.energyPhase === 'heat_charging' || shieldCap < shieldMax);
+              !isCharging &&
+              (state.shields.energyPhase === 'standby' || shieldCap < shieldMax);
+            const standbyTimer = Math.max(0, state.shields.rechargeDelay || 0);
             const cdTimer = isAdvEnergy
               ? state.shields.cooldownTimer ?? state.shields.overloadTimer ?? 0
               : state.shields.basicBreakTimer ?? state.shields.overloadTimer ?? 0;
@@ -189,7 +193,9 @@ export const HudDefenseBars: React.FC<HudDefenseBarsProps> = ({
                         ? 'text-[#ef4444] animate-pulse font-black tabular-nums'
                         : isCharging
                           ? 'text-[#38bdf8] tabular-nums'
-                          : 'text-[#7dd3fc] tabular-nums'
+                          : isStandby
+                            ? 'text-[#94a3b8] tabular-nums'
+                            : 'text-[#7dd3fc] tabular-nums'
                     }
                   >
                     {isAdvEnergy
@@ -197,7 +203,9 @@ export const HudDefenseBars: React.FC<HudDefenseBarsProps> = ({
                         ? `CD ${cdTimer.toFixed(1)}s`
                         : isCharging
                           ? `CHG ${Math.round(shieldCap)}/${shieldMax}`
-                          : `${Math.round(shieldCap)}/${shieldMax}`
+                          : isStandby
+                            ? `${Math.round(shieldCap)}/${shieldMax} · ${standbyTimer.toFixed(1)}s`
+                            : `${Math.round(shieldCap)}/${shieldMax}`
                       : isBroken
                         ? cdTimer > 0
                           ? `REBOOT ${cdTimer.toFixed(1)}s`
@@ -234,7 +242,15 @@ export const HudDefenseBars: React.FC<HudDefenseBarsProps> = ({
                           : 100
                     }
                     height="4"
-                    fill={isBroken ? '#ef4444' : isCharging ? '#0ea5e9' : '#38bdf8'}
+                    fill={
+                      isBroken
+                        ? '#ef4444'
+                        : isCharging
+                          ? '#0ea5e9'
+                          : isStandby
+                            ? '#64748b'
+                            : '#38bdf8'
+                    }
                   />
                   <line x1="25" y1="0" x2="25" y2="4" stroke="#020617" strokeWidth="0.8" />
                   <line x1="50" y1="0" x2="50" y2="4" stroke="#020617" strokeWidth="0.8" />

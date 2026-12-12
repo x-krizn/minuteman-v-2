@@ -1176,7 +1176,7 @@ export const BESPOKE_WEAPON_COMPONENT_CATALOG: WeaponComponentMod[] = [
       chargeRateMultDelta: -0.15,
     },
     effectSummary: 'Improves Heat-to-Shield recharge ratio from 4:1 to 6:1 (+0.167 Heat per Shield point)',
-    tradeOffSummary: '-15% heat-charge rate/s',
+    tradeOffSummary: '+18% no-damage shield recharge delay (0.85x delay speed)',
   },
   {
     id: 'wmod_eshield_flash_capacitor',

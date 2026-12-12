@@ -104,7 +104,8 @@ Project Orion can be played using the on-screen virtual handheld pad, keyboard, 
 └─────────────────────────────────────────────────────────────────────────┘
 ```
 
-- **Minimal HUD by Design (Zero Coordinate Clutter)**: Room coordinates (`[rx,ry]`), chunk indices (`CHK(x,y)`), off-path distances, and raw physics numbers are excluded from the standard gameplay HUD so your view stays focused on enemy telegraphs, lighting, and terrain hazards.
+- **Title Screen Build Stamp & Patch Notes (`v2.1.4`)**: The Title Screen displays the active build version (`v2.1.4`) directly beneath the Project Orion pixel logo in the top-left corner, and the **Patch Notes** menu (accessible from both the Title Screen and `[START]` Pause Menu) tracks every system update and tester guide.
+- **Minimal HUD by Design (Zero Coordinate Clutter)**: Room coordinates (`[rx,ry]`), chunk indices (`CHK(x,y)`), off-path distances, and raw physics numbers are excluded from the standard gameplay HUD so your view stays focused on enemy telegraphs, lighting, and terrain hazards. When equipping a Class II Energy Shield, the top-left `ESHD` bar displays live Standby wait (`WAIT`), Reactor Heat charging (`CHG`), and break reboot (`CD`) states; in combat, enemy windup tell rings, frontal physical guard arcs, and enemy Class II shield bars render directly in the arena.
 - **Unified Multi-Line Toast Banner**: All combat notifications, item pickups, and post-rest story messages anchor consistently at the bottom-center above the skill deck (`bottom-11 left-1/2 -translate-x-1/2`) as a multi-line, word-wrapping banner (`10px`–`11px`) that never truncates.
 - **Standardized 4-Tier `9px`–`13px` Typography Hierarchy**: Every menu, HUD readout, toast, prompt, text input field, and Satchel tab uses a strict 4-tier pixel-aligned font scale (`9px` caption/badge floor, `10px` body/control copy, `11px` emphasized text and `<input>` fields, and `12px`–`13px` section/modal headers) with zero sub-`9px` micro-text or oversized headers.
 - **Optional Physics & Developer Telemetry**: Installing the **Inertial Gyro-Telemetry Array** into your **Sensory B** slot inside the Armory enables live Inertia & Stability readouts on the HUD, while pressing **`[F3]`** (or Backquote **`` [`] ``**) toggles full Developer Mode diagnostics.
@@ -138,16 +139,16 @@ Press **SELECT / SHIFT** (`Tab` / `Backspace`) at any time to open the Pilot Sat
 
 ---
 
-### 3.2 The Three Defense Layers (`Three-Class Shields v2.1.1 → Armor → Frame`)
+### 3.2 The Three Defense Layers (`Three-Class Shields v2.1.4 → Armor → Frame`)
 
-Incoming damage cascades sequentially through three distinct defensive layers, beginning with the **`v2.1.1` Three-Class Shield System**:
+Incoming damage cascades sequentially through three distinct defensive layers, beginning with the **`v2.1.4` Three-Class Shield System**:
 
 ```
    INCOMING HIT
         │
         ▼
 ┌───────────────────────────────────────────────────────────────────┐
-│ LAYER 1: THREE-CLASS SHIELD SYSTEM (v2.1.1)                       │
+│ LAYER 1: THREE-CLASS SHIELD SYSTEM (v2.1.4)                       │
 │ • Class I — Basic Aether Field (Default Chassis Field, Value X):  │
 │   - Shaves flat -X disruption off EVERY incoming hit              │
 │   - Energy Draw: consumes 2E per absorbed hit (< 2E triggers      │
@@ -157,8 +158,11 @@ Incoming damage cascades sequentially through three distinct defensive layers, b
 │     scaled by Reactor Heat venting & Shield Regen Delay modifiers │
 │ • Class II — Advanced Energy Shield (Strictly Slot 3 Aux, 0 Skills)│
 │   - Corona, Mote, Disc, Rhom replace Basic Field with a true Pool │
-│   - Break Cooldown = floor(MaxPool / 50)s, then snaps back to     │
-│     30% Max Pool instantly and charges via 4:1 Reactor Heat       │
+│   - Unbroken Standby Rule (v2.1.4, Player & Enemy Parity): holds in │
+│     Standby (0 regen) until broken UNLESS 10.0s pass with no damage │
+│     (recharge-rate mods scale this 2.5s–20.0s wait); then charges   │
+│     via 4:1 Reactor Heat (cancels to Standby on any hit).           │
+│   - Break Cooldown = floor(MaxPool / 50)s -> 30% snap -> Heat Charge│
 │ • Class III — Physical Shields (Main Slot 1 / Side Slot 2):       │
 │   - Buckler, Heater, Tower, Norman, Scutum, Aegis keep your       │
 │     Basic Field (or Aux Energy Pool) active, grant Layer 2 Armor, │
@@ -291,7 +295,7 @@ You never need to read equations to master inertia—just remember the **Dynamic
 
 - **`LOADOUT` (`Mech Doll`)**: Organizes your equipped weapons and hardware around an anatomical diagram of your chassis (`Head Dome`, `Frame Plating`, `Arm Assembly`, `Leg Striders`, `Main Hand`, `Side Hand`, `Auxiliary Back Mount`, and `[L]`/`[R]` Trigger Binds). Includes a dedicated **Active Stance Drop-Down Selector (`<select>`)** below the Mech Doll canvas and in the weapon slot inspector (listing `Base Weapon Moveset` alongside all currently socketed and weapon-eligible Specialist Stances), plus quick actions to **Equip / Swap**, **Unequip**, **Toggle 1H / 2H Grip**, or jump directly to **Modify in Armory**.
   - **Nested 3-Tier Weapon Selector**: Organizes items into **8 Weapon Classes** ▸ **9 Shared Functional Weapon Types** ▸ **`Custom` / `Magitech` / `Legendary` Subtypes** (for example, `Blades: Curved` ▸ `Khopesh` ▸ `Khopesh (Custom)`, `S-2 Turbine Khopesh (Magitech)`, and `Knives of the Lake of Fire (Legendary)`).
-  - **2H Hip-Holstering, Physical Shields (`slot1`/`slot2`), Advanced Energy Shields (`slot3` Only) & Dorsal Back Launchers (`LOCKED v2.1`)**: **2H weapons** equip in the **Main Slot (`slot1`)** only unless overridden by a Feat, Unique counterbalanced trait, Legendary flag (except `Balmung`, which enforces `strictTwoHandedNoOffhand: true`), or versatile grip (`Bastard Sword`, `Excalibur`). When wielding a 2H weapon in `slot1` while a 1H weapon or Physical Shield is equipped in `slot2`, the **Side weapon stays in `slot2` and is rendered holstered at the hip**. **Physical Shields** (`Buckler`, `Heater`, `Tower`, `Norman`, `Scutum`, `Aegis`) equip in **Main (`slot1`)** or **Side (`slot2`)** and provide full 5-action martial movesets alongside directional `Active Guard Disruption (-X)` and Stability-scaled Guard Posture (`45 + 1.2·S`). **Advanced Energy Shields** (`Corona`, `Mote`, `Disc`, `Rhom` and their Magitech variants) equip **strictly in the Aux (`slot3`, Back Mount) slot**, carry **`0` active weapon skills**, and project a true regenerating Layer 1 Energy Shield Pool (`Break Cooldown = floor(MaxPool / 50)` sec, instant `30%` snap on recovery, and `4:1` reactor heat charging). **Carriers & Munitions** equip in either **Side (`slot2`)** or **Aux (`slot3`, Back Mount)** while *always* rendering dorsally on the back; pressing `[L]` toggles active Back Launcher ownership of **Skills 4 & 5** without moving the launcher into the hand.
+  - **2H Hip-Holstering, Physical Shields (`slot1`/`slot2`), Advanced Energy Shields (`slot3` Only) & Dorsal Back Launchers (`LOCKED v2.1`)**: **2H weapons** equip in the **Main Slot (`slot1`)** only unless overridden by a Feat, Unique counterbalanced trait, Legendary flag (except `Balmung`, which enforces `strictTwoHandedNoOffhand: true`), or versatile grip (`Bastard Sword`, `Excalibur`). When wielding a 2H weapon in `slot1` while a 1H weapon or Physical Shield is equipped in `slot2`, the **Side weapon stays in `slot2` and is rendered holstered at the hip**. **Physical Shields** (`Buckler`, `Heater`, `Tower`, `Norman`, `Scutum`, `Aegis`) equip in **Main (`slot1`)** or **Side (`slot2`)** and provide full 5-action martial movesets alongside directional `Active Guard Disruption (-X)` and Stability-scaled Guard Posture (`45 + 1.2·S`). **Advanced Energy Shields** (`Corona`, `Mote`, `Disc`, `Rhom` and their Magitech variants) equip **strictly in the Aux (`slot3`, Back Mount) slot**, carry **`0` active weapon skills**, and project a true Layer 1 Energy Shield Pool obeying the **`v2.1.4` Unbroken Standby Rule** (`0` passive recharge while damaged and unbroken until **`10.0s`** elapse without taking damage—scaled `2.5s–20.0s` by shield recharge-rate modifiers—then steady `4:1` Reactor Heat charging that cancels on any hit; `Break Cooldown = floor(MaxPool / 50)` sec with instant `30%` snap on recovery). **Carriers & Munitions** equip in either **Side (`slot2`)** or **Aux (`slot3`, Back Mount)** while *always* rendering dorsally on the back; pressing `[L]` toggles active Back Launcher ownership of **Skills 4 & 5** without moving the launcher into the hand.
 - **`ARMORY` (`Portable Field Maintenance Rig`) & The Four In-World Cyclopean Dwarf Vendors (`v2.1.2`)**:
   - **Portable Field Maintenance (`Satchel -> LOADOUT -> ARMORY`)**: In the field, your Satchel Armory operates as a portable maintenance rig. You can freely install, swap, or remove **already-owned** Weapon Component Parts and Internal Sub-Modules and socket or unsocket Gemstones (`100%` refund) in any slot order. Unowned crafted recipes and Legendary relic fusions display their required Cyclopean Vendor location badge (while testers with Developer Mode enabled can use the `[DEV CRAFT BYPASS]` directly in the field).
   - **Four Specialized Stationed Cyclopean Dwarf Vendors Inside The Forge (`4,0` & `6,-1`)**:
@@ -810,9 +814,9 @@ Every `Custom` weapon (`3` open mounts) and every non-monolith `Magitech` Purist
 | `wmod_shield_pivot_grip_boss` | **Pivot Center-Grip Boss** | `DELIVERY` | `LOOTED` (`2G`) | Field Salvage (`Demantoid` affinity) | `+0.05s` Action 4 Perfect Block window | `-5` Stability (`S`) on heavy hits |
 | `wmod_shield_reactive_vent_lattice` | **Reactive Vent Lattice** | `REGULATION` | `LOOTED` (`2G`) | Field Salvage (`Hematite` affinity) | Blocking vents `-4` Reactor Heat per hit | `-2` Armor Rating (`RTG`) |
 | `wmod_eshield_focusing_lens` | **Collimated Focusing Lens** | `CONTACT` | `CRAFTED` (`1G`) | `24 Scrap` + `1 Moonstone` | `+25` Energy Shield Pool Capacity (`slot3` Energy Projectors) | `+0.5s` Break Recovery Cooldown, `+2 WT` |
-| `wmod_eshield_prism_diffuser` | **Harmonic Prism Diffuser** | `CONTACT` | `LOOTED` (`2G`) | Field Salvage (`Kyanite` affinity) | `+40` Energy Shield Pool Capacity (`slot3` Energy Projectors) | `-15%` Passive Shield Regen Rate, `+3 WT` |
+| `wmod_eshield_prism_diffuser` | **Harmonic Prism Diffuser** | `CONTACT` | `LOOTED` (`2G`) | Field Salvage (`Kyanite` affinity) | `+40` Energy Shield Pool Capacity (`slot3` Energy Projectors) | Longer no-damage wait (`-15%` wait speed), `+3 WT` |
 | `wmod_eshield_snap_capacitor` | **Quick-Snap Recovery Capacitor** | `DELIVERY` | `LOOTED` (`2G`) | Field Salvage (`Demantoid` affinity) | `-1.0s` Break Cooldown & `+10%` Snap-Back Pool (`30% → 40%`) | `-20` Energy Shield Pool Capacity |
-| `wmod_eshield_thermal_siphon_coil` | **Thermal-Siphon Induction Coil** | `REGULATION` | `LOOTED` (`3G`) | Field Salvage (`Hematite` affinity) | Boosts Reactor Heat-to-Shield charging efficiency (`4:1 → 5.5:1`) & `+20%` Regen Rate | `+10%` Weapon Reactor Heat Generation |
+| `wmod_eshield_thermal_siphon_coil` | **Thermal-Siphon Induction Coil** | `REGULATION` | `LOOTED` (`3G`) | Field Salvage (`Hematite` affinity) | Boosts Reactor Heat-to-Shield charging efficiency (`4:1 → 5.5:1`) & `+20%` Wait Speed (shorter `10.0s` wait) | `+10%` Weapon Reactor Heat Generation |
 
 #### 8. Carriers & Munitions Components (`4 Crafted` + `3 Looted` = `7`)
 | Component ID | Component Name | Domain | Origin & Sockets | Crafting Recipe / Damage Override | Effect Summary | Zero-Sum Trade-Off |
@@ -1192,7 +1196,7 @@ Feats are organized in the Satchel **`FEATS`** tab across **two master domains**
 | `2.0` (`feat_stabilizer_pulse`) | **Stabilizer Pulse** | Tier I (`1G`) | — | Raising guard or anchoring (`μ = 0`) with a Shield/Mana core emits a harmonic pulse reducing incoming ranged damage by `-15%` for `3.0s` / `+4` Energy draw. |
 | `2.A1` (`feat_radiant_ward_flare`) | **Radiant Ward Flare** | Tier II (`1G`) | `2.0` | Timed Parries (`Mode B`) or Perfect Blocks emit a `42px` solar flare that blinds enemies for `1.2s` and deals `0.45× BCU` Wave damage / `+5` Heat per flare. |
 | `2.A2` (`feat_protectors_aura`) | **Protector's Aura** | Tier III (`2G`) | `2.A1` | Reserves `15%` Reactor Energy to reinforce Layer 1 Shields with `+20` capacity and `-15%` shield regen delay / `-15%` available active Energy pool. |
-| `2.A3` (`feat_overclocked_ward`) | **Overclocked Ward** | Tier IV (`2G`) | `2.A2` | When Layer 1 Shields are above `50%`, gain immunity to Flinch and Stagger reactions and `+25%` Shield recharge rate / `+10%` heat generated by shield skills. |
+| `2.A3` (`feat_overclocked_ward`) | **Overclocked Ward** | Tier IV (`2G`) | `2.A2` | When Layer 1 Shields are above `50%`, gain immunity to Flinch and Stagger reactions and `-20%` Class II shield no-damage recharge wait (`+20%` wait speed) / `+10%` heat generated by shield skills. |
 | `2.B1` (`feat_siege_stability`) | **Siege Stability** | Tier II (`1G`) | `2.0` | Heavy frames (`>= 66%` load) or Shield-bearers gain `+22` Stability (`S`) and `-40%` ranged recoil while firing or swinging heavy weapons / `-5%` glide speed. |
 | `2.B2` (`feat_anchored_action`) | **Anchored Action** | Tier III (`2G`) | `2.B1` | While stationary (`μ = 0`) or executing a Shield Charge, gain complete Stagger immunity and `+15%` Armor Threshold (`THR`) / `-8%` dash distance. |
 | `2.B3` (`feat_unyielding_bulwark`) | **Unyielding Bulwark** | Tier IV (`2G`) | `2.B2` | Active directional block (`Mode A`) or heavy armor bracing grants Knockback & Knockdown immunity and reflects `20%` of melee impact force / `+12%` block heat cost. |
@@ -1348,13 +1352,13 @@ Without locking any pilot into a permanent class, the Satchel `STATUS` and `FEAT
 
 ---
 
-### 8.10 Belldor Enemy Equipment, Active Feat Loadouts & Direct Salvage Drops
+### 8.10 Belldor Enemy Equipment, Tactical AI, Active Feats & Direct Salvage Drops
 
-Every Belldor enemy archetype and named boss carries a canonical **Equipment & Active Feat Loadout** (`BELLDOR_ENEMY_EQUIPMENT_LOADOUTS` in `database/enemies/belldor/enemyLoadouts.ts`, inspectable in the in-game `CODEX → BESTIARY` dossier), organized across Belldor's three adversary factions:
+Every Belldor enemy archetype and named boss carries a canonical **Equipment & Active Feat Loadout** (`BELLDOR_ENEMY_EQUIPMENT_LOADOUTS` in `database/enemies/belldor/enemyLoadouts.ts`, inspectable in the in-game `CODEX → BESTIARY` dossier) driven by the **Tactical Enemy AI Engine (`systems/enemyTacticalAI.ts`)**. Enemies read your live combat actions (blocking, parrying, charging, dashing, bow-drawing, stealth, broken shields, and recovery) and counter with faction-authentic, telegraphed weapon/feat maneuvers while obeying the exact same Class II Energy Shield `10.0s` no-damage standby rules (`systems/combat/energyShieldLogic.ts`), organized across Belldor's three adversary factions:
 
-- **Novarin Orc Warbands (`Ichor` Family · High Layer 3 Frame HP):** Relentless high-impulse aggression (`Δv_eff`), curved cleave blades, bearded axes, and dorsal siege barrages. Wear **Sets 13–15** (`forge_blueprint`) and drop their **Forge Armor Blueprints** (`bp_armor_novarin_outrider`, `bp_armor_novarin_keshig`, `bp_armor_novarin_tarkhan`) for crafting at the Cyclopean Master Crafter.
-- **Camelot Knights & Grail Champions (`Mana` Family · High Layer 2 Armor):** High Stability (`S`), directional physical shield walls (`Mode A` / `Mode B`), lance charges, and radiant cleaves. Grail Knights wear **Set 12: Camelot Knight Errant** (`forge_blueprint`) and drop **`bp_armor_camelot_knight`**.
-- **Æther & Bog Creatures (`Ether` Family · High Layer 1 Shields):** Regenerating Layer 1 shield pools boosted by orbiting Class II Aux projectors (`Mote`, `Disc`, `Corona`, `Rhom`), optical stealth, and `Pulse` / `Wave` / `Beam` artillery.
+- **Novarin Orc Warbands (`Ichor` Family · High Layer 3 Frame HP):** Relentless high-impulse aggression (`Δv_eff`), guard-break slams against blocking players, dorsal siege barrages, scout suppression fans, and Warrior-screened retreat healing. Wear **Sets 13–15** (`forge_blueprint`) and drop their **Forge Armor Blueprints** (`bp_armor_novarin_outrider`, `bp_armor_novarin_keshig`, `bp_armor_novarin_tarkhan`) for crafting at the Cyclopean Master Crafter.
+- **Camelot Knights & Grail Champions (`Mana` Family · High Layer 2 Armor):** High Stability (`S`), active directional physical shield walls (`Mode A` / `Mode B`), lance/shield charges, Sir Percival's `Corona Pulse`, Sir Tristan's buckler `Counter-Lunge` & `Radiant Cleave`, and Sir Bors's enraged `Execution Lunge`. Grail Knights wear **Set 12: Camelot Knight Errant** (`forge_blueprint`) and drop **`bp_armor_camelot_knight`**.
+- **Æther & Bog Creatures (`Ether` Family · High Layer 1 Shields):** Orbiting Class II Aux shield pools (`Mote`, `Disc`, `Corona`, `Rhom` under unified `10.0s` standby rules), Bog Crawler flank ambushes & rotary darts, Bog Wurm water ambushes & corrosive anti-block spit, and the Lady of the Lake's `Arcane Blink-Burst` & `Arcane Lance`.
 
 Defeating an enemy rolls drops directly from their equipped weapons, installed `LOOTED` weapon components (`wmod_*`), non-crafted hardware sub-systems, Forge Blueprints (`bp_armor_*` for Sets 12–15), and socketed gemstones:
 

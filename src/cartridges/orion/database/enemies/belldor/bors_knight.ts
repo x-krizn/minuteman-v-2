@@ -10,6 +10,14 @@ import {
   idlePatrolEnemy,
   stepEnemyWithCollision,
 } from '../../../systems/enemyHelpers';
+import {
+  beginEnemyManeuverWindup,
+  buildEnemyTacticalContext,
+  capturePlayerCombatSnapshot,
+  clearEnemyActiveManeuver,
+  evaluateEnemyTacticalDecision,
+  tickEnemyTacticalTimers,
+} from '../../../systems/enemyTacticalAI';
 import { addOrionInventoryItem, notifyOrionStateChange } from '../../../systems/stateStore';
 import { EnemyEntity, EnemyWikiDefinition, OrionCombatContext, OrionState } from '../../../types';
 
@@ -108,6 +116,7 @@ export const borsKnightEnemy: EnemyWikiDefinition = {
     }
   },
   update(rooms, state: OrionState, e: EnemyEntity, dt: number) {
+    tickEnemyTacticalTimers(e, dt);
     if (e.stun > 0) {
       e.stun -= dt;
       return;
@@ -158,7 +167,6 @@ export const borsKnightEnemy: EnemyWikiDefinition = {
 
     const dx = state.x - e.x;
     const dy = state.y - e.y;
-    const dist = Math.hypot(dx, dy) || 1;
 
     if (e.state === 'windup') {
       e.stateTimer -= dt;
@@ -168,7 +176,15 @@ export const borsKnightEnemy: EnemyWikiDefinition = {
         e.stateMaxTimer = 0.25;
         e.hasStruckThisAttack = false;
         const ang = e.attackAngle ?? Math.atan2(dy, dx);
-        const lungeDist = e.enraged ? 26 : 14;
+        const mId = e.activeManeuverId;
+        const lungeDist =
+          mId === 'execution_lunge' || e.enraged
+            ? 28
+            : mId === 'shield_charge'
+              ? 25
+              : mId === 'guard_break_slam'
+                ? 18
+                : 14;
         stepEnemyWithCollision(
           rooms,
           state,
@@ -177,7 +193,7 @@ export const borsKnightEnemy: EnemyWikiDefinition = {
           Math.sin(ang) * lungeDist
         );
         state.bladeTrails = state.bladeTrails || [];
-        if (e.enraged) {
+        if (mId === 'execution_lunge' || e.enraged) {
           state.bladeTrails.push({
             x: e.x - Math.cos(ang) * 8,
             y: e.y - Math.sin(ang) * 8,
@@ -194,21 +210,37 @@ export const borsKnightEnemy: EnemyWikiDefinition = {
             maxLife: 0.26,
             isEnemy: true,
           });
+        } else if (mId === 'shield_charge') {
+          state.bladeTrails.push({
+            x: e.x,
+            y: e.y,
+            z: e.z,
+            angle: ang,
+            arcSpan: Math.PI * 0.72,
+            radius: 28,
+            width: 20,
+            style: 'bash',
+            color: '#b8a4ff',
+            coreColor: '#f3e8ff',
+            life: 0.26,
+            maxLife: 0.26,
+            isEnemy: true,
+          });
         } else {
           state.bladeTrails.push({
             x: e.x,
             y: e.y,
             z: e.z,
             angle: ang,
-            arcSpan: Math.PI * 0.7,
-            radius: 22,
+            arcSpan: mId === 'guard_break_slam' ? Math.PI * 0.9 : Math.PI * 0.7,
+            radius: mId === 'guard_break_slam' ? 26 : 22,
             length: 16,
-            width: 18,
+            width: mId === 'guard_break_slam' ? 22 : 18,
             style: 'slam',
-            color: '#b8a4ff',
+            color: mId === 'guard_break_slam' ? '#c084fc' : '#b8a4ff',
             coreColor: '#f3e8ff',
-            life: 0.25,
-            maxLife: 0.25,
+            life: 0.26,
+            maxLife: 0.26,
             isEnemy: true,
           });
         }
@@ -220,7 +252,7 @@ export const borsKnightEnemy: EnemyWikiDefinition = {
       e.stateTimer -= dt;
       if (e.stateTimer <= 0) {
         e.state = 'recovery';
-        const recSec = e.enraged ? 0.65 : 0.8;
+        const recSec = e.enraged ? 0.62 : 0.76;
         e.stateTimer = recSec;
         e.stateMaxTimer = recSec;
       }
@@ -232,30 +264,40 @@ export const borsKnightEnemy: EnemyWikiDefinition = {
       if (e.stateTimer <= 0) {
         e.state = 'idle';
         e.attackCd = e.enraged ? 1.85 : this.attackCooldownSec;
+        clearEnemyActiveManeuver(e);
       }
       return;
     }
 
-    const aggroRange = state.flags?.knights_pulled_together || e.isFogBoss ? 130 : 105;
+    const aggroRange = state.flags?.knights_pulled_together || e.isFogBoss ? 132 : 108;
     if (!canEnemyDetectPlayer(rooms, state, e, aggroRange)) {
       idlePatrolEnemy(rooms, state, e, dt, 6);
       return;
     }
 
     e.dir = getDirFromVector(dx, dy);
+    const playerSnap = capturePlayerCombatSnapshot(state);
+    const tCtx = buildEnemyTacticalContext(rooms, state, e);
+    const decision = evaluateEnemyTacticalDecision(tCtx, playerSnap);
 
-    if (dist <= (e.enraged ? 44 : 32) && e.attackCd <= 0) {
-      e.state = 'windup';
-      e.stateTimer = this.tellDurationSec;
-      e.stateMaxTimer = this.tellDurationSec;
-      e.attackAngle = Math.atan2(dy, dx);
-      e.hasStruckThisAttack = false;
+    if (decision.raisePhysicalGuard) {
+      e.activeGuardTimer = Math.max(e.activeGuardTimer || 0, 0.35);
+    }
+
+    if (decision.maneuver) {
+      beginEnemyManeuverWindup(state, e, decision.maneuver);
       return;
     }
 
-    const step = e.speed * dt;
-    if (dist > 20) {
-      stepEnemyWithCollision(rooms, state, e, (dx / dist) * step, (dy / dist) * step);
+    if (decision.moveSpeedMult > 0) {
+      const step = e.speed * decision.moveSpeedMult * dt;
+      stepEnemyWithCollision(
+        rooms,
+        state,
+        e,
+        decision.moveDirX * step,
+        decision.moveDirY * step
+      );
     }
   },
 };

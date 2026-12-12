@@ -1138,7 +1138,7 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
     cat: 'Frame Plating & Defense',
     reqEq: 'Reactor Heat Venting + Layer 1 Shield',
     effect:
-      'Advanced Energy Shield: Improves Heat-to-Shield recharge ratio from 4:1 to 6:1 (+0.167 Heat/Shield) and +20% charge rate/s. Physical Shield: Reduces guard-break stun duration by -35%.',
+      'Advanced Energy Shield: Improves Heat-to-Shield recharge ratio from 4:1 to 6:1 (+0.167 Heat/Shield) and shortens the 10s no-damage recharge delay by ~17% (1.20x speed). Physical Shield: Reduces guard-break stun duration by -35%.',
     tradeOff: 'Overshield decays at 5/sec outside combat',
     gems: ['kyanite', 'carnelian'],
     modifiers: { shieldCapDelta: 38, heatVentMult: 1.18 },

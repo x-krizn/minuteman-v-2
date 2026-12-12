@@ -274,14 +274,17 @@ export const SatchelStatusTab: React.FC<SatchelStatusTabProps> = ({
                     <div className="flex justify-between text-[9px]">
                       <span className="text-[#38bdf8] font-bold">
                         Layer 1 · Advanced Energy Shield ({state.shields.type.toUpperCase()}) ·{' '}
-                        {Math.round(state.shields.chargeRatePerSec || 15)}/s Chg
+                        {(state.shields.noDamageRechargeDelaySec ?? 10).toFixed(1)}s Wait ·{' '}
+                        {Math.round(state.shields.chargeRatePerSec || 12)}/s Chg
                       </span>
                       <span className="font-mono tabular-nums text-[#7dd3fc]">
                         {(state.shields.cooldownTimer ?? 0) > 0
                           ? `⚠ BREAK CD ${(state.shields.cooldownTimer ?? 0).toFixed(1)}s`
                           : state.shields.energyPhase === 'heat_charging'
                             ? `⚡ CHARGING ${Math.round(state.shields.energyPool ?? state.shields.capacity)} / ${state.shields.maxEnergyPool ?? state.shields.maxCapacity}`
-                            : `${Math.round(state.shields.energyPool ?? state.shields.capacity)} / ${state.shields.maxEnergyPool ?? state.shields.maxCapacity}`}
+                            : state.shields.energyPhase === 'standby'
+                              ? `⏳ WAIT ${(state.shields.rechargeDelay ?? 0).toFixed(1)}s · ${Math.round(state.shields.energyPool ?? state.shields.capacity)} / ${state.shields.maxEnergyPool ?? state.shields.maxCapacity}`
+                              : `${Math.round(state.shields.energyPool ?? state.shields.capacity)} / ${state.shields.maxEnergyPool ?? state.shields.maxCapacity}`}
                       </span>
                     </div>
                     <svg
@@ -311,7 +314,9 @@ export const SatchelStatusTab: React.FC<SatchelStatusTabProps> = ({
                             ? '#ef4444'
                             : state.shields.energyPhase === 'heat_charging'
                               ? '#38bdf8'
-                              : '#77c7ff'
+                              : state.shields.energyPhase === 'standby'
+                                ? '#64748b'
+                                : '#77c7ff'
                         }
                       />
                     </svg>

@@ -185,6 +185,7 @@ export function spawnEnemyByType(
       energyPhase: 'active',
       cooldownTimer: 0,
       chargeRatePerSec: 10,
+      noDamageRechargeDelaySec: 10.0,
       physicalGuardValue:
         def.shields.type === 'physical'
           ? Math.max(2, Math.round(def.shields.capacity * 0.2))

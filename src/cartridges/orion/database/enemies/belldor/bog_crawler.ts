@@ -9,6 +9,14 @@ import {
   idlePatrolEnemy,
   stepEnemyWithCollision,
 } from '../../../systems/enemyHelpers';
+import {
+  beginEnemyManeuverWindup,
+  buildEnemyTacticalContext,
+  capturePlayerCombatSnapshot,
+  clearEnemyActiveManeuver,
+  evaluateEnemyTacticalDecision,
+  tickEnemyTacticalTimers,
+} from '../../../systems/enemyTacticalAI';
 import { EnemyEntity, EnemyWikiDefinition, OrionState } from '../../../types';
 
 /**
@@ -82,12 +90,14 @@ export const bogCrawlerEnemy: EnemyWikiDefinition = {
     }
   },
   update(rooms, state: OrionState, e: EnemyEntity, dt: number) {
+    tickEnemyTacticalTimers(e, dt);
     if (e.stun > 0) {
       e.stun -= dt;
       return;
     }
 
-    const distToPlayer = Math.hypot(state.x - e.x, state.y - e.y);
+    const dx = state.x - e.x;
+    const dy = state.y - e.y;
     if (e.attackCd > 0) e.attackCd -= dt;
 
     if (e.state === 'windup') {
@@ -97,27 +107,68 @@ export const bogCrawlerEnemy: EnemyWikiDefinition = {
         e.stateTimer = 0.2;
         e.stateMaxTimer = 0.2;
         e.hasStruckThisAttack = false;
-        const ang = e.attackAngle ?? Math.atan2(state.y - e.y, state.x - e.x);
+        const ang = e.attackAngle ?? Math.atan2(dy, dx);
         const ldx = Math.cos(ang);
         const ldy = Math.sin(ang);
-        stepEnemyWithCollision(rooms, state, e, ldx * 14, ldy * 14);
+        const mId = e.activeManeuverId;
         state.bladeTrails = state.bladeTrails || [];
-        state.bladeTrails.push({
-          x: e.x,
-          y: e.y,
-          z: e.z,
-          angle: ang,
-          arcSpan: Math.PI * 0.55,
-          radius: 20,
-          length: 22,
-          width: 12,
-          style: 'claw_bite',
-          color: '#fbbf24',
-          coreColor: '#fef08a',
-          life: 0.2,
-          maxLife: 0.2,
-          isEnemy: true,
-        });
+
+        if (mId === 'aux_volley') {
+          // Dorsal Rotary Bandolier dart scatter when player kites at mid-range
+          state.bladeTrails.push({
+            x: e.x,
+            y: e.y,
+            z: e.z,
+            angle: ang,
+            arcSpan: Math.PI * 0.5,
+            radius: 16,
+            style: 'volley',
+            color: '#f59e0b',
+            coreColor: '#fef3c7',
+            life: 0.18,
+            maxLife: 0.18,
+            isEnemy: true,
+          });
+          for (const spread of [-0.18, 0, 0.18]) {
+            const pa = ang + spread;
+            state.projectiles.push({
+              x: e.x + Math.cos(pa) * 8,
+              y: e.y + Math.sin(pa) * 8,
+              z: 6,
+              vx: Math.cos(pa) * 86,
+              vy: Math.sin(pa) * 86,
+              vz: 0,
+              damage: Math.max(4, Math.round(e.damage * 0.65)),
+              damageType: 'Pierce',
+              isPlayer: false,
+              life: 1.05,
+              radius: 2.2,
+              color: '#fbbf24',
+              trailColor: '#d97706',
+              lightRadius: 12,
+              visualShape: 'arrow',
+            });
+          }
+        } else {
+          const lungeDist = mId === 'flank_ambush' ? 22 : 14;
+          stepEnemyWithCollision(rooms, state, e, ldx * lungeDist, ldy * lungeDist);
+          state.bladeTrails.push({
+            x: e.x,
+            y: e.y,
+            z: e.z,
+            angle: ang,
+            arcSpan: mId === 'flank_ambush' ? Math.PI * 0.72 : Math.PI * 0.55,
+            radius: mId === 'flank_ambush' ? 24 : 20,
+            length: mId === 'flank_ambush' ? 26 : 22,
+            width: 12,
+            style: 'claw_bite',
+            color: mId === 'flank_ambush' ? '#f59e0b' : '#fbbf24',
+            coreColor: '#fef08a',
+            life: 0.22,
+            maxLife: 0.22,
+            isEnemy: true,
+          });
+        }
       }
       return;
     }
@@ -126,8 +177,8 @@ export const bogCrawlerEnemy: EnemyWikiDefinition = {
       e.stateTimer -= dt;
       if (e.stateTimer <= 0) {
         e.state = 'recovery';
-        e.stateTimer = 0.6;
-        e.stateMaxTimer = 0.6;
+        e.stateTimer = e.activeManeuverId === 'flank_ambush' ? 0.52 : 0.6;
+        e.stateMaxTimer = e.stateTimer;
       }
       return;
     }
@@ -136,33 +187,32 @@ export const bogCrawlerEnemy: EnemyWikiDefinition = {
       e.stateTimer -= dt;
       if (e.stateTimer <= 0) {
         e.state = 'idle';
-        e.attackCd = this.attackCooldownSec;
+        e.attackCd =
+          e.activeManeuverId === 'flank_ambush' ? 2.1 : this.attackCooldownSec;
+        clearEnemyActiveManeuver(e);
       }
       return;
     }
 
-    if (canEnemyDetectPlayer(rooms, state, e, 76)) {
-      const dx = state.x - e.x;
-      const dy = state.y - e.y;
+    if (canEnemyDetectPlayer(rooms, state, e, 84)) {
       e.dir = getDirFromVector(dx, dy);
+      const playerSnap = capturePlayerCombatSnapshot(state);
+      const tCtx = buildEnemyTacticalContext(rooms, state, e);
+      const decision = evaluateEnemyTacticalDecision(tCtx, playerSnap);
 
-      if (distToPlayer <= 26 && e.attackCd <= 0) {
-        e.state = 'windup';
-        e.stateTimer = this.tellDurationSec;
-        e.stateMaxTimer = this.tellDurationSec;
-        e.attackAngle = Math.atan2(dy, dx);
-        e.hasStruckThisAttack = false;
+      if (decision.maneuver) {
+        beginEnemyManeuverWindup(state, e, decision.maneuver);
         return;
       }
 
-      const step = e.speed * dt;
-      if (distToPlayer > 18) {
+      if (decision.moveSpeedMult > 0) {
+        const step = e.speed * decision.moveSpeedMult * dt;
         stepEnemyWithCollision(
           rooms,
           state,
           e,
-          (dx / distToPlayer) * step,
-          (dy / distToPlayer) * step
+          decision.moveDirX * step,
+          decision.moveDirY * step
         );
       }
     } else {

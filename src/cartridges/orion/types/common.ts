@@ -42,7 +42,7 @@ export type ShieldSystemMode = 'basic_field' | 'advanced_energy';
 /**
  * Recharge phase for Class II Advanced Energy Shields (`docs/Shield System Overhaul Specification (v2.1).md` §3.2 & §8).
  */
-export type EnergyShieldPhase = 'active' | 'cooldown' | 'heat_charging';
+export type EnergyShieldPhase = 'active' | 'standby' | 'cooldown' | 'heat_charging';
 
 /**
  * Defense Layer 1: Shields (`docs/Shield System Overhaul Specification (v2.1).md` §8).
@@ -73,14 +73,16 @@ export interface ShieldState {
   energyPool?: number;
   /** Maximum Energy Shield pool (baseShieldPool + totalHardwareShield + mod/gem/feat bonuses) */
   maxEnergyPool?: number;
-  /** Current Energy Shield recharge phase ('active' | 'cooldown' | 'heat_charging') */
+  /** Current Energy Shield recharge phase ('active' | 'standby' | 'cooldown' | 'heat_charging') */
   energyPhase?: EnergyShieldPhase;
   /** Break cooldown timer in seconds (max(1, floor(maxEnergyPool / 50) + cdDelta)) */
   cooldownTimer?: number;
   /** Break cooldown total duration in seconds */
   cooldownDuration?: number;
-  /** Recharge rate in shield points per second during 'heat_charging' (30% -> 100%) */
+  /** Native recharge rate in shield points per second during 'heat_charging' */
   chargeRatePerSec?: number;
+  /** Effective no-damage window (in seconds, base 10.0s modified by shield recharge modifiers) before an unbroken Energy Shield begins 'heat_charging' */
+  noDamageRechargeDelaySec?: number;
   /** Reactor Heat added per 1 Shield point restored during 'heat_charging' (default 0.25 = 4:1; 0.20 = 5:1; 0.1667 = 6:1; 0 = free) */
   heatPerShieldRatio?: number;
   /** Instant post-cooldown snap ratio (default 0.30; +0.05 from Capacitance Coil or Titanite; 0.50 from 2.V1) */

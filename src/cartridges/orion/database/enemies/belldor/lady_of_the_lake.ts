@@ -10,6 +10,14 @@ import {
   idlePatrolEnemy,
   stepEnemyWithCollision,
 } from '../../../systems/enemyHelpers';
+import {
+  beginEnemyManeuverWindup,
+  buildEnemyTacticalContext,
+  capturePlayerCombatSnapshot,
+  clearEnemyActiveManeuver,
+  evaluateEnemyTacticalDecision,
+  tickEnemyTacticalTimers,
+} from '../../../systems/enemyTacticalAI';
 import { addOrionInventoryItem, notifyOrionStateChange } from '../../../systems/stateStore';
 import { EnemyEntity, EnemyWikiDefinition, OrionState } from '../../../types';
 
@@ -93,6 +101,7 @@ export const ladyOfTheLakeEnemy: EnemyWikiDefinition = {
     }
   },
   update(rooms, state: OrionState, e: EnemyEntity, dt: number) {
+    tickEnemyTacticalTimers(e, dt);
     if (e.stun > 0) {
       e.stun -= dt;
       return;
@@ -101,7 +110,6 @@ export const ladyOfTheLakeEnemy: EnemyWikiDefinition = {
 
     const dx = state.x - e.x;
     const dy = state.y - e.y;
-    const dist = Math.hypot(dx, dy) || 1;
 
     if (e.state === 'windup') {
       e.stateTimer -= dt;
@@ -111,55 +119,156 @@ export const ladyOfTheLakeEnemy: EnemyWikiDefinition = {
         e.stateMaxTimer = 0.3;
         e.hasStruckThisAttack = false;
         const baseAngle = e.attackAngle ?? Math.atan2(dy, dx);
+        const mId = e.activeManeuverId;
         state.bladeTrails = state.bladeTrails || [];
-        state.bladeTrails.push({
-          x: e.x,
-          y: e.y,
-          z: e.z,
-          angle: baseAngle,
-          arcSpan: Math.PI * 0.95,
-          radius: 26,
-          style: 'volley',
-          color: '#c084fc',
-          coreColor: '#f5d0fe',
-          life: 0.26,
-          maxLife: 0.26,
-          isEnemy: true,
-        });
-        state.bladeTrails.push({
-          x: e.x,
-          y: e.y,
-          z: e.z,
-          angle: baseAngle,
-          arcSpan: Math.PI * 2,
-          radius: 28,
-          style: 'shockwave',
-          color: '#38bdf8',
-          coreColor: '#e0f2fe',
-          life: 0.28,
-          maxLife: 0.28,
-          isEnemy: true,
-        });
-        for (const offset of [-0.45, -0.22, 0, 0.22, 0.45]) {
-          const ang = baseAngle + offset;
-          const isCenterBeam = offset === 0;
-          state.projectiles.push({
-            x: e.x + Math.cos(ang) * 10,
-            y: e.y + Math.sin(ang) * 10,
-            z: 8,
-            vx: Math.cos(ang) * (isCenterBeam ? 98 : 88),
-            vy: Math.sin(ang) * (isCenterBeam ? 98 : 88),
-            vz: 0,
-            damage: Math.round(e.damage * (isCenterBeam ? 1.15 : 1.08)),
-            damageType: 'Wave',
-            isPlayer: false,
-            life: 1.65,
-            radius: isCenterBeam ? 4.0 : 3.5,
-            color: isCenterBeam ? '#f5d0fe' : '#38bdf8',
-            trailColor: '#c084fc',
-            lightRadius: 24,
-            visualShape: isCenterBeam ? 'beam' : 'wave',
+
+        if (mId === 'arcane_blink_burst') {
+          // Backstep / Radiant Dash shockwave pulse + evasive glide away + 3 trailing counter orbs
+          state.bladeTrails.push({
+            x: e.x,
+            y: e.y,
+            z: e.z,
+            angle: baseAngle,
+            arcSpan: Math.PI * 2,
+            radius: 34,
+            style: 'shockwave',
+            color: '#c084fc',
+            coreColor: '#f5d0fe',
+            life: 0.28,
+            maxLife: 0.28,
+            isEnemy: true,
           });
+          // Evasive phase-step backward
+          stepEnemyWithCollision(
+            rooms,
+            state,
+            e,
+            -Math.cos(baseAngle) * 30,
+            -Math.sin(baseAngle) * 30
+          );
+          for (const offset of [-0.32, 0, 0.32]) {
+            const ang = baseAngle + offset;
+            state.projectiles.push({
+              x: e.x + Math.cos(ang) * 10,
+              y: e.y + Math.sin(ang) * 10,
+              z: 8,
+              vx: Math.cos(ang) * 92,
+              vy: Math.sin(ang) * 92,
+              vz: 0,
+              damage: Math.round(e.damage * 0.88),
+              damageType: 'Wave',
+              isPlayer: false,
+              life: 1.4,
+              radius: 3.5,
+              color: '#e879f9',
+              trailColor: '#7e22ce',
+              lightRadius: 20,
+              visualShape: 'nova_orb',
+            });
+          }
+        } else if (mId === 'arcane_lance') {
+          // Arcane Annihilation focused high-velocity piercing beam + twin converging flank waves
+          state.bladeTrails.push({
+            x: e.x,
+            y: e.y,
+            z: e.z,
+            angle: baseAngle,
+            arcSpan: Math.PI * 0.45,
+            radius: 30,
+            style: 'volley',
+            color: '#38bdf8',
+            coreColor: '#e0f2fe',
+            life: 0.26,
+            maxLife: 0.26,
+            isEnemy: true,
+          });
+          state.projectiles.push({
+            x: e.x + Math.cos(baseAngle) * 12,
+            y: e.y + Math.sin(baseAngle) * 12,
+            z: 8,
+            vx: Math.cos(baseAngle) * 136,
+            vy: Math.sin(baseAngle) * 136,
+            vz: 0,
+            damage: Math.round(e.damage * 1.2),
+            damageType: 'Beam',
+            isPlayer: false,
+            life: 1.5,
+            radius: 4.4,
+            color: '#e0f2fe',
+            trailColor: '#38bdf8',
+            lightRadius: 26,
+            visualShape: 'beam',
+          });
+          for (const offset of [-0.18, 0.18]) {
+            const ang = baseAngle + offset;
+            state.projectiles.push({
+              x: e.x + Math.cos(ang) * 10,
+              y: e.y + Math.sin(ang) * 10,
+              z: 8,
+              vx: Math.cos(ang) * 102,
+              vy: Math.sin(ang) * 102,
+              vz: 0,
+              damage: Math.round(e.damage * 0.92),
+              damageType: 'Wave',
+              isPlayer: false,
+              life: 1.5,
+              radius: 3.4,
+              color: '#38bdf8',
+              trailColor: '#c084fc',
+              lightRadius: 20,
+              visualShape: 'wave',
+            });
+          }
+        } else {
+          state.bladeTrails.push({
+            x: e.x,
+            y: e.y,
+            z: e.z,
+            angle: baseAngle,
+            arcSpan: Math.PI * 0.95,
+            radius: 26,
+            style: 'volley',
+            color: '#c084fc',
+            coreColor: '#f5d0fe',
+            life: 0.26,
+            maxLife: 0.26,
+            isEnemy: true,
+          });
+          state.bladeTrails.push({
+            x: e.x,
+            y: e.y,
+            z: e.z,
+            angle: baseAngle,
+            arcSpan: Math.PI * 2,
+            radius: 28,
+            style: 'shockwave',
+            color: '#38bdf8',
+            coreColor: '#e0f2fe',
+            life: 0.28,
+            maxLife: 0.28,
+            isEnemy: true,
+          });
+          for (const offset of [-0.45, -0.22, 0, 0.22, 0.45]) {
+            const ang = baseAngle + offset;
+            const isCenterBeam = offset === 0;
+            state.projectiles.push({
+              x: e.x + Math.cos(ang) * 10,
+              y: e.y + Math.sin(ang) * 10,
+              z: 8,
+              vx: Math.cos(ang) * (isCenterBeam ? 98 : 88),
+              vy: Math.sin(ang) * (isCenterBeam ? 98 : 88),
+              vz: 0,
+              damage: Math.round(e.damage * (isCenterBeam ? 1.15 : 1.08)),
+              damageType: 'Wave',
+              isPlayer: false,
+              life: 1.65,
+              radius: isCenterBeam ? 4.0 : 3.5,
+              color: isCenterBeam ? '#f5d0fe' : '#38bdf8',
+              trailColor: '#c084fc',
+              lightRadius: 24,
+              visualShape: isCenterBeam ? 'beam' : 'wave',
+            });
+          }
         }
       }
       return;
@@ -169,8 +278,8 @@ export const ladyOfTheLakeEnemy: EnemyWikiDefinition = {
       e.stateTimer -= dt;
       if (e.stateTimer <= 0) {
         e.state = 'recovery';
-        e.stateTimer = 0.85;
-        e.stateMaxTimer = 0.85;
+        e.stateTimer = e.activeManeuverId === 'arcane_blink_burst' ? 0.64 : 0.82;
+        e.stateMaxTimer = e.stateTimer;
       }
       return;
     }
@@ -179,32 +288,38 @@ export const ladyOfTheLakeEnemy: EnemyWikiDefinition = {
       e.stateTimer -= dt;
       if (e.stateTimer <= 0) {
         e.state = 'idle';
-        e.attackCd = this.attackCooldownSec;
+        e.attackCd =
+          e.activeManeuverId === 'arcane_blink_burst' ? 2.35 : this.attackCooldownSec;
+        clearEnemyActiveManeuver(e);
       }
       return;
     }
 
-    if (!canEnemyDetectPlayer(rooms, state, e, 135)) {
+    if (!canEnemyDetectPlayer(rooms, state, e, 140)) {
       idlePatrolEnemy(rooms, state, e, dt, 8);
       return;
     }
 
     e.dir = getDirFromVector(dx, dy);
     e.t += dt;
-    stepEnemyWithCollision(
-      rooms,
-      state,
-      e,
-      (dx / dist) * e.speed * 0.6 * dt + Math.cos(e.t * 2) * 12 * dt,
-      (dy / dist) * e.speed * 0.6 * dt + Math.sin(e.t * 2) * 12 * dt
-    );
+    const playerSnap = capturePlayerCombatSnapshot(state);
+    const tCtx = buildEnemyTacticalContext(rooms, state, e);
+    const decision = evaluateEnemyTacticalDecision(tCtx, playerSnap);
 
-    if (e.attackCd <= 0) {
-      e.state = 'windup';
-      e.stateTimer = this.tellDurationSec;
-      e.stateMaxTimer = this.tellDurationSec;
-      e.attackAngle = Math.atan2(dy, dx);
-      e.hasStruckThisAttack = false;
+    if (decision.maneuver) {
+      beginEnemyManeuverWindup(state, e, decision.maneuver);
+      return;
+    }
+
+    if (decision.moveSpeedMult > 0) {
+      const step = e.speed * decision.moveSpeedMult * dt;
+      stepEnemyWithCollision(
+        rooms,
+        state,
+        e,
+        decision.moveDirX * step,
+        decision.moveDirY * step
+      );
     }
   },
 };

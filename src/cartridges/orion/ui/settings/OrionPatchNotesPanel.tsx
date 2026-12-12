@@ -5,6 +5,7 @@
 
 import React, { useState } from 'react';
 import { soundSystem } from '../../../../engine/core/soundSystem';
+import { ORION_BUILD_LABEL } from '../../constants';
 
 /**
  * Props for `OrionPatchNotesPanel`, providing an optional `onBack` callback for returning to the Title or Pause menu. Supports the React overlay HUD.
@@ -13,13 +14,40 @@ export interface OrionPatchNotesPanelProps {
   onBack?: () => void;
 }
 
-type PatchNotesSectionId = 'v213' | 'v212' | 'v211' | 'v21_systems' | 'tester_guide';
+type PatchNotesSectionId = 'v214' | 'v213' | 'v212' | 'v211' | 'v21_systems' | 'tester_guide';
 
 interface PatchBullet {
   title: string;
   summary: string;
   metricTag: string;
 }
+
+const V214_PATCH_ITEMS: PatchBullet[] = [
+  {
+    title: 'Lore, Equipment, Feat & Player-Action Driven Belldor Enemy AI',
+    metricTag: 'ALL 9 ARCHETYPES · READABLE TELEGRAPHS',
+    summary:
+      'Every Belldor enemy, elite, Grail Knight, and boss now evaluates your live combat state—blocking, parrying, charging, dashing, bow-drawing, stealth, broken shields, and stagger recovery—and responds with faction-authentic maneuvers driven by their equipped weapons and active feats (Bog Crawler flanking & rotary darts, Bog Wurm water ambushes & corrosive anti-block spit, Orc Scout suppression fans & Warrior-screened healing, Orc Warrior & Gorgath guard-break slams and dorsal salvos, Camelot Knight shield walls, Sir Percival corona pulses, Sir Tristan buckler counter-lunges, Sir Bors enraged execution lunges, and Lady of the Lake blink-bursts & piercing lances).',
+  },
+  {
+    title: 'Readable Windup Tell Rings, Enemy Guard Arcs & Energy Shield Bars',
+    metricTag: 'EVERY SKILL HAS A TELL',
+    summary:
+      'Tactical enemy maneuvers now telegraph with color-coded tightening ground rings before impact (crimson for guard-breaks/execution lunges, amber for charges/salvos, cyan/violet for energy pulses and arcane lances), active enemy physical shield blocks render a frontal steel-blue guard arc, and Class II shielded enemies display a live Layer 1 shield bar.',
+  },
+  {
+    title: 'Class II Energy Shield No-Damage Standby Window (Player & Enemy Parity)',
+    metricTag: '10.0S BASE WAIT · HEAT CHARGING · UNIFIED',
+    summary:
+      'Unbroken Class II Advanced Energy Shields (Mote, Disc, Corona, Rhom) no longer constantly regenerate while taking pressure. Damaged unbroken shields enter Standby and hold without recharging until broken UNLESS no damage is taken for 10.0 seconds, after which steady Reactor Heat charging begins and immediately cancels on any incoming hit. Both players and Class II shielded enemies follow this exact rule.',
+  },
+  {
+    title: 'Shield Recharge Rate Modifiers Now Tune the 10.0s No-Damage Wait',
+    metricTag: 'CLAMPED 2.5S – 20.0S · NATIVE CHARGE RATE',
+    summary:
+      'All existing shield recharge rate modifiers—weapon components, exterior armor harmonics, Overclocked/Empowered Ward, and hot Thermal Siphon—now shorten or lengthen the 10.0s no-damage wait timer (clamped between 2.5s and 20.0s) rather than inflating native per-second recharge rates. Your HUD ESHD gauge and Satchel Status tab now show the live Standby countdown.',
+  },
+];
 
 const V213_PATCH_ITEMS: PatchBullet[] = [
   {
@@ -131,7 +159,7 @@ const V21_OVERHAUL_ITEMS: PatchBullet[] = [
     title: 'Three-Class Layer 1 Shield Architecture',
     metricTag: 'CLASS I / CLASS II / CLASS III',
     summary:
-      'Layer 1 defense is divided into three distinct classes: Class I Basic Aether Field (built-in chassis flat damage shave), Class II Advanced Energy Shields (Slot 3 Aux dorsal projectors with a true regenerating shield pool that draws Reactor Heat to recharge), and Class III Physical Shields (hand-held shields with directional Active Guard mitigation and a regenerating Guard Posture bar).',
+      'Layer 1 defense is divided into three distinct classes: Class I Basic Aether Field (built-in chassis flat damage shave), Class II Advanced Energy Shields (Slot 3 Aux dorsal projectors with a true 1:1 shield pool that enters Standby when damaged and charges via Reactor Heat only after a break reboot or 10.0s with no damage taken), and Class III Physical Shields (hand-held shields with directional Active Guard mitigation and a regenerating Guard Posture bar).',
   },
   {
     title: 'Discrete-Cycle Reactor Energy Bus & 0-Energy Collapse',
@@ -158,7 +186,7 @@ const TESTER_GUIDE_ITEMS: PatchBullet[] = [
     title: 'Reading the Cockpit Defense & Reactor Gauges',
     metricTag: 'AETH / ESHD · GRD · ENR · HEAT',
     summary:
-      'Top-left gauges display Layer 1 (AETH flat shave or ESHD pool + reboot countdown), GRD (Class III Physical Shield Guard Posture when blocking), Layer 2 ARM durability, Layer 3 FRAME integrity, ENR (stored Energy + blue pulse cycle progress tick along the bottom edge), and HEAT.',
+      'Top-left gauges display Layer 1 (AETH flat shave or ESHD pool with live Standby WAIT countdown, CHG heat-charging state, and CD break reboot), GRD (Class III Physical Shield Guard Posture when blocking), Layer 2 ARM durability, Layer 3 FRAME integrity, ENR (stored Energy + blue pulse cycle progress tick along the bottom edge), and HEAT. In combat, watch enemy color-coded windup tell rings, steel-blue frontal guard arcs, and Class II enemy shield bars.',
   },
   {
     title: 'Developer Telemetry & Field Craft Bypass (Dev Mode)',
@@ -172,18 +200,20 @@ const TESTER_GUIDE_ITEMS: PatchBullet[] = [
  * Renders the player-facing Patch Notes & Tester Briefing panel inside the Title Menu and Pause Menu. Supports the React overlay HUD.
  */
 export const OrionPatchNotesPanel: React.FC<OrionPatchNotesPanelProps> = ({ onBack }) => {
-  const [activeTab, setActiveTab] = useState<PatchNotesSectionId>('v213');
+  const [activeTab, setActiveTab] = useState<PatchNotesSectionId>('v214');
 
   const items =
-    activeTab === 'v213'
-      ? V213_PATCH_ITEMS
-      : activeTab === 'v212'
-        ? V212_PATCH_ITEMS
-        : activeTab === 'v211'
-          ? V211_PATCH_ITEMS
-          : activeTab === 'v21_systems'
-            ? V21_OVERHAUL_ITEMS
-            : TESTER_GUIDE_ITEMS;
+    activeTab === 'v214'
+      ? V214_PATCH_ITEMS
+      : activeTab === 'v213'
+        ? V213_PATCH_ITEMS
+        : activeTab === 'v212'
+          ? V212_PATCH_ITEMS
+          : activeTab === 'v211'
+            ? V211_PATCH_ITEMS
+            : activeTab === 'v21_systems'
+              ? V21_OVERHAUL_ITEMS
+              : TESTER_GUIDE_ITEMS;
 
   return (
     <div className="flex-1 min-h-0 flex flex-col justify-between gap-2 text-[10px] font-mono text-[#e2e8f0] overflow-hidden">
@@ -194,11 +224,25 @@ export const OrionPatchNotesPanel: React.FC<OrionPatchNotesPanelProps> = ({ onBa
             PROJECT ORION — PATCH NOTES &amp; TESTER BRIEFING
           </div>
           <div className="text-[9px] text-[#94a3b8]">
-            Build v2.1.3 Expanded Bog &amp; Campfire Respawn Update · Player-Facing Overview
+            Build {ORION_BUILD_LABEL} Tactical Enemy AI &amp; Energy Shield Standby Update · Player-Facing Overview
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-1">
+          <button
+            type="button"
+            onClick={() => {
+              soundSystem.playSelect();
+              setActiveTab('v214');
+            }}
+            className={`px-2 py-1 rounded-xs text-[9px] font-bold border cursor-pointer transition-colors ${
+              activeTab === 'v214'
+                ? 'bg-[#1e293b] text-[#f9a8d4] border-[#ec4899]'
+                : 'bg-[#090d16] text-[#94a3b8] border-[#1e293b] hover:border-[#475569]'
+            }`}
+          >
+            v2.1.4 Tactical AI &amp; Shields
+          </button>
           <button
             type="button"
             onClick={() => {
@@ -296,7 +340,7 @@ export const OrionPatchNotesPanel: React.FC<OrionPatchNotesPanelProps> = ({ onBa
 
       {/* Footer Bar */}
       <div className="pt-1.5 border-t border-[#1e293b] flex items-center justify-between text-[9px] text-[#94a3b8] shrink-0">
-        <span>ACTIVE BUILD: v2.1.3 · BELLDOR EXPEDITION</span>
+        <span>ACTIVE BUILD: {ORION_BUILD_LABEL} · BELLDOR EXPEDITION</span>
         {onBack && (
           <button
             type="button"

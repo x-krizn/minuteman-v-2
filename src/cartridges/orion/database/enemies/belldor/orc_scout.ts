@@ -9,6 +9,14 @@ import {
   idlePatrolEnemy,
   stepEnemyWithCollision,
 } from '../../../systems/enemyHelpers';
+import {
+  beginEnemyManeuverWindup,
+  buildEnemyTacticalContext,
+  capturePlayerCombatSnapshot,
+  clearEnemyActiveManeuver,
+  evaluateEnemyTacticalDecision,
+  tickEnemyTacticalTimers,
+} from '../../../systems/enemyTacticalAI';
 import { EnemyEntity, EnemyWikiDefinition, OrionState } from '../../../types';
 
 function getOrcTarget(
@@ -91,6 +99,7 @@ export const orcScoutEnemy: EnemyWikiDefinition = {
     }
   },
   update(rooms, state: OrionState, e: EnemyEntity, dt: number) {
+    tickEnemyTacticalTimers(e, dt);
     if (e.stun > 0) {
       e.stun -= dt;
       return;
@@ -100,7 +109,6 @@ export const orcScoutEnemy: EnemyWikiDefinition = {
     const target = getOrcTarget(state, e);
     const dx = target.x - e.x;
     const dy = target.y - e.y;
-    const dist = Math.hypot(dx, dy) || 1;
 
     if (e.state === 'windup') {
       e.stateTimer -= dt;
@@ -109,40 +117,46 @@ export const orcScoutEnemy: EnemyWikiDefinition = {
         e.stateTimer = 0.18;
         e.stateMaxTimer = 0.18;
         const ang = e.attackAngle ?? Math.atan2(dy, dx);
-        const ldx = Math.cos(ang);
-        const ldy = Math.sin(ang);
+        const mId = e.activeManeuverId;
         state.bladeTrails = state.bladeTrails || [];
         state.bladeTrails.push({
           x: e.x,
           y: e.y,
           z: e.z,
           angle: ang,
-          arcSpan: Math.PI * 0.42,
-          radius: 14,
+          arcSpan: mId === 'suppression_burst' ? Math.PI * 0.62 : Math.PI * 0.42,
+          radius: 15,
           style: 'volley',
-          color: '#fb923c',
+          color: mId === 'suppression_burst' ? '#f97316' : '#fb923c',
           coreColor: '#ffedd5',
-          life: 0.16,
-          maxLife: 0.16,
+          life: 0.18,
+          maxLife: 0.18,
           isEnemy: true,
         });
-        state.projectiles.push({
-          x: e.x + ldx * 8,
-          y: e.y + ldy * 8,
-          z: 6,
-          vx: ldx * 88,
-          vy: ldy * 88,
-          vz: 0,
-          damage: e.damage,
-          damageType: 'Pierce',
-          isPlayer: false,
-          life: 1.45,
-          radius: 2.5,
-          color: '#fb923c',
-          trailColor: '#ea580c',
-          lightRadius: 14,
-          visualShape: 'arrow',
-        });
+
+        const offsets = mId === 'suppression_burst' ? [-0.18, 0, 0.18] : [0];
+        const dmgScale = mId === 'suppression_burst' ? 0.72 : 1.0;
+        const speedPx = mId === 'suppression_burst' ? 94 : 88;
+        for (const offset of offsets) {
+          const pa = ang + offset;
+          state.projectiles.push({
+            x: e.x + Math.cos(pa) * 8,
+            y: e.y + Math.sin(pa) * 8,
+            z: 6,
+            vx: Math.cos(pa) * speedPx,
+            vy: Math.sin(pa) * speedPx,
+            vz: 0,
+            damage: Math.max(5, Math.round(e.damage * dmgScale)),
+            damageType: 'Pierce',
+            isPlayer: false,
+            life: 1.45,
+            radius: 2.5,
+            color: mId === 'suppression_burst' ? '#f97316' : '#fb923c',
+            trailColor: '#ea580c',
+            lightRadius: 14,
+            visualShape: 'arrow',
+          });
+        }
       }
       return;
     }
@@ -151,8 +165,8 @@ export const orcScoutEnemy: EnemyWikiDefinition = {
       e.stateTimer -= dt;
       if (e.stateTimer <= 0) {
         e.state = 'recovery';
-        e.stateTimer = 0.55;
-        e.stateMaxTimer = 0.55;
+        e.stateTimer = e.activeManeuverId === 'suppression_burst' ? 0.5 : 0.55;
+        e.stateMaxTimer = e.stateTimer;
       }
       return;
     }
@@ -162,27 +176,38 @@ export const orcScoutEnemy: EnemyWikiDefinition = {
       if (e.stateTimer <= 0) {
         e.state = 'idle';
         e.attackCd = this.attackCooldownSec;
+        clearEnemyActiveManeuver(e);
       }
       return;
     }
 
-    if (!target.isNpc && !canEnemyDetectPlayer(rooms, state, e, 96)) {
+    if (!target.isNpc && !canEnemyDetectPlayer(rooms, state, e, 102)) {
       idlePatrolEnemy(rooms, state, e, dt, 8);
       return;
     }
 
     e.dir = getDirFromVector(dx, dy);
+    const playerSnap = capturePlayerCombatSnapshot(state);
+    const tCtx = buildEnemyTacticalContext(rooms, state, e, target);
+    const decision = evaluateEnemyTacticalDecision(tCtx, playerSnap);
 
-    // Slip away to heal when hurt (<60% HP) with contextual green mend sparks
-    const isHurtRetreating = e.frame.integrity < e.frame.maxIntegrity * 0.6;
-    if (isHurtRetreating && dist < 75) {
+    if (decision.maneuver) {
+      beginEnemyManeuverWindup(state, e, decision.maneuver);
+      return;
+    }
+
+    if (decision.moveSpeedMult > 0) {
+      const step = e.speed * decision.moveSpeedMult * dt;
       stepEnemyWithCollision(
         rooms,
         state,
         e,
-        -(dx / dist) * e.speed * 1.1 * dt,
-        -(dy / dist) * e.speed * 1.1 * dt
+        decision.moveDirX * step,
+        decision.moveDirY * step
       );
+    }
+
+    if (decision.intent === 'retreat_heal') {
       e.frame.integrity = Math.min(e.frame.maxIntegrity, e.frame.integrity + 7 * dt);
       if (Math.random() < 0.25) {
         state.particles.push({
@@ -199,32 +224,6 @@ export const orcScoutEnemy: EnemyWikiDefinition = {
           fade: true,
         });
       }
-      return;
-    }
-
-    if (dist < 42) {
-      stepEnemyWithCollision(
-        rooms,
-        state,
-        e,
-        -(dx / dist) * e.speed * 0.85 * dt,
-        -(dy / dist) * e.speed * 0.85 * dt
-      );
-    } else if (dist > 82) {
-      stepEnemyWithCollision(
-        rooms,
-        state,
-        e,
-        (dx / dist) * e.speed * 0.8 * dt,
-        (dy / dist) * e.speed * 0.8 * dt
-      );
-    }
-
-    if (dist <= 96 && e.attackCd <= 0) {
-      e.state = 'windup';
-      e.stateTimer = this.tellDurationSec;
-      e.stateMaxTimer = this.tellDurationSec;
-      e.attackAngle = Math.atan2(dy, dx);
     }
   },
 };

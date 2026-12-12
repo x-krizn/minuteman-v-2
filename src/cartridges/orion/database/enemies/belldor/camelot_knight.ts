@@ -3,107 +3,21 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { getDirFromVector, TILE_SIZE } from '../../../constants';
+import { getDirFromVector } from '../../../constants';
+import {
+  canEnemyDetectPlayer,
+  idlePatrolEnemy,
+  stepEnemyWithCollision,
+} from '../../../systems/enemyHelpers';
+import {
+  beginEnemyManeuverWindup,
+  buildEnemyTacticalContext,
+  capturePlayerCombatSnapshot,
+  clearEnemyActiveManeuver,
+  evaluateEnemyTacticalDecision,
+  tickEnemyTacticalTimers,
+} from '../../../systems/enemyTacticalAI';
 import { EnemyEntity, EnemyWikiDefinition, OrionState } from '../../../types';
-
-function isTileSolidForKnight(
-  char: string | undefined,
-  state: OrionState
-): boolean {
-  if (!char || char === ' ' || char === '#' || char === 'P' || char === '_') {
-    return true;
-  }
-  if (char === '%') {
-    return Math.floor((state.t || 0) / 3.5) % 2 === 0;
-  }
-  if (char === 'G') {
-    const gateUnlocked = Boolean(
-      state.unlockedGates?.[state.room] ||
-        state.unlockedGates?.['3,0'] ||
-        state.flags?.bog_exit_revealed
-    );
-    return !gateUnlocked;
-  }
-  if (char === 'M') {
-    return !state.flags?.cathedral_door_open;
-  }
-  return false;
-}
-
-function canPositionFitKnight(
-  roomGrid: string[] | undefined,
-  state: OrionState,
-  x: number,
-  y: number,
-  radius: number = 4
-): boolean {
-  if (!roomGrid || roomGrid.length === 0) return false;
-  const minTx = Math.floor((x - radius) / TILE_SIZE);
-  const maxTx = Math.floor((x + radius) / TILE_SIZE);
-  const minTy = Math.floor((y - radius) / TILE_SIZE);
-  const maxTy = Math.floor((y + radius) / TILE_SIZE);
-
-  for (let ty = minTy; ty <= maxTy; ty++) {
-    const row = roomGrid[ty];
-    if (!row) return false;
-    for (let tx = minTx; tx <= maxTx; tx++) {
-      if (isTileSolidForKnight(row[tx], state)) {
-        return false;
-      }
-    }
-  }
-  return true;
-}
-
-function stepKnightWithCollision(
-  rooms: Record<string, string[]>,
-  state: OrionState,
-  e: EnemyEntity,
-  dx: number,
-  dy: number
-): void {
-  const roomGrid = rooms[state.room];
-  if (dx !== 0 && canPositionFitKnight(roomGrid, state, e.x + dx, e.y)) {
-    e.x += dx;
-  }
-  if (dy !== 0 && canPositionFitKnight(roomGrid, state, e.x, e.y + dy)) {
-    e.y += dy;
-  }
-}
-
-function canKnightDetectPlayer(
-  rooms: Record<string, string[]>,
-  state: OrionState,
-  e: EnemyEntity,
-  baseAggroRadiusPx: number
-): boolean {
-  const wasDamagedRecently = (e.hurt || 0) > 0;
-  if ((state.spawnGraceTimer || 0) > 0 && !wasDamagedRecently) {
-    return false;
-  }
-  const visionTiles = Math.max(1, e.visionRadiusTiles ?? state.enemyBaseLight ?? 5);
-  const rawRadius = Math.max(visionTiles * TILE_SIZE, baseAggroRadiusPx);
-  const dist = Math.hypot(state.x - e.x, state.y - e.y);
-  if (dist > (wasDamagedRecently ? rawRadius * 1.45 : rawRadius)) {
-    return false;
-  }
-  const roomGrid = rooms[state.room];
-  if (!roomGrid || roomGrid.length === 0) return false;
-  const steps = Math.max(2, Math.ceil(dist / 6));
-  const startTx = Math.floor(e.x / TILE_SIZE);
-  const startTy = Math.floor(e.y / TILE_SIZE);
-  for (let i = 1; i <= steps; i++) {
-    const t = i / steps;
-    const tx = Math.floor((e.x + (state.x - e.x) * t) / TILE_SIZE);
-    const ty = Math.floor((e.y + (state.y - e.y) * t) / TILE_SIZE);
-    if (tx === startTx && ty === startTy) continue;
-    const ch = roomGrid[ty]?.[tx];
-    if (ch && ch !== '_' && isTileSolidForKnight(ch, state)) {
-      return false;
-    }
-  }
-  return true;
-}
 
 /**
  * Canonical database definition for `camelotKnightEnemy` (`Camelot Knight-Errant`, id `'camelot_knight'`, spawnChar `'K'`) —
@@ -171,6 +85,7 @@ export const camelotKnightEnemy: EnemyWikiDefinition = {
     g.fillRect(e.x + (Math.cos(ang) >= 0 ? 5 : -8), bladeY, 3, 6);
   },
   update(rooms, state: OrionState, e: EnemyEntity, dt: number) {
+    tickEnemyTacticalTimers(e, dt);
     if (e.stun > 0) {
       e.stun -= dt;
       return;
@@ -179,7 +94,6 @@ export const camelotKnightEnemy: EnemyWikiDefinition = {
 
     const dx = state.x - e.x;
     const dy = state.y - e.y;
-    const dist = Math.hypot(dx, dy) || 1;
 
     if (e.state === 'windup') {
       e.stateTimer -= dt;
@@ -189,23 +103,70 @@ export const camelotKnightEnemy: EnemyWikiDefinition = {
         e.stateMaxTimer = 0.25;
         e.hasStruckThisAttack = false;
         const ang = e.attackAngle ?? Math.atan2(dy, dx);
-        stepKnightWithCollision(rooms, state, e, Math.cos(ang) * 18, Math.sin(ang) * 18);
+        const mId = e.activeManeuverId;
         state.bladeTrails = state.bladeTrails || [];
-        state.bladeTrails.push({
-          x: e.x,
-          y: e.y,
-          z: e.z,
-          angle: ang,
-          arcSpan: Math.PI * 0.75,
-          radius: 24,
-          width: 15,
-          style: 'chop',
-          color: '#60a5fa',
-          coreColor: '#e0f2fe',
-          life: 0.24,
-          maxLife: 0.24,
-          isEnemy: true,
-        });
+
+        if (mId === 'aux_volley') {
+          // Dorsal Plumbata darts fired behind Heater Shield against kiting pilots
+          state.bladeTrails.push({
+            x: e.x,
+            y: e.y,
+            z: e.z,
+            angle: ang,
+            arcSpan: Math.PI * 0.45,
+            radius: 16,
+            style: 'volley',
+            color: '#93c5fd',
+            coreColor: '#e0f2fe',
+            life: 0.18,
+            maxLife: 0.18,
+            isEnemy: true,
+          });
+          for (const offset of [-0.1, 0.1]) {
+            const pa = ang + offset;
+            state.projectiles.push({
+              x: e.x + Math.cos(pa) * 9,
+              y: e.y + Math.sin(pa) * 9,
+              z: 7,
+              vx: Math.cos(pa) * 96,
+              vy: Math.sin(pa) * 96,
+              vz: 0,
+              damage: Math.max(6, Math.round(e.damage * 0.72)),
+              damageType: 'Pierce',
+              isPlayer: false,
+              life: 1.25,
+              radius: 2.5,
+              color: '#93c5fd',
+              trailColor: '#2563eb',
+              lightRadius: 14,
+              visualShape: 'arrow',
+            });
+          }
+        } else {
+          const lungeDist = mId === 'shield_charge' ? 26 : 18;
+          stepEnemyWithCollision(
+            rooms,
+            state,
+            e,
+            Math.cos(ang) * lungeDist,
+            Math.sin(ang) * lungeDist
+          );
+          state.bladeTrails.push({
+            x: e.x,
+            y: e.y,
+            z: e.z,
+            angle: ang,
+            arcSpan: mId === 'shield_charge' ? Math.PI * 0.65 : Math.PI * 0.75,
+            radius: mId === 'shield_charge' ? 27 : 24,
+            width: mId === 'shield_charge' ? 18 : 15,
+            style: mId === 'shield_charge' ? 'bash' : 'chop',
+            color: '#60a5fa',
+            coreColor: '#e0f2fe',
+            life: 0.25,
+            maxLife: 0.25,
+            isEnemy: true,
+          });
+        }
       }
       return;
     }
@@ -214,8 +175,8 @@ export const camelotKnightEnemy: EnemyWikiDefinition = {
       e.stateTimer -= dt;
       if (e.stateTimer <= 0) {
         e.state = 'recovery';
-        e.stateTimer = 0.72;
-        e.stateMaxTimer = 0.72;
+        e.stateTimer = e.activeManeuverId === 'aux_volley' ? 0.56 : 0.7;
+        e.stateMaxTimer = e.stateTimer;
       }
       return;
     }
@@ -225,36 +186,39 @@ export const camelotKnightEnemy: EnemyWikiDefinition = {
       if (e.stateTimer <= 0) {
         e.state = 'idle';
         e.attackCd = this.attackCooldownSec;
+        clearEnemyActiveManeuver(e);
       }
       return;
     }
 
-    if (!canKnightDetectPlayer(rooms, state, e, 96)) {
-      e.t += dt;
-      stepKnightWithCollision(
-        rooms,
-        state,
-        e,
-        Math.cos(e.t * 1.4) * 6 * dt,
-        Math.sin(e.t * 1.4) * 6 * dt
-      );
+    if (!canEnemyDetectPlayer(rooms, state, e, 104)) {
+      idlePatrolEnemy(rooms, state, e, dt, 6);
       return;
     }
 
     e.dir = getDirFromVector(dx, dy);
+    const playerSnap = capturePlayerCombatSnapshot(state);
+    const tCtx = buildEnemyTacticalContext(rooms, state, e);
+    const decision = evaluateEnemyTacticalDecision(tCtx, playerSnap);
 
-    if (dist <= 34 && e.attackCd <= 0) {
-      e.state = 'windup';
-      e.stateTimer = this.tellDurationSec;
-      e.stateMaxTimer = this.tellDurationSec;
-      e.attackAngle = Math.atan2(dy, dx);
-      e.hasStruckThisAttack = false;
+    if (decision.raisePhysicalGuard) {
+      e.activeGuardTimer = Math.max(e.activeGuardTimer || 0, 0.35);
+    }
+
+    if (decision.maneuver) {
+      beginEnemyManeuverWindup(state, e, decision.maneuver);
       return;
     }
 
-    if (dist > 18) {
-      const step = e.speed * dt;
-      stepKnightWithCollision(rooms, state, e, (dx / dist) * step, (dy / dist) * step);
+    if (decision.moveSpeedMult > 0) {
+      const step = e.speed * decision.moveSpeedMult * dt;
+      stepEnemyWithCollision(
+        rooms,
+        state,
+        e,
+        decision.moveDirX * step,
+        decision.moveDirY * step
+      );
     }
   },
 };

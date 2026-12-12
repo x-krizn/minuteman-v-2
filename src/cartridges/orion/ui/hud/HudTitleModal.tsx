@@ -5,6 +5,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { soundSystem } from '../../../../engine/core/soundSystem';
+import { ORION_BUILD_LABEL } from '../../constants';
 import { DEFAULT_CALLSIGNS, TRAIT_LIST, TRAIT_REGISTRY } from '../../database/characters';
 import { getClassUtilityDefinition } from '../../database/equipment';
 import {
@@ -308,13 +309,21 @@ export const HudTitleModal: React.FC<HudTitleModalProps> = ({
           data-menu-scope="true"
           className="relative z-10 flex-1 flex flex-col justify-between p-3 sm:p-4"
         >
-          {/* Top Bar: Left Project Orion Pixel Logo + Right Quick Resume Strip */}
+          {/* Top Bar: Left Project Orion Pixel Logo & Build Version + Right Quick Resume Strip */}
           <div className="flex items-start justify-between gap-2">
-            <img
-              src={ORION_LOGO_BASE64}
-              alt="Project Orion"
-              className="w-24 sm:w-28 md:w-32 h-auto object-contain pointer-events-none [image-rendering:pixelated] drop-shadow-[0_2px_0_rgba(18,11,24,0.85)]"
-            />
+            <div className="flex flex-col items-start">
+              <img
+                src={ORION_LOGO_BASE64}
+                alt="Project Orion"
+                className="w-24 sm:w-28 md:w-32 aspect-[80/58] object-cover object-top pointer-events-none [image-rendering:pixelated] drop-shadow-[0_2px_0_rgba(18,11,24,0.85)]"
+              />
+              <span
+                aria-label={`Build version ${ORION_BUILD_LABEL}`}
+                className="mt-0.5 pl-1 text-[9px] font-mono font-bold tracking-wider leading-none text-[#cbd5e1] select-none [text-shadow:-1px_-1px_0_#120b18,1px_-1px_0_#120b18,-1px_1px_0_#120b18,1px_1px_0_#120b18]"
+              >
+                {ORION_BUILD_LABEL}
+              </span>
+            </div>
 
             <div className="flex items-center justify-end gap-2 flex-wrap">
               {canResumeCockpit && (
@@ -437,7 +446,7 @@ export const HudTitleModal: React.FC<HudTitleModalProps> = ({
                   : subView === 'load'
                     ? `LOAD GAME — SAVED PILOT ROSTER (${roster.length})`
                     : subView === 'patch_notes'
-                      ? 'PATCH NOTES — v2.1.3 EXPANDED BOG & SYSTEMS BRIEFING'
+                      ? `PATCH NOTES — ${ORION_BUILD_LABEL} TACTICAL AI & ENERGY SHIELDS`
                       : 'SETTINGS — CONTROLS, GRAPHICS & AUDIO'}
               </span>
             </div>

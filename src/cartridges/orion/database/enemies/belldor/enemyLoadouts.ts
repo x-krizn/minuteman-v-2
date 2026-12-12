@@ -7,6 +7,7 @@ import { DamageType, EnemyEntity, EnemyEquipmentLoadout, OrionState } from '../.
 import { getWeaponDefinition, isPhysicalShieldEquipment } from '../../equipment/weapons';
 import { findHardwareItemByNameOrId } from '../../equipment/chassis_hardware';
 import { BESPOKE_WEAPON_COMPONENT_BY_ID } from '../../progression/weaponComponentCatalog';
+import { computeEnemyEnergyShieldNoDamageDelaySec } from '../../../systems/combat/energyShieldLogic';
 
 /**
  * Canonical Equipment, Weapon Component, Hardware, Gemstone, and Active Feat Loadouts
@@ -875,17 +876,26 @@ export function applyEnemyLoadoutAtSpawn(e: EnemyEntity): void {
   }
 
   // If carrying a Class II Advanced Energy Shield in Aux (`slot3`), configure `advanced_energy` mode
+  const feats = new Set(loadout.activeFeatIds);
   if (auxWpn && auxWpn.shieldClass === 'advanced_energy') {
     e.shields.mode = 'advanced_energy';
+    e.shields.type = 'energy';
     const pool = Math.max(e.shields.maxCapacity, auxWpn.baseEnergyShieldPool || 60);
     e.shields.maxCapacity = pool;
     e.shields.capacity = pool;
     e.shields.maxEnergyPool = pool;
     e.shields.energyPool = pool;
+    e.shields.chargeRatePerSec = auxWpn.energyChargeRatePerSec ?? 12;
+    e.shields.snapRatio =
+      feats.has('unfaltering') || feats.has('hardening_light') ? 0.5 : 0.3;
+  }
+
+  // Apply unified Class II Energy Shield no-damage delay (base 10.0s scaled by components & feats)
+  if (e.shields.mode === 'advanced_energy' || (e.shields.type === 'energy' && e.shields.maxCapacity > 0)) {
+    e.shields.noDamageRechargeDelaySec = computeEnemyEnergyShieldNoDamageDelaySec(loadout);
   }
 
   // Apply Tree 2 & hardware stability/shield bonuses
-  const feats = new Set(loadout.activeFeatIds);
   if (feats.has('stabilizer_pulse')) {
     e.stability = (e.stability || 48) + 8;
   }

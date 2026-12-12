@@ -10,6 +10,14 @@ import {
   idlePatrolEnemy,
   stepEnemyWithCollision,
 } from '../../../systems/enemyHelpers';
+import {
+  beginEnemyManeuverWindup,
+  buildEnemyTacticalContext,
+  capturePlayerCombatSnapshot,
+  clearEnemyActiveManeuver,
+  evaluateEnemyTacticalDecision,
+  tickEnemyTacticalTimers,
+} from '../../../systems/enemyTacticalAI';
 import { EnemyEntity, EnemyWikiDefinition, OrionState } from '../../../types';
 
 /**
@@ -74,6 +82,7 @@ export const bogWurmEnemy: EnemyWikiDefinition = {
     }
   },
   update(rooms, state: OrionState, e: EnemyEntity, dt: number) {
+    tickEnemyTacticalTimers(e, dt);
     const tx = Math.floor(e.x / TILE_SIZE);
     const ty = Math.floor(e.y / TILE_SIZE);
     const onWater = rooms[state.room]?.[ty]?.[tx] === '~';
@@ -107,38 +116,85 @@ export const bogWurmEnemy: EnemyWikiDefinition = {
         e.stateMaxTimer = 0.25;
         e.hasStruckThisAttack = false;
         const ang = e.attackAngle ?? Math.atan2(dy, dx);
-        stepEnemyWithCollision(rooms, state, e, Math.cos(ang) * 18, Math.sin(ang) * 18);
+        const mId = e.activeManeuverId;
         state.bladeTrails = state.bladeTrails || [];
-        state.bladeTrails.push({
-          x: e.x,
-          y: e.y,
-          z: e.z,
-          angle: ang,
-          arcSpan: Math.PI * 0.75,
-          radius: 26,
-          length: 26,
-          width: 14,
-          style: 'claw_bite',
-          color: '#38bdf8',
-          coreColor: '#e0f2fe',
-          life: 0.24,
-          maxLife: 0.24,
-          isEnemy: true,
-        });
-        state.bladeTrails.push({
-          x: e.x,
-          y: e.y,
-          z: e.z,
-          angle: ang,
-          arcSpan: Math.PI * 2,
-          radius: 24,
-          style: 'shockwave',
-          color: '#38bdf8',
-          coreColor: '#bae6fd',
-          life: 0.26,
-          maxLife: 0.26,
-          isEnemy: true,
-        });
+
+        if (mId === 'corrosive_spit') {
+          // Twin bio-corrosive mire globs to punish kiting or passive guard turtling
+          state.bladeTrails.push({
+            x: e.x,
+            y: e.y,
+            z: e.z,
+            angle: ang,
+            arcSpan: Math.PI * 0.5,
+            radius: 18,
+            style: 'volley',
+            color: '#4ade80',
+            coreColor: '#dcfce7',
+            life: 0.2,
+            maxLife: 0.2,
+            isEnemy: true,
+          });
+          for (const offset of [-0.14, 0.14]) {
+            const pa = ang + offset;
+            state.projectiles.push({
+              x: e.x + Math.cos(pa) * 9,
+              y: e.y + Math.sin(pa) * 9,
+              z: 7,
+              vx: Math.cos(pa) * 84,
+              vy: Math.sin(pa) * 84,
+              vz: 0,
+              damage: Math.max(6, Math.round(e.damage * 0.78)),
+              damageType: 'Pulse',
+              isPlayer: false,
+              life: 1.3,
+              radius: 3.2,
+              color: '#4ade80',
+              trailColor: '#15803d',
+              lightRadius: 16,
+              visualShape: 'nova_orb',
+            });
+          }
+        } else {
+          const lungeDist = mId === 'mire_surge' ? 25 : 18;
+          stepEnemyWithCollision(
+            rooms,
+            state,
+            e,
+            Math.cos(ang) * lungeDist,
+            Math.sin(ang) * lungeDist
+          );
+          state.bladeTrails.push({
+            x: e.x,
+            y: e.y,
+            z: e.z,
+            angle: ang,
+            arcSpan: mId === 'mire_surge' ? Math.PI * 0.9 : Math.PI * 0.75,
+            radius: mId === 'mire_surge' ? 30 : 26,
+            length: mId === 'mire_surge' ? 30 : 26,
+            width: 14,
+            style: 'claw_bite',
+            color: mId === 'mire_surge' ? '#34d399' : '#38bdf8',
+            coreColor: '#e0f2fe',
+            life: 0.24,
+            maxLife: 0.24,
+            isEnemy: true,
+          });
+          state.bladeTrails.push({
+            x: e.x,
+            y: e.y,
+            z: e.z,
+            angle: ang,
+            arcSpan: Math.PI * 2,
+            radius: mId === 'mire_surge' ? 30 : 24,
+            style: 'shockwave',
+            color: mId === 'mire_surge' ? '#34d399' : '#38bdf8',
+            coreColor: '#bae6fd',
+            life: 0.26,
+            maxLife: 0.26,
+            isEnemy: true,
+          });
+        }
       }
       return;
     }
@@ -148,8 +204,8 @@ export const bogWurmEnemy: EnemyWikiDefinition = {
       e.stateTimer -= dt;
       if (e.stateTimer <= 0) {
         e.state = 'recovery';
-        e.stateTimer = 0.75;
-        e.stateMaxTimer = 0.75;
+        e.stateTimer = e.activeManeuverId === 'corrosive_spit' ? 0.58 : 0.72;
+        e.stateMaxTimer = e.stateTimer;
       }
       return;
     }
@@ -158,7 +214,9 @@ export const bogWurmEnemy: EnemyWikiDefinition = {
       e.stateTimer -= dt;
       if (e.stateTimer <= 0) {
         e.state = 'idle';
-        e.attackCd = this.attackCooldownSec;
+        e.attackCd =
+          e.activeManeuverId === 'corrosive_spit' ? 2.35 : this.attackCooldownSec;
+        clearEnemyActiveManeuver(e);
       }
       return;
     }
@@ -242,23 +300,26 @@ export const bogWurmEnemy: EnemyWikiDefinition = {
       e.isSubmerged = !lanternReveals;
     }
 
-    if (dist <= 34 && e.attackCd <= 0) {
+    const playerSnap = capturePlayerCombatSnapshot(state);
+    const tCtx = buildEnemyTacticalContext(rooms, state, e);
+    const decision = evaluateEnemyTacticalDecision(tCtx, playerSnap);
+
+    if (decision.maneuver) {
       e.isSubmerged = false;
-      e.state = 'windup';
-      e.stateTimer = this.tellDurationSec;
-      e.stateMaxTimer = this.tellDurationSec;
-      e.attackAngle = Math.atan2(dy, dx);
-      e.hasStruckThisAttack = false;
+      beginEnemyManeuverWindup(state, e, decision.maneuver);
       return;
     }
 
-    stepEnemyWithCollision(
-      rooms,
-      state,
-      e,
-      (dx / dist) * e.speed * dt,
-      (dy / dist) * e.speed * dt
-    );
+    if (decision.moveSpeedMult > 0) {
+      const step = e.speed * decision.moveSpeedMult * dt;
+      stepEnemyWithCollision(
+        rooms,
+        state,
+        e,
+        decision.moveDirX * step,
+        decision.moveDirY * step
+      );
+    }
     const finalTx = Math.floor(e.x / TILE_SIZE);
     const finalTy = Math.floor(e.y / TILE_SIZE);
     if (rooms[state.room]?.[finalTy]?.[finalTx] !== '~') {

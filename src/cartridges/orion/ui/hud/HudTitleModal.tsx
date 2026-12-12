@@ -319,7 +319,7 @@ export const HudTitleModal: React.FC<HudTitleModalProps> = ({
               />
               <span
                 aria-label={`Build version ${ORION_BUILD_LABEL}`}
-                className="mt-0.5 pl-1 text-[9px] font-mono font-bold tracking-wider leading-none text-[#cbd5e1] select-none [text-shadow:-1px_-1px_0_#120b18,1px_-1px_0_#120b18,-1px_1px_0_#120b18,1px_1px_0_#120b18]"
+                className="mt-1 px-1.5 py-0.5 bg-[#090612]/90 border border-[#475569]/85 rounded-xs text-[9px] sm:text-[10px] font-mono font-bold tracking-wider leading-none text-[#f8fafc] pointer-events-none select-none shadow-[0_1px_0_rgba(0,0,0,0.85)]"
               >
                 {ORION_BUILD_LABEL}
               </span>

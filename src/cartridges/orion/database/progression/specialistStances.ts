@@ -34,6 +34,17 @@ import {
   isTwoHandWeapon,
   resolveWeaponFunctionalType,
 } from '../equipment/weapons';
+import {
+  applyGrandmasterActionUpgrade,
+  evaluateActiveGrandmasterCapstone,
+  type GrandmasterCapstoneDefinition,
+  GRANDMASTER_FEAT_ALIAS_MAP,
+  hasMasamuneMuramasaTwinSoulEquipped,
+  SPECIALIST_CODEX_V220_ALIGNMENTS,
+  SPECIALIST_V220_ALIGNMENT_BY_FEAT_ID,
+  TWIN_SOUL_CODEX_STANCE,
+  V220_ADDITIONAL_SPECIALIST_STANCES,
+} from './grandmasterCodices';
 
 /**
  * Action override specification for a Specialist Stance slot (`action2`, `action4`, or `action5`).
@@ -158,6 +169,8 @@ export interface ActiveSpecialistStanceEvaluation {
   mode: 'auto' | 'base';
   /** Matched Specialist Stance definition, if any socketed Specialist Feat is equipped */
   stance: SpecialistStanceDefinition | null;
+  /** Paired Tier V Grandmaster Capstone (`G-01`..`G-18`) active on top of `stance`, if socketed */
+  activeGrandmaster?: GrandmasterCapstoneDefinition | null;
   /** Human-readable status or lock reason */
   statusReason: string;
   /** Resolved passive modifiers (neutral `1.0` / `0` values when inactive) */
@@ -182,9 +195,9 @@ export const NEUTRAL_SPECIALIST_PASSIVE_MODIFIERS: SpecialistStancePassiveModifi
 };
 
 /**
- * Canonical catalog of the 18 Bucket B Martial Codices (`S-01`..`S-18`, `12` Tier II + `6` Tier III).
+ * Raw legacy specialist stance templates before `v2.2.0` 18-pair alignment.
  */
-export const SPECIALIST_STANCE_LIST: SpecialistStanceDefinition[] = [
+const LEGACY_RAW_SPECIALIST_STANCES: SpecialistStanceDefinition[] = [
   // ═══════════════════════════════════════════════════════════════════════════
   // 4.1 BLADES — DUAL & TWO-HANDED (S-01 .. S-05)
   // ═══════════════════════════════════════════════════════════════════════════
@@ -1815,13 +1828,13 @@ export const SPECIALIST_STANCE_LIST: SpecialistStanceDefinition[] = [
  * (`0` Gems) and automatically overrides Action 4 (`[Y]`) at Priority 1 (`Rule P-10`) when equipped.
  */
 export const BALMUNG_OVERDRIVE_CODEX_STANCE: SpecialistStanceDefinition = {
-  nodeCode: 'S-19',
-  branchLabel: 'Bespoke Legendary Weapon Codex',
+  nodeCode: 'S-19B',
+  branchLabel: 'Bespoke Legendary Weapon Codex · Balmung',
   featId: 'balmung_overdrive_codex',
   featName: 'Balmung Over-Drive Codex',
   stanceId: 'stance_balmung_overdrive',
   stanceName: 'Balmung Gram Counter-Slash Codex',
-  shortTag: 'S-19 BALMUNG [P1 GRAM]',
+  shortTag: 'S-19B BALMUNG [P1 GRAM]',
   umbrella: 'Fighter',
   skillId: 'Warrior',
   tier: 'V',
@@ -1895,10 +1908,41 @@ export const BALMUNG_OVERDRIVE_CODEX_STANCE: SpecialistStanceDefinition = {
 };
 
 /**
- * Combined list of all 18 Bucket B Martial Codices (`S-01`..`S-18`) + `S-19 Balmung Over-Drive Codex`.
+ * Canonical catalog of the 18 `v2.2.0` Tier IV Historical Specialist Martial Codices (`S-01`..`S-18`, `2G` each),
+ * ordered 1-to-1 with `SPECIALIST_CODEX_V220_ALIGNMENTS` (`docs/Equipment and Martial Codices System Update.md` §3.3).
+ */
+export const SPECIALIST_STANCE_LIST: SpecialistStanceDefinition[] = (() => {
+  const pool = new Map<string, SpecialistStanceDefinition>();
+  for (const s of LEGACY_RAW_SPECIALIST_STANCES) {
+    pool.set(s.featId, s);
+  }
+  for (const s of V220_ADDITIONAL_SPECIALIST_STANCES) {
+    pool.set(s.featId, s);
+  }
+  return SPECIALIST_CODEX_V220_ALIGNMENTS.map((align) => {
+    const base = pool.get(align.featId);
+    if (!base) {
+      throw new Error(`Missing specialist stance template for ${align.featId}`);
+    }
+    return {
+      ...base,
+      nodeCode: align.nodeCode,
+      branchLabel: `Historical Martial Codex · ${align.pairTitle}`,
+      featName: align.specialistFeatName,
+      shortTag: `${align.nodeCode} ${align.traditionSubtitle.toUpperCase()}`,
+      tier: 'IV' as const,
+      gemSockets: align.gemSockets,
+    };
+  });
+})();
+
+/**
+ * Combined list of all 18 Tier IV Historical Specialist Codices (`S-01`..`S-18`) plus intrinsic Legendary codices
+ * (`S-19 Masamune & Muramasa Twin-Soul` and `S-19B Balmung Over-Drive Codex`).
  */
 export const ALL_MARTIAL_CODEX_STANCES: SpecialistStanceDefinition[] = [
   ...SPECIALIST_STANCE_LIST,
+  TWIN_SOUL_CODEX_STANCE,
   BALMUNG_OVERDRIVE_CODEX_STANCE,
 ];
 
@@ -1957,85 +2001,87 @@ export const SPECIALIST_TRADEOFF_BY_FEAT_ID: Record<string, string> = {
  * or node-code lookup resolves cleanly to its canonical Bucket B Martial Codex `featId`.
  */
 export const LEGACY_SPECIALIST_FEAT_ID_MAP: Record<string, string> = {
-  // Canonical S-01..S-19 Node Codes
-  'S-01': 'daisho_specialist',
-  'S-02': 'zweihander_specialist',
-  'S-03': 'odachi_specialist',
-  'S-04': 'landsknecht_doppelsoldner_specialist',
-  'S-05': 'knightly_bastard_specialist',
-  'S-06': 'phalanx_specialist',
-  'S-07': 'halberdier_naginata_specialist',
+  // Canonical v2.2.0 S-01..S-19 Node Codes
+  'S-01': 'sword_buckler_specialist',
+  'S-02': 'spear_buckler_specialist',
+  'S-03': 'pistol_cutlass_specialist',
+  'S-04': 'knightly_bastard_specialist',
+  'S-05': 'phalanx_specialist',
+  'S-06': 'legionary_specialist',
+  'S-07': 'viking_raider_specialist',
   'S-08': 'kaad_chuek_specialist',
-  'S-09': 'viking_raider_specialist',
-  'S-10': 'cataphract_specialist',
-  'S-11': 'pistol_cutlass_specialist',
-  'S-12': 'rapier_dagger_specialist',
+  'S-09': 'daisho_specialist',
+  'S-10': 'odachi_specialist',
+  'S-11': 'zweihander_specialist',
+  'S-12': 'cataphract_specialist',
   'S-13': 'longbow_specialist',
-  'S-14': 'repeating_arbalest_specialist',
-  'S-15': 'artillery_battery_specialist',
-  'S-16': 'battlemage_specialist',
-  'S-17': 'manacore_staff_specialist',
+  'S-14': 'mounted_archer_specialist',
+  'S-15': 'repeating_arbalest_specialist',
+  'S-16': 'manacore_staff_specialist',
+  'S-17': 'artillery_battery_specialist',
   'S-18': 'scepter_orb_specialist',
-  'S-19': 'balmung_overdrive_codex',
-  // Consolidated legacy 22-stance slugs -> 18 Martial Codices
-  spear_buckler_specialist: 'phalanx_specialist',
-  sword_buckler_specialist: 'knightly_bastard_specialist',
-  limitanei_specialist: 'halberdier_naginata_specialist',
-  mounted_archer_specialist: 'repeating_arbalest_specialist',
-  legionary_specialist: 'phalanx_specialist',
+  'S-19': 'twin_soul_codex',
+  'S-19B': 'balmung_overdrive_codex',
+  ...GRANDMASTER_FEAT_ALIAS_MAP,
+  // Consolidated pre-v2.2.0 stance slugs -> canonical v2.2.0 18 Historical Martial Codices
+  rapier_dagger_specialist: 'sword_buckler_specialist',
+  landsknecht_doppelsoldner_specialist: 'zweihander_specialist',
+  halberdier_naginata_specialist: 'kaad_chuek_specialist',
+  battlemage_specialist: 'scepter_orb_specialist',
+  limitanei_specialist: 'legionary_specialist',
   spear_shield_specialist: 'phalanx_specialist',
   hoplite_specialist: 'phalanx_specialist',
-  shield_breaker_specialist: 'halberdier_naginata_specialist',
+  shield_breaker_specialist: 'kaad_chuek_specialist',
   boarder_specialist: 'pistol_cutlass_specialist',
   yeoman_longbow_specialist: 'longbow_specialist',
-  spellblade_specialist: 'battlemage_specialist',
+  spellblade_specialist: 'scepter_orb_specialist',
   scepter_ward_specialist: 'scepter_orb_specialist',
   siege_battery_specialist: 'artillery_battery_specialist',
   archmage_staff_specialist: 'manacore_staff_specialist',
-  sword_shield_specialist: 'knightly_bastard_specialist',
+  sword_shield_specialist: 'sword_buckler_specialist',
   pike_specialist: 'phalanx_specialist',
-  archer_quiver_specialist: 'repeating_arbalest_specialist',
-  skirmisher_specialist: 'halberdier_naginata_specialist',
+  archer_quiver_specialist: 'mounted_archer_specialist',
+  skirmisher_specialist: 'spear_buckler_specialist',
   axe_shield_specialist: 'viking_raider_specialist',
   great_axe_specialist: 'viking_raider_specialist',
   mace_shield_specialist: 'scepter_orb_specialist',
   bludgeon_trauma_specialist: 'cataphract_specialist',
   warhammer_mallet_specialist: 'cataphract_specialist',
   tomahawk_specialist: 'pistol_cutlass_specialist',
-  falx_specialist: 'halberdier_naginata_specialist',
-  shotel_specialist: 'halberdier_naginata_specialist',
+  falx_specialist: 'kaad_chuek_specialist',
+  shotel_specialist: 'kaad_chuek_specialist',
   khopesh_specialist: 'pistol_cutlass_specialist',
   eastern_saber_specialist: 'daisho_specialist',
   great_blade_specialist: 'zweihander_specialist',
   battery_conduit_specialist: 'manacore_staff_specialist',
   ordnance_munitions_specialist: 'artillery_battery_specialist',
-  doc_spear_buckler: 'phalanx_specialist',
-  doc_sword_buckler: 'knightly_bastard_specialist',
+  doc_spear_buckler: 'spear_buckler_specialist',
+  doc_sword_buckler: 'sword_buckler_specialist',
   doc_boarder_cqc: 'pistol_cutlass_specialist',
-  doc_limitanei_dart: 'halberdier_naginata_specialist',
+  doc_limitanei_dart: 'legionary_specialist',
   doc_yeoman_warbow: 'longbow_specialist',
   doc_kyujutsu_yumi: 'longbow_specialist',
   doc_repeating_arbalest: 'repeating_arbalest_specialist',
   doc_outlaw_snap_volley: 'repeating_arbalest_specialist',
   doc_daisho_niten: 'daisho_specialist',
-  doc_rapier_main_gauche: 'rapier_dagger_specialist',
-  doc_parthian_archer: 'repeating_arbalest_specialist',
-  doc_legionary_scutum: 'phalanx_specialist',
+  doc_rapier_main_gauche: 'sword_buckler_specialist',
+  doc_parthian_archer: 'mounted_archer_specialist',
+  doc_legionary_scutum: 'legionary_specialist',
   doc_hoplite_aspis: 'phalanx_specialist',
   doc_hoplite_phalanx: 'phalanx_specialist',
   doc_chivalric_armizare: 'knightly_bastard_specialist',
-  doc_rhomphaia_hook: 'halberdier_naginata_specialist',
-  doc_halberd_naginata_hook: 'halberdier_naginata_specialist',
+  doc_rhomphaia_hook: 'kaad_chuek_specialist',
+  doc_halberd_naginata_hook: 'kaad_chuek_specialist',
   doc_kaad_chuek_clinch: 'kaad_chuek_specialist',
   doc_huscarl_axe: 'viking_raider_specialist',
-  doc_spellblade_conduit: 'battlemage_specialist',
+  doc_spellblade_conduit: 'scepter_orb_specialist',
   doc_hierophant_ward: 'scepter_orb_specialist',
   doc_nodachi_battojutsu: 'odachi_specialist',
   doc_syntagma_phalanx: 'phalanx_specialist',
   doc_cataphract_contus: 'cataphract_specialist',
   doc_warhammer_crusher: 'cataphract_specialist',
   doc_half_sword_mordhau: 'zweihander_specialist',
-  doc_landsknecht_montante: 'landsknecht_doppelsoldner_specialist',
+  doc_landsknecht_montante: 'zweihander_specialist',
   doc_bombardier_battery: 'artillery_battery_specialist',
   doc_astral_fulcrum: 'manacore_staff_specialist',
   doc_balmung_overdrive: 'balmung_overdrive_codex',
@@ -2066,22 +2112,30 @@ export const SPECIALIST_STANCE_CATALOG: Record<string, SpecialistStanceDefinitio
  * Converts a `SpecialistStanceDefinition` into a `FrameFeatDefinition` entry for the Feat catalog.
  */
 function buildFrameFeatFromStance(s: SpecialistStanceDefinition): FrameFeatDefinition {
+  const align = SPECIALIST_V220_ALIGNMENT_BY_FEAT_ID[s.featId];
   const ruleP01GemSockets = s.isBespokeOverride
     ? []
-    : s.tier === 'I' || s.tier === 'II'
-      ? [{ gemId: s.gemSockets[0].gemId, count: 1 }]
-      : s.gemSockets.map((g) => ({ gemId: g.gemId, count: 1 }));
+    : align
+      ? align.gemSockets
+      : s.tier === 'I' || s.tier === 'II'
+        ? [{ gemId: s.gemSockets[0].gemId, count: 1 }]
+        : s.gemSockets.map((g) => ({ gemId: g.gemId, count: 1 }));
   const tradeOff =
     SPECIALIST_TRADEOFF_BY_FEAT_ID[s.featId] ||
-    'Requires specific historical weapon & load bracket pairing';
+    'Requires matching historical weapon pairing (Rule P-09; zero weight gates)';
+  const prereqLabel = s.isBespokeOverride
+    ? s.featId === 'twin_soul_codex'
+      ? 'Intrinsic (Yawarakai-Te + Juuchi Yosamu)'
+      : 'Intrinsic to PNSY Balmung Greatsword'
+    : align?.prerequisiteLabel || 'Tier III Expert Martial Discipline';
   return {
     id: s.featId,
     nodeCode: s.nodeCode,
     catalogGroup: 'martial_codices',
     branchLabel: s.branchLabel,
-    v23Id: SPECIALIST_V23_ID_BY_FEAT_ID[s.featId],
+    v23Id: SPECIALIST_V23_ID_BY_FEAT_ID[s.featId] || `doc_${s.featId}`,
     name: s.featName,
-    tier: s.tier,
+    tier: s.isBespokeOverride ? s.tier : 'IV',
     kind: 'interface',
     rootDomain: 'interface',
     subBranch: '1A_combat_records',
@@ -2090,15 +2144,15 @@ function buildFrameFeatFromStance(s: SpecialistStanceDefinition): FrameFeatDefin
     umbrella: s.umbrella,
     isSpecialistStance: true,
     isBespokeOverride: s.isBespokeOverride,
-    prerequisiteLabel: s.isBespokeOverride
-      ? 'Intrinsic to PNSY Balmung Greatsword'
-      : 'None (Rule P-04 Standalone Codex)',
+    prerequisiteFeatId: s.isBespokeOverride ? undefined : align?.prerequisiteFeatId,
+    anyPrerequisiteFeatIds: s.isBespokeOverride ? undefined : align?.anyPrerequisiteFeatIds,
+    prerequisiteLabel: prereqLabel,
     synergyCategory: s.synergyCategory,
     requiredEquipment: s.requiredEquipmentLabel,
     gainDescription: `${s.doctrineSummary} [Unlocks ${s.stanceName}]`,
     costDescription: s.isBespokeOverride
       ? `Bespoke Legendary Weapon Codex: ${s.requiredEquipmentLabel} · Trade-Off: ${tradeOff}`
-      : `Standalone Martial Codex (Rule P-04 / Rule P-12): ${s.requiredEquipmentLabel} · Trade-Off: ${tradeOff}`,
+      : `[${s.nodeCode}] Tier IV Specialist Codex (2G · Rule P-04 Prereq: ${prereqLabel} · Rule P-11 Single Active Codex) · ${s.requiredEquipmentLabel} · Trade-Off: ${tradeOff}`,
     tradeOffDescription: tradeOff,
     gemSockets: ruleP01GemSockets,
     unlocksDescription: `Requires: ${s.requiredEquipmentLabel}`,
@@ -2111,16 +2165,22 @@ function buildFrameFeatFromStance(s: SpecialistStanceDefinition): FrameFeatDefin
 }
 
 /**
- * Converts the 18 unlockable Bucket B Martial Codices (`S-01`..`S-18`) into standalone `FrameFeatDefinition` entries
- * (`isSpecialistStance: true`, zero prerequisite feats per Rule P-04, `Rule P-01` gem socket counts:
- * Tier II = 1 Gem, Tier III = 2 Gems) so they integrate into `CANONICAL_FRAME_FEAT_CATALOG` (`104` unlockable nodes).
+ * Converts the 18 unlockable Tier IV Historical Specialist Martial Codices (`S-01`..`S-18`, `2G` each)
+ * into `FrameFeatDefinition` entries gated by their required Tier III `Expert` `MD-*` bridge (`Rule P-04`).
  */
 export const SPECIALIST_FRAME_FEATS: FrameFeatDefinition[] = SPECIALIST_STANCE_LIST.map((s) =>
   buildFrameFeatFromStance(s)
 );
 
 /**
- * Bespoke `FrameFeatDefinition` entry for `S-19 Balmung Over-Drive Codex` (`0` Gems; intrinsic to `leg_balmung`).
+ * Bespoke `FrameFeatDefinition` entry for `S-19 Masamune & Muramasa Twin-Soul` (`0` Gems; intrinsic to paired Legendary katanas).
+ */
+export const TWIN_SOUL_CODEX_FEAT: FrameFeatDefinition = buildFrameFeatFromStance(
+  TWIN_SOUL_CODEX_STANCE
+);
+
+/**
+ * Bespoke `FrameFeatDefinition` entry for `S-19B Balmung Over-Drive Codex` (`0` Gems; intrinsic to `leg_balmung`).
  */
 export const BALMUNG_OVERDRIVE_CODEX_FEAT: FrameFeatDefinition = buildFrameFeatFromStance(
   BALMUNG_OVERDRIVE_CODEX_STANCE
@@ -2193,6 +2253,20 @@ export function doesLoadoutMatchSpecialistStance(
 
   const mainProfile = resolveSlotWeaponProfile(slot1Id);
   const sideProfile = resolveSlotWeaponProfile(slot2Id);
+
+  if (stance.featId === 'twin_soul_codex') {
+    const hasTwinSoul = hasMasamuneMuramasaTwinSoulEquipped(state);
+    if (!hasTwinSoul) {
+      return {
+        matched: false,
+        reason: `Requires ${stance.requiredEquipmentLabel}`,
+      };
+    }
+    return {
+      matched: true,
+      reason: `${stance.stanceName} Active (Intrinsic Twin-Soul Codex)`,
+    };
+  }
 
   if (stance.requiredWeaponBaseId) {
     const hasRequiredBaseWeapon =
@@ -2316,11 +2390,16 @@ export function getEligibleSpecialistStances(
   const seen = new Set<string>();
   const eligible: SpecialistStanceDefinition[] = [];
 
-  // Check S-19 Balmung Over-Drive Codex intrinsic activation first
+  // Check S-19B Balmung Over-Drive Codex & S-19 Masamune & Muramasa Twin-Soul intrinsic activation first
   const balmungCheck = doesLoadoutMatchSpecialistStance(state, BALMUNG_OVERDRIVE_CODEX_STANCE);
   if (balmungCheck.matched) {
     seen.add(BALMUNG_OVERDRIVE_CODEX_STANCE.featId);
     eligible.push(BALMUNG_OVERDRIVE_CODEX_STANCE);
+  }
+  const twinSoulCheck = doesLoadoutMatchSpecialistStance(state, TWIN_SOUL_CODEX_STANCE);
+  if (twinSoulCheck.matched) {
+    seen.add(TWIN_SOUL_CODEX_STANCE.featId);
+    eligible.push(TWIN_SOUL_CODEX_STANCE);
   }
 
   for (const rawFeatId of equippedFeats) {
@@ -2338,8 +2417,8 @@ export function getEligibleSpecialistStances(
 
 /**
  * Evaluates the pilot's socketed Feats and equipped loadout to determine if a Specialist Stance
- * is currently available and active. Respects `state.equipmentSlots.selectedSpecialistStanceId`
- * when multiple socketed stances match the current loadout.
+ * is currently available and active. Automatically overlays any paired Tier V Grandmaster Capstone (`G-01`..`G-18`)
+ * onto `stance.action2`/`action4`/`action5` when active.
  * Does not mutate `state: OrionState`.
  */
 export function evaluateActiveSpecialistStance(
@@ -2351,6 +2430,7 @@ export function evaluateActiveSpecialistStance(
       available: false,
       mode: 'auto',
       stance: null,
+      activeGrandmaster: null,
       statusReason: 'No active state',
       passiveModifiers: NEUTRAL_SPECIALIST_PASSIVE_MODIFIERS,
     };
@@ -2363,21 +2443,36 @@ export function evaluateActiveSpecialistStance(
 
   if (eligible.length > 0) {
     const preferredId = state.equipmentSlots?.selectedSpecialistStanceId;
-    const chosenStance =
+    const chosenBase =
       (preferredId
         ? eligible.find(
             (s) => s.featId === preferredId || s.stanceId === preferredId
           )
         : undefined) || eligible[0];
-    // S-19 Balmung Over-Drive Codex cannot be manually overridden
-    const isActive = chosenStance.isBespokeOverride ? true : mode === 'auto';
+    // Intrinsic Legendary overrides cannot be manually disabled
+    const isActive = chosenBase.isBespokeOverride ? true : mode === 'auto';
+    const activeGrandmaster = isActive
+      ? evaluateActiveGrandmasterCapstone(state, chosenBase.featId)
+      : null;
+    const chosenStance: SpecialistStanceDefinition = activeGrandmaster
+      ? {
+          ...chosenBase,
+          shortTag: `${chosenBase.nodeCode} + ${activeGrandmaster.nodeCode}`,
+          action2: applyGrandmasterActionUpgrade(2, chosenBase.action2, activeGrandmaster),
+          action4: applyGrandmasterActionUpgrade(4, chosenBase.action4, activeGrandmaster),
+          action5: applyGrandmasterActionUpgrade(5, chosenBase.action5, activeGrandmaster),
+        }
+      : chosenBase;
     return {
       active: isActive,
       available: true,
-      mode: chosenStance.isBespokeOverride ? 'auto' : mode,
+      mode: chosenBase.isBespokeOverride ? 'auto' : mode,
       stance: chosenStance,
+      activeGrandmaster,
       statusReason: isActive
-        ? `${chosenStance.stanceName} (${chosenStance.shortTag})`
+        ? activeGrandmaster
+          ? `${chosenStance.stanceName} + ${activeGrandmaster.name} (${activeGrandmaster.nodeCode})`
+          : `${chosenStance.stanceName} (${chosenStance.shortTag})`
         : `${chosenStance.stanceName} Standby (Base Moveset Mode)`,
       passiveModifiers: isActive
         ? chosenStance.passiveModifiers
@@ -2793,11 +2888,14 @@ export function resolveActiveAction4DefensiveMode(
         (isMeleeCategory(activeSideProfile.category) || activeSideDef?.canBlock))
   );
   const hasOffHandDeflectionFeat = equippedFeats.some((f) =>
-    ['off_hand_deflection', 'M-03'].includes(f)
+    ['off_hand_deflection', 'M-03', 'md_4_2_sidearm_twin_link', 'MD-4.2'].includes(f)
   );
 
-  // Restrictive Availability Check: Pure ranged loadouts without a shield, melee weapon, or M-03 Off-Hand Deflection have neither Guard nor Parry
+  // Restrictive Availability Check: Pure ranged loadouts without a shield, melee weapon, or MD-4.2 / M-03 have neither Guard nor Parry
   if (!hasShieldEquipped && !hasMeleeParryWeapon && !hasOffHandDeflectionFeat) {
+    const hasHeavyDrawEvasion = equippedFeats.some((f) =>
+      ['md_5_3_heavy_draw_trajectory', 'MD-5.3'].includes(f)
+    );
     return {
       mode: 'block',
       available: false,
@@ -2805,10 +2903,15 @@ export function resolveActiveAction4DefensiveMode(
       priorityTier: 3,
       overrideKind: 'none',
       isModeLocked: true,
-      badgeLabel: 'UNAVAILABLE [RANGED LOADOUT]',
-      statusReason: 'Requires an equipped Shield, Melee weapon, or M-03 Off-Hand Deflection feat',
-      summary:
-        'Guard & Parry are restrictively unavailable on pure ranged loadouts without a Shield, Melee weapon, or M-03 Off-Hand Deflection feat (Y [I] Hold executes Ranged Skill 4).',
+      badgeLabel: hasHeavyDrawEvasion
+        ? 'EVASIVE STEP [MD-5.3]'
+        : 'UNAVAILABLE [RANGED LOADOUT]',
+      statusReason: hasHeavyDrawEvasion
+        ? 'MD-5.3 unlocks Action 4 non-blocking evasive counter-step (isBlock: false)'
+        : 'Requires an equipped Shield, Melee weapon, or MD-4.2 Sidearm Twin-Link feat',
+      summary: hasHeavyDrawEvasion
+        ? 'MD-5.3 Heavy Draw & Trajectory Mastery active: Action 4 [Y] executes a non-blocking evasive counter-step.'
+        : 'Guard & Parry are restrictively unavailable on pure ranged loadouts without a Shield, Melee weapon, or MD-4.2 feat (Y [I] Hold executes Ranged Skill 4).',
       canToggleReverseGripKatana,
       reverseGripKatanaActive,
     };
@@ -2816,15 +2919,25 @@ export function resolveActiveAction4DefensiveMode(
 
   // Check if socketed feats unlock manual selection between Guard (Block) and Parry
   const MANUAL_GUARD_PARRY_FEAT_NAMES: Record<string, string> = {
-    off_hand_deflection: 'M-03 Off-Hand Deflection',
-    'M-03': 'M-03 Off-Hand Deflection',
-    attrition_riposte: 'M-04 Attrition Riposte',
-    'M-04': 'M-04 Attrition Riposte',
-    cleave_counter: 'M-05 Cleave Counter',
-    'M-05': 'M-05 Cleave Counter',
-    knightly_bastard_specialist: 'S-05 Knightly Bastard-Sword',
-    viking_raider_specialist: 'S-09 Huscarl Shield-Breaker',
-    halberdier_naginata_specialist: 'S-07 Halberdier / Naginata Hook-Sweep',
+    md_1_2_shield_bash: 'MD-1.2 Shield Bash & Deflection',
+    'MD-1.2': 'MD-1.2 Shield Bash & Deflection',
+    md_2_3_versatile_grip: 'MD-2.3 Versatile Grip & Counter-Bind',
+    'MD-2.3': 'MD-2.3 Versatile Grip & Counter-Bind',
+    md_4_2_sidearm_twin_link: 'MD-4.2 Sidearm Twin-Link',
+    'MD-4.2': 'MD-4.2 Sidearm Twin-Link',
+    md_4_4_hybrid_steel_salvo: 'MD-4.4 Hybrid Steel & Salvo Synchronization',
+    'MD-4.4': 'MD-4.4 Hybrid Steel & Salvo Synchronization',
+    md_6_4a_cleave_counter_suppression: 'MD-6.4A Cleave Counter & Suppression',
+    'MD-6.4A': 'MD-6.4A Cleave Counter & Suppression',
+    off_hand_deflection: 'MD-4.2 Sidearm Twin-Link',
+    'M-03': 'MD-4.2 Sidearm Twin-Link',
+    attrition_riposte: 'MD-5.4 Cyclic Feed & Salvo Synchronization',
+    'M-04': 'MD-5.4 Cyclic Feed & Salvo Synchronization',
+    cleave_counter: 'MD-6.5A Salvo Link',
+    'M-05': 'MD-6.5A Salvo Link',
+    sword_buckler_specialist: 'S-01 Sword & Buckler Specialist',
+    knightly_bastard_specialist: 'S-04 Knightly Bastard Specialist',
+    viking_raider_specialist: 'S-07 Viking Raider Specialist',
   };
   const unlockingManualFeatId = equippedFeats.find(
     (f) => MANUAL_GUARD_PARRY_FEAT_NAMES[f] !== undefined

@@ -31,9 +31,18 @@ import {
   PilotSkillId,
 } from '../../types';
 import {
+  GRANDMASTER_FEAT_ALIAS_MAP,
+  GRANDMASTER_FRAME_FEATS,
+} from './grandmasterCodices';
+import {
+  FOUNDATIONAL_MARTIAL_DISCIPLINE_FEATS,
+  LEGACY_MARTIAL_DISCIPLINE_ALIAS_MAP,
+} from './martialDisciplines';
+import {
   BALMUNG_OVERDRIVE_CODEX_FEAT,
   LEGACY_SPECIALIST_FEAT_ID_MAP,
   SPECIALIST_FRAME_FEATS,
+  TWIN_SOUL_CODEX_FEAT,
 } from './specialistStances';
 
 // ─── 18 MECHANICAL CUSTOMIZATION CHAINS (C-01..C-18) ─────────────────────────
@@ -1987,383 +1996,10 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
   },
 
   // ═══════════════════════════════════════════════════════════════════════════
-  // 3. BUCKET A — CROSS-WEAPON MARTIAL TECHNIQUES (15 NODES: M-01..M-15)
   // ═══════════════════════════════════════════════════════════════════════════
-
-  // 3.1 Shield, Parry & Riposte Techniques (M-01..M-05)
-  {
-    id: 'shield_charge',
-    nodeCode: 'M-01',
-    catalogGroup: 'martial_techniques',
-    branchLabel: 'Shield, Parry & Riposte Techniques',
-    v23Id: 'if_shield_charge',
-    name: 'Shield Charge',
-    tier: 'I',
-    rootDomain: 'interface',
-    subBranch: '1A_combat_records',
-    umbrella: 'Fighter',
-    skill: 'Guardian',
-    chainId: 'C-12',
-    chainStep: 1,
-    prerequisiteLabel: 'None',
-    cat: 'Frame Plating & Defense',
-    reqEq: 'Physical Shields: Buckler, Heater, Tower, Norman, Scutum, Aegis',
-    effect:
-      'Requires a Physical Shield in `slot1` or `slot2`. Action 2 Shield Charge adds +30% Impact impulse (`J`) and restores +20 Guard Posture on hit.',
-    tradeOff: '+4 Heat on impact',
-    gems: ['titanite'],
-    modifiers: { damageMult: 1.12, armorDurabilityDelta: 14 },
-  },
-  {
-    id: 'guarded_fire',
-    nodeCode: 'M-02',
-    catalogGroup: 'martial_techniques',
-    branchLabel: 'Shield, Parry & Riposte Techniques',
-    v23Id: 'if_guarded_fire',
-    name: 'Guarded Fire',
-    tier: 'II',
-    rootDomain: 'interface',
-    subBranch: '1A_combat_records',
-    umbrella: 'Fighter',
-    skill: 'Guardian',
-    chainId: 'C-12',
-    chainStep: 2,
-    prerequisiteFeatId: 'shield_charge',
-    prerequisiteLabel: 'M-01 Shield Charge',
-    cat: 'Frame Plating & Defense',
-    reqEq:
-      '1H Weapon / Caster + Physical Shield (Buckler, Heater, Tower, Norman, Scutum, Aegis)',
-    effect:
-      'Requires a 1H Weapon + Physical Shield. Allows firing or thrusting while holding Action 4 Mode A at 50% Active Guard Disruption.',
-    tradeOff: '+20% weapon spread & +3 Heat per guarded shot',
-    gems: ['titanite'],
-    modifiers: { shieldCapDelta: 16, accuracyMult: 1.06, heatGenMult: 1.06 },
-  },
-  {
-    id: 'off_hand_deflection',
-    nodeCode: 'M-03',
-    catalogGroup: 'martial_techniques',
-    branchLabel: 'Shield, Parry & Riposte Techniques',
-    v23Id: 'if_off_hand_deflection',
-    name: 'Off-Hand Deflection',
-    tier: 'III',
-    rootDomain: 'interface',
-    subBranch: '1A_combat_records',
-    umbrella: 'Rogue',
-    skill: 'Warrior',
-    chainId: 'C-12',
-    chainStep: 3,
-    prerequisiteLabel: 'None',
-    cat: 'Melee & CQC',
-    reqEq:
-      'Off-Hand Blade, Physical Shield, or Sidearm in Slot 2 (Wakizashi, Cinquedea, Katana, Buckler, Heater, Norman, Scutum, Kaad, Pangao) or Aux Projector in Slot 3 (Corona, Mote, Disc, Rhom)',
-    effect:
-      'Unlocks manual `Mode A (Block)` / `Mode B (Parry)` switching on `LOADOUT` (`Rule P-10`); expands Parry window by `+0.08s` (`0.42s` total) and allows deflecting ranged projectiles.',
-    tradeOff: '-15% sustained Mode A Block mitigation',
-    gems: ['spinel', 'titanite'],
-    modifiers: { damageMult: 1.14, cooldownMult: 0.92 },
-  },
-  {
-    id: 'attrition_riposte',
-    nodeCode: 'M-04',
-    catalogGroup: 'martial_techniques',
-    branchLabel: 'Shield, Parry & Riposte Techniques',
-    v23Id: 'if_attrition_riposte',
-    name: 'Attrition Riposte',
-    tier: 'III',
-    rootDomain: 'interface',
-    subBranch: '1A_combat_records',
-    umbrella: 'Fighter',
-    skill: 'Warrior',
-    chainId: 'C-12',
-    chainStep: 3,
-    anyPrerequisiteFeatIds: ['off_hand_deflection', 'shield_charge'],
-    prerequisiteLabel: 'M-03 Off-Hand Deflection or M-01 Shield Charge',
-    cat: 'Melee & CQC',
-    reqEq:
-      'Any Melee Weapon (Blades, Spears, Impact & Axes, Kaad, Pangao), Physical Shield (Buckler, Heater, Tower, Norman, Scutum, Aegis), or Slot 3 Energy Projector (Corona, Mote, Disc, Rhom)',
-    effect:
-      'Successful Parry or Perfect Block vents 14 Heat, restores +15 Shield, and empowers your next attack within `2.0s` with +35% BCU and +50% DUR Shred.',
-    tradeOff: '+0.15s recovery on whiffed Parry',
-    gems: ['spinel', 'demantoid'],
-    modifiers: { damageMult: 1.18, shieldCapDelta: 15, heatVentMult: 1.14 },
-  },
-  {
-    id: 'cleave_counter',
-    nodeCode: 'M-05',
-    catalogGroup: 'martial_techniques',
-    branchLabel: 'Shield, Parry & Riposte Techniques',
-    v23Id: 'if_cleave_counter',
-    name: 'Cleave Counter',
-    tier: 'III',
-    rootDomain: 'interface',
-    subBranch: '1A_combat_records',
-    umbrella: 'Fighter',
-    skill: 'Warrior',
-    chainId: 'C-12',
-    chainStep: 4,
-    prerequisiteFeatId: 'attrition_riposte',
-    prerequisiteLabel: 'M-04 Attrition Riposte',
-    cat: 'Melee & CQC',
-    reqEq:
-      'Any Melee Weapon (Blades: Straight, Blades: Curved, Spears, Impact & Axes, Kaad, Pangao)',
-    effect:
-      'Landing a Parry or Perfect Block can immediately cancel into a 180-degree sweeping counter-cleave with Hyper-Armor and +25% range.',
-    tradeOff: '+6 Heat on counter-cleave',
-    gems: ['spinel', 'carnelian'],
-    modifiers: { damageMult: 1.2, armorDurabilityDelta: 16, heatGenMult: 1.06 },
-  },
-
-  // 3.2 Cleave & Heavy Impact Techniques (M-06..M-08)
-  {
-    id: 'radiant_cleave',
-    nodeCode: 'M-06',
-    catalogGroup: 'martial_techniques',
-    branchLabel: 'Cleave & Heavy Impact Techniques',
-    v23Id: 'if_radiant_cleave',
-    name: 'Radiant Cleave',
-    tier: 'III',
-    rootDomain: 'interface',
-    subBranch: '1A_combat_records',
-    umbrella: 'Fighter',
-    skill: 'Warrior',
-    chainId: 'C-18',
-    chainStep: 1,
-    prerequisiteLabel: 'None',
-    cat: 'Melee & CQC',
-    reqEq:
-      'Blades, Axes, or Polearms (Arming Sword, Bastard Sword, Zweihander, Flamberge, Executioner Sword, Katana, Odachi, Falx, Dadao, Battle Axe, Labrys, Parashu, Partisan, Spetum, Broad Spear, Winged Spear)',
-    effect:
-      'Melee combo finishers and Action 2 cleaves project a 4.5m crescent arclight wave dealing +25% bonus Wave damage along the swing arc.',
-    tradeOff: '+5 Heat per finisher wave',
-    gems: ['carnelian', 'moonstone'],
-    modifiers: { damageMult: 1.18, lightDelta: 0.5 },
-  },
-  {
-    id: 'overload_cleave',
-    nodeCode: 'M-07',
-    catalogGroup: 'martial_techniques',
-    branchLabel: 'Cleave & Heavy Impact Techniques',
-    v23Id: 'if_overload_cleave',
-    name: 'Overload Cleave',
-    tier: 'III',
-    rootDomain: 'interface',
-    subBranch: '1A_combat_records',
-    umbrella: 'Fighter',
-    skill: 'Marauder',
-    chainId: 'C-18',
-    chainStep: 2,
-    prerequisiteFeatId: 'radiant_cleave',
-    prerequisiteLabel: 'M-06 Radiant Cleave',
-    cat: 'Melee & CQC',
-    reqEq:
-      'Any Melee Weapon (Blades: Straight, Blades: Curved, Spears, Impact & Axes, Kaad, Pangao)',
-    effect:
-      'Consumes 12 Reactor Heat on heavy melee swings to ignite the blade/head, dealing +35% Blast/Burn damage and +40% Armor Durability (`DUR`) Shred.',
-    tradeOff: 'Cannot trigger below 15 Heat',
-    gems: ['carnelian', 'hematite'],
-    modifiers: { damageMult: 1.22, heatVentMult: 1.12 },
-  },
-  {
-    id: 'cleave_suppression',
-    nodeCode: 'M-08',
-    catalogGroup: 'martial_techniques',
-    branchLabel: 'Cleave & Heavy Impact Techniques',
-    v23Id: 'if_cleave_suppression',
-    name: 'Cleave Suppression',
-    tier: 'III',
-    rootDomain: 'interface',
-    subBranch: '1A_combat_records',
-    umbrella: 'Fighter',
-    skill: 'Guardian',
-    chainId: 'C-18',
-    chainStep: 2,
-    prerequisiteFeatId: 'radiant_cleave',
-    prerequisiteLabel: 'M-06 Radiant Cleave',
-    cat: 'Melee & CQC',
-    reqEq:
-      'Impact & Axes, Polearms, or Greatswords (Cudgel, Mace, Spike, Hammer, Mallet, Tomahawk, Parashu, Labrys, Battle Axe, Zweihander, Flamberge, Executioner Sword, Bastard Sword, Odachi, Dadao, Falx, Partisan, Spetum, Pike, Broad Spear, Boar Spear, Lance)',
-    effect:
-      'Hitting 2 or more targets—or landing a heavy finisher—inflicts `Concussive Suppression` (-30% target attack tempo and -25% accuracy for `4s`).',
-    tradeOff: '-8% base swing speed',
-    gems: ['titanite', 'carnelian'],
-    modifiers: { damageMult: 1.16, armorDurabilityDelta: 22 },
-  },
-
-  // 3.3 Stealth, Flanking & Precision Execution Techniques (M-09..M-15)
-  {
-    id: 'backstab_mastery',
-    nodeCode: 'M-09',
-    catalogGroup: 'martial_techniques',
-    branchLabel: 'Stealth, Flanking & Precision Execution',
-    v23Id: 'if_backstab_mastery',
-    name: 'Backstab Mastery',
-    tier: 'II',
-    rootDomain: 'interface',
-    subBranch: '1A_combat_records',
-    umbrella: 'Rogue',
-    skill: 'Rogue',
-    chainId: 'C-03',
-    chainStep: 1,
-    prerequisiteLabel: 'None',
-    cat: 'Melee & CQC',
-    reqEq:
-      'Any Melee Weapon or Bow (Blades: Curved, Blades: Straight, Spears, Impact & Axes, Kaad, Pangao, Self Bow, Short Bow, Flat Bow, Recurve Bow, Reflex Bow, Composite Bow, Long Bow, Compound Bow, Great Bow)',
-    effect:
-      'Attacks striking a target’s rear or flank 120-degree arc deal +30% bonus damage and ignore 25% of Armor Threshold (`THR`).',
-    tradeOff: '-5% frontal clash impulse',
-    gems: ['charoite'],
-    modifiers: { damageMult: 1.16, accuracyMult: 1.1 },
-  },
-  {
-    id: 'assassinate',
-    nodeCode: 'M-10',
-    catalogGroup: 'martial_techniques',
-    branchLabel: 'Stealth, Flanking & Precision Execution',
-    v23Id: 'if_assassinate',
-    name: 'Assassinate',
-    tier: 'III',
-    rootDomain: 'interface',
-    subBranch: '1A_combat_records',
-    umbrella: 'Rogue',
-    skill: 'Rogue',
-    chainId: 'C-03',
-    chainStep: 2,
-    prerequisiteFeatId: 'backstab_mastery',
-    prerequisiteLabel: 'M-09 Backstab Mastery',
-    cat: 'Melee & CQC',
-    reqEq: 'Any Melee Weapon, Bow, or Caster (Active Stealth / Unaware Target)',
-    effect:
-      'First strike breaking Stealth is a guaranteed Critical Hit (+50% crit damage bonus) and silences target active skills for `2.5s`.',
-    tradeOff: 'Applies 0.75s Revealed lockout after strike',
-    gems: ['charoite', 'spinel'],
-    modifiers: { damageMult: 1.22, accuracyMult: 1.14 },
-  },
-  {
-    id: 'perfect_ambush',
-    nodeCode: 'M-11',
-    catalogGroup: 'martial_techniques',
-    branchLabel: 'Stealth, Flanking & Precision Execution',
-    v23Id: 'if_perfect_ambush',
-    name: 'Perfect Ambush',
-    tier: 'IV',
-    rootDomain: 'interface',
-    subBranch: '1A_combat_records',
-    umbrella: 'Rogue',
-    skill: 'Rogue',
-    chainId: 'C-03',
-    chainStep: 3,
-    prerequisiteFeatId: 'assassinate',
-    prerequisiteLabel: 'M-10 Assassinate',
-    cat: 'Ballistics & Ordnance',
-    reqEq: 'Any Melee Weapon, Bow, Caster, or Carrier (Stealth or >= 10m Range)',
-    effect:
-      'Opening strikes against targets above 80% HP bypass 60% of Layer 1 Shields and deal +40% Stagger damage.',
-    tradeOff: '8s cooldown per target',
-    gems: ['charoite', 'hematite'],
-    modifiers: { damageMult: 1.24, accuracyMult: 1.18 },
-  },
-  {
-    id: 'vital_strike',
-    nodeCode: 'M-12',
-    catalogGroup: 'martial_techniques',
-    branchLabel: 'Stealth, Flanking & Precision Execution',
-    v23Id: 'if_vital_strike',
-    name: 'Vital Strike',
-    tier: 'III',
-    rootDomain: 'interface',
-    subBranch: '1A_combat_records',
-    umbrella: 'Rogue',
-    skill: 'Rogue',
-    chainId: 'C-03',
-    chainStep: 2,
-    prerequisiteFeatId: 'backstab_mastery',
-    prerequisiteLabel: 'M-09 Backstab Mastery',
-    cat: 'Melee & CQC',
-    reqEq:
-      'Blades, Spears, Spike, or Bows (Wakizashi, Katana, Khopesh, Shotel, Odachi, Kilij, Falx, Dao, Dadao, Cinquedea, Spatha, Falchion, Arming Sword, Bastard Sword, Messer, Zweihander, Flamberge, Executioner Sword, Short Spear, Winged Spear, Javelin, Spetum, Broad Spear, Partisan, Pike, Boar Spear, Lance, Spike, Self Bow, Short Bow, Flat Bow, Recurve Bow, Reflex Bow, Composite Bow, Long Bow, Compound Bow, Great Bow)',
-    effect:
-      'Critical hits and sweet-spot tip strikes sever actuator lines, inflicting `Internal Bleed / Flux Leak` (`18` damage/sec for `4s` and -20% target turn rate).',
-    tradeOff: 'Ineffective against unbroken Layer 1 Shields',
-    gems: ['rubellite', 'spinel'],
-    modifiers: { damageMult: 1.18, accuracyMult: 1.12 },
-  },
-  {
-    id: 'dimensional_strike',
-    nodeCode: 'M-13',
-    catalogGroup: 'martial_techniques',
-    branchLabel: 'Stealth, Flanking & Precision Execution',
-    v23Id: 'if_dimensional_strike',
-    name: 'Dimensional Strike',
-    tier: 'IV',
-    rootDomain: 'interface',
-    subBranch: '1A_combat_records',
-    umbrella: 'Rogue',
-    skill: 'Rogue',
-    chainId: 'C-03',
-    chainStep: 3,
-    prerequisiteFeatId: 'assassinate',
-    prerequisiteFeatIds: ['assassinate', 'phase_step'],
-    prerequisiteLabel: 'M-10 Assassinate + 0.10 Phase Step',
-    cat: 'Melee & CQC',
-    reqEq:
-      'Any Melee Weapon (Blades: Curved, Blades: Straight, Spears, Impact & Axes, Kaad, Pangao) + 0.10 Phase Step',
-    effect:
-      'Triggering a melee attack within `0.8s` of a `Phase Step` blink warps you directly behind the locked target’s rear arc and grants +30% BCU.',
-    tradeOff: '+6 Heat on warp-strike',
-    gems: ['charoite', 'kyanite'],
-    modifiers: { damageMult: 1.24, moveSpeedMult: 1.1 },
-  },
-  {
-    id: 'quantum_assassin',
-    nodeCode: 'M-14',
-    catalogGroup: 'martial_techniques',
-    branchLabel: 'Stealth, Flanking & Precision Execution',
-    v23Id: 'apex_quantum_assassin',
-    name: 'Quantum Assassin',
-    tier: 'V',
-    rootDomain: 'interface',
-    subBranch: '1A_combat_records',
-    umbrella: 'Rogue',
-    skill: 'Rogue',
-    chainId: 'C-03',
-    chainStep: 5,
-    prerequisiteFeatId: 'dimensional_strike',
-    prerequisiteLabel: 'M-13 Dimensional Strike',
-    cat: 'Melee & CQC',
-    reqEq:
-      'Any Melee Weapon (Blades: Curved, Blades: Straight, Spears, Impact & Axes, Kaad, Pangao)',
-    effect:
-      'Capstone: Action 5 executes a 3-step phase-blink chain strike across up to 3 targets (`100%` BCU per hit, full i-frames during blinks) and returns you to stealth for `2.0s` on kill.',
-    tradeOff: '+18 Heat on phase-blink chain; counts toward Rule P-03 Tier V cap',
-    gems: ['charoite', 'kyanite', 'spinel'],
-    modifiers: { damageMult: 1.32, moveSpeedMult: 1.15, cooldownMult: 0.85 },
-  },
-  {
-    id: 'phantom_sniper',
-    nodeCode: 'M-15',
-    catalogGroup: 'martial_techniques',
-    branchLabel: 'Stealth, Flanking & Precision Execution',
-    v23Id: 'apex_phantom_sniper',
-    name: 'Phantom Sniper',
-    tier: 'V',
-    rootDomain: 'interface',
-    subBranch: '1A_combat_records',
-    umbrella: 'Rogue',
-    skill: 'Rogue',
-    chainId: 'C-03',
-    chainStep: 5,
-    prerequisiteFeatId: 'perfect_ambush',
-    prerequisiteLabel: 'M-11 Perfect Ambush',
-    cat: 'Ballistics & Ordnance',
-    reqEq:
-      'Bows or Casters (Self Bow, Short Bow, Flat Bow, Recurve Bow, Reflex Bow, Composite Bow, Long Bow, Compound Bow, Great Bow, Bolt Caster, Beam Caster, Arc Caster, Pulse Caster, Wave Caster, Blast Caster, Nova Caster, Meteoric Caster, Stellar Caster)',
-    effect:
-      'Capstone: Stationary (`μ = 0`) stealth attacks with any ranged weapon deal +125% precision damage and bypass 100% of Armor Threshold (`THR`).',
-    tradeOff: 'Applies 0.75s Revealed debuff on shot release; charging prevents stealth',
-    gems: ['charoite', 'rubellite', 'hematite'],
-    modifiers: { damageMult: 1.35, accuracyMult: 1.24 },
-  },
+  // Legacy Bucket A (`M-01..M-15`) superseded in `v2.2.0` by
+  // `FOUNDATIONAL_MARTIAL_DISCIPLINE_FEATS` (`martialDisciplines.ts`: 25 nodes, `MD-1.1..MD-6.5C`).
+  // ═══════════════════════════════════════════════════════════════════════════
 ];
 
 /**
@@ -2447,6 +2083,8 @@ export const LEGACY_CORE_FEAT_ID_MAP: Record<string, string> = {
   mast_kaad_iron_bind: 'kaad_chuek_specialist',
   mast_kaad_sanctified_palm: 'kaad_chuek_specialist',
   reward_knights_oath: 'knights_oath',
+  ...LEGACY_MARTIAL_DISCIPLINE_ALIAS_MAP,
+  ...GRANDMASTER_FEAT_ALIAS_MAP,
   ...LEGACY_SPECIALIST_FEAT_ID_MAP,
 };
 
@@ -2488,13 +2126,20 @@ export const KNIGHTS_OATH_REWARD_FEAT: FrameFeatDefinition = {
 };
 
 /**
- * Canonical 104-Node Master Feats & Martial Codices Catalog (`71` Shared System Tree Nodes across `Trees 0–5`
- * + `15` Cross-Weapon Martial Techniques `M-01..M-15` + `18` Martial Codices `S-01..S-18`), plus
- * `S-19 Balmung Over-Drive Codex` (Bespoke Legendary Override) and `Knight's Oath` (Campaign Reward Feat).
+ * Canonical `v2.2.0` Master Feats & 5-Tier Martial Codices Catalog:
+ * - `71` Shared System Tree Nodes (`Trees 0–5`)
+ * - `25` Domain I Foundational Martial Discipline Nodes (`MD-1.1..MD-6.5C`, Pillars 1–6)
+ * - `18` Domain II Tier IV Historical Specialist Codices (`S-01..S-18`)
+ * - `18` Domain II Tier V Grandmaster Capstones (`G-01..G-18`)
+ * - `2` Intrinsic Legendary Weapon Codices (`S-19 Masamune & Muramasa Twin-Soul`, `S-19B Balmung Over-Drive`)
+ * - `1` Campaign Reward Feat (`Knight's Oath`)
  */
 export const CANONICAL_FRAME_FEAT_CATALOG: FrameFeatDefinition[] = [
   ...MASTER_FEAT_SEEDS.map(buildMasterFeat),
+  ...FOUNDATIONAL_MARTIAL_DISCIPLINE_FEATS,
   ...SPECIALIST_FRAME_FEATS,
+  ...GRANDMASTER_FRAME_FEATS,
+  TWIN_SOUL_CODEX_FEAT,
   BALMUNG_OVERDRIVE_CODEX_FEAT,
   KNIGHTS_OATH_REWARD_FEAT,
 ];

@@ -47,6 +47,10 @@ import {
   interruptEnergyShieldOnDamage,
   isAdvancedEnergyShieldState,
 } from './energyShieldLogic';
+import {
+  applyMartialAndGrandmasterParryRetaliation,
+  resolveMartialCombatSnapshot,
+} from './martialCodexCombatHooks';
 
 /**
  * Duration in seconds (`0.34` `s`) after raising a shield during which incoming hits trigger a Perfect Block (`mechanics-v1.md §5`).
@@ -1066,11 +1070,13 @@ export function resolveEnemyMeleeAttacks(
           );
           const hasStabilizerPulse = equipped.includes('stabilizer_pulse');
           const specEval = evaluateActiveSpecialistStance(state);
+          const martialSnap = resolveMartialCombatSnapshot(state, { actionSlot: 4 });
           const isPerfectParryOrCounter =
             (isParryMode || action4Profile.overrideKind === 'balmung_gram_counter') &&
             (state.blockHoldTimer ?? 0) <=
               PERFECT_BLOCK_WINDOW_SEC +
                 specEval.passiveModifiers.perfectBlockWindowBonusSec +
+                martialSnap.parryWindowBonusSec +
                 compParryBonusSec +
                 (hasOffHandDeflection ? 0.06 : 0);
 
@@ -1162,6 +1168,14 @@ export function resolveEnemyMeleeAttacks(
                 activeHooks.has('PERFECT_BLOCK_MELEE_AUTO_COUNTER')
                   ? "SIEGFRIED'S RIPOSTE!"
                   : 'COUNTER RIPOSTE!'
+              );
+            } else {
+              applyMartialAndGrandmasterParryRetaliation(
+                state,
+                ctx,
+                e,
+                martialSnap,
+                applyDamageToLayers
               );
             }
             continue;
@@ -1421,6 +1435,13 @@ export function resolveEnemyMeleeAttacks(
           );
           state.recoilSpeedMult = Math.min(state.recoilSpeedMult || 1.0, 0.72);
         }
+        const incomingMartialSnap = resolveMartialCombatSnapshot(state);
+        const useGuardedStrike =
+          incomingMartialSnap.guardedStrikeActive &&
+          (state.shields.physicalGuardValue || 0) > 0;
+        if (useGuardedStrike) {
+          ctx.spawnParticles(state.x, state.y, state.z + 10, 5, '#38bdf8', 'GUARDED STRIKE');
+        }
         applyDamageToLayers(
           state.shields,
           state.armor,
@@ -1429,6 +1450,8 @@ export function resolveEnemyMeleeAttacks(
           hitDmgType,
           (count, color) => ctx.spawnParticles(state.x, state.y, state.z + 8, count, color, ''),
           buildPlayerDamageLayerOptions(state, ctx, {
+            activePhysicalGuard: useGuardedStrike,
+            physicalGuardMultiplier: useGuardedStrike ? 0.5 : 1.0,
             incomingImpulseJ: impulseJ,
             thrPierceDelta: enemyLoadoutProf.thrPierceDelta,
             durShredMultiplier: enemyLoadoutProf.durShredMultiplier,

@@ -64,6 +64,10 @@ import {
   triggerGorgonsGazeCone,
 } from './damageSystem';
 import {
+  applyMartialAndGrandmasterPostHit,
+  resolveMartialCombatSnapshot,
+} from './martialCodexCombatHooks';
+import {
   breakDarkMatterConcealmentOnAction,
   getSkillCooldownKey,
 } from './skillExecution';
@@ -138,11 +142,16 @@ export function firePrimarySalvoShot(
   const compDurationMult = modProfile
     ? 1.0 / Math.max(0.7, Math.min(1.3, modProfile.clampedTempoMultiplier || 1.0))
     : 1.0;
+  const martialTellSnap = resolveMartialCombatSnapshot(state, {
+    actionSlot: 1,
+    isRanged: !isMeleeOrShield,
+  });
   const tellMult = clampTempoMultiplier(
     (!isMeleeOrShield ? (rangedMod?.modifiers.tellDurationMult ?? 1.0) : 1.0) *
       hwStats.tellDurationMult *
       compDurationMult *
-      artilleryTellMult
+      artilleryTellMult *
+      martialTellSnap.tellDurationMult
   );
 
   const rawComboSteps = isMeleeOrShield ? skill0.comboSequence : undefined;
@@ -350,12 +359,24 @@ export function executeBasicAttackShot(
     state.heat = Math.max(0, state.heat - 10);
   }
   state.heatDecayDelayTimer = Math.max(state.heatDecayDelayTimer || 0, 0.45);
-  const shotDmg = Math.max(1, Math.round(action.damage * overdriveMult * bowDmgMult * comboDmgMult));
+  const martialShotSnap = resolveMartialCombatSnapshot(state, {
+    actionSlot: 1,
+    isRanged: !isMeleeOrShield,
+    isFinisher: isFinisherStep,
+  });
+  const shotDmg = Math.max(
+    1,
+    Math.round(
+      action.damage * overdriveMult * martialShotSnap.damageMult * bowDmgMult * comboDmgMult
+    )
+  );
   const thrPierceDelta =
     (compStats?.thrPierceDelta ?? 0) +
+    martialShotSnap.armorThrIgnoreDelta +
     (isStealthAmbush && activeFeats.includes('phantom_strike') ? 10 : 0);
   const durShredMult =
     (compStats?.durShredMultiplier ?? 1.0) *
+    martialShotSnap.armorDurShredMult *
     (hasHeavyWpnFeat ? 1.18 : 1.0) *
     (hasSuperHeavyWpnFeat ? 1.2 : 1.0) *
     (isStealthAmbush && activeFeats.includes('vital_strike') ? 1.3 : 1.0);
@@ -370,7 +391,8 @@ export function executeBasicAttackShot(
       const baseFinisherRecovery =
         wClass === 'light' ? 0.45 : wClass === 'heavy' ? 0.75 : 0.58;
       const nativeRecoveryMult = clampTempoMultiplier(
-        getNativeInteractionForSlot(state, 'slot1').payload.swapRecoveryMult
+        getNativeInteractionForSlot(state, 'slot1').payload.swapRecoveryMult *
+          martialShotSnap.finisherRecoveryMult
       );
       state.meleeSequenceCooldownTimer = Number(
         (baseFinisherRecovery * nativeRecoveryMult).toFixed(3)
@@ -474,7 +496,8 @@ export function executeBasicAttackShot(
         rawAttackerMu > 0;
       const attackerMu = hasKineticComp ? rawAttackerMu * 2 : rawAttackerMu;
       const stepKbScale = comboStep?.knockbackScale ?? 1.0;
-      const meleeImpulseMult = compStats?.meleeImpulseMultiplier ?? 1.0;
+      const meleeImpulseMult =
+        (compStats?.meleeImpulseMultiplier ?? 1.0) * martialShotSnap.meleeImpulseMult;
       const impulseJ =
         computeMeleeImpulse(
           basicWeaponSpec.attackWeight *
@@ -486,6 +509,11 @@ export function executeBasicAttackShot(
           attackerMu,
           basicWeaponSpec.commitment
         ) * meleeImpulseMult;
+      applyMartialAndGrandmasterPostHit(state, ctx, e, martialShotSnap, {
+        actionSlot: 1,
+        isRanged: false,
+        isFinisher: isFinisherStep,
+      });
       const eProf = resolveEnemyInertiaProfile(e);
       const defenderMu = computeMomentumFraction(e.vx || 0, e.vy || 0, -impDx, -impDy);
       const existingSpeed = Math.hypot(e.knockbackVx || 0, e.knockbackVy || 0);

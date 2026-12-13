@@ -154,6 +154,9 @@ export {
 export { GEMSTONE_CATALOG, GEMSTONE_REGISTRY, TRAIT_FUNDING_GEMS };
 export { resolveWeaponFunctionalType, WEAPON_FUNCTIONAL_TYPES_BY_CATEGORY };
 export * from './featHandling';
+export * from './grandmasterCodices';
+export * from './martialDisciplines';
+export * from './martialSpineMigration';
 export * from './nativeEquipmentInteractions';
 export * from './specialistStances';
 export {
@@ -482,7 +485,7 @@ export const FRAME_FEAT_CATALOG: FrameFeatDefinition[] = CANONICAL_FRAME_FEAT_CA
 export const STARTER_FEAT_LOADOUT_BY_KIT: Record<TraitLine, [string, string]> = {
   Warrior: ['dynamic_engagement', 'surgical_precision'],
   Marauder: ['momentum_guard', 'radiant_overflow'],
-  Guardian: ['momentum_guard', 'shield_charge'],
+  Guardian: ['momentum_guard', 'md_1_1_vanguard_guard'],
   Rogue: ['dynamic_engagement', 'surgical_precision'],
   Wizard: ['radiant_dash', 'anchored_focus'],
   Cleric: ['radiant_dash', 'stabilizer_pulse'],
@@ -2616,7 +2619,12 @@ export function doesPilotMeetFeatEquipmentRequirement(
 
   const canonicalId = resolvedCanonicalId;
 
-  const specCheck = doesPilotMeetSpecialistFeatRequirement(state, canonicalId);
+  const specCheck = doesPilotMeetSpecialistFeatRequirement(
+    state,
+    feat.isGrandmasterCodex && feat.pairedSpecialistFeatId
+      ? feat.pairedSpecialistFeatId
+      : canonicalId
+  );
   if (specCheck.isSpecialistFeat) {
     return { met: specCheck.met, reason: specCheck.reason };
   }
@@ -3672,7 +3680,7 @@ export function toggleFeatNodeGemSocket(
 
   if (feat.isBespokeOverride) {
     ctx?.say(
-      `${feat.name.toUpperCase()} IS AN INTRINSIC LEGENDARY OVERRIDE (0 FEAT SLOTS) — EQUIP PNSY BALMUNG GREATSWORD TO ACTIVATE`
+      `${feat.name.toUpperCase()} IS AN INTRINSIC LEGENDARY OVERRIDE (0 FEAT SLOTS) — EQUIP ${(feat.requiredEquipment || 'THE REQUIRED LEGENDARY WEAPON').toUpperCase()} TO ACTIVATE`
     );
     return false;
   }
@@ -3692,12 +3700,23 @@ export function toggleFeatNodeGemSocket(
     }
   }
 
-  // Rule P-12: Single Active Stance Rule (Max = 1 Socketed Bucket B Martial Codex at a time)
-  // Check if another Bucket B Martial Codex is already socketed so we account for auto-replacement before checking Rule P-01 cap
+  // Rule P-11: Single Active Stance Rule (Max = 1 Socketed Tier IV Historical Martial Codex at a time).
+  // When replacing an existing Specialist Codex S-XX with S-YY, also account for its paired
+  // Tier V Grandmaster Capstone G-XX so both are cleanly refunded and Rule P-01 count stays accurate.
   const existingStanceId = feat.isSpecialistStance
     ? state.equippedFeats.find((eqId) => {
         const eqFeat = FRAME_FEAT_CATALOG.find((f) => f.id === eqId);
         return Boolean(eqFeat?.isSpecialistStance && !eqFeat.isBespokeOverride && eqFeat.id !== feat.id);
+      })
+    : undefined;
+  const pairedGrandmasterToReplaceId = existingStanceId
+    ? state.equippedFeats.find((eqId) => {
+        const eqFeat = FRAME_FEAT_CATALOG.find((f) => f.id === eqId);
+        return Boolean(
+          eqFeat?.isGrandmasterCodex &&
+            (eqFeat.pairedSpecialistFeatId === existingStanceId ||
+              eqFeat.prerequisiteFeatId === existingStanceId)
+        );
       })
     : undefined;
 
@@ -3706,9 +3725,9 @@ export function toggleFeatNodeGemSocket(
     state.level,
     Boolean(state.bypassProgressionGates)
   );
-  const projectedFeatCount = existingStanceId
-    ? state.equippedFeats.length - 1
-    : state.equippedFeats.length;
+  const replacedSlotCount =
+    (existingStanceId ? 1 : 0) + (pairedGrandmasterToReplaceId ? 1 : 0);
+  const projectedFeatCount = state.equippedFeats.length - replacedSlotCount;
   if (projectedFeatCount >= maxFeatsForLevel) {
     ctx?.say(
       `RULE P-01 FEAT CAP REACHED (${state.equippedFeats.length}/${maxFeatsForLevel} AT PILOT LV ${state.level}) — UNSOCKET A FEAT OR LEVEL UP`
@@ -3749,24 +3768,25 @@ export function toggleFeatNodeGemSocket(
     return false;
   }
 
-  // Rule P-12: If replacing an existing Bucket B Martial Codex, refund its retained gems first
-  if (existingStanceId) {
-    state.equippedFeats = state.equippedFeats.filter((id) => id !== existingStanceId);
-    const prevRetained = state.socketedFeatGems[existingStanceId];
-    if (prevRetained) {
-      for (const [gId, count] of Object.entries(prevRetained)) {
-        if (typeof count === 'number' && count > 0) {
-          refundInventoryGem(state, gId as GemId, count);
-        }
+  // Pre-compute any gems that will be refunded by Rule P-11 replacement before mutating state
+  const pendingRefundGems: Partial<Record<GemId, number>> = {};
+  for (const replaceId of [existingStanceId, pairedGrandmasterToReplaceId]) {
+    if (!replaceId) continue;
+    const prevRetained = state.socketedFeatGems[replaceId];
+    if (!prevRetained) continue;
+    for (const [gId, count] of Object.entries(prevRetained)) {
+      if (typeof count === 'number' && count > 0) {
+        const gemId = gId as GemId;
+        pendingRefundGems[gemId] = (pendingRefundGems[gemId] || 0) + count;
       }
-      delete state.socketedFeatGems[existingStanceId];
     }
   }
 
-  // Check if player has all required Gems in inventory (after any Rule P-12 stance refund)
+  // Check if player has all required Gems in inventory (including pending Rule P-11 refund)
   const missing: string[] = [];
   for (const req of feat.gemSockets) {
-    const have = getInventoryGemCount(state, req.gemId);
+    const have =
+      getInventoryGemCount(state, req.gemId) + (pendingRefundGems[req.gemId] || 0);
     if (have < req.count) {
       const gDef = GEMSTONE_REGISTRY[req.gemId];
       missing.push(`${req.count} ${gDef?.name || req.gemId}`);
@@ -3776,6 +3796,21 @@ export function toggleFeatNodeGemSocket(
   if (missing.length > 0) {
     ctx?.say(`MISSING SOCKET GEMS: ${missing.join(' + ').toUpperCase()}`);
     return false;
+  }
+
+  // Rule P-11: Commit replacement refund for previous Specialist Codex and any paired Grandmaster Capstone
+  for (const replaceId of [pairedGrandmasterToReplaceId, existingStanceId]) {
+    if (!replaceId) continue;
+    state.equippedFeats = state.equippedFeats.filter((id) => id !== replaceId);
+    const prevRetained = state.socketedFeatGems[replaceId];
+    if (prevRetained) {
+      for (const [gId, count] of Object.entries(prevRetained)) {
+        if (typeof count === 'number' && count > 0) {
+          refundInventoryGem(state, gId as GemId, count);
+        }
+      }
+      delete state.socketedFeatGems[replaceId];
+    }
   }
 
   // Remove from inventory and retain in build under socketedFeatGems[feat.id]

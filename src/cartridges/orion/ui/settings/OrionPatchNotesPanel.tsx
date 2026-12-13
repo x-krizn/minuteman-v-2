@@ -15,6 +15,7 @@ export interface OrionPatchNotesPanelProps {
 }
 
 type PatchNotesSectionId =
+  | 'v220'
   | 'v216'
   | 'v215'
   | 'v214'
@@ -29,6 +30,33 @@ interface PatchBullet {
   summary: string;
   metricTag: string;
 }
+
+const V220_PATCH_ITEMS: PatchBullet[] = [
+  {
+    title: '5-Tier Martial Progression Spine & 6 Martial Pillars (Domain I)',
+    metricTag: '25 FOUNDATIONAL NODES · MD-1.1..MD-6.5C',
+    summary:
+      'Replaced legacy Bucket A melee/guard feats with a unified 5-Tier Martial Spine across 6 Martial Pillars: Pillar 1 (Shield & Vanguard), Pillar 2 (Reach, Polearms & Gyro-Torque), Pillar 3 (Edge, Impact & Heavy Arcs), Pillar 4 (Paired & Off-Hand Coordination), Pillar 5 (Draw, Trajectory & Salvo), and Pillar 6 (Arcane-Martial Synthesis, including Tier V Apex capstones Salvo Link, Lightstorm Convergence, and Quantum Assassin).',
+  },
+  {
+    title: '18 Historical Specialist (Tier IV) → Grandmaster (Tier V) Codex Pairs',
+    metricTag: 'S-01..S-18 (2G) → G-01..G-18 (3G) · S-19 TWIN-SOUL',
+    summary:
+      'All 18 Historical Martial Codices are now Tier IV Specialist stances gated by Tier III Martial Disciplines (Rule P-11: Max 1 Active Specialist Codex), each unlocking a paired Tier V Grandmaster Capstone (G-01..G-18, Rule P-03: Max 2 Tier V Capstones) that supercharges Actions 2, 4, and 5. Added S-01 Sword & Buckler, S-02 Spear & Buckler, S-06 Legionary, S-14 Mounted Archer, and the intrinsic 0-slot Legendary S-19 Masamune & Muramasa Twin-Soul (alongside preserved S-19B Balmung Over-Drive).',
+  },
+  {
+    title: 'MD-2.4 Single-Arm Gyro-Torque Mastery (Universal 1H 2H-Melee Grip)',
+    metricTag: '15 TORQUE-LIMITED 2H CLASSES · +12% WINDUP · -15% J',
+    summary:
+      'Replaced the ad-hoc Phalanx 1H lance exception with Tier III MD-2.4 Single-Arm Gyro-Torque Mastery. Socket MD-2.4 to wield any of the 15 torque-limited 2H melee classes (Greatsword, Zweihander, Odachi, Poleaxe, Halberd, Lance, Pike, War Hammer, etc.) in 1H Grip alongside a Shield or Sidearm with transparent trade-offs (+12% swing windup/recovery, -15% Melee Impulse). Bows and Legendary Balmung remain strictly 2H.',
+  },
+  {
+    title: 'One-Time Legacy Martial Spine Migration & 100% Gem Refund',
+    metricTag: 'AUTOMATIC ON LOAD · TREES 0–5 PRESERVED',
+    summary:
+      'Existing pilot saves holding pre-v2.2.0 Bucket A feats or standalone Specialist Codices are automatically migrated once on load, refunding 100% of their retained gemstones into your inventory so you can immediately rebuild along the new 5-Tier Martial Spine. Trees 0–5, Knight’s Oath, hardware, and v2.1.6 Native Equipment Links remain untouched.',
+  },
+];
 
 const V216_PATCH_ITEMS: PatchBullet[] = [
   {
@@ -262,24 +290,26 @@ const TESTER_GUIDE_ITEMS: PatchBullet[] = [
  * Renders the player-facing Patch Notes & Tester Briefing panel inside the Title Menu and Pause Menu. Supports the React overlay HUD.
  */
 export const OrionPatchNotesPanel: React.FC<OrionPatchNotesPanelProps> = ({ onBack }) => {
-  const [activeTab, setActiveTab] = useState<PatchNotesSectionId>('v216');
+  const [activeTab, setActiveTab] = useState<PatchNotesSectionId>('v220');
 
   const items =
-    activeTab === 'v216'
-      ? V216_PATCH_ITEMS
-      : activeTab === 'v215'
-        ? V215_PATCH_ITEMS
-        : activeTab === 'v214'
-          ? V214_PATCH_ITEMS
-          : activeTab === 'v213'
-            ? V213_PATCH_ITEMS
-            : activeTab === 'v212'
-              ? V212_PATCH_ITEMS
-              : activeTab === 'v211'
-                ? V211_PATCH_ITEMS
-                : activeTab === 'v21_systems'
-                  ? V21_OVERHAUL_ITEMS
-                  : TESTER_GUIDE_ITEMS;
+    activeTab === 'v220'
+      ? V220_PATCH_ITEMS
+      : activeTab === 'v216'
+        ? V216_PATCH_ITEMS
+        : activeTab === 'v215'
+          ? V215_PATCH_ITEMS
+          : activeTab === 'v214'
+            ? V214_PATCH_ITEMS
+            : activeTab === 'v213'
+              ? V213_PATCH_ITEMS
+              : activeTab === 'v212'
+                ? V212_PATCH_ITEMS
+                : activeTab === 'v211'
+                  ? V211_PATCH_ITEMS
+                  : activeTab === 'v21_systems'
+                    ? V21_OVERHAUL_ITEMS
+                    : TESTER_GUIDE_ITEMS;
 
   return (
     <div className="flex-1 min-h-0 flex flex-col justify-between gap-2 text-[10px] font-mono text-[#e2e8f0] overflow-hidden">
@@ -290,7 +320,7 @@ export const OrionPatchNotesPanel: React.FC<OrionPatchNotesPanelProps> = ({ onBa
             PROJECT ORION — PATCH NOTES &amp; TESTER BRIEFING
           </div>
           <div className="text-[9px] text-[#94a3b8]">
-            Build {ORION_BUILD_LABEL} Native Equipment Interactions &amp; Universal Dorsal Launchers · Player-Facing Overview
+            Build {ORION_BUILD_LABEL} 5-Tier Martial Disciplines &amp; Grandmaster Codices · Player-Facing Overview
           </div>
         </div>
 
@@ -299,9 +329,23 @@ export const OrionPatchNotesPanel: React.FC<OrionPatchNotesPanelProps> = ({ onBa
             type="button"
             onClick={() => {
               soundSystem.playSelect();
+              setActiveTab('v220');
+            }}
+            className={`px-2 py-1 rounded-xs text-[9px] font-bold border cursor-pointer transition-colors whitespace-nowrap ${
+              activeTab === 'v220'
+                ? 'bg-[#2b200b] text-[#fde047] border-[#eab308]'
+                : 'bg-[#090d16] text-[#94a3b8] border-[#1e293b] hover:border-[#475569]'
+            }`}
+          >
+            v2.2.0 Martial Codices
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              soundSystem.playSelect();
               setActiveTab('v216');
             }}
-            className={`px-2 py-1 rounded-xs text-[9px] font-bold border cursor-pointer transition-colors ${
+            className={`px-2 py-1 rounded-xs text-[9px] font-bold border cursor-pointer transition-colors whitespace-nowrap ${
               activeTab === 'v216'
                 ? 'bg-[#042f2e] text-[#5eead4] border-[#14b8a6]'
                 : 'bg-[#090d16] text-[#94a3b8] border-[#1e293b] hover:border-[#475569]'

@@ -193,17 +193,25 @@ export interface FrameFeatDefinition {
   chainStep?: 1 | 2 | 3 | 4 | 5;
   /** True for campaign reward feats such as `Knight's Oath` */
   isRewardFeat?: boolean;
-  /** True for the 18 Martial Codices (`S-01..S-18`) and `S-19 Balmung Over-Drive Codex` */
+  /** True for the 18 Martial Codices (`S-01..S-18`) and intrinsic Legendary Codices (`S-19` Twin-Soul / Balmung) */
   isSpecialistStance?: boolean;
-  /** True for `S-19 Balmung Over-Drive Codex` (bespoke intrinsic Legendary weapon override; 0 Gems) */
+  /** True for the 18 Tier V Historical Grandmaster Capstones (`G-01..G-18`, `Rule P-03` Max 2) */
+  isGrandmasterCodex?: boolean;
+  /** Paired Tier IV Specialist Codex feat ID upgraded by a Tier V Grandmaster Capstone (`G-01..G-18`) */
+  pairedSpecialistFeatId?: string;
+  /** Foundational Martial Discipline pillar index (`1`..`6`) for `MD-1.x`..`MD-6.x` nodes */
+  martialPillar?: 1 | 2 | 3 | 4 | 5 | 6;
+  /** Legacy Bucket A (`M-01..M-15`) feat IDs or node codes aliased onto this `v2.2.0` discipline node */
+  legacyAliasIds?: string[];
+  /** True for intrinsic Legendary weapon codices (`S-19` Masamune & Muramasa Twin-Soul / Balmung Over-Drive; 0 Gems) */
   isBespokeOverride?: boolean;
   /** True for the 15 canonical `Tree 0` Mobility & Thruster Feats (`0.1..0.15`) housed in the `MOBILITY KIT [B]` Spell-Focus socket */
   isMobilityFeat?: boolean;
   /** Optional explicit single parent feat ID prerequisite */
   prerequisiteFeatId?: string;
-  /** Optional list of ALL required parent feat IDs (AND prerequisites, e.g. `['2.0', '1.1']` or `['0.1', '0.4']`) */
+  /** Optional list of ALL required parent feat IDs (AND prerequisites, e.g. `['2.0', '1.1']` or `['md_1_2_shield_bash']`) */
   prerequisiteFeatIds?: string[];
-  /** Optional list of alternative parent feat IDs where ANY one satisfies the prerequisite (OR prerequisites, e.g. `['2.A3', '2.X1']` or `['M-03', 'M-01']`) */
+  /** Optional list of alternative parent feat IDs where ANY one satisfies the prerequisite (OR prerequisites; may combine with `prerequisiteFeatIds` for compound AND+(OR) gates) */
   anyPrerequisiteFeatIds?: string[];
   /** Human-readable prerequisite expression from the v2.0 reference table (e.g. `'2.A2 + 3.1'`, `'2.A3 or 2.X1'`) */
   prerequisiteLabel?: string;

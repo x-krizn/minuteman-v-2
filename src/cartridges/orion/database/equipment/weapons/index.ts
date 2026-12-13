@@ -395,7 +395,8 @@ export function canBypassTwoHandRestriction(
   ) {
     return true;
   }
-  // High-tier Heavy / Titan Grip feats and Specialist Feats (Phalanx / Daisho / Counterbalanced Grip) allow qualifying 2H weapons in 1H/Paired grip
+  // v2.2.0 MD-2.4 Single-Arm Gyro-Torque Mastery & High-Tier Frame Torque Feats
+  // Torque-limited 2H melee weapons only (Bows & Balmung already returned false above)
   if (state?.equippedFeats && state.equippedFeats.length > 0) {
     const fnType = resolveWeaponFunctionalType(
       def.id,
@@ -403,15 +404,26 @@ export function canBypassTwoHandRestriction(
       def.weaponClass,
       def.name
     );
+    const hasMd24GyroTorque = state.equippedFeats.some(
+      (fid) => fid === 'md_2_4_single_arm_gyro_torque' || fid === 'MD-2.4'
+    );
     if (
-      state.equippedFeats.includes('phalanx_specialist') &&
-      (fnType === 'Pike' || fnType === 'Lance' || fnType === 'Broad Spear' || def.category === 'Spears')
-    ) {
-      return true;
-    }
-    if (
-      state.equippedFeats.includes('daisho_specialist') &&
-      (fnType === 'Odachi' || def.category === 'Blades: Curved')
+      hasMd24GyroTorque &&
+      (fnType === 'Lance' ||
+        fnType === 'Pike' ||
+        fnType === 'Boar Spear' ||
+        fnType === 'Broad Spear' ||
+        fnType === 'Partisan' ||
+        fnType === 'Spetum' ||
+        fnType === 'Zweihander' ||
+        fnType === 'Flamberge' ||
+        fnType === 'Executioner Sword' ||
+        fnType === 'Odachi' ||
+        fnType === 'Dadao' ||
+        fnType === 'Falx' ||
+        fnType === 'Labrys' ||
+        fnType === 'Battle Axe' ||
+        fnType === 'Mallet')
     ) {
       return true;
     }

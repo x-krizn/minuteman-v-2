@@ -283,7 +283,48 @@ export function evaluateFeatChainPrerequisite(
       )
     : [feat];
 
-  // 1. Explicit OR prerequisites (`anyPrerequisiteFeatIds`, e.g. 2.V1 requires 2.A3 or 2.X1)
+  // 0. Compound AND + (OR) prerequisites (e.g. MD-4.3 = MD-1.2 AND (MD-2.2 OR MD-3.2), MD-4.4, MD-5.4)
+  if (
+    feat.prerequisiteFeatIds &&
+    feat.prerequisiteFeatIds.length > 0 &&
+    feat.anyPrerequisiteFeatIds &&
+    feat.anyPrerequisiteFeatIds.length > 0
+  ) {
+    const requiredAllFeats = feat.prerequisiteFeatIds
+      .map((id) => CANONICAL_FRAME_FEAT_REGISTRY[normalizeCanonicalFeatId(id)])
+      .filter((f): f is FrameFeatDefinition => Boolean(f));
+    const anyBranchFeats = feat.anyPrerequisiteFeatIds
+      .map((id) => CANONICAL_FRAME_FEAT_REGISTRY[normalizeCanonicalFeatId(id)])
+      .filter((f): f is FrameFeatDefinition => Boolean(f));
+    const earlierChainFeats = [...requiredAllFeats, ...anyBranchFeats];
+    const activeAll = requiredAllFeats.filter((f) => equippedIds.includes(f.id));
+    const activeAny = anyBranchFeats.filter((f) => equippedIds.includes(f.id));
+    const activeEarlierFeats = [...activeAll, ...activeAny];
+    const allMet = requiredAllFeats.every((f) => equippedIds.includes(f.id));
+    const anyMet = activeAny.length > 0;
+    const met = Boolean(state.bypassProgressionGates) || (allMet && anyMet);
+    const reqLabel =
+      feat.prerequisiteLabel ||
+      `${requiredAllFeats.map((f) => f.nodeCode || f.name).join(' + ')} AND (${anyBranchFeats.map((f) => f.nodeCode || f.name).join(' OR ')})`;
+    const summaryText = met
+      ? `Linked via ${activeEarlierFeats.map((f) => `${f.nodeCode ? `[${f.nodeCode}] ` : ''}${f.name}`).join(' + ')}`
+      : `Requires: ${reqLabel}`;
+    return {
+      isChainFeat: true,
+      isEntryOrStandalone: false,
+      met,
+      chainId: feat.chainId,
+      chainName: feat.chainId ? feat.chainName || FEAT_CHAIN_NAMES[feat.chainId] : feat.branchLabel,
+      chainStep: feat.chainStep,
+      earlierChainFeats,
+      activeEarlierFeats,
+      allFeatsInChain,
+      summary: summaryText,
+      reason: summaryText,
+    };
+  }
+
+  // 1. Explicit OR prerequisites (`anyPrerequisiteFeatIds`, e.g. 2.V1 requires 2.A3 or 2.X1, MD-2.4, S-04, S-12)
   if (feat.anyPrerequisiteFeatIds && feat.anyPrerequisiteFeatIds.length > 0) {
     const earlierChainFeats = feat.anyPrerequisiteFeatIds
       .map((id) => CANONICAL_FRAME_FEAT_REGISTRY[normalizeCanonicalFeatId(id)])

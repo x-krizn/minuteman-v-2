@@ -39,6 +39,7 @@ import {
   doesLoadoutMatchSpecialistStance,
   evaluateActiveSpecialistStance,
   evaluateEquipmentFeatHandling,
+  evaluateSingleArmGyroTorqueStatus,
   GEMSTONE_REGISTRY,
   getEffectiveMainGrip,
   getEligibleSpecialistStances,
@@ -1799,9 +1800,33 @@ export const SatchelLoadoutTab: React.FC<SatchelLoadoutTabProps> = ({
                   </button>
                 )}
 
+                {(() => {
+                  const gyro = evaluateSingleArmGyroTorqueStatus(state);
+                  if (!gyro.badgeLabel) return null;
+                  return (
+                    <span
+                      title="MD-2.4 Single-Arm Gyro-Torque Mastery: allows 1H grip on torque-limited 2H melee weapons with +12% swing windup/recovery & -15% Melee Impulse"
+                      className={`text-[9px] font-mono tabular-nums font-bold whitespace-nowrap shrink-0 ${
+                        gyro.activeIn1HGrip ? 'text-[#38bdf8]' : 'text-[#94a3b8]'
+                      }`}
+                    >
+                      {gyro.activeIn1HGrip
+                        ? 'MD-2.4 1H (+12% Windup · -15% J)'
+                        : 'MD-2.4 Ready'}
+                    </span>
+                  );
+                })()}
+
                 <span className="text-[9px] text-[#94a3b8] truncate">
                   Active Moveset:{' '}
                   <b className="text-[#fde047]">{activeStance.shortTag.toUpperCase()}</b>
+                  {activeStance.specialistStance?.activeGrandmaster && (
+                    <span className="text-amber-300 font-bold">
+                      {' '}
+                      · [{activeStance.specialistStance.activeGrandmaster.nodeCode}]{' '}
+                      {activeStance.specialistStance.activeGrandmaster.name}
+                    </span>
+                  )}
                 </span>
               </div>
 
@@ -1976,6 +2001,7 @@ export const SatchelLoadoutTab: React.FC<SatchelLoadoutTabProps> = ({
 
             {(() => {
               const nativeLinks = resolveNativeEquipmentInteractions(state);
+              const gyroStatus = evaluateSingleArmGyroTorqueStatus(state);
               const mainIsLauncher = Boolean(mainWeapon && isLauncherEquipment(mainWeapon));
               const sideIsLauncher = Boolean(sideWeapon && isLauncherEquipment(sideWeapon));
               const slot3FeedsMain = nativeLinks.slot1.active && nativeLinks.slot1.providerSlot === 'slot3';
@@ -1988,6 +2014,11 @@ export const SatchelLoadoutTab: React.FC<SatchelLoadoutTabProps> = ({
                     : slot3FeedsSide
                       ? 'PROVIDING ERGONOMIC LINK → SIDE'
                       : null;
+              const mainLinkBadge = gyroStatus.activeIn1HGrip
+                ? nativeLinks.slot1.badgeLabel
+                  ? `${nativeLinks.slot1.badgeLabel} · ${gyroStatus.badgeLabel}`
+                  : gyroStatus.badgeLabel
+                : nativeLinks.slot1.badgeLabel;
 
               return (
                 <>
@@ -2003,8 +2034,12 @@ export const SatchelLoadoutTab: React.FC<SatchelLoadoutTabProps> = ({
                       : 'Primary Weapon',
                     wtLabel: `${getWeaponInstanceEquipWeight(slot1Id, state)} WT`,
                     accentColor: '#fde047',
-                    badgeText: mainIsLauncher ? 'DORSAL' : mainGrip.toUpperCase(),
-                    linkBadgeText: nativeLinks.slot1.badgeLabel,
+                    badgeText: mainIsLauncher
+                      ? 'DORSAL'
+                      : gyroStatus.activeIn1HGrip
+                        ? '1H [MD-2.4]'
+                        : mainGrip.toUpperCase(),
+                    linkBadgeText: mainLinkBadge,
                   })}
 
                   {renderCompactSlotRow({

@@ -48,6 +48,7 @@ import {
   getNativeInteractionForSlot,
   getWeaponGemCombatModifiers,
   isStandardProgressionUnlocked,
+  migrateLegacyMartialLoadoutV220,
   normalizeCanonicalFeatId,
   normalizePilotSkills,
   resolveEquippedHardwareStats,
@@ -55,6 +56,7 @@ import {
   STARTER_FEAT_LOADOUT_BY_KIT,
   syncPostTutorialFrameLevel,
   unlockLevel2SecondaryWeapon,
+  V220_MARTIAL_SPINE_MIGRATION_FLAG,
 } from '../database/progression';
 import {
   clampTempoMultiplier,
@@ -422,6 +424,8 @@ function applySerializedSaveDataToState(
       rehydrateAetherFogRooms(roomsRef, state);
     }
   }
+  // One-time v2.2.0 legacy Bucket A/B martial spine migration with 100% gem refund
+  migrateLegacyMartialLoadoutV220(state);
 }
 
 /**
@@ -910,6 +914,7 @@ export function createInitialOrionState(
     inspectedObjects: {},
     contextMenu: null,
     flags: {
+      [V220_MARTIAL_SPINE_MIGRATION_FLAG]: true,
       poe_state: 'unmet',
       poe_lantern_gift: false,
       campfire_unlocked: false,

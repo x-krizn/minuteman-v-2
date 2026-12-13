@@ -88,6 +88,10 @@ import {
   triggerGorgonsGazeCone,
 } from './damageSystem';
 import {
+  applyMartialAndGrandmasterPostHit,
+  resolveMartialCombatSnapshot,
+} from './martialCodexCombatHooks';
+import {
   applySkillMovementAndSupportImpulse,
   executeSpecializedSkillPayload,
   ResolvedSkillBehaviorProfile,
@@ -712,7 +716,14 @@ function executeBoundCatalogAction(
     : isArtilleryAssistActive
       ? 0.85
       : 1.0;
-  const tellScale = clampTempoMultiplier(hwStats.tellDurationMult * artilleryTellMult);
+  const martialSnap = resolveMartialCombatSnapshot(state, {
+    actionSlot: desc.weaponSkillSlot
+      ? ((Math.min(5, Math.max(1, desc.weaponSkillSlot)) as 1 | 2 | 3 | 4 | 5))
+      : undefined,
+  });
+  const tellScale = clampTempoMultiplier(
+    hwStats.tellDurationMult * artilleryTellMult * martialSnap.tellDurationMult
+  );
   const finalCd = Math.max(1.5, (desc.cooldownSec || 4.5) * cdScale);
 
   state.actionCooldowns = state.actionCooldowns || {};
@@ -838,11 +849,23 @@ export function executeActionPayload(
     );
   const specEval = evaluateActiveSpecialistStance(state);
   const specMods = specEval.passiveModifiers;
+  const resolvedActionSlot: 1 | 2 | 3 | 4 | 5 =
+    desc.weaponSkillSlot && desc.weaponSkillSlot >= 1 && desc.weaponSkillSlot <= 5
+      ? (desc.weaponSkillSlot as 1 | 2 | 3 | 4 | 5)
+      : state.activeSkillSlot !== null && state.activeSkillSlot >= 0 && state.activeSkillSlot <= 4
+        ? ((state.activeSkillSlot + 1) as 1 | 2 | 3 | 4 | 5)
+        : 2;
+  const martialSnap = resolveMartialCombatSnapshot(state, {
+    actionSlot: resolvedActionSlot,
+    isRanged: !isMeleeOrShield,
+    isFinisher: resolvedActionSlot === 5,
+  });
   const overdriveMult =
     ((state.overdriveTimer || 0) > 0 ? 1.3 : 1.0) *
     featMods.damageMult *
     gemCombatMods.damageMult *
-    specMods.damageMult;
+    specMods.damageMult *
+    martialSnap.damageMult;
   const opticMult = (state.opticMarkTimer || 0) > 0 ? 1.25 : 1.0;
   const equippedFeats = (state.equippedFeats || [])
     .map((fid) => normalizeCanonicalFeatId(fid))
@@ -1114,7 +1137,14 @@ export function executeActionPayload(
         playerInertiaProf.totalBaseWeight,
         attackerMu,
         weaponInertiaSpec.commitment
-      ) * (compStats?.meleeImpulseMultiplier ?? 1.0);
+      ) *
+      (compStats?.meleeImpulseMultiplier ?? 1.0) *
+      martialSnap.meleeImpulseMult;
+    applyMartialAndGrandmasterPostHit(state, ctx, e, martialSnap, {
+      actionSlot: resolvedActionSlot,
+      isRanged: !isMeleeOrShield,
+      isFinisher: resolvedActionSlot === 5,
+    });
     const eProf = resolveEnemyInertiaProfile(e);
     const defenderMu = computeMomentumFraction(e.vx || 0, e.vy || 0, -impDx, -impDy);
     const existingSpeed = Math.hypot(e.knockbackVx || 0, e.knockbackVy || 0);
@@ -4471,7 +4501,12 @@ export function activateResolvedCombatSkill(
     : isArtilleryAssistActive
       ? 0.85
       : 1.0;
-  const tellScale = clampTempoMultiplier(hwStats.tellDurationMult * artilleryTellMult);
+  const skillMartialSnap = resolveMartialCombatSnapshot(state, {
+    actionSlot: ((Math.min(5, Math.max(1, skillIndex)) as 1 | 2 | 3 | 4 | 5)),
+  });
+  const tellScale = clampTempoMultiplier(
+    hwStats.tellDurationMult * artilleryTellMult * skillMartialSnap.tellDurationMult
+  );
   const finalCd = Math.max(
     1.5,
     (skill.cooldownSec ?? desc.cooldownSec ?? 4.5) * cdScale

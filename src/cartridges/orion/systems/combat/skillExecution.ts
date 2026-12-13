@@ -16,6 +16,7 @@ import {
   getWeaponDefinition,
   isAuxiliaryEquipment,
   isBlockingWeapon,
+  isLauncherEquipment,
   isTrueWeaponEquipment,
   isTwoHandOnlyWeapon,
   resolveRangedBasicShotProfile,
@@ -30,6 +31,9 @@ import {
   getActiveLegendaryEngineHooks,
   getEffectiveMainGrip,
   getEquipmentDisplayName,
+  getNativeInteractionForSlot,
+  getNativeSkillBonusCharges,
+  getNativeSkillCooldownMultiplier,
   getOwnedWeaponCount,
   getWeaponGemCombatModifiers,
   getWeaponGemVisuals,
@@ -3263,7 +3267,9 @@ export function getActiveWeaponStance(state: OrionState): ActiveWeaponStanceSumm
 
   if (isAuxActive && w3) {
     const sideHolsteredNote =
-      w2 && (grip === '2h' || is2HWeapon) ? ` · Side [${w2.name}] Holstered` : '';
+      w2 && !isLauncherEquipment(w2) && (grip === '2h' || is2HWeapon)
+        ? ` · Side [${w2.name}] Holstered`
+        : '';
     return {
       stance: 'main_aux',
       grip,
@@ -3300,13 +3306,19 @@ export function getActiveWeaponStance(state: OrionState): ActiveWeaponStanceSumm
   }
 
   if (grip === '2h' || is2HWeapon) {
-    const holsteredSuffix =
-      w2 && slot2Id !== slot1Id ? ` · Side [${w2.name}] Holstered` : '';
+    const isSideHolsteredWeapon = Boolean(
+      w2 && slot2Id !== slot1Id && !isLauncherEquipment(w2)
+    );
+    const holsteredSuffix = isSideHolsteredWeapon
+      ? ` · Side [${w2?.name}] Holstered`
+      : w2 && isLauncherEquipment(w2)
+        ? ` · Dorsal [${w2.name}] Deployed`
+        : '';
     return {
       stance: 'power_2h',
       grip: '2h',
       label: 'TWO-HANDING, POWER STANCE',
-      shortTag: w2 && slot2Id !== slot1Id ? '2H (SIDE HOLSTERED)' : '2H POWER',
+      shortTag: isSideHolsteredWeapon ? '2H (SIDE HOLSTERED)' : '2H POWER',
       description: `${w1?.name || slot1Id} (2H) → ac1–ac5 = ${
         w1?.name || slot1Id
       } Skill 1–5${holsteredSuffix}`,
@@ -3492,9 +3504,11 @@ export function performAuxiliarySwap(
       const is2H = getEffectiveMainGrip(state) === '2h';
       if (is2H) {
         const mainName = getWeaponDefinition(slot1)?.name || slot1;
-        const sideNote = slot2
-          ? ` · SIDE [${(getWeaponDefinition(slot2)?.name || slot2).toUpperCase()}] HOLSTERED`
-          : '';
+        const sideIsLauncher = Boolean(slot2 && isLauncherEquipment(slot2));
+        const sideNote =
+          slot2 && !sideIsLauncher
+            ? ` · SIDE [${(getWeaponDefinition(slot2)?.name || slot2).toUpperCase()}] HOLSTERED`
+            : '';
         swapMessage = `RETURNED TO 2H MAIN: [${mainName.toUpperCase()}] OWNS SKILLS 1–5${sideNote}`;
       } else if (slot2) {
         const sideName =
@@ -3539,13 +3553,17 @@ export function performAuxiliarySwap(
       ? (getWeaponGemCombatModifiers(state, slot2).modificationProfile?.statModifiers
           .swapTimeMultiplier ?? 1.0)
       : 1.0);
+  const nativeSwapMult = Math.min(
+    getNativeInteractionForSlot(state, 'slot1').payload.swapRecoveryMult,
+    getNativeInteractionForSlot(state, 'slot2').payload.swapRecoveryMult
+  );
 
   if (!bypassCooldown) {
     state.weaponSwapCooldown =
       WEAPON_SWAP_COOLDOWN *
       swapPenaltyMult *
       featMods.swapTimeMult *
-      clampTempoMultiplier(swapModMult);
+      clampTempoMultiplier(swapModMult * nativeSwapMult);
   }
 
   state.activeSkillSlot = null;
@@ -3571,6 +3589,8 @@ export interface ResolvedCombatSkill {
   shortLabel: string;
   sourceCategory: 'weapon' | 'belt' | 'utility';
   sourceSlotName: string;
+  /** Hardpoint slot (`'slot1'`, `'slot2'`, or `'slot3'`) supplying this combat skill for Native Equipment Interactions. */
+  sourceConsumerSlot?: 'slot1' | 'slot2' | 'slot3';
   weaponId?: string;
   weaponMovesetSlot?: number;
   itemId?: string;
@@ -3685,7 +3705,8 @@ export function getResolvedCombatSkills(state: OrionState): ResolvedCombatSkills
     movesetSlot: number,
     sourceSlotName: string,
     instancePrefix: string = 'wpn',
-    moveOverride?: ActionDefinition
+    moveOverride?: ActionDefinition,
+    consumerSlot: 'slot1' | 'slot2' | 'slot3' = 'slot1'
   ): ResolvedCombatSkill => {
     const m = moveOverride || weaponDef?.moveset[movesetSlot];
     const cooldownKey = getSkillCooldownKey(weaponId, movesetSlot, instancePrefix);
@@ -3732,7 +3753,12 @@ export function getResolvedCombatSkills(state: OrionState): ResolvedCombatSkills
           ? 0
           : Math.max(0, state.actionCooldowns?.[cooldownKey] || 0);
 
-    const internalCharges = !isBlock && movesetSlot > 0 ? m?.internalCharges : undefined;
+    const nativeBonusCharges = getNativeSkillBonusCharges(state, consumerSlot, slotIndex);
+    const baseInternalCharges = !isBlock && movesetSlot > 0 ? m?.internalCharges : undefined;
+    const internalCharges =
+      !isBlock && movesetSlot > 0 && nativeBonusCharges > 0
+        ? (baseInternalCharges ?? 1) + nativeBonusCharges
+        : baseInternalCharges;
     const remainingCharges =
       internalCharges && internalCharges > 1
         ? state.skillInternalAmmo?.[cooldownKey] ?? internalCharges
@@ -3766,6 +3792,7 @@ export function getResolvedCombatSkills(state: OrionState): ResolvedCombatSkills
         .toUpperCase(),
       sourceCategory: 'weapon',
       sourceSlotName,
+      sourceConsumerSlot: consumerSlot,
       weaponId,
       weaponMovesetSlot: movesetSlot,
       damage: m?.damage,
@@ -3808,7 +3835,10 @@ export function getResolvedCombatSkills(state: OrionState): ResolvedCombatSkills
     slot1Id,
     w1,
     0,
-    `Main: ${w1?.name || slot1Id} [Skill 1]`
+    `Main: ${w1?.name || slot1Id} [Skill 1]`,
+    'wpn',
+    undefined,
+    'slot1'
   );
 
   const specAction2 =
@@ -3825,7 +3855,8 @@ export function getResolvedCombatSkills(state: OrionState): ResolvedCombatSkills
       ? `${specEval.stance.stanceName} [Skill 2]`
       : `Main: ${w1?.name || slot1Id} [Skill 2]`,
     'wpn',
-    specAction2
+    specAction2,
+    'slot1'
   );
   if (specAction2 && specEval.stance) {
     skill2.shortLabel = specEval.stance.action2.shortLabel.slice(0, 12).toUpperCase();
@@ -3837,7 +3868,10 @@ export function getResolvedCombatSkills(state: OrionState): ResolvedCombatSkills
     slot1Id,
     w1,
     2,
-    `Main: ${w1?.name || slot1Id} [Skill 3]`
+    `Main: ${w1?.name || slot1Id} [Skill 3]`,
+    'wpn',
+    undefined,
+    'slot1'
   );
 
   let skill4: ResolvedCombatSkill | null = null;
@@ -3852,7 +3886,9 @@ export function getResolvedCombatSkills(state: OrionState): ResolvedCombatSkills
       w3,
       3,
       `Back Launcher: ${w3.name} [Skill 4]`,
-      'wpn_aux'
+      'wpn_aux',
+      undefined,
+      'slot3'
     );
     skill5 = buildWeaponSkill(
       'weapon_slot2_skill5',
@@ -3861,11 +3897,18 @@ export function getResolvedCombatSkills(state: OrionState): ResolvedCombatSkills
       w3,
       4,
       `Back Launcher: ${w3.name} [Skill 5]`,
-      'wpn_aux'
+      'wpn_aux',
+      undefined,
+      'slot3'
     );
   } else if (!isAuxActive && specEval.active && specEval.stance) {
     const offId = slot2Id || slot3Id || slot1Id;
     const offDef = getWeaponDefinition(offId) || w1;
+    const offConsumerSlot: 'slot1' | 'slot2' | 'slot3' = slot2Id
+      ? 'slot2'
+      : slot3Id
+        ? 'slot3'
+        : 'slot1';
     const specAction4 = buildActionDefinitionFromStanceOverride(4, specEval.stance.action4);
     const specAction5 = buildActionDefinitionFromStanceOverride(5, specEval.stance.action5);
     skill4 = buildWeaponSkill(
@@ -3876,7 +3919,8 @@ export function getResolvedCombatSkills(state: OrionState): ResolvedCombatSkills
       3,
       `${specEval.stance.stanceName} [Skill 4]`,
       'wpn_spec',
-      specAction4
+      specAction4,
+      offConsumerSlot
     );
     skill4.shortLabel = specEval.stance.action4.shortLabel.slice(0, 12).toUpperCase();
     skill5 = buildWeaponSkill(
@@ -3887,19 +3931,24 @@ export function getResolvedCombatSkills(state: OrionState): ResolvedCombatSkills
       4,
       `${specEval.stance.stanceName} [Skill 5]`,
       'wpn_spec',
-      specAction5
+      specAction5,
+      offConsumerSlot
     );
     skill5.shortLabel = specEval.stance.action5.shortLabel.slice(0, 12).toUpperCase();
   } else if (isPowerStance2H && w1) {
-    // 2H Power Stance — an equipped Side weapon (`slot2`) is holstered; Main weapon (`slot1`) owns Skills 4 & 5
-    const holsteredSuffix = w2 && slot2Id !== slot1Id ? ` (Side Holstered)` : '';
+    // 2H Power Stance — an equipped non-Launcher Side weapon (`slot2`) is holstered; Main weapon (`slot1`) owns Skills 4 & 5
+    const holsteredSuffix =
+      w2 && slot2Id !== slot1Id && !isLauncherEquipment(w2) ? ` (Side Holstered)` : '';
     skill4 = buildWeaponSkill(
       'weapon_skill_3',
       4,
       slot1Id,
       w1,
       3,
-      `Power Stance (2H): ${w1.name} [Skill 4]${holsteredSuffix}`
+      `Power Stance (2H): ${w1.name} [Skill 4]${holsteredSuffix}`,
+      'wpn',
+      undefined,
+      'slot1'
     );
     skill5 = buildWeaponSkill(
       'weapon_skill_4',
@@ -3907,7 +3956,10 @@ export function getResolvedCombatSkills(state: OrionState): ResolvedCombatSkills
       slot1Id,
       w1,
       4,
-      `Power Stance (2H): ${w1.name} [Skill 5]${holsteredSuffix}`
+      `Power Stance (2H): ${w1.name} [Skill 5]${holsteredSuffix}`,
+      'wpn',
+      undefined,
+      'slot1'
     );
   } else if (isSideAuxiliary && w2 && slot2Id) {
     skill4 = buildWeaponSkill(
@@ -3916,7 +3968,10 @@ export function getResolvedCombatSkills(state: OrionState): ResolvedCombatSkills
       slot2Id,
       w2,
       3,
-      `Side Shield: ${w2.name} [Skill 4]`
+      `Side Shield: ${w2.name} [Skill 4]`,
+      'wpn',
+      undefined,
+      'slot2'
     );
     skill5 = buildWeaponSkill(
       'weapon_slot2_skill5',
@@ -3924,7 +3979,10 @@ export function getResolvedCombatSkills(state: OrionState): ResolvedCombatSkills
       slot2Id,
       w2,
       4,
-      `Side Shield: ${w2.name} [Skill 5]`
+      `Side Shield: ${w2.name} [Skill 5]`,
+      'wpn',
+      undefined,
+      'slot2'
     );
   } else if (item2 && slot2Id) {
     const count = getItemCount(slot2Id);
@@ -3961,7 +4019,10 @@ export function getResolvedCombatSkills(state: OrionState): ResolvedCombatSkills
         slot3Id,
         w3,
         3,
-        `Back Launcher: ${w3.name} [Skill 4]`
+        `Back Launcher: ${w3.name} [Skill 4]`,
+        'wpn_aux',
+        undefined,
+        'slot3'
       );
     } else {
       skill4 = {
@@ -3985,7 +4046,9 @@ export function getResolvedCombatSkills(state: OrionState): ResolvedCombatSkills
       w2,
       1,
       `Side (Unpaired): ${w2.name} [Skill 2]`,
-      'wpn_side'
+      'wpn_side',
+      undefined,
+      'slot2'
     );
     skill5 = buildWeaponSkill(
       'weapon_slot2_skill5',
@@ -3994,7 +4057,9 @@ export function getResolvedCombatSkills(state: OrionState): ResolvedCombatSkills
       w2,
       2,
       `Side (Unpaired): ${w2.name} [Skill 3]`,
-      'wpn_side'
+      'wpn_side',
+      undefined,
+      'slot2'
     );
   } else if (isPairedStance && w1) {
     skill4 = buildWeaponSkill(
@@ -4003,7 +4068,10 @@ export function getResolvedCombatSkills(state: OrionState): ResolvedCombatSkills
       slot1Id,
       w1,
       3,
-      `Paired: ${w1.name} [Skill 4]`
+      `Paired: ${w1.name} [Skill 4]`,
+      'wpn',
+      undefined,
+      'slot1'
     );
     skill5 = buildWeaponSkill(
       'weapon_skill_4',
@@ -4011,7 +4079,10 @@ export function getResolvedCombatSkills(state: OrionState): ResolvedCombatSkills
       slot1Id,
       w1,
       4,
-      `Paired: ${w1.name} [Skill 5]`
+      `Paired: ${w1.name} [Skill 5]`,
+      'wpn',
+      undefined,
+      'slot1'
     );
   } else {
     skill4 = {
@@ -4374,8 +4445,16 @@ export function activateResolvedCombatSkill(
   }
 
   const hwStats = resolveEquippedHardwareStats(state);
+  const nativeCdMult = getNativeSkillCooldownMultiplier(
+    state,
+    skill.sourceConsumerSlot || 'slot1',
+    skillIndex
+  );
   const cdScale = clampTempoMultiplier(
-    featMods.cooldownMult * gemCombatMods.skillCooldownMult * hwStats.cooldownMult
+    featMods.cooldownMult *
+      gemCombatMods.skillCooldownMult *
+      hwStats.cooldownMult *
+      nativeCdMult
   );
   const isHeavyWeapon = wpnDef?.weightClass === 'heavy';
   const isArtilleryAssistActive =

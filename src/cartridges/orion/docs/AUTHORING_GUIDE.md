@@ -78,8 +78,9 @@ src/cartridges/orion/
 │   ├── items/                    # Consumables, 9 Gemstones, Currency & Quest Relics
 │   ├── equipment/                # Slot-organized Weapons, Hardware, Frame Plating, Reactors & Utilities
 │   ├── characters/               # 6 Classless Starting Loadout Kit profiles (Bastion, Fortress, Dawnforge, etc.)
-│   └── progression/              # [ORION-ANCHOR: PROG-FEAT-SYNERGY] v2.0 Master Feats & Martial Codices (Trees 0–5, M-01..M-15, S-01..S-19 & Equipment Weight Gating)
+│   └── progression/              # [ORION-ANCHOR: PROG-FEAT-SYNERGY] v2.0 Master Feats & Martial Codices (Trees 0–5, M-01..M-15, S-01..S-19), Native Equipment Interactions & Equipment Weight Gating
 │       ├── index.ts              # Canonical feats, weapon/armor weight requirement gates, gemstone economy, and progression helpers
+│       ├── nativeEquipmentInteractions.ts # v2.1.6 0-Feat Native Equipment Interactions matrix (11 provider families incl. Aegis, independent slot1/slot2 evaluation, Rule P-08 logistics payloads)
 │       ├── specialistStances.ts  # [ORION-ANCHOR: PROG-SPECIALIST-STANCES] 18+1 Specialist Martial Codices (S-01..S-19 active stance resolver, drop-down selector & skill overrides)
 │       └── featHandling.ts       # v2.0 progression metadata (Trees 0–5, Bucket A, Bucket B) & hybrid equipment prerequisite/handling evaluator
 │
@@ -117,7 +118,7 @@ src/cartridges/orion/
     ├── OrionHud.tsx              # Retro-Modern React HUD orchestrator (`Full Tactical` & `Compact Retro`), `[F3 / `]` Dev Mode hotkey & Planet/Æther Map modals
     ├── OrionGameMenu.tsx         # [START] Pause Menu & Pilot Roster (.save/.json export & import)/Mini-Map/Options/Patch Notes subviews
     ├── OrionSatchel.tsx          # Consolidated 5-tab Tactical Menu (STATUS, LOADOUT [Slots/Armory/Inventory], FEATS [v2.0 Trees 0–5, Martial Tech M & Codices S ordered by Tier I..V], MAP [Local Mini-Map], CODEX)
-    ├── hud/                      # Modular HUD subcomponents (HudTitleModal with letterboxed 690x294 art, top-left ORION_BUILD_LABEL [v2.1.5] below logo, Patch Notes view & .save/.json import/export; HudDefenseBars with live Custom weapon names & ESHD Standby WAIT/CHG/CD telemetry; HudSkillDeck with Spell & Tactical State Helper Bar; OrionVendorModal for the 4 in-world Cyclopean Dwarf Vendors)
+    ├── hud/                      # Modular HUD subcomponents (HudTitleModal with letterboxed 690x294 art, top-left ORION_BUILD_LABEL [v2.1.6] below logo, Patch Notes view & .save/.json import/export; HudDefenseBars with live Custom weapon names & ESHD Standby WAIT/CHG/CD telemetry; HudSkillDeck with Spell & Tactical State Helper Bar; OrionVendorModal for the 4 in-world Cyclopean Dwarf Vendors)
     ├── satchel/                  # Modular Satchel subcomponents (LocalMiniMapCanvas, PlanetMapModalView, AetherCosmosCanvas, SatchelCanvases [drawFunctionalWeaponShape, WeaponShapeIconCanvas, CodexEntryArtCanvas], SatchelWorldTab, SatchelStatusTab, SatchelLoadoutTab, SatchelArmoryTab [portable field maintenance rig + Dev Craft Bypass], SatchelFeatsTab, SatchelCodexTab)
     └── settings/                 # Unified Controls, Graphics & Audio settings panel (OrionSettingsPanel) and player-facing Patch Notes panel (OrionPatchNotesPanel synced to ORION_BUILD_LABEL)
 ```

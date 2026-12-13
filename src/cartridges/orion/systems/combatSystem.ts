@@ -15,6 +15,7 @@ import {
   getWeaponDefinition,
 } from '../database/equipment/weapons';
 import {
+  getNativeInteractionForSlot,
   getWeaponGemCombatModifiers,
   getWeaponGemVisuals,
   getWeaponInstanceEquipWeight,
@@ -192,10 +193,11 @@ export function handleCombatInput(
         : weapon.weightClass === 'heavy'
           ? COMBAT_TEMPO_CONSTANTS.BOW_FULL_DRAW_SEC.heavy
           : COMBAT_TEMPO_CONSTANTS.BOW_FULL_DRAW_SEC.medium;
+    const nativeBowDrawMult = getNativeInteractionForSlot(state, 'slot1').payload.bowDrawTimeMult;
     const drawTimeMult =
-      (modProfile
-        ? clampTempoMultiplier(modProfile.statModifiers.bowDrawTimeMultiplier)
-        : 1.0) * (hasWeaponWeightHandlingFeat ? 0.84 : 1.0);
+      clampTempoMultiplier(
+        (modProfile?.statModifiers.bowDrawTimeMultiplier ?? 1.0) * nativeBowDrawMult
+      ) * (hasWeaponWeightHandlingFeat ? 0.84 : 1.0);
     const maxCharge = Math.max(
       0.38,
       Math.min(1.5, (skill0?.maxChargeSec ?? defaultCharge) * drawTimeMult)

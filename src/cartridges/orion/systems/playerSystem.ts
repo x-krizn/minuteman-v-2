@@ -45,6 +45,7 @@ import {
   GEMSTONE_REGISTRY,
   getActiveLegendaryEngineHooks,
   getLevelBand,
+  getNativeInteractionForSlot,
   getWeaponGemCombatModifiers,
   isStandardProgressionUnlocked,
   normalizeCanonicalFeatId,
@@ -1449,11 +1450,10 @@ export function syncStateGates(state: OrionState): OrionCapabilityGates {
       state.reloadTimer = 0;
       state.reloadDuration = 0;
     } else {
-      const hasQuiverSynergy =
-        activeWDef.equipmentRole === 'ranged' &&
-        (state.equippedWeapons.includes('quiver') ||
-          state.equipmentSlots.slot2 === 'quiver' ||
-          state.equipmentSlots.slot3 === 'quiver');
+      const nativeSlot1Link = getNativeInteractionForSlot(state, 'slot1');
+      const nativeReloadMult = nativeSlot1Link.active
+        ? nativeSlot1Link.payload.reloadTimeMult
+        : 1.0;
       const specEval = evaluateActiveSpecialistStance(state);
       const isBowSingleShot =
         (activeWDef.category === 'Bows' || Boolean(activeWDef.moveset[0]?.isChargeable)) &&
@@ -1464,19 +1464,18 @@ export function syncStateGates(state: OrionState): OrionCapabilityGates {
         : Math.max(1, Math.round(activeWDef.shotsPerChain * ammoMult));
       const targetMaxAmmo = isBowSingleShot
         ? Math.max(1, Math.round(1 * ammoMult))
-        : rawBaseShots + (hasQuiverSynergy ? 3 : 0) + activeGemMod.bonusMaxAmmo;
+        : rawBaseShots + activeGemMod.bonusMaxAmmo;
       if (state.maxAmmo !== targetMaxAmmo) {
         state.maxAmmo = targetMaxAmmo;
         state.ammo = Math.min(state.ammo, state.maxAmmo);
       }
+      const combinedReloadMult = clampTempoMultiplier(
+        (activeModProf?.reloadTimeMultiplier ?? 1.0) *
+          specEval.passiveModifiers.reloadDurationMult *
+          nativeReloadMult
+      );
       state.reloadDuration = Number(
-        Math.max(
-          0.45,
-          activeWDef.reloadDurationSec *
-            (hasQuiverSynergy ? 0.75 : 1.0) *
-            (activeModProf?.reloadTimeMultiplier ?? 1.0) *
-            specEval.passiveModifiers.reloadDurationMult
-        ).toFixed(2)
+        Math.max(0.45, activeWDef.reloadDurationSec * combinedReloadMult).toFixed(2)
       );
     }
   }

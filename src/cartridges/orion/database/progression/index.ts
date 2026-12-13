@@ -154,6 +154,7 @@ export {
 export { GEMSTONE_CATALOG, GEMSTONE_REGISTRY, TRAIT_FUNDING_GEMS };
 export { resolveWeaponFunctionalType, WEAPON_FUNCTIONAL_TYPES_BY_CATEGORY };
 export * from './featHandling';
+export * from './nativeEquipmentInteractions';
 export * from './specialistStances';
 export {
   BESPOKE_WEAPON_COMPONENT_BY_ID,
@@ -1937,13 +1938,19 @@ export function acquireAdditionalWeaponCopy(
 /**
  * Resolves the active Main Hand weapon grip ('1h' or '2h').
  * - 2H weapons (`isTwoHandOnlyWeapon`) are 2H-only unless overridden by a Feat, Unique, Legendary, or variable.
+ * - Dorsal Launchers (`isLauncherEquipment`) in `slot1` never force `slot2` to holster; they resolve `'1h'` whenever a `slot2` item is equipped and `'2h'` (full 5-skill deck) when `slot2` is empty.
  * - If no Side Hand is equipped (`!slot2`), the Main Hand is automatically 2H.
- * - When Main Hand is 2H and Side Hand (`slot2`) is equipped, Side Hand is holstered at the hip while Launcher stays on the back (`slot3`).
+ * - When Main Hand is 2H and a non-Launcher Side Hand (`slot2`) is equipped, Side Hand is holstered at the hip while dorsal Launchers remain deployed on the back.
  */
 export function getEffectiveMainGrip(state: OrionState): '1h' | '2h' {
   const slot1 = state.equipmentSlots?.slot1 || state.equippedWeapons?.[0] || 'long_sword';
-  if (isTwoHandOnlyWeapon(slot1, state)) return '2h';
   const slot2 = state.equipmentSlots?.slot2 || null;
+  if (isLauncherEquipment(slot1)) {
+    if (!slot2) return '2h';
+    if (slot2 === slot1 && getOwnedWeaponCount(state, slot1) < 2) return '2h';
+    return '1h';
+  }
+  if (isTwoHandOnlyWeapon(slot1, state)) return '2h';
   if (!slot2) return '2h';
   if (slot2 === slot1 && getOwnedWeaponCount(state, slot1) < 2) return '2h';
   return state.equipmentSlots?.mainGrip === '2h' ? '2h' : '1h';
@@ -2710,7 +2717,9 @@ export function doesPilotMeetFeatEquipmentRequirement(
     .some((id) => isPhysicalShieldEquipment(id));
   const hasOffHandEquipped = Boolean(eq?.slot2);
   const hasDorsalAuxEquipped = Boolean(
-    eq?.slot3 || (eq?.slot2 && isLauncherEquipment(eq.slot2))
+    eq?.slot3 ||
+      (eq?.slot2 && isLauncherEquipment(eq.slot2)) ||
+      (eq?.slot1 && isLauncherEquipment(eq.slot1))
   );
 
   // ─── EXPLICIT CANONICAL FEAT HARDWARE & WEIGHT GATE TABLE ──────────────────

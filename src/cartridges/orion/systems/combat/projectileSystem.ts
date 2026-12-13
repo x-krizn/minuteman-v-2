@@ -18,6 +18,7 @@ import {
   computeInterfaceFeatModifiers,
   doesPilotMeetFeatEquipmentRequirement,
   getActiveLegendaryEngineHooks,
+  getNativeInteractionForSlot,
   getWeaponGemCombatModifiers,
   getWeaponGemVisuals,
   getWeaponInstanceEquipWeight,
@@ -366,8 +367,14 @@ export function executeBasicAttackShot(
     state.meleeComboStep = nextStep;
     if (nextStep === 0 && stepCount > 1) {
       const wClass = arch.weightClass;
-      state.meleeSequenceCooldownTimer =
+      const baseFinisherRecovery =
         wClass === 'light' ? 0.45 : wClass === 'heavy' ? 0.75 : 0.58;
+      const nativeRecoveryMult = clampTempoMultiplier(
+        getNativeInteractionForSlot(state, 'slot1').payload.swapRecoveryMult
+      );
+      state.meleeSequenceCooldownTimer = Number(
+        (baseFinisherRecovery * nativeRecoveryMult).toFixed(3)
+      );
       state.meleeComboResetTimer = 0;
     } else {
       state.meleeComboResetTimer = action.comboResetWindowSec ?? 1.45;

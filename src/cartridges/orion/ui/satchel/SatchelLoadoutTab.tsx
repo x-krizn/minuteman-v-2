@@ -54,6 +54,7 @@ import {
   normalizeCanonicalFeatId,
   resolveActiveAction4DefensiveMode,
   resolveMobilityKitProfile,
+  resolveNativeEquipmentInteractions,
   setActiveSpecialistStance,
   setMainWeaponGrip,
   SPECIALIST_STANCE_BY_FEAT_ID,
@@ -117,7 +118,7 @@ export const WeaponStatReadout: React.FC<{
   const handingLabel = isAdvEnergyShield
     ? 'AUX [BACK ONLY · 0 SKILLS]'
     : isLauncherEquipment(w)
-      ? 'SIDE / AUX [DORSAL]'
+      ? 'MAIN / SIDE / AUX [DORSAL]'
       : isTwoHandWeapon(w)
         ? canBypassTwoHandRestriction(w, state)
           ? '2H (1H OVERRIDE ACTIVE)'
@@ -681,6 +682,8 @@ export const SatchelLoadoutTab: React.FC<SatchelLoadoutTabProps> = ({
     wtLabel: string;
     accentColor: string;
     badgeText?: string;
+    linkBadgeText?: string | null;
+    linkSuspendedText?: string | null;
   }) => {
     return (
       <div
@@ -724,6 +727,20 @@ export const SatchelLoadoutTab: React.FC<SatchelLoadoutTabProps> = ({
             <div className="text-[9px] text-[#94a3b8] truncate sm:hidden">
               {config.subtitle}
             </div>
+            {config.linkBadgeText && (
+              <div className="mt-0.5 flex items-center gap-1 min-w-0">
+                <span className="inline-block max-w-full truncate px-1.5 py-0.5 rounded-xs bg-[#042f2e]/90 border border-[#14b8a6]/60 text-[8.5px] font-mono font-bold tracking-wide text-[#5eead4]">
+                  {config.linkBadgeText}
+                </span>
+              </div>
+            )}
+            {!config.linkBadgeText && config.linkSuspendedText && (
+              <div className="mt-0.5 flex items-center gap-1 min-w-0">
+                <span className="inline-block max-w-full truncate px-1.5 py-0.5 rounded-xs bg-[#0f172a] border border-[#334155] text-[8.5px] font-mono font-semibold text-[#64748b]">
+                  {config.linkSuspendedText}
+                </span>
+              </div>
+            )}
           </div>
         </div>
 
@@ -996,7 +1013,10 @@ export const SatchelLoadoutTab: React.FC<SatchelLoadoutTabProps> = ({
         if (isAdvancedEnergyShieldEquipment(w)) {
           targetSlot = 'slot3';
         } else if (isLauncherEquipment(w)) {
-          targetSlot = editingSlot === 'slot2' ? 'slot2' : 'slot3';
+          targetSlot =
+            editingSlot === 'slot1' || editingSlot === 'slot2' || editingSlot === 'slot3'
+              ? editingSlot
+              : 'slot3';
         } else if (targetSlot === 'slot3') {
           targetSlot = isTwoHandOnlyWeapon(w, state) ? 'slot1' : 'slot2';
         } else if (targetSlot === 'slot2' && isTwoHandOnlyWeapon(w, state)) {
@@ -1010,6 +1030,8 @@ export const SatchelLoadoutTab: React.FC<SatchelLoadoutTabProps> = ({
           eq.auxActive = false;
           if (isTwoHandOnlyWeapon(w, state)) {
             eq.mainGrip = '2h';
+          } else if (isLauncherEquipment(w) && eq.slot2) {
+            eq.mainGrip = '1h';
           }
         } else if (targetSlot === 'slot2') {
           eq.slot2 = instanceId;
@@ -1029,17 +1051,23 @@ export const SatchelLoadoutTab: React.FC<SatchelLoadoutTabProps> = ({
           eq.slot3 = instanceId;
         }
         const isHolsteredSideNotice =
-          targetSlot === 'slot2' && getEffectiveMainGrip(state) === '2h';
+          targetSlot === 'slot2' &&
+          !isLauncherEquipment(w) &&
+          getEffectiveMainGrip(state) === '2h';
         sayCtx.say(
           `EQUIPPED ${w.name.toUpperCase()} IN ${
             targetSlot === 'slot1'
-              ? eq.mainGrip === '2h' && eq.slot2
+              ? eq.mainGrip === '2h' && eq.slot2 && !isLauncherEquipment(eq.slot2)
                 ? 'MAIN HAND [R] (2H — SIDE HOLSTERED)'
-                : 'MAIN HAND [R]'
+                : isLauncherEquipment(w)
+                  ? 'MAIN HAND [R] (DORSAL MOUNT)'
+                  : 'MAIN HAND [R]'
               : targetSlot === 'slot2'
-                ? isHolsteredSideNotice
-                  ? 'SIDE HAND [L] (HOLSTERED WHILE 2H)'
-                  : 'SIDE HAND [L]'
+                ? isLauncherEquipment(w)
+                  ? 'SIDE HAND [L] (DORSAL MOUNT)'
+                  : isHolsteredSideNotice
+                    ? 'SIDE HAND [L] (HOLSTERED WHILE 2H)'
+                    : 'SIDE HAND [L]'
                 : 'AUXILIARY [BACK]'
           }`
         );
@@ -1946,56 +1974,92 @@ export const SatchelLoadoutTab: React.FC<SatchelLoadoutTabProps> = ({
               <span className="text-[#94a3b8] font-normal">Click row to inspect · Click Swap to change</span>
             </div>
 
-            {renderCompactSlotRow({
-              slot: 'slot1',
-              title: 'MAIN HAND [R]',
-              itemId: slot1Id,
-              itemName: getEquipmentDisplayName(slot1Id, state),
-              subtitle: mainWeapon
-                ? `${getWeaponSubtypeInfo(mainWeapon.id).subtype} · ${mainWeapon.damagePerShot} DMG`
-                : 'Primary Weapon',
-              wtLabel: `${getWeaponInstanceEquipWeight(slot1Id, state)} WT`,
-              accentColor: '#fde047',
-              badgeText: mainGrip.toUpperCase(),
-            })}
+            {(() => {
+              const nativeLinks = resolveNativeEquipmentInteractions(state);
+              const mainIsLauncher = Boolean(mainWeapon && isLauncherEquipment(mainWeapon));
+              const sideIsLauncher = Boolean(sideWeapon && isLauncherEquipment(sideWeapon));
+              const slot3FeedsMain = nativeLinks.slot1.active && nativeLinks.slot1.providerSlot === 'slot3';
+              const slot3FeedsSide = nativeLinks.slot2.active && nativeLinks.slot2.providerSlot === 'slot3';
+              const slot3FeedLabel =
+                slot3FeedsMain && slot3FeedsSide
+                  ? 'PROVIDING ERGONOMIC LINK → MAIN & SIDE'
+                  : slot3FeedsMain
+                    ? 'PROVIDING ERGONOMIC LINK → MAIN'
+                    : slot3FeedsSide
+                      ? 'PROVIDING ERGONOMIC LINK → SIDE'
+                      : null;
 
-            {renderCompactSlotRow({
-              slot: 'slot2',
-              title: 'SIDE HAND [L]',
-              itemId: slot2Id,
-              itemName: sideWeapon
-                ? getEquipmentDisplayName(slot2Id, state)
-                : mainGrip === '2h'
-                  ? `${getEquipmentDisplayName(slot1Id, state)} (2H Grip)`
-                  : 'Empty Off-Hand',
-              subtitle: sideWeapon
-                ? mainGrip === '2h'
-                  ? `${getWeaponSubtypeInfo(sideWeapon.id).subtype} · Holstered while 2H`
-                  : `${getWeaponSubtypeInfo(sideWeapon.id).subtype}`
-                : 'Two-Handing Main Weapon',
-              wtLabel:
-                slot2Id && slot2Id !== slot1Id
-                  ? `${getWeaponInstanceEquipWeight(slot2Id, state)} WT`
-                  : '0 WT',
-              accentColor: '#38bdf8',
-              badgeText: sideWeapon ? (mainGrip === '2h' ? 'HOLSTERED' : 'ACTIVE') : '2H',
-            })}
+              return (
+                <>
+                  {renderCompactSlotRow({
+                    slot: 'slot1',
+                    title: 'MAIN HAND [R]',
+                    itemId: slot1Id,
+                    itemName: getEquipmentDisplayName(slot1Id, state),
+                    subtitle: mainWeapon
+                      ? mainIsLauncher
+                        ? `${getWeaponSubtypeInfo(mainWeapon.id).subtype} · Dorsal Mount · ${mainWeapon.damagePerShot} DMG`
+                        : `${getWeaponSubtypeInfo(mainWeapon.id).subtype} · ${mainWeapon.damagePerShot} DMG`
+                      : 'Primary Weapon',
+                    wtLabel: `${getWeaponInstanceEquipWeight(slot1Id, state)} WT`,
+                    accentColor: '#fde047',
+                    badgeText: mainIsLauncher ? 'DORSAL' : mainGrip.toUpperCase(),
+                    linkBadgeText: nativeLinks.slot1.badgeLabel,
+                  })}
 
-            {renderCompactSlotRow({
-              slot: 'slot3',
-              title: 'AUXILIARY [BACK]',
-              itemId: slot3Id,
-              itemName: auxWeapon ? auxWeapon.name : 'Empty Back Mount',
-              subtitle: auxWeapon
-                ? `${getWeaponSubtypeInfo(auxWeapon.id).subtype} · Dorsal Mount (50% WT)`
-                : 'Carrier / Launcher / Catalyst',
-              wtLabel:
-                slot3Id && slot3Id !== slot1Id && slot3Id !== slot2Id
-                  ? `${Math.round(getWeaponInstanceEquipWeight(slot3Id, state) * 0.5)} WT`
-                  : '0 WT',
-              accentColor: '#c084fc',
-              badgeText: eq.auxActive ? 'ACTIVE' : 'BACK [L]',
-            })}
+                  {renderCompactSlotRow({
+                    slot: 'slot2',
+                    title: 'SIDE HAND [L]',
+                    itemId: slot2Id,
+                    itemName: sideWeapon
+                      ? getEquipmentDisplayName(slot2Id, state)
+                      : mainGrip === '2h'
+                        ? `${getEquipmentDisplayName(slot1Id, state)} (2H Grip)`
+                        : 'Empty Off-Hand',
+                    subtitle: sideWeapon
+                      ? sideIsLauncher
+                        ? `${getWeaponSubtypeInfo(sideWeapon.id).subtype} · Dorsal Mount`
+                        : mainGrip === '2h'
+                          ? `${getWeaponSubtypeInfo(sideWeapon.id).subtype} · Holstered while 2H`
+                          : `${getWeaponSubtypeInfo(sideWeapon.id).subtype}`
+                      : 'Two-Handing Main Weapon',
+                    wtLabel:
+                      slot2Id && slot2Id !== slot1Id
+                        ? `${getWeaponInstanceEquipWeight(slot2Id, state)} WT`
+                        : '0 WT',
+                    accentColor: '#38bdf8',
+                    badgeText: sideWeapon
+                      ? sideIsLauncher
+                        ? 'DORSAL'
+                        : mainGrip === '2h'
+                          ? 'HOLSTERED'
+                          : 'ACTIVE'
+                      : '2H',
+                    linkBadgeText: nativeLinks.slot2.badgeLabel,
+                    linkSuspendedText: nativeLinks.slot2.suspendedByHolster
+                      ? 'LINK SUSPENDED (HOLSTERED WHILE 2H)'
+                      : null,
+                  })}
+
+                  {renderCompactSlotRow({
+                    slot: 'slot3',
+                    title: 'AUXILIARY [BACK]',
+                    itemId: slot3Id,
+                    itemName: auxWeapon ? auxWeapon.name : 'Empty Back Mount',
+                    subtitle: auxWeapon
+                      ? `${getWeaponSubtypeInfo(auxWeapon.id).subtype} · Dorsal Mount (50% WT)`
+                      : 'Carrier / Launcher / Catalyst',
+                    wtLabel:
+                      slot3Id && slot3Id !== slot1Id && slot3Id !== slot2Id
+                        ? `${Math.round(getWeaponInstanceEquipWeight(slot3Id, state) * 0.5)} WT`
+                        : '0 WT',
+                    accentColor: '#c084fc',
+                    badgeText: eq.auxActive ? 'ACTIVE' : 'BACK [L]',
+                    linkBadgeText: slot3FeedLabel,
+                  })}
+                </>
+              );
+            })()}
 
             {/* Combat Actions Section: Strictly Weapon Swap, Boost, and Guard / Parry */}
             <div className="px-2.5 py-1 bg-[#05070a] text-[9px] font-bold text-[#fde047] flex items-center justify-between">

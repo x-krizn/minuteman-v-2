@@ -276,8 +276,8 @@ export function isPhysicalShieldEquipment(
 }
 
 /**
- * Launchers, Carriers, Quivers, and Dorsal Catalyst Arrays are Back-Mounted Auxiliaries (`slot3` or `slot2`).
- * Note: Advanced Energy Shields (`isAdvancedEnergyShieldEquipment`) also mount in `slot3` (`Aux`), but have `0` active skills.
+ * Launchers, Carriers, Quivers, and Dorsal Catalyst Arrays are universally mountable dorsal auxiliaries (`slot1`, `slot2`, or `slot3`).
+ * Note: Advanced Energy Shields (`isAdvancedEnergyShieldEquipment`) also mount in `slot3` (`Aux`), but have `0` active skills and remain `slot3`-only.
  */
 export function isLauncherEquipment(weaponOrId?: WeaponDefinition | string | null): boolean {
   if (!weaponOrId) return false;
@@ -299,7 +299,7 @@ export function isLauncherEquipment(weaponOrId?: WeaponDefinition | string | nul
 /**
  * Shields, Launchers, Quivers, and Catalysts are designated Auxiliaries.
  * - Physical Shields are 1H hand weapons (`slot1`/`slot2`) with full Actions 1–5.
- * - Launchers/Carriers equip in `slot3` (`Aux`) or `slot2` (`Side`) and provide Skills 4 & 5.
+ * - Launchers/Carriers equip universally in `slot1` (`Main`), `slot2` (`Side`), or `slot3` (`Aux`) and mount dorsally on the chassis.
  * - Advanced Energy Shields equip strictly in `slot3` (`Aux`) with `0` active skills.
  */
 export function isAuxiliaryEquipment(weaponOrId?: WeaponDefinition | string | null): boolean {
@@ -442,10 +442,10 @@ export function isTwoHandOnlyWeapon(
 }
 
 /**
- * Validates whether a weapon can be equipped into `slot1` (Main), `slot2` (Side), or `slot3` (Aux Back) (`docs/Shield System Overhaul Specification (v2.1).md` §1, §3, §4):
+ * Validates whether a weapon can be equipped into `slot1` (Main), `slot2` (Side), or `slot3` (Aux Back) (`v2.1.6` Universal Launcher Mounting & Three-Class Shield Partition):
  * - Class II Advanced Energy Shields (`Mote`, `Disc`, `Corona`, `Rhom`) are strictly restricted to `slot3` (`Aux [BACK]`).
  * - Class III Physical Shields (`Buckler`, `Heater`, `Norman`, `Scutum`, `Tower`, `Aegis`) are 1H Hand Weapons (`slot1` Main or `slot2` Side).
- * - Launchers (`Carriers & Munitions`) can be equipped in either Side Hand (`slot2`) or Aux Back (`slot3`).
+ * - Launchers & Carriers (`Carriers & Munitions`) can be equipped universally in `slot1` (`Main`), `slot2` (`Side`), or `slot3` (`Aux Back`) and never hip-holster.
  * - 2H weapons are Main Slot (`slot1`) only unless overridden by Feat, Unique, Legendary, or variable.
  */
 export function canEquipWeaponInSlot(
@@ -478,13 +478,7 @@ export function canEquipWeaponInSlot(
   }
 
   if (isLauncherEquipment(def)) {
-    if (slot === 'slot2') {
-      return { allowed: true };
-    }
-    return {
-      allowed: false,
-      reason: 'Launchers & Carriers can only be equipped in SIDE [L-HAND] or AUX [BACK] slots.',
-    };
+    return { allowed: true };
   }
 
   if (slot === 'slot1') {

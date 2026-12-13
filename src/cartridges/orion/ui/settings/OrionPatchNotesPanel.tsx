@@ -14,13 +14,48 @@ export interface OrionPatchNotesPanelProps {
   onBack?: () => void;
 }
 
-type PatchNotesSectionId = 'v215' | 'v214' | 'v213' | 'v212' | 'v211' | 'v21_systems' | 'tester_guide';
+type PatchNotesSectionId =
+  | 'v216'
+  | 'v215'
+  | 'v214'
+  | 'v213'
+  | 'v212'
+  | 'v211'
+  | 'v21_systems'
+  | 'tester_guide';
 
 interface PatchBullet {
   title: string;
   summary: string;
   metricTag: string;
 }
+
+const V216_PATCH_ITEMS: PatchBullet[] = [
+  {
+    title: 'Universal Dorsal Launcher Mounting (Slot 1, Slot 2 & Slot 3)',
+    metricTag: 'MAIN · SIDE · AUX · NEVER HIP-HOLSTERS',
+    summary:
+      'Launchers and Carriers (Quiver, Yebira, Sheaf, Bandolier, Battery, Rack, Plumbata, Kaad, Pangao, and their Magitech variants) can now be equipped in Main Hand (Slot 1), Side Hand (Slot 2), or Auxiliary Back (Slot 3). Dorsal Launchers never hip-holster under 2H weapons and never force a Side Hand weapon to holster when mounted in Slot 1, while Class II Energy Shields remain strictly Slot 3.',
+  },
+  {
+    title: 'Independent Per-Slot Native Equipment Affinity Matrix (0-Feat Logistics)',
+    metricTag: '11 PROVIDER FAMILIES · 8 WEAPON CLASSES · LEVEL 1',
+    summary:
+      'Natural historical and ergonomic weapon pairings now activate automatically from Level 1 with zero Feat gates across Custom, Magitech, and Legendary variants (including Legendary Aegis as a Class III Physical Shield provider). Each deployed weapon in Slot 1 and Slot 2 evaluates independently—supporting One-to-Many Broadcasts, competing dorsal carrier switching via [L] Long-Press, and 2H hip-holster suspension.',
+  },
+  {
+    title: 'Scoped Logistics Payloads (Rule P-08 Compliant, Zero Damage Inflation)',
+    metricTag: '+1 SKILL CHARGE · -8% TO -10% CD & RECOVERY',
+    summary:
+      'Native Equipment Interactions grant strictly ergonomic logistics—such as +1 skill charge (Quiver, Sheaf, Bandolier, Rack), -10% tactical reload/vent (Bandolier), -10% bow draw (Yebira), -8% to -10% skill cooldowns (Quiver, Yebira, Sheaf, Battery, Pangao, Plumbata), -10% swap & post-finisher recovery (Wakizashi/Cinquedea), and -10% guard/clinch recovery (Kaad & Physical Shields)—with zero flat damage multipliers, zero Action 4 overrides, and full Rule P-08 0.70× tempo clamping.',
+  },
+  {
+    title: 'Subtle Ergonomic Link Badges in Pilot Satchel Loadout',
+    metricTag: 'SATCHEL → LOADOUT → SLOTS',
+    summary:
+      'Active Native Equipment Links now display compact, high-legibility Ergonomic Link badges directly on the Main, Side, and Aux hardpoint rows in Satchel → LOADOUT → SLOTS, including live dorsal mount tags and clear suspension notices when a Side weapon is hip-holstered in 2H grip.',
+  },
+];
 
 const V215_PATCH_ITEMS: PatchBullet[] = [
   {
@@ -227,22 +262,24 @@ const TESTER_GUIDE_ITEMS: PatchBullet[] = [
  * Renders the player-facing Patch Notes & Tester Briefing panel inside the Title Menu and Pause Menu. Supports the React overlay HUD.
  */
 export const OrionPatchNotesPanel: React.FC<OrionPatchNotesPanelProps> = ({ onBack }) => {
-  const [activeTab, setActiveTab] = useState<PatchNotesSectionId>('v215');
+  const [activeTab, setActiveTab] = useState<PatchNotesSectionId>('v216');
 
   const items =
-    activeTab === 'v215'
-      ? V215_PATCH_ITEMS
-      : activeTab === 'v214'
-        ? V214_PATCH_ITEMS
-        : activeTab === 'v213'
-          ? V213_PATCH_ITEMS
-          : activeTab === 'v212'
-            ? V212_PATCH_ITEMS
-            : activeTab === 'v211'
-              ? V211_PATCH_ITEMS
-              : activeTab === 'v21_systems'
-                ? V21_OVERHAUL_ITEMS
-                : TESTER_GUIDE_ITEMS;
+    activeTab === 'v216'
+      ? V216_PATCH_ITEMS
+      : activeTab === 'v215'
+        ? V215_PATCH_ITEMS
+        : activeTab === 'v214'
+          ? V214_PATCH_ITEMS
+          : activeTab === 'v213'
+            ? V213_PATCH_ITEMS
+            : activeTab === 'v212'
+              ? V212_PATCH_ITEMS
+              : activeTab === 'v211'
+                ? V211_PATCH_ITEMS
+                : activeTab === 'v21_systems'
+                  ? V21_OVERHAUL_ITEMS
+                  : TESTER_GUIDE_ITEMS;
 
   return (
     <div className="flex-1 min-h-0 flex flex-col justify-between gap-2 text-[10px] font-mono text-[#e2e8f0] overflow-hidden">
@@ -253,11 +290,25 @@ export const OrionPatchNotesPanel: React.FC<OrionPatchNotesPanelProps> = ({ onBa
             PROJECT ORION — PATCH NOTES &amp; TESTER BRIEFING
           </div>
           <div className="text-[9px] text-[#94a3b8]">
-            Build {ORION_BUILD_LABEL} Master Crafter Forge &amp; In-Place Custom Weapons Update · Player-Facing Overview
+            Build {ORION_BUILD_LABEL} Native Equipment Interactions &amp; Universal Dorsal Launchers · Player-Facing Overview
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-1">
+          <button
+            type="button"
+            onClick={() => {
+              soundSystem.playSelect();
+              setActiveTab('v216');
+            }}
+            className={`px-2 py-1 rounded-xs text-[9px] font-bold border cursor-pointer transition-colors ${
+              activeTab === 'v216'
+                ? 'bg-[#042f2e] text-[#5eead4] border-[#14b8a6]'
+                : 'bg-[#090d16] text-[#94a3b8] border-[#1e293b] hover:border-[#475569]'
+            }`}
+          >
+            v2.1.6 Native Links
+          </button>
           <button
             type="button"
             onClick={() => {

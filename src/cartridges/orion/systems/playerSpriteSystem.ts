@@ -2086,19 +2086,33 @@ export function drawPlayerWeaponMounts25D(
   const recoveryLerp = isFollowThrough ? 1 - (actionElapsedPct - 0.6) / 0.4 : 1.0;
   const isGuarding = Boolean(state.isHoldingBlock || (state.blockTimer || 0) > 0);
 
-  // 1. AUX (BACK — slot3, or Carrier equipped in slot2):
-  //    - Launchers/Carriers always render on the dorsal back mount even when equipped in Side Hand (`slot2`) or swapped to (`auxActive: true`).
+  // 1. AUX (BACK — slot3, or dorsal Launcher equipped in slot2 / slot1):
+  //    - Launchers/Carriers always render on the dorsal back mount even when equipped in Main (`slot1`), Side (`slot2`), or Aux (`slot3`).
   //    - Facing North ('N'): back faces camera directly -> drawn inFrontOfBody centered on dorsal plate with magnetic holster bracket
   //    - Facing South ('S'), East ('E'), West ('W'): weapon drawn behindBody, plus shoulder sling latch in betweenPlatingAndArms
   const auxPass: 'behindBody' | 'inFrontOfBody' = isNorth ? 'inFrontOfBody' : 'behindBody';
+  const dorsalSourceSlot: 'aux' | 'side' | 'main' | null = auxId
+    ? 'aux'
+    : sideId && isLauncherEquipment(sideId)
+      ? 'side'
+      : mainId && isLauncherEquipment(mainId)
+        ? 'main'
+        : null;
   const dorsalCarrierId =
-    auxId || (sideId && isLauncherEquipment(sideId) ? sideId : null);
+    dorsalSourceSlot === 'aux'
+      ? auxId
+      : dorsalSourceSlot === 'side'
+        ? sideId
+        : dorsalSourceSlot === 'main'
+          ? mainId
+          : null;
   if (dorsalCarrierId) {
     const auxDef = getWeaponDefinition(dorsalCarrierId);
     const auxArch = classifyWeaponCombatArchetype(auxDef, dorsalCarrierId);
     const isAuxActive = Boolean(
       state.equipmentSlots?.auxActive ||
-        (!auxId && sideId && isLauncherEquipment(sideId))
+        dorsalSourceSlot === 'side' ||
+        dorsalSourceSlot === 'main'
     );
     const isFiringAux =
       isAuxActive &&
@@ -2172,7 +2186,7 @@ export function drawPlayerWeaponMounts25D(
   //      - Facing South ('S') or West ('W'): near foreground arm -> inFrontOfBody (with gauntlet clasp over hilt)
   //      - Facing East ('E'): far profile arm -> betweenPlatingAndArms (sandwiched in front of torso, behind near arm!)
   //      - Facing North ('N'): far forward-reaching arm -> behindBody (foreshortened with tip peeking past left shoulder)
-  const isSideHolstered = mainGrip === '2h';
+  const isSideHolstered = mainGrip === '2h' && !(sideId && isLauncherEquipment(sideId));
   const sidePass: 'behindBody' | 'betweenPlatingAndArms' | 'inFrontOfBody' = isSideHolstered
     ? isEast
       ? 'behindBody'
@@ -2348,7 +2362,7 @@ export function drawPlayerWeaponMounts25D(
       ? 'betweenPlatingAndArms'
       : 'inFrontOfBody';
 
-  if (mainId && mainPass === pass) {
+  if (mainId && dorsalSourceSlot !== 'main' && mainPass === pass) {
     const mainDef = getWeaponDefinition(mainId);
     const mainArch = classifyWeaponCombatArchetype(mainDef, mainId);
     const mainIsMelee = mainDef?.equipmentRole === 'melee';

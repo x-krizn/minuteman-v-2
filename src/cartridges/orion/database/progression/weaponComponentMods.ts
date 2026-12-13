@@ -21,7 +21,6 @@ import {
   WeaponComponentMod,
 } from '../../types';
 import {
-  buildEquipmentInstanceId,
   formatModifiedEquipmentName,
   isCanonicalGemId,
   parseEquipmentInstanceId,
@@ -274,8 +273,18 @@ const GEM_SOCKET_WEIGHT_DELTA: Record<GemId, number> = {
 };
 
 /**
+ * Resolves any weapon instance ID, composite legacy ID, or legacy alias (e.g. `gladius_boltcaster` -> `n55_gladius`)
+ * to its canonical base weapon ID so all in-place modifications read and write the same record.
+ */
+function resolveCanonicalWeaponId(weaponInstanceId: string): string {
+  const { baseId } = parseEquipmentInstanceId(weaponInstanceId);
+  const wDef = getWeaponDefinition(baseId) || getWeaponDefinition(weaponInstanceId);
+  return wDef ? parseEquipmentInstanceId(wDef.id).baseId : baseId;
+}
+
+/**
  * Resolves the 3 positional component slot records (`0 | 1 | 2`) for a weapon instance from `state.equipmentSlots`.
- * Gracefully migrates any legacy `installedWeaponComponents` entries if present.
+ * Resolves canonical weapon IDs and gracefully migrates any legacy `installedWeaponComponents` entries if present.
  */
 export function getWeaponInstanceSlotRecords(
   state: OrionState | undefined,
@@ -289,7 +298,12 @@ export function getWeaponInstanceSlotRecords(
   if (!weaponInstanceId || !state?.equipmentSlots) return empty;
 
   const eq = state.equipmentSlots;
-  const direct = eq.installedWeaponComponentSlots?.[weaponInstanceId];
+  const { baseId, slotGems } = parseEquipmentInstanceId(weaponInstanceId);
+  const canonicalId = resolveCanonicalWeaponId(weaponInstanceId);
+  const direct =
+    eq.installedWeaponComponentSlots?.[weaponInstanceId] ??
+    eq.installedWeaponComponentSlots?.[canonicalId] ??
+    eq.installedWeaponComponentSlots?.[baseId];
   if (direct) {
     return {
       0: direct[0]
@@ -314,8 +328,10 @@ export function getWeaponInstanceSlotRecords(
   }
 
   // Fallback for legacy `installedWeaponComponents` map
-  const legacyMap = eq.installedWeaponComponents?.[weaponInstanceId];
-  const { slotGems } = parseEquipmentInstanceId(weaponInstanceId);
+  const legacyMap =
+    eq.installedWeaponComponents?.[weaponInstanceId] ??
+    eq.installedWeaponComponents?.[canonicalId] ??
+    eq.installedWeaponComponents?.[baseId];
   if (legacyMap) {
     const entries = Object.values(legacyMap);
     for (let i = 0; i < Math.min(3, entries.length); i++) {
@@ -344,11 +360,16 @@ export function getMagitechResonanceGem(
   const { baseId, installedGems } = parseEquipmentInstanceId(weaponInstanceId);
   const wDef = getWeaponDefinition(baseId) || getWeaponDefinition(weaponInstanceId);
   if (!wDef || wDef.weaponTier !== 'unique') return null;
+  const canonicalId = resolveCanonicalWeaponId(weaponInstanceId);
 
   const map = state?.equipmentSlots?.installedMagitechResonanceGems;
   if (map) {
     if (weaponInstanceId in map) {
       const g = map[weaponInstanceId];
+      return isCanonicalGemId(g) ? g : null;
+    }
+    if (canonicalId in map) {
+      const g = map[canonicalId];
       return isCanonicalGemId(g) ? g : null;
     }
     if (baseId in map) {
@@ -1615,56 +1636,145 @@ export function rollAndGrantFieldLootedComponent(
 }
 
 /**
- * Computes the 3-slot composite token array (`Array<GemId | 'mod' | null>`) from a weapon's 3 slot records.
+ * Returns the number of Master-Crafter-forged copies of a `CRAFTED` weapon component currently in the pilot's inventory.
  */
-function buildSlotTokensFromRecords(
-  records: Record<0 | 1 | 2, InstalledWeaponComponentSlotRecord | null>
-): Array<GemId | 'mod' | null> {
-  return ([0, 1, 2] as const).map((idx) => {
-    const rec = records[idx];
-    if (!rec) return null;
-    const firstGem = rec.socketedGems.find((g): g is GemId =>
-      isCanonicalGemId(g)
-    );
-    return firstGem || 'mod';
-  });
+export function getOwnedCraftedComponentCount(
+  state: OrionState | undefined,
+  partId: string
+): number {
+  if (!state || !partId) return 0;
+  if (state.bypassProgressionGates || state.room === '-4,0') return 3;
+  return Math.max(
+    0,
+    state.equipmentSlots?.ownedCraftedComponents?.[partId] ?? 0
+  );
 }
 
 /**
- * Synchronizes a weapon instance upgrade/downgrade (`oldInstanceId -> newInstanceId`) across `state.equipmentSlots`,
- * updating `ownedWeaponCounts`, `unlockedEquipment`, equipped `slot1`/`slot2`/`slot3`, and `installedWeaponComponentSlots`.
+ * Returns the total owned inventory count for any bespoke weapon component (`CRAFTED` or `LOOTED`).
+ */
+export function getOwnedWeaponComponentCount(
+  state: OrionState | undefined,
+  partId: string
+): number {
+  const mod = BESPOKE_WEAPON_COMPONENT_BY_ID[partId];
+  if (!mod) return 0;
+  return mod.acquisitionSource === 'LOOTED'
+    ? getOwnedLootedComponentCount(state, partId)
+    : getOwnedCraftedComponentCount(state, partId);
+}
+
+/**
+ * Grants `count` forged copies of a `CRAFTED` weapon component to `state.equipmentSlots.ownedCraftedComponents`.
  * Mutates `state: OrionState`.
  */
-function transitionWeaponInstanceState(
+export function grantCraftedWeaponComponent(
   state: OrionState,
-  oldInstanceId: string,
-  newInstanceId: string,
+  partId: string,
+  count: number = 1,
+  ctx?: { say: (text: string) => void }
+): boolean {
+  const mod = BESPOKE_WEAPON_COMPONENT_BY_ID[partId];
+  if (!mod || mod.acquisitionSource !== 'CRAFTED' || count <= 0) {
+    return false;
+  }
+  if (!state.equipmentSlots) return false;
+  state.equipmentSlots.ownedCraftedComponents =
+    state.equipmentSlots.ownedCraftedComponents || {};
+  state.equipmentSlots.ownedCraftedComponents[partId] =
+    (state.equipmentSlots.ownedCraftedComponents[partId] || 0) + count;
+  ctx?.say(
+    `ADDED ${count}× ${mod.name.toUpperCase()} [${mod.domain} · ${mod.maxGemSlots}G] TO COMPONENT INVENTORY`
+  );
+  return true;
+}
+
+/**
+ * Forges a `CRAFTED` weapon component at the Cyclopean Master Crafter directly into `state.equipmentSlots.ownedCraftedComponents`
+ * without equipping it yet, deducting `recipe.scrapCost` and `recipe.gemstoneCount` when not in sandbox mode.
+ * Mutates `state: OrionState`.
+ */
+export function craftWeaponComponentToInventory(
+  state: OrionState,
+  partId: string,
+  ctx?: { say: (text: string) => void }
+): boolean {
+  const mod = BESPOKE_WEAPON_COMPONENT_BY_ID[partId];
+  if (!mod || mod.acquisitionSource !== 'CRAFTED' || !state.equipmentSlots) {
+    return false;
+  }
+
+  const isFreeSandbox =
+    Boolean(state.bypassProgressionGates) || state.room === '-4,0';
+  if (!isFreeSandbox) {
+    const reqGemId = RECIPE_GEMSTONE_TO_ID[mod.recipe.gemstoneType];
+    const reqGemCount = mod.recipe.gemstoneCount;
+    const reqScrap = mod.recipe.scrapCost;
+    if ((state.salvageScrap || 0) < reqScrap) {
+      ctx?.say(
+        `REQUIRES ${reqScrap} SCRAP TO FORGE ${mod.name.toUpperCase()} (HAVE ${state.salvageScrap || 0})`
+      );
+      return false;
+    }
+    if (!hasEnoughGemsInInventory(state, reqGemId, reqGemCount)) {
+      const gName = GEMSTONE_REGISTRY[reqGemId]?.name || reqGemId;
+      ctx?.say(
+        `REQUIRES ${reqGemCount} ${gName.toUpperCase()} + ${reqScrap} SCRAP TO FORGE ${mod.name.toUpperCase()}`
+      );
+      return false;
+    }
+    state.salvageScrap = Math.max(0, (state.salvageScrap || 0) - reqScrap);
+    deductGemsFromInventory(state, reqGemId, reqGemCount);
+  }
+
+  state.equipmentSlots.ownedCraftedComponents =
+    state.equipmentSlots.ownedCraftedComponents || {};
+  state.equipmentSlots.ownedCraftedComponents[mod.id] =
+    (state.equipmentSlots.ownedCraftedComponents[mod.id] || 0) + 1;
+
+  ctx?.say(
+    `FORGED ${mod.name.toUpperCase()} [${mod.weaponClass.toUpperCase()} · ${mod.domain}] → STORED IN INVENTORY (STOCK ×${state.equipmentSlots.ownedCraftedComponents[mod.id]})`
+  );
+  return true;
+}
+
+/**
+ * Stores updated 3-slot component records in place directly onto the weapon's canonical base ID
+ * without minting new composite weapon instance IDs (`baseId::mod+...`).
+ * Cleans up any legacy composite key if `sourceInstanceId` carried one.
+ * Mutates `state: OrionState`.
+ */
+function storeWeaponInstanceSlotRecordsInPlace(
+  state: OrionState,
+  sourceInstanceId: string,
   nextRecords: Record<0 | 1 | 2, InstalledWeaponComponentSlotRecord | null>,
   weaponClass: WeaponCategory
-): void {
+): string {
+  const canonicalId = resolveCanonicalWeaponId(sourceInstanceId);
   const eq = state.equipmentSlots;
-  if (!eq) return;
+  if (!eq) return canonicalId;
+
   eq.ownedWeaponCounts = eq.ownedWeaponCounts || {};
   eq.unlockedEquipment = eq.unlockedEquipment || [];
   eq.installedWeaponComponentSlots = eq.installedWeaponComponentSlots || {};
   eq.installedWeaponComponents = eq.installedWeaponComponents || {};
   eq.installedMagitechResonanceGems = eq.installedMagitechResonanceGems || {};
 
-  // Carry over dedicated 1G Factory Resonance Gem if transitioning a Magitech weapon instance ID
+  // Carry over dedicated 1G Factory Resonance Gem if transitioning from a legacy key
   if (
-    oldInstanceId in eq.installedMagitechResonanceGems &&
-    !(newInstanceId in eq.installedMagitechResonanceGems)
+    sourceInstanceId !== canonicalId &&
+    sourceInstanceId in eq.installedMagitechResonanceGems &&
+    !(canonicalId in eq.installedMagitechResonanceGems)
   ) {
-    eq.installedMagitechResonanceGems[newInstanceId] =
-      eq.installedMagitechResonanceGems[oldInstanceId];
+    eq.installedMagitechResonanceGems[canonicalId] =
+      eq.installedMagitechResonanceGems[sourceInstanceId];
   }
 
-  // Store updated 3-slot records under newInstanceId
   const hasAnyRecord = Boolean(
     nextRecords[0] || nextRecords[1] || nextRecords[2]
   );
   if (hasAnyRecord) {
-    eq.installedWeaponComponentSlots[newInstanceId] = {
+    eq.installedWeaponComponentSlots[canonicalId] = {
       ...(nextRecords[0] ? { 0: nextRecords[0] } : {}),
       ...(nextRecords[1] ? { 1: nextRecords[1] } : {}),
       ...(nextRecords[2] ? { 2: nextRecords[2] } : {}),
@@ -1682,53 +1792,155 @@ function transitionWeaponInstanceState(
         legacyCompMap[legacySlot] = mod.id;
       }
     }
-    eq.installedWeaponComponents[newInstanceId] = legacyCompMap;
+    eq.installedWeaponComponents[canonicalId] = legacyCompMap;
   } else {
-    delete eq.installedWeaponComponentSlots[newInstanceId];
-    delete eq.installedWeaponComponents[newInstanceId];
+    delete eq.installedWeaponComponentSlots[canonicalId];
+    delete eq.installedWeaponComponents[canonicalId];
   }
 
-  if (oldInstanceId === newInstanceId) return;
-
-  const oldCount = Math.max(1, eq.ownedWeaponCounts[oldInstanceId] ?? 1);
-  const remainingOld = Math.max(0, oldCount - 1);
-  eq.ownedWeaponCounts[oldInstanceId] = remainingOld;
-  if (remainingOld <= 0) {
-    eq.unlockedEquipment = eq.unlockedEquipment.filter(
-      (u) => u !== oldInstanceId
+  // If the caller supplied a legacy composite key (`baseId::...`), fold it back into canonicalId cleanly
+  if (sourceInstanceId !== canonicalId && sourceInstanceId.includes('::')) {
+    const legacyCount = eq.ownedWeaponCounts[sourceInstanceId] ?? 0;
+    const baseCount = eq.ownedWeaponCounts[canonicalId] ?? 0;
+    eq.ownedWeaponCounts[canonicalId] = Math.min(
+      2,
+      Math.max(1, baseCount + legacyCount)
     );
-    delete eq.installedWeaponComponentSlots[oldInstanceId];
-    delete eq.installedWeaponComponents[oldInstanceId];
-    delete eq.installedMagitechResonanceGems[oldInstanceId];
-  }
-
-  eq.ownedWeaponCounts[newInstanceId] =
-    (eq.ownedWeaponCounts[newInstanceId] || 0) + 1;
-  if (!eq.unlockedEquipment.includes(newInstanceId)) {
-    eq.unlockedEquipment.push(newInstanceId);
-  }
-
-  let usedOldCopies = 0;
-  const replaceSlotIfMatched = (
-    val: string | null | undefined
-  ): string | null => {
-    if (!val) return null;
-    if (val === oldInstanceId) {
-      usedOldCopies += 1;
-      if (usedOldCopies > remainingOld) {
-        return newInstanceId;
-      }
+    delete eq.ownedWeaponCounts[sourceInstanceId];
+    eq.unlockedEquipment = eq.unlockedEquipment.filter(
+      (u) => u !== sourceInstanceId
+    );
+    if (!eq.unlockedEquipment.includes(canonicalId)) {
+      eq.unlockedEquipment.push(canonicalId);
     }
-    return val;
+    delete eq.installedWeaponComponentSlots[sourceInstanceId];
+    delete eq.installedWeaponComponents[sourceInstanceId];
+    delete eq.installedMagitechResonanceGems[sourceInstanceId];
+
+    if (eq.slot1 === sourceInstanceId) eq.slot1 = canonicalId;
+    if (eq.slot2 === sourceInstanceId) eq.slot2 = canonicalId;
+    if (eq.slot3 === sourceInstanceId) eq.slot3 = canonicalId;
+    state.equippedWeapons = (state.equippedWeapons || []).map((w) =>
+      w === sourceInstanceId ? canonicalId : w
+    );
+  }
+
+  return canonicalId;
+}
+
+/**
+ * Migrates any legacy composite weapon instance IDs (`<weaponId>::mod+spinel`, etc.) in `state.equipmentSlots`
+ * back onto their canonical base weapon IDs while preserving all installed component slots, socketed gems,
+ * Magitech resonance gems, and equipped slot assignments.
+ * Mutates `state: OrionState`.
+ */
+export function migrateLegacyCompositeWeaponInstances(
+  state: OrionState
+): number {
+  const eq = state.equipmentSlots;
+  if (!eq) return 0;
+
+  const compositeKeys = new Set<string>();
+  const collectIfCompositeWeapon = (id: string | null | undefined): void => {
+    if (!id || !id.includes('::')) return;
+    const { baseId } = parseEquipmentInstanceId(id);
+    if (getWeaponDefinition(baseId)) {
+      compositeKeys.add(id);
+    }
   };
 
-  eq.slot1 = replaceSlotIfMatched(eq.slot1);
-  eq.slot2 = replaceSlotIfMatched(eq.slot2);
-  eq.slot3 = replaceSlotIfMatched(eq.slot3);
+  collectIfCompositeWeapon(eq.slot1);
+  collectIfCompositeWeapon(eq.slot2);
+  collectIfCompositeWeapon(eq.slot3);
+  for (const w of state.equippedWeapons || []) collectIfCompositeWeapon(w);
+  for (const u of eq.unlockedEquipment || []) collectIfCompositeWeapon(u);
+  for (const k of Object.keys(eq.ownedWeaponCounts || {})) {
+    collectIfCompositeWeapon(k);
+  }
+  for (const k of Object.keys(eq.installedWeaponComponentSlots || {})) {
+    collectIfCompositeWeapon(k);
+  }
+  for (const k of Object.keys(eq.installedWeaponComponents || {})) {
+    collectIfCompositeWeapon(k);
+  }
+  for (const k of Object.keys(eq.installedMagitechResonanceGems || {})) {
+    collectIfCompositeWeapon(k);
+  }
 
-  state.equippedWeapons = (state.equippedWeapons || []).map((w) =>
-    w === oldInstanceId && remainingOld === 0 ? newInstanceId : w
-  );
+  if (compositeKeys.size === 0) return 0;
+
+  eq.ownedWeaponCounts = eq.ownedWeaponCounts || {};
+  eq.unlockedEquipment = eq.unlockedEquipment || [];
+  eq.installedWeaponComponentSlots = eq.installedWeaponComponentSlots || {};
+  eq.installedWeaponComponents = eq.installedWeaponComponents || {};
+  eq.installedMagitechResonanceGems = eq.installedMagitechResonanceGems || {};
+
+  let migratedCount = 0;
+  for (const compKey of compositeKeys) {
+    const canonicalId = resolveCanonicalWeaponId(compKey);
+    const wDef = getWeaponDefinition(canonicalId);
+    const weaponClass: WeaponCategory = wDef?.category || 'Blades: Straight';
+
+    const existingCanonical = eq.installedWeaponComponentSlots[canonicalId];
+    const hasCanonicalSlots = Boolean(
+      existingCanonical?.[0] || existingCanonical?.[1] || existingCanonical?.[2]
+    );
+    const compRecords = getWeaponInstanceSlotRecords(state, compKey);
+    const hasCompSlots = Boolean(
+      compRecords[0] || compRecords[1] || compRecords[2]
+    );
+
+    if (!hasCanonicalSlots && hasCompSlots) {
+      storeWeaponInstanceSlotRecordsInPlace(
+        state,
+        compKey,
+        compRecords,
+        weaponClass
+      );
+    } else {
+      if (
+        compKey in eq.installedMagitechResonanceGems &&
+        !(canonicalId in eq.installedMagitechResonanceGems)
+      ) {
+        eq.installedMagitechResonanceGems[canonicalId] =
+          eq.installedMagitechResonanceGems[compKey];
+      } else if (
+        wDef?.weaponTier === 'unique' &&
+        !(canonicalId in eq.installedMagitechResonanceGems)
+      ) {
+        const resGem = getMagitechResonanceGem(state, compKey);
+        if (resGem) {
+          eq.installedMagitechResonanceGems[canonicalId] = resGem;
+        }
+      }
+
+      const legacyCount = eq.ownedWeaponCounts[compKey] ?? 0;
+      const baseCount = eq.ownedWeaponCounts[canonicalId] ?? 0;
+      eq.ownedWeaponCounts[canonicalId] = Math.min(
+        2,
+        Math.max(1, baseCount + legacyCount)
+      );
+      delete eq.ownedWeaponCounts[compKey];
+      eq.unlockedEquipment = eq.unlockedEquipment.filter((u) => u !== compKey);
+      if (!eq.unlockedEquipment.includes(canonicalId)) {
+        eq.unlockedEquipment.push(canonicalId);
+      }
+      delete eq.installedWeaponComponentSlots[compKey];
+      delete eq.installedWeaponComponents[compKey];
+      delete eq.installedMagitechResonanceGems[compKey];
+
+      if (eq.slot1 === compKey) eq.slot1 = canonicalId;
+      if (eq.slot2 === compKey) eq.slot2 = canonicalId;
+      if (eq.slot3 === compKey) eq.slot3 = canonicalId;
+      state.equippedWeapons = (state.equippedWeapons || []).map((w) =>
+        w === compKey ? canonicalId : w
+      );
+    }
+
+    migratedCount += 1;
+  }
+
+  return migratedCount;
 }
 
 /**
@@ -1778,13 +1990,14 @@ function addGemsToInventory(
 }
 
 /**
- * Installs or replaces a Bespoke Weapon Component (`partId`) in `slotIndex` (`0 | 1 | 2`) on `sourceInstanceId`:
+ * Installs or replaces a Bespoke Weapon Component (`partId`) in `slotIndex` (`0 | 1 | 2`) on `sourceInstanceId` in place:
+ * - Mutates the existing weapon directly on its canonical base weapon ID without generating a duplicate weapon item.
  * - Supports both `Custom` weapons (`3` open domains) and `Magitech` Purist Relics (`0` to `3` open domains governed by `openDomains`).
  * - Enforces non-sequential slot installation, domain uniqueness (`CONTACT`, `DELIVERY`, `REGULATION`), sealed-domain protection, and Action 1 behavioral safety.
  * - If `autoReplaceConflictingDomain` is true and another slot holds the same domain, automatically relocates/replaces that domain slot.
- * - For `CRAFTED` parts: deducts `recipe.scrapCost` from `state.salvageScrap` and `recipe.gemstoneCount` from inventory.
- * - For `LOOTED` parts: consumes `1` copy from `state.equipmentSlots.ownedLootedComponents` (and refunds any displaced `LOOTED` part).
- * - Preserves existing socketed gems in that slot up to `mod.maxGemSlots` (refunding overflow gems to inventory).
+ * - For `CRAFTED` parts: consumes `1` forged copy from `ownedCraftedComponents` first; if none owned and `useInventoryOnly` is not set (`allowForgeOnInstall !== false`), forges on-the-fly by deducting `recipe.scrapCost` and `recipe.gemstoneCount`.
+ * - For `LOOTED` parts: consumes `1` copy from `state.equipmentSlots.ownedLootedComponents`.
+ * - Returns ANY displaced component (`CRAFTED` or `LOOTED`) back to its inventory pool for reuse, and preserves existing socketed gems up to `mod.maxGemSlots` (refunding overflow gems to inventory).
  * Mutates `state: OrionState`.
  */
 export function installBespokeWeaponComponent(
@@ -1793,7 +2006,11 @@ export function installBespokeWeaponComponent(
   slotIndex: 0 | 1 | 2,
   partId: string,
   ctx?: { say: (text: string) => void },
-  options?: { autoReplaceConflictingDomain?: boolean }
+  options?: {
+    autoReplaceConflictingDomain?: boolean;
+    allowForgeOnInstall?: boolean;
+    useInventoryOnly?: boolean;
+  }
 ): string | null {
   const mod = BESPOKE_WEAPON_COMPONENT_BY_ID[partId];
   if (!mod || !state.equipmentSlots) return null;
@@ -1804,11 +2021,12 @@ export function installBespokeWeaponComponent(
   if (!wDef) {
     return null;
   }
+  const canonicalId = resolveCanonicalWeaponId(sourceInstanceId);
 
   let effectiveSlotIndex: 0 | 1 | 2 = slotIndex;
   let validation = validateWeaponComponentInstallation(
     state,
-    sourceInstanceId,
+    canonicalId,
     effectiveSlotIndex,
     partId
   );
@@ -1821,7 +2039,7 @@ export function installBespokeWeaponComponent(
     effectiveSlotIndex = validation.conflictingDomainSlotIndex;
     validation = validateWeaponComponentInstallation(
       state,
-      sourceInstanceId,
+      canonicalId,
       effectiveSlotIndex,
       partId
     );
@@ -1832,37 +2050,58 @@ export function installBespokeWeaponComponent(
     return null;
   }
 
-  const slotRecords = getWeaponInstanceSlotRecords(state, sourceInstanceId);
+  const slotRecords = getWeaponInstanceSlotRecords(state, canonicalId);
   const existingRecord = slotRecords[effectiveSlotIndex];
   if (existingRecord?.partId === partId) {
-    ctx?.say(`${mod.name.toUpperCase()} IS ALREADY INSTALLED IN SLOT ${effectiveSlotIndex + 1}`);
-    return sourceInstanceId;
+    ctx?.say(
+      `${mod.name.toUpperCase()} IS ALREADY INSTALLED IN SLOT ${effectiveSlotIndex + 1}`
+    );
+    return canonicalId;
   }
 
   const isFreeSandbox =
     Boolean(state.bypassProgressionGates) || state.room === '-4,0';
+  let mountedFromStock = false;
 
-  // Verify & deduct crafting or looted inventory requirements
   if (!isFreeSandbox) {
     if (mod.acquisitionSource === 'CRAFTED') {
-      const reqGemId = RECIPE_GEMSTONE_TO_ID[mod.recipe.gemstoneType];
-      const reqGemCount = mod.recipe.gemstoneCount;
-      const reqScrap = mod.recipe.scrapCost;
-      if ((state.salvageScrap || 0) < reqScrap) {
+      const ownedCrafted = getOwnedCraftedComponentCount(state, mod.id);
+      if (ownedCrafted > 0) {
+        state.equipmentSlots.ownedCraftedComponents =
+          state.equipmentSlots.ownedCraftedComponents || {};
+        state.equipmentSlots.ownedCraftedComponents[mod.id] = Math.max(
+          0,
+          ownedCrafted - 1
+        );
+        mountedFromStock = true;
+      } else if (
+        options?.useInventoryOnly ||
+        options?.allowForgeOnInstall === false
+      ) {
         ctx?.say(
-          `REQUIRES ${reqScrap} SCRAP TO FORGE ${mod.name.toUpperCase()} (HAVE ${state.salvageScrap || 0})`
+          `NO FORGED COPY OF ${mod.name.toUpperCase()} IN INVENTORY — FORGE AT CYCLOPEAN MASTER CRAFTER FIRST`
         );
         return null;
+      } else {
+        const reqGemId = RECIPE_GEMSTONE_TO_ID[mod.recipe.gemstoneType];
+        const reqGemCount = mod.recipe.gemstoneCount;
+        const reqScrap = mod.recipe.scrapCost;
+        if ((state.salvageScrap || 0) < reqScrap) {
+          ctx?.say(
+            `REQUIRES ${reqScrap} SCRAP TO FORGE ${mod.name.toUpperCase()} (HAVE ${state.salvageScrap || 0})`
+          );
+          return null;
+        }
+        if (!hasEnoughGemsInInventory(state, reqGemId, reqGemCount)) {
+          const gName = GEMSTONE_REGISTRY[reqGemId]?.name || reqGemId;
+          ctx?.say(
+            `REQUIRES ${reqGemCount} ${gName.toUpperCase()} + ${reqScrap} SCRAP TO FORGE ${mod.name.toUpperCase()}`
+          );
+          return null;
+        }
+        state.salvageScrap = Math.max(0, (state.salvageScrap || 0) - reqScrap);
+        deductGemsFromInventory(state, reqGemId, reqGemCount);
       }
-      if (!hasEnoughGemsInInventory(state, reqGemId, reqGemCount)) {
-        const gName = GEMSTONE_REGISTRY[reqGemId]?.name || reqGemId;
-        ctx?.say(
-          `REQUIRES ${reqGemCount} ${gName.toUpperCase()} + ${reqScrap} SCRAP TO FORGE ${mod.name.toUpperCase()}`
-        );
-        return null;
-      }
-      state.salvageScrap = Math.max(0, (state.salvageScrap || 0) - reqScrap);
-      deductGemsFromInventory(state, reqGemId, reqGemCount);
     } else {
       const ownedLooted = getOwnedLootedComponentCount(state, mod.id);
       if (ownedLooted <= 0) {
@@ -1877,10 +2116,10 @@ export function installBespokeWeaponComponent(
         0,
         ownedLooted - 1
       );
+      mountedFromStock = true;
     }
   }
 
-  // Refund displaced LOOTED component and any overflow socketed gems
   const prevGems = existingRecord ? [...existingRecord.socketedGems] : [];
   if (existingRecord && !isFreeSandbox) {
     const prevMod = BESPOKE_WEAPON_COMPONENT_BY_ID[existingRecord.partId];
@@ -1889,6 +2128,11 @@ export function installBespokeWeaponComponent(
         state.equipmentSlots.ownedLootedComponents || {};
       state.equipmentSlots.ownedLootedComponents[prevMod.id] =
         (state.equipmentSlots.ownedLootedComponents[prevMod.id] || 0) + 1;
+    } else if (prevMod && prevMod.acquisitionSource === 'CRAFTED') {
+      state.equipmentSlots.ownedCraftedComponents =
+        state.equipmentSlots.ownedCraftedComponents || {};
+      state.equipmentSlots.ownedCraftedComponents[prevMod.id] =
+        (state.equipmentSlots.ownedCraftedComponents[prevMod.id] || 0) + 1;
     }
   }
 
@@ -1908,34 +2152,30 @@ export function installBespokeWeaponComponent(
     socketedGems: keptGems,
   };
 
-  const nextTokens = buildSlotTokensFromRecords(slotRecords);
-  const newInstanceId = buildEquipmentInstanceId(baseId, nextTokens);
-  transitionWeaponInstanceState(
+  const savedId = storeWeaponInstanceSlotRecordsInPlace(
     state,
     sourceInstanceId,
-    newInstanceId,
     slotRecords,
     mod.weaponClass
   );
 
-  // Record unlock tag for post-tutorial level progression
   state.equipmentSlots.unlockedMods = state.equipmentSlots.unlockedMods || [];
-  const unlockTag = `wpn_gem:${newInstanceId}`;
+  const unlockTag = `wpn_gem:${savedId}`;
   if (!state.equipmentSlots.unlockedMods.includes(unlockTag)) {
     state.equipmentSlots.unlockedMods.push(unlockTag);
   }
 
-  const resolvedProfile = resolveWeaponModificationProfile(state, newInstanceId);
+  const resolvedProfile = resolveWeaponModificationProfile(state, savedId);
   ctx?.say(
-    `INSTALLED ${mod.name.toUpperCase()} [SLOT ${effectiveSlotIndex + 1} · ${mod.domain}] → ${resolvedProfile.semanticDisplayName.toUpperCase()}`
+    `${mountedFromStock ? 'MOUNTED OWNED' : 'FORGED & MOUNTED'} ${mod.name.toUpperCase()} [SLOT ${effectiveSlotIndex + 1} · ${mod.domain}] → ${resolvedProfile.semanticDisplayName.toUpperCase()}`
   );
-  return newInstanceId;
+  return savedId;
 }
 
 /**
- * Strips/removes an installed weapon component from `slotIndex` (`0 | 1 | 2`) on `sourceInstanceId`:
+ * Strips/removes an installed weapon component from `slotIndex` (`0 | 1 | 2`) on `sourceInstanceId` in place:
  * - Refunds all Gemstones socketed inside that component back to the pilot's Gemstone inventory.
- * - If the stripped component was `LOOTED`, returns `1` copy to `state.equipmentSlots.ownedLootedComponents`.
+ * - Returns `1` copy of ANY stripped component (`CRAFTED` or `LOOTED`) back to its inventory pool for reuse.
  * Mutates `state: OrionState`.
  */
 export function removeBespokeWeaponComponent(
@@ -1949,8 +2189,9 @@ export function removeBespokeWeaponComponent(
   const wDef =
     getWeaponDefinition(baseId) || getWeaponDefinition(sourceInstanceId);
   const weaponClass: WeaponCategory = wDef?.category || 'Blades: Straight';
+  const canonicalId = resolveCanonicalWeaponId(sourceInstanceId);
 
-  const slotRecords = getWeaponInstanceSlotRecords(state, sourceInstanceId);
+  const slotRecords = getWeaponInstanceSlotRecords(state, canonicalId);
   const removedRec = slotRecords[slotIndex];
   if (!removedRec) return null;
 
@@ -1969,30 +2210,32 @@ export function removeBespokeWeaponComponent(
         state.equipmentSlots.ownedLootedComponents || {};
       state.equipmentSlots.ownedLootedComponents[removedMod.id] =
         (state.equipmentSlots.ownedLootedComponents[removedMod.id] || 0) + 1;
+    } else if (removedMod && removedMod.acquisitionSource === 'CRAFTED') {
+      state.equipmentSlots.ownedCraftedComponents =
+        state.equipmentSlots.ownedCraftedComponents || {};
+      state.equipmentSlots.ownedCraftedComponents[removedMod.id] =
+        (state.equipmentSlots.ownedCraftedComponents[removedMod.id] || 0) + 1;
     }
   }
 
   slotRecords[slotIndex] = null;
-  const nextTokens = buildSlotTokensFromRecords(slotRecords);
-  const newInstanceId = buildEquipmentInstanceId(baseId, nextTokens);
-  transitionWeaponInstanceState(
+  const savedId = storeWeaponInstanceSlotRecordsInPlace(
     state,
     sourceInstanceId,
-    newInstanceId,
     slotRecords,
     weaponClass
   );
 
-  const resolvedProfile = resolveWeaponModificationProfile(state, newInstanceId);
+  const resolvedProfile = resolveWeaponModificationProfile(state, savedId);
   ctx?.say(
-    `STRIPPED ${removedMod?.name.toUpperCase() || 'COMPONENT'} FROM SLOT ${slotIndex + 1} → ${resolvedProfile.semanticDisplayName.toUpperCase()}`
+    `STRIPPED ${removedMod?.name.toUpperCase() || 'COMPONENT'} (RETURNED TO INV) → ${resolvedProfile.semanticDisplayName.toUpperCase()}`
   );
-  return newInstanceId;
+  return savedId;
 }
 
 /**
  * Sockets a Gemstone (`gemId`) into `gemSocketIndex` (`0` for Crafted `1G`, `0..2` for Looted `1..3G`)
- * inside the component installed at `slotIndex` (`0 | 1 | 2`) on `sourceInstanceId`.
+ * inside the component installed at `slotIndex` (`0 | 1 | 2`) on `sourceInstanceId` in place.
  * Mutates `state: OrionState`.
  */
 export function socketGemIntoWeaponComponent(
@@ -2008,11 +2251,14 @@ export function socketGemIntoWeaponComponent(
   const wDef =
     getWeaponDefinition(baseId) || getWeaponDefinition(sourceInstanceId);
   const weaponClass: WeaponCategory = wDef?.category || 'Blades: Straight';
+  const canonicalId = resolveCanonicalWeaponId(sourceInstanceId);
 
-  const slotRecords = getWeaponInstanceSlotRecords(state, sourceInstanceId);
+  const slotRecords = getWeaponInstanceSlotRecords(state, canonicalId);
   const rec = slotRecords[slotIndex];
   if (!rec) {
-    ctx?.say(`INSTALL A COMPONENT IN SLOT ${slotIndex + 1} BEFORE SOCKETING A GEMSTONE`);
+    ctx?.say(
+      `INSTALL A COMPONENT IN SLOT ${slotIndex + 1} BEFORE SOCKETING A GEMSTONE`
+    );
     return null;
   }
   const mod = BESPOKE_WEAPON_COMPONENT_BY_ID[rec.partId];
@@ -2028,7 +2274,7 @@ export function socketGemIntoWeaponComponent(
   const isFreeSandbox =
     Boolean(state.bypassProgressionGates) || state.room === '-4,0';
   const prevGem = rec.socketedGems[gemSocketIndex] || null;
-  if (prevGem === gemId) return sourceInstanceId;
+  if (prevGem === gemId) return canonicalId;
 
   if (!isFreeSandbox) {
     if (!hasEnoughGemsInInventory(state, gemId, 1)) {
@@ -2057,12 +2303,9 @@ export function socketGemIntoWeaponComponent(
     socketedGems: nextGems,
   };
 
-  const nextTokens = buildSlotTokensFromRecords(slotRecords);
-  const newInstanceId = buildEquipmentInstanceId(baseId, nextTokens);
-  transitionWeaponInstanceState(
+  const savedId = storeWeaponInstanceSlotRecordsInPlace(
     state,
     sourceInstanceId,
-    newInstanceId,
     slotRecords,
     weaponClass
   );
@@ -2071,12 +2314,12 @@ export function socketGemIntoWeaponComponent(
   ctx?.say(
     `SOCKETED ${gName.toUpperCase()} INTO ${mod.name.toUpperCase()} [SOCKET ${gemSocketIndex + 1}/${mod.maxGemSlots}]`
   );
-  return newInstanceId;
+  return savedId;
 }
 
 /**
  * Unsockets a Gemstone from `gemSocketIndex` (`0..2`) inside the component installed at `slotIndex` (`0 | 1 | 2`)
- * on `sourceInstanceId`, refunding the Gemstone to the pilot's inventory.
+ * on `sourceInstanceId` in place, refunding the Gemstone to the pilot's inventory.
  * Mutates `state: OrionState`.
  */
 export function unsocketGemFromWeaponComponent(
@@ -2091,8 +2334,9 @@ export function unsocketGemFromWeaponComponent(
   const wDef =
     getWeaponDefinition(baseId) || getWeaponDefinition(sourceInstanceId);
   const weaponClass: WeaponCategory = wDef?.category || 'Blades: Straight';
+  const canonicalId = resolveCanonicalWeaponId(sourceInstanceId);
 
-  const slotRecords = getWeaponInstanceSlotRecords(state, sourceInstanceId);
+  const slotRecords = getWeaponInstanceSlotRecords(state, canonicalId);
   const rec = slotRecords[slotIndex];
   if (!rec) return null;
   const mod = BESPOKE_WEAPON_COMPONENT_BY_ID[rec.partId];
@@ -2122,12 +2366,9 @@ export function unsocketGemFromWeaponComponent(
     socketedGems: nextGems,
   };
 
-  const nextTokens = buildSlotTokensFromRecords(slotRecords);
-  const newInstanceId = buildEquipmentInstanceId(baseId, nextTokens);
-  transitionWeaponInstanceState(
+  const savedId = storeWeaponInstanceSlotRecordsInPlace(
     state,
     sourceInstanceId,
-    newInstanceId,
     slotRecords,
     weaponClass
   );
@@ -2136,7 +2377,7 @@ export function unsocketGemFromWeaponComponent(
   ctx?.say(
     `UNSOCKETED ${gName.toUpperCase()} FROM ${mod.name.toUpperCase()} (REFUNDED TO INVENTORY)`
   );
-  return newInstanceId;
+  return savedId;
 }
 
 /**
@@ -2157,9 +2398,10 @@ export function socketResonanceGemIntoMagitechWeapon(
   if (!wDef || wDef.weaponTier !== 'unique') {
     return null;
   }
+  const canonicalId = resolveCanonicalWeaponId(sourceInstanceId);
 
-  const prevGem = getMagitechResonanceGem(state, sourceInstanceId);
-  if (prevGem === gemId) return sourceInstanceId;
+  const prevGem = getMagitechResonanceGem(state, canonicalId);
+  if (prevGem === gemId) return canonicalId;
 
   const isFreeSandbox =
     Boolean(state.bypassProgressionGates) || state.room === '-4,0';
@@ -2177,12 +2419,10 @@ export function socketResonanceGemIntoMagitechWeapon(
 
   state.equipmentSlots.installedMagitechResonanceGems =
     state.equipmentSlots.installedMagitechResonanceGems || {};
-  state.equipmentSlots.installedMagitechResonanceGems[sourceInstanceId] = gemId;
-  state.equipmentSlots.installedMagitechResonanceGems[baseId] = gemId;
+  state.equipmentSlots.installedMagitechResonanceGems[canonicalId] = gemId;
 
-  // Record unlock tag for post-tutorial level progression
   state.equipmentSlots.unlockedMods = state.equipmentSlots.unlockedMods || [];
-  const unlockTag = `wpn_gem:${baseId}::${gemId}`;
+  const unlockTag = `wpn_gem:${canonicalId}::${gemId}`;
   if (!state.equipmentSlots.unlockedMods.includes(unlockTag)) {
     state.equipmentSlots.unlockedMods.push(unlockTag);
   }
@@ -2191,7 +2431,7 @@ export function socketResonanceGemIntoMagitechWeapon(
   ctx?.say(
     `SOCKETED ${gName.toUpperCase()} INTO ${wDef.name.toUpperCase()} [1G FACTORY RESONANCE SOCKET]`
   );
-  return sourceInstanceId;
+  return canonicalId;
 }
 
 /**
@@ -2211,8 +2451,9 @@ export function unsocketResonanceGemFromMagitechWeapon(
   if (!wDef || wDef.weaponTier !== 'unique') {
     return null;
   }
+  const canonicalId = resolveCanonicalWeaponId(sourceInstanceId);
 
-  const removedGem = getMagitechResonanceGem(state, sourceInstanceId);
+  const removedGem = getMagitechResonanceGem(state, canonicalId);
   if (!isCanonicalGemId(removedGem)) return null;
 
   const isFreeSandbox =
@@ -2223,14 +2464,16 @@ export function unsocketResonanceGemFromMagitechWeapon(
 
   state.equipmentSlots.installedMagitechResonanceGems =
     state.equipmentSlots.installedMagitechResonanceGems || {};
-  state.equipmentSlots.installedMagitechResonanceGems[sourceInstanceId] = null;
-  state.equipmentSlots.installedMagitechResonanceGems[baseId] = null;
+  state.equipmentSlots.installedMagitechResonanceGems[canonicalId] = null;
+  if (sourceInstanceId !== canonicalId) {
+    delete state.equipmentSlots.installedMagitechResonanceGems[sourceInstanceId];
+  }
 
   const gName = GEMSTONE_REGISTRY[removedGem]?.name || removedGem;
   ctx?.say(
     `UNSOCKETED ${gName.toUpperCase()} FROM ${wDef.name.toUpperCase()} [1G FACTORY RESONANCE SOCKET]`
   );
-  return sourceInstanceId;
+  return canonicalId;
 }
 
 export {

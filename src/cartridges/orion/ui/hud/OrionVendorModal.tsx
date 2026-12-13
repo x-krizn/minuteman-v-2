@@ -27,23 +27,32 @@ import {
   acquireAdditionalWeaponCopy,
   ACTION_MODIFICATION_CATALOG,
   CHASSIS_HARDWARE_CATALOG,
+  craftWeaponComponentToInventory,
+  equipActionModification,
   exchangeInventoryGemstones,
   GEMSTONE_CATALOG,
   GEMSTONE_REGISTRY,
   generateEquipmentModWithGems,
   getBespokeComponentsForWeaponClass,
+  getEquipmentDisplayName,
   getEquipmentMaxModSlots,
   getHardwareBaseWeight,
   getInventoryGemCount,
+  getOwnedCraftedComponentCount,
   getOwnedEquipmentInstances,
+  getOwnedLootedComponentCount,
   getOwnedWeaponCount,
+  getWeaponInstanceEquipWeight,
   installBespokeWeaponComponent,
   installLoreBoundRelicOnLegendary,
   isEquipmentUnlocked,
   isLoreBoundRelicUnlocked,
+  parseEquipmentInstanceId,
   RECIPE_GEMSTONE_TO_ID,
+  removeBespokeWeaponComponent,
   removeLoreBoundRelicFromLegendary,
   resolveWeaponModificationProfile,
+  unequipActionModification,
   unlockEquipmentItem,
   validateWeaponComponentInstallation,
 } from '../../database/progression';
@@ -194,7 +203,14 @@ export const OrionVendorModal: React.FC<OrionVendorModalProps> = ({
 }) => {
   const devMode = getOrionGraphicsSettings().devModeEnabled;
   const isCheatMode =
-    devMode && (state.room === '-4,0' || Boolean(state.bypassProgressionGates));
+    state.room === '-4,0' || Boolean(state.bypassProgressionGates);
+
+  const canonicalizeWeaponId = (id: string | null | undefined): string => {
+    if (!id) return '';
+    const { baseId } = parseEquipmentInstanceId(id);
+    const wDef = getWeaponDefinition(baseId) || getWeaponDefinition(id);
+    return wDef ? parseEquipmentInstanceId(wDef.id).baseId : baseId;
+  };
 
   const [activeVendor, setActiveVendor] = useState<CyclopeanVendorId>(initialVendorId);
   const [customSubTab, setCustomSubTab] = useState<'weapons' | 'consumables'>('weapons');
@@ -204,8 +220,16 @@ export const OrionVendorModal: React.FC<OrionVendorModalProps> = ({
     'weapon_components' | 'subsystems' | 'armor_forge' | 'action_mods'
   >('weapon_components');
   const [crafterDomainFilter, setCrafterDomainFilter] = useState<'ALL' | ModDomain>('ALL');
-  const [crafterTargetWeaponId, setCrafterTargetWeaponId] = useState<string>(
-    () => state.equipmentSlots?.slot1 || state.equippedWeapons[0] || 'long_sword'
+  const [crafterComponentView, setCrafterComponentView] = useState<'recipes' | 'stock'>(
+    'recipes'
+  );
+  const [crafterActionModFilter, setCrafterActionModFilter] = useState<
+    'all' | 'melee' | 'ranged' | 'mobility'
+  >('all');
+  const [crafterTargetWeaponId, setCrafterTargetWeaponId] = useState<string>(() =>
+    canonicalizeWeaponId(
+      state.equipmentSlots?.slot1 || state.equippedWeapons[0] || 'long_sword'
+    )
   );
   const [crafterSlotFilter, setCrafterSlotFilter] = useState<string>('ALL');
 
@@ -245,19 +269,64 @@ export const OrionVendorModal: React.FC<OrionVendorModalProps> = ({
 
   const meta = VENDOR_META[activeVendor];
 
-  // Owned weapons for Master Crafter component mounting
-  const ownedWeaponList = Object.values(WEAPON_REGISTRY)
-    .filter((w) => w.weaponTier !== 'legendary')
-    .filter((w) => isCheatMode || isEquipmentUnlocked(state, w.id))
-    .flatMap((baseW) => {
-      const instances = getOwnedEquipmentInstances(state, baseW.id);
-      const list = instances.length > 0 ? instances : [baseW.id];
-      return list.map((instanceId) => ({ baseW, instanceId }));
-    });
+  const equippedSlot1 = canonicalizeWeaponId(
+    state.equipmentSlots?.slot1 || state.equippedWeapons[0]
+  );
+  const equippedSlot2 = canonicalizeWeaponId(
+    state.equipmentSlots?.slot2 || state.equippedWeapons[1]
+  );
+  const equippedSlot3 = canonicalizeWeaponId(
+    state.equipmentSlots?.slot3 || state.equippedWeapons[2]
+  );
 
+  const ownedWeaponList = Object.values(WEAPON_REGISTRY)
+    .filter((w) => w.weaponTier !== 'legendary' && !w.isLegendary)
+    .filter((w) => w.weaponTier !== 'unique' || (w.openDomains?.length ?? 0) > 0)
+    .filter(
+      (w) =>
+        isCheatMode ||
+        isEquipmentUnlocked(state, w.id) ||
+        getOwnedEquipmentInstances(state, w.id).length > 0 ||
+        w.id === equippedSlot1 ||
+        w.id === equippedSlot2 ||
+        w.id === equippedSlot3
+    )
+    .map((baseW) => {
+      const slotBadge: 'MAIN' | 'SIDE' | 'AUX' | 'INV' =
+        baseW.id === equippedSlot1
+          ? 'MAIN'
+          : baseW.id === equippedSlot2
+            ? 'SIDE'
+            : baseW.id === equippedSlot3
+              ? 'AUX'
+              : 'INV';
+      const sortOrder =
+        slotBadge === 'MAIN'
+          ? 0
+          : slotBadge === 'SIDE'
+            ? 1
+            : slotBadge === 'AUX'
+              ? 2
+              : 3;
+      return { baseW, weaponId: baseW.id, slotBadge, sortOrder };
+    })
+    .sort((a, b) =>
+      a.sortOrder !== b.sortOrder
+        ? a.sortOrder - b.sortOrder
+        : a.baseW.name.localeCompare(b.baseW.name)
+    );
+
+  const normalizedSelectedTargetId = canonicalizeWeaponId(crafterTargetWeaponId);
+  const activeTargetWeaponEntry =
+    ownedWeaponList.find((entry) => entry.weaponId === normalizedSelectedTargetId) ||
+    ownedWeaponList[0] ||
+    null;
+  const activeTargetWeaponId =
+    activeTargetWeaponEntry?.weaponId || normalizedSelectedTargetId || 'long_sword';
   const activeTargetWeaponDef =
-    getWeaponDefinition(crafterTargetWeaponId) ||
-    getWeaponDefinition(state.equipmentSlots?.slot1 || 'long_sword');
+    activeTargetWeaponEntry?.baseW ||
+    getWeaponDefinition(activeTargetWeaponId) ||
+    getWeaponDefinition(equippedSlot1 || 'long_sword');
 
   return (
     <aside
@@ -661,20 +730,20 @@ export const OrionVendorModal: React.FC<OrionVendorModalProps> = ({
          ========================================================================== */}
       {activeVendor === 'cyclopse_vendor_crafting' && (
         <div className="flex-1 min-h-0 flex flex-col gap-2 overflow-hidden">
-          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1 sm:gap-1.5 shrink-0">
             <button
               type="button"
               onClick={() => {
                 soundSystem.playSelect();
                 setCrafterSubTab('weapon_components');
               }}
-              className={`px-2.5 py-1 rounded-xs text-[10px] font-bold border cursor-pointer ${
+              className={`px-2 py-1 rounded-xs text-[9px] sm:text-[10px] font-bold border cursor-pointer truncate ${
                 crafterSubTab === 'weapon_components'
                   ? 'bg-[#fb923c] text-[#05070a] border-[#fdba74]'
                   : 'bg-[#090d16] text-[#94a3b8] border-[#1e293b]'
               }`}
             >
-              CRAFTED WEAPON COMPONENTS (29 RECIPES)
+              WEAPON COMPONENTS (29)
             </button>
             <button
               type="button"
@@ -682,13 +751,13 @@ export const OrionVendorModal: React.FC<OrionVendorModalProps> = ({
                 soundSystem.playSelect();
                 setCrafterSubTab('subsystems');
               }}
-              className={`px-2.5 py-1 rounded-xs text-[10px] font-bold border cursor-pointer ${
+              className={`px-2 py-1 rounded-xs text-[9px] sm:text-[10px] font-bold border cursor-pointer truncate ${
                 crafterSubTab === 'subsystems'
                   ? 'bg-[#fb923c] text-[#05070a] border-[#fdba74]'
                   : 'bg-[#090d16] text-[#94a3b8] border-[#1e293b]'
               }`}
             >
-              CRAFTED CHASSIS SUB-SYSTEMS (17 RECIPES)
+              CHASSIS SUB-SYSTEMS (17)
             </button>
             <button
               type="button"
@@ -696,13 +765,13 @@ export const OrionVendorModal: React.FC<OrionVendorModalProps> = ({
                 soundSystem.playSelect();
                 setCrafterSubTab('armor_forge');
               }}
-              className={`px-2.5 py-1 rounded-xs text-[10px] font-bold border cursor-pointer ${
+              className={`px-2 py-1 rounded-xs text-[9px] sm:text-[10px] font-bold border cursor-pointer truncate ${
                 crafterSubTab === 'armor_forge'
                   ? 'bg-[#fb923c] text-[#05070a] border-[#fdba74]'
                   : 'bg-[#090d16] text-[#94a3b8] border-[#1e293b]'
               }`}
             >
-              DWARF FORGE ARMOR BLUEPRINTS (SETS 12–15 · 12 PIECES)
+              ARMOR FORGE (12)
             </button>
             <button
               type="button"
@@ -710,171 +779,486 @@ export const OrionVendorModal: React.FC<OrionVendorModalProps> = ({
                 soundSystem.playSelect();
                 setCrafterSubTab('action_mods');
               }}
-              className={`px-2.5 py-1 rounded-xs text-[10px] font-bold border cursor-pointer ${
+              className={`px-2 py-1 rounded-xs text-[9px] sm:text-[10px] font-bold border cursor-pointer truncate ${
                 crafterSubTab === 'action_mods'
                   ? 'bg-[#fb923c] text-[#05070a] border-[#fdba74]'
                   : 'bg-[#090d16] text-[#94a3b8] border-[#1e293b]'
               }`}
             >
-              ACTION MOD SYNTHESIS
+              ACTION MODS
             </button>
           </div>
 
           <div className="flex-1 min-h-0 overflow-y-auto pr-1">
-            {crafterSubTab === 'weapon_components' && (
-              <div className="space-y-2">
-                {/* Target Weapon Selector for Component Fabrication */}
-                <div className="p-2 rounded-xs bg-[#090d16] border border-[#334155] space-y-1.5">
-                  <div className="flex flex-wrap items-center justify-between gap-1">
-                    <span className="text-[9px] font-bold text-[#fde047]">
-                      SELECT OWNED WEAPON TO FABRICATE &amp; MOUNT CRAFTED COMPONENT (1G):
-                    </span>
-                    <div className="flex gap-1">
-                      {(['ALL', 'CONTACT', 'DELIVERY', 'REGULATION'] as const).map((dom) => (
-                        <button
-                          key={dom}
-                          type="button"
-                          onClick={() => setCrafterDomainFilter(dom)}
-                          className={`px-1.5 py-0.5 rounded-xs text-[9px] font-bold border cursor-pointer ${
-                            crafterDomainFilter === dom
-                              ? 'bg-[#38bdf8] text-[#05070a] border-[#7dd3fc]'
-                              : 'bg-[#05070a] text-[#94a3b8] border-[#1e293b]'
-                          }`}
-                        >
-                          {dom}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap gap-1 max-h-20 overflow-y-auto">
-                    {ownedWeaponList.map(({ baseW, instanceId }) => {
-                      const isSel = crafterTargetWeaponId === instanceId;
-                      return (
-                        <button
-                          key={instanceId}
-                          type="button"
-                          onClick={() => {
-                            soundSystem.playSelect();
-                            setCrafterTargetWeaponId(instanceId);
-                          }}
-                          className={`px-2 py-0.5 rounded-xs text-[9px] font-bold border cursor-pointer ${
-                            isSel
-                              ? 'bg-[#172554] text-[#fde047] border-[#fde047]'
-                              : 'bg-[#05070a] text-[#cbd5e1] border-[#1e293b]'
-                          }`}
-                        >
-                          {baseW.name} ({baseW.category})
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
+            {crafterSubTab === 'weapon_components' &&
+              (() => {
+                const activeProfile = activeTargetWeaponDef
+                  ? resolveWeaponModificationProfile(state, activeTargetWeaponId)
+                  : null;
+                const activeWeight = activeTargetWeaponDef
+                  ? getWeaponInstanceEquipWeight(activeTargetWeaponId, state)
+                  : 0;
+                const maxOpenSlots = activeProfile
+                  ? activeProfile.openDomains.length
+                  : 3;
+                const installedCount = activeProfile
+                  ? activeProfile.slots.filter((s) => Boolean(s.component)).length
+                  : 0;
 
-                {activeTargetWeaponDef && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                    {getBespokeComponentsForWeaponClass(
+                const allClassParts = activeTargetWeaponDef
+                  ? getBespokeComponentsForWeaponClass(
                       activeTargetWeaponDef.category || 'Blades: Straight'
                     )
-                      .filter((p) => p.acquisitionSource === 'CRAFTED')
-                      .filter(
-                        (p) =>
-                          crafterDomainFilter === 'ALL' || p.domain === crafterDomainFilter
-                      )
-                      .map((part) => {
-                        const modProfile = resolveWeaponModificationProfile(
-                          state,
-                          activeTargetWeaponDef.id
-                        );
-                        const canonicalSlot = (
-                          part.domain === 'CONTACT' ? 0 : part.domain === 'DELIVERY' ? 1 : 2
-                        ) as 0 | 1 | 2;
-                        const existingSlot = modProfile.slots.find(
-                          (s) => s.component?.domain === part.domain
-                        );
-                        const targetSlot = existingSlot ? existingSlot.slotIndex : canonicalSlot;
-                        const validation = validateWeaponComponentInstallation(
-                          state,
-                          activeTargetWeaponDef.id,
-                          targetSlot,
-                          part.id
-                        );
-                        const isInstalled = modProfile.slots.some(
-                          (s) => s.component?.id === part.id
-                        );
-                        const gemId = RECIPE_GEMSTONE_TO_ID[part.recipe.gemstoneType];
-                        const ownedGemCount = getInventoryGemCount(state, gemId);
+                  : [];
 
-                        return (
-                          <div
-                            key={part.id}
-                            className={`p-2 rounded-xs border flex flex-col justify-between gap-1 ${
-                              isInstalled
-                                ? 'bg-[#172554]/60 border-[#fde047]'
-                                : 'bg-[#090d16] border-[#1e293b]'
-                            }`}
-                          >
-                            <div>
-                              <div className="flex items-center justify-between gap-1">
-                                <span className="text-[10px] font-bold text-[#e2e8f0]">
-                                  {part.name}
-                                </span>
-                                <span className="text-[9px] px-1.5 py-0.2 rounded-[2px] bg-[#3b0764] text-[#e9d5ff] font-bold">
-                                  {part.domain} · 1G
-                                </span>
-                              </div>
-                              <div className="text-[9px] text-[#86efac] mt-0.5">
-                                + {part.effectSummary}
-                              </div>
-                              <div className="text-[9px] text-[#f87171]">
-                                − {part.tradeOffSummary}
-                              </div>
-                            </div>
+                const visibleParts = allClassParts
+                  .filter((p) => {
+                    if (crafterComponentView === 'recipes') {
+                      return p.acquisitionSource === 'CRAFTED';
+                    }
+                    const ownedStock =
+                      p.acquisitionSource === 'LOOTED'
+                        ? getOwnedLootedComponentCount(state, p.id)
+                        : getOwnedCraftedComponentCount(state, p.id);
+                    const installedOnTarget = Boolean(
+                      activeProfile?.slots.some((s) => s.component?.id === p.id)
+                    );
+                    return ownedStock > 0 || installedOnTarget;
+                  })
+                  .filter(
+                    (p) =>
+                      crafterDomainFilter === 'ALL' || p.domain === crafterDomainFilter
+                  );
 
-                            <div className="flex items-center justify-between gap-1 pt-1 border-t border-[#1e293b]">
-                              <span className="text-[9px] text-[#ffd27d]">
-                                {part.recipe.scrapCost} Scrap + {part.recipe.gemstoneCount}×{' '}
-                                {part.recipe.gemstoneType} ({isCheatMode ? '∞' : ownedGemCount})
-                              </span>
+                return (
+                  <div className="space-y-2">
+                    <div className="p-2 rounded-xs bg-[#090d16] border border-[#334155] space-y-1.5">
+                      <div className="flex flex-wrap items-center justify-between gap-1.5">
+                        <span className="text-[9px] font-bold text-[#fde047]">
+                          SELECT OWNED WEAPON TO MODIFY IN PLACE ({ownedWeaponList.length} OWNED):
+                        </span>
+                        <div className="flex flex-wrap items-center gap-1">
+                          <div className="flex gap-0.5 mr-1">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                soundSystem.playSelect();
+                                setCrafterComponentView('recipes');
+                              }}
+                              className={`px-1.5 py-0.5 rounded-xs text-[9px] font-bold border cursor-pointer ${
+                                crafterComponentView === 'recipes'
+                                  ? 'bg-[#fb923c] text-[#05070a] border-[#fdba74]'
+                                  : 'bg-[#05070a] text-[#94a3b8] border-[#1e293b]'
+                              }`}
+                            >
+                              FORGE RECIPES
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                soundSystem.playSelect();
+                                setCrafterComponentView('stock');
+                              }}
+                              className={`px-1.5 py-0.5 rounded-xs text-[9px] font-bold border cursor-pointer ${
+                                crafterComponentView === 'stock'
+                                  ? 'bg-[#22c55e] text-[#05070a] border-[#86efac]'
+                                  : 'bg-[#05070a] text-[#94a3b8] border-[#1e293b]'
+                              }`}
+                            >
+                              OWNED STOCK
+                            </button>
+                          </div>
+                          {(['ALL', 'CONTACT', 'DELIVERY', 'REGULATION'] as const).map(
+                            (dom) => (
                               <button
+                                key={dom}
                                 type="button"
-                                disabled={!validation.valid || isInstalled}
-                                onClick={() => {
-                                  const nextId = installBespokeWeaponComponent(
-                                    state,
-                                    activeTargetWeaponDef.id,
-                                    targetSlot,
-                                    part.id,
-                                    sayCtx,
-                                    { autoReplaceConflictingDomain: true }
-                                  );
-                                  if (nextId) {
-                                    soundSystem.playPowerup();
-                                    syncStateGates(state);
-                                    setCrafterTargetWeaponId(nextId);
-                                    notifyOrionStateChange();
-                                    setRefresh((r) => r + 1);
-                                  } else {
-                                    soundSystem.playMenuBeep();
-                                  }
-                                }}
-                                className={`px-2 py-0.5 rounded-xs text-[9px] font-bold border ${
-                                  isInstalled
-                                    ? 'bg-[#1e293b] text-[#fde047] border-[#fde047]/50 cursor-default'
-                                    : validation.valid
-                                      ? 'bg-[#431407] hover:bg-[#7c2d12] text-[#fdba74] border-[#f97316]/60 cursor-pointer'
-                                      : 'bg-[#05070a] text-[#475569] border-[#1e293b] cursor-not-allowed'
+                                onClick={() => setCrafterDomainFilter(dom)}
+                                className={`px-1.5 py-0.5 rounded-xs text-[9px] font-bold border cursor-pointer ${
+                                  crafterDomainFilter === dom
+                                    ? 'bg-[#38bdf8] text-[#05070a] border-[#7dd3fc]'
+                                    : 'bg-[#05070a] text-[#94a3b8] border-[#1e293b]'
                                 }`}
                               >
-                                {isInstalled ? 'INSTALLED' : '⚒ FORGE & MOUNT'}
+                                {dom}
                               </button>
-                            </div>
+                            )
+                          )}
+                        </div>
+                      </div>
+
+                      {ownedWeaponList.length === 0 ? (
+                        <div className="text-[9px] text-[#94a3b8] py-1">
+                          No modifiable owned weapons available. Requisition a Custom or open-domain Magitech weapon first.
+                        </div>
+                      ) : (
+                        <div className="flex flex-wrap gap-1 max-h-24 overflow-y-auto">
+                          {ownedWeaponList.map(({ weaponId, slotBadge }) => {
+                            const isSel = activeTargetWeaponId === weaponId;
+                            const wProfile = resolveWeaponModificationProfile(
+                              state,
+                              weaponId
+                            );
+                            const wModCount = wProfile.slots.filter((s) =>
+                              Boolean(s.component)
+                            ).length;
+                            const wMaxSlots = wProfile.openDomains.length;
+                            const badgeColor =
+                              slotBadge === 'MAIN'
+                                ? 'bg-[#422006] text-[#fde047] border-[#facc15]/50'
+                                : slotBadge === 'SIDE'
+                                  ? 'bg-[#082f49] text-[#7dd3fc] border-[#38bdf8]/50'
+                                  : slotBadge === 'AUX'
+                                    ? 'bg-[#2e1065] text-[#d8b4fe] border-[#a855f7]/50'
+                                    : 'bg-[#1e293b] text-[#94a3b8] border-[#334155]';
+                            return (
+                              <button
+                                key={weaponId}
+                                type="button"
+                                onClick={() => {
+                                  soundSystem.playSelect();
+                                  setCrafterTargetWeaponId(weaponId);
+                                }}
+                                className={`px-2 py-0.5 rounded-xs text-[9px] font-bold border cursor-pointer flex items-center gap-1 ${
+                                  isSel
+                                    ? 'bg-[#172554] text-[#fde047] border-[#fde047]'
+                                    : 'bg-[#05070a] text-[#cbd5e1] border-[#1e293b] hover:border-[#475569]'
+                                }`}
+                              >
+                                <span
+                                  className={`px-1 rounded-[2px] text-[8px] font-black border ${badgeColor}`}
+                                >
+                                  {slotBadge}
+                                </span>
+                                <span>
+                                  {getEquipmentDisplayName(weaponId, state)}
+                                </span>
+                                {wModCount > 0 && (
+                                  <span className="text-[8px] text-[#86efac]">
+                                    [{wModCount}/{wMaxSlots}]
+                                  </span>
+                                )}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+
+                    {activeTargetWeaponDef && activeProfile && (
+                      <div className="p-2 rounded-xs bg-[#0b1120] border border-[#38bdf8]/50 space-y-1.5">
+                        <div className="flex flex-wrap items-center justify-between gap-1.5">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="text-[11px] font-black text-[#f8fafc]">
+                              {activeProfile.semanticDisplayName}
+                            </span>
+                            <span
+                              className={`px-1.5 py-0.2 rounded-[2px] text-[8px] font-black border ${
+                                installedCount > 0
+                                  ? 'bg-[#052e16] text-[#86efac] border-[#22c55e]/60'
+                                  : 'bg-[#1e293b] text-[#94a3b8] border-[#334155]'
+                              }`}
+                            >
+                              {installedCount > 0
+                                ? `MODIFIED IN PLACE (${installedCount}/${maxOpenSlots})`
+                                : `FACTORY STOCK (0/${maxOpenSlots})`}
+                            </span>
                           </div>
-                        );
-                      })}
+                          <div className="flex flex-wrap items-center gap-1.5 text-[9px] font-bold">
+                            <span className="text-[#7dd3fc]">
+                              {activeTargetWeaponDef.category}
+                            </span>
+                            <span className="text-[#64748b]">·</span>
+                            <span className="text-[#ffd27d]">{activeWeight} WT</span>
+                            <span className="text-[#64748b]">·</span>
+                            <span className="text-[#e9d5ff] uppercase">
+                              {activeProfile.effectiveDamageType}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+                          {([0, 1, 2] as const).map((slotIdx) => {
+                            const slotState = activeProfile.slots[slotIdx];
+                            const canonicalDom: ModDomain =
+                              slotIdx === 0
+                                ? 'CONTACT'
+                                : slotIdx === 1
+                                  ? 'DELIVERY'
+                                  : 'REGULATION';
+                            const isSealed =
+                              activeTargetWeaponDef.weaponTier === 'unique' &&
+                              !activeProfile.openDomains.includes(canonicalDom);
+                            const installedComp = slotState?.component || null;
+
+                            return (
+                              <div
+                                key={slotIdx}
+                                className={`px-2 py-1 rounded-xs border flex items-center justify-between gap-1 ${
+                                  installedComp
+                                    ? 'bg-[#172554]/70 border-[#fde047]/60'
+                                    : isSealed
+                                      ? 'bg-[#05070a]/60 border-[#1e293b] opacity-60'
+                                      : 'bg-[#05070a] border-[#1e293b]'
+                                }`}
+                              >
+                                <div className="min-w-0">
+                                  <div className="text-[8px] font-bold text-[#94a3b8]">
+                                    SLOT {slotIdx + 1} · {installedComp ? installedComp.domain : canonicalDom}
+                                  </div>
+                                  <div className="text-[9px] font-bold text-[#e2e8f0] truncate">
+                                    {installedComp
+                                      ? installedComp.name
+                                      : isSealed
+                                        ? 'SEALED BY FACTORY'
+                                        : 'Empty Open Mount'}
+                                  </div>
+                                </div>
+                                {installedComp && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const res = removeBespokeWeaponComponent(
+                                        state,
+                                        activeTargetWeaponId,
+                                        slotIdx,
+                                        sayCtx
+                                      );
+                                      if (res) {
+                                        soundSystem.playSelect();
+                                        syncStateGates(state);
+                                        setCrafterTargetWeaponId(res);
+                                        notifyOrionStateChange();
+                                        setRefresh((r) => r + 1);
+                                      } else {
+                                        soundSystem.playMenuBeep();
+                                      }
+                                    }}
+                                    className="px-1.5 py-0.5 rounded-xs text-[8px] font-black border bg-[#450a0a] hover:bg-[#7f1d1d] text-[#fca5a5] border-[#ef4444]/60 cursor-pointer shrink-0"
+                                  >
+                                    STRIP
+                                  </button>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+
+                    {activeTargetWeaponDef && activeProfile && (
+                      visibleParts.length === 0 ? (
+                        <div className="p-3 rounded-xs bg-[#090d16] border border-[#1e293b] text-[10px] text-[#94a3b8]">
+                          No forged or salvaged components in stock for{' '}
+                          <b className="text-[#e2e8f0]">{activeTargetWeaponDef.category}</b>.
+                          Switch to <b className="text-[#fb923c]">FORGE RECIPES</b> to craft one
+                          into inventory or mount directly.
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                          {visibleParts.map((part) => {
+                            const canonicalSlot = (
+                              part.domain === 'CONTACT'
+                                ? 0
+                                : part.domain === 'DELIVERY'
+                                  ? 1
+                                  : 2
+                            ) as 0 | 1 | 2;
+                            const existingSlot = activeProfile.slots.find(
+                              (s) => s.component?.domain === part.domain
+                            );
+                            const targetSlot = existingSlot
+                              ? existingSlot.slotIndex
+                              : canonicalSlot;
+                            const validation = validateWeaponComponentInstallation(
+                              state,
+                              activeTargetWeaponId,
+                              targetSlot,
+                              part.id
+                            );
+                            const isInstalled = activeProfile.slots.some(
+                              (s) => s.component?.id === part.id
+                            );
+                            const recipe = part.recipe;
+                            const isCrafted =
+                              part.acquisitionSource === 'CRAFTED' &&
+                              Boolean(recipe);
+                            const ownedStockCount = isCrafted
+                              ? getOwnedCraftedComponentCount(state, part.id)
+                              : getOwnedLootedComponentCount(state, part.id);
+                            const hasStock = ownedStockCount > 0;
+                            const gemId = recipe
+                              ? RECIPE_GEMSTONE_TO_ID[recipe.gemstoneType]
+                              : null;
+                            const ownedGemCount = gemId
+                              ? getInventoryGemCount(state, gemId)
+                              : 0;
+                            const hasScrap =
+                              isCheatMode ||
+                              !recipe ||
+                              (state.salvageScrap || 0) >= recipe.scrapCost;
+                            const hasGems =
+                              isCheatMode ||
+                              !recipe ||
+                              ownedGemCount >= recipe.gemstoneCount;
+                            const canAffordForge = isCrafted && hasScrap && hasGems;
+                            const canMount =
+                              !isInstalled &&
+                              validation.valid &&
+                              (isCheatMode || hasStock || canAffordForge);
+
+                            const blockedReason = isInstalled
+                              ? null
+                              : !validation.valid
+                                ? validation.reason
+                                : !hasStock && isCrafted && recipe && !hasScrap
+                                  ? `Need ${recipe.scrapCost} Scrap (have ${state.salvageScrap || 0})`
+                                  : !hasStock && isCrafted && recipe && !hasGems
+                                    ? `Need ${recipe.gemstoneCount}× ${recipe.gemstoneType} (have ${ownedGemCount})`
+                                    : !hasStock && !isCrafted
+                                      ? 'No salvaged copy in inventory'
+                                      : null;
+
+                            return (
+                              <div
+                                key={part.id}
+                                className={`p-2 rounded-xs border flex flex-col justify-between gap-1.5 ${
+                                  isInstalled
+                                    ? 'bg-[#172554]/60 border-[#fde047]'
+                                    : hasStock
+                                      ? 'bg-[#09121a] border-[#22c55e]/50'
+                                      : 'bg-[#090d16] border-[#1e293b]'
+                                }`}
+                              >
+                                <div>
+                                  <div className="flex items-center justify-between gap-1">
+                                    <span className="text-[10px] font-bold text-[#e2e8f0] truncate">
+                                      {part.name}
+                                    </span>
+                                    <div className="flex items-center gap-1 shrink-0">
+                                      {hasStock && (
+                                        <span className="text-[8px] px-1 py-0.2 rounded-[2px] bg-[#052e16] text-[#86efac] border border-[#22c55e]/50 font-black">
+                                          STOCK {isCheatMode ? '∞' : `×${ownedStockCount}`}
+                                        </span>
+                                      )}
+                                      <span
+                                        className={`text-[8px] px-1.5 py-0.2 rounded-[2px] font-bold ${
+                                          isCrafted
+                                            ? 'bg-[#3b0764] text-[#e9d5ff]'
+                                            : 'bg-[#052e16] text-[#86efac]'
+                                        }`}
+                                      >
+                                        {part.domain} · {part.maxGemSlots}G
+                                      </span>
+                                    </div>
+                                  </div>
+                                  <div className="text-[9px] text-[#86efac] mt-0.5">
+                                    + {part.effectSummary}
+                                    {part.damageTypeOverride ? (
+                                      <span className="ml-1 px-1 rounded-[2px] bg-[#450a0a] text-[#fde047] font-bold text-[8px]">
+                                        → {part.damageTypeOverride.toUpperCase()}
+                                      </span>
+                                    ) : null}
+                                  </div>
+                                  <div className="text-[9px] text-[#f87171]">
+                                    − {part.tradeOffSummary}
+                                  </div>
+                                  {blockedReason && (
+                                    <div className="text-[8px] text-[#fbbf24] mt-0.5 font-bold">
+                                      ⚠ {blockedReason}
+                                    </div>
+                                  )}
+                                </div>
+
+                                <div className="flex flex-wrap items-center justify-between gap-1 pt-1 border-t border-[#1e293b]">
+                                  <span className="text-[9px] text-[#ffd27d]">
+                                    {isCrafted && recipe
+                                      ? `${recipe.scrapCost} Scrap + ${recipe.gemstoneCount}× ${recipe.gemstoneType} (${isCheatMode ? '∞' : ownedGemCount})`
+                                      : `Field Salvage (${isCheatMode ? '∞' : `×${ownedStockCount}`})`}
+                                  </span>
+
+                                  <div className="flex items-center gap-1 shrink-0">
+                                    {isCrafted && (
+                                      <button
+                                        type="button"
+                                        disabled={!canAffordForge}
+                                        onClick={() => {
+                                          const ok = craftWeaponComponentToInventory(
+                                            state,
+                                            part.id,
+                                            sayCtx
+                                          );
+                                          if (ok) {
+                                            soundSystem.playPowerup();
+                                            notifyOrionStateChange();
+                                            setRefresh((r) => r + 1);
+                                          } else {
+                                            soundSystem.playMenuBeep();
+                                          }
+                                        }}
+                                        className={`px-1.5 py-0.5 rounded-xs text-[9px] font-bold border ${
+                                          canAffordForge
+                                            ? 'bg-[#082f49] hover:bg-[#0c4a6e] text-[#7dd3fc] border-[#38bdf8]/60 cursor-pointer'
+                                            : 'bg-[#05070a] text-[#475569] border-[#1e293b] cursor-not-allowed'
+                                        }`}
+                                      >
+                                        + FORGE TO INV
+                                      </button>
+                                    )}
+
+                                    <button
+                                      type="button"
+                                      disabled={!canMount}
+                                      onClick={() => {
+                                        const nextId = installBespokeWeaponComponent(
+                                          state,
+                                          activeTargetWeaponId,
+                                          targetSlot,
+                                          part.id,
+                                          sayCtx,
+                                          { autoReplaceConflictingDomain: true }
+                                        );
+                                        if (nextId) {
+                                          soundSystem.playPowerup();
+                                          syncStateGates(state);
+                                          setCrafterTargetWeaponId(nextId);
+                                          notifyOrionStateChange();
+                                          setRefresh((r) => r + 1);
+                                        } else {
+                                          soundSystem.playMenuBeep();
+                                        }
+                                      }}
+                                      className={`px-2 py-0.5 rounded-xs text-[9px] font-bold border ${
+                                        isInstalled
+                                          ? 'bg-[#1e293b] text-[#fde047] border-[#fde047]/50 cursor-default'
+                                          : canMount
+                                            ? hasStock
+                                              ? 'bg-[#052e16] hover:bg-[#14532d] text-[#86efac] border-[#22c55e]/60 cursor-pointer'
+                                              : 'bg-[#431407] hover:bg-[#7c2d12] text-[#fdba74] border-[#f97316]/60 cursor-pointer'
+                                            : 'bg-[#05070a] text-[#475569] border-[#1e293b] cursor-not-allowed'
+                                      }`}
+                                    >
+                                      {isInstalled
+                                        ? 'INSTALLED'
+                                        : hasStock
+                                          ? existingSlot
+                                            ? 'SWAP OWNED'
+                                            : 'MOUNT OWNED'
+                                          : existingSlot
+                                            ? '⚒ FORGE & SWAP'
+                                            : '⚒ FORGE & MOUNT'}
+                                    </button>
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )
+                    )}
                   </div>
-                )}
-              </div>
-            )}
+                );
+              })()}
 
             {crafterSubTab === 'subsystems' && (
               <div className="space-y-2">
@@ -1106,69 +1490,329 @@ export const OrionVendorModal: React.FC<OrionVendorModalProps> = ({
               </div>
             )}
 
-            {crafterSubTab === 'action_mods' && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                {ACTION_MODIFICATION_CATALOG.filter((m) => m.origin !== 'looted').map((mod) => {
-                  const isUnlocked =
-                    isCheatMode || (state.equipmentSlots?.unlockedMods || []).includes(mod.id);
-                  const canGenerate =
-                    !isUnlocked &&
-                    mod.gemCost.every((r) => getInventoryGemCount(state, r.gemId) >= r.count);
-                  const costLabel = mod.gemCost
-                    .map(
-                      (r) =>
-                        `${r.count}× ${GEMSTONE_REGISTRY[r.gemId]?.name || r.gemId} (${
-                          isCheatMode ? '∞' : getInventoryGemCount(state, r.gemId)
-                        })`
-                    )
-                    .join(' + ');
+            {crafterSubTab === 'action_mods' &&
+              (() => {
+                const slotCards: Array<{
+                  slotKey: 'melee' | 'ranged' | 'mobility';
+                  label: string;
+                  installedId: string | null;
+                }> = [
+                  {
+                    slotKey: 'melee',
+                    label: 'ARM MOD 2 · MELEE',
+                    installedId:
+                      state.equipmentSlots?.installedMods?.melee || null,
+                  },
+                  {
+                    slotKey: 'ranged',
+                    label: 'ARM MOD 3 · RANGED',
+                    installedId:
+                      state.equipmentSlots?.installedMods?.ranged || null,
+                  },
+                  {
+                    slotKey: 'mobility',
+                    label: 'FRAME MOD 3 · MOBILITY',
+                    installedId:
+                      state.equipmentSlots?.installedMods?.mobility || null,
+                  },
+                ];
 
-                  return (
-                    <div
-                      key={mod.id}
-                      className="p-2 rounded-xs bg-[#090d16] border border-[#1e293b] flex flex-col justify-between gap-1"
-                    >
-                      <div>
-                        <div className="flex items-center justify-between gap-1">
-                          <span className="text-[10px] font-bold text-[#e2e8f0]">{mod.name}</span>
-                          <span className="text-[9px] text-[#c084fc] font-bold uppercase">
-                            {mod.targetCategory}
-                          </span>
+                const unlockedSet = new Set(
+                  state.equipmentSlots?.unlockedMods || []
+                );
+                const visibleActionMods = ACTION_MODIFICATION_CATALOG.filter(
+                  (m) => m.origin !== 'looted' || unlockedSet.has(m.id)
+                ).filter((m) => {
+                  if (crafterActionModFilter === 'all') return true;
+                  const mappedSlot =
+                    m.targetCategory === 'melee'
+                      ? 'melee'
+                      : m.targetCategory === 'mobility'
+                        ? 'mobility'
+                        : 'ranged';
+                  return mappedSlot === crafterActionModFilter;
+                });
+
+                return (
+                  <div className="space-y-2">
+                    <div className="p-2 rounded-xs bg-[#0b1120] border border-[#c084fc]/50 space-y-1.5">
+                      <div className="flex flex-wrap items-center justify-between gap-1">
+                        <span className="text-[9px] font-bold text-[#e9d5ff]">
+                          ACTIVE CHASSIS ACTION MOD SLOTS:
+                        </span>
+                        <div className="flex flex-wrap gap-1">
+                          {(
+                            [
+                              { id: 'all', label: 'ALL SLOTS' },
+                              { id: 'melee', label: 'Arm Mod 2 · Melee' },
+                              { id: 'ranged', label: 'Arm Mod 3 · Ranged' },
+                              { id: 'mobility', label: 'Frame Mod 3 · Mobility' },
+                            ] as const
+                          ).map((f) => (
+                            <button
+                              key={f.id}
+                              type="button"
+                              onClick={() => {
+                                soundSystem.playSelect();
+                                setCrafterActionModFilter(f.id);
+                              }}
+                              className={`px-1.5 py-0.5 rounded-xs text-[9px] font-bold border cursor-pointer ${
+                                crafterActionModFilter === f.id
+                                  ? 'bg-[#c084fc] text-[#05070a] border-[#e9d5ff]'
+                                  : 'bg-[#05070a] text-[#94a3b8] border-[#1e293b]'
+                              }`}
+                            >
+                              {f.label}
+                            </button>
+                          ))}
                         </div>
-                        <div className="text-[9px] text-[#86efac]">+ {mod.gainDescription}</div>
-                        <div className="text-[9px] text-[#f87171]">− {mod.drawbackDescription}</div>
                       </div>
-                      <div className="flex items-center justify-between gap-1 pt-1 border-t border-[#1e293b]">
-                        <span className="text-[9px] text-[#ffd27d]">{costLabel}</span>
-                        <button
-                          type="button"
-                          disabled={isUnlocked || !canGenerate}
-                          onClick={() => {
-                            const ok = generateEquipmentModWithGems(state, mod.id, sayCtx);
-                            if (ok) {
-                              soundSystem.playPowerup();
-                              notifyOrionStateChange();
-                              setRefresh((r) => r + 1);
-                            } else {
-                              soundSystem.playMenuBeep();
-                            }
-                          }}
-                          className={`px-2 py-0.5 rounded-xs text-[9px] font-bold border ${
-                            isUnlocked
-                              ? 'bg-[#052e16] text-[#86efac] border-[#22c55e]/50 cursor-default'
-                              : canGenerate
-                                ? 'bg-[#3b0764] hover:bg-[#581c87] text-[#e9d5ff] border-[#c084fc] cursor-pointer'
-                                : 'bg-[#05070a] text-[#475569] border-[#1e293b] cursor-not-allowed'
-                          }`}
-                        >
-                          {isUnlocked ? 'SYNTHESIZED (OWNED)' : 'SYNTHESIZE ACTION MOD'}
-                        </button>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+                        {slotCards.map((slot) => {
+                          const mountedMod = slot.installedId
+                            ? ACTION_MODIFICATION_CATALOG.find(
+                                (m) => m.id === slot.installedId
+                              )
+                            : null;
+                          return (
+                            <div
+                              key={slot.slotKey}
+                              className={`px-2 py-1 rounded-xs border flex items-center justify-between gap-1 ${
+                                mountedMod
+                                  ? 'bg-[#2e1065]/60 border-[#c084fc]'
+                                  : 'bg-[#05070a] border-[#1e293b]'
+                              }`}
+                            >
+                              <div className="min-w-0">
+                                <div className="text-[8px] font-bold text-[#c4b5fd]">
+                                  {slot.label}
+                                </div>
+                                <div className="text-[9px] font-bold text-[#f8fafc] truncate">
+                                  {mountedMod ? mountedMod.name : 'Empty Slot'}
+                                </div>
+                              </div>
+                              {mountedMod && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const ok = unequipActionModification(
+                                      state,
+                                      slot.slotKey,
+                                      sayCtx
+                                    );
+                                    if (ok) {
+                                      soundSystem.playSelect();
+                                      syncStateGates(state);
+                                      notifyOrionStateChange();
+                                      setRefresh((r) => r + 1);
+                                    }
+                                  }}
+                                  className="px-1.5 py-0.5 rounded-xs text-[8px] font-black border bg-[#450a0a] hover:bg-[#7f1d1d] text-[#fca5a5] border-[#ef4444]/60 cursor-pointer shrink-0"
+                                >
+                                  UNEQUIP
+                                </button>
+                              )}
+                            </div>
+                          );
+                        })}
                       </div>
                     </div>
-                  );
-                })}
-              </div>
-            )}
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                      {visibleActionMods.map((mod) => {
+                        const isUnlocked =
+                          isCheatMode || unlockedSet.has(mod.id);
+                        const slotKey: 'melee' | 'ranged' | 'mobility' =
+                          mod.targetCategory === 'melee'
+                            ? 'melee'
+                            : mod.targetCategory === 'mobility'
+                              ? 'mobility'
+                              : 'ranged';
+                        const isMounted =
+                          state.equipmentSlots?.installedMods?.[slotKey] ===
+                          mod.id;
+                        const missingGems = mod.gemCost.filter(
+                          (r) => getInventoryGemCount(state, r.gemId) < r.count
+                        );
+                        const canGenerate =
+                          !isUnlocked && (isCheatMode || missingGems.length === 0);
+                        const costLabel = mod.gemCost
+                          .map(
+                            (r) =>
+                              `${r.count}× ${GEMSTONE_REGISTRY[r.gemId]?.name || r.gemId} (${
+                                isCheatMode
+                                  ? '∞'
+                                  : getInventoryGemCount(state, r.gemId)
+                              })`
+                          )
+                          .join(' + ');
+                        const slotBadgeLabel =
+                          slotKey === 'melee'
+                            ? 'Arm Mod 2 · Melee'
+                            : slotKey === 'mobility'
+                              ? 'Frame Mod 3 · Mobility'
+                              : 'Arm Mod 3 · Ranged';
+
+                        return (
+                          <div
+                            key={mod.id}
+                            className={`p-2 rounded-xs border flex flex-col justify-between gap-1.5 ${
+                              isMounted
+                                ? 'bg-[#2e1065]/60 border-[#fde047]'
+                                : isUnlocked
+                                  ? 'bg-[#0f172a] border-[#22c55e]/50'
+                                  : 'bg-[#090d16] border-[#1e293b]'
+                            }`}
+                          >
+                            <div>
+                              <div className="flex items-center justify-between gap-1">
+                                <span className="text-[10px] font-bold text-[#e2e8f0] truncate">
+                                  {mod.name}
+                                </span>
+                                <span className="text-[8px] px-1.5 py-0.2 rounded-[2px] bg-[#1e1b4b] text-[#c4b5fd] font-bold shrink-0">
+                                  {slotBadgeLabel}
+                                </span>
+                              </div>
+                              <div className="text-[9px] text-[#86efac] mt-0.5">
+                                + {mod.gainDescription}
+                              </div>
+                              <div className="text-[9px] text-[#f87171]">
+                                − {mod.drawbackDescription}
+                              </div>
+                              {!isUnlocked && !canGenerate && (
+                                <div className="text-[8px] text-[#fbbf24] mt-0.5 font-bold">
+                                  ⚠ Missing:{' '}
+                                  {missingGems
+                                    .map(
+                                      (r) =>
+                                        `${r.count}× ${GEMSTONE_REGISTRY[r.gemId]?.name || r.gemId}`
+                                    )
+                                    .join(', ')}
+                                </div>
+                              )}
+                            </div>
+
+                            <div className="flex flex-wrap items-center justify-between gap-1 pt-1 border-t border-[#1e293b]">
+                              <span className="text-[9px] text-[#ffd27d]">
+                                {isUnlocked ? 'OWNED (RETAINED)' : costLabel}
+                              </span>
+                              <div className="flex items-center gap-1 shrink-0">
+                                {!isUnlocked ? (
+                                  <>
+                                    <button
+                                      type="button"
+                                      disabled={!canGenerate}
+                                      onClick={() => {
+                                        const ok = generateEquipmentModWithGems(
+                                          state,
+                                          mod.id,
+                                          sayCtx,
+                                          {
+                                            bypassCampfireGate: true,
+                                            autoEquip: false,
+                                          }
+                                        );
+                                        if (ok) {
+                                          soundSystem.playPowerup();
+                                          syncStateGates(state);
+                                          notifyOrionStateChange();
+                                          setRefresh((r) => r + 1);
+                                        } else {
+                                          soundSystem.playMenuBeep();
+                                        }
+                                      }}
+                                      className={`px-1.5 py-0.5 rounded-xs text-[9px] font-bold border ${
+                                        canGenerate
+                                          ? 'bg-[#082f49] hover:bg-[#0c4a6e] text-[#7dd3fc] border-[#38bdf8]/60 cursor-pointer'
+                                          : 'bg-[#05070a] text-[#475569] border-[#1e293b] cursor-not-allowed'
+                                      }`}
+                                    >
+                                      + SYNTH TO INV
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={!canGenerate}
+                                      onClick={() => {
+                                        const ok = generateEquipmentModWithGems(
+                                          state,
+                                          mod.id,
+                                          sayCtx,
+                                          {
+                                            bypassCampfireGate: true,
+                                            autoEquip: true,
+                                          }
+                                        );
+                                        if (ok) {
+                                          soundSystem.playPowerup();
+                                          syncStateGates(state);
+                                          notifyOrionStateChange();
+                                          setRefresh((r) => r + 1);
+                                        } else {
+                                          soundSystem.playMenuBeep();
+                                        }
+                                      }}
+                                      className={`px-2 py-0.5 rounded-xs text-[9px] font-bold border ${
+                                        canGenerate
+                                          ? 'bg-[#3b0764] hover:bg-[#581c87] text-[#e9d5ff] border-[#c084fc] cursor-pointer'
+                                          : 'bg-[#05070a] text-[#475569] border-[#1e293b] cursor-not-allowed'
+                                      }`}
+                                    >
+                                      ⚒ SYNTH &amp; MOUNT
+                                    </button>
+                                  </>
+                                ) : isMounted ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const ok = unequipActionModification(
+                                        state,
+                                        mod.targetCategory,
+                                        sayCtx
+                                      );
+                                      if (ok) {
+                                        soundSystem.playSelect();
+                                        syncStateGates(state);
+                                        notifyOrionStateChange();
+                                        setRefresh((r) => r + 1);
+                                      }
+                                    }}
+                                    className="px-2 py-0.5 rounded-xs text-[9px] font-bold border bg-[#450a0a] hover:bg-[#7f1d1d] text-[#fca5a5] border-[#ef4444]/60 cursor-pointer"
+                                  >
+                                    MOUNTED · UNEQUIP
+                                  </button>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const ok = equipActionModification(
+                                        state,
+                                        mod.id,
+                                        sayCtx
+                                      );
+                                      if (ok) {
+                                        soundSystem.playPowerup();
+                                        syncStateGates(state);
+                                        notifyOrionStateChange();
+                                        setRefresh((r) => r + 1);
+                                      } else {
+                                        soundSystem.playMenuBeep();
+                                      }
+                                    }}
+                                    className="px-2 py-0.5 rounded-xs text-[9px] font-bold border bg-[#052e16] hover:bg-[#14532d] text-[#86efac] border-[#22c55e]/60 cursor-pointer"
+                                  >
+                                    MOUNT ON SLOT
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })()}
           </div>
         </div>
       )}

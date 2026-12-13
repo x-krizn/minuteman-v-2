@@ -14,13 +14,40 @@ export interface OrionPatchNotesPanelProps {
   onBack?: () => void;
 }
 
-type PatchNotesSectionId = 'v214' | 'v213' | 'v212' | 'v211' | 'v21_systems' | 'tester_guide';
+type PatchNotesSectionId = 'v215' | 'v214' | 'v213' | 'v212' | 'v211' | 'v21_systems' | 'tester_guide';
 
 interface PatchBullet {
   title: string;
   summary: string;
   metricTag: string;
 }
+
+const V215_PATCH_ITEMS: PatchBullet[] = [
+  {
+    title: 'In-Place Custom Weapon Modification (Zero Duplicate Items)',
+    metricTag: 'MODIFY IN PLACE · LIVE CUSTOM TAG & BADGES',
+    summary:
+      'Customizing a weapon now updates the existing weapon directly on its canonical base ID instead of minting separate duplicate weapon items. Modified weapons display live Custom naming (Custom <Name> or <Name> Custom) and active mod slot badges across the Master Crafter Forge, Pilot Satchel, and gameplay HUD, and legacy composite saves auto-migrate cleanly on load.',
+  },
+  {
+    title: 'Select Any Owned Modifiable Weapon at the Master Crafter',
+    metricTag: 'MAIN · SIDE · AUX · INV TARGET SELECTOR',
+    summary:
+      'The Cyclopean Master Crafter (4,0 Border Town & 6,-1 Artisan Bailey) is no longer restricted to your primary weapon slot. Pick any owned Custom weapon or open-domain Magitech relic across your Main, Side, Aux, or Inventory slots with live slot badges, workbench slot readouts, and one-click Strip controls (excluding sealed 0/0 monoliths and Legendaries).',
+  },
+  {
+    title: 'Dual Forge Actions & Full Component Reuse on Strip or Swap',
+    metricTag: 'FORGE TO INV · FORGE & MOUNT · FULL REUSE',
+    summary:
+      'Crafted weapon components now support both + FORGE TO INV (storing parts in your crafted inventory stock for later field mounting in the Satchel Armory) and ⚒ FORGE & MOUNT / MOUNT OWNED / SWAP OWNED (consuming owned stock at zero extra Scrap or Gem cost). Stripping or replacing any crafted or salvaged component returns the removed part and any socketed gemstones to inventory for reuse.',
+  },
+  {
+    title: 'Master Crafter Action Mod Synthesis & Direct Chassis Slot Mounting',
+    metricTag: 'ARM MOD 2 MELEE · ARM MOD 3 RANGED · FRAME MOD 3 MOBILITY',
+    summary:
+      'The Master Crafter Action Mods bench now lets you inspect all three active chassis Action Mod slots, synthesize mods directly to inventory (+ SYNTH TO INV) or mount immediately (⚒ SYNTH & MOUNT), mount any retained Action Mod (MOUNT ON SLOT), and unequip mounted mods cleanly while retaining them for later swaps.',
+  },
+];
 
 const V214_PATCH_ITEMS: PatchBullet[] = [
   {
@@ -200,20 +227,22 @@ const TESTER_GUIDE_ITEMS: PatchBullet[] = [
  * Renders the player-facing Patch Notes & Tester Briefing panel inside the Title Menu and Pause Menu. Supports the React overlay HUD.
  */
 export const OrionPatchNotesPanel: React.FC<OrionPatchNotesPanelProps> = ({ onBack }) => {
-  const [activeTab, setActiveTab] = useState<PatchNotesSectionId>('v214');
+  const [activeTab, setActiveTab] = useState<PatchNotesSectionId>('v215');
 
   const items =
-    activeTab === 'v214'
-      ? V214_PATCH_ITEMS
-      : activeTab === 'v213'
-        ? V213_PATCH_ITEMS
-        : activeTab === 'v212'
-          ? V212_PATCH_ITEMS
-          : activeTab === 'v211'
-            ? V211_PATCH_ITEMS
-            : activeTab === 'v21_systems'
-              ? V21_OVERHAUL_ITEMS
-              : TESTER_GUIDE_ITEMS;
+    activeTab === 'v215'
+      ? V215_PATCH_ITEMS
+      : activeTab === 'v214'
+        ? V214_PATCH_ITEMS
+        : activeTab === 'v213'
+          ? V213_PATCH_ITEMS
+          : activeTab === 'v212'
+            ? V212_PATCH_ITEMS
+            : activeTab === 'v211'
+              ? V211_PATCH_ITEMS
+              : activeTab === 'v21_systems'
+                ? V21_OVERHAUL_ITEMS
+                : TESTER_GUIDE_ITEMS;
 
   return (
     <div className="flex-1 min-h-0 flex flex-col justify-between gap-2 text-[10px] font-mono text-[#e2e8f0] overflow-hidden">
@@ -224,11 +253,25 @@ export const OrionPatchNotesPanel: React.FC<OrionPatchNotesPanelProps> = ({ onBa
             PROJECT ORION — PATCH NOTES &amp; TESTER BRIEFING
           </div>
           <div className="text-[9px] text-[#94a3b8]">
-            Build {ORION_BUILD_LABEL} Tactical Enemy AI &amp; Energy Shield Standby Update · Player-Facing Overview
+            Build {ORION_BUILD_LABEL} Master Crafter Forge &amp; In-Place Custom Weapons Update · Player-Facing Overview
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-1">
+          <button
+            type="button"
+            onClick={() => {
+              soundSystem.playSelect();
+              setActiveTab('v215');
+            }}
+            className={`px-2 py-1 rounded-xs text-[9px] font-bold border cursor-pointer transition-colors ${
+              activeTab === 'v215'
+                ? 'bg-[#1e293b] text-[#fdba74] border-[#f97316]'
+                : 'bg-[#090d16] text-[#94a3b8] border-[#1e293b] hover:border-[#475569]'
+            }`}
+          >
+            v2.1.5 Master Crafter
+          </button>
           <button
             type="button"
             onClick={() => {

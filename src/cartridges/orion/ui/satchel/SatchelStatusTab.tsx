@@ -652,9 +652,10 @@ export const SatchelStatusTab: React.FC<SatchelStatusTabProps> = ({
                 {equippedSlotSummaries.map((slotItem) => {
                   const evalRes = evaluateEquipmentFeatHandling(state, slotItem.itemId);
                   const displayName = slotItem.itemId
-                    ? getWeaponDefinition(slotItem.itemId)?.name ||
-                      getItemDefinition(slotItem.itemId)?.name ||
-                      getEquipmentDisplayName(slotItem.itemId)
+                    ? getWeaponDefinition(slotItem.itemId)
+                      ? getEquipmentDisplayName(slotItem.itemId, state)
+                      : getItemDefinition(slotItem.itemId)?.name ||
+                        getEquipmentDisplayName(slotItem.itemId, state)
                     : 'Empty Slot';
                   const recFeat = evalRes.recommendedFeatId
                     ? CANONICAL_FRAME_FEAT_REGISTRY[evalRes.recommendedFeatId]

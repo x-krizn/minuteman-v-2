@@ -717,6 +717,8 @@ export interface OrionEquipmentSlots {
   ownedLoreBoundRelics?: Record<string, number>;
   /** Inventory counts of salvaged `LOOTED` weapon components owned by the pilot (`partId -> count`) */
   ownedLootedComponents?: Record<string, number>;
+  /** Inventory counts of Master-Crafter-forged `CRAFTED` weapon components owned by the pilot (`partId -> count`) */
+  ownedCraftedComponents?: Record<string, number>;
   /** Unlocked Cyclopean Dwarf Forge Armor Blueprint IDs (`bp_armor_camelot_knight`, `bp_armor_novarin_outrider`, `bp_armor_novarin_keshig`, `bp_armor_novarin_tarkhan`) */
   unlockedBlueprints?: string[];
   unlockedMods?: string[];

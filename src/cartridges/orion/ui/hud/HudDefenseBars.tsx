@@ -15,6 +15,7 @@ import {
   computeEffectivePlayerLightTiles,
   GEMSTONE_CATALOG,
   getEffectiveMainGrip,
+  getEquipmentDisplayName,
   getInventoryGemCount,
 } from '../../database/progression';
 import {
@@ -97,16 +98,22 @@ export const HudDefenseBars: React.FC<HudDefenseBarsProps> = ({
   const mainGrip = getEffectiveMainGrip(state);
 
   const activeWeapon = getWeaponDefinition(slot1Id);
-  const activeWeaponName = `${activeWeapon?.name || 'Gladius Boltcaster'}${mainGrip === '2h' ? ' (2H)' : ' (1H)'}${devMode ? ` [${slot1Id}]` : ''}`;
+  const activeWeaponName = `${getEquipmentDisplayName(slot1Id, state) || activeWeapon?.name || 'Gladius Boltcaster'}${mainGrip === '2h' ? ' (2H)' : ' (1H)'}${devMode ? ` [${slot1Id}]` : ''}`;
   const sideDisplayName = slot2Id
-    ? `${getWeaponDefinition(slot2Id)?.name || getItemDefinition(slot2Id)?.name || slot2Id}${
-        mainGrip === '2h' && slot2Id === slot1Id ? ' (2H)' : ''
-      }${devMode ? ` [${slot2Id}]` : ''}`
+    ? `${
+        getWeaponDefinition(slot2Id)
+          ? getEquipmentDisplayName(slot2Id, state)
+          : getItemDefinition(slot2Id)?.name || getEquipmentDisplayName(slot2Id, state)
+      }${mainGrip === '2h' && slot2Id === slot1Id ? ' (2H)' : ''}${devMode ? ` [${slot2Id}]` : ''}`
     : mainGrip === '2h'
       ? '2H Grip'
       : 'Empty';
   const auxDisplayName = slot3Id
-    ? `${getWeaponDefinition(slot3Id)?.name || getItemDefinition(slot3Id)?.name || slot3Id}${devMode ? ` [${slot3Id}]` : ''}`
+    ? `${
+        getWeaponDefinition(slot3Id)
+          ? getEquipmentDisplayName(slot3Id, state)
+          : getItemDefinition(slot3Id)?.name || getEquipmentDisplayName(slot3Id, state)
+      }${devMode ? ` [${slot3Id}]` : ''}`
     : 'Empty';
 
   const isKhopesh = slot1Id === 'khopesh';

@@ -89,18 +89,23 @@ import {
   WEAPON_DOMAIN_ANATOMY_LABELS,
 } from './weaponComponentCatalog';
 import {
+  craftWeaponComponentToInventory,
   evaluateMagitechPuristResonance,
   getActiveLegendaryEngineHooks,
   getInstalledLoreBoundRelic,
   getMagitechResonanceGem,
+  getOwnedCraftedComponentCount,
   getOwnedLootedComponentCount,
   getOwnedLoreBoundRelicCount,
+  getOwnedWeaponComponentCount,
   getWeaponInstanceSlotRecords,
+  grantCraftedWeaponComponent,
   grantLootedWeaponComponent,
   grantLoreBoundRelic,
   installBespokeWeaponComponent,
   installLoreBoundRelicOnLegendary,
   isLoreBoundRelicUnlocked,
+  migrateLegacyCompositeWeaponInstances,
   removeBespokeWeaponComponent,
   removeLoreBoundRelicFromLegendary,
   type ResolvedWeaponModificationProfile,
@@ -153,15 +158,19 @@ export * from './specialistStances';
 export {
   BESPOKE_WEAPON_COMPONENT_BY_ID,
   BESPOKE_WEAPON_COMPONENT_CATALOG,
+  craftWeaponComponentToInventory,
   createStarterLootedComponentsByTrait,
   evaluateMagitechPuristResonance,
   getActiveLegendaryEngineHooks,
   getBespokeComponentsForWeaponClass,
   getInstalledLoreBoundRelic,
   getMagitechResonanceGem,
+  getOwnedCraftedComponentCount,
   getOwnedLootedComponentCount,
   getOwnedLoreBoundRelicCount,
+  getOwnedWeaponComponentCount,
   getWeaponInstanceSlotRecords,
+  grantCraftedWeaponComponent,
   grantLootedWeaponComponent,
   grantLoreBoundRelic,
   installBespokeWeaponComponent,
@@ -169,6 +178,7 @@ export {
   isLoreBoundRelicUnlocked,
   LOOTED_WEAPON_COMPONENT_POOL,
   mapDomainToLegacyComponentSlot,
+  migrateLegacyCompositeWeaponInstances,
   RECIPE_GEMSTONE_TO_ID,
   removeBespokeWeaponComponent,
   removeLoreBoundRelicFromLegendary,
@@ -1393,6 +1403,8 @@ export function sanitizeAndRefundInvalidHardwareSockets(
 ): number {
   const eq = state.equipmentSlots;
   if (!eq) return 0;
+
+  migrateLegacyCompositeWeaponInstances(state);
 
   let totalRefundedGems = 0;
 
@@ -3794,18 +3806,104 @@ export function toggleFeatNodeGemSocket(
 }
 
 /**
- * GEM USE 3 — EQUIPMENT MOD GENERATION (Gems Spent; Mod Retained, Gems Are Not):
- * Spends 1–2 Gems from inventory to permanently generate an Equipment Mod in `unlockedMods`.
+ * Maps an Action Modification's `targetCategory` to its canonical `installedMods` chassis slot key.
  */
-export function generateEquipmentModWithGems(
+function resolveActionModSlotKey(
+  targetCategory: 'melee' | 'ranged' | 'mobility' | 'all'
+): 'melee' | 'ranged' | 'mobility' {
+  if (targetCategory === 'melee') return 'melee';
+  if (targetCategory === 'mobility') return 'mobility';
+  return 'ranged';
+}
+
+/**
+ * Equips an owned Action Modification (`modId`) directly into its canonical Frame/Arm Action Mod slot
+ * (`Arm Mod 2 · Melee`, `Arm Mod 3 · Ranged`, or `Frame Mod 3 · Mobility`).
+ * Mutates `state: OrionState`.
+ */
+export function equipActionModification(
   state: OrionState,
   modId: string,
   ctx?: { say: (text: string) => void }
 ): boolean {
   const mod = ACTION_MODIFICATION_CATALOG.find((m) => m.id === modId);
   if (!mod) return false;
+  if (!state.equipmentSlots) {
+    state.equipmentSlots = createInitialEquipmentSlots(state.traitLine);
+  }
+  const isFreeSandbox =
+    Boolean(state.bypassProgressionGates) || state.room === '-4,0';
+  const unlocked = state.equipmentSlots.unlockedMods || [];
+  if (!isFreeSandbox && !unlocked.includes(mod.id)) {
+    ctx?.say(
+      `SYNTHESIZE OR ACQUIRE ${mod.name.toUpperCase()} BEFORE MOUNTING`
+    );
+    return false;
+  }
 
-  if (!isStandardProgressionUnlocked(state)) {
+  const slotKey = resolveActionModSlotKey(mod.targetCategory);
+  state.equipmentSlots.installedMods = {
+    ...(state.equipmentSlots.installedMods || {}),
+    [slotKey]: mod.id,
+  };
+  const slotLabel =
+    slotKey === 'melee'
+      ? 'ARM MOD 2 · MELEE'
+      : slotKey === 'mobility'
+        ? 'FRAME MOD 3 · MOBILITY'
+        : 'ARM MOD 3 · RANGED';
+  ctx?.say(`MOUNTED ${mod.name.toUpperCase()} ON ${slotLabel}`);
+  return true;
+}
+
+/**
+ * Unequips the currently mounted Action Modification from the specified chassis slot category,
+ * leaving the synthesized mod retained in `unlockedMods`.
+ * Mutates `state: OrionState`.
+ */
+export function unequipActionModification(
+  state: OrionState,
+  targetCategory: 'melee' | 'ranged' | 'mobility' | 'all',
+  ctx?: { say: (text: string) => void }
+): boolean {
+  if (!state.equipmentSlots?.installedMods) return false;
+  const slotKey = resolveActionModSlotKey(targetCategory);
+  const currentId = state.equipmentSlots.installedMods[slotKey] || null;
+  if (!currentId) return false;
+  const mod = ACTION_MODIFICATION_CATALOG.find((m) => m.id === currentId);
+  const nextInstalledMods = { ...state.equipmentSlots.installedMods };
+  delete nextInstalledMods[slotKey];
+  state.equipmentSlots.installedMods = nextInstalledMods;
+  const slotLabel =
+    slotKey === 'melee'
+      ? 'ARM MOD 2 · MELEE'
+      : slotKey === 'mobility'
+        ? 'FRAME MOD 3 · MOBILITY'
+        : 'ARM MOD 3 · RANGED';
+  ctx?.say(
+    `UNEQUIPPED ${mod?.name.toUpperCase() || currentId.toUpperCase()} FROM ${slotLabel}`
+  );
+  return true;
+}
+
+/**
+ * GEM USE 3 — EQUIPMENT MOD GENERATION (Gems Spent; Mod Retained, Gems Are Not):
+ * Spends 1–2 Gems from inventory to permanently generate an Equipment Mod in `unlockedMods`.
+ * Supports `bypassCampfireGate` (for Cyclopean Master Crafter synthesis) and `autoEquip` to mount immediately.
+ */
+export function generateEquipmentModWithGems(
+  state: OrionState,
+  modId: string,
+  ctx?: { say: (text: string) => void },
+  options?: { bypassCampfireGate?: boolean; autoEquip?: boolean }
+): boolean {
+  const mod = ACTION_MODIFICATION_CATALOG.find((m) => m.id === modId);
+  if (!mod) return false;
+
+  const isFreeSandbox =
+    Boolean(state.bypassProgressionGates) || state.room === '-4,0';
+
+  if (!options?.bypassCampfireGate && !isStandardProgressionUnlocked(state)) {
     ctx?.say(
       'EQUIPMENT MOD GENERATION LOCKED — FIND YOUR FIRST CAMPFIRE HEARTH FIRST'
     );
@@ -3818,34 +3916,53 @@ export function generateEquipmentModWithGems(
   state.equipmentSlots.unlockedMods = state.equipmentSlots.unlockedMods || [];
 
   if (state.equipmentSlots.unlockedMods.includes(mod.id)) {
+    if (options?.autoEquip) {
+      return equipActionModification(state, mod.id, ctx);
+    }
     ctx?.say(`${mod.name.toUpperCase()} ALREADY GENERATED & RETAINED`);
     return false;
   }
 
-  const missing: string[] = [];
-  for (const req of mod.gemCost) {
-    const have = getInventoryGemCount(state, req.gemId);
-    if (have < req.count) {
-      const gDef = GEMSTONE_REGISTRY[req.gemId];
-      missing.push(`${req.count} ${gDef?.name || req.gemId}`);
+  const spentLabels: string[] = [];
+  if (!isFreeSandbox) {
+    const missing: string[] = [];
+    for (const req of mod.gemCost) {
+      const have = getInventoryGemCount(state, req.gemId);
+      if (have < req.count) {
+        const gDef = GEMSTONE_REGISTRY[req.gemId];
+        missing.push(`${req.count} ${gDef?.name || req.gemId}`);
+      }
+    }
+
+    if (missing.length > 0) {
+      ctx?.say(`REQUIRES ${missing.join(' + ').toUpperCase()} TO GENERATE MOD`);
+      return false;
+    }
+
+    for (const req of mod.gemCost) {
+      consumeInventoryGem(state, req.gemId, req.count);
+      spentLabels.push(
+        `${req.count} ${GEMSTONE_REGISTRY[req.gemId]?.name || req.gemId}`
+      );
     }
   }
 
-  if (missing.length > 0) {
-    ctx?.say(`REQUIRES ${missing.join(' + ').toUpperCase()} TO GENERATE MOD`);
-    return false;
-  }
-
-  const spentLabels: string[] = [];
-  for (const req of mod.gemCost) {
-    consumeInventoryGem(state, req.gemId, req.count);
-    spentLabels.push(`${req.count} ${GEMSTONE_REGISTRY[req.gemId]?.name || req.gemId}`);
-  }
-
   state.equipmentSlots.unlockedMods.push(mod.id);
-  ctx?.say(
-    `SPENT ${spentLabels.join(' + ').toUpperCase()} → GENERATED & RETAINED ${mod.name.toUpperCase()}`
-  );
+
+  if (options?.autoEquip) {
+    const slotKey = resolveActionModSlotKey(mod.targetCategory);
+    state.equipmentSlots.installedMods = {
+      ...(state.equipmentSlots.installedMods || {}),
+      [slotKey]: mod.id,
+    };
+    ctx?.say(
+      `${spentLabels.length > 0 ? `SPENT ${spentLabels.join(' + ').toUpperCase()} → ` : ''}SYNTHESIZED & MOUNTED ${mod.name.toUpperCase()}`
+    );
+  } else {
+    ctx?.say(
+      `${spentLabels.length > 0 ? `SPENT ${spentLabels.join(' + ').toUpperCase()} → ` : ''}GENERATED & RETAINED ${mod.name.toUpperCase()}`
+    );
+  }
   syncPostTutorialFrameLevel(state);
   return true;
 }

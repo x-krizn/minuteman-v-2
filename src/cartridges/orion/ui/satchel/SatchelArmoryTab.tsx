@@ -40,6 +40,7 @@ import {
   getHardwareCapacityBonus,
   getHardwareGemBonusDescription,
   getInventoryGemCount,
+  getOwnedCraftedComponentCount,
   getOwnedEquipmentInstances,
   getOwnedLootedComponentCount,
   getOwnedWeaponCount,
@@ -1293,17 +1294,22 @@ export const SatchelArmoryTab: React.FC<SatchelArmoryTabProps> = ({
                     part.acquisitionSource === 'LOOTED'
                       ? getOwnedLootedComponentCount(state, part.id)
                       : 0;
+                  const ownedCraftedCount =
+                    part.acquisitionSource === 'CRAFTED'
+                      ? getOwnedCraftedComponentCount(state, part.id)
+                      : 0;
+                  const canFieldInstallCrafted =
+                    part.acquisitionSource === 'CRAFTED' &&
+                    (devMode || isCheatMode || ownedCraftedCount > 0);
                   const costLabel =
                     part.acquisitionSource === 'LOOTED'
                       ? `SALVAGE STOCK: ${isCheatMode ? '∞' : `×${ownedLootCount}`}`
-                      : `${part.recipe.scrapCost} Scrap + ${part.recipe.gemstoneCount}× ${part.recipe.gemstoneType} (${
-                          isCheatMode
-                            ? '∞'
-                            : getInventoryGemCount(
-                                state,
-                                RECIPE_GEMSTONE_TO_ID[part.recipe.gemstoneType]
-                              )
-                        } owned)`;
+                      : ownedCraftedCount > 0 || isCheatMode
+                        ? `FORGED STOCK: ${isCheatMode ? '∞' : `×${ownedCraftedCount}`}`
+                        : `${part.recipe.scrapCost} Scrap + ${part.recipe.gemstoneCount}× ${part.recipe.gemstoneType} (${getInventoryGemCount(
+                            state,
+                            RECIPE_GEMSTONE_TO_ID[part.recipe.gemstoneType]
+                          )} owned)`;
 
                   return (
                     <div
@@ -1360,10 +1366,19 @@ export const SatchelArmoryTab: React.FC<SatchelArmoryTabProps> = ({
                           : (part.statModifiers.weightDelta ?? 0)}{' '}
                         WT)
                       </div>
+                      {!isInstalledHere && !validation.valid && (
+                        <div className="text-[8px] text-[#fbbf24] font-bold">
+                          ⚠ {validation.reason}
+                        </div>
+                      )}
 
                       <div className="flex items-center justify-between gap-1 pt-1 border-t border-[#1e293b]/80">
                         <span className="text-[9px] text-[#cbd5e1]">
-                          {part.acquisitionSource === 'CRAFTED' ? 'Master Crafter Recipe: ' : ''}
+                          {part.acquisitionSource === 'CRAFTED' &&
+                          ownedCraftedCount === 0 &&
+                          !isCheatMode
+                            ? 'Master Crafter Recipe: '
+                            : ''}
                           <b className="text-[#ffd27d]">{costLabel}</b>
                         </span>
                         <button
@@ -1372,10 +1387,14 @@ export const SatchelArmoryTab: React.FC<SatchelArmoryTabProps> = ({
                             !validation.valid ||
                             isInstalledHere ||
                             isDomainSealedOnRelic ||
-                            (part.acquisitionSource === 'CRAFTED' && !devMode && !isCheatMode)
+                            (part.acquisitionSource === 'CRAFTED' &&
+                              !canFieldInstallCrafted)
                           }
                           onClick={() => {
-                            if (part.acquisitionSource === 'CRAFTED' && !devMode && !isCheatMode) {
+                            if (
+                              part.acquisitionSource === 'CRAFTED' &&
+                              !canFieldInstallCrafted
+                            ) {
                               return;
                             }
                             const nextId = installBespokeWeaponComponent(
@@ -1384,7 +1403,10 @@ export const SatchelArmoryTab: React.FC<SatchelArmoryTabProps> = ({
                               targetSlotForPart,
                               part.id,
                               sayCtx,
-                              { autoReplaceConflictingDomain: true }
+                              {
+                                autoReplaceConflictingDomain: true,
+                                useInventoryOnly: !devMode && !isCheatMode,
+                              }
                             );
                             if (nextId) {
                               soundSystem.playPowerup();
@@ -1402,7 +1424,8 @@ export const SatchelArmoryTab: React.FC<SatchelArmoryTabProps> = ({
                               ? 'bg-[#1e293b] text-[#fde047] border-[#fde047]/50 cursor-default'
                               : isDomainSealedOnRelic
                                 ? 'bg-[#1e1b4b] text-[#a78bfa] border-[#4c1d95]/50 cursor-not-allowed'
-                                : part.acquisitionSource === 'CRAFTED' && !devMode && !isCheatMode
+                                : part.acquisitionSource === 'CRAFTED' &&
+                                    !canFieldInstallCrafted
                                   ? 'bg-[#090d14] text-[#fb923c] border-[#fb923c]/40 cursor-not-allowed'
                                   : validation.valid
                                     ? 'bg-[#052e16] hover:bg-[#14532d] text-[#86efac] border-[#22c55e]/60 cursor-pointer'
@@ -1413,13 +1436,17 @@ export const SatchelArmoryTab: React.FC<SatchelArmoryTabProps> = ({
                             ? 'INSTALLED'
                             : isDomainSealedOnRelic
                               ? `SEALED (${part.domain})`
-                              : part.acquisitionSource === 'CRAFTED' && !devMode && !isCheatMode
-                                ? '⚒ FORGE AT MASTER CRAFTER (6,-1)'
+                              : part.acquisitionSource === 'CRAFTED' &&
+                                  !canFieldInstallCrafted
+                                ? '⚒ FORGE AT MASTER CRAFTER'
                                 : existingDomainSlot
                                   ? `REPLACE ${part.domain}`
-                                  : part.acquisitionSource === 'CRAFTED'
-                                    ? `[DEV] FORGE → ${isUniqueWeapon ? part.domain : `SLOT ${targetSlotForPart + 1}`}`
-                                    : `INSTALL → ${isUniqueWeapon ? part.domain : `SLOT ${targetSlotForPart + 1}`}`}
+                                  : part.acquisitionSource === 'CRAFTED' &&
+                                      ownedCraftedCount > 0
+                                    ? `MOUNT FORGED → ${isUniqueWeapon ? part.domain : `SLOT ${targetSlotForPart + 1}`}`
+                                    : part.acquisitionSource === 'CRAFTED'
+                                      ? `[DEV] FORGE → ${isUniqueWeapon ? part.domain : `SLOT ${targetSlotForPart + 1}`}`
+                                      : `INSTALL → ${isUniqueWeapon ? part.domain : `SLOT ${targetSlotForPart + 1}`}`}
                         </button>
                       </div>
                     </div>

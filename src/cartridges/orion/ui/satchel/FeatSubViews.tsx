@@ -8,7 +8,9 @@ import { soundSystem } from '../../../../engine/core/soundSystem';
 import {
   BALMUNG_OVERDRIVE_CODEX_STANCE,
   CONSTELLATION_DISCIPLINE_ARMS,
+  evaluateDualWieldLoadoutState,
   FEAT_TIER_MAX_SLOTS,
+  formatDualWieldRequirementLabel,
   GEMSTONE_REGISTRY,
   getEquippedFeatCountByTier,
   getInventoryGemCount,
@@ -914,6 +916,31 @@ export const FeatInspectorSheet: React.FC<FeatInspectorSheetProps> = ({
               <div className="text-[10px] text-[#94a3b8]">
                 Requires: {node.feat.requiredEquipment} · {node.hwCheck.reason}
               </div>
+              {node.feat.dualWieldRequirement && (
+                <div className="pt-1 border-t border-[#1e293b]/80 space-y-0.5 text-[10px]">
+                  <div className="text-[#cbd5e1]">
+                    Dual-Wield Mode:{' '}
+                    <span
+                      className={`font-semibold ${
+                        node.feat.dualWieldRequirement === 'paired'
+                          ? 'text-cyan-300'
+                          : node.feat.dualWieldRequirement === 'unpaired'
+                            ? 'text-amber-300'
+                            : 'text-emerald-300'
+                      }`}
+                    >
+                      {formatDualWieldRequirementLabel(node.feat.dualWieldRequirement)}
+                    </span>
+                  </div>
+                  <div
+                    className={
+                      node.hwCheck.met ? 'text-emerald-300' : 'text-amber-300'
+                    }
+                  >
+                    Detected Loadout: {evaluateDualWieldLoadoutState(state).reason}
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="pt-2 border-t border-[#1e293b] flex flex-wrap items-center justify-between gap-2">

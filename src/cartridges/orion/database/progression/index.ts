@@ -71,6 +71,7 @@ import {
   CANONICAL_FRAME_FEAT_CATALOG,
   normalizeCanonicalFeatId,
 } from './canonical_feats';
+import { doesLoadoutMeetDualWieldRequirement } from './dualWieldEvaluation';
 import {
   evaluateFeatChainPrerequisite,
   findDependentDownstreamChainFeats,
@@ -153,6 +154,7 @@ export {
 
 export { GEMSTONE_CATALOG, GEMSTONE_REGISTRY, TRAIT_FUNDING_GEMS };
 export { resolveWeaponFunctionalType, WEAPON_FUNCTIONAL_TYPES_BY_CATEGORY };
+export * from './dualWieldEvaluation';
 export * from './featHandling';
 export * from './grandmasterCodices';
 export * from './martialDisciplines';
@@ -2896,27 +2898,13 @@ export function doesPilotMeetFeatEquipmentRequirement(
     case 'anchored_focus':
     case 'guardians_interference':
       return { met: true, reason: req };
-    case 'sidearm_twin_link':
-      return Boolean(eq?.slot1 && eq?.slot2)
-        ? { met: true, reason: req }
-        : {
-            met: false,
-            reason: 'Requires both Main Hand (Slot 1) and Side Hand (Slot 2) equipped',
-          };
+    case 'sidearm_twin_link': {
+      const dwCheck = doesLoadoutMeetDualWieldRequirement(state, 'unpaired');
+      return { met: dwCheck.met, reason: dwCheck.reason };
+    }
     case 'main_weapon_twin_link': {
-      const w1 = eq?.slot1 ? getWeaponDefinition(eq.slot1) : undefined;
-      const w2 = eq?.slot2 ? getWeaponDefinition(eq.slot2) : undefined;
-      const dual1H =
-        Boolean(w1 && w2) &&
-        getEffectiveMainGrip(state) === '1h' &&
-        !isTwoHandOnlyWeapon(w1) &&
-        !isTwoHandOnlyWeapon(w2);
-      return dual1H
-        ? { met: true, reason: req }
-        : {
-            met: false,
-            reason: 'Requires Dual-Wielded 1H Weapons in Main Hand (Slot 1) and Side Hand (Slot 2)',
-          };
+      const dwCheck = doesLoadoutMeetDualWieldRequirement(state, 'paired');
+      return { met: dwCheck.met, reason: dwCheck.reason };
     }
     case 'radiant_barrage':
       return hasDorsalAuxEquipped
@@ -3065,8 +3053,31 @@ export function doesPilotMeetFeatEquipmentRequirement(
             met: false,
             reason: 'Requires a Bow or Caster Weapon equipped',
           };
+    // v2.2.0 Foundational Martial Disciplines — Pillar 4 Paired & Off-Hand Coordination
+    case 'md_4_1_ambidextrous_balance':
+    case 'md_4_2_sidearm_twin_link': {
+      const dwCheck = doesLoadoutMeetDualWieldRequirement(state, 'both');
+      return { met: dwCheck.met, reason: dwCheck.reason };
+    }
+    case 'md_4_3_shield_wall_sync':
+      return hasPhysicalShieldEquipped && hasMeleeWeapon
+        ? { met: true, reason: req }
+        : {
+            met: false,
+            reason:
+              'Requires a 1H Spear, Blade, or Axe paired with a Class III Physical Shield',
+          };
+    case 'md_4_4_hybrid_steel_salvo': {
+      const dwCheck = doesLoadoutMeetDualWieldRequirement(state, 'unpaired');
+      return { met: dwCheck.met, reason: dwCheck.reason };
+    }
     case 'knights_oath':
       return { met: true, reason: req };
+  }
+
+  if (feat.dualWieldRequirement && !feat.isSpecialistStance) {
+    const dwCheck = doesLoadoutMeetDualWieldRequirement(state, feat.dualWieldRequirement);
+    return { met: dwCheck.met, reason: dwCheck.reason };
   }
 
   const reqLower = req.toLowerCase();

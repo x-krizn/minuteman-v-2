@@ -2149,6 +2149,12 @@ function buildFrameFeatFromStance(s: SpecialistStanceDefinition): FrameFeatDefin
     prerequisiteLabel: prereqLabel,
     synergyCategory: s.synergyCategory,
     requiredEquipment: s.requiredEquipmentLabel,
+    dualWieldRequirement:
+      s.featId === 'twin_soul_codex'
+        ? 'paired'
+        : s.featId === 'daisho_specialist'
+          ? 'both'
+          : undefined,
     gainDescription: `${s.doctrineSummary} [Unlocks ${s.stanceName}]`,
     costDescription: s.isBespokeOverride
       ? `Bespoke Legendary Weapon Codex: ${s.requiredEquipmentLabel} · Trade-Off: ${tradeOff}`

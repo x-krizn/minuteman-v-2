@@ -16,6 +16,7 @@ import {
 import {
   ACTION_MODIFICATION_CATALOG,
   computeInterfaceFeatModifiers,
+  doesLoadoutMeetDualWieldRequirement,
   doesPilotMeetFeatEquipmentRequirement,
   getActiveLegendaryEngineHooks,
   getNativeInteractionForSlot,
@@ -265,11 +266,14 @@ export function executeBasicAttackShot(
           )
         ? 1.18
         : 1.0;
-  const twinLinkMult = activeFeats.includes('main_weapon_twin_link')
-    ? 1.22
-    : activeFeats.includes('sidearm_twin_link')
-      ? 1.14
-      : 1.0;
+  const twinLinkMult =
+    activeFeats.includes('main_weapon_twin_link') &&
+    doesLoadoutMeetDualWieldRequirement(state, 'paired').met
+      ? 1.22
+      : activeFeats.includes('sidearm_twin_link') &&
+          doesLoadoutMeetDualWieldRequirement(state, 'unpaired').met
+        ? 1.14
+        : 1.0;
   const martyrsMult =
     activeFeats.includes('martyrs_resolve') && state.frame.integrity <= 80 ? 1.25 : 1.0;
   const overdriveMult =

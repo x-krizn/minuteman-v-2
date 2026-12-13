@@ -162,6 +162,14 @@ export type FeatCatalogGroupId =
   | 'martial_codices';
 
 /**
+ * Explicit dual-wielding pairing requirement enforced by Rule P-09 on dual-wield feats:
+ * - `'paired'`: Matching canonical `functionalType` in Slot 1 + Slot 2, or a canonical twin Legendary pair.
+ * - `'unpaired'`: Distinct canonical `functionalType` hand weapons in Slot 1 + Slot 2.
+ * - `'both'`: Satisfied by either Paired or Unpaired dual-wielding of hand weapons.
+ */
+export type DualWieldRequirementMode = 'paired' | 'unpaired' | 'both';
+
+/**
  * Type contract for `FrameFeatDefinition` (frame feat definition) in `equipment.ts`.
  */
 export interface FrameFeatDefinition {
@@ -225,6 +233,8 @@ export interface FrameFeatDefinition {
   synergyCategory?: FeatSynergyCategory;
   /** Canonical Weapon Family or Hardware prerequisite (e.g. 'Bolter', 'Energy Shield', 'Heavy Frame Plating') — never restricted by class */
   requiredEquipment?: string;
+  /** Explicit dual-wielding pairing mode required by Rule P-09 (`'paired'` = matching functional weapon type or canonical twin Legendaries, `'unpaired'` = distinct functional weapon types, `'both'` = either paired or unpaired dual-wielding). Hand weapons only; excludes shields and dorsal launchers. */
+  dualWieldRequirement?: DualWieldRequirementMode;
   gainDescription: string;
   costDescription: string;
   /** Explicit min-max physical/thermal/tactical trade-off (`Rule P-09`) */

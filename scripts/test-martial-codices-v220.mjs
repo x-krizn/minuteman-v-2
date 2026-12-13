@@ -438,4 +438,163 @@ describe('Project Orion v2.2.0 5-Tier Martial Disciplines & Grandmaster Codices'
     assert.equal(snapshotA5.activeGrandmaster?.nodeCode, 'G-01');
     assert.ok(snapshotA5.parryWindowBonusSec > 0, 'MD-1.3 + G-01 widen parry window');
   });
+
+  it('enforces explicit Paired, Unpaired, and Both dual-wield requirements across catalog, Rule P-09, and live combat modifiers', () => {
+    const catalogById = new Map(prog.FRAME_FEAT_CATALOG.map((f) => [f.id, f]));
+
+    // 1. Canonical dualWieldRequirement tag assignments
+    assert.equal(catalogById.get('main_weapon_twin_link')?.dualWieldRequirement, 'paired');
+    assert.equal(catalogById.get('sidearm_twin_link')?.dualWieldRequirement, 'unpaired');
+    assert.equal(catalogById.get('md_4_4_hybrid_steel_salvo')?.dualWieldRequirement, 'unpaired');
+    assert.equal(catalogById.get('md_4_1_ambidextrous_balance')?.dualWieldRequirement, 'both');
+    assert.equal(catalogById.get('md_4_2_sidearm_twin_link')?.dualWieldRequirement, 'both');
+    assert.equal(catalogById.get('daisho_specialist')?.dualWieldRequirement, 'both');
+    assert.equal(catalogById.get('twin_soul_codex')?.dualWieldRequirement, 'paired');
+    assert.equal(catalogById.get('md_4_3_shield_wall_sync')?.dualWieldRequirement, undefined);
+
+    // 2. Paired Dual-Wielding: matching functionalType (same ID, Custom+Magitech equivalent, canonical twin Legendaries)
+    const twinKatanas = createMartialTestPilot({
+      slot1: 'curved_02_katana',
+      slot2: 'curved_02_katana',
+      mainGrip: '1h',
+    });
+    assert.equal(prog.evaluateDualWieldLoadoutState(twinKatanas).mode, 'paired');
+
+    const khopeshEquiv = createMartialTestPilot({
+      slot1: 'curved_03_khopesh',
+      slot2: 's2_turbine_khopesh',
+      mainGrip: '1h',
+    });
+    assert.equal(prog.evaluateDualWieldLoadoutState(khopeshEquiv).mode, 'paired');
+
+    const boltCasterEquiv = createMartialTestPilot({
+      slot1: 'caster_01_bolt',
+      slot2: 'n55_gladius',
+      mainGrip: '1h',
+    });
+    assert.equal(prog.evaluateDualWieldLoadoutState(boltCasterEquiv).mode, 'paired');
+
+    const twinLegendaries = createMartialTestPilot({
+      slot1: 'leg_yawarakai_te',
+      slot2: 'leg_juuchi_yosamu',
+      mainGrip: '1h',
+    });
+    const twinLegEval = prog.evaluateDualWieldLoadoutState(twinLegendaries);
+    assert.equal(twinLegEval.mode, 'paired');
+    assert.equal(twinLegEval.isCanonicalTwinPair, true);
+
+    // Order-insensitive check for twin Legendaries
+    const twinLegendariesReversed = createMartialTestPilot({
+      slot1: 'leg_juuchi_yosamu',
+      slot2: 'leg_yawarakai_te',
+      mainGrip: '1h',
+    });
+    assert.equal(prog.evaluateDualWieldLoadoutState(twinLegendariesReversed).mode, 'paired');
+
+    // Paired satisfies 5.A2 (paired) + MD-4.1/MD-4.2 (both), but NOT 5.A1/MD-4.4 (unpaired)
+    assert.equal(prog.doesPilotMeetFeatEquipmentRequirement(twinKatanas, catalogById.get('main_weapon_twin_link')).met, true);
+    assert.equal(prog.doesPilotMeetFeatEquipmentRequirement(twinKatanas, catalogById.get('md_4_1_ambidextrous_balance')).met, true);
+    assert.equal(prog.doesPilotMeetFeatEquipmentRequirement(twinKatanas, catalogById.get('md_4_2_sidearm_twin_link')).met, true);
+    assert.equal(prog.doesPilotMeetFeatEquipmentRequirement(twinKatanas, catalogById.get('sidearm_twin_link')).met, false);
+    assert.equal(prog.doesPilotMeetFeatEquipmentRequirement(twinKatanas, catalogById.get('md_4_4_hybrid_steel_salvo')).met, false);
+
+    // 3. Unpaired Dual-Wielding: distinct functional types (Arming Sword + Bolt Caster, Katana + Wakizashi)
+    const swordAndCaster = createMartialTestPilot({
+      slot1: 'straight_04_arming',
+      slot2: 'caster_01_bolt',
+      mainGrip: '1h',
+    });
+    assert.equal(prog.evaluateDualWieldLoadoutState(swordAndCaster).mode, 'unpaired');
+
+    const daishoPair = createMartialTestPilot({
+      slot1: 'curved_02_katana',
+      slot2: 'curved_01_wakizashi',
+      mainGrip: '1h',
+    });
+    assert.equal(prog.evaluateDualWieldLoadoutState(daishoPair).mode, 'unpaired');
+
+    // Unpaired satisfies 5.A1/MD-4.4 (unpaired) + MD-4.1/MD-4.2 (both), but NOT 5.A2 (paired)
+    assert.equal(prog.doesPilotMeetFeatEquipmentRequirement(swordAndCaster, catalogById.get('sidearm_twin_link')).met, true);
+    assert.equal(prog.doesPilotMeetFeatEquipmentRequirement(swordAndCaster, catalogById.get('md_4_4_hybrid_steel_salvo')).met, true);
+    assert.equal(prog.doesPilotMeetFeatEquipmentRequirement(swordAndCaster, catalogById.get('md_4_1_ambidextrous_balance')).met, true);
+    assert.equal(prog.doesPilotMeetFeatEquipmentRequirement(swordAndCaster, catalogById.get('md_4_2_sidearm_twin_link')).met, true);
+    assert.equal(prog.doesPilotMeetFeatEquipmentRequirement(swordAndCaster, catalogById.get('main_weapon_twin_link')).met, false);
+
+    // 4. Strict Hand-Weapon Boundary: Physical Shields, Dorsal Launchers, and 2H hip-holstered loadouts never count as dual-wielding
+    const swordAndShield = createMartialTestPilot({
+      slot1: 'straight_04_arming',
+      slot2: 'shield_01_buckler',
+      mainGrip: '1h',
+    });
+    assert.equal(prog.evaluateDualWieldLoadoutState(swordAndShield).mode, 'none');
+    assert.equal(prog.doesPilotMeetFeatEquipmentRequirement(swordAndShield, catalogById.get('md_4_1_ambidextrous_balance')).met, false);
+    assert.equal(prog.doesPilotMeetFeatEquipmentRequirement(swordAndShield, catalogById.get('md_4_2_sidearm_twin_link')).met, false);
+    assert.equal(prog.doesPilotMeetFeatEquipmentRequirement(swordAndShield, catalogById.get('sidearm_twin_link')).met, false);
+    assert.equal(prog.doesPilotMeetFeatEquipmentRequirement(swordAndShield, catalogById.get('md_4_3_shield_wall_sync')).met, true);
+
+    const swordAndCarrier = createMartialTestPilot({
+      slot1: 'straight_04_arming',
+      slot2: 'carrier_01_bandolier',
+      mainGrip: '1h',
+    });
+    assert.equal(prog.evaluateDualWieldLoadoutState(swordAndCarrier).mode, 'none');
+    assert.equal(prog.doesPilotMeetFeatEquipmentRequirement(swordAndCarrier, catalogById.get('md_4_4_hybrid_steel_salvo')).met, false);
+
+    const holstered2H = createMartialTestPilot({
+      slot1: 'curved_02_katana',
+      slot2: 'curved_02_katana',
+      mainGrip: '2h',
+    });
+    assert.equal(prog.evaluateDualWieldLoadoutState(holstered2H).mode, 'none');
+    assert.equal(prog.doesPilotMeetFeatEquipmentRequirement(holstered2H, catalogById.get('main_weapon_twin_link')).met, false);
+
+    // 5. MD-2.4 Single-Arm Gyro-Torque Mastery unlocks 1H Dual-Wielding for torque-limited 2H melee weapons
+    const zweiNoMd24 = createMartialTestPilot({
+      slot1: 'straight_07_zweihander',
+      slot2: 'straight_04_arming',
+      mainGrip: '1h',
+      equippedFeats: [],
+    });
+    assert.equal(prog.evaluateDualWieldLoadoutState(zweiNoMd24).mode, 'none');
+
+    const zweiWithMd24Unpaired = createMartialTestPilot({
+      slot1: 'straight_07_zweihander',
+      slot2: 'straight_04_arming',
+      mainGrip: '1h',
+      equippedFeats: ['md_2_4_single_arm_gyro_torque'],
+    });
+    assert.equal(prog.evaluateDualWieldLoadoutState(zweiWithMd24Unpaired).mode, 'unpaired');
+
+    const zweiWithMd24Paired = createMartialTestPilot({
+      slot1: 'straight_07_zweihander',
+      slot2: 'straight_07_zweihander',
+      mainGrip: '1h',
+      equippedFeats: ['md_2_4_single_arm_gyro_torque'],
+    });
+    assert.equal(prog.evaluateDualWieldLoadoutState(zweiWithMd24Paired).mode, 'paired');
+
+    // 6. Live Martial Discipline Modifiers respect Rule P-09 dual-wield mode dormancy
+    const mdFeats = ['md_4_1_ambidextrous_balance', 'md_4_2_sidearm_twin_link', 'md_4_4_hybrid_steel_salvo'];
+
+    const shieldMods = prog.resolveActiveMartialDisciplineModifiers(
+      createMartialTestPilot({ slot1: 'straight_04_arming', slot2: 'shield_01_buckler', mainGrip: '1h', equippedFeats: mdFeats })
+    );
+    assert.equal(shieldMods.swapCooldownMult, 1.0, 'MD-4.1 dormant with Physical Shield');
+    assert.equal(shieldMods.sidearmTwinLinkBcuMult, 0, 'MD-4.2 dormant with Physical Shield');
+    assert.equal(shieldMods.hybridSteelSalvoEnabled, false, 'MD-4.4 dormant with Physical Shield');
+
+    const pairedMods = prog.resolveActiveMartialDisciplineModifiers(
+      createMartialTestPilot({ slot1: 'curved_02_katana', slot2: 'curved_02_katana', mainGrip: '1h', equippedFeats: mdFeats })
+    );
+    assert.equal(pairedMods.swapCooldownMult, 0.7, 'MD-4.1 active on Paired Dual-Wield');
+    assert.equal(pairedMods.sidearmTwinLinkBcuMult, 0.45, 'MD-4.2 active on Paired Dual-Wield');
+    assert.equal(pairedMods.hybridSteelSalvoEnabled, false, 'MD-4.4 dormant on Paired Dual-Wield (requires Unpaired)');
+
+    const unpairedMods = prog.resolveActiveMartialDisciplineModifiers(
+      createMartialTestPilot({ slot1: 'straight_04_arming', slot2: 'caster_01_bolt', mainGrip: '1h', equippedFeats: mdFeats })
+    );
+    assert.equal(unpairedMods.swapCooldownMult, 0.7, 'MD-4.1 active on Unpaired Dual-Wield');
+    assert.equal(unpairedMods.sidearmTwinLinkBcuMult, 0.45, 'MD-4.2 active on Unpaired Dual-Wield');
+    assert.equal(unpairedMods.hybridSteelSalvoEnabled, true, 'MD-4.4 active on Unpaired Dual-Wield');
+  });
 });

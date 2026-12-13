@@ -26,6 +26,7 @@ import {
   ActiveSpecialistStanceEvaluation,
   buildActionDefinitionFromStanceOverride,
   computeInterfaceFeatModifiers,
+  doesLoadoutMeetDualWieldRequirement,
   doesPilotMeetFeatEquipmentRequirement,
   evaluateActiveSpecialistStance,
   getActiveLegendaryEngineHooks,
@@ -939,11 +940,20 @@ export function executeActionPayload(
           isStealthAmbush && equippedFeats.includes('perfect_ambush') ? 1.35 : 1.22;
       }
     }
-    const twinLinkMult = equippedFeats.some((f) =>
-      ['main_weapon_twin_link', 'sidearm_twin_link', 'avalanche_surge'].includes(f)
-    )
-      ? 1.18
-      : 1.0;
+    const hasPairedTwinLink =
+      equippedFeats.includes('main_weapon_twin_link') &&
+      doesLoadoutMeetDualWieldRequirement(state, 'paired').met;
+    const hasUnpairedTwinLink =
+      equippedFeats.includes('sidearm_twin_link') &&
+      doesLoadoutMeetDualWieldRequirement(state, 'unpaired').met;
+    const hasAvalancheSurge =
+      equippedFeats.includes('avalanche_surge') &&
+      Boolean(
+        state.equipmentSlots?.slot1 &&
+          (state.equipmentSlots?.slot2 || state.equipmentSlots?.slot3)
+      );
+    const twinLinkMult =
+      hasPairedTwinLink || hasUnpairedTwinLink || hasAvalancheSurge ? 1.18 : 1.0;
     const martyrsMult =
       equippedFeats.includes('martyrs_resolve') && state.frame.integrity <= 80 ? 1.22 : 1.0;
     const finalDmg = Math.round(

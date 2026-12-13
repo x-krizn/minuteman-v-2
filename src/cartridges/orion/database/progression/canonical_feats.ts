@@ -20,6 +20,7 @@
 
 import {
   ConstellationUmbrellaId,
+  DualWieldRequirementMode,
   FeatCatalogGroupId,
   FeatChainId,
   FeatRootDomain,
@@ -96,6 +97,7 @@ interface MasterFeatSeed {
   overlapPermissions?: FrameFeatDefinition['overlapPermissions'];
   cat: FeatSynergyCategory;
   reqEq: string;
+  dualWieldRequirement?: DualWieldRequirementMode;
   effect: string;
   tradeOff: string;
   gems: GemId[];
@@ -162,6 +164,7 @@ function buildMasterFeat(s: MasterFeatSeed): FrameFeatDefinition {
     overlapPermissions: s.overlapPermissions,
     synergyCategory: s.cat,
     requiredEquipment: reqLabel,
+    dualWieldRequirement: s.dualWieldRequirement,
     gainDescription: s.effect,
     costDescription: `[${s.nodeCode}] ${prereqText} · Trigger/Hardware: ${reqLabel} · Trade-Off: ${s.tradeOff}`,
     tradeOffDescription: s.tradeOff,
@@ -1768,7 +1771,8 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
     prerequisiteFeatId: 'anchored_focus',
     prerequisiteLabel: '5.0 Hardpoint Bus Controller',
     cat: 'Ballistics & Ordnance',
-    reqEq: 'Main Hand + 1H Side Hand Weapon',
+    reqEq: 'Unpaired Dual-Wield (Slot 1 Weapon + Different 1H Hand Weapon in Slot 2)',
+    dualWieldRequirement: 'unpaired',
     effect:
       'Firing or swinging your Main Hand weapon automatically queues a synchronized off-hand sidearm assist strike at 40% BCU (`2.5s` internal CD).',
     tradeOff: '+4 Heat per twin-linked assist',
@@ -1792,9 +1796,10 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
     prerequisiteFeatId: 'sidearm_twin_link',
     prerequisiteLabel: '5.A1 Off-Hand Parallel Relay',
     cat: 'Ballistics & Ordnance',
-    reqEq: 'Dual-Wielded 1H Weapons (Slot 1 + Slot 2)',
+    reqEq: 'Paired Dual-Wield (Matching 1H Weapon Type in Slot 1 + Slot 2, or Twin Legendaries)',
+    dualWieldRequirement: 'paired',
     effect:
-      'Dual-wielded 1H weapons fire/strike in true parallel: +22% combined volley BCU and shared reload/vent cycles.',
+      'Paired dual-wielded 1H weapons fire/strike in true parallel: +22% combined volley BCU and shared reload/vent cycles.',
     tradeOff: '-12% single-weapon accuracy at >12m',
     gems: ['hematite', 'spinel'],
     modifiers: { damageMult: 1.2, cooldownMult: 0.9 },

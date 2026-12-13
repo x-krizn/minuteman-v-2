@@ -6,6 +6,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { soundSystem } from '../../../../engine/core/soundSystem';
 import {
+  formatDualWieldRequirementLabel,
   GEMSTONE_REGISTRY,
   GRANDMASTER_BY_SPECIALIST_FEAT_ID,
   SPECIALIST_STANCE_BY_FEAT_ID,
@@ -223,11 +224,27 @@ const FeatTreeNodeCard: React.FC<{
         </div>
       )}
 
-      {/* Row 1: Node Code + Status / Quick Action */}
+      {/* Row 1: Node Code (+ Dual-Wield Mode Cue) + Status / Quick Action */}
       <div className="flex items-center justify-between gap-1.5">
-        <span className="text-[10px] font-mono font-bold text-[#38bdf8] tabular-nums whitespace-nowrap">
-          {node.feat.nodeCode || `T-${node.tier}`}
-        </span>
+        <div className="flex items-center gap-1 min-w-0">
+          <span className="text-[10px] font-mono font-bold text-[#38bdf8] tabular-nums whitespace-nowrap">
+            {node.feat.nodeCode || `T-${node.tier}`}
+          </span>
+          {node.feat.dualWieldRequirement && (
+            <span
+              title={`Rule P-09 Dual-Wield Mode: ${formatDualWieldRequirementLabel(node.feat.dualWieldRequirement)}`}
+              className={`text-[9.5px] font-mono font-semibold truncate ${
+                node.feat.dualWieldRequirement === 'paired'
+                  ? 'text-cyan-300'
+                  : node.feat.dualWieldRequirement === 'unpaired'
+                    ? 'text-amber-300'
+                    : 'text-emerald-300'
+              }`}
+            >
+              · {formatDualWieldRequirementLabel(node.feat.dualWieldRequirement, true)}
+            </span>
+          )}
+        </div>
 
         <button
           type="button"

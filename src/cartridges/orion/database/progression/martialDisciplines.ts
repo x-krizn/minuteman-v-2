@@ -23,6 +23,7 @@
 
 import {
   ConstellationUmbrellaId,
+  DualWieldRequirementMode,
   FeatChainId,
   FeatSynergyCategory,
   FeatTier,
@@ -38,6 +39,7 @@ import {
   isTwoHandWeapon,
   resolveWeaponFunctionalType,
 } from '../equipment/weapons';
+import { doesLoadoutMeetDualWieldRequirement } from './dualWieldEvaluation';
 
 /**
  * Metadata descriptor for one of the 6 Foundational Martial Discipline Pillars (`MD-1.x`..`MD-6.x`).
@@ -155,6 +157,7 @@ interface MartialDisciplineSeed {
   legacyAliasIds?: string[];
   cat: FeatSynergyCategory;
   reqEq: string;
+  dualWieldRequirement?: DualWieldRequirementMode;
   effect: string;
   tradeOff: string;
   gems: GemId[];
@@ -214,6 +217,7 @@ function buildMartialDisciplineFeat(s: MartialDisciplineSeed): FrameFeatDefiniti
     prerequisiteLabel: s.prerequisiteLabel,
     synergyCategory: s.cat,
     requiredEquipment: s.reqEq,
+    dualWieldRequirement: s.dualWieldRequirement,
     gainDescription: s.effect,
     costDescription: `[${s.nodeCode}] ${prereqText} · Gear: ${s.reqEq} · Trade-Off: ${s.tradeOff}`,
     tradeOffDescription: s.tradeOff,
@@ -435,7 +439,8 @@ const MARTIAL_DISCIPLINE_SEEDS: MartialDisciplineSeed[] = [
     chainStep: 1,
     prerequisiteLabel: 'None',
     cat: 'Melee & CQC',
-    reqEq: 'Any Paired Slot 1 + Slot 2 / Slot 3 Loadout',
+    reqEq: 'Dual-Wield — Paired or Unpaired (Slot 1 + Slot 2 Hand Weapons)',
+    dualWieldRequirement: 'both',
     effect:
       'Reduces [L] Weapon Swap / Dorsal Toggle time by -30% and grants +10% off-hand/follow-up strike tempo for 1.2s after any primary action.',
     tradeOff: '-4 Stability (S) when dual-wielding without a shield.',
@@ -457,7 +462,8 @@ const MARTIAL_DISCIPLINE_SEEDS: MartialDisciplineSeed[] = [
     prerequisiteLabel: 'MD-4.1 Ambidextrous Balance & Cadence',
     legacyAliasIds: ['M-03', 'off_hand_deflection', 'if_off_hand_deflection'],
     cat: 'Melee & CQC',
-    reqEq: 'Slot 1 Main Weapon + Slot 2 1H Sidearm, Off-Hand Blade, or Shield',
+    reqEq: 'Dual-Wield — Paired or Unpaired (Slot 1 + Slot 2 Hand Weapons)',
+    dualWieldRequirement: 'both',
     effect:
       'Action 1 combo finishers and Action 2 strikes trigger a synchronized off-hand follow-up hit (0.45x BCU), and unlocks manual Mode A/Mode B Guard/Parry selection.',
     tradeOff: '+5 Reactor Heat per twin-link proc.',
@@ -504,9 +510,10 @@ const MARTIAL_DISCIPLINE_SEEDS: MartialDisciplineSeed[] = [
     prerequisiteLabel:
       'MD-4.2 Sidearm Twin-Link AND (MD-3.2 Pommel, Hook & Heavy Arc OR MD-5.2 Cantabrian Glide & Rapid Cycle)',
     cat: 'Melee & CQC',
-    reqEq: 'Slot 1 Melee/Blade + Slot 2 Off-Hand Blade/Caster or Slot 3 Dorsal Carrier',
+    reqEq: 'Unpaired Dual-Wield (Slot 1 Weapon + Different Off-Hand Hand Weapon in Slot 2)',
+    dualWieldRequirement: 'unpaired',
     effect:
-      'Links slot1 and slot2/slot3 so landing a melee finisher empowers your next off-hand caster/carrier shot (+20% BCU, -40% heat), and dual-blade Action 4 parries deflect with both blades simultaneously.',
+      'Links unpaired Slot 1 + Slot 2 hand weapons so landing a melee finisher empowers your next off-hand caster/blade follow-up (+20% BCU, -40% heat), and dual-blade Action 4 parries deflect with both blades simultaneously.',
     tradeOff: '+8 Reactor Heat on linked discharge.',
     gems: ['charoite', 'spinel'],
     modifiers: { damageMult: 1.08 },
@@ -1053,6 +1060,8 @@ export function resolveActiveMartialDisciplineModifiers(
 
   const has = (id: string) => activeIds.has(id);
   const gyroTorque1H = evaluateSingleArmGyroTorqueStatus(state);
+  const meetsDualWieldBoth = doesLoadoutMeetDualWieldRequirement(state, 'both').met;
+  const meetsDualWieldUnpaired = doesLoadoutMeetDualWieldRequirement(state, 'unpaired').met;
 
   return {
     activeIds,
@@ -1074,10 +1083,10 @@ export function resolveActiveMartialDisciplineModifiers(
     pointBlankDazeSec: has('md_3_2_pommel_hook_arc') ? 0.8 : 0,
     guardStabilityStripRatio: has('md_3_3_guard_hook_drawn_edge') ? 0.25 : 0,
     drawnBladeLungeMult: has('md_3_3_guard_hook_drawn_edge') ? 1.2 : 1.0,
-    swapCooldownMult: has('md_4_1_ambidextrous_balance') ? 0.7 : 1.0,
-    sidearmTwinLinkBcuMult: has('md_4_2_sidearm_twin_link') ? 0.45 : 0,
+    swapCooldownMult: has('md_4_1_ambidextrous_balance') && meetsDualWieldBoth ? 0.7 : 1.0,
+    sidearmTwinLinkBcuMult: has('md_4_2_sidearm_twin_link') && meetsDualWieldBoth ? 0.45 : 0,
     guardedStrikesEnabled: has('md_4_3_shield_wall_sync'),
-    hybridSteelSalvoEnabled: has('md_4_4_hybrid_steel_salvo'),
+    hybridSteelSalvoEnabled: has('md_4_4_hybrid_steel_salvo') && meetsDualWieldUnpaired,
     rangedSweetspotMult: has('md_5_1_sightline_nock') ? 1.15 : 1.0,
     rangedRecoilMult: has('md_5_1_sightline_nock') ? 0.8 : 1.0,
     movingDrawPenaltyCut: has('md_5_2_cantabrian_glide') ? 0.5 : 0,

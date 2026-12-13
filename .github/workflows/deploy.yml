@@ -39,13 +39,56 @@ jobs:
       - name: Build application
         run: npm run build
 
-      - name: Verify build artifact and write .nojekyll
+      - name: Verify build artifact, version parity, and write .nojekyll
         run: |
           touch dist/.nojekyll
           test -s dist/index.html
           test -d dist/assets && [ -n "$(ls -A dist/assets)" ]
           test -s dist/wiki/index.json
-          du -sh dist dist/assets dist/wiki
+          node --input-type=module -e '
+            import fs from "node:fs";
+            import path from "node:path";
+
+            const constantsSrc = fs.readFileSync("src/cartridges/orion/constants.ts", "utf8");
+            const verMatch = constantsSrc.match(/ORION_BUILD_VERSION\s*=\s*[\x27"]([^\x27"]+)[\x27"]/);
+            if (!verMatch) {
+              console.error("Failed to parse ORION_BUILD_VERSION from constants.ts");
+              process.exit(1);
+            }
+            const expectedVersion = verMatch[1];
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            if (pkg.version !== expectedVersion) {
+              console.error(`Version mismatch: package.json=${pkg.version} vs ORION_BUILD_VERSION=${expectedVersion}`);
+              process.exit(1);
+            }
+
+            const assetFiles = fs.readdirSync("dist/assets").filter((f) => f.endsWith(".js"));
+            const bundleContainsVersion = assetFiles.some((f) =>
+              fs.readFileSync(path.join("dist/assets", f), "utf8").includes(expectedVersion)
+            );
+            if (!bundleContainsVersion) {
+              console.error(`Compiled bundle in dist/assets does not contain version ${expectedVersion}`);
+              process.exit(1);
+            }
+
+            const payload = {
+              version: expectedVersion,
+              label: `v${expectedVersion}`,
+              commit: process.env.GITHUB_SHA || "local",
+              ref: process.env.GITHUB_REF_NAME || "local",
+              builtAt: new Date().toISOString(),
+            };
+            fs.writeFileSync("dist/version.json", JSON.stringify(payload, null, 2) + "\n");
+            console.log("Verified Pages build artifact:", payload);
+
+            if (process.env.GITHUB_STEP_SUMMARY) {
+              fs.appendFileSync(
+                process.env.GITHUB_STEP_SUMMARY,
+                `### GitHub Pages Artifact Verified\n- **Build Version:** \`${payload.label}\`\n- **Commit:** \`${payload.commit}\`\n- **Branch/Ref:** \`${payload.ref}\`\n- **Built At:** \`${payload.builtAt}\`\n`
+              );
+            }
+          '
+          du -sh dist
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v4

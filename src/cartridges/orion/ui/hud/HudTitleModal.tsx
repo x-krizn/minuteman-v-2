@@ -446,7 +446,7 @@ export const HudTitleModal: React.FC<HudTitleModalProps> = ({
                   : subView === 'load'
                     ? `LOAD GAME — SAVED PILOT ROSTER (${roster.length})`
                     : subView === 'patch_notes'
-                      ? `PATCH NOTES — ${ORION_BUILD_LABEL} TACTICAL AI & ENERGY SHIELDS`
+                      ? `PATCH NOTES — ${ORION_BUILD_LABEL} 5-TIER MARTIAL CODICES`
                       : 'SETTINGS — CONTROLS, GRAPHICS & AUDIO'}
               </span>
             </div>

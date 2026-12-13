@@ -28,10 +28,10 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
 
       - name: Configure GitHub Pages
-        uses: actions/configure-pages@v4
+        uses: actions/configure-pages@v6
 
       - name: Install dependencies
         run: npm install --legacy-peer-deps
@@ -39,8 +39,16 @@ jobs:
       - name: Build application
         run: npm run build
 
+      - name: Verify build artifact and write .nojekyll
+        run: |
+          touch dist/.nojekyll
+          test -s dist/index.html
+          test -d dist/assets && [ -n "$(ls -A dist/assets)" ]
+          test -s dist/wiki/index.json
+          du -sh dist dist/assets dist/wiki
+
       - name: Upload artifact
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v4
         with:
           path: ./dist
 
@@ -53,4 +61,7 @@ jobs:
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
+        with:
+          timeout: 600000
+          error_count: 15

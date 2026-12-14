@@ -76,6 +76,7 @@ import {
   evaluateFeatChainPrerequisite,
   findDependentDownstreamChainFeats,
 } from './featHandling';
+import { isWeaponEligibleForSingleArmGyroTorque } from './martialDisciplines';
 import { doesPilotMeetSpecialistFeatRequirement } from './specialistStances';
 import {
   BESPOKE_WEAPON_COMPONENT_BY_ID,
@@ -2725,7 +2726,6 @@ export function doesPilotMeetFeatEquipmentRequirement(
   const hasPhysicalShieldEquipped = [eq?.slot1, eq?.slot2]
     .filter((id): id is string => Boolean(id))
     .some((id) => isPhysicalShieldEquipment(id));
-  const hasOffHandEquipped = Boolean(eq?.slot2);
   const hasDorsalAuxEquipped = Boolean(
     eq?.slot3 ||
       (eq?.slot2 && isLauncherEquipment(eq.slot2)) ||
@@ -2938,122 +2938,78 @@ export function doesPilotMeetFeatEquipmentRequirement(
             reason: 'Requires a Ranged, Bow, Caster, or Dorsal Ordnance weapon equipped',
           };
 
-    // Bucket A — Cross-Weapon Martial Techniques (M-01..M-15)
-    case 'shield_charge':
-      return hasPhysicalShieldEquipped
+    // v2.2.0 Domain I — Foundational Martial Disciplines (MD-1.1..MD-6.5C)
+    // Pillar 1: Shield & Guard Craft
+    case 'md_1_1_vanguard_guard':
+    case 'md_1_2_shield_bash':
+      return hasPhysicalShieldEquipped || hasShieldEquipped || hasMeleeWeapon
         ? { met: true, reason: req }
         : {
             met: false,
-            reason: 'Requires a Class III Physical Shield equipped in Main or Side Hand',
+            reason: 'Requires a Physical Shield or Melee Guard/Parry Weapon equipped',
           };
-    case 'guarded_fire':
-      return hasPhysicalShieldEquipped && hasRangedOrCasterWeapon
+
+    // Pillar 2: Thrust, Reach & Haft Leverage
+    case 'md_2_1_measured_reach':
+    case 'md_2_2_half_shaft_anchor':
+      return equippedWeaponEntries.some(
+        (e) =>
+          e.arch.isSpearOrPolearm ||
+          e.arch.isBlade ||
+          e.arch.isGreatsword ||
+          e.def.category === 'Spears' ||
+          e.def.category === 'Blades: Straight' ||
+          e.def.category === 'Blades: Curved'
+      )
+        ? { met: true, reason: req }
+        : {
+            met: false,
+            reason: 'Requires a Spear, Polearm, or Blade equipped',
+          };
+    case 'md_2_3_versatile_grip':
+      return equippedWeaponEntries.some(
+        (e) =>
+          e.def.gripMode === 'VERSATILE' ||
+          isTwoHandWeapon(e.def) ||
+          e.arch.isSpearOrPolearm ||
+          e.arch.isGreatsword
+      )
+        ? { met: true, reason: req }
+        : {
+            met: false,
+            reason: 'Requires a Versatile or 2H Blade or Polearm equipped',
+          };
+    case 'md_2_4_single_arm_gyro_torque':
+      return equippedWeaponDefs.some((w) => isWeaponEligibleForSingleArmGyroTorque(w))
         ? { met: true, reason: req }
         : {
             met: false,
             reason:
-              'Requires a 1H Ranged/Caster weapon paired with a Class III Physical Shield in Slot 2',
+              'Requires an eligible torque-limited 2H Melee Weapon equipped (excludes Bows and Balmung)',
           };
-    case 'off_hand_deflection':
-      return hasOffHandEquipped || hasShieldEquipped
-        ? { met: true, reason: req }
-        : {
-            met: false,
-            reason: 'Requires an Off-Hand Weapon or Shield/Buckler equipped in Slot 2',
-          };
-    case 'attrition_riposte':
-      return hasMeleeWeapon || hasShieldEquipped
-        ? { met: true, reason: req }
-        : { met: false, reason: 'Requires a Melee Weapon or Shield equipped' };
-    case 'cleave_counter':
-    case 'dimensional_strike':
+
+    // Pillar 3: Edge, Cleave & Impact Momentum
+    case 'md_3_1_edge_alignment':
+    case 'md_3_2_pommel_hook_arc':
       return hasMeleeWeapon
         ? { met: true, reason: req }
         : { met: false, reason: 'Requires a Melee Weapon equipped' };
-    case 'radiant_cleave':
+    case 'md_3_3_guard_hook_drawn_edge':
       return equippedWeaponEntries.some(
         (e) =>
-          e.arch.isBlade ||
-          e.arch.isAxe ||
-          e.arch.isSpearOrPolearm ||
-          e.arch.isGreatsword ||
-          e.def.equipmentRole === 'melee'
-      )
-        ? { met: true, reason: req }
-        : {
-            met: false,
-            reason: 'Requires a Cleaving Melee Weapon (Blade, Axe, or Polearm) equipped',
-          };
-    case 'overload_cleave':
-      return hasMeleeWeapon
-        ? { met: true, reason: req }
-        : {
-            met: false,
-            reason: 'Requires a Melee Weapon equipped',
-          };
-    case 'cleave_suppression':
-      return equippedWeaponEntries.some(
-        (e) =>
-          isTwoHandWeapon(e.def) ||
-          e.arch.isBluntOrStaff ||
-          e.arch.isAxe ||
-          e.arch.isGreatsword ||
-          e.arch.isSpearOrPolearm ||
+          e.def.category === 'Blades: Curved' ||
           e.def.category === 'Impact & Axes' ||
-          e.def.category === 'Spears'
+          e.arch.isAxe ||
+          e.arch.isGreatsword ||
+          e.arch.isBlade
       )
         ? { met: true, reason: req }
         : {
             met: false,
-            reason: 'Requires an Impact & Axe, Polearm, or Greatsword equipped',
+            reason: 'Requires a Curved/Hooked Blade, Axe, Kaad, or Drawn 2H Blade equipped',
           };
-    case 'backstab_mastery':
-      return equippedWeaponEntries.some(
-        (e) =>
-          e.def.equipmentRole === 'melee' ||
-          e.arch.isMelee ||
-          e.arch.isBow ||
-          e.def.category === 'Bows'
-      )
-        ? { met: true, reason: req }
-        : {
-            met: false,
-            reason: 'Requires a Melee Weapon or Bow equipped',
-          };
-    case 'assassinate':
-    case 'perfect_ambush':
-      return equippedWeaponEntries.length > 0
-        ? { met: true, reason: req }
-        : { met: false, reason: 'Requires an offensive weapon equipped' };
-    case 'vital_strike':
-      return equippedWeaponEntries.some(
-        (e) =>
-          e.def.primaryDamageType === 'Pierce' ||
-          e.arch.isBlade ||
-          e.arch.isDaggerOrShortBlade ||
-          e.arch.isSpearOrPolearm ||
-          e.arch.isBow
-      )
-        ? { met: true, reason: req }
-        : {
-            met: false,
-            reason: 'Requires a Blade, Spear, Spike, or Bow equipped',
-          };
-    case 'quantum_assassin':
-      return hasMeleeWeapon
-        ? { met: true, reason: req }
-        : {
-            met: false,
-            reason: 'Requires a Melee Weapon equipped',
-          };
-    case 'phantom_sniper':
-      return hasRangedOrCasterWeapon
-        ? { met: true, reason: req }
-        : {
-            met: false,
-            reason: 'Requires a Bow or Caster Weapon equipped',
-          };
-    // v2.2.0 Foundational Martial Disciplines — Pillar 4 Paired & Off-Hand Coordination
+
+    // Pillar 4: Paired & Off-Hand Coordination
     case 'md_4_1_ambidextrous_balance':
     case 'md_4_2_sidearm_twin_link': {
       const dwCheck = doesLoadoutMeetDualWieldRequirement(state, 'both');
@@ -3071,6 +3027,82 @@ export function doesPilotMeetFeatEquipmentRequirement(
       const dwCheck = doesLoadoutMeetDualWieldRequirement(state, 'unpaired');
       return { met: dwCheck.met, reason: dwCheck.reason };
     }
+
+    // Pillar 5: Draw, Trajectory & Salvo Mechanics
+    case 'md_5_1_sightline_nock':
+      return hasRangedOrCasterWeapon || hasDorsalAuxEquipped
+        ? { met: true, reason: req }
+        : {
+            met: false,
+            reason: 'Requires a Bow, Caster, or Dorsal Launcher equipped',
+          };
+    case 'md_5_2_cantabrian_glide':
+    case 'md_5_3_heavy_draw_trajectory':
+      return hasRangedOrCasterWeapon
+        ? { met: true, reason: req }
+        : { met: false, reason: 'Requires a Bow or Caster Weapon equipped' };
+    case 'md_5_4_cyclic_feed_salvo':
+      return hasRangedOrCasterWeapon && hasDorsalAuxEquipped
+        ? { met: true, reason: req }
+        : {
+            met: false,
+            reason: 'Requires a Primary Caster/Bow paired with a Dorsal Carrier (Slot 2 / Slot 3)',
+          };
+    case 'md_5_5_channeling_fulcrum':
+      return equippedWeaponEntries.some(
+        (e) =>
+          e.def.category === 'Casters' ||
+          e.def.equipmentRole === 'catalyst' ||
+          e.arch.isBluntOrStaff
+      )
+        ? { met: true, reason: req }
+        : {
+            met: false,
+            reason: 'Requires a Beam, Wave, Stellar, or Nova Caster / Staff equipped',
+          };
+
+    // Pillar 6: Arcane-Martial Synthesis
+    case 'md_6_3a_radiant_cleave':
+    case 'md_6_5c_quantum_assassin':
+      return hasMeleeWeapon
+        ? { met: true, reason: req }
+        : { met: false, reason: 'Requires a Melee Weapon equipped' };
+    case 'md_6_3b_radiant_barrage':
+      return hasMeleeWeapon && (hasRangedOrCasterWeapon || hasDorsalAuxEquipped)
+        ? { met: true, reason: req }
+        : {
+            met: false,
+            reason: 'Requires a Melee Weapon paired with a Ranged Weapon or Dorsal Carrier',
+          };
+    case 'md_6_4a_cleave_counter_suppression':
+      return hasMeleeWeapon || hasPhysicalShieldEquipped || hasShieldEquipped
+        ? { met: true, reason: req }
+        : {
+            met: false,
+            reason: 'Requires a Melee Weapon or Physical Shield equipped',
+          };
+    case 'md_6_4b_judgment_battery':
+      return hasMeleeWeapon && hasDorsalAuxEquipped
+        ? { met: true, reason: req }
+        : {
+            met: false,
+            reason: 'Requires a Melee Weapon paired with a Dorsal Carrier (Slot 2 / Slot 3)',
+          };
+    case 'md_6_5a_salvo_link':
+      return hasDorsalAuxEquipped
+        ? { met: true, reason: req }
+        : {
+            met: false,
+            reason: 'Requires a Dorsal Carrier (Carriers & Munitions) equipped',
+          };
+    case 'md_6_5b_lightstorm_convergence':
+      return hasDorsalAuxEquipped || hasRangedOrCasterWeapon || hasMeleeWeapon
+        ? { met: true, reason: req }
+        : {
+            met: false,
+            reason: 'Requires a Dorsal Carrier, Caster, or Melee Weapon equipped',
+          };
+
     case 'knights_oath':
       return { met: true, reason: req };
   }

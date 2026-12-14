@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { soundSystem } from '../../../../engine/core/soundSystem';
 import {
   BALMUNG_OVERDRIVE_CODEX_STANCE,
@@ -414,6 +414,8 @@ export const SatchelFeatsTab: React.FC<SatchelFeatsTabProps> = ({
     [state, normalizedEquippedFeats, selectedNode]
   );
 
+  const scrollJumpTimerRef = useRef<number | null>(null);
+
   // Jump directly to any feat inside its canonical tree/pillar & log in Breadcrumb History
   const jumpToFeatInTree = useCallback(
     (featId: string) => {
@@ -442,7 +444,11 @@ export const SatchelFeatsTab: React.FC<SatchelFeatsTabProps> = ({
         featId: target.feat.id,
       });
 
-      window.setTimeout(() => {
+      if (scrollJumpTimerRef.current !== null) {
+        window.clearTimeout(scrollJumpTimerRef.current);
+      }
+      scrollJumpTimerRef.current = window.setTimeout(() => {
+        scrollJumpTimerRef.current = null;
         const el = document.querySelector(
           `[data-feat-card-id="${target.feat.id}"]`
         );
@@ -453,6 +459,15 @@ export const SatchelFeatsTab: React.FC<SatchelFeatsTabProps> = ({
     },
     [nodeById, navigateTo]
   );
+
+  useEffect(() => {
+    return () => {
+      if (scrollJumpTimerRef.current !== null) {
+        window.clearTimeout(scrollJumpTimerRef.current);
+        scrollJumpTimerRef.current = null;
+      }
+    };
+  }, []);
 
   // Select a feat in-place within the current view & record in Breadcrumb History
   const selectFeatInPlace = useCallback(

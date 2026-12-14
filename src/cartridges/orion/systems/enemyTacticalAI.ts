@@ -735,7 +735,7 @@ export function evaluateEnemyTacticalDecision(
     if (canAttack) {
       // Shield Charge feat to punish passive blocking or close mid-range bow draws
       if (
-        feats.has('shield_charge') &&
+        feats.has('md_1_2_shield_bash') &&
         dist >= 30 &&
         dist <= 76 &&
         (player.isBlocking || player.isDrawingBowOrRanged || playerVulnerable) &&
@@ -872,7 +872,7 @@ export function evaluateEnemyTacticalDecision(
 
       // Shield Charge to punish passive guard or mid-range bow draw
       if (
-        feats.has('shield_charge') &&
+        feats.has('md_1_2_shield_bash') &&
         dist >= 32 &&
         dist <= 84 &&
         (player.isBlocking || player.isDrawingBowOrRanged || playerVulnerable) &&
@@ -902,7 +902,7 @@ export function evaluateEnemyTacticalDecision(
 
       // Radiant Cleave pike beam wave if player kites at range
       if (
-        feats.has('radiant_cleave') &&
+        feats.has('md_6_3a_radiant_cleave') &&
         dist >= 52 &&
         dist <= 116 &&
         isManeuverReady(ctx.cooldowns, 'radiant_cleave')
@@ -1128,7 +1128,7 @@ export function evaluateEnemyTacticalDecision(
 
       // Shield Charge to punish ranged kiting
       if (
-        feats.has('shield_charge') &&
+        feats.has('md_1_2_shield_bash') &&
         dist >= 36 &&
         dist <= 80 &&
         (player.isDrawingBowOrRanged || playerVulnerable) &&

@@ -50,10 +50,10 @@ export const BELLDOR_ENEMY_EQUIPMENT_LOADOUTS: Record<string, EnemyEquipmentLoad
       'deft_advance',
       'tree1_light_frame',
       'tree1_light_weapons',
-      'backstab_mastery',
+      'md_3_3_guard_hook_drawn_edge',
     ],
     activeCodexId: 'daisho_specialist',
-    doctrineTitle: 'Mire Ambush Skirmisher (S-01 Daisho / Hook-Lunge)',
+    doctrineTitle: 'Mire Ambush Skirmisher (S-09 Daisho / Hook-Lunge)',
     dropBaseChance: 0.22,
   },
 
@@ -140,9 +140,9 @@ export const BELLDOR_ENEMY_EQUIPMENT_LOADOUTS: Record<string, EnemyEquipmentLoad
       'momentum_guard',
       'suppression_chainfire',
       'suppression_link',
-      'backstab_mastery',
-      'assassinate',
-      'phantom_sniper',
+      'md_5_1_sightline_nock',
+      'md_5_2_cantabrian_glide',
+      'md_5_3_heavy_draw_trajectory',
     ],
     activeCodexId: 'mounted_archer_specialist',
     blueprintDropId: 'bp_armor_novarin_outrider',
@@ -183,13 +183,13 @@ export const BELLDOR_ENEMY_EQUIPMENT_LOADOUTS: Record<string, EnemyEquipmentLoad
     activeFeatIds: [
       'dynamic_engagement',
       'momentum_guard',
-      'attrition_riposte',
+      'md_3_1_edge_alignment',
       'suppression_chainfire',
       'reactive_overload',
       'suppression_link',
       'sidearm_twin_link',
-      'cleave_counter',
-      'assassinate',
+      'md_3_2_pommel_hook_arc',
+      'md_3_3_guard_hook_drawn_edge',
     ],
     activeCodexId: 'viking_raider_specialist',
     blueprintDropId: 'bp_armor_novarin_keshig',
@@ -278,13 +278,13 @@ export const BELLDOR_ENEMY_EQUIPMENT_LOADOUTS: Record<string, EnemyEquipmentLoad
     socketedGemIds: ['moonstone', 'titanite', 'demantoid'],
     activeFeatIds: [
       'momentum_guard',
-      'off_hand_deflection',
+      'md_1_1_vanguard_guard',
       'stabilizer_pulse',
       'radiant_ward_flare',
       'siege_ward',
       'unyielding_bulwark',
-      'shield_charge',
-      'guarded_fire',
+      'md_1_2_shield_bash',
+      'md_4_3_shield_wall_sync',
     ],
     activeCodexId: 'phalanx_specialist',
     doctrineTitle: 'Border Town Loyalist Sentry & Garrison Spear-Guard (Mana L2 · Set 2 Dawnforge Guardian · S-05 Spear & Shield)',
@@ -317,17 +317,17 @@ export const BELLDOR_ENEMY_EQUIPMENT_LOADOUTS: Record<string, EnemyEquipmentLoad
     socketedGemIds: ['moonstone', 'titanite', 'demantoid'],
     activeFeatIds: [
       'momentum_guard',
-      'off_hand_deflection',
-      'attrition_riposte',
+      'md_4_3_shield_wall_sync',
+      'md_6_4a_cleave_counter_suppression',
       'stabilizer_pulse',
       'radiant_ward_flare',
       'empowered_ward',
       'siege_ward',
       'unyielding_bulwark',
       'unfaltering',
-      'shield_charge',
-      'radiant_cleave',
-      'vital_strike',
+      'md_1_2_shield_bash',
+      'md_6_3a_radiant_cleave',
+      'md_2_2_half_shaft_anchor',
     ],
     activeCodexId: 'cataphract_specialist',
     blueprintDropId: 'bp_armor_camelot_knight',
@@ -362,17 +362,17 @@ export const BELLDOR_ENEMY_EQUIPMENT_LOADOUTS: Record<string, EnemyEquipmentLoad
     socketedGemIds: ['moonstone', 'titanite', 'demantoid'],
     activeFeatIds: [
       'momentum_guard',
-      'off_hand_deflection',
-      'attrition_riposte',
+      'md_4_2_sidearm_twin_link',
+      'md_6_4a_cleave_counter_suppression',
       'stabilizer_pulse',
       'radiant_ward_flare',
       'empowered_ward',
       'siege_ward',
       'unyielding_bulwark',
       'unfaltering',
-      'shield_charge',
-      'radiant_cleave',
-      'vital_strike',
+      'md_1_2_shield_bash',
+      'md_6_3a_radiant_cleave',
+      'md_2_3_versatile_grip',
     ],
     activeCodexId: 'knightly_bastard_specialist',
     blueprintDropId: 'bp_armor_camelot_knight',
@@ -410,17 +410,17 @@ export const BELLDOR_ENEMY_EQUIPMENT_LOADOUTS: Record<string, EnemyEquipmentLoad
     socketedGemIds: ['moonstone', 'titanite', 'demantoid'],
     activeFeatIds: [
       'momentum_guard',
-      'off_hand_deflection',
-      'attrition_riposte',
+      'md_1_1_vanguard_guard',
+      'md_4_3_shield_wall_sync',
       'stabilizer_pulse',
       'radiant_ward_flare',
       'empowered_ward',
       'siege_ward',
       'unyielding_bulwark',
       'unfaltering',
-      'shield_charge',
-      'radiant_cleave',
-      'vital_strike',
+      'md_1_2_shield_bash',
+      'md_6_3a_radiant_cleave',
+      'md_6_4a_cleave_counter_suppression',
     ],
     activeCodexId: 'knightly_bastard_specialist',
     blueprintDropId: 'bp_armor_camelot_knight',
@@ -467,7 +467,7 @@ export const BELLDOR_ENEMY_EQUIPMENT_LOADOUTS: Record<string, EnemyEquipmentLoad
       'font_of_power',
       'spectral_volley',
       'arcane_annihilation',
-      'phantom_sniper',
+      'md_5_5_channeling_fulcrum',
     ],
     activeCodexId: 'manacore_staff_specialist',
     doctrineTitle: 'The Lady of the Lake — Avalon Sovereign (Ether L1 · Set 4 Arcanum Heavy Projector · S-16 Archmage Staff)',
@@ -571,11 +571,11 @@ export interface EnemyLoadoutCombatProfile {
   physicalGuardValue: number;
   /** True when the enemy has `2.V1 Unfaltering` or `2.X1 Unyielding Bulwark` hyper-armor during windup/attack */
   hasHyperArmorDuringAttack: boolean;
-  /** True when `M-06 Radiant Cleave` or `wmod_straight_conduit_crossguard` emits a bonus Wave arc on melee swings */
+  /** True when `MD-6.3A Radiant Cleave` or `wmod_straight_conduit_crossguard` emits a bonus Wave arc on melee swings */
   emitsRadiantWaveArc: boolean;
-  /** True when `M-12 Vital Strike` or `wmod_curved_serrated_sawback` inflicts flux/bleed pressure on sweet-spot hits */
+  /** True when `MD-2.2 Half-Shaft & Line-Anchor` or `wmod_curved_serrated_sawback` inflicts flux/bleed pressure on sweet-spot hits */
   inflictsVitalBleed: boolean;
-  /** True when `5.B1 Suppression Link` or `M-08 Cleave Suppression` inflicts concussive slow on hit */
+  /** True when `5.B1 Suppression Link` or `MD-6.4A Cleave Counter & Suppression` inflicts concussive slow on hit */
   inflictsSuppression: boolean;
   /** True when `2.B3 Barrier Network` is active (`-25%` Beam/Wave/Blast while shields > 50%) */
   hasBarrierNetwork: boolean;
@@ -666,8 +666,8 @@ export function resolveEnemyLoadoutCombatProfile(
   if (gems.has('spinel')) outgoingDamageMult *= 1.05;
 
   // 3. Active Offensive Feats & Stances
-  // M-09 Backstab Mastery: +20% damage & +2 THR pierce when striking player from rear/flank arc
-  if (feats.has('backstab_mastery')) {
+  // MD-3.3 Guard-Hook & Drawn-Edge Mastery: +18% damage & +2 THR pierce when striking player from rear/flank arc
+  if (feats.has('md_3_3_guard_hook_drawn_edge')) {
     const playerFacingAng =
       state.dir === 'E'
         ? 0
@@ -686,18 +686,18 @@ export function resolveEnemyLoadoutCombatProfile(
     }
   }
 
-  // M-11 Perfect Ambush: +15% damage & shield bypass against targets above 80% HP
+  // MD-6.5C Quantum Assassin / MD-5.3 Heavy Draw opening ambush pressure against targets above 80% HP
   if (
-    feats.has('perfect_ambush') &&
+    (feats.has('md_6_5c_quantum_assassin') || feats.has('md_5_3_heavy_draw_trajectory')) &&
     state.frame.integrity >= state.frame.maxIntegrity * 0.8
   ) {
     outgoingDamageMult *= 1.12;
     shieldDamageMultiplier *= 1.25;
   }
 
-  // 3.A3 Overclock Barrage / M-07 Overload Cleave (active when enraged or below 65% HP)
+  // 3.A3 Overclock Barrage / MD-6.4A Cleave Counter & Suppression (active when enraged or below 65% HP)
   if (
-    (feats.has('overclock_barrage') || feats.has('overload_cleave')) &&
+    (feats.has('overclock_barrage') || feats.has('md_6_4a_cleave_counter_suppression')) &&
     (e.enraged || e.frame.integrity <= e.frame.maxIntegrity * 0.65)
   ) {
     outgoingDamageMult *= 1.15;
@@ -711,7 +711,7 @@ export function resolveEnemyLoadoutCombatProfile(
   if (feats.has('tree1_medium_weapons')) {
     impulseMultiplier *= 1.1;
   }
-  if (feats.has('shield_charge') && e.state === 'attack') {
+  if (feats.has('md_1_2_shield_bash') && e.state === 'attack') {
     impulseMultiplier *= 1.25;
   }
   if (codex === 'zweihander_specialist' || feats.has('phantom_strike')) {
@@ -766,7 +766,7 @@ export function resolveEnemyLoadoutCombatProfile(
     e.state !== 'stagger'
   ) {
     const canGuardWhileAttacking =
-      feats.has('guarded_fire') ||
+      feats.has('md_4_3_shield_wall_sync') ||
       codex === 'phalanx_specialist' ||
       e.state !== 'attack';
     if (canGuardWhileAttacking) {
@@ -800,20 +800,20 @@ export function resolveEnemyLoadoutCombatProfile(
     (feats.has('unfaltering') ||
       feats.has('unyielding_bulwark') ||
       feats.has('tree1_superheavy_armor') ||
-      codex === 'doppelsoldner_codex') &&
+      codex === 'landsknecht_doppelsoldner_specialist') &&
     e.armor.durability > 0 &&
     (e.state === 'windup' || e.state === 'attack');
 
   const emitsRadiantWaveArc =
-    feats.has('radiant_cleave') ||
+    feats.has('md_6_3a_radiant_cleave') ||
     loadout.installedComponentIds.includes('wmod_straight_conduit_crossguard');
 
   const inflictsVitalBleed =
-    feats.has('vital_strike') ||
+    feats.has('md_2_2_half_shaft_anchor') ||
     loadout.installedComponentIds.includes('wmod_curved_serrated_sawback');
 
   const inflictsSuppression =
-    feats.has('suppression_link') || feats.has('cleave_suppression');
+    feats.has('suppression_link') || feats.has('md_6_4a_cleave_counter_suppression');
 
   const hasBarrierNetwork =
     feats.has('barrier_network') &&

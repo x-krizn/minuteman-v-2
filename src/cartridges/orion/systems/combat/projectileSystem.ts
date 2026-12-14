@@ -258,11 +258,11 @@ export function executeBasicAttackShot(
     (state.darkMatterConcealmentTimer || 0) > 0 ||
     (state.skillActiveTimers?.['util_cloak'] || 0) > 0;
   const stealthAmbushMult =
-    isStealthAmbush && activeFeats.includes('perfect_ambush')
+    isStealthAmbush && activeFeats.includes('md_6_5c_quantum_assassin')
       ? 1.35
       : isStealthAmbush &&
           activeFeats.some((f) =>
-            ['phantom_strike', 'vital_strike', 'dimensional_strike', 'angel_of_death'].includes(f)
+            ['phantom_strike', 'md_2_2_half_shaft_anchor', 'md_3_2_pommel_hook_arc', 'angel_of_death'].includes(f)
           )
         ? 1.18
         : 1.0;
@@ -337,7 +337,9 @@ export function executeBasicAttackShot(
   const bowHeatMult = isBowWeapon ? 1.0 + 0.65 * bowChargeRatio * bowHoldDrainMult : 1.0;
   const bowDmgMult = isBowWeapon ? 1.0 + 0.85 * bowChargeRatio : 1.0;
   const overloadCleaveMult =
-    isFinisherStep && activeFeats.includes('overload_cleave') && state.heat >= state.maxHeat * 0.5
+    isFinisherStep &&
+    activeFeats.includes('md_6_4a_cleave_counter_suppression') &&
+    state.heat >= state.maxHeat * 0.5
       ? 1.25
       : 1.0;
   const stepSpecificMult = isStep1
@@ -359,7 +361,11 @@ export function executeBasicAttackShot(
     (loadPenalty?.heatMult ?? 1.0) *
     featMods.heatGenMult;
   state.heat = Math.min(state.maxHeat, state.heat + shotHeat);
-  if (isFinisherStep && activeFeats.includes('overload_cleave') && state.heat >= state.maxHeat * 0.5) {
+  if (
+    isFinisherStep &&
+    activeFeats.includes('md_6_4a_cleave_counter_suppression') &&
+    state.heat >= state.maxHeat * 0.5
+  ) {
     state.heat = Math.max(0, state.heat - 10);
   }
   state.heatDecayDelayTimer = Math.max(state.heatDecayDelayTimer || 0, 0.45);
@@ -383,7 +389,7 @@ export function executeBasicAttackShot(
     martialShotSnap.armorDurShredMult *
     (hasHeavyWpnFeat ? 1.18 : 1.0) *
     (hasSuperHeavyWpnFeat ? 1.2 : 1.0) *
-    (isStealthAmbush && activeFeats.includes('vital_strike') ? 1.3 : 1.0);
+    (isStealthAmbush && activeFeats.includes('md_2_2_half_shaft_anchor') ? 1.3 : 1.0);
   const shieldDmgMult = compStats?.shieldDamageMultiplier ?? 1.0;
 
   // Advance Melee Combo Step & set internal reset timer / deliberate finisher recovery
@@ -650,15 +656,15 @@ export function executeBasicAttackShot(
         ? gemCombatMods.lockedOrStaggeredDamageMult * hwStats.staggerDamageMult
         : 1.0;
       const adaptiveMult = weapon?.adaptiveDamageTypes ? 1.12 : 1.0;
-      const hasAssassinate =
+      const hasExecuteFeat =
         activeFeats.some((f) =>
-          ['angel_of_death', 'quantum_assassin', 'vital_strike'].includes(f)
+          ['angel_of_death', 'md_6_5c_quantum_assassin', 'md_2_2_half_shaft_anchor'].includes(f)
         ) && e.frame.integrity <= e.frame.maxIntegrity * 0.4;
-      const execMult = hasAssassinate ? 1.2 : 1.0;
+      const execMult = hasExecuteFeat ? 1.2 : 1.0;
       let backstabMult = 1.0;
       if (
         activeFeats.some((f) =>
-          ['phantom_strike', 'perfect_ambush', 'vital_strike', 'dimensional_strike'].includes(f)
+          ['phantom_strike', 'md_2_2_half_shaft_anchor', 'md_3_2_pommel_hook_arc', 'md_6_5c_quantum_assassin'].includes(f)
         )
       ) {
         const enemyFaceAng = e.attackAngle ?? 0;
@@ -671,7 +677,7 @@ export function executeBasicAttackShot(
           backstabMult = 1.2;
         }
       }
-      if (activeFeats.includes('cleave_suppression')) {
+      if (activeFeats.includes('md_6_4a_cleave_counter_suppression')) {
         e.vx = (e.vx || 0) * 0.65;
         e.vy = (e.vy || 0) * 0.65;
       }
@@ -695,9 +701,11 @@ export function executeBasicAttackShot(
           : weapon.adaptiveDamageTypes[1]
         : effectiveAction1DamageType;
       const hasDimensionalBypass =
-        isStealthAmbush && activeFeats.includes('dimensional_strike');
+        isStealthAmbush && activeFeats.includes('md_6_5c_quantum_assassin');
       const effectiveHitQuality =
-        isStealthAmbush && activeFeats.includes('perfect_ambush') ? 'sweet' : hitEval.quality;
+        isStealthAmbush && activeFeats.includes('md_6_5c_quantum_assassin')
+          ? 'sweet'
+          : hitEval.quality;
       if (effectiveHitQuality === 'sweet' || backstabMult > 1.0) {
         triggerActiveReactorLoading(state, 'backstab_or_sweet_spot', ctx);
       }
@@ -947,8 +955,8 @@ export function executeBasicAttackShot(
         triggerGorgonsGazeCone(state, ctx, aimAngle);
       }
 
-      // M-06 Radiant Cleave: Melee combo finisher projects a 45px Wave/Pulse arc
-      if (isFinisherStep && activeFeats.includes('radiant_cleave')) {
+      // MD-6.3A Radiant Cleave: Melee combo finisher projects a 180° crescent Wave arc
+      if (isFinisherStep && activeFeats.includes('md_6_3a_radiant_cleave')) {
         state.projectiles.push({
           x: state.x + aim.dx * 10,
           y: state.y + aim.dy * 10,
@@ -1634,11 +1642,11 @@ export function updateProjectiles(
               ].includes(f)
             );
           const beamMult = hasAnchoredFocus ? 1.15 : 1.0;
-          const hasAssassinate =
+          const hasExecuteFeat =
             activeProjFeats.some((f) =>
-              ['angel_of_death', 'quantum_assassin', 'vital_strike'].includes(f)
+              ['angel_of_death', 'md_6_5c_quantum_assassin', 'md_2_2_half_shaft_anchor'].includes(f)
             ) && e.frame.integrity <= e.frame.maxIntegrity * 0.4;
-          const execMult = hasAssassinate ? 1.2 : 1.0;
+          const execMult = hasExecuteFeat ? 1.2 : 1.0;
           if (activeProjFeats.includes('suppression_link')) {
             e.vx = (e.vx || 0) * 0.65;
             e.vy = (e.vy || 0) * 0.65;
@@ -1688,13 +1696,13 @@ export function updateProjectiles(
             (count, color) => ctx.spawnParticles(e.x, e.y, e.z + 8, count, color, ''),
             {
               armorBypassRatio: hitEval.armorBypassRatio,
-              bypassShields: isStealthShot && activeProjFeats.includes('dimensional_strike'),
+              bypassShields: isStealthShot && activeProjFeats.includes('md_6_5c_quantum_assassin'),
               thrPierceDelta: isStealthShot && activeProjFeats.includes('phantom_strike') ? 10 : 0,
               durShredMultiplier:
                 (e.stun > 0 && activeProjFeats.includes('suppression_chainfire') ? 1.25 : 1.0) *
-                (isStealthShot && activeProjFeats.includes('vital_strike') ? 1.3 : 1.0),
+                (isStealthShot && activeProjFeats.includes('md_2_2_half_shaft_anchor') ? 1.3 : 1.0),
               hitQuality:
-                isStealthShot && activeProjFeats.includes('perfect_ambush')
+                isStealthShot && activeProjFeats.includes('md_6_5c_quantum_assassin')
                   ? 'sweet'
                   : hitEval.quality,
               activePhysicalGuard: enemyLoadoutProf.activeFrontalPhysicalGuard,
@@ -1716,7 +1724,7 @@ export function updateProjectiles(
 
           if (
             hitEval.quality === 'sweet' ||
-            (isStealthShot && activeProjFeats.includes('perfect_ambush'))
+            (isStealthShot && activeProjFeats.includes('md_6_5c_quantum_assassin'))
           ) {
             triggerActiveReactorLoading(state, 'ranged_sweetspot_hit', ctx);
             soundSystem.playPowerup();
@@ -1856,13 +1864,13 @@ export function updateProjectiles(
           state.hitstopTimer = hasZeroHitStop ? 0 : Math.max(state.hitstopTimer || 0, 0.05);
           restorePlayerLayer1Shield(state, 14, {
             canReigniteBrokenBasicField:
-              equippedFeats.includes('off_hand_deflection') ||
+              equippedFeats.includes('md_4_2_sidearm_twin_link') ||
               equippedFeats.includes('stabilizer_pulse'),
             restoreGuardPosture: true,
             postureAmount: equippedFeats.includes('stabilizer_pulse') ? 25 : 15,
           });
           const extraKineticVent =
-            isShockDampeningActive && equippedFeats.includes('kinetic_compensation') ? 8 : 0;
+            isShockDampeningActive && equippedFeats.includes('shock_dampening') ? 8 : 0;
           state.heat = Math.max(0, state.heat - (8 + extraKineticVent));
           triggerActiveReactorLoading(state, 'timed_parry', ctx);
           ctx.spawnParticles(state.x, state.y, state.z + 10, 8, '#fde047', '');

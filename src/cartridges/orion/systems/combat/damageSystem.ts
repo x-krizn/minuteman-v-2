@@ -789,11 +789,11 @@ export function buildPlayerDamageLayerOptions(
     (state.isBoosterDashing || state.isContinuousBoosting) &&
     equipped.includes('momentum_guard') &&
     (state.shields.physicalGuardValue || 0) > 0;
-  const isFiringWithGuardedFire =
+  const isAttackingWithGuardedStrikes =
     (state.activeSkillSlot !== null || state.activeActionId !== null) &&
-    equipped.includes('guarded_fire') &&
+    equipped.includes('md_4_3_shield_wall_sync') &&
     (state.shields.physicalGuardValue || 0) > 0;
-  const passiveGuardActive = isDashingWithMomentumGuard || isFiringWithGuardedFire;
+  const passiveGuardActive = isDashingWithMomentumGuard || isAttackingWithGuardedStrikes;
 
   return {
     defenderStability: playerProf.stability,
@@ -1066,7 +1066,7 @@ export function resolveEnemyMeleeAttacks(
           const compGuardMitigationMult = blockWpnMod?.guardMitigationMultiplier ?? 1.0;
 
           const hasOffHandDeflection = equipped.some((f) =>
-            ['off_hand_deflection', 'cqc_deflection', 'feat_def_09'].includes(f)
+            ['md_4_2_sidearm_twin_link', 'md_1_2_shield_bash'].includes(f)
           );
           const hasStabilizerPulse = equipped.includes('stabilizer_pulse');
           const specEval = evaluateActiveSpecialistStance(state);
@@ -1123,11 +1123,10 @@ export function resolveEnemyMeleeAttacks(
               triggerGorgonsGazeCone(state, ctx, gazeAngle);
             }
 
-            // Balmung (PERFECT_BLOCK_MELEE_AUTO_COUNTER), M-04 Attrition Riposte, or M-05 Cleave Counter
+            // Balmung (PERFECT_BLOCK_MELEE_AUTO_COUNTER) or MD-6.4A Cleave Counter & Suppression
             if (
               activeHooks.has('PERFECT_BLOCK_MELEE_AUTO_COUNTER') ||
-              equipped.includes('attrition_riposte') ||
-              equipped.includes('cleave_counter')
+              equipped.includes('md_6_4a_cleave_counter_suppression')
             ) {
               const riposteAngle = Math.atan2(e.y - state.y, e.x - state.x);
               state.bladeTrails = state.bladeTrails || [];

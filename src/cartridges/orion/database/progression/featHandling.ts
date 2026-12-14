@@ -38,7 +38,7 @@ import {
 } from './specialistStances';
 
 /**
- * Keyed lookup map of all 113 canonical Frame Feats (`90` Core + `22` Specialist + `knights_oath`) by feat ID,
+ * Keyed lookup map of all `v2.2.0` canonical Frame Feats (`71` System Tree + `25` Martial Discipline + `18` Specialist + `18` Grandmaster + `2` Legendary Overrides + `knights_oath`),
  * plus legacy ID aliases for save compatibility.
  */
 export const CANONICAL_FRAME_FEAT_REGISTRY: Record<string, FrameFeatDefinition> = (() => {
@@ -54,51 +54,9 @@ export const CANONICAL_FRAME_FEAT_REGISTRY: Record<string, FrameFeatDefinition> 
 })();
 
 /**
- * Re-exported canonical 113-node Frame Feat catalog and chain utilities.
+ * Re-exported canonical `v2.2.0` Frame Feat catalog and chain utilities.
  */
 export { CANONICAL_FRAME_FEAT_CATALOG, FEAT_CHAIN_NAMES, normalizeCanonicalFeatId };
-
-/**
- * Macro-hemisphere archetype umbrella metadata (`Fighter`, `Scholar`, `Rogue`).
- */
-export interface ConstellationUmbrellaMeta {
-  id: ConstellationUmbrellaId;
-  label: string;
-  sectors: [PilotSkillId, PilotSkillId];
-  color: string;
-  summary: string;
-  theme: string;
-}
-
-/**
- * Canonical 3 Macro-Hemispheres / Archetype Umbrellas (`Project Orion — Feat System & Constellation Overhaul.md` §2 & §7).
- */
-export const CONSTELLATION_UMBRELLAS: ConstellationUmbrellaMeta[] = [
-  {
-    id: 'Fighter',
-    label: 'FIGHTER UMBRELLA (WAR + GRD)',
-    sectors: ['Warrior', 'Guardian'],
-    color: '#38bdf8',
-    summary: 'Directional Guard, Polearm/Shield Walls, Booster Kinetics & Dual-Wield Ripostes',
-    theme: 'Directional Guard, Polearm/Shield Walls, Booster Kinetics & Dual-Wield Ripostes',
-  },
-  {
-    id: 'Scholar',
-    label: 'SCHOLAR UMBRELLA (WIZ + CLR)',
-    sectors: ['Wizard', 'Cleric'],
-    color: '#eab308',
-    summary: 'Sustained Beams, Overcharge, Barrier Harmonics, Triage Pulses & Martyrdom',
-    theme: 'Sustained Beams, Overcharge, Barrier Harmonics, Triage Pulses & Martyrdom',
-  },
-  {
-    id: 'Rogue',
-    label: 'ROGUE UMBRELLA (MRD + ROG)',
-    sectors: ['Marauder', 'Rogue'],
-    color: '#f43f5e',
-    summary: 'Cloak Ambush, Self-Only Greedy Siphon, Phase-Shift, Siege Mass & Reactor Overclock',
-    theme: 'Cloak Ambush, Self-Only Greedy Siphon, Phase-Shift, Siege Mass & Reactor Overclock',
-  },
-];
 
 /**
  * Discipline arm metadata for the 6-Sector Hexagonal Feat Constellation (`N`, `NE`, `SE`, `S`, `SW`, `NW`).
@@ -180,10 +138,7 @@ export const CONSTELLATION_DISCIPLINE_ARMS: DisciplineArmMeta[] = [
   },
 ];
 
-/**
- * Concentric ring radii (`px` in SVG constellation coordinates) for `Tier I` through `Tier V`.
- */
-export const CONSTELLATION_TIER_RADII: Record<FeatTier, number> = {
+const CONSTELLATION_TIER_RADII: Record<FeatTier, number> = {
   I: 74,
   II: 132,
   III: 192,
@@ -197,7 +152,7 @@ export const CONSTELLATION_TIER_RADII: Record<FeatTier, number> = {
 export type FeatEquipmentHandlingRole = 'prerequisite' | 'proficiency';
 
 /**
- * Plotted node descriptor for one of the 113 canonical feats on the 6-Sector Hexagonal Constellation.
+ * Indexed metadata descriptor for each canonical `v2.2.0` feat node consumed by the Satchel `FEATS` tree and inspector.
  */
 export interface FeatConstellationNode {
   index: number;
@@ -217,20 +172,6 @@ export interface FeatConstellationNode {
   handlingRole: FeatEquipmentHandlingRole;
   handlingSummary: string;
   targetEquipmentClasses: string[];
-}
-
-/**
- * Directed constellation edge connecting two `FeatConstellationNode` entries inside one of the 18 selective chains (`C-01..C-18`).
- */
-export interface FeatConstellationEdge {
-  fromFeatId: string;
-  toFeatId: string;
-  chainId: FeatChainId;
-  chainName: string;
-  fromStep: number;
-  toStep: number;
-  kind: 'spine' | 'branch' | 'bridge';
-  color: string;
 }
 
 /**
@@ -262,15 +203,10 @@ export interface FeatChainPrerequisiteEvaluation {
 }
 
 /**
- * Evaluates whether a feat's selective chain prerequisite (`C-01..C-18`) is satisfied (`Rule P-02` & `Rule P-04`):
- * - Entry nodes (`chainStep === 1`), Standalone Core Feats, Campaign Reward Feats, and all 22 Specialist Martial Stances require **zero** prerequisite feats.
- * - Escalation nodes (`chainStep >= 2`) unlock as soon as **any earlier feat (`step < feat.chainStep`) in the same `chainId`** is socketed, permitting tier jumps (`Tier I → III` or `Tier I → IV`).
- */
-/**
- * Evaluates whether a feat's selective prerequisite (`Trees 0–5` & `Bucket A: M-01..M-15`) is satisfied (`Rule P-02` & `Rule P-04`):
- * - Entry nodes (`0.1..0.3`, `1.0`, `2.0`, `3.0`, `4.0`, `5.0`, `M-01`, `M-03`, `M-06`, `M-09`), Campaign Reward Feats (`knights_oath`), and all Bucket B Martial Codices (`S-01..S-19`) require **zero** prerequisite feats.
- * - Nodes with `prerequisiteFeatIds` (AND prerequisites, e.g. `2.A2 + 3.1` or `0.1 + 0.4`) require **all** listed parent feats to be socketed (or an earlier feat in the same `chainId` under `Rule P-02` tier-jumping when `prerequisiteFeatIds` is a single spine step).
- * - Nodes with `anyPrerequisiteFeatIds` (OR prerequisites, e.g. `2.A3 or 2.X1` or `M-03 or M-01`) require **any one** of the listed parent feats to be socketed.
+ * Evaluates whether a feat's selective prerequisite (`Trees 0–5`, Domain I `MD-1.1..MD-6.5C`, and Domain II `S-01..S-18` / `G-01..G-18`) is satisfied (`Rule P-02` & `Rule P-04`):
+ * - Entry nodes (`0.1..0.3`, `1.0`, `2.0`, `3.0`, `4.0`, `5.0`, `MD-1.1`, `MD-2.1`, `MD-3.1`, `MD-4.1`, `MD-5.1`, `MD-6.1`), Campaign Reward Feats (`knights_oath`), and intrinsic Legendary Codex overrides (`S-19`, `S-19B`) require **zero** prerequisite feats.
+ * - Nodes with `prerequisiteFeatIds` (AND prerequisites, e.g. `2.A2 + 3.1` or `S-01` → `G-01`) require **all** listed parent feats to be socketed (or an earlier feat in the same `chainId` under `Rule P-02` tier-jumping when `prerequisiteFeatIds` is a single spine step).
+ * - Nodes with `anyPrerequisiteFeatIds` (OR prerequisites, e.g. `2.A3 or 2.X1` or `MD-2.2 or MD-3.2`) require **any one** of the listed parent feats to be socketed, and compound `AND + (OR)` nodes (e.g. `MD-4.3`, `MD-4.4`, `MD-5.4`) require both checks to pass.
  */
 export function evaluateFeatChainPrerequisite(
   state: OrionState,
@@ -547,9 +483,17 @@ export const PREREQUISITE_HANDLING_FEAT_MAP: Record<
     summary: 'Tree 1 Apex [4.2] (Req: 4.0 Super-Heavy Frame only): Clears Super-Heavy Ordnance & 2H Siege Weapons',
     classes: ['Siege Weapons', 'Heavy Weapons', 'Impact & Axes', 'Carriers & Munitions'],
   },
-  shield_charge: {
-    summary: 'Bucket A [M-01]: Forward Dash/Sprint While Blocking Slams with 1.4x Charge Mass',
+  md_1_1_vanguard_guard: {
+    summary: 'Martial Spine [MD-1.1]: +12 Stability & +10% Guarded Glide Speed During Mode A Guard',
+    classes: ['Shields', 'Spears', 'Blades: Straight'],
+  },
+  md_1_2_shield_bash: {
+    summary: 'Martial Spine [MD-1.2]: Unlocks Shield Charge on Action 3 (+25% Impulse J, 1.2s Stun) & +0.05s Parry Window',
     classes: ['Shields', 'Spears'],
+  },
+  md_2_4_single_arm_gyro_torque: {
+    summary: 'Martial Spine [MD-2.4]: Unlocks 1H Grip for Torque-Limited 2H Melee Weapons (+12% Windup, -15% Impulse J)',
+    classes: ['Spears', 'Blades: Straight', 'Blades: Curved', 'Impact & Axes'],
   },
   siege_outrigger: {
     summary: 'Tree 0 [0.14]: Stationary 0.75s Outriggers Eliminate Recoil & Prevent Knockback',
@@ -568,7 +512,7 @@ export const PREREQUISITE_HANDLING_FEAT_MAP: Record<
     classes: ['Casters', 'Bows', 'Carriers & Munitions'],
   },
   sidearm_twin_link: {
-    summary: 'Tree 5 [5.A1]: Queues Synchronized Off-Hand Sidearm Assist Strike at 40% BCU',
+    summary: 'Tree 5 [5.A1] (Unpaired Dual-Wield): Queues Synchronized Off-Hand Sidearm Assist Strike at 40% BCU',
     classes: ['Blades: Straight', 'Blades: Curved', 'Casters'],
   },
   suppression_link: {
@@ -579,20 +523,28 @@ export const PREREQUISITE_HANDLING_FEAT_MAP: Record<
     summary: 'Tree 5 [5.B2]: Stacking +25% Armor DUR Shred & -30% Reload vs Suppressed Targets',
     classes: ['Carriers & Munitions', 'Casters'],
   },
-  guarded_fire: {
-    summary: 'Bucket A [M-02]: Firing 1H Ranged/Caster Weapons While Maintaining Mode A Block',
-    classes: ['Shields', 'Casters', 'Bows'],
+  md_4_1_ambidextrous_balance: {
+    summary: 'Martial Spine [MD-4.1] (Paired or Unpaired Dual-Wield): -30% Weapon Swap & +10% Follow-Up Tempo',
+    classes: ['Blades: Straight', 'Blades: Curved', 'Casters'],
   },
-  off_hand_deflection: {
-    summary: 'Bucket A [M-03]: Unlocks Manual Block/Parry Toggle & +0.08s Parry Window',
-    classes: ['Blades: Straight', 'Blades: Curved', 'Shields'],
+  md_4_2_sidearm_twin_link: {
+    summary: 'Martial Spine [MD-4.2] (Paired or Unpaired Dual-Wield): 0.45x Off-Hand Follow-Up & Manual Guard/Parry Toggle',
+    classes: ['Blades: Straight', 'Blades: Curved', 'Casters'],
   },
-  radiant_cleave: {
-    summary: 'Bucket A [M-06]: 4.5m Crescent Arclight Wave (+25% Wave DMG) on Melee Finishers',
+  md_4_3_shield_wall_sync: {
+    summary: 'Martial Spine [MD-4.3]: Guarded Strikes Maintain 50% Frontal Shield Mitigation During A1/A2 Attacks',
+    classes: ['Shields', 'Spears', 'Blades: Straight', 'Impact & Axes'],
+  },
+  md_4_4_hybrid_steel_salvo: {
+    summary: 'Martial Spine [MD-4.4] (Unpaired Dual-Wield): Melee Finisher Empowers Off-Hand Salvo (+20% BCU, -40% Heat)',
+    classes: ['Blades: Straight', 'Blades: Curved', 'Casters'],
+  },
+  md_6_3a_radiant_cleave: {
+    summary: 'Martial Spine [MD-6.3A]: 180° Crescent Arclight Wave (52px, 0.55x BCU Wave) on Melee Finishers & Action 5',
     classes: ['Spears', 'Blades: Straight', 'Impact & Axes'],
   },
   main_weapon_twin_link: {
-    summary: 'Tree 5 [5.A2]: Dual-Wielded 1H Weapons Fire/Strike in Parallel (+22% Volley BCU)',
+    summary: 'Tree 5 [5.A2] (Paired Dual-Wield): Twin Same-Type 1H Weapons Fire/Strike in Parallel (+22% Volley BCU)',
     classes: ['Casters', 'Spears', 'Blades: Straight', 'Impact & Axes'],
   },
   unyielding_bulwark: {
@@ -707,7 +659,8 @@ function inferEquipmentClassesForFeat(feat: FrameFeatDefinition): {
 }
 
 /**
- * Deterministic 6-Sector Polar Hex Constellation Layout (`104` unlockable nodes + `S-19 Balmung` + `knights_oath` at `(0,0)`).
+ * Deterministic indexed catalog of all `v2.2.0` Frame Feats (`71` System Tree + `25` Martial Disciplines + `18` Specialists + `18` Grandmasters + `2` Legendary Overrides + `knights_oath`)
+ * with discipline colors, equipment handling classifications, and target equipment classes.
  */
 export const FEAT_CONSTELLATION_NODES: FeatConstellationNode[] = (() => {
   const nodes: FeatConstellationNode[] = [];
@@ -802,59 +755,10 @@ export const FEAT_CONSTELLATION_NODES: FeatConstellationNode[] = (() => {
   return nodes;
 })();
 
-/**
- * Selective Chain Constellation Edges (`Rule P-04: Selective Chain Links — No Spaghetti Web`).
- * Connects explicit parent-child prerequisites (`prerequisiteFeatId`, `prerequisiteFeatIds`, `anyPrerequisiteFeatIds`)
- * across `Trees 0–5` and `Bucket A (M-01..M-15)`.
- * Bucket B Martial Codices (`S-01..S-19`) have zero prerequisite edges.
- */
-export const FEAT_CONSTELLATION_EDGES: FeatConstellationEdge[] = (() => {
-  const edges: FeatConstellationEdge[] = [];
-  const nodeById = new Map(FEAT_CONSTELLATION_NODES.map((n) => [n.feat.id, n]));
-  const seenEdgeKeys = new Set<string>();
-
-  for (const targetNode of FEAT_CONSTELLATION_NODES) {
-    const feat = targetNode.feat;
-    const parentIds = new Set<string>();
-    if (feat.prerequisiteFeatId) parentIds.add(feat.prerequisiteFeatId);
-    for (const pid of feat.prerequisiteFeatIds || []) parentIds.add(pid);
-    for (const pid of feat.anyPrerequisiteFeatIds || []) parentIds.add(pid);
-
-    for (const rawPid of parentIds) {
-      const normPid = normalizeCanonicalFeatId(rawPid);
-      const sourceNode = nodeById.get(normPid);
-      if (!sourceNode) continue;
-      const edgeKey = `${sourceNode.feat.id}->${targetNode.feat.id}`;
-      if (seenEdgeKeys.has(edgeKey)) continue;
-      seenEdgeKeys.add(edgeKey);
-      const chainId: FeatChainId = feat.chainId || sourceNode.feat.chainId || 'C-01';
-      edges.push({
-        fromFeatId: sourceNode.feat.id,
-        toFeatId: targetNode.feat.id,
-        chainId,
-        chainName: FEAT_CHAIN_NAMES[chainId] || feat.branchLabel || 'System Tree Link',
-        fromStep: sourceNode.feat.chainStep || 1,
-        toStep: targetNode.feat.chainStep || 2,
-        kind:
-          sourceNode.feat.catalogGroup &&
-          targetNode.feat.catalogGroup &&
-          sourceNode.feat.catalogGroup !== targetNode.feat.catalogGroup
-            ? 'bridge'
-            : parentIds.size > 1
-              ? 'branch'
-              : 'spine',
-        color: targetNode.armColor || '#38bdf8',
-      });
-    }
-  }
-
-  return edges;
-})();
-
-// ─── §6. EMERGENT HISTORICAL META-CLASSES (BOTTOM-UP BUILD SYNTHESIS) ────────
+// ─── EMERGENT HISTORICAL META-CLASSES (BOTTOM-UP BUILD SYNTHESIS) ───────────
 
 /**
- * Definition of one of the 13 Emergent Historical Meta-Classes (`Project Orion — Feat System & Constellation Overhaul.md` §6).
+ * Definition of one of the 13 Emergent Historical Meta-Classes synthesized from socketed `v2.2.0` feats and gear.
  */
 export interface EmergentMetaClassDefinition {
   id: string;
@@ -881,10 +785,11 @@ export const EMERGENT_META_CLASS_CATALOG: EmergentMetaClassDefinition[] = [
       'Chivalric Armizare frontline duelist combining directional shield guard, half-sword plate thrusts, and parry ripostes.',
     signatureFeatIds: [
       'knightly_bastard_specialist',
-      'shield_charge',
-      'guarded_fire',
-      'off_hand_deflection',
-      'attrition_riposte',
+      'sword_buckler_specialist',
+      'md_1_2_shield_bash',
+      'md_2_3_versatile_grip',
+      'md_4_3_shield_wall_sync',
+      'md_6_4a_cleave_counter_suppression',
       'unyielding_bulwark',
       'hardening_light',
       'knights_oath',
@@ -898,19 +803,19 @@ export const EMERGENT_META_CLASS_CATALOG: EmergentMetaClassDefinition[] = [
     primaryUmbrellas: ['Fighter', 'Scholar'],
     typicalLoadAndGear: 'Heavy · Mace/Sword + Shield/Ward + Support Reactor',
     historicalDoctrine:
-      'Sanctified frontline hospitaller who anchors the battle line with consecrated ground, cleansing sweeps, and martyrdom absorption.',
+      'Sanctified frontline hospitaller who anchors the battle line with consecrated barriers, radiant cleaves, and martyrdom absorption.',
     signatureFeatIds: [
       'scepter_orb_specialist',
       'wake_stabilizer',
-      'sanctified_wake',
-      'consecrated_slipstream',
-      'radiant_cleave',
-      'purification_sweep',
-      'benediction_pulse',
-      'consecrated_ground',
+      'guardians_dash',
+      'inertia_management',
+      'md_6_3a_radiant_cleave',
+      'md_6_4b_judgment_battery',
+      'convergence_field',
+      'barrier_network',
       'selfless_sacrifice',
-      'martyrdom_transcendent',
-      'reactive_healing',
+      'martyrs_resolve',
+      'radiant_ward_flare',
     ],
     preferredWeaponTypes: ['Mace', 'Hammer', 'Cudgel', 'Corona', 'Heater'],
   },
@@ -924,8 +829,11 @@ export const EMERGENT_META_CLASS_CATALOG: EmergentMetaClassDefinition[] = [
       'Macedonian & Hellenic shield-wall phalangite locking down approach corridors with over-rim sarissa reach and anchored stability.',
     signatureFeatIds: [
       'phalanx_specialist',
-      'spear_shield_specialist',
+      'spear_buckler_specialist',
       'legionary_specialist',
+      'md_1_1_vanguard_guard',
+      'md_2_2_half_shaft_anchor',
+      'md_4_3_shield_wall_sync',
       'shock_dampening',
       'stabilizer_pulse',
       'siege_ward',
@@ -945,8 +853,9 @@ export const EMERGENT_META_CLASS_CATALOG: EmergentMetaClassDefinition[] = [
     signatureFeatIds: [
       'cataphract_specialist',
       'legionary_specialist',
+      'md_1_2_shield_bash',
+      'md_2_4_single_arm_gyro_torque',
       'shock_dampening',
-      'kinetic_compensation',
       'inertia_management',
       'overclock_guard',
       'salvo_link',
@@ -964,7 +873,9 @@ export const EMERGENT_META_CLASS_CATALOG: EmergentMetaClassDefinition[] = [
       'Doppelsöldner shock-trooper wielding two-handed great blades and axes through volatile reactor overclocks and high-impulse cleaves.',
     signatureFeatIds: [
       'zweihander_specialist',
-      'shield_breaker_specialist',
+      'landsknecht_doppelsoldner_specialist',
+      'md_3_2_pommel_hook_arc',
+      'md_6_3a_radiant_cleave',
       'deft_advance',
       'dash_strike',
       'reactive_overload',
@@ -984,11 +895,11 @@ export const EMERGENT_META_CLASS_CATALOG: EmergentMetaClassDefinition[] = [
       'Heavy axe-and-shield vanguard hooking enemy guards open to shred Layer 2 Armor durability while shrugging off counter-strikes.',
     signatureFeatIds: [
       'viking_raider_specialist',
-      'shield_breaker_specialist',
+      'kaad_chuek_specialist',
+      'md_3_3_guard_hook_drawn_edge',
+      'md_4_3_shield_wall_sync',
+      'md_6_4a_cleave_counter_suppression',
       'shock_dampening',
-      'kinetic_compensation',
-      'guarded_fire',
-      'overload_cleave',
       'attrition_guard',
       'unyielding_bulwark',
       'salvo_link',
@@ -1011,8 +922,8 @@ export const EMERGENT_META_CLASS_CATALOG: EmergentMetaClassDefinition[] = [
       'deft_advance',
       'dash_strike',
       'sidearm_twin_link',
-      'attrition_riposte',
-      'cleave_counter',
+      'md_4_2_sidearm_twin_link',
+      'md_6_4a_cleave_counter_suppression',
       'main_weapon_twin_link',
     ],
     preferredWeaponTypes: ['Katana', 'Odachi', 'Wakizashi', 'Long Bow', 'Recurve Bow'],
@@ -1024,7 +935,7 @@ export const EMERGENT_META_CLASS_CATALOG: EmergentMetaClassDefinition[] = [
     primaryUmbrellas: ['Rogue', 'Scholar'],
     typicalLoadAndGear: 'Light · Wakizashi / Cinquedea + Mobility Kit [B] Phase/Concealment',
     historicalDoctrine:
-      'Phase-shifting infiltrator chaining shadow-step ambushes, cover-piercing phase blinks, and phase echo returns.',
+      'Phase-shifting infiltrator chaining shadow-step ambushes, cover-piercing phase blinks, and Quantum Assassin executions.',
     signatureFeatIds: [
       'daisho_specialist',
       'dynamic_engagement',
@@ -1032,11 +943,11 @@ export const EMERGENT_META_CLASS_CATALOG: EmergentMetaClassDefinition[] = [
       'shadow_sanctuary',
       'phase_step',
       'phase_traversal',
-      'phase_echo',
+      'inertia_management',
       'phantom_strike',
       'phase_beam',
       'void_strike',
-      'dimensional_strike',
+      'md_6_5c_quantum_assassin',
       'spectral_volley',
     ],
     preferredWeaponTypes: ['Wakizashi', 'Cinquedea', 'Katana', 'Short Bow'],
@@ -1048,7 +959,7 @@ export const EMERGENT_META_CLASS_CATALOG: EmergentMetaClassDefinition[] = [
     primaryUmbrellas: ['Rogue', 'Fighter'],
     typicalLoadAndGear: 'Light / Medium · Recurve/Long Bow + Quiver/Yebira',
     historicalDoctrine:
-      'High-mobility ranged skirmisher alternating between thumb-draw backstep volleys and stationary cloaked Phantom Sniper precision shots.',
+      'High-mobility ranged skirmisher alternating between Cantabrian backstep volleys and heavy piercing precision draws.',
     signatureFeatIds: [
       'mounted_archer_specialist',
       'longbow_specialist',
@@ -1056,10 +967,10 @@ export const EMERGENT_META_CLASS_CATALOG: EmergentMetaClassDefinition[] = [
       'dynamic_engagement',
       'backstep',
       'shadow_step',
-      'arcane_ambush',
-      'assassinate',
-      'perfect_ambush',
-      'phantom_sniper',
+      'md_5_1_sightline_nock',
+      'md_5_2_cantabrian_glide',
+      'md_5_3_heavy_draw_trajectory',
+      'surgical_precision',
     ],
     preferredWeaponTypes: ['Recurve Bow', 'Reflex Bow', 'Composite Bow', 'Long Bow', 'Quiver', 'Yebira'],
   },
@@ -1074,6 +985,7 @@ export const EMERGENT_META_CLASS_CATALOG: EmergentMetaClassDefinition[] = [
     signatureFeatIds: [
       'pistol_cutlass_specialist',
       'rapier_dagger_specialist',
+      'md_4_4_hybrid_steel_salvo',
       'shadow_step',
       'healing_shadow',
       'shadow_siphon',
@@ -1089,17 +1001,18 @@ export const EMERGENT_META_CLASS_CATALOG: EmergentMetaClassDefinition[] = [
     primaryUmbrellas: ['Fighter', 'Scholar'],
     typicalLoadAndGear: 'Light / Medium · Arming Sword/Katana + Arc/Beam Caster',
     historicalDoctrine:
-      'Hybrid blade-and-conduit tactician weaving close-quarters sword strikes into overcharged arclight beams and singularity fields.',
+      'Hybrid blade-and-conduit tactician weaving close-quarters sword strikes into overcharged arclight beams and Radiant Barrages.',
     signatureFeatIds: [
       'battlemage_specialist',
+      'md_4_4_hybrid_steel_salvo',
+      'md_6_3b_radiant_barrage',
       'phase_step',
       'phase_traversal',
       'anchored_focus',
-      'sustained_channeling',
       'overcharge',
       'arcane_mastery',
       'arcane_annihilation',
-      'empowered_singularity',
+      'infinite_wellspring',
     ],
     preferredWeaponTypes: ['Arming Sword', 'Bastard Sword', 'Katana', 'Beam Caster', 'Arc Caster'],
   },
@@ -1110,17 +1023,17 @@ export const EMERGENT_META_CLASS_CATALOG: EmergentMetaClassDefinition[] = [
     primaryUmbrellas: ['Scholar'],
     typicalLoadAndGear: 'Light / Medium · Partisan/Stellar Caster + Mote/Corona',
     historicalDoctrine:
-      'Deep Scholar channeler mastering reactor overflow, barrier networks, and 800% Arcane Annihilation convergence discharges.',
+      'Deep Scholar channeler mastering reactor overflow, barrier networks, and Arcane Annihilation convergence discharges.',
     signatureFeatIds: [
       'manacore_staff_specialist',
+      'md_5_5_channeling_fulcrum',
       'artillery_assist',
-      'recoil_anchor',
+      'siege_outrigger',
       'anchored_focus',
-      'sustained_channeling',
       'convergence_field',
       'font_of_power',
       'barrier_network',
-      'mass_restoration',
+      'energy_redistribution',
       'arcane_annihilation',
       'infinite_wellspring',
     ],
@@ -1133,12 +1046,14 @@ export const EMERGENT_META_CLASS_CATALOG: EmergentMetaClassDefinition[] = [
     primaryUmbrellas: ['Rogue', 'Fighter'],
     typicalLoadAndGear: 'Heavy · Blast/Meteoric Caster + Rack/Battery',
     historicalDoctrine:
-      'Combined-arms artillery officer saturating the battlefield with multi-lock dorsal racks, suppression chainfire, and avalanche salvos.',
+      'Combined-arms artillery officer saturating the battlefield with multi-lock dorsal racks, suppression chainfire, and Lightstorm Convergence.',
     signatureFeatIds: [
       'artillery_battery_specialist',
       'repeating_arbalest_specialist',
+      'md_5_4_cyclic_feed_salvo',
+      'md_6_5a_salvo_link',
+      'md_6_5b_lightstorm_convergence',
       'artillery_assist',
-      'recoil_anchor',
       'siege_outrigger',
       'suppression_link',
       'suppression_chainfire',
@@ -1340,19 +1255,24 @@ function getRelevantFeatIdsForWeapon(w: WeaponDefinition): string[] {
     );
   }
   if (isTwoHandWeapon(w)) {
-    ids.push('tree1_superheavy_weapons', 'main_weapon_twin_link', 'salvo_link', 'radiant_cleave');
+    ids.push(
+      'tree1_superheavy_weapons',
+      'md_2_4_single_arm_gyro_torque',
+      'md_6_3a_radiant_cleave',
+      'salvo_link'
+    );
   }
 
   switch (cat) {
     case 'Shields':
       ids.push(
         'shock_dampening',
-        'kinetic_compensation',
-        'shield_charge',
+        'md_1_1_vanguard_guard',
+        'md_1_2_shield_bash',
+        'md_4_3_shield_wall_sync',
         'stabilizer_pulse',
-        'guarded_fire',
         'radiant_ward_flare',
-        'protectors_aura',
+        'barrier_network',
         'hardening_light'
       );
       break;
@@ -1362,40 +1282,45 @@ function getRelevantFeatIdsForWeapon(w: WeaponDefinition): string[] {
         'backstep',
         'surgical_precision',
         'anchored_focus',
-        'backstab_mastery',
-        'assassinate',
-        'phantom_sniper'
+        'md_5_1_sightline_nock',
+        'md_5_2_cantabrian_glide',
+        'md_5_3_heavy_draw_trajectory'
       );
       break;
     case 'Casters':
       ids.push(
         'artillery_assist',
-        'recoil_anchor',
+        'siege_outrigger',
         'anchored_focus',
-        'sustained_channeling',
+        'md_5_1_sightline_nock',
+        'md_5_5_channeling_fulcrum',
         'suppression_link',
         'phase_beam',
         'overcharge',
         'arcane_mastery',
-        'purification_sweep'
+        'convergence_field'
       );
       break;
     case 'Spears':
       ids.push(
         'shock_dampening',
         'deft_advance',
-        'shield_charge',
-        'radiant_cleave',
-        'overload_cleave',
-        'cleave_suppression'
+        'md_2_1_measured_reach',
+        'md_2_2_half_shaft_anchor',
+        'md_2_3_versatile_grip',
+        'md_4_3_shield_wall_sync',
+        'md_6_3a_radiant_cleave',
+        'md_6_4a_cleave_counter_suppression'
       );
       break;
     case 'Impact & Axes':
       ids.push(
         'artillery_assist',
         'shock_dampening',
-        'reactive_healing',
-        'radiant_cleave',
+        'md_3_1_edge_alignment',
+        'md_3_2_pommel_hook_arc',
+        'md_3_3_guard_hook_drawn_edge',
+        'md_6_3a_radiant_cleave',
         'overclock_guard'
       );
       break;
@@ -1405,8 +1330,10 @@ function getRelevantFeatIdsForWeapon(w: WeaponDefinition): string[] {
         'shadow_step',
         'deft_advance',
         'sidearm_twin_link',
-        'off_hand_deflection',
-        'backstab_mastery'
+        'md_3_3_guard_hook_drawn_edge',
+        'md_4_1_ambidextrous_balance',
+        'md_4_2_sidearm_twin_link',
+        'md_4_4_hybrid_steel_salvo'
       );
       break;
     case 'Blades: Straight':
@@ -1416,18 +1343,20 @@ function getRelevantFeatIdsForWeapon(w: WeaponDefinition): string[] {
         'dash_strike',
         'phantom_strike',
         'sidearm_twin_link',
-        'off_hand_deflection',
-        'cleave_counter'
+        'md_2_3_versatile_grip',
+        'md_4_2_sidearm_twin_link',
+        'md_6_4a_cleave_counter_suppression'
       );
       break;
     case 'Carriers & Munitions':
       ids.push(
         'artillery_assist',
-        'recoil_anchor',
         'siege_outrigger',
+        'md_5_4_cyclic_feed_salvo',
+        'md_6_5a_salvo_link',
+        'md_6_5b_lightstorm_convergence',
         'suppression_chainfire',
         'guardians_interference',
-        'disruption_field',
         'salvo_link',
         'multi_lock_array'
       );
@@ -1467,23 +1396,36 @@ function getRelevantFeatIdsForHardware(hw: CanonicalHardwareItemDefinition): str
     );
   }
   if (hw.armorType === 'Hardened' || hw.armorType === 'Layered') {
-    ids.push('tree1_heavy_armor', 'tree1_superheavy_armor', 'shock_dampening', 'attrition_guard', 'overclock_guard', 'protectors_aura');
+    ids.push(
+      'tree1_heavy_armor',
+      'tree1_superheavy_armor',
+      'shock_dampening',
+      'attrition_guard',
+      'overclock_guard',
+      'barrier_network'
+    );
   }
   if (hw.reactorFamily === 'Mana') {
-    ids.push('wake_stabilizer', 'sanctified_wake', 'protectors_aura', 'reactive_healing', 'radiant_overflow');
+    ids.push(
+      'wake_stabilizer',
+      'guardians_dash',
+      'barrier_network',
+      'convergence_field',
+      'radiant_overflow'
+    );
   } else if (hw.reactorFamily === 'Ether') {
     ids.push('phase_step', 'shadow_step', 'anchored_focus', 'overcharge', 'phantom_strike');
   } else if (hw.reactorFamily === 'Ichor') {
     ids.push('dynamic_engagement', 'artillery_assist', 'overclock_guard', 'core_overclock');
   }
   if (hw.slot === 'legs') {
-    ids.push('dynamic_engagement', 'shadow_step', 'recoil_anchor');
+    ids.push('dynamic_engagement', 'shadow_step', 'siege_outrigger');
   }
   if (hw.slot === 'optics' || hw.slot === 'sensoryA' || hw.slot === 'sensoryB') {
     ids.push('surgical_precision', 'anchored_focus', 'multi_lock_array');
   }
   if (ids.length === 0) {
-    ids.push('dynamic_engagement', 'shock_dampening', 'shield_charge');
+    ids.push('dynamic_engagement', 'shock_dampening', 'md_1_1_vanguard_guard');
   }
   return Array.from(new Set(ids));
 }

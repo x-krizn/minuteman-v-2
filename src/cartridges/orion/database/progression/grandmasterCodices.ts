@@ -10,7 +10,7 @@
  * the canonical `v2.2.0` Tier IV Specialist prerequisite bridge metadata (`S-01`..`S-18`),
  * the 4 expanded Historical Specialist Stances (`S-01 Sword & Buckler`, `S-02 Spear & Buckler`,
  * `S-06 Legionary`, `S-14 Mounted Archer`), and `S-19 Masamune & Muramasa Twin-Soul`
- * (`docs/Equipment and Martial Codices System Update.md` §3.3).
+ * (`src/cartridges/orion/docs/EQUIPMENT_AND_FEATS.md` §10).
  *
  * Wiring:
  * - `src/cartridges/orion/database/progression/specialistStances.ts` (merges `V220_SPECIALIST_PAIR_METADATA`, `S-19 Twin-Soul`, and Grandmaster action upgrades)

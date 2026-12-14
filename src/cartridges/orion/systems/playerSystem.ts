@@ -2103,9 +2103,9 @@ export function triggerActiveReactorLoading(
 
     case 'melee_hit':
       if (
-        activeFeats.includes('attrition_riposte') ||
-        activeFeats.includes('cleave_counter') ||
-        activeFeats.includes('overload_cleave')
+        activeFeats.includes('md_6_4a_cleave_counter_suppression') ||
+        activeFeats.includes('md_6_4b_judgment_battery') ||
+        activeFeats.includes('md_3_1_edge_alignment')
       ) {
         energyGain += 4;
       }
@@ -2169,7 +2169,7 @@ export function triggerActiveReactorLoading(
         triggerLabel = 'HARMONIC CYCLER (+11 E / -5 HT)';
       }
       if (
-        activeFeats.includes('off_hand_deflection') ||
+        activeFeats.includes('md_4_2_sidearm_twin_link') ||
         activeFeats.includes('guardians_interference')
       ) {
         energyGain += 18 + sys.energyPerCycle;
@@ -3504,7 +3504,7 @@ export function updatePlayerSystem(
     ? true
     : activeArch.isMeleeOrShield
       ? mobProfile.canOverlapMelee ||
-        (equipped.includes('dimensional_strike') &&
+        (equipped.includes('md_6_5c_quantum_assassin') &&
           (state.darkMatterConcealmentTimer || 0) > 0)
       : mobProfile.canOverlapRanged || (state.pendingPhaseArrivalOverlapTimer || 0) > 0;
   const canOverlapActiveBlock =

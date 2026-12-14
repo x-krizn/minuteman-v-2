@@ -708,7 +708,7 @@ export function updateEnemies(
             '#c084fc',
             'ANGEL OF DEATH · RE-CLOAK!'
           );
-        } else if (activeKillFeats.includes('quantum_assassin')) {
+        } else if (activeKillFeats.includes('md_6_5c_quantum_assassin')) {
           state.darkMatterConcealmentTimer = Math.max(state.darkMatterConcealmentTimer || 0, 2.0);
           state.stealthDrTimer = Math.max(state.stealthDrTimer || 0, 2.0);
           state.revealedTimer = 0;

@@ -78,14 +78,18 @@ src/cartridges/orion/
 │   ├── items/                    # Consumables, 9 Gemstones, Currency & Quest Relics
 │   ├── equipment/                # Slot-organized Weapons, Hardware, Frame Plating, Reactors & Utilities
 │   ├── characters/               # 6 Classless Starting Loadout Kit profiles (Bastion, Fortress, Dawnforge, etc.)
-│   └── progression/              # [ORION-ANCHOR: PROG-FEAT-SYNERGY] v2.2.0 5-Tier Martial Spine (Trees 0–5, MD-1.1..MD-6.5C, S-01..S-19B, G-01..G-18), Native Equipment Interactions & Equipment Weight Gating
+│   └── progression/              # [ORION-ANCHOR: PROG-FEAT-SYNERGY] v2.2.0 5-Tier Martial Spine (Trees 0–5, MD-1.1..MD-6.5C, S-01..S-19B, G-01..G-18), Native Equipment Interactions, Dual-Wield Evaluation & Equipment Weight Gating
 │       ├── index.ts              # Canonical feats, weapon/armor weight requirement gates, gemstone economy, Rule P-11 atomic replacement, and progression helpers
-│       ├── martialDisciplines.ts # v2.2.0 Domain I: 25 Foundational Martial Disciplines (MD-1.1..MD-6.5C across 6 Pillars), MD-2.4 Single-Arm Gyro-Torque Mastery & legacy M-01..M-15 aliases
+│       ├── canonical_feats.ts    # Canonical Trees 0–5 (71 nodes), Domain I/II catalog aggregation & Knight's Oath reward feat
+│       ├── dualWieldEvaluation.ts # Explicit Paired / Unpaired / Both dual-wield evaluator for hand-held Slot 1 + Slot 2 weapons (excluding shields & dorsal launchers)
+│       ├── martialDisciplines.ts # v2.2.0 Domain I: 25 Foundational Martial Disciplines (MD-1.1..MD-6.5C across 6 Pillars), MD-2.4 Single-Arm Gyro-Torque Mastery & legacy M-01..M-15 save aliases
 │       ├── grandmasterCodices.ts # v2.2.0 Domain II: 18 Tier V Grandmaster Capstones (G-01..G-18), S-01..S-18 Tier IV prereq bridges, S-19 Twin-Soul & action upgrade hooks
 │       ├── martialSpineMigration.ts # v2.2.0 one-time idempotent save migration resetting retired Bucket A/B feats with 100% gem refund
 │       ├── nativeEquipmentInteractions.ts # v2.1.6 0-Feat Native Equipment Interactions matrix (11 provider families incl. Aegis, independent slot1/slot2 evaluation, Rule P-08 logistics payloads)
 │       ├── specialistStances.ts  # [ORION-ANCHOR: PROG-SPECIALIST-STANCES] 18 Tier IV Specialist Codices (S-01..S-18) + S-19/S-19B Overrides + paired Tier V Grandmaster evaluation
-│       └── featHandling.ts       # v2.2.0 progression metadata (Trees 0–5, Domain I Martial Spine, Domain II Codices) & compound AND+(OR) prerequisite/handling evaluator
+│       ├── featHandling.ts       # v2.2.0 progression metadata (Trees 0–5, Domain I Martial Spine, Domain II Codices), Emergent Meta-Classes & compound AND+(OR) prerequisite/handling evaluator
+│       ├── weaponComponentCatalog.ts # 65 bespoke weapon components (29 Crafted + 36 Looted) across Frame, Contact, Regulation, Delivery & Action Mod slots
+│       └── weaponComponentMods.ts # Component modifier aggregation & custom weapon stat/action synthesis
 │
 ├── systems/                      # Modular Domain Engine Systems
 │   ├── combat/                   # Modular Combat Subsystem
@@ -121,9 +125,9 @@ src/cartridges/orion/
 └── ui/                           # React HUD, Satchel & Menu overlays (operable via Keyboard, Gamepad, Virtual Controls & Mouse/Touch via UniversalMenuNavigator)
     ├── OrionHud.tsx              # Retro-Modern React HUD orchestrator (`Full Tactical` & `Compact Retro`), `[F3 / `]` Dev Mode hotkey & Planet/Æther Map modals
     ├── OrionGameMenu.tsx         # [START] Pause Menu & Pilot Roster (.save/.json export & import)/Mini-Map/Options/Patch Notes subviews
-    ├── OrionSatchel.tsx          # Consolidated 5-tab Tactical Menu (STATUS, LOADOUT [Slots/Armory/Inventory], FEATS [v2.2.0 Trees 0–5, Martial Spine MD Pillars 1–6 & Codices S/G ordered by Tier I..V], MAP [Local Mini-Map], CODEX)
+    ├── OrionSatchel.tsx          # Consolidated 5-tab Tactical Menu (STATUS, LOADOUT [Slots/Armory/Inventory], FEATS [v2.2.0 Connected Tier I–V Tree with Left Category Rail, Pilot Skills & Active Codex views, Docked Inspector Sheet & Paired/Unpaired/Dual-Wield badges], MAP [Local Mini-Map], CODEX)
     ├── hud/                      # Modular HUD subcomponents (HudTitleModal with letterboxed 690x294 art, top-left ORION_BUILD_LABEL [v2.2.0] below logo, Patch Notes view & .save/.json import/export; HudDefenseBars with live Custom weapon names & ESHD Standby WAIT/CHG/CD telemetry; HudSkillDeck with Spell & Tactical State Helper Bar; OrionVendorModal for the 4 in-world Cyclopean Dwarf Vendors)
-    ├── satchel/                  # Modular Satchel subcomponents (LocalMiniMapCanvas, PlanetMapModalView, AetherCosmosCanvas, SatchelCanvases [drawFunctionalWeaponShape, WeaponShapeIconCanvas, CodexEntryArtCanvas], SatchelWorldTab, SatchelStatusTab, SatchelLoadoutTab, SatchelArmoryTab [portable field maintenance rig + Dev Craft Bypass], SatchelFeatsTab, SatchelCodexTab)
+    ├── satchel/                  # Modular Satchel subcomponents (LocalMiniMapCanvas, PlanetMapModalView, AetherCosmosCanvas, SatchelCanvases [drawFunctionalWeaponShape, WeaponShapeIconCanvas, CodexEntryArtCanvas], SatchelWorldTab, SatchelStatusTab, SatchelLoadoutTab, SatchelArmoryTab [portable field maintenance rig + Dev Craft Bypass], SatchelFeatsTab, featGraphModel, FeatTierTreeView, FeatSubViews, SatchelCodexTab)
     └── settings/                 # Unified Controls, Graphics & Audio settings panel (OrionSettingsPanel) and player-facing Patch Notes panel (OrionPatchNotesPanel synced to ORION_BUILD_LABEL)
 ```
 
@@ -249,7 +253,7 @@ Project Orion uses a **weight-vs-weight classical mechanics Inertia & Stability 
 - **Campfire Rest Fade-to-Black, Full Enemy Respawn & Post-Rest Story Hook Registry (`systems/world/tutorialSystem.ts`, `systems/world/chunkStreamingSystem.ts`)**: Selecting **Rest at Campfire** initiates a `1.3s` fade-to-black / full-black hold / fade-in sequence (`startCampfireRestSequence`, `updateCampfireRestSequence`, `drawCampfireRestFadeOverlay`) without opening a fast-travel modal. At the full-black midpoint (`midpointTriggered`), the engine restores all Three Defense Layers (Shields, Armor Durability, and `200` Frame HP), vents Reactor Heat, clears all `state.clearedRooms` and `grail_knight_defeated:*` flags so **all enemies and bosses across the world respawn** (standard patrols, elites, mini-dungeon garrisons, mini-bosses, relic bosses, Grail Knights, and Lady of the Lake re-summoning) while keeping permanent story/gate progression intact and guarding unique quest relics against duplication, and evaluates `CAMPFIRE_REST_STORY_HOOKS` (location- and flag-gated post-rest narrative events, spawns, and lore captions).
 
 ### 4E. Unified 4-Tier `9px`–`13px` UI Typography & Multi-Line Toast Standard (`ui/`)
-- **Strict 4-Tier Pixel-Aligned Font Scale**: All 17 React overlay files under `src/cartridges/orion/ui/` enforce a bounded `9px`–`13px` typography hierarchy with zero sub-`9px` micro-text and zero oversized display classes:
+- **Strict 4-Tier Pixel-Aligned Font Scale**: All React overlay files under `src/cartridges/orion/ui/` enforce a bounded `9px`–`13px` typography hierarchy with zero sub-`9px` micro-text and zero oversized display classes:
   - **Tier 1 (`text-[9px]`)**: Caption, badge, keycap, and compact telemetry floor.
   - **Tier 2 (`text-[10px]`)**: Standard body copy, button labels, and list row descriptions.
   - **Tier 3 (`text-[11px]`)**: Emphasized labels, toast copy, and interactive text `<input>` fields (Callsign, Pilot Name, Codex Search).

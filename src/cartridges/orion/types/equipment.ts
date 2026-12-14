@@ -141,15 +141,15 @@ export type FeatSubBranch =
 export type Action4DefensiveMode = 'block' | 'parry';
 
 /**
- * Canonical v2.0 Master Feats & Martial Codices catalog group (`Project Orion — Master Feats & Martial Codices Reference.md`):
+ * Canonical `v2.2.0` Master Feats & 5-Tier Martial Codices catalog group (`src/cartridges/orion/docs/EQUIPMENT_AND_FEATS.md`):
  * - `'tree_0'`: Tree 0 — Mobility & Thrusters (`15` nodes, `0.1..0.15`)
  * - `'tree_1'`: Tree 1 — Frame Loading & Equipment Clearance (`12` nodes, `1.0..4.2`)
  * - `'tree_2'`: Tree 2 — Structural & Barrier Systems (`11` nodes, `2.0..2.V2`)
  * - `'tree_3'`: Tree 3 — Reactor Thermal & Output Regulation (`11` nodes, `3.0..3.V2`)
  * - `'tree_4'`: Tree 4 — Optics, Telemetry & Signature Masking (`11` nodes, `4.0..4.V2`)
  * - `'tree_5'`: Tree 5 — Hardpoint Bus & Fire-Control (`11` nodes, `5.0..5.V2`)
- * - `'martial_techniques'`: Bucket A — Cross-Weapon Martial Techniques (`15` nodes, `M-01..M-15`)
- * - `'martial_codices'`: Bucket B — Martial Codices & Stances (`18` stances + `1` bespoke override, `S-01..S-19`)
+ * - `'martial_techniques'`: Domain I — Foundational Martial Disciplines (`25` nodes, `MD-1.1..MD-6.5C`, Pillars 1–6)
+ * - `'martial_codices'`: Domain II — Historical Martial Codices (`18` Tier IV Specialists `S-01..S-18`, `18` Tier V Grandmasters `G-01..G-18`, and `2` Intrinsic Legendary Overrides `S-19`/`S-19B`)
  */
 export type FeatCatalogGroupId =
   | 'tree_0'
@@ -174,9 +174,9 @@ export type DualWieldRequirementMode = 'paired' | 'unpaired' | 'both';
  */
 export interface FrameFeatDefinition {
   id: string;
-  /** Canonical v2.0 Node Code (`'0.1'`..`'0.15'`, `'1.0'`..`'4.2'`, `'2.0'`..`'5.V2'`, `'M-01'`..`'M-15'`, `'S-01'`..`'S-19'`) */
+  /** Canonical v2.2.0 Node Code (`'0.1'`..`'0.15'`, `'1.0'`..`'5.V2'`, `'MD-1.1'`..`'MD-6.5C'`, `'S-01'`..`'S-19B'`, `'G-01'`..`'G-18'`) */
   nodeCode?: string;
-  /** Canonical v2.0 Catalog Group (`'tree_0'`..`'tree_5'`, `'martial_techniques'`, `'martial_codices'`) */
+  /** Canonical v2.2.0 Catalog Group (`'tree_0'`..`'tree_5'`, `'martial_techniques'`, `'martial_codices'`) */
   catalogGroup?: FeatCatalogGroupId;
   /** Sub-branch or cluster label within its tree/bucket (e.g. `'Branch A — Structural Bracing'`, `'Shield & Guard Synergy'`) */
   branchLabel?: string;

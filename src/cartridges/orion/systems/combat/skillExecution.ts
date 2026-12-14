@@ -520,29 +520,29 @@ export function breakDarkMatterConcealmentOnAction(
     (state.skillActiveTimers?.['util_cloak'] || 0) > 0 ||
     (state.stealthDrTimer || 0) > 0;
 
-  // M-15 Phantom Sniper: Firing a ranged/bow shot while stationary preserves 50% stealth duration (5s CD)
+  // MD-5.2 Cantabrian Glide: Firing a ranged/bow shot while stationary preserves 50% stealth duration (5s CD)
   const isStationary = Math.hypot(state.vx || 0, state.vy || 0) < 4;
   state.actionCooldowns = state.actionCooldowns || {};
-  const canPhantomSniperHold =
+  const canStealthHoldShot =
     wasConcealed &&
     isStationary &&
-    activeFeats.includes('phantom_sniper') &&
-    (state.actionCooldowns['feat_phantom_sniper_cd'] || 0) <= 0;
+    activeFeats.includes('md_5_2_cantabrian_glide') &&
+    (state.actionCooldowns['feat_cantabrian_cloak_cd'] || 0) <= 0;
 
-  if (canPhantomSniperHold) {
+  if (canStealthHoldShot) {
     state.darkMatterConcealmentTimer = Math.max(
       0.85,
       (state.darkMatterConcealmentTimer || 1.6) * 0.5
     );
     state.stealthDrTimer = Math.max(state.stealthDrTimer || 0, 0.85);
-    state.actionCooldowns['feat_phantom_sniper_cd'] = 5.0;
+    state.actionCooldowns['feat_cantabrian_cloak_cd'] = 5.0;
     ctx?.spawnParticles(
       state.x,
       state.y,
       state.z + 10,
       6,
       '#c084fc',
-      'PHANTOM SNIPER (CLOAK HELD)'
+      'CANTABRIAN GLIDE (CLOAK HELD)'
     );
   } else {
     state.darkMatterConcealmentTimer = 0;
@@ -553,16 +553,16 @@ export function breakDarkMatterConcealmentOnAction(
     state.stealthDrTimer = wasConcealed ? Math.max(state.stealthDrTimer || 0, 0.65) : 0;
     // 4.A2 Healing Shadow reduces the Revealed lockout from 0.75s to 0.35s
     state.revealedTimer = activeFeats.includes('healing_shadow') ? 0.35 : 0.75;
-    // 4.0 Dark Matter Shift: breaking stealth with an attack restores +15 Energy Shield Pool or re-ignites a broken Basic Aether Field
-    if (wasConcealed && activeFeats.includes('dark_matter_shift')) {
+    // 0.4 Shadow Step: breaking stealth with an attack restores +15 Energy Shield Pool or re-ignites a broken Basic Aether Field
+    if (wasConcealed && activeFeats.includes('shadow_step')) {
       restorePlayerLayer1Shield(state, 15, { canReigniteBrokenBasicField: true });
     }
   }
 
   if (
     wasConcealed &&
-    (activeFeats.includes('assassinate') ||
-      activeFeats.includes('dimensional_strike'))
+    (activeFeats.includes('md_6_5c_quantum_assassin') ||
+      activeFeats.includes('angel_of_death'))
   ) {
     let interruptedCount = 0;
     for (const e of state.enemies) {
@@ -905,13 +905,13 @@ export function executeActionPayload(
         ].includes(f)
       );
     const beamMult = hasAnchoredFocus ? 1.15 : 1.0;
-    const hasAssassinate =
+    const hasExecuteFeat =
       target &&
       equippedFeats.some((f) =>
-        ['angel_of_death', 'quantum_assassin', 'vital_strike'].includes(f)
+        ['angel_of_death', 'md_6_5c_quantum_assassin', 'md_2_2_half_shaft_anchor'].includes(f)
       ) &&
       target.frame.integrity <= target.frame.maxIntegrity * 0.4;
-    const execMult = hasAssassinate ? 1.2 : 1.0;
+    const execMult = hasExecuteFeat ? 1.2 : 1.0;
     let backstabMult = 1.0;
     const isStealthAmbush =
       (state.stealthDrTimer || 0) > 0 ||
@@ -922,9 +922,9 @@ export function executeActionPayload(
       equippedFeats.some((f) =>
         [
           'phantom_strike',
-          'perfect_ambush',
-          'vital_strike',
-          'dimensional_strike',
+          'md_2_2_half_shaft_anchor',
+          'md_3_2_pommel_hook_arc',
+          'md_6_5c_quantum_assassin',
           'angel_of_death',
         ].includes(f)
       )
@@ -937,7 +937,7 @@ export function executeActionPayload(
         target.stun > 0
       ) {
         backstabMult =
-          isStealthAmbush && equippedFeats.includes('perfect_ambush') ? 1.35 : 1.22;
+          isStealthAmbush && equippedFeats.includes('md_6_5c_quantum_assassin') ? 1.35 : 1.22;
       }
     }
     const hasPairedTwinLink =
@@ -1736,7 +1736,7 @@ export function executeActionPayload(
         soundSystem.playSword();
       } else if (arch.isShield) {
         const hasShieldChargeFeat = equippedFeats.some((f) =>
-          ['shield_charge', 'shield_wall_advance', 'unstoppable_momentum'].includes(f)
+          ['md_1_2_shield_bash', 'md_1_1_vanguard_guard'].includes(f)
         );
         const shieldRestore = isHeavyShield ? 35 : isLightShield ? 18 : 12;
         state.shields.overloaded = false;

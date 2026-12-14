@@ -1909,7 +1909,7 @@ export const BALMUNG_OVERDRIVE_CODEX_STANCE: SpecialistStanceDefinition = {
 
 /**
  * Canonical catalog of the 18 `v2.2.0` Tier IV Historical Specialist Martial Codices (`S-01`..`S-18`, `2G` each),
- * ordered 1-to-1 with `SPECIALIST_CODEX_V220_ALIGNMENTS` (`docs/Equipment and Martial Codices System Update.md` §3.3).
+ * ordered 1-to-1 with `SPECIALIST_CODEX_V220_ALIGNMENTS` (`src/cartridges/orion/docs/EQUIPMENT_AND_FEATS.md` §10).
  */
 export const SPECIALIST_STANCE_LIST: SpecialistStanceDefinition[] = (() => {
   const pool = new Map<string, SpecialistStanceDefinition>();
@@ -2641,9 +2641,9 @@ export interface ResolvedAction4DefensiveProfile {
 
 /**
  * Resolves the pilot's active `Action 4` (`[Y]`) defensive behavior under `Rule P-10`:
- * - **Priority 1 — Legendary Weapon Overrides (`S-19 Balmung Over-Drive Codex`)**: locks Action 4 (`[Y]`) to Gram Counter-Slash.
- * - **Priority 2 — Single-Weapon Mastery Overrides (`S-08 Kaad Chuek Grapple-Striker`)**: locks Action 4 (`[Y]`) to Iron-Bind Clinch or Sanctified Palm.
- * - **Priority 3 — Loadout & Feat Guard vs. Parry**: automatic swapping based on equipped items and active codex/feats, with manual selection gated by versatile defensive techniques (`M-03 Off-Hand Deflection`, `M-04 Attrition Riposte`, `M-05 Cleave Counter`, `S-05 Knightly Bastard-Sword`, `S-09 Huscarl Shield-Breaker`).
+ * - **Priority 1 — Legendary Weapon Overrides (`S-19B Balmung Over-Drive Codex`)**: locks Action 4 (`[Y]`) to Gram Counter-Slash.
+ * - **Priority 2 — Single-Weapon Mastery Overrides (`S-08 Shield-Breaker / Kaad Specialist`)**: locks Action 4 (`[Y]`) to Iron-Bind Clinch or Sanctified Palm.
+ * - **Priority 3 — Loadout & Feat Guard vs. Parry**: automatic swapping based on equipped items and active codex/feats, with manual selection gated by versatile defensive techniques (`MD-1.2`, `MD-2.3`, `MD-4.2`, `MD-4.4`, `MD-6.4A`, `S-01 Sword & Buckler`, `S-04 Knightly Bastard`, `S-07 Viking Raider`).
  * Does not mutate `state: OrionState`.
  */
 export function resolveActiveAction4DefensiveMode(
@@ -2675,10 +2675,11 @@ export function resolveActiveAction4DefensiveMode(
   const isAuxActive = Boolean(eq?.auxActive && slot3Id);
   const equippedFeats = state.equippedFeats || [];
 
-  // Check Reverse-Grip Dual Katana eligibility (paired Katanas/Wakizashi + S-01 Daisho / M-09 Backstab Mastery)
+  // Check Reverse-Grip Dual Katana eligibility (paired Katanas/Wakizashi + S-09 Daisho / MD-4.2 / MD-4.4)
   const hasReverseGripFeat =
     equippedFeats.includes('daisho_specialist') ||
-    equippedFeats.includes('backstab_mastery') ||
+    equippedFeats.includes('md_4_2_sidearm_twin_link') ||
+    equippedFeats.includes('md_4_4_hybrid_steel_salvo') ||
     equippedFeats.includes('mast_reverse_grip_dual_katana');
   const isPairedKatanaLoadout = Boolean(
     mainProfile &&
@@ -2894,10 +2895,10 @@ export function resolveActiveAction4DefensiveMode(
         (isMeleeCategory(activeSideProfile.category) || activeSideDef?.canBlock))
   );
   const hasOffHandDeflectionFeat = equippedFeats.some((f) =>
-    ['off_hand_deflection', 'M-03', 'md_4_2_sidearm_twin_link', 'MD-4.2'].includes(f)
+    ['md_4_2_sidearm_twin_link', 'MD-4.2', 'off_hand_deflection', 'M-03'].includes(f)
   );
 
-  // Restrictive Availability Check: Pure ranged loadouts without a shield, melee weapon, or MD-4.2 / M-03 have neither Guard nor Parry
+  // Restrictive Availability Check: Pure ranged loadouts without a shield, melee weapon, or MD-4.2 have neither Guard nor Parry
   if (!hasShieldEquipped && !hasMeleeParryWeapon && !hasOffHandDeflectionFeat) {
     const hasHeavyDrawEvasion = equippedFeats.some((f) =>
       ['md_5_3_heavy_draw_trajectory', 'MD-5.3'].includes(f)
@@ -2937,10 +2938,6 @@ export function resolveActiveAction4DefensiveMode(
     'MD-6.4A': 'MD-6.4A Cleave Counter & Suppression',
     off_hand_deflection: 'MD-4.2 Sidearm Twin-Link',
     'M-03': 'MD-4.2 Sidearm Twin-Link',
-    attrition_riposte: 'MD-5.4 Cyclic Feed & Salvo Synchronization',
-    'M-04': 'MD-5.4 Cyclic Feed & Salvo Synchronization',
-    cleave_counter: 'MD-6.5A Salvo Link',
-    'M-05': 'MD-6.5A Salvo Link',
     sword_buckler_specialist: 'S-01 Sword & Buckler Specialist',
     knightly_bastard_specialist: 'S-04 Knightly Bastard Specialist',
     viking_raider_specialist: 'S-07 Viking Raider Specialist',
@@ -2952,7 +2949,7 @@ export function resolveActiveAction4DefensiveMode(
 
   // Default automatic posture determined by equipped loadout:
   // - Equipped Shield -> Guard (Mode A: Block)
-  // - Melee Weapon / Off-Hand Deflection without Shield -> Parry (Mode B: Parry)
+  // - Melee Weapon / MD-4.2 without Shield -> Parry (Mode B: Parry)
   const autoDefaultMode: Action4DefensiveMode = hasShieldEquipped ? 'block' : 'parry';
   const effectiveMode: Action4DefensiveMode = canManualSelect
     ? eq?.action4Mode === 'block' || eq?.action4Mode === 'parry'
@@ -2975,7 +2972,7 @@ export function resolveActiveAction4DefensiveMode(
       badgeLabel: canManualSelect ? 'MANUAL: PARRY [0.34s]' : 'AUTO: PARRY [0.34s]',
       statusReason: canManualSelect
         ? `Manual Guard/Parry unlocked by ${unlockingFeatName}`
-        : 'Auto-selected by Melee loadout (equip a Shield for Guard or socket M-03..M-05 / S-05 / S-09 for manual selection)',
+        : 'Auto-selected by Melee loadout (equip a Shield for Guard or socket MD-1.2 / MD-2.3 / MD-4.2 / S-01 / S-04 / S-07 for manual selection)',
       summary:
         'Mode B — Parry (Active Timing Deflection): Discrete 0.34s deflection window (cannot be held for continuous guard). Deflects 100% frontal damage, interrupts melee swings, and vents -12 Heat (0.28s whiff recovery).',
       canToggleReverseGripKatana,
@@ -2993,7 +2990,7 @@ export function resolveActiveAction4DefensiveMode(
     badgeLabel: canManualSelect ? 'MANUAL: GUARD [HOLD]' : 'AUTO: GUARD [HOLD]',
     statusReason: canManualSelect
       ? `Manual Guard/Parry unlocked by ${unlockingFeatName}`
-      : 'Auto-selected by equipped Shield (swap to Melee without Shield for Parry or socket M-03..M-05 / S-05 / S-09 for manual selection)',
+      : 'Auto-selected by equipped Shield (swap to Melee without Shield for Parry or socket MD-1.2 / MD-2.3 / MD-4.2 / S-01 / S-04 / S-07 for manual selection)',
     summary:
       'Mode A — Block (Sustained Directional Guard): Continuous frontal mitigation (65%–85%) while [Y] is held (+4–7 Heat/sec drain, 68%–100% glide speed floor, initial 0.34s Perfect Block window).',
     canToggleReverseGripKatana,
@@ -3034,7 +3031,7 @@ export function toggleLoadoutAction4Mode(
 
 /**
  * Toggles Reverse-Grip Dual Katana mode (`state.equipmentSlots.reverseGripKatana`) when paired Katanas/Wakizashi
- * are equipped alongside `daisho_specialist` (`S-01`) or `backstab_mastery` (`M-09`).
+ * are equipped alongside `daisho_specialist` (`S-09`) or `md_4_2_sidearm_twin_link` / `md_4_4_hybrid_steel_salvo`.
  * Mutates `state: OrionState` (`state.equipmentSlots.reverseGripKatana` and `action4Mode`).
  */
 export function toggleReverseGripKatanaMode(
@@ -3045,7 +3042,7 @@ export function toggleReverseGripKatanaMode(
   const profile = resolveActiveAction4DefensiveMode(state);
   if (!profile.canToggleReverseGripKatana) {
     ctx?.say(
-      'REVERSE-GRIP DUAL KATANA REQUIRES PAIRED KATANAS/WAKIZASHI + S-01 DAISHO OR M-09 BACKSTAB MASTERY'
+      'REVERSE-GRIP DUAL KATANA REQUIRES PAIRED KATANAS/WAKIZASHI + S-09 DAISHO OR MD-4.2 / MD-4.4'
     );
     return false;
   }
@@ -3056,7 +3053,7 @@ export function toggleReverseGripKatanaMode(
   }
   ctx?.say(
     next
-      ? 'S-01 DAISHO REVERSE-GRIP ENGAGED (+18% TEMPO, +0.10s PARRY, -20% REACH, PARRY ONLY)'
+      ? 'S-09 DAISHO REVERSE-GRIP ENGAGED (+18% TEMPO, +0.10s PARRY, -20% REACH, PARRY ONLY)'
       : 'STANDARD GRIP DUAL KATANA RESTORED'
   );
   return next;

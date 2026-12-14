@@ -4,9 +4,9 @@
  */
 
 /**
- * Project Orion — Master Feats & Martial Codices Catalog (`v2.0 Architecture`).
+ * Project Orion — Master Feats & 5-Tier Martial Codices Catalog (`v2.2.0 Architecture`).
  *
- * Implements the complete `104 Total Nodes + 1 Bespoke Legendary Override` progression architecture:
+ * Implements the complete `132 Socketable Nodes + 2 Intrinsic Legendary Overrides + 1 Campaign Reward Feat` progression architecture:
  * - **Shared System Trees (`Trees 0–5` — `71 Nodes`)**:
  *   - `Tree 0` — Mobility & Thrusters (`15 Nodes`, `0.1..0.15`, socketed in `MOBILITY KIT [B]`)
  *   - `Tree 1` — Frame Loading & Equipment Clearance (`12 Nodes`, `1.0..4.2`)
@@ -14,8 +14,9 @@
  *   - `Tree 3` — Reactor Thermal & Output Regulation (`11 Nodes`, `3.0..3.V2`)
  *   - `Tree 4` — Optics, Telemetry & Signature Masking (`11 Nodes`, `4.0..4.V2`)
  *   - `Tree 5` — Hardpoint Bus & Fire-Control (`11 Nodes`, `5.0..5.V2`)
- * - **Bucket A — Cross-Weapon Martial Techniques (`15 Nodes`, `M-01..M-15`)**
- * - **Bucket B — Martial Codices & Stances (`18 Stances + 1 Bespoke Override`, `S-01..S-19`)**
+ * - **Domain I — Foundational Martial Disciplines (`25 Nodes`, `MD-1.1..MD-6.5C`, Pillars 1–6)**
+ * - **Domain II — Historical Martial Codices (`18` Tier IV Specialists `S-01..S-18` + `18` Tier V Grandmasters `G-01..G-18` + `2` Intrinsic Legendary Overrides `S-19`/`S-19B`)**
+ * - **Campaign Reward Feat (`1 Node`, `R-01 Knight's Oath`)**
  */
 
 import {
@@ -54,7 +55,7 @@ import {
 export const FEAT_CHAIN_NAMES: Record<FeatChainId, string> = {
   'C-01': 'Tree 0: Mobility & Thrusters (Agility)',
   'C-02': 'Tree 4A: Signature Masking & Siphon',
-  'C-03': 'Bucket A: Stealth, Flanking & Precision',
+  'C-03': 'Martial Spine: Arcane-Martial & Phase Execution',
   'C-04': 'Tree 4B: Phase Optics & Dimensional',
   'C-05': 'Tree 4A: Execution & Reaper Protocol',
   'C-06': 'Tree 2B: Shield Emitter & Barrier',
@@ -63,13 +64,13 @@ export const FEAT_CHAIN_NAMES: Record<FeatChainId, string> = {
   'C-09': 'Tree 0: Artillery Assist & Siege Outrigger',
   'C-10': 'Tree 1: Frame Loading & Equipment Clearance',
   'C-11': 'Tree 3A: Thermal Overclock & Output',
-  'C-12': 'Bucket A: Shield, Parry & Riposte',
-  'C-13': 'Tree 5A: Twin-Link & Salvo Synchronization',
+  'C-12': 'Martial Spine: Shield, Guard & Paired Off-Hand',
+  'C-13': 'Tree 5A & Martial Spine: Draw, Salvo & Twin-Link',
   'C-14': 'Tree 4B: Spectral Volley & Void Ballistics',
   'C-15': 'Tree 0: Shock Dampening & Inertia Management',
   'C-16': 'Tree 3B: Flux Condenser & Wellspring',
   'C-17': 'Tree 0: Wake Stabilizer & Guardian Dash',
-  'C-18': 'Bucket A: Cleave & Heavy Impact',
+  'C-18': 'Martial Spine: Reach, Cleave & Heavy Impact',
 };
 
 interface MasterFeatSeed {
@@ -2001,7 +2002,6 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
   },
 
   // ═══════════════════════════════════════════════════════════════════════════
-  // ═══════════════════════════════════════════════════════════════════════════
   // Legacy Bucket A (`M-01..M-15`) superseded in `v2.2.0` by
   // `FOUNDATIONAL_MARTIAL_DISCIPLINE_FEATS` (`martialDisciplines.ts`: 25 nodes, `MD-1.1..MD-6.5C`).
   // ═══════════════════════════════════════════════════════════════════════════
@@ -2031,11 +2031,11 @@ export const CORE_FEAT_V23_METADATA: Record<
 );
 
 /**
- * Legacy Core Feat ID, node code (`0.1`..`5.V2`, `M-01`..`M-15`, `S-01`..`S-19`), and v2.3 slug normalization map
- * so saves, tests, or callers referencing retired/merged feat IDs or node codes resolve cleanly to their canonical feat IDs.
+ * Legacy Core Feat ID, node code (`0.1`..`5.V2`, `MD-1.1`..`MD-6.5C`, `S-01`..`S-19B`, `G-01`..`G-18`), and v2.3 slug normalization map
+ * so saves, tests, or callers referencing retired/merged feat IDs or node codes resolve in a single hop to their canonical `v2.2.0` feat IDs.
  */
 export const LEGACY_CORE_FEAT_ID_MAP: Record<string, string> = {
-  // Canonical v2.0 Node Codes -> Canonical Feat IDs
+  // Canonical System Tree Node Codes -> Canonical Feat IDs
   ...Object.fromEntries(MASTER_FEAT_SEEDS.map((s) => [s.nodeCode, s.id])),
   ...Object.fromEntries(MASTER_FEAT_SEEDS.map((s) => [s.v23Id, s.id])),
   // Tree 0 legacy mobility aliases -> 15-node Tree 0 table
@@ -2061,22 +2061,22 @@ export const LEGACY_CORE_FEAT_ID_MAP: Record<string, string> = {
   sub_load_bearing_struts_2: 'tree1_medium_frame',
   sub_heavy_frame_gyros: 'tree1_heavy_frame',
   sub_titan_load_certification: 'tree1_superheavy_frame',
-  // Tree 2..5 & Bucket A legacy aliases
+  // Tree 2..5 & retired Bucket A single-hop legacy aliases -> canonical v2.2.0 IDs
   beam_focus: 'anchored_focus',
-  shielded_volley: 'guarded_fire',
-  twin_guard: 'guarded_fire',
+  shielded_volley: 'md_4_3_shield_wall_sync',
+  twin_guard: 'md_4_3_shield_wall_sync',
   radiant_intercept: 'radiant_ward_flare',
   purification_beam: 'convergence_field',
   purification_sweep: 'convergence_field',
-  sidearm_parry: 'off_hand_deflection',
-  cqc_deflection: 'off_hand_deflection',
-  disruption_riposte: 'attrition_riposte',
+  sidearm_parry: 'md_4_2_sidearm_twin_link',
+  cqc_deflection: 'md_4_2_sidearm_twin_link',
+  disruption_riposte: 'md_5_4_cyclic_feed_salvo',
   guardian_angel: 'shadow_siphon',
   lightstorm_salvo: 'lightstorm_barrage',
   avalanche_light: 'lightstorm_barrage',
-  judgment_battery: 'lightstorm_barrage',
+  judgment_battery: 'md_6_4b_judgment_battery',
   radiant_convergence: 'lightstorm_barrage',
-  phantom_artillery: 'phantom_sniper',
+  phantom_artillery: 'md_5_2_cantabrian_glide',
   divine_veil: 'shadow_sanctuary',
   consecrated_ground: 'convergence_field',
   empowered_singularity: 'infinite_wellspring',

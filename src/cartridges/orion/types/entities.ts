@@ -57,9 +57,9 @@ export interface EnemyEquipmentLoadout {
   installedComponentIds: string[];
   /** Canonical Gemstone IDs socketed into the enemy's weapons and hardware */
   socketedGemIds: string[];
-  /** Active Feat & Martial Technique IDs (`Trees 0–5` & `Bucket A: M-01..M-15`) enacted in combat */
+  /** Active Feat & Martial Discipline IDs (`Trees 0–5` & `MD-1.1..MD-6.5C`) enacted in combat */
   activeFeatIds: string[];
-  /** Optional active Specialist Martial Codex ID (`Bucket B: S-01..S-18`) */
+  /** Optional active Historical Specialist Martial Codex ID (`S-01..S-18`) */
   activeCodexId?: string | null;
   /** Emergent Historical Meta-Class / Tactical Doctrine title */
   doctrineTitle: string;

@@ -182,7 +182,7 @@ const PHYSICAL_SHIELD_PAYLOAD: NativeInteractionPayload = {
 };
 
 /**
- * Canonical `v2.1.6` Native Affinity Matrix across all 8 Weapon Classes (`docs/Native Equipment Interactions Revision.md` §5).
+ * Canonical `v2.1.6` Native Affinity Matrix across all 8 Weapon Classes (`src/cartridges/orion/docs/EQUIPMENT_AND_FEATS.md` §1).
  * Keyed by provider `functionalType`; includes all 9 Launchers (`Carriers & Munitions`), 1H Companion Blades
  * (`Wakizashi`, `Cinquedea`), and all Class III Physical Shields (`Buckler`, `Heater`, `Norman`, `Scutum`, `Tower`, `Aegis`).
  */
@@ -450,7 +450,7 @@ function resolveEffectiveGripForDeployment(state: OrionState): '1h' | '2h' {
 }
 
 /**
- * Evaluates the `v2.1.6` Deployment Gate (`docs/Native Equipment Interactions Revision.md` §3.1):
+ * Evaluates the `v2.1.6` Deployment Gate (`src/cartridges/orion/docs/EQUIPMENT_AND_FEATS.md` §1):
  * - `slot1` (`MAIN HAND [R]`): deployed whenever an item is equipped (including launchers).
  * - `slot2` (`SIDE HAND [L]`): deployed whenever an item is equipped AND (`slot2` is a Launcher,
  *   which always renders dorsally and is never hip-holstered, OR `slot1` is empty, holds a Launcher,
@@ -484,7 +484,7 @@ export function isEquipmentSlotDeployed(
 /**
  * Independently resolves `v2.1.6` Native Equipment Interactions for `slot1` and `slot2`
  * against all deployed provider slots (`slot1`, `slot2`, `slot3`) with `[L]` dorsal tie-breaking
- * (`docs/Native Equipment Interactions Revision.md` §3–§5). Pure function; does not mutate `state`.
+ * (`src/cartridges/orion/docs/EQUIPMENT_AND_FEATS.md` §1). Pure function; does not mutate `state`.
  */
 export function resolveNativeEquipmentInteractions(
   state: OrionState

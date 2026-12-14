@@ -7,7 +7,7 @@
  * Project Orion — Domain I: Foundational Martial Disciplines (`v2.2.0`, `MD-1.1`..`MD-6.5C`).
  *
  * Implements the 25 progressive 5-Tier Foundational Martial Discipline nodes across Pillars 1–6
- * (`docs/Equipment and Martial Codices System Update.md` §3.2), `MD-2.4 Single-Arm Gyro-Torque Mastery`
+ * (`src/cartridges/orion/docs/EQUIPMENT_AND_FEATS.md` §9), `MD-2.4 Single-Arm Gyro-Torque Mastery`
  * 1H 2H-melee eligibility and `Rule P-08` trade-off resolver, and legacy Bucket A (`M-01..M-15`) alias mapping.
  *
  * Wiring:
@@ -109,7 +109,7 @@ export const MARTIAL_DISCIPLINE_PILLARS: MartialDisciplinePillarMeta[] = [
 
 /**
  * Canonical 15 torque-limited 2H melee weapon functional types unlocked for 1H Grip (`slot1`) by `MD-2.4 Single-Arm Gyro-Torque Mastery`
- * (`docs/Equipment and Martial Codices System Update.md` §3.2 Pillar 2).
+ * (`src/cartridges/orion/docs/EQUIPMENT_AND_FEATS.md` §9 Pillar 2).
  * Explicitly excludes all 9 Bows (physically inoperable 1H) and `Balmung` (`strictTwoHandedNoOffhand`).
  */
 export const SINGLE_ARM_GYRO_TORQUE_ELIGIBLE_TYPES: readonly string[] = [

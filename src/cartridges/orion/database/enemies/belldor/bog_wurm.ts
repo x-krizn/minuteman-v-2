@@ -21,30 +21,29 @@ import {
 import { EnemyEntity, EnemyWikiDefinition, OrionState } from '../../../types';
 
 /**
- * Canonical database definition for `bogWurmEnemy` (`The Bog Wurm`, id `'bog_wurm'`) — A snake-like hybrid of machine and flesh with glowing ætheric veins..
+ * Canonical database definition for `bogWurmEnemy` (`Bog Wurm`, id `'bog_wurm'`) — A wetland ambush hybrid of machine and flesh with glowing ætheric veins that hunts from corrosive water basins.
  */
 export const bogWurmEnemy: EnemyWikiDefinition = {
   type: 'bog_wurm',
-  name: 'The Bog Wurm',
+  name: 'Bog Wurm',
   spawnChar: 'W',
   faction: 'hostile',
   emissiveColor: '#38bdf8',
-  tellRadius: 26,
+  tellRadius: 24,
   visionRadiusTiles: 5,
-  description: 'A snake-like hybrid of machine and flesh with glowing ætheric veins.',
+  description: 'A snake-like wetland ambusher of machine and flesh with glowing ætheric veins.',
   lore:
     'Can only submerge in corrosive bog water (~). When on dry ground and seeking stealth or regeneration, it slithers toward the nearest water pool first. Helping the Poe reveals its submerged form.',
-  shields: { type: 'energy', capacity: 35 },
-  armor: { type: 'Layered', threshold: 7, rating: 4, durability: 65 },
-  frameIntegrity: 120,
+  shields: { type: 'energy', capacity: 25 },
+  armor: { type: 'Layered', threshold: 5, rating: 3, durability: 45 },
+  frameIntegrity: 85,
   speed: 25,
-  damage: 28,
+  damage: 22,
   damageType: 'Pulse',
-  tellDurationSec: 0.82,
-  attackCooldownSec: 2.7,
+  tellDurationSec: 0.78,
+  attackCooldownSec: 2.6,
   lootTable: [
-    { itemId: 'corrupted_shard', chance: 1.0, count: 1 },
-    { itemId: 'bedivere_relic', chance: 1.0, count: 1 },
+    { itemId: 'corrupted_shard', chance: 0.45, count: 1 },
   ],
   render25D(g, e, state, ey, isHurt, isWindup) {
     if (e.isSubmerged) {

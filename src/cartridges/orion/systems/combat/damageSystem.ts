@@ -929,6 +929,7 @@ export function resolveEnemyMeleeAttacks(
       if (
         mId === 'aux_volley' ||
         mId === 'corrosive_spit' ||
+        mId === 'acid_barrage' ||
         mId === 'suppression_burst' ||
         mId === 'radiant_cleave' ||
         mId === 'arcane_lance'
@@ -941,6 +942,13 @@ export function resolveEnemyMeleeAttacks(
 
       if (mId === 'corona_pulse' || mId === 'arcane_blink_burst') {
         isHit = Math.hypot(state.x - e.x, state.y - e.y) <= 32;
+      } else if (mId === 'abyssal_slam') {
+        isHit =
+          isTargetInImpactZone(e.x, e.y, ang, 12, 30, state.x, state.y) ||
+          Math.hypot(state.x - e.x, state.y - e.y) <= 36;
+      } else if (mId === 'brood_call') {
+        const pulseRadius = e.type === 'bog_wurm_hivelord' ? 38 : 34;
+        isHit = Math.hypot(state.x - e.x, state.y - e.y) <= pulseRadius;
       } else if (mId === 'execution_lunge' || mId === 'shield_charge') {
         isHit = isTargetInThrustCorridor(e.x, e.y, ang, 34, 14, state.x, state.y);
       } else if (mId === 'avalanche_surge' || mId === 'guard_break_slam') {
@@ -965,6 +973,12 @@ export function resolveEnemyMeleeAttacks(
       } else if (e.type === 'bog_crawler') {
         // Bog Crawler: Narrow mandible/claw ambush lunge cone
         isHit = isTargetInDirectionalArc(e.x, e.y, ang, 22, Math.PI * 0.65, state.x, state.y);
+      } else if (e.type === 'bog_wurm_hivelord') {
+        // Bog Wurm Hivelord: Colossal hive shockwave + fang cleave radius
+        isHit = Math.hypot(state.x - e.x, state.y - e.y) <= 34;
+      } else if (e.type === 'bog_wurm_queen') {
+        // Bog Wurm Queen: Expanded brood-matriarch mire surge & bio-electric ring
+        isHit = Math.hypot(state.x - e.x, state.y - e.y) <= 30;
       } else if (e.type === 'bog_wurm' || e.type === 'lady_of_the_lake') {
         // Bog Wurm / Lady of the Lake: Bio-electric pulse ring + fang strike
         isHit = Math.hypot(state.x - e.x, state.y - e.y) <= 25;

@@ -1085,6 +1085,10 @@ export const LocalMiniMapCanvas: React.FC<LocalMiniMapCanvasProps> = ({ state })
           enemy.type === 'percival_knight' ||
           enemy.type === 'tristan_knight' ||
           enemy.type === 'bors_knight' ||
+          enemy.type === 'lady_of_the_lake' ||
+          enemy.type === 'bog_wurm_queen' ||
+          enemy.type === 'bog_wurm_hivelord' ||
+          enemy.isFogBoss ||
           enemy.isDungeonGuardian;
         g.fillStyle = '#020617';
         g.beginPath();

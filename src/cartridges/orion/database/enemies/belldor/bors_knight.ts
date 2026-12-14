@@ -17,6 +17,7 @@ import {
   clearEnemyActiveManeuver,
   evaluateEnemyTacticalDecision,
   tickEnemyTacticalTimers,
+  triggerBossPhase2Transition,
 } from '../../../systems/enemyTacticalAI';
 import { addOrionInventoryItem, notifyOrionStateChange } from '../../../systems/stateStore';
 import { EnemyEntity, EnemyWikiDefinition, OrionCombatContext, OrionState } from '../../../types';
@@ -59,19 +60,19 @@ export const borsKnightEnemy: EnemyWikiDefinition = {
   name: 'Sir Bors (Berserk Striker)',
   faction: 'camelot',
   emissiveColor: '#b8a4ff',
-  tellRadius: 34,
-  visionRadiusTiles: 5,
-  description: 'A relentless brawler who grows stronger with every hit and enrages at half health.',
+  tellRadius: 36,
+  visionRadiusTiles: 7,
+  description: 'A relentless brawler who grows stronger with every hit and enrages in Grail Overload.',
   lore:
-    'Gains +10% damage per strike landed; below 50% HP enters Grail Overload with a deadly telegraphed execution lunge.',
-  shields: { type: 'physical', capacity: 60 },
-  armor: { type: 'Reactive', threshold: 8, rating: 5, durability: 80 },
-  frameIntegrity: 160,
-  speed: 20,
-  damage: 32,
+    'Gains +10% damage per strike landed; below 55% HP enters Grail Overload with a deadly telegraphed execution lunge combo.',
+  shields: { type: 'physical', capacity: 85 },
+  armor: { type: 'Reactive', threshold: 9, rating: 6, durability: 105 },
+  frameIntegrity: 235,
+  speed: 29,
+  damage: 40,
   damageType: 'Impact',
-  tellDurationSec: 0.88,
-  attackCooldownSec: 2.7,
+  tellDurationSec: 0.78,
+  attackCooldownSec: 2.15,
   lootTable: [
     { itemId: 'trade_coin', chance: 1.0, count: 50 },
     { itemId: 'grail_fragment', chance: 1.0, count: 1 },
@@ -123,29 +124,10 @@ export const borsKnightEnemy: EnemyWikiDefinition = {
     }
     if (e.attackCd > 0) e.attackCd -= dt;
 
-    if (e.frame.integrity <= e.frame.maxIntegrity * 0.5 && !e.enraged) {
+    if (e.frame.integrity <= e.frame.maxIntegrity * 0.55 && !e.enraged) {
       e.enraged = true;
-      e.speed = 26;
       e.emissiveColor = '#ef4444';
-      e.flashColor = '#ef4444';
-      e.flashTimer = 0.24;
-      e.flashMaxTimer = 0.24;
-      e.flashKind = 'stagger';
-      for (let i = 0; i < 10; i++) {
-        state.particles.push({
-          x: e.x + (Math.random() - 0.5) * 10,
-          y: e.y + (Math.random() - 0.5) * 8,
-          z: 8,
-          vx: (Math.random() - 0.5) * 24,
-          vy: (Math.random() - 0.5) * 24,
-          vz: 16,
-          life: 0.35,
-          maxLife: 0.35,
-          color: '#ef4444',
-          size: 3,
-          fade: true,
-        });
-      }
+      triggerBossPhase2Transition(state, e, '#ef4444', 'GRAIL OVERLOAD!', 36);
     }
 
     // Continuous crimson reactor steam while enraged
@@ -251,10 +233,18 @@ export const borsKnightEnemy: EnemyWikiDefinition = {
     if (e.state === 'attack') {
       e.stateTimer -= dt;
       if (e.stateTimer <= 0) {
+        const isP2 = Boolean(e.enraged || (e.bossPhase || 1) >= 2);
+        const chainsNext =
+          isP2 &&
+          (e.activeManeuverId === 'guard_break_slam' || e.activeManeuverId === 'shield_charge') &&
+          !e.comboChainPending;
         e.state = 'recovery';
-        const recSec = e.enraged ? 0.62 : 0.76;
+        const recSec = chainsNext ? 0.24 : isP2 ? 0.48 : 0.6;
         e.stateTimer = recSec;
         e.stateMaxTimer = recSec;
+        if (chainsNext) {
+          e.comboChainPending = 'execution_lunge';
+        }
       }
       return;
     }
@@ -262,16 +252,24 @@ export const borsKnightEnemy: EnemyWikiDefinition = {
     if (e.state === 'recovery') {
       e.stateTimer -= dt;
       if (e.stateTimer <= 0) {
+        const isP2 = Boolean(e.enraged || (e.bossPhase || 1) >= 2);
+        const chained = Boolean(
+          e.comboChainPending &&
+            (e.activeManeuverId === 'guard_break_slam' || e.activeManeuverId === 'shield_charge')
+        );
         e.state = 'idle';
-        e.attackCd = e.enraged ? 1.85 : this.attackCooldownSec;
+        e.attackCd = chained ? 0.16 : isP2 ? 1.55 : this.attackCooldownSec;
+        if (!chained) {
+          e.comboChainPending = null;
+        }
         clearEnemyActiveManeuver(e);
       }
       return;
     }
 
-    const aggroRange = state.flags?.knights_pulled_together || e.isFogBoss ? 132 : 108;
+    const aggroRange = state.flags?.knights_pulled_together || e.isFogBoss ? 176 : 160;
     if (!canEnemyDetectPlayer(rooms, state, e, aggroRange)) {
-      idlePatrolEnemy(rooms, state, e, dt, 6);
+      idlePatrolEnemy(rooms, state, e, dt, 8);
       return;
     }
 

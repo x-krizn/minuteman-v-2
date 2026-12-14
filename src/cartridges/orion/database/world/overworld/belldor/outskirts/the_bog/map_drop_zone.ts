@@ -385,7 +385,7 @@ export const roomNeg11RottingTimberApproach: RoomDefinition = {
 
 /**
  * Canonical database definition for `roomNeg12TimberGoliathLair` (`Sunken Reliquary Boss Arena`, id `'room_neg1_2_timber_goliath_lair'`, coord `"-1,2"`, scope `'local'`, safety tier `'hazard'`).
- * Dedicated 3x3 chunk (28x24 authored) large boss arena for Sir Percival (`percival_knight`) & Reliquary Wurm (`bog_wurm`), awarding Knight Relic I (`bedivere_relic_chalice`).
+ * Dedicated 3x3 chunk (28x24 authored) large boss arena for Sir Percival (`percival_knight`) & Bog Wurm Queen (`bog_wurm_queen`), awarding Knight Relic I (`bedivere_relic_chalice`).
  */
 export const roomNeg12TimberGoliathLair: RoomDefinition = {
   id: 'room_neg1_2_timber_goliath_lair',
@@ -397,7 +397,7 @@ export const roomNeg12TimberGoliathLair: RoomDefinition = {
   regionId: 'region_belldor_outskirts',
   biomeId: 'belldor_bog',
   title: 'Sunken Reliquary Boss Arena (Sir Percival)',
-  bannerTitle: 'SUNKEN RELIQUARY BOSS ARENA · SIR PERCIVAL & RELIQUARY WURM',
+  bannerTitle: 'SUNKEN RELIQUARY BOSS ARENA · SIR PERCIVAL & BOG WURM QUEEN',
   landmarkLabel: 'GRAND FLOODED RELIQUARY SANCTUM (KNIGHT RELIC I: TARNISHED GRAIL CHALICE)',
   isWalledComplex: true,
   cols: 28,
@@ -411,7 +411,7 @@ export const roomNeg12TimberGoliathLair: RoomDefinition = {
   },
   enemySpawnTypes: {
     K: 'percival_knight',
-    W: 'bog_wurm',
+    W: 'bog_wurm_queen',
     s: 'bog_crawler',
   },
   lootPool: {
@@ -431,7 +431,7 @@ export const roomNeg12TimberGoliathLair: RoomDefinition = {
     bossClearFlag: 'mini_dng_percival_cleared',
     lockedRetreatDir: 'N',
     relicRewardItemId: 'bedivere_relic_chalice',
-    guardianName: 'Sir Percival & Reliquary Wurm',
+    guardianName: 'Sir Percival & Bog Wurm Queen',
   },
   routes: {
     N: { targetKeyCoord: 'bog_perc_d6', routeTotal: 0 },
@@ -444,18 +444,18 @@ export const roomNeg12TimberGoliathLair: RoomDefinition = {
     '#,~~::::::::::::::::::::~~,#',
     '#,~~::P::::::::::::::P::~~,#',
     '#,::::::::::::::::::::::::,#',
-    '#,::::s::::::::::::::W::::,#',
+    '#,::::::s:::::::::::::::::,#',
     '#,:::::::P::::::::P:::::::,#',
     '#,::::::::::::::::::::::::,#',
     '#,~~::::::::::::::::::::~~,#',
     '#,~~::::::P::::::P::::::~~,#',
-    '#,~~:::::::::K::::::::::~~,#',
+    '#,~~:::::::::K::::::::::W~,#',
     '#,~~::::::::::::::::::::~~,#',
     '#,~~::::::P::::::P::::::~~,#',
     '#,::::::::::::::::::::::::,#',
     '#,::::::::::::::::::::::::,#',
     '#,:::::::P::::::::P:::::::,#',
-    '#,::::W::::::::::::::s::::,#',
+    '#,:::::::::::::::::s::::::,#',
     '#,::::::::::::::::::::::::,#',
     '#,~~::P::::::::::::::P::~~,#',
     '#,~~:::::::::V::::::::::~~,#',

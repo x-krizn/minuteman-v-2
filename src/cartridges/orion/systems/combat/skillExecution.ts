@@ -2926,7 +2926,13 @@ export function executeActionPayload(
   if (actionId === 'mod_head_optic_scan') {
     state.opticMarkTimer = 6.0;
     for (const e of state.enemies) {
-      if (e.type === 'bog_wurm') e.isSubmerged = false;
+      if (
+        e.type === 'bog_wurm' ||
+        e.type === 'bog_wurm_queen' ||
+        e.type === 'bog_wurm_hivelord'
+      ) {
+        e.isSubmerged = false;
+      }
     }
     soundSystem.playPowerup();
     ctx.spawnParticles(state.x, state.y, state.z + 10, 10, '#38bdf8', 'OPTIC MARK +25%');

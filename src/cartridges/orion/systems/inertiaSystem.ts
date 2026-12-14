@@ -754,33 +754,56 @@ export function resolveEnemyInertiaProfile(e: EnemyEntity): EnemyInertiaProfile 
       break;
     case 'percival_knight':
       // Sir Percival: Heavy Guardian Shield Bash & Charging Ram
-      defaultWeight = 175;
-      defaultAttackWeight = 58;
-      defaultAttackSpeed = 150;
+      defaultWeight = 195;
+      defaultAttackWeight = 66;
+      defaultAttackSpeed = 160;
       defaultCommitment = 1.0;
       break;
     case 'bors_knight':
       // Sir Bors: Berserk Maul Slam / Enraged Execution Lunge (Big Slow Hit that breaks a Charging Heavy!)
-      defaultWeight = 165;
-      defaultAttackWeight = e.enraged ? 78 : 66;
-      defaultAttackSpeed = e.enraged ? 175 : 155;
+      defaultWeight = 185;
+      defaultAttackWeight = e.enraged ? 84 : 72;
+      defaultAttackSpeed = e.enraged ? 182 : 164;
       defaultCommitment = 1.0;
       break;
     case 'tristan_knight':
       // Sir Tristan (Dawnblade Duelist): Set 12 Camelot Knight Errant plate + HL-110 Dawnblade counter-lunge
-      defaultWeight = 148;
-      defaultAttackWeight = 50;
-      defaultAttackSpeed = 162;
-      defaultCommitment = 0.85;
-      defaultProjWeight = 28;
+      defaultWeight = 160;
+      defaultAttackWeight = 58;
+      defaultAttackSpeed = 172;
+      defaultCommitment = 0.9;
+      defaultProjWeight = 32;
       break;
     case 'bog_wurm':
+      // Standard Wetland Bog Wurm mob
+      defaultWeight = 145;
+      defaultAttackWeight = 50;
+      defaultAttackSpeed = 142;
+      defaultCommitment = 0.8;
+      defaultProjWeight = 24;
+      break;
+    case 'bog_wurm_queen':
+      // Bog Wurm Queen: Reliquary brood-matriarch mini-boss
+      defaultWeight = 215;
+      defaultAttackWeight = 76;
+      defaultAttackSpeed = 162;
+      defaultCommitment = 0.95;
+      defaultProjWeight = 36;
+      break;
+    case 'bog_wurm_hivelord':
+      // Bog Wurm Hivelord: Deep Hive apex boss
+      defaultWeight = 270;
+      defaultAttackWeight = 90;
+      defaultAttackSpeed = 176;
+      defaultCommitment = 1.0;
+      defaultProjWeight = 44;
+      break;
     case 'lady_of_the_lake':
-      defaultWeight = 210;
-      defaultAttackWeight = 72;
-      defaultAttackSpeed = 155;
-      defaultCommitment = 0.9;
-      defaultProjWeight = 34;
+      defaultWeight = 235;
+      defaultAttackWeight = 80;
+      defaultAttackSpeed = 168;
+      defaultCommitment = 0.95;
+      defaultProjWeight = 40;
       break;
     default:
       if (e.isFogBoss) {
@@ -794,10 +817,24 @@ export function resolveEnemyInertiaProfile(e: EnemyEntity): EnemyInertiaProfile 
 
   const baseWeight = def?.baseWeight ?? defaultWeight;
   const armorRating = e.armor?.rating ?? def?.armor?.rating ?? 6;
+  const bossStabilityFlat =
+    e.type === 'bog_wurm_hivelord'
+      ? 20
+      : e.type === 'lady_of_the_lake'
+        ? 16
+        : e.type === 'percival_knight' || e.type === 'bors_knight'
+          ? 14
+          : e.type === 'bog_wurm_queen'
+            ? 12
+            : e.type === 'tristan_knight'
+              ? 10
+              : e.isFogBoss
+                ? 14
+                : 0;
   const stability =
     def?.baseStability ??
     computeStability(baseWeight, armorRating, {
-      stabilityFlat: e.isFogBoss ? 14 : 0,
+      stabilityFlat: bossStabilityFlat,
     });
 
   return {

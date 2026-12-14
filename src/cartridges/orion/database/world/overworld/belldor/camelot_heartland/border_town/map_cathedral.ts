@@ -22,7 +22,7 @@ export const mapBorderTownCathedral: MapDefinition = {
   description:
     'Cathedral District bridging the Bog North Cathedral Courtyard (2,2), Border Town Northwest Gate (4,0), and the South Cathedral Courtyard Graveyard (4,2), which connects to Border Town West Gate and houses the explicit walled Crypt Dungeon Entrance Vestibule.',
   enemySpawnTypes: {
-    K: ['percival_knight', 'tristan_knight', 'bors_knight'],
+    K: 'camelot_knight',
   },
   localRoomCoords: ['5,0', '4,2'],
   globalRoomSlots: [],
@@ -156,7 +156,7 @@ export const room42SouthCathedralGraveyard: RoomDefinition = {
     equipmentDropChance: 0.85,
   },
   enemySpawnTypes: {
-    K: ['bors_knight', 'tristan_knight'],
+    K: 'camelot_knight',
   },
   routes: {
     N: { targetKeyCoord: '5,0', routeTotal: 0 },

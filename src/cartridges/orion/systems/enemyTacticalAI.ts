@@ -4,6 +4,7 @@
  */
 
 import { DIR_VECTORS, TILE_SIZE } from '../constants';
+import { applyEnemyLoadoutAtSpawn } from '../database/enemies/belldor/enemyLoadouts';
 import {
   classifyWeaponCombatArchetype,
   getWeaponDefinition,
@@ -124,6 +125,12 @@ export interface EnemyTacticalContext {
   targetY: number;
   /** True when the target is an NPC rather than the player. */
   targetIsNpc: boolean;
+  /** Active boss combat phase (`1` default, `2` below 55% HP). */
+  bossPhase?: 1 | 2;
+  /** Pending Phase-2 chained follow-up maneuver queued by the previous boss strike. */
+  comboChainPending?: EnemyTacticalManeuverId | null;
+  /** Remaining cooldown in seconds before a boss may summon additional broodlings. */
+  broodSummonCd?: number;
 }
 
 /**
@@ -152,6 +159,10 @@ export interface EnemyTacticalManeuverPlan {
   angle: number;
   /** Optional brief floating telegraph callout on elite/boss counter-maneuvers. */
   tellLabel?: string;
+  /** Optional Phase-2 follow-up maneuver queued automatically after this strike recovers. */
+  chainNextManeuver?: EnemyTacticalManeuverId;
+  /** True when this maneuver consumes `e.comboChainPending` so the chain terminates cleanly. */
+  consumesComboChain?: boolean;
 }
 
 /**
@@ -216,6 +227,29 @@ function isPlayerMovingTowardEnemy(
   const dist = Math.hypot(toEnemyX, toEnemyY) || 1;
   const dot = (player.vx / pSpeed) * (toEnemyX / dist) + (player.vy / pSpeed) * (toEnemyY / dist);
   return dot > 0.45;
+}
+
+/**
+ * Computes a velocity-led intercept aim angle for boss ranged volleys and closing lunges.
+ */
+function computeLedAimAngle(
+  fromX: number,
+  fromY: number,
+  player: PlayerCombatSnapshot,
+  projSpeedPxPerSec: number,
+  maxLeadSec: number = 0.55
+): number {
+  const dx = player.x - fromX;
+  const dy = player.y - fromY;
+  const dist = Math.hypot(dx, dy);
+  const pSpeed = Math.hypot(player.vx, player.vy);
+  if (pSpeed < 6 || projSpeedPxPerSec <= 1 || dist < 6) {
+    return Math.atan2(dy, dx);
+  }
+  const leadSec = Math.min(maxLeadSec, dist / projSpeedPxPerSec);
+  const predX = player.x + player.vx * leadSec;
+  const predY = player.y + player.vy * leadSec;
+  return Math.atan2(predY - fromY, predX - fromX);
 }
 
 /**
@@ -447,6 +481,365 @@ export function evaluateEnemyTacticalDecision(
       moveDirX: dist > 20 ? dirX : perpX * 0.5,
       moveDirY: dist > 20 ? dirY : perpY * 0.5,
       moveSpeedMult: ctx.nearWaterTile ? 1.12 : 0.95,
+      raisePhysicalGuard: false,
+    };
+  }
+
+  // ─── 2B. BOG WURM QUEEN (Reliquary Brood-Matriarch Mini-Boss) ─────────────
+  if (ctx.enemyType === 'bog_wurm_queen') {
+    const isP2 = (ctx.bossPhase || 1) >= 2;
+    const ledAngle = !ctx.targetIsNpc
+      ? computeLedAimAngle(ctx.x, ctx.y, player, isP2 ? 104 : 94, 0.5)
+      : angle;
+    const ledLungeAngle = !ctx.targetIsNpc
+      ? computeLedAimAngle(ctx.x, ctx.y, player, 135, 0.35)
+      : angle;
+
+    if (canAttack) {
+      // Phase-2 chained follow-up: Mire Surge -> predictive 3-glob Acid Barrage
+      if (ctx.comboChainPending === 'acid_barrage') {
+        return {
+          intent: 'attack',
+          moveDirX: 0,
+          moveDirY: 0,
+          moveSpeedMult: 0,
+          raisePhysicalGuard: false,
+          maneuver: {
+            id: 'acid_barrage',
+            tellDurationSec: 0.56,
+            attackDurationSec: 0.24,
+            recoveryDurationSec: 0.44,
+            maneuverCooldownSec: 3.4,
+            attackCooldownSec: 1.65,
+            damageMult: 0.98,
+            impulseMult: 0.95,
+            tellColor: '#34d399',
+            angle: ledAngle,
+            tellLabel: 'BROOD BARRAGE!',
+            consumesComboChain: true,
+          },
+        };
+      }
+
+      // Brood Call when below 72% HP and room brood cap not reached
+      if (
+        ctx.hpRatio <= 0.72 &&
+        (ctx.broodSummonCd || 0) <= 0 &&
+        ctx.allyCountNearby < 2 &&
+        isManeuverReady(ctx.cooldowns, 'brood_call')
+      ) {
+        return {
+          intent: 'attack',
+          moveDirX: 0,
+          moveDirY: 0,
+          moveSpeedMult: 0,
+          raisePhysicalGuard: false,
+          maneuver: {
+            id: 'brood_call',
+            tellDurationSec: 0.78,
+            attackDurationSec: 0.26,
+            recoveryDurationSec: 0.48,
+            maneuverCooldownSec: 14.0,
+            attackCooldownSec: isP2 ? 1.65 : 2.0,
+            damageMult: 0.9,
+            impulseMult: 1.35,
+            tellColor: '#a855f7',
+            angle,
+            tellLabel: 'BROOD CALL!',
+          },
+        };
+      }
+
+      // Parry-bait counter: refuse feeding basic melee into an active parry window; punish with ranged Acid Barrage
+      if (
+        !ctx.targetIsNpc &&
+        player.isParryWindow &&
+        dist <= 62 &&
+        isManeuverReady(ctx.cooldowns, 'acid_barrage')
+      ) {
+        return {
+          intent: 'attack',
+          moveDirX: 0,
+          moveDirY: 0,
+          moveSpeedMult: 0,
+          raisePhysicalGuard: false,
+          maneuver: {
+            id: 'acid_barrage',
+            tellDurationSec: 0.58,
+            attackDurationSec: 0.22,
+            recoveryDurationSec: isP2 ? 0.42 : 0.52,
+            maneuverCooldownSec: isP2 ? 3.4 : 4.2,
+            attackCooldownSec: isP2 ? 1.65 : 2.05,
+            damageMult: 0.95,
+            impulseMult: 0.95,
+            tellColor: '#34d399',
+            angle: ledAngle,
+            tellLabel: 'ACID FAN!',
+          },
+        };
+      }
+
+      // Water-empowered Mire Surge (chains into Acid Barrage in Phase 2)
+      if (
+        dist <= 54 &&
+        (ctx.nearWaterTile || ctx.isSubmerged || playerVulnerable || isP2) &&
+        isManeuverReady(ctx.cooldowns, 'mire_surge')
+      ) {
+        return {
+          intent: 'attack',
+          moveDirX: 0,
+          moveDirY: 0,
+          moveSpeedMult: 0,
+          raisePhysicalGuard: false,
+          maneuver: {
+            id: 'mire_surge',
+            tellDurationSec: isP2 ? 0.58 : 0.64,
+            attackDurationSec: 0.25,
+            recoveryDurationSec: isP2 ? 0.42 : 0.54,
+            maneuverCooldownSec: isP2 ? 3.8 : 4.6,
+            attackCooldownSec: isP2 ? 1.65 : 2.05,
+            damageMult: 1.22,
+            impulseMult: 1.45,
+            tellColor: '#a855f7',
+            angle: ledLungeAngle,
+            tellLabel: isP2 ? 'FRENZY SURGE!' : 'QUEEN SURGE!',
+            chainNextManeuver: isP2 ? 'acid_barrage' : undefined,
+          },
+        };
+      }
+
+      // Predictive 3-glob Acid Barrage when player kites, blocks, or holds mid-range
+      if (
+        dist >= 34 &&
+        dist <= 118 &&
+        (player.isBlocking || player.isDrawingBowOrRanged || dist >= 44) &&
+        isManeuverReady(ctx.cooldowns, 'acid_barrage')
+      ) {
+        return {
+          intent: 'attack',
+          moveDirX: 0,
+          moveDirY: 0,
+          moveSpeedMult: 0,
+          raisePhysicalGuard: false,
+          maneuver: {
+            id: 'acid_barrage',
+            tellDurationSec: isP2 ? 0.58 : 0.64,
+            attackDurationSec: 0.22,
+            recoveryDurationSec: isP2 ? 0.42 : 0.52,
+            maneuverCooldownSec: isP2 ? 3.4 : 4.2,
+            attackCooldownSec: isP2 ? 1.65 : 2.05,
+            damageMult: 0.94,
+            impulseMult: 0.95,
+            tellColor: '#34d399',
+            angle: ledAngle,
+            tellLabel: 'ACID BARRAGE!',
+          },
+        };
+      }
+
+      if (dist <= 34 && !player.isParryWindow) {
+        return {
+          intent: 'attack',
+          moveDirX: 0,
+          moveDirY: 0,
+          moveSpeedMult: 0,
+          raisePhysicalGuard: false,
+          maneuver: {
+            id: 'primary_strike',
+            tellDurationSec: isP2 ? 0.6 : 0.68,
+            attackDurationSec: 0.24,
+            recoveryDurationSec: isP2 ? 0.44 : 0.54,
+            maneuverCooldownSec: 0,
+            attackCooldownSec: isP2 ? 1.65 : 2.1,
+            damageMult: 1.05,
+            impulseMult: 1.2,
+            tellColor: '#a855f7',
+            angle: ledLungeAngle,
+          },
+        };
+      }
+    }
+
+    // Evade frontal rushes or active parry windows along a swift flanking curve
+    if (playerRushingUs || (!ctx.targetIsNpc && player.isParryWindow && dist < 48)) {
+      const ev = normalizeVec(perpX * 0.9 - dirX * 0.25, perpY * 0.9 - dirY * 0.25);
+      return {
+        intent: 'flank',
+        moveDirX: ev.nx,
+        moveDirY: ev.ny,
+        moveSpeedMult: isP2 ? 1.32 : 1.22,
+        raisePhysicalGuard: false,
+      };
+    }
+
+    const stalkVec = normalizeVec(
+      dirX * (dist > 26 ? 0.78 : 0.2) + perpX * 0.56,
+      dirY * (dist > 26 ? 0.78 : 0.2) + perpY * 0.56
+    );
+    return {
+      intent: ctx.nearWaterTile ? 'seek_water' : 'flank',
+      moveDirX: stalkVec.nx,
+      moveDirY: stalkVec.ny,
+      moveSpeedMult: isP2 ? 1.2 : 1.08,
+      raisePhysicalGuard: false,
+    };
+  }
+
+  // ─── 2C. BOG WURM HIVELORD (Deep Hive Apex Sovereign Boss) ────────────────
+  if (ctx.enemyType === 'bog_wurm_hivelord') {
+    const isP2 = (ctx.bossPhase || 1) >= 2;
+    const ledAngle = !ctx.targetIsNpc
+      ? computeLedAimAngle(ctx.x, ctx.y, player, isP2 ? 114 : 102, 0.55)
+      : angle;
+    const ledLungeAngle = !ctx.targetIsNpc
+      ? computeLedAimAngle(ctx.x, ctx.y, player, 145, 0.38)
+      : angle;
+
+    if (canAttack) {
+      // Phase-2 chained follow-up: Abyssal Slam -> 5-orb Acid Barrage
+      if (ctx.comboChainPending === 'acid_barrage') {
+        return {
+          intent: 'attack',
+          moveDirX: 0,
+          moveDirY: 0,
+          moveSpeedMult: 0,
+          raisePhysicalGuard: false,
+          maneuver: {
+            id: 'acid_barrage',
+            tellDurationSec: 0.56,
+            attackDurationSec: 0.26,
+            recoveryDurationSec: 0.42,
+            maneuverCooldownSec: 3.2,
+            attackCooldownSec: 1.5,
+            damageMult: 1.05,
+            impulseMult: 1.1,
+            tellColor: '#f43f5e',
+            angle: ledAngle,
+            tellLabel: 'HIVE BARRAGE!',
+            consumesComboChain: true,
+          },
+        };
+      }
+
+      // Hive Swarm Call below 68% HP
+      if (
+        ctx.hpRatio <= 0.68 &&
+        (ctx.broodSummonCd || 0) <= 0 &&
+        ctx.allyCountNearby < 3 &&
+        isManeuverReady(ctx.cooldowns, 'brood_call')
+      ) {
+        return {
+          intent: 'attack',
+          moveDirX: 0,
+          moveDirY: 0,
+          moveSpeedMult: 0,
+          raisePhysicalGuard: false,
+          maneuver: {
+            id: 'brood_call',
+            tellDurationSec: 0.8,
+            attackDurationSec: 0.26,
+            recoveryDurationSec: 0.46,
+            maneuverCooldownSec: 16.0,
+            attackCooldownSec: isP2 ? 1.5 : 1.85,
+            damageMult: 1.0,
+            impulseMult: 1.45,
+            tellColor: '#f43f5e',
+            angle,
+            tellLabel: 'HIVE SWARM CALL!',
+          },
+        };
+      }
+
+      // Guard-crushing Abyssal Mire Slam when close, blocking, parrying, or vulnerable
+      if (
+        dist <= 62 &&
+        (player.isBlocking || player.isParryWindow || playerVulnerable || dist <= 46 || isP2) &&
+        isManeuverReady(ctx.cooldowns, 'abyssal_slam')
+      ) {
+        return {
+          intent: 'attack',
+          moveDirX: 0,
+          moveDirY: 0,
+          moveSpeedMult: 0,
+          raisePhysicalGuard: false,
+          maneuver: {
+            id: 'abyssal_slam',
+            tellDurationSec: isP2 ? 0.62 : 0.68,
+            attackDurationSec: 0.26,
+            recoveryDurationSec: isP2 ? 0.44 : 0.54,
+            maneuverCooldownSec: isP2 ? 3.8 : 4.6,
+            attackCooldownSec: isP2 ? 1.5 : 1.85,
+            damageMult: 1.28,
+            impulseMult: 1.65,
+            tellColor: '#f43f5e',
+            angle: ledLungeAngle,
+            tellLabel: 'ABYSSAL SLAM!',
+            chainNextManeuver: isP2 ? 'acid_barrage' : undefined,
+          },
+        };
+      }
+
+      // Velocity-led 5-orb Acid Barrage across mid/long range
+      if (
+        dist >= 36 &&
+        dist <= 136 &&
+        isManeuverReady(ctx.cooldowns, 'acid_barrage')
+      ) {
+        return {
+          intent: 'attack',
+          moveDirX: 0,
+          moveDirY: 0,
+          moveSpeedMult: 0,
+          raisePhysicalGuard: false,
+          maneuver: {
+            id: 'acid_barrage',
+            tellDurationSec: isP2 ? 0.58 : 0.64,
+            attackDurationSec: 0.24,
+            recoveryDurationSec: isP2 ? 0.42 : 0.52,
+            maneuverCooldownSec: isP2 ? 3.2 : 4.0,
+            attackCooldownSec: isP2 ? 1.5 : 1.85,
+            damageMult: 1.0,
+            impulseMult: 1.05,
+            tellColor: '#38bdf8',
+            angle: ledAngle,
+            tellLabel: 'HIVE BARRAGE!',
+          },
+        };
+      }
+
+      if (dist <= 38) {
+        return {
+          intent: 'attack',
+          moveDirX: 0,
+          moveDirY: 0,
+          moveSpeedMult: 0,
+          raisePhysicalGuard: false,
+          maneuver: {
+            id: 'primary_strike',
+            tellDurationSec: isP2 ? 0.58 : 0.66,
+            attackDurationSec: 0.26,
+            recoveryDurationSec: isP2 ? 0.42 : 0.52,
+            maneuverCooldownSec: 0,
+            attackCooldownSec: isP2 ? 1.5 : 1.85,
+            damageMult: 1.1,
+            impulseMult: 1.32,
+            tellColor: '#38bdf8',
+            angle: ledLungeAngle,
+          },
+        };
+      }
+    }
+
+    // Relentless apex pressure with slight flanking weave
+    const apexVec = normalizeVec(
+      dirX * 0.85 + perpX * (dist < 48 ? 0.45 : 0.25),
+      dirY * 0.85 + perpY * (dist < 48 ? 0.45 : 0.25)
+    );
+    return {
+      intent: 'engage',
+      moveDirX: dist > 22 ? apexVec.nx : perpX,
+      moveDirY: dist > 22 ? apexVec.ny : perpY,
+      moveSpeedMult: isP2 ? 1.24 : 1.1,
       raisePhysicalGuard: false,
     };
   }
@@ -825,6 +1218,14 @@ export function evaluateEnemyTacticalDecision(
 
   // ─── 6. SIR PERCIVAL (Phalanx Guardian · Screen + Scutum Charge + Corona) ─
   if (ctx.enemyType === 'percival_knight') {
+    const isP2 = (ctx.bossPhase || 1) >= 2;
+    const ledChargeAngle = !ctx.targetIsNpc
+      ? computeLedAimAngle(ctx.x, ctx.y, player, 130, 0.38)
+      : angle;
+    const ledWaveAngle = !ctx.targetIsNpc
+      ? computeLedAimAngle(ctx.x, ctx.y, player, 108, 0.5)
+      : angle;
+
     // Lore: Screen wounded Camelot comrades with Scutum wall
     if (ctx.woundedAlly && dist > 38) {
       const screenX = (ctx.woundedAlly.x + ctx.targetX) * 0.5;
@@ -835,17 +1236,65 @@ export function evaluateEnemyTacticalDecision(
           intent: 'screen_ally',
           moveDirX: sc.nx,
           moveDirY: sc.ny,
-          moveSpeedMult: 1.15,
+          moveSpeedMult: isP2 ? 1.28 : 1.2,
           raisePhysicalGuard: true,
         };
       }
     }
 
     if (canAttack) {
-      // TI-350 Radiant Corona close-range pulse counter against point-blank rushes
+      // Phase-2 combo chain: Phalanx Charge -> Radiant Corona (if close) or Radiant Cleave (if player backed out)
+      if (ctx.comboChainPending === 'corona_pulse') {
+        if (dist <= 44) {
+          return {
+            intent: 'attack',
+            moveDirX: 0,
+            moveDirY: 0,
+            moveSpeedMult: 0,
+            raisePhysicalGuard: true,
+            maneuver: {
+              id: 'corona_pulse',
+              tellDurationSec: 0.56,
+              attackDurationSec: 0.26,
+              recoveryDurationSec: 0.46,
+              maneuverCooldownSec: 4.5,
+              attackCooldownSec: 1.65,
+              damageMult: 1.15,
+              impulseMult: 1.55,
+              tellColor: '#38bdf8',
+              angle,
+              tellLabel: 'CORONA FINISH!',
+              consumesComboChain: true,
+            },
+          };
+        }
+        return {
+          intent: 'attack',
+          moveDirX: 0,
+          moveDirY: 0,
+          moveSpeedMult: 0,
+          raisePhysicalGuard: true,
+          maneuver: {
+            id: 'radiant_cleave',
+            tellDurationSec: 0.58,
+            attackDurationSec: 0.24,
+            recoveryDurationSec: 0.42,
+            maneuverCooldownSec: 3.6,
+            attackCooldownSec: 1.65,
+            damageMult: 1.0,
+            impulseMult: 1.1,
+            tellColor: '#fde047',
+            angle: ledWaveAngle,
+            tellLabel: 'RADIANT PURSUIT!',
+            consumesComboChain: true,
+          },
+        };
+      }
+
+      // TI-350 Radiant Corona close-range pulse counter against point-blank rushes or parry baiting
       if (
-        dist <= 34 &&
-        (playerRushingUs || player.isAttackingOrRecovering) &&
+        dist <= 38 &&
+        (playerRushingUs || player.isAttackingOrRecovering || player.isParryWindow) &&
         isManeuverReady(ctx.cooldowns, 'corona_pulse')
       ) {
         return {
@@ -856,13 +1305,13 @@ export function evaluateEnemyTacticalDecision(
           raisePhysicalGuard: true,
           maneuver: {
             id: 'corona_pulse',
-            tellDurationSec: 0.72,
+            tellDurationSec: isP2 ? 0.58 : 0.64,
             attackDurationSec: 0.26,
-            recoveryDurationSec: 0.6,
-            maneuverCooldownSec: 6.0,
-            attackCooldownSec: 2.4,
-            damageMult: 1.05,
-            impulseMult: 1.45,
+            recoveryDurationSec: isP2 ? 0.44 : 0.52,
+            maneuverCooldownSec: isP2 ? 4.4 : 5.2,
+            attackCooldownSec: isP2 ? 1.65 : 2.05,
+            damageMult: 1.12,
+            impulseMult: 1.5,
             tellColor: '#38bdf8',
             angle,
             tellLabel: 'RADIANT CORONA!',
@@ -870,12 +1319,12 @@ export function evaluateEnemyTacticalDecision(
         };
       }
 
-      // Shield Charge to punish passive guard or mid-range bow draw
+      // Shield Charge to punish passive guard, mid-range bow draw, or vulnerable openings
       if (
         feats.has('md_1_2_shield_bash') &&
-        dist >= 32 &&
-        dist <= 84 &&
-        (player.isBlocking || player.isDrawingBowOrRanged || playerVulnerable) &&
+        dist >= 30 &&
+        dist <= 92 &&
+        (player.isBlocking || player.isDrawingBowOrRanged || playerVulnerable || isP2) &&
         isManeuverReady(ctx.cooldowns, 'shield_charge')
       ) {
         return {
@@ -886,25 +1335,25 @@ export function evaluateEnemyTacticalDecision(
           raisePhysicalGuard: true,
           maneuver: {
             id: 'shield_charge',
-            tellDurationSec: 0.82,
+            tellDurationSec: isP2 ? 0.64 : 0.72,
             attackDurationSec: 0.28,
-            recoveryDurationSec: 0.68,
-            maneuverCooldownSec: 5.5,
-            attackCooldownSec: 2.5,
-            damageMult: 1.18,
-            impulseMult: 1.55,
+            recoveryDurationSec: isP2 ? 0.46 : 0.56,
+            maneuverCooldownSec: isP2 ? 4.0 : 4.8,
+            attackCooldownSec: isP2 ? 0.55 : 2.1,
+            damageMult: 1.24,
+            impulseMult: 1.62,
             tellColor: '#93c5fd',
-            angle,
-            tellLabel: 'PHALANX CHARGE!',
+            angle: ledChargeAngle,
+            tellLabel: isP2 ? 'OVERDRIVE CHARGE!' : 'PHALANX CHARGE!',
+            chainNextManeuver: isP2 ? 'corona_pulse' : undefined,
           },
         };
       }
 
-      // Radiant Cleave pike beam wave if player kites at range
+      // Radiant Cleave pike beam wave if player kites at range or holds parry window
       if (
         feats.has('md_6_3a_radiant_cleave') &&
-        dist >= 52 &&
-        dist <= 116 &&
+        ((dist >= 46 && dist <= 132) || (player.isParryWindow && dist <= 56)) &&
         isManeuverReady(ctx.cooldowns, 'radiant_cleave')
       ) {
         return {
@@ -915,20 +1364,20 @@ export function evaluateEnemyTacticalDecision(
           raisePhysicalGuard: true,
           maneuver: {
             id: 'radiant_cleave',
-            tellDurationSec: 0.78,
+            tellDurationSec: isP2 ? 0.6 : 0.68,
             attackDurationSec: 0.24,
-            recoveryDurationSec: 0.62,
-            maneuverCooldownSec: 4.8,
-            attackCooldownSec: 2.45,
-            damageMult: 0.9,
-            impulseMult: 1.0,
+            recoveryDurationSec: isP2 ? 0.4 : 0.5,
+            maneuverCooldownSec: isP2 ? 3.5 : 4.2,
+            attackCooldownSec: isP2 ? 1.65 : 2.05,
+            damageMult: 0.98,
+            impulseMult: 1.1,
             tellColor: '#fde047',
-            angle,
+            angle: ledWaveAngle,
           },
         };
       }
 
-      if (dist <= 38) {
+      if (dist <= 38 && !player.isParryWindow) {
         return {
           intent: 'attack',
           moveDirX: 0,
@@ -937,36 +1386,113 @@ export function evaluateEnemyTacticalDecision(
           raisePhysicalGuard: true,
           maneuver: {
             id: 'primary_strike',
-            tellDurationSec: 0.82,
+            tellDurationSec: isP2 ? 0.64 : 0.72,
             attackDurationSec: 0.28,
-            recoveryDurationSec: 0.72,
+            recoveryDurationSec: isP2 ? 0.48 : 0.58,
             maneuverCooldownSec: 0,
-            attackCooldownSec: 2.55,
-            damageMult: 1.0,
-            impulseMult: 1.25,
+            attackCooldownSec: isP2 ? 1.65 : 2.15,
+            damageMult: 1.05,
+            impulseMult: 1.3,
             tellColor: '#93c5fd',
-            angle,
+            angle: ledChargeAngle,
           },
         };
       }
     }
 
+    // Hold shield guard and strafe if player is baiting a parry
+    if (!ctx.targetIsNpc && player.isParryWindow && dist <= 46) {
+      return {
+        intent: 'hold_guard',
+        moveDirX: perpX,
+        moveDirY: perpY,
+        moveSpeedMult: isP2 ? 1.12 : 0.95,
+        raisePhysicalGuard: true,
+      };
+    }
+
     return {
       intent: raisePhysicalGuard ? 'hold_guard' : 'engage',
-      moveDirX: dist > 22 ? dirX : 0,
-      moveDirY: dist > 22 ? dirY : 0,
-      moveSpeedMult: raisePhysicalGuard ? 0.82 : 1.0,
+      moveDirX: dist > 22 ? dirX : perpX * 0.4,
+      moveDirY: dist > 22 ? dirY : perpY * 0.4,
+      moveSpeedMult: raisePhysicalGuard ? (isP2 ? 1.0 : 0.9) : isP2 ? 1.22 : 1.1,
       raisePhysicalGuard,
     };
   }
 
   // ─── 7. SIR TRISTAN (Dawnblade Duelist · Counter-Lunge + Radiant Cleave) ──
   if (ctx.enemyType === 'tristan_knight') {
+    const isP2 = (ctx.bossPhase || 1) >= 2;
+    const ledLungeAngle = !ctx.targetIsNpc
+      ? computeLedAimAngle(ctx.x, ctx.y, player, 148, 0.34)
+      : angle;
+    const ledWaveAngle = !ctx.targetIsNpc
+      ? computeLedAimAngle(ctx.x, ctx.y, player, 118, 0.48)
+      : angle;
+
     if (canAttack) {
-      // Fiore Counter-Lunge punishing player swings/recovery, broken shields, or low HP
+      // Phase-2 combo chain: Dawnblade Riposte -> immediate Radiant Cleave arc
+      if (ctx.comboChainPending === 'radiant_cleave') {
+        return {
+          intent: 'attack',
+          moveDirX: 0,
+          moveDirY: 0,
+          moveSpeedMult: 0,
+          raisePhysicalGuard: false,
+          maneuver: {
+            id: 'radiant_cleave',
+            tellDurationSec: 0.54,
+            attackDurationSec: 0.24,
+            recoveryDurationSec: 0.36,
+            maneuverCooldownSec: 3.2,
+            attackCooldownSec: 1.45,
+            damageMult: 1.0,
+            impulseMult: 1.05,
+            tellColor: '#fde047',
+            angle: ledWaveAngle,
+            tellLabel: 'TEMPEST ARC!',
+            consumesComboChain: true,
+          },
+        };
+      }
+
+      // Parry-bait read: do not feed basic thrust into an active parry; fire ranged Radiant Cleave instead
       if (
-        dist <= 52 &&
-        (player.isAttackingOrRecovering || playerVulnerable || player.isDrawingBowOrRanged) &&
+        !ctx.targetIsNpc &&
+        player.isParryWindow &&
+        dist <= 64 &&
+        isManeuverReady(ctx.cooldowns, 'radiant_cleave')
+      ) {
+        return {
+          intent: 'attack',
+          moveDirX: 0,
+          moveDirY: 0,
+          moveSpeedMult: 0,
+          raisePhysicalGuard: false,
+          maneuver: {
+            id: 'radiant_cleave',
+            tellDurationSec: 0.56,
+            attackDurationSec: 0.24,
+            recoveryDurationSec: isP2 ? 0.36 : 0.44,
+            maneuverCooldownSec: isP2 ? 3.2 : 3.8,
+            attackCooldownSec: isP2 ? 1.45 : 1.85,
+            damageMult: 0.98,
+            impulseMult: 1.0,
+            tellColor: '#fbbf24',
+            angle: ledWaveAngle,
+            tellLabel: 'FEINT CLEAVE!',
+          },
+        };
+      }
+
+      // Fiore Counter-Lunge punishing player swings/recovery, broken shields, bow draws, or low HP
+      if (
+        dist <= 58 &&
+        !player.isParryWindow &&
+        (player.isAttackingOrRecovering ||
+          playerVulnerable ||
+          player.isDrawingBowOrRanged ||
+          isP2) &&
         isManeuverReady(ctx.cooldowns, 'counter_lunge')
       ) {
         return {
@@ -977,25 +1503,26 @@ export function evaluateEnemyTacticalDecision(
           raisePhysicalGuard: true,
           maneuver: {
             id: 'counter_lunge',
-            tellDurationSec: 0.62,
+            tellDurationSec: isP2 ? 0.54 : 0.58,
             attackDurationSec: 0.24,
-            recoveryDurationSec: 0.48,
-            maneuverCooldownSec: 4.2,
-            attackCooldownSec: 2.15,
-            damageMult: 1.18,
-            impulseMult: 1.25,
+            recoveryDurationSec: isP2 ? 0.32 : 0.4,
+            maneuverCooldownSec: isP2 ? 3.0 : 3.6,
+            attackCooldownSec: isP2 ? 0.45 : 1.75,
+            damageMult: 1.24,
+            impulseMult: 1.32,
             tellColor: '#fde047',
-            angle,
-            tellLabel: 'DAWNBLADE RIPOSTE!',
+            angle: ledLungeAngle,
+            tellLabel: isP2 ? 'TEMPEST RIPOSTE!' : 'DAWNBLADE RIPOSTE!',
+            chainNextManeuver: isP2 ? 'radiant_cleave' : undefined,
           },
         };
       }
 
       // Radiant Cleave golden beam wave when player kites or turtles from mid-range
       if (
-        dist >= 44 &&
-        dist <= 112 &&
-        (dist >= 48 || player.isBlocking) &&
+        dist >= 42 &&
+        dist <= 126 &&
+        (dist >= 46 || player.isBlocking) &&
         isManeuverReady(ctx.cooldowns, 'radiant_cleave')
       ) {
         return {
@@ -1006,20 +1533,20 @@ export function evaluateEnemyTacticalDecision(
           raisePhysicalGuard: false,
           maneuver: {
             id: 'radiant_cleave',
-            tellDurationSec: 0.72,
+            tellDurationSec: isP2 ? 0.56 : 0.62,
             attackDurationSec: 0.24,
-            recoveryDurationSec: 0.52,
-            maneuverCooldownSec: 4.4,
-            attackCooldownSec: 2.25,
-            damageMult: 0.92,
-            impulseMult: 0.95,
+            recoveryDurationSec: isP2 ? 0.36 : 0.44,
+            maneuverCooldownSec: isP2 ? 3.2 : 3.8,
+            attackCooldownSec: isP2 ? 1.45 : 1.85,
+            damageMult: 0.98,
+            impulseMult: 1.0,
             tellColor: '#fbbf24',
-            angle,
+            angle: ledWaveAngle,
           },
         };
       }
 
-      if (dist <= 42) {
+      if (dist <= 44 && !player.isParryWindow) {
         return {
           intent: 'attack',
           moveDirX: 0,
@@ -1028,52 +1555,87 @@ export function evaluateEnemyTacticalDecision(
           raisePhysicalGuard,
           maneuver: {
             id: 'primary_strike',
-            tellDurationSec: 0.7,
+            tellDurationSec: isP2 ? 0.56 : 0.62,
             attackDurationSec: 0.24,
-            recoveryDurationSec: 0.52,
+            recoveryDurationSec: isP2 ? 0.36 : 0.44,
             maneuverCooldownSec: 0,
-            attackCooldownSec: 2.3,
-            damageMult: 1.0,
-            impulseMult: 1.05,
+            attackCooldownSec: isP2 ? 1.45 : 1.85,
+            damageMult: 1.05,
+            impulseMult: 1.12,
             tellColor: '#fbbf24',
-            angle,
+            angle: ledLungeAngle,
           },
         };
       }
     }
 
-    // Duelist footwork: circle at fencing range behind Aegis Buckler, sidestepping heavy swings
-    if (playerRushingUs || (player.isAttackingOrRecovering && dist < 44)) {
-      const stepVec = normalizeVec(perpX * 0.92 + dirX * 0.25, perpY * 0.92 + dirY * 0.25);
+    // High-speed duelist footwork: circle swiftly to flank behind Aegis Buckler on rush, swing, or parry bait
+    if (
+      playerRushingUs ||
+      (player.isAttackingOrRecovering && dist < 48) ||
+      (!ctx.targetIsNpc && player.isParryWindow && dist < 50)
+    ) {
+      const stepVec = normalizeVec(perpX * 0.94 + dirX * 0.25, perpY * 0.94 + dirY * 0.25);
       return {
         intent: 'flank',
         moveDirX: stepVec.nx,
         moveDirY: stepVec.ny,
-        moveSpeedMult: 1.2,
+        moveSpeedMult: isP2 ? 1.35 : 1.26,
         raisePhysicalGuard: true,
       };
     }
 
     const fenceVec = normalizeVec(
-      dirX * (dist > 30 ? 0.85 : 0.2) + perpX * 0.52,
-      dirY * (dist > 30 ? 0.85 : 0.2) + perpY * 0.52
+      dirX * (dist > 30 ? 0.85 : 0.22) + perpX * 0.56,
+      dirY * (dist > 30 ? 0.85 : 0.22) + perpY * 0.56
     );
     return {
-      intent: dist <= 34 ? 'flank' : 'engage',
+      intent: dist <= 36 ? 'flank' : 'engage',
       moveDirX: fenceVec.nx,
       moveDirY: fenceVec.ny,
-      moveSpeedMult: 1.05,
+      moveSpeedMult: isP2 ? 1.22 : 1.12,
       raisePhysicalGuard,
     };
   }
 
   // ─── 8. SIR BORS (Siege Bulwark / Grail Overload Executioner) ─────────────
   if (ctx.enemyType === 'bors_knight') {
+    const isP2 = Boolean(ctx.enraged || (ctx.bossPhase || 1) >= 2);
+    const ledLungeAngle = !ctx.targetIsNpc
+      ? computeLedAimAngle(ctx.x, ctx.y, player, 140, 0.38)
+      : angle;
+
     if (canAttack) {
-      // Enraged crimson execution lunge (<= 50% HP)
+      // Phase-2 combo chain: Guard-Break Slam / Siege Charge -> Grail Execution Lunge
+      if (ctx.comboChainPending === 'execution_lunge') {
+        return {
+          intent: 'attack',
+          moveDirX: 0,
+          moveDirY: 0,
+          moveSpeedMult: 0,
+          raisePhysicalGuard: false,
+          maneuver: {
+            id: 'execution_lunge',
+            tellDurationSec: 0.64,
+            attackDurationSec: 0.26,
+            recoveryDurationSec: 0.48,
+            maneuverCooldownSec: 3.4,
+            attackCooldownSec: 1.55,
+            damageMult: 1.3,
+            impulseMult: 1.68,
+            tellColor: '#ef4444',
+            angle: ledLungeAngle,
+            tellLabel: 'EXECUTION FOLLOW-UP!',
+            consumesComboChain: true,
+          },
+        };
+      }
+
+      // Enraged crimson execution lunge (Phase 2 <= 55% HP)
       if (
-        ctx.enraged &&
-        dist <= 62 &&
+        isP2 &&
+        dist <= 68 &&
+        !player.isParryWindow &&
         isManeuverReady(ctx.cooldowns, 'execution_lunge')
       ) {
         return {
@@ -1084,24 +1646,24 @@ export function evaluateEnemyTacticalDecision(
           raisePhysicalGuard: false,
           maneuver: {
             id: 'execution_lunge',
-            tellDurationSec: 0.84,
+            tellDurationSec: 0.66,
             attackDurationSec: 0.26,
-            recoveryDurationSec: 0.62,
-            maneuverCooldownSec: 4.5,
-            attackCooldownSec: 1.85,
-            damageMult: 1.25,
-            impulseMult: 1.62,
+            recoveryDurationSec: 0.48,
+            maneuverCooldownSec: 3.6,
+            attackCooldownSec: 1.55,
+            damageMult: 1.28,
+            impulseMult: 1.66,
             tellColor: '#ef4444',
-            angle,
+            angle: ledLungeAngle,
             tellLabel: 'GRAIL EXECUTION!',
           },
         };
       }
 
-      // Pavise Guard-Break Slam when player holds block
+      // Pavise Guard-Break Slam when player holds block OR attempts parry baiting
       if (
-        dist <= 40 &&
-        player.isBlocking &&
+        dist <= 46 &&
+        (player.isBlocking || player.isParryWindow) &&
         isManeuverReady(ctx.cooldowns, 'guard_break_slam')
       ) {
         return {
@@ -1112,26 +1674,27 @@ export function evaluateEnemyTacticalDecision(
           raisePhysicalGuard: true,
           maneuver: {
             id: 'guard_break_slam',
-            tellDurationSec: 0.86,
+            tellDurationSec: isP2 ? 0.66 : 0.74,
             attackDurationSec: 0.25,
-            recoveryDurationSec: 0.74,
-            maneuverCooldownSec: 5.0,
-            attackCooldownSec: ctx.enraged ? 1.95 : 2.55,
-            damageMult: 1.2,
-            impulseMult: 1.58,
+            recoveryDurationSec: isP2 ? 0.5 : 0.6,
+            maneuverCooldownSec: isP2 ? 3.8 : 4.4,
+            attackCooldownSec: isP2 ? 0.55 : 2.1,
+            damageMult: 1.24,
+            impulseMult: 1.64,
             tellColor: '#c084fc',
-            angle,
+            angle: ledLungeAngle,
             tellLabel: 'PAVISE CRUSH!',
+            chainNextManeuver: isP2 ? 'execution_lunge' : undefined,
           },
         };
       }
 
-      // Shield Charge to punish ranged kiting
+      // Shield Charge to punish ranged kiting or close distance rapidly
       if (
         feats.has('md_1_2_shield_bash') &&
-        dist >= 36 &&
-        dist <= 80 &&
-        (player.isDrawingBowOrRanged || playerVulnerable) &&
+        dist >= 34 &&
+        dist <= 92 &&
+        (player.isDrawingBowOrRanged || playerVulnerable || isP2) &&
         isManeuverReady(ctx.cooldowns, 'shield_charge')
       ) {
         return {
@@ -1142,21 +1705,22 @@ export function evaluateEnemyTacticalDecision(
           raisePhysicalGuard: true,
           maneuver: {
             id: 'shield_charge',
-            tellDurationSec: 0.82,
+            tellDurationSec: isP2 ? 0.64 : 0.72,
             attackDurationSec: 0.26,
-            recoveryDurationSec: 0.68,
-            maneuverCooldownSec: 5.8,
-            attackCooldownSec: ctx.enraged ? 2.0 : 2.6,
-            damageMult: 1.15,
-            impulseMult: 1.55,
-            tellColor: ctx.enraged ? '#ef4444' : '#b8a4ff',
-            angle,
+            recoveryDurationSec: isP2 ? 0.48 : 0.58,
+            maneuverCooldownSec: isP2 ? 4.2 : 4.8,
+            attackCooldownSec: isP2 ? 0.55 : 2.1,
+            damageMult: 1.18,
+            impulseMult: 1.6,
+            tellColor: isP2 ? '#ef4444' : '#b8a4ff',
+            angle: ledLungeAngle,
             tellLabel: 'SIEGE CHARGE!',
+            chainNextManeuver: isP2 ? 'execution_lunge' : undefined,
           },
         };
       }
 
-      if (dist <= (ctx.enraged ? 44 : 34)) {
+      if (dist <= (isP2 ? 46 : 36)) {
         return {
           intent: 'attack',
           moveDirX: 0,
@@ -1165,35 +1729,68 @@ export function evaluateEnemyTacticalDecision(
           raisePhysicalGuard: false,
           maneuver: {
             id: 'primary_strike',
-            tellDurationSec: 0.86,
+            tellDurationSec: isP2 ? 0.68 : 0.76,
             attackDurationSec: 0.25,
-            recoveryDurationSec: ctx.enraged ? 0.64 : 0.78,
+            recoveryDurationSec: isP2 ? 0.48 : 0.6,
             maneuverCooldownSec: 0,
-            attackCooldownSec: ctx.enraged ? 1.85 : 2.65,
-            damageMult: 1.0,
-            impulseMult: ctx.enraged ? 1.35 : 1.2,
-            tellColor: ctx.enraged ? '#ef4444' : '#b8a4ff',
-            angle,
+            attackCooldownSec: isP2 ? 1.55 : 2.15,
+            damageMult: 1.06,
+            impulseMult: isP2 ? 1.42 : 1.26,
+            tellColor: isP2 ? '#ef4444' : '#b8a4ff',
+            angle: ledLungeAngle,
           },
         };
       }
     }
 
     return {
-      intent: raisePhysicalGuard && !ctx.enraged ? 'hold_guard' : 'engage',
-      moveDirX: dist > 20 ? dirX : 0,
-      moveDirY: dist > 20 ? dirY : 0,
-      moveSpeedMult: ctx.enraged ? 1.12 : raisePhysicalGuard ? 0.8 : 1.0,
-      raisePhysicalGuard: raisePhysicalGuard && !ctx.enraged,
+      intent: raisePhysicalGuard && !isP2 ? 'hold_guard' : 'engage',
+      moveDirX: dist > 20 ? dirX : perpX * 0.4,
+      moveDirY: dist > 20 ? dirY : perpY * 0.4,
+      moveSpeedMult: isP2 ? 1.24 : raisePhysicalGuard ? 0.92 : 1.12,
+      raisePhysicalGuard: raisePhysicalGuard && !isP2,
     };
   }
 
   // ─── 9. THE LADY OF THE LAKE (Avalon Sovereign · Blink-Burst + Arcane Lance)
   if (ctx.enemyType === 'lady_of_the_lake') {
+    const isP2 = (ctx.bossPhase || 1) >= 2;
+    const ledLanceAngle = !ctx.targetIsNpc
+      ? computeLedAimAngle(ctx.x, ctx.y, player, 136, 0.55)
+      : angle;
+    const ledVolleyAngle = !ctx.targetIsNpc
+      ? computeLedAimAngle(ctx.x, ctx.y, player, 96, 0.5)
+      : angle;
+
     if (canAttack) {
+      // Phase-2 combo chain: Radiant Blink -> immediate velocity-led Arcane Annihilation lance
+      if (ctx.comboChainPending === 'arcane_lance') {
+        return {
+          intent: 'attack',
+          moveDirX: 0,
+          moveDirY: 0,
+          moveSpeedMult: 0,
+          raisePhysicalGuard: false,
+          maneuver: {
+            id: 'arcane_lance',
+            tellDurationSec: 0.64,
+            attackDurationSec: 0.28,
+            recoveryDurationSec: 0.5,
+            maneuverCooldownSec: 3.8,
+            attackCooldownSec: 1.6,
+            damageMult: 1.24,
+            impulseMult: 1.28,
+            tellColor: '#38bdf8',
+            angle: ledLanceAngle,
+            tellLabel: 'AVALON ANNIHILATION!',
+            consumesComboChain: true,
+          },
+        };
+      }
+
       // Backstep / Radiant Dash evasive blink-burst when rushed in close quarters
       if (
-        (dist <= 40 || (playerRushingUs && dist <= 58)) &&
+        (dist <= 44 || (playerRushingUs && dist <= 64)) &&
         isManeuverReady(ctx.cooldowns, 'arcane_blink_burst')
       ) {
         return {
@@ -1204,23 +1801,24 @@ export function evaluateEnemyTacticalDecision(
           raisePhysicalGuard: false,
           maneuver: {
             id: 'arcane_blink_burst',
-            tellDurationSec: 0.68,
+            tellDurationSec: isP2 ? 0.58 : 0.64,
             attackDurationSec: 0.26,
-            recoveryDurationSec: 0.64,
-            maneuverCooldownSec: 5.5,
-            attackCooldownSec: 2.35,
-            damageMult: 0.95,
-            impulseMult: 1.3,
+            recoveryDurationSec: isP2 ? 0.42 : 0.52,
+            maneuverCooldownSec: isP2 ? 4.0 : 4.8,
+            attackCooldownSec: isP2 ? 0.55 : 1.9,
+            damageMult: 1.0,
+            impulseMult: 1.38,
             tellColor: '#c084fc',
-            angle,
-            tellLabel: 'RADIANT BLINK!',
+            angle: ledVolleyAngle,
+            tellLabel: isP2 ? 'AVALON BLINK!' : 'RADIANT BLINK!',
+            chainNextManeuver: isP2 ? 'arcane_lance' : undefined,
           },
         };
       }
 
       // Arcane Annihilation piercing lance against long-range camping, bow draw, or shield turtling
       if (
-        (dist >= 78 || player.isBlocking || player.isDrawingBowOrRanged) &&
+        (dist >= 72 || player.isBlocking || player.isDrawingBowOrRanged || player.isParryWindow) &&
         isManeuverReady(ctx.cooldowns, 'arcane_lance')
       ) {
         return {
@@ -1231,21 +1829,21 @@ export function evaluateEnemyTacticalDecision(
           raisePhysicalGuard: false,
           maneuver: {
             id: 'arcane_lance',
-            tellDurationSec: 0.88,
+            tellDurationSec: isP2 ? 0.68 : 0.76,
             attackDurationSec: 0.28,
-            recoveryDurationSec: 0.72,
-            maneuverCooldownSec: 5.2,
-            attackCooldownSec: 2.55,
-            damageMult: 1.18,
-            impulseMult: 1.2,
+            recoveryDurationSec: isP2 ? 0.48 : 0.58,
+            maneuverCooldownSec: isP2 ? 3.8 : 4.4,
+            attackCooldownSec: isP2 ? 1.6 : 2.05,
+            damageMult: 1.22,
+            impulseMult: 1.25,
             tellColor: '#38bdf8',
-            angle,
+            angle: ledLanceAngle,
             tellLabel: 'ARCANE ANNIHILATION!',
           },
         };
       }
 
-      // Canonical 5-orb Spectral Volley (accelerated punish when player shield is broken)
+      // Canonical 5-orb Spectral Volley (velocity-led, accelerated punish when player is vulnerable)
       return {
         intent: 'attack',
         moveDirX: 0,
@@ -1254,39 +1852,39 @@ export function evaluateEnemyTacticalDecision(
         raisePhysicalGuard: false,
         maneuver: {
           id: 'primary_strike',
-          tellDurationSec: playerVulnerable ? 0.82 : 0.94,
+          tellDurationSec: isP2 ? 0.68 : playerVulnerable ? 0.72 : 0.8,
           attackDurationSec: 0.3,
-          recoveryDurationSec: 0.82,
+          recoveryDurationSec: isP2 ? 0.5 : 0.62,
           maneuverCooldownSec: 0,
-          attackCooldownSec: playerVulnerable ? 2.35 : 2.75,
-          damageMult: 1.0,
-          impulseMult: 1.0,
+          attackCooldownSec: isP2 ? 1.6 : playerVulnerable ? 1.85 : 2.15,
+          damageMult: 1.05,
+          impulseMult: 1.08,
           tellColor: '#c084fc',
-          angle,
+          angle: ledVolleyAngle,
         },
       };
     }
 
-    // Maintain arcane casting orbit (58..92px), gliding back if pressed
-    if (dist < 54) {
+    // Maintain agile arcane casting orbit (60..98px), gliding back rapidly if pressed
+    if (dist < 58) {
       const kiteVec = normalizeVec(-dirX * 0.75 + perpX * 0.65, -dirY * 0.75 + perpY * 0.65);
       return {
         intent: 'kite',
         moveDirX: kiteVec.nx,
         moveDirY: kiteVec.ny,
-        moveSpeedMult: 1.05,
+        moveSpeedMult: isP2 ? 1.28 : 1.16,
         raisePhysicalGuard: false,
       };
     }
     const orbitVec = normalizeVec(
-      dirX * (dist > 95 ? 0.65 : 0.15) + perpX * 0.78,
-      dirY * (dist > 95 ? 0.65 : 0.15) + perpY * 0.78
+      dirX * (dist > 98 ? 0.68 : 0.16) + perpX * 0.8,
+      dirY * (dist > 98 ? 0.68 : 0.16) + perpY * 0.8
     );
     return {
       intent: 'flank',
       moveDirX: orbitVec.nx,
       moveDirY: orbitVec.ny,
-      moveSpeedMult: 0.85,
+      moveSpeedMult: isP2 ? 1.15 : 1.02,
       raisePhysicalGuard: false,
     };
   }
@@ -1478,11 +2076,14 @@ export function buildEnemyTacticalContext(
     targetX: targetOverride ? targetOverride.x : state.x,
     targetY: targetOverride ? targetOverride.y : state.y,
     targetIsNpc: Boolean(targetOverride?.isNpc),
+    bossPhase: e.bossPhase || 1,
+    comboChainPending: e.comboChainPending ?? null,
+    broodSummonCd: e.broodSummonCd ?? 0,
   };
 }
 
 /**
- * Advances per-maneuver cooldowns, active shield guard timers, and strafe cadence on `e`.
+ * Advances per-maneuver cooldowns, active shield guard timers, brood summon timers, and strafe cadence on `e`.
  */
 export function tickEnemyTacticalTimers(e: EnemyEntity, dt: number): void {
   if (!e.tacticalStrafeDir) {
@@ -1503,6 +2104,9 @@ export function tickEnemyTacticalTimers(e: EnemyEntity, dt: number): void {
   if ((e.activeGuardTimer || 0) > 0) {
     e.activeGuardTimer = Math.max(0, (e.activeGuardTimer || 0) - dt);
   }
+  if ((e.broodSummonCd || 0) > 0) {
+    e.broodSummonCd = Math.max(0, (e.broodSummonCd || 0) - dt);
+  }
 }
 
 /**
@@ -1522,6 +2126,12 @@ export function beginEnemyManeuverWindup(
   e.tacticalTellColor = plan.tellColor;
   e.activeManeuverDamageMult = plan.damageMult;
   e.activeManeuverImpulseMult = plan.impulseMult;
+
+  if (plan.consumesComboChain) {
+    e.comboChainPending = null;
+  } else if (plan.chainNextManeuver) {
+    e.comboChainPending = plan.chainNextManeuver;
+  }
 
   if (plan.maneuverCooldownSec > 0) {
     e.tacticalCooldowns = e.tacticalCooldowns || {};
@@ -1553,4 +2163,188 @@ export function clearEnemyActiveManeuver(e: EnemyEntity): void {
   e.tacticalTellColor = undefined;
   e.activeManeuverDamageMult = 1.0;
   e.activeManeuverImpulseMult = 1.0;
+}
+
+/**
+ * Transitions a boss enemy into Phase 2 (`<= 55%` HP) with a speed boost, flash frame, radial aura burst, and floating callout.
+ */
+export function triggerBossPhase2Transition(
+  state: OrionState,
+  e: EnemyEntity,
+  accentColor: string,
+  calloutLabel: string,
+  phase2Speed: number
+): void {
+  e.bossPhase = 2;
+  e.speed = Math.max(e.speed, phase2Speed);
+  e.flashColor = accentColor;
+  e.flashTimer = 0.28;
+  e.flashMaxTimer = 0.28;
+  e.flashKind = 'stagger';
+  state.bladeTrails = state.bladeTrails || [];
+  state.bladeTrails.push({
+    x: e.x,
+    y: e.y,
+    z: e.z,
+    angle: 0,
+    arcSpan: Math.PI * 2,
+    radius: 36,
+    style: 'shockwave',
+    color: accentColor,
+    coreColor: '#ffffff',
+    life: 0.34,
+    maxLife: 0.34,
+    isEnemy: true,
+  });
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    state.particles.push({
+      x: e.x + Math.cos(a) * 6,
+      y: e.y + Math.sin(a) * 5,
+      z: 8,
+      vx: Math.cos(a) * 28,
+      vy: Math.sin(a) * 24,
+      vz: 18,
+      life: 0.42,
+      maxLife: 0.42,
+      color: accentColor,
+      size: 3,
+      label: i === 0 ? calloutLabel : undefined,
+      fade: true,
+    });
+  }
+}
+
+/**
+ * Spawns a capped brood minion (`'bog_crawler'` or `'bog_wurm'`) near a boss summoner on a valid open tile without circular entity-system imports.
+ */
+export function spawnBossBroodling(
+  rooms: Record<string, string[]>,
+  state: OrionState,
+  summoner: EnemyEntity,
+  maxBrood: number,
+  broodType: 'bog_crawler' | 'bog_wurm',
+  label: string
+): boolean {
+  const prefix = `brood:${summoner.id}:`;
+  const livingBrood = state.enemies.filter(
+    (other) => other.spawnKey?.startsWith(prefix) && other.frame.integrity > 0
+  ).length;
+  if (livingBrood >= maxBrood) return false;
+
+  const grid = rooms[state.room];
+  if (!grid || grid.length === 0) return false;
+  const rows = grid.length;
+  const cols = grid[0]?.length || 0;
+  const baseTx = Math.floor(summoner.x / TILE_SIZE);
+  const baseTy = Math.floor(summoner.y / TILE_SIZE);
+
+  const offsets: Array<[number, number]> = [
+    [-1, 0],
+    [1, 0],
+    [0, -1],
+    [0, 1],
+    [-1, -1],
+    [1, -1],
+    [-1, 1],
+    [1, 1],
+    [-2, 0],
+    [2, 0],
+    [0, -2],
+    [0, 2],
+  ];
+  const solidTiles = new Set(['#', 'W', 'T', 'P', 'R', 'D', 'G', 'F', 'B', 'M']);
+  let spawnTx = baseTx;
+  let spawnTy = baseTy;
+  let foundPreferred = false;
+
+  for (const [ox, oy] of offsets) {
+    const tx = baseTx + ox;
+    const ty = baseTy + oy;
+    if (tx <= 0 || ty <= 0 || tx >= cols - 1 || ty >= rows - 1) continue;
+    const ch = grid[ty]?.[tx];
+    if (!ch || solidTiles.has(ch)) continue;
+    if (broodType === 'bog_wurm' && ch === '~') {
+      spawnTx = tx;
+      spawnTy = ty;
+      foundPreferred = true;
+      break;
+    }
+    if (!foundPreferred) {
+      spawnTx = tx;
+      spawnTy = ty;
+      foundPreferred = true;
+      if (broodType !== 'bog_wurm') break;
+    }
+  }
+  if (!foundPreferred) return false;
+
+  const maxId = state.enemies.reduce((m, en) => Math.max(m, en.id), 100);
+  const isWurm = broodType === 'bog_wurm';
+  const sx = spawnTx * TILE_SIZE + TILE_SIZE / 2;
+  const sy = spawnTy * TILE_SIZE + TILE_SIZE / 2;
+
+  const brood: EnemyEntity = {
+    id: maxId + 1,
+    type: broodType,
+    name: label,
+    x: sx,
+    y: sy,
+    z: 0,
+    vz: 0,
+    shields: {
+      type: 'energy',
+      capacity: isWurm ? 20 : 12,
+      maxCapacity: isWurm ? 20 : 12,
+      overloaded: false,
+      overloadTimer: 0,
+      rechargeDelay: 10,
+    },
+    armor: {
+      type: 'Layered',
+      threshold: isWurm ? 4 : 3,
+      rating: isWurm ? 3 : 2,
+      durability: isWurm ? 35 : 25,
+      maxDurability: isWurm ? 35 : 25,
+    },
+    frame: {
+      integrity: isWurm ? 68 : 42,
+      maxIntegrity: isWurm ? 68 : 42,
+      state: 'Operational',
+    },
+    dir: summoner.dir,
+    speed: isWurm ? 25 : 24,
+    damage: isWurm ? 18 : 14,
+    damageType: isWurm ? 'Pulse' : 'Impact',
+    stun: 0.35,
+    hurt: 0,
+    t: 0,
+    state: 'idle',
+    stateTimer: 0,
+    attackCd: 1.2,
+    tellRadius: isWurm ? 22 : 18,
+    emissiveColor: isWurm ? '#34d399' : '#f59e0b',
+    faction: 'hostile',
+    isSubmerged: false,
+    spawnKey: `${prefix}${maxId + 1}`,
+  };
+  applyEnemyLoadoutAtSpawn(brood);
+  state.enemies.push(brood);
+
+  for (let i = 0; i < 6; i++) {
+    state.particles.push({
+      x: sx + (Math.random() - 0.5) * 8,
+      y: sy + (Math.random() - 0.5) * 8,
+      z: 6,
+      vx: (Math.random() - 0.5) * 18,
+      vy: (Math.random() - 0.5) * 18,
+      vz: 14,
+      life: 0.32,
+      maxLife: 0.32,
+      color: isWurm ? '#34d399' : '#a855f7',
+      size: 2.5,
+      fade: true,
+    });
+  }
+  return true;
 }

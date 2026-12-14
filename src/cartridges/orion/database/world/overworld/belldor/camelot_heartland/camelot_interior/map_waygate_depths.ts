@@ -195,7 +195,7 @@ export const room61TournamentLists: RoomDefinition = {
     ambientTintColor: '#38bdf8',
   },
   enemySpawnTypes: {
-    K: ['percival_knight', 'tristan_knight'],
+    K: 'camelot_knight',
   },
   routes: {
     N: { targetKeyCoord: '6,0', routeTotal: 1 },
@@ -286,7 +286,7 @@ export const room90CastleOfMaidens: RoomDefinition = {
     ambientTintColor: '#f59e0b',
   },
   enemySpawnTypes: {
-    K: ['percival_knight'],
+    K: 'camelot_knight',
   },
   miniDungeonSpec: {
     miniDungeonId: 'mini_dng_castle_of_maidens_galahad',
@@ -351,7 +351,7 @@ export const room100HighKeepPendragon: RoomDefinition = {
     ambientTintColor: '#f59e0b',
   },
   enemySpawnTypes: {
-    K: ['bors_knight', 'tristan_knight'],
+    K: 'camelot_knight',
   },
   miniDungeonSpec: {
     miniDungeonId: 'mini_dng_high_keep_pendragon_arthur',

@@ -522,7 +522,14 @@ export function updateEnvironmentalHazards(
   if (isBiomeCorrosive) {
     for (const e of state.enemies) {
       if (e.z > 2 || e.isFlying) continue;
-      if (e.type === 'bog_wurm' || e.type === 'lady_of_the_lake') continue;
+      if (
+        e.type === 'bog_wurm' ||
+        e.type === 'bog_wurm_queen' ||
+        e.type === 'bog_wurm_hivelord' ||
+        e.type === 'lady_of_the_lake'
+      ) {
+        continue;
+      }
 
       const etx = Math.floor(e.x / TILE_SIZE);
       const ety = Math.floor(e.y / TILE_SIZE);
@@ -995,7 +1002,13 @@ export function performDirectWorldInteraction(
     state.enemies = state.enemies.filter((e) => e.type !== 'bog_poe');
     unlockLevel2SecondaryWeapon(state);
     for (const e of state.enemies) {
-      if (e.type === 'bog_wurm') e.isSubmerged = false;
+      if (
+        e.type === 'bog_wurm' ||
+        e.type === 'bog_wurm_queen' ||
+        e.type === 'bog_wurm_hivelord'
+      ) {
+        e.isSubmerged = false;
+      }
     }
     syncStateGates(state);
     soundSystem.playPowerup();
@@ -2691,7 +2704,13 @@ export function executeContextMenuOption(
     }
     unlockLevel2SecondaryWeapon(state);
     for (const e of state.enemies) {
-      if (e.type === 'bog_wurm') e.isSubmerged = false;
+      if (
+        e.type === 'bog_wurm' ||
+        e.type === 'bog_wurm_queen' ||
+        e.type === 'bog_wurm_hivelord'
+      ) {
+        e.isSubmerged = false;
+      }
     }
     syncStateGates(state);
     soundSystem.playPowerup();
@@ -2711,7 +2730,13 @@ export function executeContextMenuOption(
     state.poeCompanion = undefined;
     unlockLevel2SecondaryWeapon(state);
     for (const e of state.enemies) {
-      if (e.type === 'bog_wurm') e.isSubmerged = false;
+      if (
+        e.type === 'bog_wurm' ||
+        e.type === 'bog_wurm_queen' ||
+        e.type === 'bog_wurm_hivelord'
+      ) {
+        e.isSubmerged = false;
+      }
     }
     syncStateGates(state);
     soundSystem.playSelect();

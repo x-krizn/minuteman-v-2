@@ -17,6 +17,7 @@ import {
   clearEnemyActiveManeuver,
   evaluateEnemyTacticalDecision,
   tickEnemyTacticalTimers,
+  triggerBossPhase2Transition,
 } from '../../../systems/enemyTacticalAI';
 import { addOrionInventoryItem, notifyOrionStateChange } from '../../../systems/stateStore';
 import { EnemyEntity, EnemyWikiDefinition, OrionCombatContext, OrionState } from '../../../types';
@@ -59,20 +60,20 @@ export const tristanKnightEnemy: EnemyWikiDefinition = {
   name: 'Sir Tristan (Dawnblade Duelist)',
   faction: 'camelot',
   emissiveColor: '#fbbf24',
-  tellRadius: 34,
-  visionRadiusTiles: 5,
+  tellRadius: 36,
+  visionRadiusTiles: 7,
   description:
     'A swift Grail Knight duelist wielding the HL-110 Dawnblade and TI-110 Aegis Buckler, pairing frontal buckler parries with radiant beam-cleave lunges.',
   lore:
     'Clad in Set 12 Camelot Knight Errant plate and drilled in S-04 Knightly Bastard-Sword, Tristan closes behind his buckler and punishes openings with Conduit-Vented Dawnblade arcs.',
-  shields: { type: 'physical', capacity: 55 },
-  armor: { type: 'Reactive', threshold: 6, rating: 4, durability: 75 },
-  frameIntegrity: 135,
-  speed: 27,
-  damage: 28,
+  shields: { type: 'physical', capacity: 80 },
+  armor: { type: 'Reactive', threshold: 7, rating: 5, durability: 95 },
+  frameIntegrity: 195,
+  speed: 35,
+  damage: 35,
   damageType: 'Beam',
-  tellDurationSec: 0.72,
-  attackCooldownSec: 2.35,
+  tellDurationSec: 0.66,
+  attackCooldownSec: 1.9,
   lootTable: [
     { itemId: 'trade_coin', chance: 1.0, count: 40 },
     { itemId: 'grail_fragment', chance: 1.0, count: 1 },
@@ -127,6 +128,10 @@ export const tristanKnightEnemy: EnemyWikiDefinition = {
       return;
     }
     if (e.attackCd > 0) e.attackCd -= dt;
+
+    if ((e.bossPhase || 1) < 2 && e.frame.integrity <= e.frame.maxIntegrity * 0.55) {
+      triggerBossPhase2Transition(state, e, '#fbbf24', 'DAWNBLADE TEMPEST!', 40);
+    }
 
     const dx = state.x - e.x;
     const dy = state.y - e.y;
@@ -233,9 +238,22 @@ export const tristanKnightEnemy: EnemyWikiDefinition = {
     if (e.state === 'attack') {
       e.stateTimer -= dt;
       if (e.stateTimer <= 0) {
+        const isP2 = (e.bossPhase || 1) >= 2;
+        const chainsNext = isP2 && e.activeManeuverId === 'counter_lunge' && !e.comboChainPending;
         e.state = 'recovery';
-        e.stateTimer = e.activeManeuverId === 'counter_lunge' ? 0.46 : 0.52;
+        e.stateTimer = chainsNext
+          ? 0.22
+          : e.activeManeuverId === 'counter_lunge'
+            ? isP2
+              ? 0.3
+              : 0.38
+            : isP2
+              ? 0.36
+              : 0.44;
         e.stateMaxTimer = e.stateTimer;
+        if (chainsNext) {
+          e.comboChainPending = 'radiant_cleave';
+        }
       }
       return;
     }
@@ -243,17 +261,27 @@ export const tristanKnightEnemy: EnemyWikiDefinition = {
     if (e.state === 'recovery') {
       e.stateTimer -= dt;
       if (e.stateTimer <= 0) {
+        const isP2 = (e.bossPhase || 1) >= 2;
+        const chained = Boolean(e.comboChainPending && e.activeManeuverId === 'counter_lunge');
         e.state = 'idle';
-        e.attackCd =
-          e.activeManeuverId === 'counter_lunge' ? 2.15 : this.attackCooldownSec;
+        e.attackCd = chained
+          ? 0.14
+          : isP2
+            ? 1.45
+            : e.activeManeuverId === 'counter_lunge'
+              ? 1.7
+              : this.attackCooldownSec;
+        if (!chained) {
+          e.comboChainPending = null;
+        }
         clearEnemyActiveManeuver(e);
       }
       return;
     }
 
-    const aggroRange = state.flags?.knights_pulled_together || e.isFogBoss ? 132 : 112;
+    const aggroRange = state.flags?.knights_pulled_together || e.isFogBoss ? 176 : 164;
     if (!canEnemyDetectPlayer(rooms, state, e, aggroRange)) {
-      idlePatrolEnemy(rooms, state, e, dt, 7);
+      idlePatrolEnemy(rooms, state, e, dt, 9);
       return;
     }
 

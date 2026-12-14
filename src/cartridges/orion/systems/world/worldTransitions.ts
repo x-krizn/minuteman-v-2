@@ -833,16 +833,23 @@ function spawnDynamicNodeFeatures(
   const { widthPx, heightPx } = getRoomDimensions(rooms[node.id]);
 
   if (node.nodeType === 'end' && node.endFeature === 'mini_boss') {
-    const bossPool = [
-      { type: 'percival_knight', title: 'Æther-Bound Vanguard (Mini-Boss)' },
-      { type: 'orc_warrior', title: 'Fog-Stalker Warbringer (Mini-Boss)' },
-      { type: 'tristan_knight', title: 'Phantom Blade of the Mist (Mini-Boss)' },
-    ];
+    const isBogBiome =
+      node.biomeId === 'belldor_bog' || node.biomeId === 'global_toxic_wetlands';
+    const bossPool = isBogBiome
+      ? [
+          { type: 'bog_wurm_queen', title: 'Bog Wurm Queen (Mini-Boss)' },
+          { type: 'orc_warrior', title: 'Fog-Stalker Warbringer (Mini-Boss)' },
+          { type: 'camelot_knight', title: 'Æther-Bound Camelot Captain (Mini-Boss)' },
+        ]
+      : [
+          { type: 'camelot_knight', title: 'Æther-Bound Camelot Captain (Mini-Boss)' },
+          { type: 'orc_warrior', title: 'Fog-Stalker Warbringer (Mini-Boss)' },
+        ];
     const pick = bossPool[node.id.length % bossPool.length];
     spawnEnemyByType(state, pick.type, Math.round(widthPx * 0.5), Math.round(heightPx * 0.46), {
       name: pick.title,
       emissiveColor: '#f43f5e',
-      damage: 22,
+      damage: 28,
       spawnKey: miniBossSpawnKey,
     });
     return;
@@ -956,7 +963,7 @@ function spawnDynamicNodeFeatures(
           : depth >= 2
             ? '#c084fc'
             : '#38bdf8';
-      if (type === 'bog_wurm') {
+      if (type === 'bog_wurm' || type === 'bog_wurm_queen') {
         e.isSubmerged = isBoss ? false : !hasPoeLanternGuidance(state);
       }
     };
@@ -964,14 +971,13 @@ function spawnDynamicNodeFeatures(
     if (depth >= maxDepth && node.hasFogBoss) {
       const fogBossPool = isBogBiome
         ? [
-            { type: 'bog_wurm', title: `Elder Æther Wurm (Depth ${depth} Boss)` },
+            { type: 'bog_wurm_hivelord', title: `Bog Wurm Hivelord (Depth ${depth} Boss)` },
+            { type: 'bog_wurm_queen', title: `Bog Wurm Queen (Depth ${depth} Boss)` },
             { type: 'orc_warrior', title: `Fog-Bound Warlord (Depth ${depth} Boss)` },
-            { type: 'percival_knight', title: `Drifting Grail Warden (Depth ${depth} Boss)` },
           ]
         : [
-            { type: 'percival_knight', title: `Drifting Grail Warden (Depth ${depth} Boss)` },
-            { type: 'tristan_knight', title: `Mist-Bound Dawnblade (Depth ${depth} Boss)` },
-            { type: 'bors_knight', title: `Desynchronized Berserker (Depth ${depth} Boss)` },
+            { type: 'camelot_knight', title: `Drifting Camelot Captain (Depth ${depth} Boss)` },
+            { type: 'orc_warrior', title: `Desynchronized Warlord (Depth ${depth} Boss)` },
           ];
       const pick = fogBossPool[node.id.length % fogBossPool.length];
       spawnScaledLoopEnemy(
@@ -983,20 +989,20 @@ function spawnDynamicNodeFeatures(
         pick.title
       );
       spawnScaledLoopEnemy(
-        'orc_scout',
+        isBogBiome ? 'bog_crawler' : 'orc_scout',
         Math.round(widthPx * 0.28),
         Math.round(heightPx * 0.62),
         1,
         false,
-        'Warlord Vanguard'
+        isBogBiome ? 'Hive Flanker' : 'Warlord Vanguard'
       );
       spawnScaledLoopEnemy(
-        isBogBiome ? 'bog_wurm' : 'tristan_knight',
+        isBogBiome ? 'bog_wurm' : 'camelot_knight',
         Math.round(widthPx * 0.72),
         Math.round(heightPx * 0.62),
         2,
         false,
-        isBogBiome ? 'Bog Thrall' : 'Phantasm Guard'
+        isBogBiome ? 'Bog Wurm Attendant' : 'Phantasm Camelot Knight'
       );
       return;
     }
@@ -1019,12 +1025,12 @@ function spawnDynamicNodeFeatures(
         'Mist Sniper'
       );
       spawnScaledLoopEnemy(
-        isBogBiome ? 'bog_wurm' : 'tristan_knight',
+        isBogBiome ? 'bog_wurm' : 'camelot_knight',
         Math.round(widthPx * 0.50),
         Math.round(heightPx * 0.64),
         2,
         false,
-        isBogBiome ? 'Æther Lurker' : 'Phantom Knight'
+        isBogBiome ? 'Bog Wurm' : 'Camelot Knight'
       );
       return;
     }
@@ -1056,7 +1062,7 @@ function spawnDynamicNodeFeatures(
         1
       );
       spawnScaledLoopEnemy(
-        isBogBiome ? 'bog_wurm' : 'tristan_knight',
+        isBogBiome ? 'bog_wurm' : 'camelot_knight',
         Math.round(widthPx * 0.5),
         Math.round(heightPx * 0.50),
         2
@@ -1075,7 +1081,7 @@ function spawnDynamicNodeFeatures(
         1
       );
       spawnScaledLoopEnemy(
-        isBogBiome ? 'bog_wurm' : 'tristan_knight',
+        isBogBiome ? 'bog_wurm' : 'camelot_knight',
         Math.round(widthPx * 0.5),
         Math.round(heightPx * 0.65),
         2

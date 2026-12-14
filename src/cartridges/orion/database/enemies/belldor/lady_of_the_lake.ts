@@ -17,6 +17,7 @@ import {
   clearEnemyActiveManeuver,
   evaluateEnemyTacticalDecision,
   tickEnemyTacticalTimers,
+  triggerBossPhase2Transition,
 } from '../../../systems/enemyTacticalAI';
 import { addOrionInventoryItem, notifyOrionStateChange } from '../../../systems/stateStore';
 import { EnemyEntity, EnemyWikiDefinition, OrionState } from '../../../types';
@@ -29,19 +30,19 @@ export const ladyOfTheLakeEnemy: EnemyWikiDefinition = {
   name: 'The Lady of the Lake',
   faction: 'hostile',
   emissiveColor: '#c084fc',
-  tellRadius: 34,
-  visionRadiusTiles: 5,
+  tellRadius: 38,
+  visionRadiusTiles: 8,
   description: 'Something half machine and half serpent, an old name twisted by the æther.',
   lore:
     'Whoever collects all items on Bedivere’s numbered list and returns to the bog will find the water has been waiting.',
-  shields: { type: 'energy', capacity: 80 },
-  armor: { type: 'Reactive', threshold: 8, rating: 5, durability: 95 },
-  frameIntegrity: 200,
-  speed: 24,
-  damage: 34,
+  shields: { type: 'energy', capacity: 130 },
+  armor: { type: 'Reactive', threshold: 9, rating: 6, durability: 115 },
+  frameIntegrity: 265,
+  speed: 33,
+  damage: 42,
   damageType: 'Wave',
-  tellDurationSec: 0.95,
-  attackCooldownSec: 2.8,
+  tellDurationSec: 0.82,
+  attackCooldownSec: 2.15,
   lootTable: [
     { itemId: 'trade_coin', chance: 1.0, count: 100 },
     { itemId: 'corrupted_shard', chance: 1.0, count: 3 },
@@ -107,6 +108,10 @@ export const ladyOfTheLakeEnemy: EnemyWikiDefinition = {
       return;
     }
     if (e.attackCd > 0) e.attackCd -= dt;
+
+    if ((e.bossPhase || 1) < 2 && e.frame.integrity <= e.frame.maxIntegrity * 0.55) {
+      triggerBossPhase2Transition(state, e, '#c084fc', 'AVALON SURGE!', 38);
+    }
 
     const dx = state.x - e.x;
     const dy = state.y - e.y;
@@ -277,9 +282,22 @@ export const ladyOfTheLakeEnemy: EnemyWikiDefinition = {
     if (e.state === 'attack') {
       e.stateTimer -= dt;
       if (e.stateTimer <= 0) {
+        const isP2 = (e.bossPhase || 1) >= 2;
+        const chainsNext = isP2 && e.activeManeuverId === 'arcane_blink_burst' && !e.comboChainPending;
         e.state = 'recovery';
-        e.stateTimer = e.activeManeuverId === 'arcane_blink_burst' ? 0.64 : 0.82;
+        e.stateTimer = chainsNext
+          ? 0.24
+          : e.activeManeuverId === 'arcane_blink_burst'
+            ? isP2
+              ? 0.38
+              : 0.48
+            : isP2
+              ? 0.5
+              : 0.62;
         e.stateMaxTimer = e.stateTimer;
+        if (chainsNext) {
+          e.comboChainPending = 'arcane_lance';
+        }
       }
       return;
     }
@@ -287,16 +305,28 @@ export const ladyOfTheLakeEnemy: EnemyWikiDefinition = {
     if (e.state === 'recovery') {
       e.stateTimer -= dt;
       if (e.stateTimer <= 0) {
+        const isP2 = (e.bossPhase || 1) >= 2;
+        const chained = Boolean(
+          e.comboChainPending && e.activeManeuverId === 'arcane_blink_burst'
+        );
         e.state = 'idle';
-        e.attackCd =
-          e.activeManeuverId === 'arcane_blink_burst' ? 2.35 : this.attackCooldownSec;
+        e.attackCd = chained
+          ? 0.16
+          : isP2
+            ? 1.6
+            : e.activeManeuverId === 'arcane_blink_burst'
+              ? 1.85
+              : this.attackCooldownSec;
+        if (!chained) {
+          e.comboChainPending = null;
+        }
         clearEnemyActiveManeuver(e);
       }
       return;
     }
 
-    if (!canEnemyDetectPlayer(rooms, state, e, 140)) {
-      idlePatrolEnemy(rooms, state, e, dt, 8);
+    if (!canEnemyDetectPlayer(rooms, state, e, 184)) {
+      idlePatrolEnemy(rooms, state, e, dt, 10);
       return;
     }
 

@@ -149,8 +149,8 @@ Code is code. **Sections 1 to 8 apply identically to all three areas.** Orion-on
 
 | Check | Minuteman | Knight | Orion |
 |---|---|---|---|
-| `.ts` / `.tsx` files | 28 | 88 | 204 |
-| License header present | 28 of 28 | 88 of 88 | 204 of 204 |
+| `.ts` / `.tsx` files | 28 | 88 | 206 |
+| License header present | 28 of 28 | 88 of 88 | 206 of 206 |
 | `any`, `@ts-ignore`, `@ts-expect-error`, `TODO`, `FIXME` | 0 | 0 | 0 |
 | Network calls (`fetch`, XHR, WebSocket, `http(s)://`) | 0 | 0 | 0 |
 | Exports with no JSDoc block immediately above | 0 of 95 | 3 of 219 | 0 of 1,834 |

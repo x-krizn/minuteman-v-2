@@ -17,6 +17,7 @@ import {
   clearEnemyActiveManeuver,
   evaluateEnemyTacticalDecision,
   tickEnemyTacticalTimers,
+  triggerBossPhase2Transition,
 } from '../../../systems/enemyTacticalAI';
 import { addOrionInventoryItem, notifyOrionStateChange } from '../../../systems/stateStore';
 import { EnemyEntity, EnemyWikiDefinition, OrionCombatContext, OrionState } from '../../../types';
@@ -59,19 +60,19 @@ export const percivalKnightEnemy: EnemyWikiDefinition = {
   name: 'Sir Percival (Grail Knight)',
   faction: 'camelot',
   emissiveColor: '#60a5fa',
-  tellRadius: 34,
-  visionRadiusTiles: 5,
+  tellRadius: 36,
+  visionRadiusTiles: 7,
   description: 'A defensive Guardian anchor with a directional shield wall and closing charge.',
   lore:
     'Protects his comrades and recovers shields when badly hurt if not relentlessly pressured.',
-  shields: { type: 'physical', capacity: 90 },
-  armor: { type: 'Hardened', threshold: 9, rating: 6, durability: 90 },
-  frameIntegrity: 150,
-  speed: 18,
-  damage: 28,
+  shields: { type: 'physical', capacity: 115 },
+  armor: { type: 'Hardened', threshold: 10, rating: 6, durability: 115 },
+  frameIntegrity: 220,
+  speed: 27,
+  damage: 36,
   damageType: 'Impact',
-  tellDurationSec: 0.88,
-  attackCooldownSec: 2.8,
+  tellDurationSec: 0.78,
+  attackCooldownSec: 2.15,
   lootTable: [
     { itemId: 'trade_coin', chance: 1.0, count: 40 },
     { itemId: 'grail_fragment', chance: 1.0, count: 1 },
@@ -111,6 +112,10 @@ export const percivalKnightEnemy: EnemyWikiDefinition = {
       return;
     }
     if (e.attackCd > 0) e.attackCd -= dt;
+
+    if ((e.bossPhase || 1) < 2 && e.frame.integrity <= e.frame.maxIntegrity * 0.55) {
+      triggerBossPhase2Transition(state, e, '#38bdf8', 'AEGIS OVERDRIVE!', 31);
+    }
 
     const dx = state.x - e.x;
     const dy = state.y - e.y;
@@ -209,9 +214,22 @@ export const percivalKnightEnemy: EnemyWikiDefinition = {
     if (e.state === 'attack') {
       e.stateTimer -= dt;
       if (e.stateTimer <= 0) {
+        const isP2 = (e.bossPhase || 1) >= 2;
+        const chainsNext = isP2 && e.activeManeuverId === 'shield_charge' && !e.comboChainPending;
         e.state = 'recovery';
-        e.stateTimer = e.activeManeuverId === 'radiant_cleave' ? 0.62 : 0.76;
+        e.stateTimer = chainsNext
+          ? 0.24
+          : e.activeManeuverId === 'radiant_cleave'
+            ? isP2
+              ? 0.36
+              : 0.48
+            : isP2
+              ? 0.46
+              : 0.58;
         e.stateMaxTimer = e.stateTimer;
+        if (chainsNext) {
+          e.comboChainPending = 'corona_pulse';
+        }
       }
       return;
     }
@@ -219,16 +237,21 @@ export const percivalKnightEnemy: EnemyWikiDefinition = {
     if (e.state === 'recovery') {
       e.stateTimer -= dt;
       if (e.stateTimer <= 0) {
+        const isP2 = (e.bossPhase || 1) >= 2;
+        const chained = Boolean(e.comboChainPending && e.activeManeuverId === 'shield_charge');
         e.state = 'idle';
-        e.attackCd = this.attackCooldownSec;
+        e.attackCd = chained ? 0.16 : isP2 ? 1.65 : this.attackCooldownSec;
+        if (!chained) {
+          e.comboChainPending = null;
+        }
         clearEnemyActiveManeuver(e);
       }
       return;
     }
 
-    const aggroRange = state.flags?.knights_pulled_together || e.isFogBoss ? 132 : 110;
+    const aggroRange = state.flags?.knights_pulled_together || e.isFogBoss ? 176 : 160;
     if (!canEnemyDetectPlayer(rooms, state, e, aggroRange)) {
-      idlePatrolEnemy(rooms, state, e, dt, 6);
+      idlePatrolEnemy(rooms, state, e, dt, 8);
       return;
     }
 

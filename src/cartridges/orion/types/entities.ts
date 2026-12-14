@@ -35,7 +35,11 @@ export type EnemyTacticalManeuverId =
   | 'avalanche_surge'
   | 'execution_lunge'
   | 'arcane_blink_burst'
-  | 'arcane_lance';
+  | 'arcane_lance'
+  | 'acid_barrage'
+  | 'abyssal_slam'
+  | 'brood_call'
+  | 'feint_step';
 
 /**
  * Canonical Equipment, Hardware, Component, Gemstone, and Active Feat Loadout for an enemy combatant.
@@ -187,6 +191,12 @@ export interface EnemyEntity {
   activeManeuverDamageMult?: number;
   /** Inertia & guard-posture impulse multiplier enacted by the active tactical maneuver */
   activeManeuverImpulseMult?: number;
+  /** Current boss encounter phase (`1` standard, `2` escalated Phase-2 overdrive below `55%` HP) */
+  bossPhase?: 1 | 2;
+  /** Optional queued follow-up maneuver ID executed immediately after a Phase-2 opening attack */
+  comboChainPending?: EnemyTacticalManeuverId | null;
+  /** Remaining cooldown in seconds before a brood-capable boss may summon reinforcements */
+  broodSummonCd?: number;
 }
 
 /**

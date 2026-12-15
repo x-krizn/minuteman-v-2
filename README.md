@@ -9,7 +9,7 @@
 1. **[The Short Version](#1-the-short-version)**
 2. **[Controls, HUD & Pilot Satchel Guide](#2-controls-hud--pilot-satchel-guide)**
    - [2.1 Handheld, Keyboard & Gamepad Controls](#21-handheld-keyboard--gamepad-controls)
-   - [2.2 Reading the Minimal HUD, Toasts & Typography Scale](#22-reading-the-minimal-hud-toasts--typography-scale)
+   - [2.2 Reading the Minimal HUD & Typography Scale](#22-reading-the-minimal-hud--typography-scale)
    - [2.3 The Pilot Satchel (5 Consolidated Tactical Tabs)](#23-the-pilot-satchel-5-consolidated-tactical-tabs)
 3. **[Combat Mechanics: Three Defense Layers & Inertia Physics](#3-combat-mechanics-three-defense-layers--inertia-physics)**
    - [3.1 The Golden Rules of Combat](#31-the-golden-rules-of-combat)
@@ -101,7 +101,7 @@ Project Orion can be played using the on-screen virtual handheld pad, keyboard, 
 └─────────────────────────────────────────────────────────────────────────┘
 ```
 
-- **Title Screen Build Stamp & Patch Notes (`v2.2.0`)**: The Title Screen displays the active build version (`v2.2.0`) directly beneath the Project Orion pixel logo in the top-left corner, and the **Patch Notes** menu (accessible from both the Title Screen and `[START]` Pause Menu) tracks every system update and tester guide.
+- **Title Screen Build Stamp & Patch Notes (`v2.2.1`)**: The Title Screen displays the active build version (`v2.2.1`) directly beneath the Project Orion pixel logo in the top-left corner, and the **Patch Notes** menu (accessible from both the Title Screen and `[START]` Pause Menu) tracks every system update and tester guide.
 - **Minimal HUD by Design (Zero Coordinate Clutter or Floating Toast Pop-Ups)**: Room coordinates (`[rx,ry]`), chunk indices (`CHK(x,y)`), off-path distances, raw physics numbers, and floating pop-up toast notifications are excluded from the live gameplay HUD so your view stays focused on enemy telegraphs, lighting, and terrain hazards. When equipping a Class II Energy Shield, the top-left `ESHD` bar displays live Standby wait (`WAIT`), Reactor Heat charging (`CHG`), and break reboot (`CD`) states; in combat, enemy windup tell rings, frontal physical guard arcs, and enemy Class II shield bars render directly in the arena.
 - **Standardized 4-Tier `9px`–`13px` Typography Hierarchy**: Every menu, HUD readout, prompt, text input field, and Satchel tab uses a strict 4-tier pixel-aligned font scale (`9px` caption/badge floor, `10px` body/control copy, `11px` emphasized text and `<input>` fields, and `12px`–`13px` section/modal headers) with zero sub-`9px` micro-text or oversized headers.
 - **Optional Physics & Developer Telemetry**: Installing the **Inertial Gyro-Telemetry Array** into your **Sensory B** slot inside the Armory enables live Inertia & Stability readouts on the HUD, while pressing **`[F3]`** (or Backquote **`` [`] ``**) toggles full Developer Mode diagnostics.
@@ -263,7 +263,7 @@ You never need to read equations to master inertia—just remember the **Dynamic
 ┌─────────────────────────────────────────────────────────────────────────┐
 │ 1. PILOT LAYER (First-Campfire Unlock · 6 Combat Disciplines · Lv 1–20) │
 │    • Locked at Level 1 until discovering your first Campfire Waystation │
-│      (first_campfire_found = true), then level freely 1–20 via Gems.    │
+│      (first_campfire_found = true), then CLVL 1–20 = socketed Feats.    │
 │    • Transmute any 10 Gemstones -> 1 chosen Gemstone at the Cyclopean   │
 │      Magitech Artificer inside The Forge (4,0 or 6,-1).                 │
 │    • Export any Pilot Save to ORION_<Character_name>.save and import    │
@@ -274,7 +274,7 @@ You never need to read equations to master inertia—just remember the **Dynamic
 │      Disciplines (MD-1.1..MD-6.5C incl. MD-2.4 Gyro-Torque) + 18 Tier IV│
 │      Specialist Codices (S-01..S-18) -> 18 Tier V Grandmasters (G-01..18)│
 │      + S-19 Twin-Soul & S-19B Balmung intrinsic 0G overrides.           │
-│    • Rule P-01: 1:1 Level-to-Feat Cap (Lv 1 = 1 feat .. Lv 20 = 20 max).│
+│    • Rule P-01: Feat-Driven CLVL (1–20 = socketed feats, max 20 feats). │
 │    • Rule P-03: Tier V Apex Ceiling Max 2; Rule P-11: Atomic 1 S-XX/G-XX│
 ├─────────────────────────────────────────────────────────────────────────┤
 │ 3. EQUIPMENT LAYER (LOADOUT Mech Doll, Field ARMORY & Cyclopean Forges) │
@@ -364,24 +364,24 @@ Every positive modification in Project Orion obeys the **Zero-Sum Trade-Off Law*
 
 ---
 
-### 4.6 Pilot Level 1–20 Progression & First-Campfire Free Leveling Law
+### 4.6 Pilot Level 1–20 Progression & Feat-Driven Leveling Law (`v2.2.1`)
 
-- **First-Campfire Free Leveling Gate (`first_campfire_found`)**: Upon planetfall in The Bog, your pilot's character level (`clvl`) is locked at **Level 1** until you discover and interact with your **first Campfire / Æther Waystation (`A`)**, setting `state.flags.first_campfire_found = true`.
-- **Unrestricted Free Leveling (`Lv 1–20`)**: Once `first_campfire_found` is active, all subsequent zone milestone gates are removed—you can level up freely from **Level 1 to Level 20** at any time by investing Gemstones into your 6 Combat Disciplines and socketing Feats. Each character level unlocks its corresponding hardpoint slot, belt slot, and **`1:1` Feat Socket Cap (`Rule P-01`)**:
+- **First-Campfire Unlock Gate (`first_campfire_found`)**: Upon planetfall in The Bog, your pilot's character level (`clvl`) is locked at **Level 1** until you discover and interact with your **first Campfire / Æther Waystation (`A`)**, setting `state.flags.first_campfire_found = true`.
+- **Feat-Driven Character Level (`Lv 1–20`)**: Once `first_campfire_found` is active, **Character Level directly equals your active socketed non-override Feats (`1–20`, max `20` Feats = Level `20`)** under **`Rule P-01`**. Socketing a new Feat increments Character Level by `+1` and unsocketing decrements it by `-1` with a `100%` Gemstone refund, while investing Gemstones into your 6 Combat Disciplines unlocks Feat Tiers `I–V` (`Lv 2 / 5 / 9 / 14 / 18`). Each Character Level unlocks its corresponding hardpoint and belt slots:
 
 | Level | Band | Progression Gate | Subsystem & Hardpoint Unlocks | Tactical Focus |
 | :---: | :--- | :--- | :--- | :--- |
-| **1** | Planetfall | Enter The Bog (`Locked until 1st Campfire`) | Weapon Set 1 (`Action 1`), Basic Dash `[B]`, Belt Slots 1–2, Frame Plating (`1` Feat Cap) | Glide movement, dash timing & reaching your first Campfire |
-| **2** | Free Leveling | `first_campfire_found` + Gem Investment | Weapon Set 1 (`Action 2`), Weapon Set 2 (`Action 1`), Weapon Swap `[L]`, Legs Slot, Belt Slots 3–4 | Weapon switching, leg striders & **Feat Tier I** (`Discipline Lv 2`) |
-| **3** | Free Leveling | Gem Investment / Feat Socketing | Weapon Set 1 (`Actions 3–5`), Weapon Set 2 (`Action 2`), Head Slot | Full primary weapon moveset, directional guard & optics |
-| **4** | Free Leveling | Gem Investment / Feat Socketing | Reactor / Generator Slot, Weapon Set 2 (`Actions 3–5`), Aux Slots 1–2 | Reactor heat/energy management & full secondary weapon set |
-| **5** | Free Leveling | Gem Investment / Feat Socketing | Arms Slot, Aux Slots 3–4 *(All chassis hardware slots online)* | Full chassis hardware & **Feat Tier II** (`Discipline Lv 5`) |
-| **6** | Free Leveling | Gem Investment / Feat Socketing | **Tactical Utility Slot (`Action 6`)** | Self-sustain class utility & active hardware/reactor trigger synergy |
-| **7–8** | Free Leveling | Gem Investment / Feat Socketing | Action Modification Slot 1 & Armory Workbench synthesis | Crafting & slotting zero-sum equipment behavior mods |
-| **9–11** | Free Leveling | Skill Threshold (`Discipline Lv 9`) | **Feat Tier III** access (`2G` cost) + Action Modification Slot 2 | Mid-tier frame specialization, parry/cleave counters & Specialist Codices |
-| **12–14** | Free Leveling | Skill Threshold (`Discipline Lv 14`) | **Feat Tier IV** access (`2G` cost) + Dual-Wield / 2H Grip mastery | High-commitment frame configurations & cross-tree synthesis |
-| **15–17** | Free Leveling | Gem Investment / Feat Socketing | Action Modification Slot 3 & Superheavy Load Capacity tuning | High-heat commit mastery & Reactor Core Harmonic Resonance |
-| **18–20** | Free Leveling | Skill Threshold (`Discipline Lv 18`) | **Feat Tier V Apex Capstones** (`3G` cost, `Rule P-03` Max 2) & `20` Feat Cap | Capstone System & Martial Feat Nodes across all Shattered Worlds |
+| **1** | Planetfall | Enter The Bog (`Locked until 1st Campfire`) | Weapon Set 1 (`Action 1`), Basic Dash `[B]`, Belt Slots 1–2, Frame Plating | Glide movement, dash timing & reaching your first Campfire |
+| **2** | Feat-Driven | `first_campfire_found` (`2` Starter Feats) | Weapon Set 1 (`Action 2`), Weapon Set 2 (`Action 1`), Weapon Swap `[L]`, Legs Slot, Belt Slots 3–4 | Weapon switching, leg striders & **Feat Tier I** (`Discipline Lv 2`) |
+| **3** | Feat-Driven | `3` Socketed Feats | Weapon Set 1 (`Actions 3–5`), Weapon Set 2 (`Action 2`), Head Slot | Full primary weapon moveset, directional guard & optics |
+| **4** | Feat-Driven | `4` Socketed Feats | Reactor / Generator Slot, Weapon Set 2 (`Actions 3–5`), Aux Slots 1–2 | Reactor heat/energy management & full secondary weapon set |
+| **5** | Feat-Driven | `5` Socketed Feats | Arms Slot, Aux Slots 3–4 *(All chassis hardware slots online)* | Full chassis hardware & **Feat Tier II** (`Discipline Lv 5`) |
+| **6** | Feat-Driven | `6` Socketed Feats | **Tactical Utility Slot (`Action 6`)** | Self-sustain class utility & active hardware/reactor trigger synergy |
+| **7–8** | Feat-Driven | `7–8` Socketed Feats | Action Modification Slot 1 & Armory Workbench synthesis | Crafting & slotting zero-sum equipment behavior mods |
+| **9–11** | Feat-Driven | `9–11` Socketed Feats (`Discipline Lv 9`) | **Feat Tier III** access (`2G` cost) + Action Modification Slot 2 | Mid-tier frame specialization, parry/cleave counters & Specialist prerequisites |
+| **12–14** | Feat-Driven | `12–14` Socketed Feats (`Discipline Lv 14`) | **Feat Tier IV** access (`2G` cost) + Dual-Wield / 2H Grip mastery | High-commitment frame configurations & Specialist Codices (`S-01..S-18`) |
+| **15–17** | Feat-Driven | `15–17` Socketed Feats | Action Modification Slot 3 & Superheavy Load Capacity tuning | High-heat commit mastery & Reactor Core Harmonic Resonance |
+| **18–20** | Feat-Driven | `18–20` Socketed Feats (`Discipline Lv 18`) | **Feat Tier V Apex Capstones** (`3G` cost, `Rule P-03` Max 2) & `20`-Feat Build Cap | Capstone System & Grandmaster Codices (`G-01..G-18`) across all Shattered Worlds |
 
 [↑ Back to Master Index](#-master-index-table-of-contents)
 
@@ -469,7 +469,7 @@ Beyond authored settlements and sanctums, Belldor frays into **Æther Fog**: shi
 - **Campfire Rest Lifecycle (`Fade-to-Black Restoration, First-Campfire Level Unlock, Full Enemy Respawn & Story Hooks`)**:
   - Interacting `[A]` with an **Æther Waystation (`A`, Campfire)** permanently unlocks **Free Character Leveling (`Lv 1–20`, `first_campfire_found = true`)** and opens a dedicated in-world hearth menu separating **Rest at Campfire** and **Planet Map**. *(The `10:1` Gemstone Transmutation Crucible is operated exclusively by the **Cyclopean Magitech Artificer** inside **The Forge** at `4,0` and `6,-1`.)*
   - **Rest Never Forces Fast Travel**: Choosing **Rest at Campfire** keeps you at your current campfire and initiates an immersive `1.3s` **fade-to-black / full-black midpoint / fade-in sequence**.
-  - **Full-Black Midpoint Refresh, Death Reset, Repeatable Bosses & One-Time Boss Drops**: At the full-black rest midpoint—and whenever your frame reboots after death—your mech's **Layer 1 Shields**, **Layer 2 Armor Durability**, and **Layer 3 Frame Integrity (`200 HP`)** are fully restored, Reactor Heat is vented, and **all hostile enemies and bosses across the world respawn** (standard patrols, elites, mini-dungeon garrisons, mini-bosses, relic bosses, Grail Knights, and Lady of the Lake re-summoning). On player death, **all dungeon-type areas** (Bog mini-dungeons, both Cathedral mini-dungeons, multi-floor Crypts/Keeps, and Æther Fog loops) and **all non-permanent switches** (local `!` levers, phase barriers, treasure-alcove triggers, and event triggers) reset completely while **major world progression gates** and **opened treasure chests/caches** remain preserved. Every boss can be fought repeatedly, while unique **boss drops** (relics, Forge blueprints, guaranteed boss gear, gemstones, Grail Fragments, Sovereign Seals, keys, and `Knight's Oath`) drop **strictly once**—repeat kills award Scrap and XP only. Post-rest **Story Hooks** (`CAMPFIRE_REST_STORY_HOOKS`) evaluate upon waking.
+  - **Full-Black Midpoint Refresh, Death Reset, Repeatable Bosses & One-Time Boss Drops**: At the full-black rest midpoint—and whenever your frame reboots after death—your mech's **Layer 1 Shields**, **Layer 2 Armor Durability**, and **Layer 3 Frame Integrity (`200 HP`)** are fully restored, Reactor Heat is vented, and **all hostile enemies and bosses across the world respawn** (standard patrols, elites, mini-dungeon garrisons, mini-bosses, relic bosses, Grail Knights, and Lady of the Lake re-summoning). On player death, **all dungeon-type areas** (Bog mini-dungeons, both Cathedral mini-dungeons, multi-floor Crypts/Keeps, and Æther Fog loops) and **all non-permanent switches** (local `!` levers, phase barriers, treasure-alcove triggers, and event triggers) reset completely while **major world progression gates** and **opened treasure chests/caches** remain preserved. Every boss can be fought repeatedly, while unique **boss drops** (relics, Forge blueprints, guaranteed boss gear, gemstones, Grail Fragments, Sovereign Seals, keys, and `Knight's Oath`) drop **strictly once**—repeat kills award Scrap only. Post-rest **Story Hooks** (`CAMPFIRE_REST_STORY_HOOKS`) evaluate upon waking.
 
 [↑ Back to Master Index](#-master-index-table-of-contents)
 
@@ -1133,7 +1133,7 @@ Feats are organized in the Satchel **`FEATS`** tab across **Shared System Trees 
 
 | Rule ID | Rule Name | Mechanical Contract |
 | :--- | :--- | :--- |
-| **`Rule P-01`** | **1:1 Level-to-Feat Cap & Gem Socket Costs** | Active socketed feats scale **`1:1` with Character Level** (`Lv 1 = 1 feat`, `Lv 13 = 13 feats`, `Lv 20 = 20 feats max`). Gem socket costs scale by tier: **Tier I & II = `1` Gem**, **Tier III & IV = `2` Gems**, **Tier V = `3` Gems** (`100%` refunded on unsocket). |
+| **`Rule P-01`** | **Feat-Driven Character Level & Gem Socket Costs** | Once the first Campfire is attuned, **Character Level (`1–20`) directly equals the pilot's active socketed non-override Feats** up to a build cap of **`20` socketed feats (`Level 20`)**. Gem socket costs scale by tier: **Tier I & II = `1` Gem**, **Tier III & IV = `2` Gems**, **Tier V = `3` Gems** (`100%` refunded on unsocket). |
 | **`Rule P-02`** | **Tiers Measure Customization Depth** | Tiers `I–V` represent customization depth, not rigid level gates. Tiers `I–IV` have **no per-tier slot caps**, and prerequisite chains support parent, `OR`-bridge, and compound `AND + (OR)` links (`MD-4.3`, `MD-4.4`, `MD-5.4`). |
 | **`Rule P-03`** | **Tier V Apex Ceiling (`Max = 2`)** | At most **`2` Tier V Apex Capstones** (`0`, `1`, or `2`) may be socketed per build across all System Trees (`Trees 1–5`), Pillar 6 Arcane-Martial Apex nodes (`MD-6.5A..MD-6.5C`), and Tier V Grandmaster Capstones (`G-01..G-18`). |
 | **`Rule P-04`** | **5-Tier Martial Spine & Specialist→Grandmaster Topology** | Domain I (`MD-1.1..MD-6.5C`) builds progressive weapon mastery across 6 Pillars; every Tier IV Specialist Codex (`S-01..S-18`, `2G`) requires a Tier III Expert `MD-*` node and unlocks its paired Tier V Grandmaster Capstone (`G-01..G-18`, `3G`). |

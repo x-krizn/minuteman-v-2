@@ -1094,7 +1094,7 @@ export function syncStateGates(state: OrionState): OrionCapabilityGates {
     state.equipmentSlots.unlockedMods.push('mod_inertial_gyro_telemetry');
   }
 
-  // Advance Frame Level 6..20 naturally from Gemstone investments, Feats, Mods & Bosses
+  // Synchronize Character Level (1..20) as a direct 1:1 expression of active socketed Feats
   syncPostTutorialFrameLevel(state);
 
   if (

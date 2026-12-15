@@ -644,7 +644,7 @@ export function updateEnemies(
       if (def?.lootTable) {
         for (const drop of def.lootTable) {
           const isCurrency = drop.itemId === 'trade_coin';
-          // Repeat boss defeats award Scrap + XP only; skip all one-time item/relic/key lootTable entries
+          // Repeat boss defeats award Scrap only; skip all one-time item/relic/key lootTable entries
           if (bossDropAlreadyClaimed && !isCurrency) {
             continue;
           }

@@ -145,7 +145,7 @@ Code is code. **Sections 1 to 8 apply identically to all three areas.** Orion-on
 
 ## 9. BASELINE
 
-*Measured 2026-12-14 (Orion re-measured after `v2.2.0` grooming pass). Re-measure after major refactors.*
+*Measured 2026-12-15 (Orion re-measured after `v2.2.1` grooming pass). Re-measure after major refactors.*
 
 | Check | Minuteman | Knight | Orion |
 |---|---|---|---|
@@ -153,7 +153,7 @@ Code is code. **Sections 1 to 8 apply identically to all three areas.** Orion-on
 | License header present | 28 of 28 | 88 of 88 | 206 of 206 |
 | `any`, `@ts-ignore`, `@ts-expect-error`, `TODO`, `FIXME` | 0 | 0 | 0 |
 | Network calls (`fetch`, XHR, WebSocket, `http(s)://`) | 0 | 0 | 0 |
-| Exports with no JSDoc block immediately above | 0 of 95 | 3 of 219 | 0 of 1,834 |
+| Exports with no JSDoc block immediately above | 0 of 95 | 3 of 219 | 0 of 1,847 |
 | `addEventListener` / `removeEventListener` | 24 / 24 | 0 / 0 | 1 / 1 |
 | `setTimeout` / `clearTimeout` | 1 / 1 | 3 / 6 | 7 / 10 |
 | `requestAnimationFrame` / `cancelAnimationFrame` | 6 / 2 (two self-rescheduling loops, one cancel each) | 0 / 0 | 3 / 3 |

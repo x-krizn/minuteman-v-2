@@ -28,5 +28,5 @@ export const globalAetherDriftCorridorArea: AreaWikiDefinition = {
   globalMapIds: ['global_aether_drift_bridge_map'],
   connectedAreaIds: ['camelot_interior', 'tyrranus_marble_gatehead'],
   spawnAnchor: { room: '6,-1', x: 80, y: 72 },
-  exitAnchor: { room: '7,1', x: 80, y: 72 },
+  exitAnchor: { room: '7,0', x: 80, y: 72 },
 };

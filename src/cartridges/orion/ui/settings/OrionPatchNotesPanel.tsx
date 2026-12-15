@@ -15,6 +15,7 @@ export interface OrionPatchNotesPanelProps {
 }
 
 type PatchNotesSectionId =
+  | 'v221'
   | 'v220'
   | 'v216'
   | 'v215'
@@ -30,6 +31,33 @@ interface PatchBullet {
   summary: string;
   metricTag: string;
 }
+
+const V221_PATCH_ITEMS: PatchBullet[] = [
+  {
+    title: 'Feat-Driven Character Level (Direct 1:1 Expression of Socketed Feats)',
+    metricTag: 'CLVL 1–20 = SOCKETED FEATS · MAX 20',
+    summary:
+      'Simplified character leveling so Character Level directly equals your active socketed Feats (1–20) once you reach your first Campfire Waystation. Socket up to 20 non-override Feats freely—each new Feat raises your level by +1 and unsocketing lowers it by -1 with a 100% Gemstone refund—while investing Gemstones into Pilot Disciplines unlocks Feat Tiers I–V (Lv 2 / 5 / 9 / 14 / 18).',
+  },
+  {
+    title: 'Terrain-Fit Bog Squads, 3-Tier Bog Wurm Brood & Sanctum-Only Named Knights',
+    metricTag: 'BOG WURM · QUEEN · HIVELORD · BOSS AI',
+    summary:
+      'Rebalanced Bog Expanse encounters with terrain-fit squads (Bog Wurms in corrosive water channels, Orc Warriors on causeway chokes, Orc Scouts & Bog Crawlers behind ruins). Split Bog Wurms into three tiers—Bog Wurm (mob), Bog Wurm Queen (Sunken Reliquary mini-boss), and Bog Wurm Hivelord (deep southwest hive boss). Named Grail Knights (Sir Percival, Sir Tristan, Sir Bors) now appear strictly as bosses in authored Grail and Cathedral sanctums while field knights are Camelot Knights, and all bosses scale higher in combat speed, strength, counter-reads, and phase combos.',
+  },
+  {
+    title: 'Death Dungeon & Switch Resets + Repeatable Bosses with One-Time Boss Drops',
+    metricTag: 'FULL RESET ON DEATH · UNIQUE DROPS ONCE',
+    summary:
+      'On death, all dungeon-type areas (Bog mini-dungeons, both Cathedral mini-dungeons, multi-floor Crypts/Keeps, and Æther Fog loops) and all non-permanent switches (local levers, barrier locks, treasure-alcove and event triggers) reset cleanly, while major world progression gates and opened treasure chests stay preserved. All bosses respawn and may be fought repeatedly, dropping unique boss rewards (relics, blueprints, boss gear, keys, seals, and Knight’s Oath) strictly once and Scrap on repeat victories.',
+  },
+  {
+    title: 'Dual Cathedral Bog-Style Mini-Dungeons & Unobstructed HUD',
+    metricTag: '5,0 CATHEDRAL · 2,1 SUB-VAULT · CLEAN HUD',
+    summary:
+      'Rebuilt both Border Town Cathedral (5,0 → cath_d1..cath_boss) and the West Cathedral Sub-Vault (2,2 → wcath_d1..wcath_d4 → 2,1 Lady of the Lake Arena) using the Bog-style walled vestibule → enemy chambers → dedicated boss arena architecture. Removed the floating HUD pop-up notification banner to keep the 160×144 viewport clear, and added an always-visible Feats/Pilot Skills/Codex workspace switcher and inline notice strip inside the Satchel.',
+  },
+];
 
 const V220_PATCH_ITEMS: PatchBullet[] = [
   {
@@ -267,16 +295,22 @@ const V21_OVERHAUL_ITEMS: PatchBullet[] = [
 
 const TESTER_GUIDE_ITEMS: PatchBullet[] = [
   {
+    title: 'First Campfire & Feat-Driven Leveling (CLVL 1–20)',
+    metricTag: 'FIRST CAMPFIRE → SOCKET FEATS = CLVL',
+    summary:
+      'New pilots start at Level 1 in The Bog until interacting with the First Campfire (0,0). After attuning your first campfire, Character Level equals your active socketed Feats (1–20): spend Gemstones in Satchel → FEATS → Pilot Skills to unlock Feat Tiers I–V, then socket Feats (100% gem refund on unsocket) to advance directly up to Level 20.',
+  },
+  {
     title: 'Training Sandbox & All-Equipment Testing [-4,0]',
     metricTag: 'MAIN MENU → TRAINING',
     summary:
       'Select Training from the Main Menu or Pause Menu to enter the [-4,0] Sandbox at any time. All weapon racks, armor sets, Class II/III shields, Core Reactors, 0G sub-systems, and sparring dummies are unlocked for immediate build testing.',
   },
   {
-    title: 'Reading the Cockpit Defense & Reactor Gauges',
-    metricTag: 'AETH / ESHD · GRD · ENR · HEAT',
+    title: 'Reading the Clean Cockpit HUD & Defense Gauges',
+    metricTag: 'AETH / ESHD · GRD · ENR · HEAT · NO TOAST BAR',
     summary:
-      'Top-left gauges display Layer 1 (AETH flat shave or ESHD pool with live Standby WAIT countdown, CHG heat-charging state, and CD break reboot), GRD (Class III Physical Shield Guard Posture when blocking), Layer 2 ARM durability, Layer 3 FRAME integrity, ENR (stored Energy + blue pulse cycle progress tick along the bottom edge), and HEAT. In combat, watch enemy color-coded windup tell rings, steel-blue frontal guard arcs, and Class II enemy shield bars.',
+      'Top-left gauges display Layer 1 (AETH flat shave or ESHD pool with live Standby WAIT countdown, CHG heat-charging state, and CD break reboot), GRD (Class III Physical Shield Guard Posture when blocking), Layer 2 ARM durability, Layer 3 FRAME integrity, ENR (stored Energy + blue pulse cycle progress tick along the bottom edge), and HEAT. Floating HUD pop-up toast banners are removed; contextual prompts, modal notices, and the Spell & Tactical State Helper Bar carry all active feedback.',
   },
   {
     title: 'Developer Telemetry & Field Craft Bypass (Dev Mode)',
@@ -290,26 +324,28 @@ const TESTER_GUIDE_ITEMS: PatchBullet[] = [
  * Renders the player-facing Patch Notes & Tester Briefing panel inside the Title Menu and Pause Menu. Supports the React overlay HUD.
  */
 export const OrionPatchNotesPanel: React.FC<OrionPatchNotesPanelProps> = ({ onBack }) => {
-  const [activeTab, setActiveTab] = useState<PatchNotesSectionId>('v220');
+  const [activeTab, setActiveTab] = useState<PatchNotesSectionId>('v221');
 
   const items =
-    activeTab === 'v220'
-      ? V220_PATCH_ITEMS
-      : activeTab === 'v216'
-        ? V216_PATCH_ITEMS
-        : activeTab === 'v215'
-          ? V215_PATCH_ITEMS
-          : activeTab === 'v214'
-            ? V214_PATCH_ITEMS
-            : activeTab === 'v213'
-              ? V213_PATCH_ITEMS
-              : activeTab === 'v212'
-                ? V212_PATCH_ITEMS
-                : activeTab === 'v211'
-                  ? V211_PATCH_ITEMS
-                  : activeTab === 'v21_systems'
-                    ? V21_OVERHAUL_ITEMS
-                    : TESTER_GUIDE_ITEMS;
+    activeTab === 'v221'
+      ? V221_PATCH_ITEMS
+      : activeTab === 'v220'
+        ? V220_PATCH_ITEMS
+        : activeTab === 'v216'
+          ? V216_PATCH_ITEMS
+          : activeTab === 'v215'
+            ? V215_PATCH_ITEMS
+            : activeTab === 'v214'
+              ? V214_PATCH_ITEMS
+              : activeTab === 'v213'
+                ? V213_PATCH_ITEMS
+                : activeTab === 'v212'
+                  ? V212_PATCH_ITEMS
+                  : activeTab === 'v211'
+                    ? V211_PATCH_ITEMS
+                    : activeTab === 'v21_systems'
+                      ? V21_OVERHAUL_ITEMS
+                      : TESTER_GUIDE_ITEMS;
 
   return (
     <div className="flex-1 min-h-0 flex flex-col justify-between gap-2 text-[10px] font-mono text-[#e2e8f0] overflow-hidden">
@@ -320,11 +356,25 @@ export const OrionPatchNotesPanel: React.FC<OrionPatchNotesPanelProps> = ({ onBa
             PROJECT ORION — PATCH NOTES &amp; TESTER BRIEFING
           </div>
           <div className="text-[9px] text-[#94a3b8]">
-            Build {ORION_BUILD_LABEL} 5-Tier Martial Disciplines &amp; Grandmaster Codices · Player-Facing Overview
+            Build {ORION_BUILD_LABEL} Feat-Driven Leveling, Boss Encounters &amp; Dungeon Reset · Player-Facing Overview
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-1">
+          <button
+            type="button"
+            onClick={() => {
+              soundSystem.playSelect();
+              setActiveTab('v221');
+            }}
+            className={`px-2 py-1 rounded-xs text-[9px] font-bold border cursor-pointer transition-colors whitespace-nowrap ${
+              activeTab === 'v221'
+                ? 'bg-[#082f49] text-[#7dd3fc] border-[#38bdf8]'
+                : 'bg-[#090d16] text-[#94a3b8] border-[#1e293b] hover:border-[#475569]'
+            }`}
+          >
+            v2.2.1 Leveling &amp; Bosses
+          </button>
           <button
             type="button"
             onClick={() => {

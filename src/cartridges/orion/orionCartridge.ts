@@ -335,7 +335,7 @@ export function createOrionCartridge(): Cartridge {
       updateChunkedRoomStreaming(rooms, state);
       checkWorldInteractivePrompt(rooms, state);
 
-      // 5. Auto-expire transient pop-up notifications
+      // 5. Decay transient internal status notice timers
       if (state.toastText) {
         if (!state.toastTimer || state.toastTimer <= 0) {
           state.toastTimer = 2.2;

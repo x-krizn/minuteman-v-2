@@ -3530,7 +3530,7 @@ export function getMaxSocketedFeatsForLevel(
 
 /**
  * Rule P-02 & Rule P-03 — Per-Tier Slot Ceilings:
- * Tiers I–IV have no per-tier slot cap (bounded only by the pilot's 1:1 Level-to-Feat Cap up to 20).
+ * Tiers I–IV have no per-tier slot cap (bounded only by the global 20-feat build cap / CLVL 20).
  * Tier V enforces the Apex Ceiling (Max = 2 Tier V capstones per build).
  */
 export const FEAT_TIER_MAX_SLOTS: Record<FeatTier, number> = {
@@ -3660,7 +3660,7 @@ export function computeEffectivePlayerLightTiles(state: OrionState): number {
  * Installing the required Discipline + Reactor Gems unlocks and activates the Feat Node.
  * Unsocketing the Feat Node returns all retained gems back to the player's inventory.
  * Enforces the Five Golden Rules:
- *   - Rule P-01: 1:1 Level-to-Feat Cap (Lv 1 = 1 feat .. Lv 20 = 20 feats max)
+ *   - Rule P-01: Feat-Driven Character Level (Max 20 socketed feats = Level 20)
  *   - Rule P-02: Unconstrained Tiers I–IV & Chain Tier-Jumping
  *   - Rule P-03: Tier V Apex Ceiling (Max = 2 Tier V capstones)
  *   - Rule P-04: Selective Chain Prerequisites (C-01 through C-18)

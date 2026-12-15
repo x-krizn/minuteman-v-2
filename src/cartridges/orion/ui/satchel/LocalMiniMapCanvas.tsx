@@ -234,7 +234,7 @@ function resolveLandmarkForTile(
       : Boolean(
           state.unlockedGates?.[effectiveRoom] ||
             state.unlockedGates?.[`${effectiveRoom}:${localTx},${localTy}`] ||
-            (isCathedral && state.flags?.cathedral_door_opened) ||
+            (isCathedral && state.flags?.cathedral_door_open) ||
             (!isCathedral && state.flags?.bog_gate_opened)
         );
     return {

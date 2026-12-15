@@ -24,6 +24,7 @@ import {
 import {
   countBrokenSovereignSeals,
   hasAllFourSovereignSeals,
+  hasAllThreeBogKnightRelics,
 } from '../../database/items/quest/belldor';
 import {
   AREA_REGISTRY,
@@ -1212,6 +1213,215 @@ export function clearAetherFogOnBossDefeat(
   notifyOrionStateChange();
 }
 
+/** Permanent world-progression gates that remain unbarred across player death. */
+const PERMANENT_WORLD_GATE_KEYS = new Set<string>([
+  '3,0',
+  '3,2',
+  '3,2:M',
+  '4,2',
+  '4,2:M',
+  '8,0',
+]);
+
+/**
+ * Returns `true` if a `state.unlockedGates` key represents a permanent world-progression gate
+ * (such as the Bog Perimeter Gate, Crypt Entrance, Albion Citadel Seal, or unsealed Cathedral master gate).
+ */
+export function isPermanentWorldGateKey(state: OrionState, gateKey: string): boolean {
+  if (PERMANENT_WORLD_GATE_KEYS.has(gateKey)) return true;
+  if (
+    gateKey === SUNKEN_BOG_EXPANSE_ROOM_ID &&
+    Boolean(state.flags?.bog_exit_revealed || state.unlockedGates?.['3,0'])
+  ) {
+    return true;
+  }
+  if (gateKey === '5,0:M' && Boolean(state.flags?.cathedral_door_open)) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Returns `true` if a `state.lootedCaches` switch key corresponds to one of the permanent
+ * 3-counterweight overworld Cathedral seal levers (`1`, `2`, `3` outside multi-floor dungeons).
+ */
+function isPermanentCathedralMasterSwitchKey(cacheKey: string): boolean {
+  if (!cacheKey.startsWith('switch:')) return false;
+  if (cacheKey.startsWith('switch:dng_')) return false;
+  return /:([123])$/.test(cacheKey);
+}
+
+/**
+ * Resets all non-permanent switches, event triggers, phase/desync barriers, treasure-alcove reveals,
+ * and local non-permanent room gates upon player death, while preserving major world-progression gates
+ * and previously looted treasure chests.
+ */
+export function resetNonPermanentSwitchesOnDeath(
+  state: OrionState,
+  rooms: Record<string, string[]>
+): void {
+  state.flags = state.flags || {};
+
+  // 1. Reset non-permanent switch & barrier flags (desync phase walls, revealed treasure alcoves, event triggers)
+  for (const flagKey of Object.keys(state.flags)) {
+    if (
+      flagKey.startsWith('desync_lock:') ||
+      flagKey.startsWith('switch_cache_revealed:')
+    ) {
+      delete state.flags[flagKey];
+      continue;
+    }
+    if (flagKey.endsWith(':anim_t') || flagKey.endsWith(':anim_dir')) {
+      const baseKey = flagKey.replace(/:anim_(t|dir)$/, '');
+      if (!isPermanentCathedralMasterSwitchKey(baseKey)) {
+        delete state.flags[flagKey];
+      }
+    }
+  }
+
+  // Event triggers that reset on death
+  delete state.flags.knights_pulled_together;
+  delete state.flags.orc_raid_active;
+  if (state.clearedRooms) {
+    delete state.clearedRooms['2,1:lady_of_the_lake'];
+  }
+
+  // 2. Reset non-permanent switch states in lootedCaches (preserve opened chests/caches & permanent 1/2/3 master levers)
+  if (state.lootedCaches) {
+    for (const cacheKey of Object.keys(state.lootedCaches)) {
+      if (!cacheKey.startsWith('switch:')) continue;
+      if (isPermanentCathedralMasterSwitchKey(cacheKey)) continue;
+      delete state.lootedCaches[cacheKey];
+    }
+  }
+
+  // 3. Reset non-permanent local gates while keeping major world-progression gates unlocked
+  if (state.unlockedGates) {
+    for (const gateKey of Object.keys(state.unlockedGates)) {
+      if (!isPermanentWorldGateKey(state, gateKey)) {
+        delete state.unlockedGates[gateKey];
+      }
+    }
+  }
+
+  // 4. Restore modified room templates (re-sealing local gates/revealed alcoves) while re-applying permanent world gates
+  for (const [roomCoord, canonicalGrid] of Object.entries(ORION_TUTORIAL_ROOMS)) {
+    if (isChunkedExpanseRoom(roomCoord) || !rooms[roomCoord]) continue;
+    let restored = [...canonicalGrid];
+    if (isPermanentWorldGateKey(state, roomCoord) && state.unlockedGates?.[roomCoord]) {
+      restored = restored.map((row) => row.replace(/G/g, ':'));
+    }
+    if (
+      isPermanentWorldGateKey(state, `${roomCoord}:M`) &&
+      state.unlockedGates?.[`${roomCoord}:M`]
+    ) {
+      restored = restored.map((row) => row.replace(/M/g, ':'));
+    }
+    rooms[roomCoord] = restored;
+  }
+}
+
+/**
+ * Resets ALL dungeon-type areas upon player death (every mini-dungeon whether previously cleared or not,
+ * both Cathedral mini-dungeons, all multi-floor Sunken Crypt/Spire/Catacombs dungeons, Æther Fog loops,
+ * Deep-Fog dungeons, and Camelot Keep boss sanctums) and respawns all enemies and bosses while preserving
+ * already-looted treasure chests and permanent boss-drop/relic/seal claims.
+ */
+export function resetAllDungeonsOnDeath(
+  state: OrionState,
+  rooms: Record<string, string[]>
+): void {
+  state.flags = state.flags || {};
+
+  // 1. Reset every progression mini-dungeon (Bog boss complexes, Cathedral mini-dungeons, Spoke Keeps, Citadels)
+  for (const [roomCoord, roomDef] of Object.entries(ROOM_REGISTRY)) {
+    const spec = roomDef?.miniDungeonSpec;
+    if (!spec) continue;
+
+    // Reset active instance clear flag (permanent relic/seal/boss_drop_claimed flags stay intact)
+    if (spec.bossClearFlag && spec.bossClearFlag !== 'lady_of_the_lake_defeated') {
+      delete state.flags[spec.bossClearFlag];
+    }
+
+    const complexCoords = new Set<string>([roomCoord, ...(spec.roomCoords || [])]);
+    for (const coord of complexCoords) {
+      if (state.clearedRooms) {
+        delete state.clearedRooms[coord];
+        for (const key of Object.keys(state.clearedRooms)) {
+          if (key.startsWith(`${coord}:`)) {
+            delete state.clearedRooms[key];
+          }
+        }
+      }
+      if (state.unlockedGates) {
+        if (!isPermanentWorldGateKey(state, coord)) {
+          delete state.unlockedGates[coord];
+        }
+        if (!isPermanentWorldGateKey(state, `${coord}:M`)) {
+          delete state.unlockedGates[`${coord}:M`];
+        }
+      }
+      if (state.lootedCaches) {
+        for (const key of Object.keys(state.lootedCaches)) {
+          if (key.startsWith(`switch:${coord}:`) && !isPermanentCathedralMasterSwitchKey(key)) {
+            delete state.lootedCaches[key];
+          }
+        }
+      }
+      if (ORION_TUTORIAL_ROOMS[coord]) {
+        rooms[coord] = [...ORION_TUTORIAL_ROOMS[coord]];
+      }
+    }
+  }
+
+  // 2. Reset all multi-floor dungeon progress (Looping Crypt, Linear Spire, Roundhouse Catacombs) while keeping opened chests looted
+  if (state.clearedRooms) {
+    for (const key of Object.keys(state.clearedRooms)) {
+      if (key.startsWith('dng_')) {
+        delete state.clearedRooms[key];
+      }
+    }
+  }
+  if (state.unlockedGates) {
+    for (const key of Object.keys(state.unlockedGates)) {
+      if (key.startsWith('dng_')) {
+        delete state.unlockedGates[key];
+      }
+    }
+  }
+  if (state.lootedCaches) {
+    for (const key of Object.keys(state.lootedCaches)) {
+      if (key.startsWith('switch:dng_')) {
+        delete state.lootedCaches[key];
+      }
+    }
+  }
+  delete state.flags.dng_loop_f4_boss_key;
+  delete state.flags.dng_loop_f2_room_unlocked;
+  delete state.flags.dng_loop_f3_puzzle_solved;
+  delete state.flags.dng_f3_sw_1;
+  delete state.flags.dng_f3_sw_2;
+  delete state.flags.dng_f3_sw_3;
+  delete state.flags.dng_floor_dng_looping;
+  delete state.flags.dng_floor_dng_linear;
+  delete state.flags.dng_floor_dng_roundhouse;
+  delete state.flags.bog_dungeon_floor;
+  for (const key of Object.keys(ORION_TUTORIAL_ROOMS)) {
+    if (key.startsWith('dng_')) {
+      rooms[key] = [...ORION_TUTORIAL_ROOMS[key]];
+    }
+  }
+
+  // 3. Reset Æther Fog loops, Deep-Fog dungeons, and respawn all world/boss enemies (keeping lit lanterns)
+  delete state.flags.__active_fog_dungeon_chunk;
+  delete state.flags.__active_fog_dungeon_cx;
+  delete state.flags.__active_fog_dungeon_cy;
+  const savedLitLanterns = state.litChunkLanterns ? { ...state.litChunkLanterns } : {};
+  regenerateWorldEnemiesAndOffPathTiles(rooms, state, false);
+  state.litChunkLanterns = savedLitLanterns;
+  resetAetherFogGraph(rooms, state);
+}
+
 // [ORION-ANCHOR: ROOM-TRANSITION-GATE]
 /**
  * Resets enemies, temporary gates, and puzzle levers for any un-cleared progression Mini-Dungeon (`miniDungeonSpec.resetOnLeaveBeforeBoss = true`)
@@ -1228,26 +1438,42 @@ export function resetUnclearedMiniDungeons(
     if (!spec || !spec.resetOnLeaveBeforeBoss) continue;
     if (state.flags?.[spec.bossClearFlag]) continue;
 
-    if (state.clearedRooms) {
-      delete state.clearedRooms[roomCoord];
-      for (const key of Object.keys(state.clearedRooms)) {
-        if (key.startsWith(`${roomCoord}:`)) {
-          delete state.clearedRooms[key];
+    const complexCoords = new Set<string>([roomCoord, ...(spec.roomCoords || [])]);
+    for (const coord of complexCoords) {
+      if (state.clearedRooms) {
+        delete state.clearedRooms[coord];
+        for (const key of Object.keys(state.clearedRooms)) {
+          if (key.startsWith(`${coord}:`)) {
+            delete state.clearedRooms[key];
+          }
         }
       }
-    }
-    if (state.unlockedGates) {
-      delete state.unlockedGates[roomCoord];
-    }
-    if (state.lootedCaches) {
-      for (const key of Object.keys(state.lootedCaches)) {
-        if (key.startsWith(`switch:${roomCoord}:`)) {
-          delete state.lootedCaches[key];
+      if (state.unlockedGates) {
+        if (!isPermanentWorldGateKey(state, coord)) {
+          delete state.unlockedGates[coord];
+        }
+        if (!isPermanentWorldGateKey(state, `${coord}:M`)) {
+          delete state.unlockedGates[`${coord}:M`];
         }
       }
-    }
-    if (ORION_TUTORIAL_ROOMS[roomCoord]) {
-      rooms[roomCoord] = [...ORION_TUTORIAL_ROOMS[roomCoord]];
+      if (state.flags) {
+        delete state.flags[`desync_lock:${coord}`];
+        for (const flagKey of Object.keys(state.flags)) {
+          if (flagKey.startsWith(`switch_cache_revealed:${coord}:`)) {
+            delete state.flags[flagKey];
+          }
+        }
+      }
+      if (state.lootedCaches) {
+        for (const key of Object.keys(state.lootedCaches)) {
+          if (key.startsWith(`switch:${coord}:`) && !isPermanentCathedralMasterSwitchKey(key)) {
+            delete state.lootedCaches[key];
+          }
+        }
+      }
+      if (ORION_TUTORIAL_ROOMS[coord]) {
+        rooms[coord] = [...ORION_TUTORIAL_ROOMS[coord]];
+      }
     }
   }
 }
@@ -1288,19 +1514,41 @@ export function transitionViaAetherDoor(
 
   const activeMiniSpec =
     ROOM_REGISTRY[currentEffCoord]?.miniDungeonSpec ||
-    ROOM_REGISTRY[state.room]?.miniDungeonSpec;
+    ROOM_REGISTRY[state.room]?.miniDungeonSpec ||
+    Object.values(ROOM_REGISTRY).find((rm) =>
+      rm.miniDungeonSpec?.roomCoords?.includes(currentEffCoord) ||
+      rm.miniDungeonSpec?.roomCoords?.includes(state.room)
+    )?.miniDungeonSpec;
+
+  const isWestCathedralEarlyExplorer =
+    activeMiniSpec?.miniDungeonId === 'mini_dng_west_cathedral_lady_of_the_lake' &&
+    !hasAllThreeBogKnightRelics(state.inventorySlots, state.flags) &&
+    !state.enemies.some((e) => e.type === 'lady_of_the_lake');
 
   if (
     activeMiniSpec &&
     !state.flags?.[activeMiniSpec.bossClearFlag] &&
-    !state.bypassProgressionGates
+    !state.bypassProgressionGates &&
+    !isWestCathedralEarlyExplorer
   ) {
     const hasHostiles = state.enemies.some(
       (e) => e.faction !== 'npc' && e.faction !== 'poe'
     );
+    const isAtComplexEntry =
+      !activeMiniSpec.entryRoomCoord ||
+      currentEffCoord === activeMiniSpec.entryRoomCoord ||
+      state.room === activeMiniSpec.entryRoomCoord;
+    const isAtBossRoom = Boolean(
+      ROOM_REGISTRY[currentEffCoord]?.miniDungeonSpec || ROOM_REGISTRY[state.room]?.miniDungeonSpec
+    );
     const blockedRetreat =
-      activeMiniSpec.oneWayEntry && activeMiniSpec.lockedRetreatDir === dir;
-    const blockedBossGate = activeMiniSpec.bossGatedExit && hasHostiles;
+      activeMiniSpec.oneWayEntry &&
+      isAtComplexEntry &&
+      activeMiniSpec.lockedRetreatDir === dir;
+    const blockedBossGate =
+      activeMiniSpec.bossGatedExit &&
+      hasHostiles &&
+      (isAtBossRoom ? dir === activeMiniSpec.lockedRetreatDir : isAtComplexEntry && dir === activeMiniSpec.lockedRetreatDir);
     if (blockedRetreat || blockedBossGate) {
       if (dir === 'E') state.x = prevDim.widthPx - 12;
       else if (dir === 'W') state.x = 12;
@@ -1372,7 +1620,8 @@ export function transitionViaAetherDoor(
         ROOM_REGISTRY[placement.roomCoord]?.grid || ORION_TUTORIAL_ROOMS[placement.roomCoord];
       const nextDim = getRoomDimensions(authoredGrid);
       const returningFromLadyToCourtyard =
-        currentNode.id === '2,1' && placement.roomCoord === '2,2';
+        (currentNode.id === '2,1' || currentNode.id === 'wcath_d1') &&
+        placement.roomCoord === '2,2';
       const returningFromCathedralToCourtyard =
         currentNode.id === '5,0' && placement.roomCoord === '2,2';
       const localX = returningFromLadyToCourtyard
@@ -1878,13 +2127,8 @@ export function rebootAtSpawnAnchor(
   if (isChunkedExpanseRoom(state.room)) {
     hibernateAllActiveExpanseEnemies(state);
   }
-  if (state.flags) {
-    delete state.flags.__active_fog_dungeon_chunk;
-    delete state.flags.__active_fog_dungeon_cx;
-    delete state.flags.__active_fog_dungeon_cy;
-  }
-  resetUnclearedMiniDungeons(state, rooms);
-  resetAetherFogGraph(rooms, state);
+  resetNonPermanentSwitchesOnDeath(state, rooms);
+  resetAllDungeonsOnDeath(state, rooms);
 
   const defaultPos = getBogStartingClearingSpawnPx();
   const anchor = anchorOverride || state.spawnAnchor || {
@@ -2013,7 +2257,7 @@ export function handleWorldRoomTransition(
     }
 
     // Walking West through the West Cathedral Door on the western edge of '2,2' (Flooded Cathedral Courtyard)
-    // transitions seamlessly into the dedicated 40x30 West Cathedral Sub-Vault & Secret Lady of the Lake Sanctum ('2,1')!
+    // transitions into the multi-room walled West Cathedral Sub-Vault Mini-Dungeon Vestibule ('wcath_d1' -> ... -> '2,1')!
     const courtyardPlacement = getUnifiedBogRoomPlacement('2,2');
     const courtyardWestMinX = courtyardPlacement ? courtyardPlacement.startCx * CHUNK_W_PX : -9999;
     const courtyardWestX = courtyardWestMinX + 18;
@@ -2025,15 +2269,15 @@ export function handleWorldRoomTransition(
       state.y < (courtyardPlacement.startCy + courtyardPlacement.chunksH) * CHUNK_H_PX - 48
     ) {
       hibernateAllActiveExpanseEnemies(state);
-      if (!rooms['2,1'] && ORION_TUTORIAL_ROOMS['2,1']) {
-        rooms['2,1'] = ORION_TUTORIAL_ROOMS['2,1'];
+      if (!rooms['wcath_d1'] && ORION_TUTORIAL_ROOMS['wcath_d1']) {
+        rooms['wcath_d1'] = [...ORION_TUTORIAL_ROOMS['wcath_d1']];
       }
       const graph = ensureAetherFogGraph(state);
-      state.room = '2,1';
+      state.room = 'wcath_d1';
       state.rx = 2;
       state.ry = 1;
-      state.x = 20 * TILE_SIZE;
-      state.y = 24;
+      state.x = 8 * TILE_SIZE;
+      state.y = 20;
       state.z = 0;
       state.vz = 0;
       if (state.poeCompanion) {
@@ -2044,7 +2288,7 @@ export function handleWorldRoomTransition(
       state.projectiles = [];
       state.pickups = [];
       state.enemies = [];
-      graph.activeNodeId = '2,1';
+      graph.activeNodeId = 'wcath_d1';
       graph.loopStage = 0;
       graph.loopDepth = 0;
       syncRoomHierarchyState(state);

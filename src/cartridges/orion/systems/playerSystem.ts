@@ -2887,6 +2887,7 @@ export function updateTutorialSystem(
   ) {
     state.flags = state.flags || {};
     state.flags.campfire_unlocked = true;
+    state.flags.first_campfire_found = true;
     syncStateGates(state);
     soundSystem.playPowerup();
     _ctx.say(

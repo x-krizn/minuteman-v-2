@@ -87,10 +87,15 @@ export const FeatPilotSkillsView: React.FC<FeatPilotSkillsViewProps> = ({
     <div className="flex-1 min-h-0 overflow-y-auto p-3.5 space-y-4">
       {/* Header & Build Summary */}
       <div className="flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-[#1e293b]">
-        <div className="space-y-1">
-          <h2 className="text-[14px] font-bold text-[#f8fafc]">
-            Pilot Disciplines & Build Resonance
-          </h2>
+        <div className="space-y-1.5 flex-1 min-w-[220px]">
+          <div className="flex items-center gap-2 flex-wrap">
+            <h2 className="text-[14px] font-bold text-[#f8fafc]">
+              Pilot Disciplines &amp; Feat Tiers
+            </h2>
+            <span className="px-2 py-0.5 rounded-xs bg-[#201336] border border-[#c084fc]/60 text-[10.5px] font-mono font-bold text-[#fde047] tabular-nums">
+              CLVL {state.level}/20
+            </span>
+          </div>
           <div className="text-[11px] text-[#94a3b8] tabular-nums">
             Emergent Class:{' '}
             <span className="text-[#fde047] font-semibold">{metaClassTitle}</span>
@@ -107,6 +112,9 @@ export const FeatPilotSkillsView: React.FC<FeatPilotSkillsViewProps> = ({
               {effectiveLoad}
             </span>
             {devMode ? ` · Light ${effectiveLightTiles}T` : ''}
+          </div>
+          <div className="text-[10px] text-[#94a3b8] max-w-xl">
+            Character Level equals your active socketed Feats (1–20). Spend Gemstones on Pilot Disciplines below to unlock Feat Tiers I–V (Lv 2 / 5 / 9 / 14 / 18), then socket Feats to advance your level.
           </div>
         </div>
 
@@ -655,6 +663,7 @@ export interface FeatInspectorSheetProps {
   onClose: () => void;
   onJumpToFeat: (featId: string) => void;
   onToggleSocket: (featId: string) => void;
+  onOpenPilotSkills?: () => void;
 }
 
 /**
@@ -680,6 +689,7 @@ export const FeatInspectorSheet: React.FC<FeatInspectorSheetProps> = ({
   onClose,
   onJumpToFeat,
   onToggleSocket,
+  onOpenPilotSkills,
 }) => {
   const selectedSkillDef = PILOT_SKILL_DEFINITIONS.find(
     (s) => s.id === node.feat.requiredSkillId
@@ -705,7 +715,7 @@ export const FeatInspectorSheet: React.FC<FeatInspectorSheetProps> = ({
     : node.isTierVFull
       ? `Tier V Apex Full (${tierVUsed}/${tierVCap})`
       : node.isCapBlocked
-        ? `Feat Cap Reached (${normalizedEquippedFeats.length}/${maxFeatsForLevel})`
+        ? `Build Cap Reached (${normalizedEquippedFeats.length}/${maxFeatsForLevel})`
         : !progressionUnlocked
           ? 'Unlocks at Campfire'
           : !node.chainEval.met
@@ -980,20 +990,34 @@ export const FeatInspectorSheet: React.FC<FeatInspectorSheetProps> = ({
               </div>
 
               {!node.feat.isBespokeOverride && (
-                <button
-                  type="button"
-                  disabled={isActionDisabled}
-                  onClick={() => onToggleSocket(node.feat.id)}
-                  className={`px-3 py-1.5 rounded-xs text-[11px] font-bold border transition-colors whitespace-nowrap ${
-                    isActionDisabled
-                      ? 'bg-[#1e293b] text-[#64748b] border-[#334155] cursor-not-allowed'
-                      : node.isEquipped
-                        ? 'bg-amber-500/20 border-amber-400/70 text-amber-200 hover:bg-amber-500/30 cursor-pointer'
-                        : 'bg-emerald-500/25 border-emerald-400/70 text-emerald-200 hover:bg-emerald-500/35 cursor-pointer'
-                  }`}
-                >
-                  {ctaLabel}
-                </button>
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  {!node.isEquipped && progressionUnlocked && !node.isAvailable && onOpenPilotSkills && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundSystem.playSelect();
+                        onOpenPilotSkills();
+                      }}
+                      className="px-2.5 py-1.5 rounded-xs text-[10.5px] font-bold border bg-[#201336] border-[#c084fc]/70 text-[#e9d5ff] hover:bg-[#311c52] cursor-pointer whitespace-nowrap"
+                    >
+                      Fund {selectedSkillDef?.name || node.skillId} Skill →
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    disabled={isActionDisabled}
+                    onClick={() => onToggleSocket(node.feat.id)}
+                    className={`px-3 py-1.5 rounded-xs text-[11px] font-bold border transition-colors whitespace-nowrap ${
+                      isActionDisabled
+                        ? 'bg-[#1e293b] text-[#64748b] border-[#334155] cursor-not-allowed'
+                        : node.isEquipped
+                          ? 'bg-amber-500/20 border-amber-400/70 text-amber-200 hover:bg-amber-500/30 cursor-pointer'
+                          : 'bg-emerald-500/25 border-emerald-400/70 text-emerald-200 hover:bg-emerald-500/35 cursor-pointer'
+                    }`}
+                  >
+                    {ctaLabel}
+                  </button>
+                </div>
               )}
             </div>
           </div>

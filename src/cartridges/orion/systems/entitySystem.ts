@@ -238,6 +238,70 @@ export function spawnEnemyByType(
   return entity;
 }
 
+/** Canonical named & alpha boss enemy types subject to one-time boss-drop rules. */
+const NAMED_BOSS_ENEMY_TYPES = new Set<string>([
+  'percival_knight',
+  'tristan_knight',
+  'bors_knight',
+  'lady_of_the_lake',
+  'bog_wurm_queen',
+  'bog_wurm_hivelord',
+]);
+
+/**
+ * Returns `true` when an enemy entity is a boss encounter (Fog boss, dungeon guardian, relic boss,
+ * or named/alpha boss type) whose unique boss drops are restricted to a single lifetime claim.
+ */
+export function isBossEnemy(e: EnemyEntity): boolean {
+  return Boolean(
+    e.isFogBoss ||
+      e.isDungeonGuardian ||
+      e.spawnKey?.startsWith('relic_boss:') ||
+      NAMED_BOSS_ENEMY_TYPES.has(e.type)
+  );
+}
+
+/**
+ * Resolves the permanent `state.flags` key recording whether a boss's one-time boss drops have been claimed.
+ */
+export function getBossDropClaimKey(e: EnemyEntity, roomCoord: string): string {
+  if (e.spawnKey?.startsWith('relic_boss:')) {
+    return `boss_drop_claimed:${e.spawnKey}`;
+  }
+  if (e.type === 'lady_of_the_lake') {
+    return 'boss_drop_claimed:lady_of_the_lake';
+  }
+  if (e.isFogBoss) {
+    return `boss_drop_claimed:fog_boss:${e.type}:${roomCoord}`;
+  }
+  if (NAMED_BOSS_ENEMY_TYPES.has(e.type)) {
+    return `boss_drop_claimed:${e.type}:${roomCoord}`;
+  }
+  return `boss_drop_claimed:${e.spawnKey || `${roomCoord}:${e.type}`}`;
+}
+
+/**
+ * Returns `true` if a boss encounter's one-time boss drops have already been awarded in `state.flags`.
+ */
+export function hasBossDropBeenClaimed(
+  state: OrionState,
+  e: EnemyEntity,
+  roomCoord: string
+): boolean {
+  const flags = state.flags || {};
+  if (flags[getBossDropClaimKey(e, roomCoord)]) {
+    return true;
+  }
+  if (e.spawnKey?.startsWith('relic_boss:')) {
+    const relicFlag = e.spawnKey.replace('relic_boss:', '');
+    if (flags[relicFlag]) return true;
+  }
+  if (e.type === 'lady_of_the_lake' && flags.lady_of_the_lake_defeated) {
+    return true;
+  }
+  return false;
+}
+
 // [ORION-ANCHOR: ENTITY-SPAWN-ROOM]
 /**
  * Populates `state.enemies` and `state.picks` from the ASCII tokens in `rooms[state.room]` when entering a room. Mutates `state: OrionState`.
@@ -568,21 +632,36 @@ export function updateEnemies(
         e.fogIntensity ??
         (isChunkedExpanseRoom(state.room) ? computeChunkFogMetrics(state).fogIntensity : 0);
       const fogBonusTier = Math.max(effDepth, Math.round(effFogIntensity * 2.5));
+      const defeatEffRoomCoord = getEffectiveRoomCoord(state);
+      const bossEntity = isBossEnemy(e);
+      const bossDropClaimKey = bossEntity
+        ? getBossDropClaimKey(e, defeatEffRoomCoord)
+        : null;
+      const bossDropAlreadyClaimed =
+        bossEntity && hasBossDropBeenClaimed(state, e, defeatEffRoomCoord);
 
+      let spawnedBossRepeatScrap = false;
       if (def?.lootTable) {
         for (const drop of def.lootTable) {
+          const isCurrency = drop.itemId === 'trade_coin';
+          // Repeat boss defeats award Scrap + XP only; skip all one-time item/relic/key lootTable entries
+          if (bossDropAlreadyClaimed && !isCurrency) {
+            continue;
+          }
           const scaledChance = Math.min(
             1,
             drop.chance * (1 + effDepth * 0.2 + effFogIntensity * 0.35)
           );
           if (Math.random() <= scaledChance) {
             const baseCount = drop.count || 1;
-            const isCurrency = drop.itemId === 'trade_coin';
             const count = isCurrency
               ? baseCount +
                 fogBonusTier * 2 +
                 (e.isFogBoss || e.isDungeonGuardian ? 6 : e.isAbyssElite ? 3 : 0)
               : baseCount + (fogBonusTier >= 3 && Math.random() < 0.38 ? 1 : 0);
+            if (isCurrency && count > 0) {
+              spawnedBossRepeatScrap = true;
+            }
             const dropDef = getItemDefinition(drop.itemId);
             for (let c = 0; c < count; c++) {
               state.pickups.push({
@@ -602,8 +681,26 @@ export function updateEnemies(
         }
       }
 
-      // Canonical Gemstone Drop Table by Enemy / Area / Region (Scaled by Æther Depth & Off-Path Fog Intensity)
-      if (e.faction !== 'poe' && e.faction !== 'npc') {
+      // Guarantee modest scrap burst on repeat boss kills when lootTable lacks trade_coin
+      if (bossDropAlreadyClaimed && !spawnedBossRepeatScrap) {
+        for (let c = 0; c < 15; c++) {
+          state.pickups.push({
+            id: pId++,
+            x: e.x + (Math.random() - 0.5) * 12,
+            y: e.y + (Math.random() - 0.5) * 12,
+            z: 6,
+            vz: 30 + Math.random() * 20,
+            kind: 'scrap',
+            itemId: 'trade_coin',
+            value: 1,
+            color: '#ffd27d',
+            t: Math.random() * 5,
+          });
+        }
+      }
+
+      // Canonical Gemstone Drop Table by Enemy / Area / Region (Skipped on repeat boss kills after 1st-kill boss drop claim)
+      if (e.faction !== 'poe' && e.faction !== 'npc' && !bossDropAlreadyClaimed) {
         const dropChanceByEnemy: Record<string, number> = {
           bog_crawler: 0.22,
           orc_scout: 0.22,
@@ -644,7 +741,7 @@ export function updateEnemies(
             t: Math.random() * 5,
           });
         }
-        // Bonus gemstone roll at deep fog tiers, high off-path fog intensity, or on boss/warden kill
+        // Bonus gemstone roll at deep fog tiers, high off-path fog intensity, or on first-kill boss/warden
         if (
           e.isFogBoss ||
           e.isDungeonGuardian ||
@@ -740,8 +837,9 @@ export function updateEnemies(
         }
       }
 
-      // Contextual Enemy Loadout -> Room -> Area -> Region Equipment, Component & 2nd Copy Drop Roll
-      if (e.faction !== 'poe' && e.faction !== 'npc') {
+      // Contextual Enemy Loadout -> Room -> Area -> Region Equipment, Blueprint & 2nd Copy Drop Roll
+      // Bosses drop unique gear/blueprints strictly once; repeat boss kills award XP & Scrap only.
+      if (e.faction !== 'poe' && e.faction !== 'npc' && !bossDropAlreadyClaimed) {
         const enemyLoadout = getEnemyEquipmentLoadout(e.type, e.spawnKey);
         const enemyEquipConfig = ENEMY_EQUIPMENT_DROP_POOLS[e.type];
         const baseEquipChance =
@@ -795,22 +893,28 @@ export function updateEnemies(
 
       if (e.spawnKey?.startsWith('relic_boss:')) {
         const relicFlag = e.spawnKey.replace('relic_boss:', '');
+        // Always unbar the active mini-dungeon exit for this run (both first kill and rematches)
+        if (relicFlag === 'bog_relic_boss_1') {
+          state.flags.mini_dng_percival_cleared = true;
+          state.unlockedGates['-1,2'] = true;
+        } else if (relicFlag === 'bog_relic_boss_2') {
+          state.flags.mini_dng_tristan_cleared = true;
+          state.unlockedGates['1,2'] = true;
+        } else {
+          state.flags.mini_dng_bors_cleared = true;
+          state.unlockedGates['2,-2'] = true;
+        }
+        // Only drop the unique Knight Relic on the first lifetime defeat
         if (!state.flags[relicFlag]) {
           state.flags[relicFlag] = true;
           const nextCount = Math.min(3, Number(state.flags.bedivere_list_items || 0) + 1);
           state.flags.bedivere_list_items = nextCount;
           addOrionInventoryItem(state, 'bedivere_relic', 1);
           if (relicFlag === 'bog_relic_boss_1') {
-            state.flags.mini_dng_percival_cleared = true;
-            state.unlockedGates['-1,2'] = true;
             addOrionInventoryItem(state, 'bedivere_relic_chalice', 1);
           } else if (relicFlag === 'bog_relic_boss_2') {
-            state.flags.mini_dng_tristan_cleared = true;
-            state.unlockedGates['1,2'] = true;
             addOrionInventoryItem(state, 'bedivere_relic_spur', 1);
           } else {
-            state.flags.mini_dng_bors_cleared = true;
-            state.unlockedGates['2,-2'] = true;
             addOrionInventoryItem(state, 'bedivere_relic_dew', 1);
           }
           spawnParticles(
@@ -835,6 +939,10 @@ export function updateEnemies(
       }
 
       def?.onDeath?.(state, e, ctx);
+      if (bossEntity && bossDropClaimKey) {
+        state.flags[bossDropClaimKey] = true;
+      }
+
       syncPostTutorialFrameLevel(state, ctx);
       syncStateGates(state);
 
@@ -859,6 +967,8 @@ export function updateEnemies(
               rem.faction = 'npc';
             }
           }
+          syncPostTutorialFrameLevel(state, ctx);
+          syncStateGates(state);
           soundSystem.playPowerup();
           ctx.say(
             `ORC INVASION REPELLED! SAFE NORTHERN BOG ROUTE TO NW CATHEDRAL BREACH [2,2] REVEALED ON MAP!`
@@ -910,11 +1020,19 @@ export function updateEnemies(
           } else if (isChunkedExpanseRoom(state.room) && rooms[state.room]) {
             syncActiveMiniDungeonGateLockdown(rooms[state.room], state);
           }
-          if (
-            miniSpec.relicRewardItemId &&
-            !state.inventorySlots.some((s) => s.itemId === miniSpec.relicRewardItemId)
-          ) {
-            addOrionInventoryItem(state, miniSpec.relicRewardItemId, 1);
+          if (miniSpec.relicRewardItemId) {
+            const rewardClaimKey = `boss_drop_claimed:mini_reward:${miniSpec.relicRewardItemId}`;
+            const alreadyOwned =
+              Boolean(state.flags[rewardClaimKey]) ||
+              Boolean(state.flags[miniSpec.relicRewardItemId]) ||
+              state.inventorySlots.some((s) => s.itemId === miniSpec.relicRewardItemId);
+            if (!alreadyOwned) {
+              state.flags[rewardClaimKey] = true;
+              if (miniSpec.relicRewardItemId.startsWith('seal_')) {
+                state.flags[miniSpec.relicRewardItemId] = true;
+              }
+              addOrionInventoryItem(state, miniSpec.relicRewardItemId, 1);
+            }
           }
           soundSystem.playPowerup();
           if (miniSpec.bossClearFlag === 'first_orc_party_cleared') {
@@ -930,14 +1048,18 @@ export function updateEnemies(
         }
       }
 
-      // Looping Dungeon Task Step 1: Defeating the Floor 4 Boss in `dng_f4_r3` grants the key to the sealed room on Floor 2 (`dng_f2_r5` / cell `e`)
+      // Looping Dungeon Task Step 1: Defeating the Floor 4 Boss in `dng_f4_r3` unlocks Floor 2 Room [e] (`dng_f2_r5`)
+      // The floor-run unlock flag resets on death; the bonus physical key item drops strictly once.
       if (
         state.room === 'dng_f4_r3' &&
         (e.isDungeonGuardian || remainingHostiles.length === 0) &&
         !state.flags.dng_loop_f4_boss_key
       ) {
         state.flags.dng_loop_f4_boss_key = true;
-        addOrionInventoryItem(state, 'rusted_gate_key', 1);
+        if (!state.flags['boss_drop_claimed:dng_f4_r3_key']) {
+          state.flags['boss_drop_claimed:dng_f4_r3_key'] = true;
+          addOrionInventoryItem(state, 'rusted_gate_key', 1);
+        }
         spawnParticles(state, e.x, e.y, e.z + 12, 16, '#fde047', 'B2F VAULT KEY');
         soundSystem.playPowerup();
         ctx.say(

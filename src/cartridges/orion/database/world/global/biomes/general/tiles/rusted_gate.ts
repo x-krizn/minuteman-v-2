@@ -4,12 +4,49 @@
  */
 
 import { getEffectiveRoomCoord, getRoomDimensions, TILE_SIZE } from '../../../../../../constants';
-import { hasAllFourSovereignSeals } from '../../../../../items/quest/belldor';
+import {
+  hasAllFourSovereignSeals,
+  hasAllThreeBogKnightRelics,
+} from '../../../../../items/quest/belldor';
 import { LOCAL_ROOM_REGISTRY } from '../../../../index';
 import { parseBogDungeonRoomCoord } from '../../../../overworld/topology';
 import { drawBase64Sprite } from '../../../../../../systems/render/spriteAtlasCache';
-import { TileDefinition } from '../../../../../../types';
+import { MiniDungeonRuleSpec, OrionState, TileDefinition } from '../../../../../../types';
 import { bogTiles_14_11, bogTiles_15_10, bogTiles_15_11, bogTiles_15_12 } from './bog_tileset_atlas';
+
+function resolveMiniSpecForRoom(roomKey: string, effRoom: string): MiniDungeonRuleSpec | undefined {
+  const direct =
+    LOCAL_ROOM_REGISTRY[roomKey]?.miniDungeonSpec ||
+    LOCAL_ROOM_REGISTRY[effRoom]?.miniDungeonSpec;
+  if (direct) return direct;
+  for (const rm of Object.values(LOCAL_ROOM_REGISTRY)) {
+    const spec = rm.miniDungeonSpec;
+    if (spec?.roomCoords && (spec.roomCoords.includes(roomKey) || spec.roomCoords.includes(effRoom))) {
+      return spec;
+    }
+  }
+  return undefined;
+}
+
+function isMiniDungeonGateOpen(
+  state: OrionState,
+  roomKey: string,
+  effRoom: string,
+  miniSpec: MiniDungeonRuleSpec
+): boolean {
+  if (
+    miniSpec.miniDungeonId === 'mini_dng_west_cathedral_lady_of_the_lake' &&
+    !hasAllThreeBogKnightRelics(state.inventorySlots, state.flags) &&
+    !state.enemies.some((e) => e.type === 'lady_of_the_lake')
+  ) {
+    return true;
+  }
+  return Boolean(
+    state.flags?.[miniSpec.bossClearFlag] ||
+      state.unlockedGates?.[roomKey] ||
+      state.unlockedGates?.[effRoom]
+  );
+}
 
 /**
  * Canonical database definition for `rustedGateTile` (`Bog Exit / Perimeter Gate`, id `'rusted_gate'`, ASCII token `'G'`).
@@ -33,15 +70,9 @@ export const rustedGateTile: TileDefinition = {
         !state.bypassProgressionGates
       );
     }
-    const miniSpec =
-      LOCAL_ROOM_REGISTRY[roomKey]?.miniDungeonSpec ||
-      LOCAL_ROOM_REGISTRY[effRoom]?.miniDungeonSpec;
+    const miniSpec = resolveMiniSpecForRoom(roomKey, effRoom);
     if (miniSpec?.bossGatedExit) {
-      return (
-        !state.flags?.[miniSpec.bossClearFlag] &&
-        !state.unlockedGates?.[roomKey] &&
-        !state.unlockedGates?.[effRoom]
-      );
+      return !isMiniDungeonGateOpen(state, roomKey, effRoom, miniSpec);
     }
     const dngInfo = parseBogDungeonRoomCoord(roomKey) || parseBogDungeonRoomCoord(effRoom);
     if (dngInfo) {
@@ -64,9 +95,7 @@ export const rustedGateTile: TileDefinition = {
   },
   renderLayer1(g, tx, ty, sx, sy, state) {
     const effRoom = getEffectiveRoomCoord(state);
-    const miniSpec =
-      LOCAL_ROOM_REGISTRY[state.room]?.miniDungeonSpec ||
-      LOCAL_ROOM_REGISTRY[effRoom]?.miniDungeonSpec;
+    const miniSpec = resolveMiniSpecForRoom(state.room, effRoom);
     const dngInfo = parseBogDungeonRoomCoord(state.room) || parseBogDungeonRoomCoord(effRoom);
     const isCitadelGate = state.room === '8,0' || effRoom === '8,0';
     const isOpen =
@@ -78,11 +107,7 @@ export const rustedGateTile: TileDefinition = {
               state.bypassProgressionGates
           )
         : miniSpec?.bossGatedExit
-          ? Boolean(
-              state.flags?.[miniSpec.bossClearFlag] ||
-                state.unlockedGates[state.room] ||
-                state.unlockedGates[effRoom]
-            )
+          ? isMiniDungeonGateOpen(state, state.room, effRoom, miniSpec)
           : dngInfo
             ? Boolean(
                 (dngInfo.requiredGateFlag && state.flags?.[dngInfo.requiredGateFlag]) ||

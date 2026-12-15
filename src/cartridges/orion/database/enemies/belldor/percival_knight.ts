@@ -31,14 +31,21 @@ function handleGrailKnightDefeat(
   if (!e.isFogBoss && !e.isDungeonGuardian && !e.isAbyssElite) {
     state.flags[`grail_knight_defeated:${e.type}`] = true;
   }
+  const fragClaimKey = `grail_fragment_claimed:${e.type}`;
   const curFrags = Number(state.flags.grail_fragments || 0);
-  if (curFrags < 3) {
+  const awardedFrag = !state.flags[fragClaimKey] && curFrags < 3;
+  if (awardedFrag) {
+    state.flags[fragClaimKey] = true;
     state.flags.grail_fragments = Math.min(3, curFrags + 1);
     addOrionInventoryItem(state, 'grail_fragment', 1);
   }
 
   const remainingKnights = state.enemies.filter((rem) => rem.faction === 'camelot');
-  if (remainingKnights.length === 0 && state.flags.knights_pulled_together) {
+  if (
+    remainingKnights.length === 0 &&
+    state.flags.knights_pulled_together &&
+    !state.flags.knights_oath_earned
+  ) {
     state.flags.knights_oath_earned = true;
     if (!state.equippedFeats.includes('knights_oath')) {
       state.equippedFeats.push('knights_oath');
@@ -46,7 +53,7 @@ function handleGrailKnightDefeat(
     }
     soundSystem.playPowerup();
     ctx.say("3V1 VICTORY! FEAT EARNED: KNIGHT'S OATH (+25% VS CAMELOT)");
-  } else if (curFrags < 3) {
+  } else if (awardedFrag) {
     ctx.say(`GRAIL FRAGMENT RECOVERED (${state.flags.grail_fragments}/3)`);
   }
   notifyOrionStateChange();

@@ -53,7 +53,10 @@ export const ladyOfTheLakeEnemy: EnemyWikiDefinition = {
   onDeath(state, _e, ctx) {
     state.flags = state.flags || {};
     state.clearedRooms = state.clearedRooms || {};
+    state.unlockedGates = state.unlockedGates || {};
     state.clearedRooms['2,1:lady_of_the_lake'] = true;
+    state.flags.mini_dng_west_cathedral_cleared = true;
+    state.unlockedGates['2,1'] = true;
     const firstVictory = !state.flags.lady_of_the_lake_defeated;
     state.flags.lady_of_the_lake_defeated = true;
     if (firstVictory) {

@@ -60,6 +60,7 @@ export const OrionSatchel: React.FC<OrionSatchelProps> = ({ onResume }) => {
   const [invCategory, setInvCategory] = useState<EquipmentInventoryCategory>('all');
   const [invSubtype, setInvSubtype] = useState<string>('ALL');
   const [focusFeatId, setFocusFeatId] = useState<string | null>(null);
+  const [featInitialView, setFeatInitialView] = useState<'index' | 'skills' | null>(null);
   const [, setRefresh] = useState(0);
 
   const openSlotEditor = (slot: EditableLoadoutSlot) => {
@@ -81,7 +82,15 @@ export const OrionSatchel: React.FC<OrionSatchelProps> = ({ onResume }) => {
 
   const openFeatInConstellation = (featId: string) => {
     soundSystem.playSelect();
+    setFeatInitialView(null);
     setFocusFeatId(featId);
+    setTab('progression');
+  };
+
+  const openPilotSkills = () => {
+    soundSystem.playSelect();
+    setFocusFeatId(null);
+    setFeatInitialView('skills');
     setTab('progression');
   };
 
@@ -282,6 +291,7 @@ export const OrionSatchel: React.FC<OrionSatchelProps> = ({ onResume }) => {
           isCheatMode={isCheatMode}
           onResume={onResume}
           onLocateFeat={openFeatInConstellation}
+          onOpenPilotSkills={openPilotSkills}
         />
       )}
 
@@ -388,7 +398,9 @@ export const OrionSatchel: React.FC<OrionSatchelProps> = ({ onResume }) => {
           state={state}
           isCheatMode={isCheatMode}
           initialFocusFeatId={focusFeatId}
+          initialView={featInitialView}
           onClearFocusFeatId={() => setFocusFeatId(null)}
+          onClearInitialView={() => setFeatInitialView(null)}
         />
       )}
 

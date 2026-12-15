@@ -1739,7 +1739,6 @@ export function getBogMiniDungeonComplexSpecs(): BogMiniDungeonComplexSpec[] {
       isCleared: (state) =>
         Boolean(
           state.flags?.mini_dng_percival_cleared ||
-            state.flags?.bog_relic_boss_1 ||
             state.unlockedGates?.['-1,2']
         ),
     }),
@@ -1759,7 +1758,6 @@ export function getBogMiniDungeonComplexSpecs(): BogMiniDungeonComplexSpec[] {
       isCleared: (state) =>
         Boolean(
           state.flags?.mini_dng_tristan_cleared ||
-            state.flags?.bog_relic_boss_2 ||
             state.unlockedGates?.['1,2']
         ),
     }),
@@ -1787,7 +1785,6 @@ export function getBogMiniDungeonComplexSpecs(): BogMiniDungeonComplexSpec[] {
       isCleared: (state) =>
         Boolean(
           state.flags?.mini_dng_bors_cleared ||
-            state.flags?.bog_relic_boss_3 ||
             state.unlockedGates?.['2,-2']
         ),
     }),

@@ -13,6 +13,7 @@ import {
   computeEffectivePlayerLightTiles,
   computePlayerLightStatBreakdown,
   computePlayerLoadMetrics,
+  countSocketedLevelFeats,
   evaluateEmergentMetaClass,
   evaluateEquipmentFeatHandling,
   FEAT_TIER_MAX_SLOTS,
@@ -44,6 +45,7 @@ export interface SatchelStatusTabProps {
   isCheatMode: boolean;
   onResume?: () => void;
   onLocateFeat?: (featId: string) => void;
+  onOpenPilotSkills?: () => void;
 }
 
 type StatusViewSection = 'overview' | 'loadout' | 'physics';
@@ -60,6 +62,7 @@ export const SatchelStatusTab: React.FC<SatchelStatusTabProps> = ({
   isCheatMode,
   onResume,
   onLocateFeat,
+  onOpenPilotSkills,
 }) => {
   const [section, setSection] = useState<StatusViewSection>('overview');
 
@@ -82,6 +85,7 @@ export const SatchelStatusTab: React.FC<SatchelStatusTabProps> = ({
     Boolean(state.bypassProgressionGates)
   );
   const tierVCount = getEquippedFeatCountByTier(state, 'V');
+  const socketedLevelFeatCount = countSocketedLevelFeats(state.equippedFeats);
 
   const equippedSlotSummaries = [
     {
@@ -156,10 +160,19 @@ export const SatchelStatusTab: React.FC<SatchelStatusTabProps> = ({
           ))}
         </div>
 
-        <div className="flex items-center gap-2 text-[9px] text-[#94a3b8] font-mono tabular-nums">
+        <div className="flex items-center gap-2 text-[9px] text-[#94a3b8] font-mono tabular-nums flex-wrap">
           <span>
-            CLVL <b className="text-[#fde047]">{state.level}/20</b> · {gates.levelBand.toUpperCase()}
+            CLVL <b className="text-[#fde047]">{state.level}/20</b> · {socketedLevelFeatCount}/{maxFeatsForLevel} Feats · {gates.levelBand.toUpperCase()}
           </span>
+          {onOpenPilotSkills && (
+            <button
+              type="button"
+              onClick={onOpenPilotSkills}
+              className="px-2 py-0.5 text-[9px] font-bold rounded-xs border bg-[#201336] hover:bg-[#311c52] text-[#e9d5ff] border-[#c084fc]/60 transition-colors cursor-pointer"
+            >
+              Pilot Skills ↑
+            </button>
+          )}
           {(devMode || state.room === '-4,0') && (
             <button
               type="button"
@@ -196,7 +209,7 @@ export const SatchelStatusTab: React.FC<SatchelStatusTabProps> = ({
                   </span>
                 </div>
                 <span className="text-[9px] text-[#94a3b8] font-mono tabular-nums">
-                  Feats <b className="text-[#38bdf8]">{(state.equippedFeats || []).length}/{maxFeatsForLevel}</b> · Apex T-V <b className="text-[#c084fc]">{tierVCount}/{FEAT_TIER_MAX_SLOTS.V}</b>
+                  Feats <b className="text-[#38bdf8]">{socketedLevelFeatCount}/{maxFeatsForLevel}</b> · Apex T-V <b className="text-[#c084fc]">{tierVCount}/{FEAT_TIER_MAX_SLOTS.V}</b>
                 </span>
               </div>
 

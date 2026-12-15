@@ -24,7 +24,6 @@ import { HudDefenseBars } from './hud/HudDefenseBars';
 import {
   HudSkillDeck,
   OUTLINED_TEXT,
-  resolveToastPlacement,
 } from './hud/HudSkillDeck';
 import { HudTitleModal } from './hud/HudTitleModal';
 import { CampfireGemExchangeModal } from './hud/CampfireGemExchangeModal';
@@ -237,16 +236,7 @@ export const OrionHud: React.FC = () => {
   }
 
   const isCompactRetro = state.useStandardResolutionHud === false;
-
-  const toastPlacement =
-    state.toastText && state.toastTimer > 0
-      ? resolveToastPlacement(state, state.toastText)
-      : null;
-
-  const hasActiveToast = Boolean(state.toastText && state.toastTimer > 0 && toastPlacement);
-  const promptPositionClass = hasActiveToast
-    ? 'bottom-20 left-1/2 -translate-x-1/2 text-center'
-    : 'bottom-12 left-1/2 -translate-x-1/2 text-center';
+  const promptPositionClass = 'bottom-12 left-1/2 -translate-x-1/2 text-center';
 
   const contextMenu = state.contextMenu;
 
@@ -355,24 +345,13 @@ export const OrionHud: React.FC = () => {
         </div>
       )}
 
-      {/* 3. CONTEXTUAL RETRO-MODERN POP-UP MESSAGES */}
+      {/* 3. CONTEXTUAL INTERACTION PROMPT */}
       {!contextMenu && state.promptText && (
         <div
           aria-live="polite"
           className={`pointer-events-none absolute z-30 px-2.5 py-0.5 bg-[#05070a]/92 border border-[#f59e0b]/90 text-[#fef08a] rounded-xs text-[10px] font-extrabold tracking-wider uppercase whitespace-nowrap shadow-[2px_2px_0_#020617] ${OUTLINED_TEXT} ${promptPositionClass}`}
         >
           [A] {formatOrionLoreLabel(formatPromptControlLabels(state.promptText), devMode)}
-        </div>
-      )}
-
-      {state.toastText && state.toastTimer > 0 && toastPlacement && (
-        <div
-          aria-live="polite"
-          className={`pointer-events-none absolute z-30 w-fit max-w-[92%] sm:max-w-[82%] px-3 py-1.5 bg-[#05070a]/90 border rounded-xs text-[10px] sm:text-[11px] leading-snug font-extrabold tracking-wider uppercase whitespace-normal break-words shadow-[2px_2px_0_#020617] ${OUTLINED_TEXT} ${toastPlacement.positionClass} ${toastPlacement.colorClass} ${
-            state.toastTimer < 0.4 ? 'opacity-50' : 'opacity-100'
-          } transition-opacity duration-150`}
-        >
-          {formatOrionLoreLabel(state.toastText, devMode)}
         </div>
       )}
 

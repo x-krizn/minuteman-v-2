@@ -2510,6 +2510,7 @@ export function isStandardProgressionUnlocked(state: OrionState): boolean {
   if (!state.tutorialActive) return true;
   if (state.tutorialStep === 'tutorial_complete') return true;
   if (
+    state.flags?.first_campfire_found ||
     state.flags?.first_campfire_lit ||
     state.flags?.campfire_unlocked ||
     state.flags?.cathedral_door_open
@@ -2520,54 +2521,65 @@ export function isStandardProgressionUnlocked(state: OrionState): boolean {
 }
 
 /**
- * Advances Frame Level freely from 1 up to 20 once the pilot has found their first campfire,
- * scaling as the pilot invests Gemstones into Pilot Skills, sockets Feat Nodes, generates
- * Equipment/Weapon Mods, and clears bosses/trials. While locked before the first campfire,
- * enforces Level 1.
+ * Maximum number of socketed non-override Feats (and maximum Character Level) in a Pilot build.
+ */
+export const MAX_SOCKETED_FEATS = 20;
+
+/**
+ * Counts unique socketed Feats that contribute to Character Level (excluding intrinsic 0-slot Legendary overrides).
+ */
+export function countSocketedLevelFeats(equippedFeats?: string[]): number {
+  const uniqueIds = new Set<string>();
+  for (const rawId of equippedFeats || []) {
+    const id = normalizeCanonicalFeatId(rawId);
+    const feat = FRAME_FEAT_CATALOG.find((f) => f.id === id);
+    if (feat?.isBespokeOverride) continue;
+    uniqueIds.add(id);
+  }
+  return uniqueIds.size;
+}
+
+/**
+ * Expresses Character Level (`1..20`) directly from the pilot's active socketed Feats.
+ * Before the first campfire hearth is discovered, Character Level remains locked at `1`.
+ */
+export function computeCharacterLevelFromFeats(state: OrionState): number {
+  if (!isStandardProgressionUnlocked(state)) return 1;
+  return Math.max(1, Math.min(MAX_SOCKETED_FEATS, countSocketedLevelFeats(state.equippedFeats)));
+}
+
+/**
+ * Synchronizes Character Level (`state.level`, `1..20`) as a direct 1:1 expression of socketed Feats
+ * once the pilot has reached their first campfire hearth (`isStandardProgressionUnlocked`).
+ * While locked before the first campfire, enforces Level `1`. Preserves manual cheat level overrides
+ * when `state.bypassProgressionGates` is enabled.
  */
 export function syncPostTutorialFrameLevel(
   state: OrionState,
   ctx?: { say: (text: string) => void }
 ): boolean {
   if (!isStandardProgressionUnlocked(state)) {
-    if (!state.bypassProgressionGates && state.level > 1) {
+    if (!state.bypassProgressionGates && state.level !== 1) {
       state.level = 1;
     }
     return false;
   }
 
-  const skills = normalizePilotSkills(state.pilotSkills, state.traitLine);
-  const totalSkillLevelsGained = Math.max(
-    0,
-    Object.values(skills).reduce((sum, s) => sum + Math.max(0, (s.level || 1) - 1), 0) - 1
-  );
-  const socketedFeatsCount = Math.max(0, (state.equippedFeats || []).length - 1);
-  const unlockedModsList = (state.equipmentSlots?.unlockedMods || []).filter(
-    (m) => m !== 'mod_inertial_gyro_telemetry'
-  );
-  const actionModsCount = unlockedModsList.filter((m) => !m.startsWith('wpn_gem:')).length;
-  const weaponGemModsCount = unlockedModsList.filter((m) => m.startsWith('wpn_gem:')).length;
-  const grailFragments = Number(state.flags?.grail_fragments || 0);
-  const relicBossesDefeated = Number(state.flags?.bedivere_list_items || 0);
-  const ladyDefeatedBonus = state.flags?.lady_of_the_lake_defeated ? 2 : 0;
+  if (state.bypassProgressionGates) {
+    return false;
+  }
 
-  const milestonePoints =
-    totalSkillLevelsGained +
-    socketedFeatsCount +
-    actionModsCount +
-    Math.floor((weaponGemModsCount + 1) / 2) +
-    grailFragments +
-    relicBossesDefeated +
-    ladyDefeatedBonus;
-
-  const computedLevel = Math.min(20, 1 + milestonePoints);
-  if (computedLevel > state.level) {
+  const prevLevel = Math.max(1, Math.floor(Number(state.level) || 1));
+  const computedLevel = computeCharacterLevelFromFeats(state);
+  if (computedLevel !== state.level) {
     state.level = computedLevel;
-    const lvlInfo = LEVEL_UNLOCK_SEQUENCE.find((l) => l.level === state.level);
-    if (ctx && lvlInfo) {
-      ctx.say(`FRAME LEVEL ${state.level} [${lvlInfo.band.toUpperCase()}]: ${lvlInfo.unlock.toUpperCase()}`);
+    if (computedLevel > prevLevel) {
+      const lvlInfo = LEVEL_UNLOCK_SEQUENCE.find((l) => l.level === state.level);
+      if (ctx && lvlInfo) {
+        ctx.say(`FRAME LEVEL ${state.level} [${lvlInfo.band.toUpperCase()}]: ${lvlInfo.unlock.toUpperCase()}`);
+      }
+      return true;
     }
-    return true;
   }
   return false;
 }
@@ -3401,7 +3413,7 @@ export function fundPilotSkillWithGem(
   gemId: GemId,
   ctx?: { say: (text: string) => void }
 ): boolean {
-  state.pilotSkills = normalizePilotSkills(state.pilotSkills);
+  state.pilotSkills = normalizePilotSkills(state.pilotSkills, state.traitLine);
   const skill = state.pilotSkills[skillId];
   if (!skill) return false;
 
@@ -3505,15 +3517,15 @@ export function exchangeInventoryGemstones(
 }
 
 /**
- * Rule P-01 — 1:1 Level-to-Feat Cap:
- * Active socketed feats scale 1:1 with Character Level (Lv 1 = 1 feat, Lv 13 = 13 feats, Lv 20 = 20 feats max).
+ * Rule P-01 — Feat-Driven Character Level (Max 20 Socketed Feats = Level 20):
+ * Character Level is a direct 1:1 expression of active socketed Feats (1..20).
+ * Pilots may socket up to `MAX_SOCKETED_FEATS` (`20`) non-override Feats total.
  */
 export function getMaxSocketedFeatsForLevel(
-  level: number,
-  bypass: boolean = false
+  _level?: number,
+  _bypass: boolean = false
 ): number {
-  if (bypass) return 20;
-  return Math.max(1, Math.min(20, Math.floor(Number(level) || 1)));
+  return MAX_SOCKETED_FEATS;
 }
 
 /**
@@ -3706,10 +3718,11 @@ export function toggleFeatNodeGemSocket(
       delete state.socketedFeatGems[feat.id];
       delete state.socketedFeatGems[featId];
     }
+    syncPostTutorialFrameLevel(state);
     ctx?.say(
       refundedLabels.length > 0
-        ? `UNSOCKETED ${feat.name.toUpperCase()} · REFUNDED ${refundedLabels.join(' + ').toUpperCase()}`
-        : `DEACTIVATED ${feat.name.toUpperCase()}`
+        ? `UNSOCKETED ${feat.name.toUpperCase()} · REFUNDED ${refundedLabels.join(' + ').toUpperCase()} · CLVL ${state.level}/${MAX_SOCKETED_FEATS}`
+        : `DEACTIVATED ${feat.name.toUpperCase()} · CLVL ${state.level}/${MAX_SOCKETED_FEATS}`
     );
     return true;
   }
@@ -3763,17 +3776,18 @@ export function toggleFeatNodeGemSocket(
       })
     : undefined;
 
-  // Rule P-01: 1:1 Level-to-Feat Cap
-  const maxFeatsForLevel = getMaxSocketedFeatsForLevel(
+  // Rule P-01: Global 20-Feat Build Cap (Character Level = Socketed Feats, 1..20)
+  const maxFeatsForBuild = getMaxSocketedFeatsForLevel(
     state.level,
     Boolean(state.bypassProgressionGates)
   );
   const replacedSlotCount =
     (existingStanceId ? 1 : 0) + (pairedGrandmasterToReplaceId ? 1 : 0);
-  const projectedFeatCount = state.equippedFeats.length - replacedSlotCount;
-  if (projectedFeatCount >= maxFeatsForLevel) {
+  const currentLevelFeatCount = countSocketedLevelFeats(state.equippedFeats);
+  const projectedFeatCount = currentLevelFeatCount - replacedSlotCount;
+  if (projectedFeatCount >= maxFeatsForBuild) {
     ctx?.say(
-      `RULE P-01 FEAT CAP REACHED (${state.equippedFeats.length}/${maxFeatsForLevel} AT PILOT LV ${state.level}) — UNSOCKET A FEAT OR LEVEL UP`
+      `BUILD FEAT CAP REACHED (${currentLevelFeatCount}/${maxFeatsForBuild} · MAX CLVL ${MAX_SOCKETED_FEATS}) — UNSOCKET A FEAT FIRST`
     );
     return false;
   }
@@ -3875,20 +3889,20 @@ export function toggleFeatNodeGemSocket(
   } else if (feat.id === 'shock_dampening') {
     state.activeMobilityStance = 'shock_dampening';
   }
+  syncPostTutorialFrameLevel(state);
   const hwStatus = doesPilotMeetFeatEquipmentRequirement(state, feat);
-  const nextTotal = state.equippedFeats.length;
+  const nextTotal = countSocketedLevelFeats(state.equippedFeats);
   const nextCap = getMaxSocketedFeatsForLevel(
     state.level,
     Boolean(state.bypassProgressionGates)
   );
   const tierStatusLabel =
     feat.tier === 'V'
-      ? `TIER V APEX: ${currentTierCount + 1}/${FEAT_TIER_MAX_SLOTS.V} · ACTIVE: ${nextTotal}/${nextCap}`
-      : `TIER ${feat.tier} · ACTIVE: ${nextTotal}/${nextCap}`;
+      ? `TIER V APEX: ${currentTierCount + 1}/${FEAT_TIER_MAX_SLOTS.V} · CLVL ${state.level}/${nextCap}`
+      : `TIER ${feat.tier} · FEATS ${nextTotal}/${nextCap} · CLVL ${state.level}/${nextCap}`;
   ctx?.say(
     `SOCKETED ${socketedLabels.join(' + ').toUpperCase()} → ${feat.name.toUpperCase()} ${hwStatus.met ? 'ACTIVE' : 'DORMANT [RULE P-09]'} [${tierStatusLabel}]${hwStatus.met ? '' : ` (NEED: ${hwStatus.reason.toUpperCase()})`}`
   );
-  syncPostTutorialFrameLevel(state, ctx);
   return true;
 }
 

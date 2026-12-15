@@ -241,13 +241,15 @@ function activateLocalRoomSwitchMechanisms(
 }
 
 /**
- * Clears all room clear flags, cache looted flags, gate unlocks, and Looping Dungeon task flags
- * for multi-floor dungeon rooms so a new dive or `Depth + 1` repopulates all floors, bosses, puzzles, and chests.
+ * Clears room clear flags, gate unlocks, and multi-floor puzzle flags for multi-floor dungeon rooms.
+ * When `preserveLootedCaches` is `true` (e.g. on player death), opened treasure chests remain looted while switches, doors, and enemies reset.
  */
 export function resetBogSunkenCryptDungeonProgress(
   state: OrionState,
-  rooms?: Record<string, string[]>
+  rooms?: Record<string, string[]>,
+  options?: { preserveLootedCaches?: boolean }
 ): void {
+  const preserveLootedCaches = Boolean(options?.preserveLootedCaches);
   if (state.clearedRooms) {
     for (const key of Object.keys(state.clearedRooms)) {
       if (key.startsWith('dng_')) {
@@ -257,7 +259,11 @@ export function resetBogSunkenCryptDungeonProgress(
   }
   if (state.lootedCaches) {
     for (const key of Object.keys(state.lootedCaches)) {
-      if (key.startsWith('dng_') || key.includes(':dng_')) {
+      if (preserveLootedCaches) {
+        if (key.startsWith('switch:dng_')) {
+          delete state.lootedCaches[key];
+        }
+      } else if (key.startsWith('dng_') || key.includes(':dng_')) {
         delete state.lootedCaches[key];
       }
     }
@@ -276,6 +282,14 @@ export function resetBogSunkenCryptDungeonProgress(
     delete state.flags.dng_f3_sw_1;
     delete state.flags.dng_f3_sw_2;
     delete state.flags.dng_f3_sw_3;
+    for (const flagKey of Object.keys(state.flags)) {
+      if (
+        flagKey.startsWith('desync_lock:dng_') ||
+        flagKey.startsWith('switch_cache_revealed:dng_')
+      ) {
+        delete state.flags[flagKey];
+      }
+    }
   }
   if (rooms) {
     for (const key of Object.keys(ORION_TUTORIAL_ROOMS)) {
@@ -858,7 +872,31 @@ export function checkWorldInteractivePrompt(
       }
     }
     if (!candidateKey) {
-      if (state.flags.orc_raid_active) {
+      if (effectiveRoom === 'cath_d1' || state.room === 'cath_d1') {
+        const isCleared = Boolean(
+          state.flags?.mini_dng_cathedral_cleared || state.unlockedGates?.['cath_boss']
+        );
+        if (!isCleared) {
+          const isInside = tx < gTx;
+          candidateKey = `cath_d1:vestibule:${isInside ? 'sealed' : 'enter'}`;
+          candidateText = isInside
+            ? 'SEALED UNTIL GRAIL KNIGHTS DEFEATED'
+            : '[A] ENTER CATHEDRAL SANCTUM';
+        }
+      } else if (effectiveRoom === 'wcath_d1' || state.room === 'wcath_d1') {
+        const hasAllRelics = countRecoveredBogKnightRelics(state.inventorySlots, state.flags) >= 3;
+        const isCleared = Boolean(
+          state.flags?.mini_dng_west_cathedral_cleared || state.unlockedGates?.['2,1']
+        );
+        if (!isCleared) {
+          const isInside = ty > gTy;
+          candidateKey = `wcath_d1:vestibule:${isInside && hasAllRelics ? 'sealed' : 'enter'}`;
+          candidateText =
+            isInside && hasAllRelics
+              ? 'SEALED UNTIL LADY OF THE LAKE DEFEATED'
+              : '[A] CROSS SUB-VAULT VESTIBULE';
+        }
+      } else if (state.flags.orc_raid_active) {
         candidateKey = `${effectiveRoom}:gate:raid`;
         candidateText = 'GATE BARRED';
       } else if (!state.unlockedGates[effectiveRoom] && !state.unlockedGates[state.room]) {
@@ -882,14 +920,7 @@ export function checkWorldInteractivePrompt(
     } else if (effectiveRoom === '2,2' && isChunkedExpanseRoom(state.room)) {
       candidateKey = '2,2:cathedral_north_nave_door';
       candidateText = '[A] ENTER CATHEDRAL NAVE';
-    } else if (effectiveRoom === '2,1' || state.room === '2,1') {
-      candidateKey = `2,1:vestibule_door:${state.y < 3.5 * TILE_SIZE ? 'enter' : 'leave'}`;
-      candidateText =
-        state.y < 3.5 * TILE_SIZE
-          ? '[A] ENTER LADY OF THE LAKE SANCTUM'
-          : '[A] RETURN TO VESTIBULE';
     } else if (
-      effectiveRoom === '5,0' ||
       effectiveRoom === '8,-1' ||
       effectiveRoom === '8,1' ||
       effectiveRoom === '8,2' ||
@@ -902,7 +933,7 @@ export function checkWorldInteractivePrompt(
     } else if (!state.flags.cathedral_door_open) {
       candidateKey = `${state.room}:cathedral_door`;
       const status = evaluateCathedralDoorStatus(state);
-      candidateText = status.canOpen ? '[A] OPEN DOOR' : '[A] EXAMINE SEAL';
+      candidateText = status.canOpen ? '[A] OPEN CATHEDRAL PORTAL' : '[A] EXAMINE CATHEDRAL SEAL';
     }
   }
 
@@ -1814,6 +1845,66 @@ export function performDirectWorldInteraction(
       }
     }
 
+    if (effectiveRoom === 'cath_d1' || state.room === 'cath_d1') {
+      const isCleared = Boolean(
+        state.flags?.mini_dng_cathedral_cleared || state.unlockedGates?.['cath_boss']
+      );
+      if (isCleared) {
+        state.unlockedGates['cath_d1'] = true;
+        const curRoom = rooms[state.room];
+        if (curRoom) rooms[state.room] = curRoom.map((r) => r.replace(/G/g, ':'));
+        soundSystem.playPowerup();
+        notifyOrionStateChange();
+        return true;
+      }
+      const isInside = tx < gTx;
+      if (isInside) {
+        soundSystem.playMenuBeep();
+        return true;
+      }
+      state.x = (gTx - 2) * TILE_SIZE + 8;
+      state.y = gTy * TILE_SIZE + 8;
+      if (state.poeCompanion) {
+        state.poeCompanion.x = state.x - 10;
+        state.poeCompanion.y = state.y - 10;
+      }
+      soundSystem.playPowerup();
+      notifyOrionStateChange();
+      return true;
+    }
+
+    if (effectiveRoom === 'wcath_d1' || state.room === 'wcath_d1') {
+      const hasAllRelics = countRecoveredBogKnightRelics(state.inventorySlots, state.flags) >= 3;
+      const isCleared = Boolean(
+        state.flags?.mini_dng_west_cathedral_cleared || state.unlockedGates?.['2,1']
+      );
+      const isInside = ty > gTy;
+      if (isCleared || !hasAllRelics) {
+        state.x = 8 * TILE_SIZE;
+        state.y = (isInside ? gTy - 2 : gTy + 2) * TILE_SIZE + 8;
+        if (state.poeCompanion) {
+          state.poeCompanion.x = state.x - 10;
+          state.poeCompanion.y = state.y - 10;
+        }
+        soundSystem.playPowerup();
+        notifyOrionStateChange();
+        return true;
+      }
+      if (isInside) {
+        soundSystem.playMenuBeep();
+        return true;
+      }
+      state.x = 8 * TILE_SIZE;
+      state.y = (gTy + 2) * TILE_SIZE + 8;
+      if (state.poeCompanion) {
+        state.poeCompanion.x = state.x - 10;
+        state.poeCompanion.y = state.y - 10;
+      }
+      soundSystem.playPowerup();
+      notifyOrionStateChange();
+      return true;
+    }
+
     if (state.flags.orc_raid_active) {
       soundSystem.playMenuBeep();
       ctx.say('THE IRON BARS TREMBLE UNDER THE CLASH OF STEEL IN THE STREETS.');
@@ -1994,7 +2085,6 @@ export function performDirectWorldInteraction(
       return true;
     }
     if (
-      effectiveRoom === '5,0' ||
       effectiveRoom === '8,-1' ||
       effectiveRoom === '8,1' ||
       effectiveRoom === '8,2' ||
@@ -2010,11 +2100,7 @@ export function performDirectWorldInteraction(
         if (curRoom) {
           rooms[state.room] = curRoom.map((r) => r.replace(/M/g, ':'));
         }
-        state.flags.cathedral_door_open = true;
         state.unlockedGates[`${state.room}:M`] = true;
-        if (effectiveRoom === '5,0') {
-          addOrionInventoryItem(state, 'dungeon_key', 1);
-        }
         soundSystem.playPowerup();
         ctx.say('THE SANCTUM VESTIBULE DOORS UNSEAL PERMANENTLY.');
         notifyOrionStateChange();
@@ -2265,6 +2351,8 @@ export function executeWorldInteraction(
     const cx = facingTile === 'A' ? ax : tx;
     const cy = facingTile === 'A' ? ay : ty;
     state.flags.campfire_unlocked = true;
+    state.flags.first_campfire_found = true;
+    syncStateGates(state);
     const isLit = Boolean(state.flags.first_campfire_lit);
     const options = [
       {
@@ -2592,19 +2680,32 @@ export function executeWorldInteraction(
             ? 'Gate Sealed Until First Orc Party Is Defeated'
             : 'Enter Eastern Orc Ravine Mini-Dungeon (Seals Behind You)';
       }
+    } else if (!isCathedral && (effectiveRoom === 'cath_d1' || state.room === 'cath_d1')) {
+      menuTitle = 'CATHEDRAL SANCTUM VESTIBULE (GRAIL KNIGHTS)';
+      primaryLabel =
+        tx < gx
+          ? 'Gate Sealed Until Grail Knights Are Defeated'
+          : 'Enter Cathedral Sanctum Mini-Dungeon (Seals Behind You)';
+    } else if (!isCathedral && (effectiveRoom === 'wcath_d1' || state.room === 'wcath_d1')) {
+      const hasAllRelics = countRecoveredBogKnightRelics(state.inventorySlots, state.flags) >= 3;
+      menuTitle = 'WEST CATHEDRAL SUB-VAULT VESTIBULE (LADY OF THE LAKE)';
+      primaryLabel =
+        ty > gy && hasAllRelics
+          ? 'Gate Sealed Until Lady of the Lake Is Defeated'
+          : 'Cross Sub-Vault Vestibule Threshold';
     } else if (isCathedral) {
       if (effectiveRoom === '2,2') {
         menuTitle = 'NORTH CATHEDRAL ARCHWAY';
         primaryLabel = 'Enter Cathedral District [5,0]';
-      } else if (effectiveRoom === '2,1' || state.room === '2,1') {
-        menuTitle = 'LADY OF THE LAKE VESTIBULE';
-        primaryLabel =
-          state.y < 3.5 * TILE_SIZE
-            ? 'Enter Flooded Amphitheater Sanctum'
-            : 'Return to Vestibule Foyer';
       } else if (effectiveRoom === '4,2' || effectiveRoom === '3,2') {
         menuTitle = 'CRYPT DUNGEON VESTIBULE';
         primaryLabel = 'Unseal Dungeon Vestibule Archway';
+      } else if (effectiveRoom === '5,0') {
+        const status = evaluateCathedralDoorStatus(state);
+        menuTitle = 'CATHEDRAL SANCTUM PORTAL';
+        primaryLabel = status.canOpen
+          ? 'Unseal Cathedral Sanctum Portal'
+          : 'Examine Cathedral Master Seal';
       }
     }
 
@@ -3152,7 +3253,9 @@ export function startCampfireRestSequence(
 ): void {
   state.flags = state.flags || {};
   state.flags.campfire_unlocked = true;
+  state.flags.first_campfire_found = true;
   state.flags.first_campfire_lit = true;
+  syncStateGates(state);
 
   state.vx = 0;
   state.vy = 0;

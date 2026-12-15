@@ -10,6 +10,7 @@ import {
   computeEffectiveLoadCapacity,
   computeEffectivePlayerLightTiles,
   computeInterfaceFeatModifiers,
+  countSocketedLevelFeats,
   doesLoadoutMatchSpecialistStance,
   doesPilotMeetFeatEquipmentRequirement,
   evaluateActiveSpecialistStance,
@@ -39,6 +40,7 @@ import {
 import {
   getOrionGraphicsSettings,
   notifyOrionStateChange,
+  saveOrionGame,
   syncStateGates,
 } from '../../systems';
 import {
@@ -69,7 +71,9 @@ export interface SatchelFeatsTabProps {
   state: OrionState;
   isCheatMode?: boolean;
   initialFocusFeatId?: string | null;
+  initialView?: 'index' | 'skills' | null;
   onClearFocusFeatId?: () => void;
+  onClearInitialView?: () => void;
   setToast?: (msg: string) => void;
 }
 
@@ -112,15 +116,18 @@ export const SatchelFeatsTab: React.FC<SatchelFeatsTabProps> = ({
   state,
   isCheatMode: propCheatMode,
   initialFocusFeatId,
+  initialView,
   onClearFocusFeatId,
+  onClearInitialView,
   setToast,
 }) => {
   const devMode = getOrionGraphicsSettings().devModeEnabled;
   const [, setTick] = useState(0);
+  const [inlineNotice, setInlineNotice] = useState<string | null>(null);
 
   // Navigation History Stack (drives Breadcrumbs & Back/Forward)
   const [history, setHistory] = useState<FeatNavSnapshot[]>([
-    { view: 'index', groupId: null, pillar: null, featId: null },
+    { view: initialView || 'index', groupId: null, pillar: null, featId: null },
   ]);
   const [historyIdx, setHistoryIdx] = useState<number>(0);
 
@@ -171,6 +178,7 @@ export const SatchelFeatsTab: React.FC<SatchelFeatsTabProps> = ({
     (msg: string) => {
       state.toastText = msg;
       state.toastTimer = 2.6;
+      setInlineNotice(msg);
       if (setToast) setToast(msg);
     },
     [setToast, state]
@@ -181,6 +189,7 @@ export const SatchelFeatsTab: React.FC<SatchelFeatsTabProps> = ({
       say: (msg: string) => {
         state.toastText = msg;
         state.toastTimer = 2.6;
+        setInlineNotice(msg);
         if (setToast) setToast(msg);
       },
     }),
@@ -223,16 +232,20 @@ export const SatchelFeatsTab: React.FC<SatchelFeatsTabProps> = ({
       ? propCheatMode
       : devMode &&
         (state.room === '-4,0' || Boolean(state.bypassProgressionGates));
-  const skillsMap = normalizePilotSkills(state.pilotSkills);
+  const skillsMap = normalizePilotSkills(state.pilotSkills, state.traitLine);
   const normalizedEquippedFeats = useMemo(
     () => (state.equippedFeats || []).map((id) => normalizeCanonicalFeatId(id)),
     [state.equippedFeats]
+  );
+  const socketedLevelFeatCount = useMemo(
+    () => countSocketedLevelFeats(normalizedEquippedFeats),
+    [normalizedEquippedFeats]
   );
   const maxFeatsForLevel = getMaxSocketedFeatsForLevel(
     state.level,
     Boolean(state.bypassProgressionGates)
   );
-  const isLevelCapReached = normalizedEquippedFeats.length >= maxFeatsForLevel;
+  const isLevelCapReached = socketedLevelFeatCount >= maxFeatsForLevel;
   const tierVUsed = getEquippedFeatCountByTier(state, 'V');
   const tierVCap = FEAT_TIER_MAX_SLOTS.V;
 
@@ -490,12 +503,19 @@ export const SatchelFeatsTab: React.FC<SatchelFeatsTabProps> = ({
     if (onClearFocusFeatId) onClearFocusFeatId();
   }, [initialFocusFeatId, jumpToFeatInTree, onClearFocusFeatId]);
 
+  useEffect(() => {
+    if (!initialView) return;
+    navigateTo({ view: initialView, groupId: null, pillar: null, featId: null });
+    if (onClearInitialView) onClearInitialView();
+  }, [initialView, navigateTo, onClearInitialView]);
+
   // Action Handlers
   const handleToggleFeatSocket = useCallback(
     (featId: string) => {
       const ok = toggleFeatNodeGemSocket(state, featId, sayCtx);
       if (ok) {
         syncStateGates(state);
+        saveOrionGame(state);
         soundSystem.playSelect();
         forceRefresh();
       } else {
@@ -510,6 +530,7 @@ export const SatchelFeatsTab: React.FC<SatchelFeatsTabProps> = ({
       const ok = fundPilotSkillWithGem(state, skillId, gemId, sayCtx);
       if (ok) {
         syncStateGates(state);
+        saveOrionGame(state);
         soundSystem.playPowerup();
         forceRefresh();
       } else {
@@ -526,7 +547,7 @@ export const SatchelFeatsTab: React.FC<SatchelFeatsTabProps> = ({
       syncStateGates(state);
       soundSystem.playSelect();
       notifyToast(
-        `CHEAT: PILOT LEVEL SET TO CLVL ${nextLevel} (RULE P-01 FEAT CAP: ${nextLevel})`
+        `CHEAT: PILOT LEVEL SET TO CLVL ${nextLevel}`
       );
       forceRefresh();
     },
@@ -1155,7 +1176,7 @@ export const SatchelFeatsTab: React.FC<SatchelFeatsTabProps> = ({
         <div className="flex items-center justify-between text-[#94a3b8]">
           <span>Socketed Feats</span>
           <span className="text-[#38bdf8] font-bold">
-            {normalizedEquippedFeats.length}/{maxFeatsForLevel}
+            {socketedLevelFeatCount}/{maxFeatsForLevel}
           </span>
         </div>
         <div className="flex items-center justify-between text-[#94a3b8]">
@@ -1218,10 +1239,10 @@ export const SatchelFeatsTab: React.FC<SatchelFeatsTabProps> = ({
 
       {/* Right Primary Workspace */}
       <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
-        {/* Clean Single-Row Top Bar: Breadcrumb History (Left) + Search & Status Filter (Right) */}
+        {/* Clean Top Bar: Workspace Switcher + Breadcrumb History (Left) + Search & Status Filter (Right) */}
         <div className="shrink-0 px-3 py-2 bg-[#080d16] border-b border-[#1e293b] flex flex-wrap items-center justify-between gap-2">
-          {/* Left: Mobile Menu Toggle + Back/Forward + Breadcrumb Trail */}
-          <div className="flex items-center gap-1.5 min-w-0 flex-1">
+          {/* Left: Mobile Menu Toggle + Always-Visible Workspace Switcher + Back/Forward + Breadcrumb Trail */}
+          <div className="flex items-center gap-1.5 min-w-0 flex-1 flex-wrap">
             <button
               type="button"
               onClick={() => {
@@ -1232,6 +1253,52 @@ export const SatchelFeatsTab: React.FC<SatchelFeatsTabProps> = ({
             >
               Index
             </button>
+
+            <div className="inline-flex items-center p-0.5 rounded-xs bg-[#05080f] border border-[#1e293b] shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  soundSystem.playSelect();
+                  setSearchQuery('');
+                  navigateTo({ view: 'index', groupId: null, pillar: null, featId: null });
+                }}
+                className={`px-2 py-0.5 rounded-xs text-[10.5px] font-bold cursor-pointer whitespace-nowrap transition-colors ${
+                  currentNav.view === 'index'
+                    ? 'bg-[#1d4ed8] text-[#f8fafc]'
+                    : 'text-[#94a3b8] hover:text-[#f8fafc]'
+                }`}
+              >
+                Feats
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  soundSystem.playSelect();
+                  navigateTo({ view: 'skills', groupId: null, pillar: null, featId: null });
+                }}
+                className={`px-2 py-0.5 rounded-xs text-[10.5px] font-bold cursor-pointer whitespace-nowrap transition-colors ${
+                  currentNav.view === 'skills'
+                    ? 'bg-[#7e22ce] text-[#f8fafc]'
+                    : 'text-[#d8b4fe] hover:text-[#f8fafc]'
+                }`}
+              >
+                Pilot Skills · Lv.{state.level}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  soundSystem.playSelect();
+                  navigateTo({ view: 'codex', groupId: null, pillar: null, featId: null });
+                }}
+                className={`px-2 py-0.5 rounded-xs text-[10.5px] font-bold cursor-pointer whitespace-nowrap transition-colors ${
+                  currentNav.view === 'codex'
+                    ? 'bg-[#a16207] text-[#fefce8]'
+                    : 'text-[#fde047] hover:text-[#fefce8]'
+                }`}
+              >
+                Codex
+              </button>
+            </div>
 
             <div className="inline-flex items-center border border-[#1e293b] rounded-xs bg-[#05080f] shrink-0">
               <button
@@ -1348,6 +1415,20 @@ export const SatchelFeatsTab: React.FC<SatchelFeatsTabProps> = ({
           )}
         </div>
 
+        {inlineNotice && (
+          <div className="shrink-0 px-3 py-1 bg-[#0b1322] border-b border-[#38bdf8]/40 flex items-center justify-between gap-2 text-[10px] font-mono text-[#e0f2fe]">
+            <span className="truncate">{inlineNotice}</span>
+            <button
+              type="button"
+              onClick={() => setInlineNotice(null)}
+              aria-label="Dismiss notice"
+              className="text-[#94a3b8] hover:text-[#f8fafc] font-bold px-1 cursor-pointer shrink-0"
+            >
+              ×
+            </button>
+          </div>
+        )}
+
         {/* Main Viewport Content */}
         {currentNav.view === 'skills' ? (
           <FeatPilotSkillsView
@@ -1359,7 +1440,7 @@ export const SatchelFeatsTab: React.FC<SatchelFeatsTabProps> = ({
             metaClassTitle={metaClassEval.title}
             effectiveLoad={effectiveLoad}
             effectiveLightTiles={effectiveLightTiles}
-            equippedCount={normalizedEquippedFeats.length}
+            equippedCount={socketedLevelFeatCount}
             maxFeatsForLevel={maxFeatsForLevel}
             tierVUsed={tierVUsed}
             tierVCap={tierVCap}
@@ -1657,6 +1738,14 @@ export const SatchelFeatsTab: React.FC<SatchelFeatsTabProps> = ({
                 }
                 onJumpToFeat={jumpToFeatInTree}
                 onToggleSocket={handleToggleFeatSocket}
+                onOpenPilotSkills={() =>
+                  navigateTo({
+                    view: 'skills',
+                    groupId: null,
+                    pillar: null,
+                    featId: null,
+                  })
+                }
               />
             )}
           </div>

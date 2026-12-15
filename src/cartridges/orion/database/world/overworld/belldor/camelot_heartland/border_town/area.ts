@@ -76,8 +76,8 @@ export const camelotBorderTownArea: AreaWikiDefinition = {
       coord: '4,0',
     },
     {
-      name: 'Cathedral District (Bridges Bog North Courtyard & South Graveyard)',
-      detail: 'Lore zone & walled sanctum vestibule connecting 2,2, 4,0 (NW Gate), and 4,2',
+      name: 'Cathedral District & Walled Grail Sanctum Mini-Dungeon',
+      detail: 'Open outer nave crossroads (5,0) connecting 2,2, 4,0 (NW Gate), and 4,2 with a sealed Cathedral Master Portal leading into the 5-room Bog-style Grail Knights Mini-Dungeon (cath_d1..cath_d4 -> 28x24 cath_boss)',
       status: 'LOCKED',
       coord: '5,0',
     },

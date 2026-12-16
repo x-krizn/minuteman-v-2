@@ -17,6 +17,7 @@ import {
   evaluateEnemyTacticalDecision,
   tickEnemyTacticalTimers,
 } from '../../../systems/enemyTacticalAI';
+import { resolveEnemyEquipmentPalette } from '../../../systems/render/enemyEquipmentRenderer';
 import { EnemyEntity, EnemyWikiDefinition, OrionState } from '../../../types';
 
 function getOrcTarget(
@@ -71,40 +72,51 @@ export const orcScoutEnemy: EnemyWikiDefinition = {
     { itemId: 'trade_coin', chance: 0.85, count: 6 },
     { itemId: 'demantoid_flask', chance: 0.55 },
   ],
-  render25D(g, e, state, ey, isHurt, isWindup) {
+  render25D(g, e, _state, ey, isHurt, isWindup) {
+    const pal = resolveEnemyEquipmentPalette(e);
     const maxT = Math.max(0.05, e.stateMaxTimer || this.tellDurationSec);
     const windupPct = isWindup ? Math.max(0, Math.min(1, 1 - e.stateTimer / maxT)) : 0;
     const isChannelingFlask = Boolean(e.isChannelingHeal && isWindup);
     const isRecovery = e.state === 'recovery';
     const kneelDrop = isWindup && !isChannelingFlask ? 2 : isRecovery ? 1 : 0;
+    const x = Math.round(e.x);
+    const topY = Math.round(ey - 13 + kneelDrop);
+    const bodyH = 13 - kneelDrop;
 
-    // Scout body (drops to one knee when aiming bow; stands upright while raising Mend Flask)
-    g.fillStyle = isHurt ? '#ffffff' : isRecovery ? '#9a3412' : '#c2410c';
-    g.fillRect(e.x - 4, ey - 13 + kneelDrop, 8, 13 - kneelDrop);
+    // 1px dark contrast silhouette outline
+    g.fillStyle = '#05070a';
+    g.fillRect(x - 5, topY - 1, 10, bodyH + 2);
 
-    const ang = e.attackAngle ?? Math.atan2(state.y - e.y, state.x - e.x);
-    const cos = Math.cos(ang);
-    const sin = Math.sin(ang);
+    // Lower greaves (Set 13 Steppe Outrider dark slate-green)
+    g.fillStyle = isHurt ? '#ffffff' : pal.legs;
+    g.fillRect(x - 4, topY + bodyH - 4, 8, 4);
+
+    // Sleek brigandine cuirass & hood (Set 13 sage plating)
+    g.fillStyle = isHurt ? '#ffffff' : pal.baseArmor;
+    g.fillRect(x - 4, topY, 8, Math.max(4, bodyH - 4));
+
+    // Outrider mint trim across shoulders and chest clasp
+    g.fillStyle = isHurt ? '#ffffff' : pal.trim;
+    g.fillRect(x - 4, topY + 4, 8, 2);
+    g.fillRect(x - 2, topY, 4, 1);
+
+    // Visor optics slit + Spinel/Charoite socketed chest gem node
+    g.fillStyle = isHurt ? '#ffffff' : '#05070a';
+    g.fillRect(x - 3, topY + 2, 6, 2);
+    g.fillStyle = isHurt ? '#ffffff' : pal.visorGlow;
+    g.fillRect(x - 2, topY + 2, 4, 1);
+    g.fillStyle = isHurt ? '#ffffff' : pal.gemSecondary;
+    g.fillRect(x - 1, topY + 6, 2, 2);
 
     if (isChannelingFlask) {
       // Stationary glowing emerald Demantoid Flask raised overhead during interruptible channel
       const liftY = Math.round(windupPct * 3);
+      g.fillStyle = '#05070a';
+      g.fillRect(x - 3, ey - 17 - liftY, 6, 6);
       g.fillStyle = '#4ade80';
-      g.fillRect(e.x - 2, ey - 16 - liftY, 4, 4);
+      g.fillRect(x - 2, ey - 16 - liftY, 4, 4);
       g.fillStyle = '#dcfce7';
-      g.fillRect(e.x - 1, ey - 15 - liftY, 2, 2);
-      return;
-    }
-
-    const bowX = e.x + cos * (isWindup ? 5 + windupPct * 2 : 4);
-    const bowY = ey - 8 + kneelDrop + sin * 3;
-
-    // Bow stave + taut nocked arrow during windup
-    g.fillStyle = '#fed7aa';
-    g.fillRect(Math.round(bowX) - 1, Math.round(bowY) - 3, 3, 6);
-    if (isWindup) {
-      g.fillStyle = windupPct > 0.6 ? '#fde047' : '#fb923c';
-      g.fillRect(Math.round(bowX + cos * 3) - 1, Math.round(bowY + sin * 2) - 1, 3, 2);
+      g.fillRect(x - 1, ey - 15 - liftY, 2, 2);
     }
   },
   update(rooms, state: OrionState, e: EnemyEntity, dt: number) {

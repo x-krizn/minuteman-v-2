@@ -17,6 +17,7 @@ import {
   evaluateEnemyTacticalDecision,
   tickEnemyTacticalTimers,
 } from '../../../systems/enemyTacticalAI';
+import { resolveEnemyEquipmentPalette } from '../../../systems/render/enemyEquipmentRenderer';
 import { EnemyEntity, EnemyWikiDefinition, OrionState } from '../../../types';
 
 /**
@@ -47,6 +48,7 @@ export const bogCrawlerEnemy: EnemyWikiDefinition = {
     { itemId: 'rusted_gate_key', chance: 0.25 },
   ],
   render25D(g, e, state, ey, isHurt, isWindup) {
+    const pal = resolveEnemyEquipmentPalette(e);
     const maxT = Math.max(0.05, e.stateMaxTimer || this.tellDurationSec);
     const windupPct = isWindup ? Math.max(0, Math.min(1, 1 - e.stateTimer / maxT)) : 0;
     const isAttack = e.state === 'attack';
@@ -61,13 +63,26 @@ export const bogCrawlerEnemy: EnemyWikiDefinition = {
     const bx = e.x + cos * coilOffset;
     const by = ey + sin * coilOffset * 0.5 + crouchY;
 
-    // Segmented carapace body
-    g.fillStyle = isHurt ? '#ffffff' : '#334155';
+    // Segmented hematite chitin carapace with 1px dark contrast outline
+    g.fillStyle = isHurt ? '#ffffff' : pal.legs;
+    g.strokeStyle = '#05070a';
+    g.lineWidth = 1.2;
     g.beginPath();
     g.ellipse(bx, by - 5, isWindup ? 8 : 7, isWindup ? 4 : 5, 0, 0, Math.PI * 2);
     g.fill();
-    g.fillStyle = isHurt ? '#ffffff' : '#475569';
-    g.fillRect(bx - 4, by - 8, 8, 3);
+    g.stroke();
+
+    // Armored dorsal chitin plates & copper capacitor trim
+    g.fillStyle = isHurt ? '#ffffff' : pal.baseArmor;
+    g.fillRect(Math.round(bx) - 5, Math.round(by) - 8, 10, 4);
+    g.fillStyle = isHurt ? '#ffffff' : pal.trim;
+    g.fillRect(Math.round(bx) - 4, Math.round(by) - 9, 8, 2);
+
+    // Spinel crimson & Charoite violet socketed carapace nodes
+    g.fillStyle = isHurt ? '#ffffff' : pal.gemSecondary;
+    g.fillRect(Math.round(bx) - 3, Math.round(by) - 7, 2, 2);
+    g.fillStyle = isHurt ? '#ffffff' : pal.gemTertiary;
+    g.fillRect(Math.round(bx) + 1, Math.round(by) - 7, 2, 2);
 
     // Articulated mandibles: spread wide during windup, snap shut on attack
     const spread = isWindup ? 3 + windupPct * 2.5 : isAttack ? 1.2 : 2.2;
@@ -79,7 +94,7 @@ export const bogCrawlerEnemy: EnemyWikiDefinition = {
     const rightMx = bx + cos * reach - px * spread;
     const rightMy = by - 5 + sin * reach * 0.6 - py * spread * 0.6;
 
-    g.fillStyle = isWindup ? '#fbbf24' : isAttack ? '#fef08a' : '#94a3b8';
+    g.fillStyle = isWindup ? '#fbbf24' : isAttack ? '#fef08a' : pal.cuff;
     g.fillRect(Math.round(leftMx) - 1, Math.round(leftMy) - 2, 3, 3);
     g.fillRect(Math.round(rightMx) - 1, Math.round(rightMy) - 2, 3, 3);
 

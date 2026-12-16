@@ -19,6 +19,7 @@ import {
   tickEnemyTacticalTimers,
   triggerBossPhase2Transition,
 } from '../../../systems/enemyTacticalAI';
+import { resolveEnemyEquipmentPalette } from '../../../systems/render/enemyEquipmentRenderer';
 import { addOrionInventoryItem, notifyOrionStateChange } from '../../../systems/stateStore';
 import { EnemyEntity, EnemyWikiDefinition, OrionCombatContext, OrionState } from '../../../types';
 
@@ -89,44 +90,43 @@ export const tristanKnightEnemy: EnemyWikiDefinition = {
   onDeath(state, e, ctx) {
     handleGrailKnightDefeat(state, e, ctx);
   },
-  render25D(g, e, state, ey, isHurt, isWindup) {
+  render25D(g, e, _state, ey, isHurt, isWindup) {
+    const pal = resolveEnemyEquipmentPalette(e);
     const maxT = Math.max(0.05, e.stateMaxTimer || this.tellDurationSec);
     const windupPct = isWindup ? Math.max(0, Math.min(1, 1 - e.stateTimer / maxT)) : 0;
-    const isAttack = e.state === 'attack';
     const stanceDrop = isWindup ? Math.round(windupPct * 2) : 0;
+    const x = Math.round(e.x);
+    const topY = Math.round(ey - 18 + stanceDrop);
+    const bodyH = 18 - stanceDrop;
 
-    // Camelot Knight Errant duelist armor + golden mantle trim
-    g.fillStyle = isHurt ? '#ffffff' : '#1e293b';
-    g.fillRect(e.x - 6, ey - 18 + stanceDrop, 12, 18 - stanceDrop);
-    g.fillStyle = isHurt ? '#ffffff' : '#0f766e';
-    g.fillRect(e.x - 5, ey - 16 + stanceDrop, 10, 10);
-    g.fillStyle = '#fbbf24';
-    g.fillRect(e.x - 4, ey - 18 + stanceDrop, 8, 2);
+    // 1px dark silhouette outline
+    g.fillStyle = '#05070a';
+    g.fillRect(x - 7, topY - 1, 14, bodyH + 2);
 
-    const ang = e.attackAngle ?? Math.atan2(state.y - e.y, state.x - e.x);
-    const cos = Math.cos(ang);
-    const sin = Math.sin(ang);
-    const perpX = -sin;
-    const perpY = cos;
+    // Agile Set 12 Camelot duelist greaves
+    g.fillStyle = isHurt ? '#ffffff' : pal.legs;
+    g.fillRect(x - 6, topY + bodyH - 5, 12, 5);
 
-    // Off-hand TI-110 Aegis Buckler held forward in guard posture
-    const bucklerX = Math.round(e.x + cos * 6 + perpX * 4);
-    const bucklerY = Math.round(ey - 10 + stanceDrop + sin * 4 + perpY * 2);
-    g.fillStyle = isWindup ? '#fef08a' : '#38bdf8';
-    g.fillRect(bucklerX - 2, bucklerY - 3, 4, 6);
-    g.fillStyle = '#e0f2fe';
-    g.fillRect(bucklerX - 1, bucklerY - 2, 2, 4);
+    // Polished Set 12 silver-steel duelist cuirass
+    g.fillStyle = isHurt ? '#ffffff' : pal.baseArmor;
+    g.fillRect(x - 6, topY + 3, 12, Math.max(6, bodyH - 8));
 
-    // Main-hand HL-110 Dawnblade raised in Fiore Posta di Donna during windup, sweeping forward on attack
-    const bladeReach = isAttack ? 11 : isWindup ? 3 - windupPct * 2 : 6;
-    const bladeX = Math.round(e.x + cos * bladeReach - perpX * 4);
-    const bladeY = Math.round(
-      ey - (isWindup ? 19 + windupPct * 5 : isAttack ? 9 : 13) + sin * (bladeReach * 0.4)
-    );
-    g.fillStyle = isWindup && windupPct > 0.55 ? '#ffffff' : '#fde047';
-    g.fillRect(bladeX - 1, bladeY - 6, 3, 10);
-    g.fillStyle = '#f59e0b';
-    g.fillRect(bladeX - 2, bladeY + 2, 5, 2);
+    // Crisp white-silver pauldrons + Titanite radiant gold duelist plume & sash
+    g.fillStyle = isHurt ? '#ffffff' : pal.helm;
+    g.fillRect(x - 4, topY, 8, 4);
+    g.fillStyle = isHurt ? '#ffffff' : pal.trim;
+    g.fillRect(x - 6, topY + 4, 2, 5);
+    g.fillRect(x + 4, topY + 4, 2, 5);
+    g.fillRect(x - 3, topY + 6, 6, 2);
+    g.fillStyle = isHurt ? '#ffffff' : pal.gemSecondary;
+    g.fillRect(x - 3, topY - 2, 6, 2);
+    g.fillRect(x - 4, topY + 9, 8, 2);
+
+    // Visor optics slit & radiant core
+    g.fillStyle = isHurt ? '#ffffff' : '#05070a';
+    g.fillRect(x - 3, topY + 2, 6, 2);
+    g.fillStyle = isHurt ? '#ffffff' : pal.visorGlow;
+    g.fillRect(x - 2, topY + 2, 4, 1);
   },
   update(rooms, state: OrionState, e: EnemyEntity, dt: number) {
     tickEnemyTacticalTimers(e, dt);

@@ -17,6 +17,7 @@ import {
   evaluateEnemyTacticalDecision,
   tickEnemyTacticalTimers,
 } from '../../../systems/enemyTacticalAI';
+import { resolveEnemyEquipmentPalette } from '../../../systems/render/enemyEquipmentRenderer';
 import { EnemyEntity, EnemyWikiDefinition, OrionState } from '../../../types';
 
 function getOrcTarget(
@@ -77,35 +78,48 @@ export const orcWarriorEnemy: EnemyWikiDefinition = {
     { itemId: 'orc_war_paint', chance: 0.42 },
   ],
   render25D(g, e, _state, ey, isHurt, isWindup) {
-    const maxT = Math.max(0.05, e.stateMaxTimer || this.tellDurationSec);
-    const windupPct = isWindup ? Math.max(0, Math.min(1, 1 - e.stateTimer / maxT)) : 0;
-    const isAttack = e.state === 'attack';
+    const pal = resolveEnemyEquipmentPalette(e);
     const isRecovery = e.state === 'recovery';
-    const isGuarding = (e.activeGuardTimer || 0) > 0 && !isWindup && !isAttack && !isRecovery;
     const braceCrouch = isWindup ? 1 : isRecovery ? 2 : 0;
+    const x = Math.round(e.x);
+    const halfW = pal.isGorgath ? 8 : 7;
+    const fullH = pal.isGorgath ? 18 : 16;
+    const topY = Math.round(ey - fullH + braceCrouch);
+    const bodyH = fullH - braceCrouch;
 
-    // Heavy armored torso
-    g.fillStyle = isHurt ? '#ffffff' : isRecovery ? '#6b2710' : '#7c2d12';
-    g.fillRect(e.x - 7, ey - 16 + braceCrouch, 14, 16 - braceCrouch);
-    g.fillStyle = isRecovery ? '#c2410c' : '#ea580c';
-    g.fillRect(e.x - 5, ey - 14 + braceCrouch, 10, 8);
+    // 1px dark silhouette outline
+    g.fillStyle = '#05070a';
+    g.fillRect(x - halfW - 1, topY - 1, halfW * 2 + 2, bodyH + 2);
 
-    // Left-hand heavy boarding shield (braced high during guard, tucked wide during windup, dropped during recovery)
-    const shieldOffsetX = isWindup ? -10 : isGuarding ? -8 : isRecovery ? -11 : -9;
-    const shieldY = ey - (isGuarding ? 15 : isRecovery ? 10 : 13) + braceCrouch;
-    g.fillStyle = isGuarding ? '#fef3c7' : '#fdba74';
-    g.fillRect(e.x + shieldOffsetX, shieldY, 4, 11);
+    // Heavy armored greaves (Set 14 bronze / Set 15 dark plum-iron for Gorgath)
+    g.fillStyle = isHurt ? '#ffffff' : pal.legs;
+    g.fillRect(x - halfW, topY + bodyH - 5, halfW * 2, 5);
 
-    // Right-hand boarding axe (raised high overhead during windup, slammed down during attack/recovery)
-    const axeY = isWindup
-      ? ey - 16 - Math.round(windupPct * 6)
-      : isAttack
-        ? ey - 6
-        : isRecovery
-          ? ey - 7
-          : ey - 12;
-    g.fillStyle = isWindup && windupPct > 0.55 ? '#fde047' : '#cbd5e1';
-    g.fillRect(e.x + 6, axeY, 4, 5);
+    // Layered lamellar cuirass & broad pauldrons
+    g.fillStyle = isHurt ? '#ffffff' : pal.baseArmor;
+    g.fillRect(x - halfW, topY + 3, halfW * 2, Math.max(5, bodyH - 8));
+
+    // Armored helm dome & crest (heavy Iron Tarkhan crest for Gorgath)
+    g.fillStyle = isHurt ? '#ffffff' : pal.helm;
+    g.fillRect(x - halfW + 2, topY, halfW * 2 - 4, 4);
+    g.fillStyle = isHurt ? '#ffffff' : pal.crest;
+    g.fillRect(x - (pal.isGorgath ? 4 : 3), topY - (pal.isGorgath ? 2 : 1), pal.isGorgath ? 8 : 6, pal.isGorgath ? 3 : 2);
+
+    // Lamellar chestplate trim & pauldron rims (Set 14 warm gold / Set 15 rose-magenta)
+    g.fillStyle = isHurt ? '#ffffff' : pal.trim;
+    g.fillRect(x - halfW, topY + 4, 3, 5);
+    g.fillRect(x + halfW - 3, topY + 4, 3, 5);
+    g.fillRect(x - halfW + 2, topY + 6, halfW * 2 - 4, 2);
+    g.fillRect(x - halfW + 2, topY + 10, halfW * 2 - 4, 1);
+
+    // Visor slit & reactor / gemstone chest core
+    g.fillStyle = isHurt ? '#ffffff' : '#05070a';
+    g.fillRect(x - 3, topY + 2, 6, 2);
+    g.fillStyle = isHurt ? '#ffffff' : pal.visorGlow;
+    g.fillRect(x - 2, topY + 2, 4, 1);
+    g.fillRect(x - 2, topY + 8, 4, 2);
+    g.fillStyle = isHurt ? '#ffffff' : pal.gemSecondary;
+    g.fillRect(x - 1, topY + 8, 2, 1);
   },
   update(rooms, state: OrionState, e: EnemyEntity, dt: number) {
     tickEnemyTacticalTimers(e, dt);

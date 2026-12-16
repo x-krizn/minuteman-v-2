@@ -933,7 +933,7 @@ const COMPONENT_OUTLINE_COLOR = '#05070a';
  * so rotations and flips stay locked to the Mech's hand or dorsal back mount.
  * Does not mutate `state: OrionState`.
  */
-function resolveEquipmentCellGripPivot(
+export function resolveEquipmentCellGripPivot(
   itemId: string,
   equipmentRole: string | undefined,
   mountRole: 'main' | 'side' | 'aux'
@@ -974,7 +974,7 @@ function resolveEquipmentCellGripPivot(
 /**
  * 2.5D perspective transform and choreography state for a single weapon hardpoint (`main`, `side`, or `aux`).
  */
-interface HardpointProjection25D {
+export interface HardpointProjection25D {
   /** Horizontal hand/mount mirror (`1` = East-authored right hand, `-1` = mirrored West/left hand) */
   flipX: number;
   /** Local weapon rotation in radians (applied after screen-space foreshortening and flipX) */
@@ -1002,7 +1002,7 @@ interface HardpointProjection25D {
  * rather than like flat 2D paper stickers.
  * Does not mutate `state: OrionState`.
  */
-function resolveClassBaseProjection25D(
+export function resolveClassBaseProjection25D(
   weaponDef: ReturnType<typeof getWeaponDefinition>,
   arch: ReturnType<typeof classifyWeaponCombatArchetype>,
   mountRole: 'main' | 'side' | 'aux',
@@ -1254,7 +1254,7 @@ function resolveClassBaseProjection25D(
  * Finalizes the projected screen-space unit vector `(aimCos, aimSin)` of the weapon's shaft/barrel
  * after applying `rotationRad`, `flipX`, and `foreshortenScaleX/Y` so attachment overlays and muzzle cues align.
  */
-function finalizeHardpointProjection25D(
+export function finalizeHardpointProjection25D(
   base: Omit<HardpointProjection25D, 'aimCos' | 'aimSin'>,
   intrinsicAngleRad: number
 ): HardpointProjection25D {

@@ -19,6 +19,7 @@ import {
   tickEnemyTacticalTimers,
   triggerBossPhase2Transition,
 } from '../../../systems/enemyTacticalAI';
+import { resolveEnemyEquipmentPalette } from '../../../systems/render/enemyEquipmentRenderer';
 import { EnemyEntity, EnemyWikiDefinition, OrionState } from '../../../types';
 
 /**
@@ -51,6 +52,7 @@ export const bogWurmHivelordEnemy: EnemyWikiDefinition = {
     { itemId: 'kyanite', chance: 1.0, count: 1 },
   ],
   render25D(g, e, state, ey, isHurt, isWindup) {
+    const pal = resolveEnemyEquipmentPalette(e);
     const maxT = Math.max(0.05, e.stateMaxTimer || this.tellDurationSec);
     const windupPct = isWindup ? Math.max(0, Math.min(1, 1 - e.stateTimer / maxT)) : 0;
     const isAttack = e.state === 'attack';
@@ -59,31 +61,37 @@ export const bogWurmHivelordEnemy: EnemyWikiDefinition = {
     const hoodFlare = isWindup ? Math.round(windupPct * 5) : isAttack ? 4 : 0;
 
     // Ground sovereign pulse ring
-    g.strokeStyle = isPhase2 ? 'rgba(244, 63, 94, 0.75)' : 'rgba(56, 189, 248, 0.55)';
+    g.strokeStyle = isPhase2 ? pal.gemPrimary : pal.visorGlow;
     g.lineWidth = 1.5;
     g.beginPath();
     g.ellipse(e.x, e.y, 15 + Math.sin(state.t * 6) * 2.5, 6, 0, 0, Math.PI * 2);
     g.stroke();
 
-    // Massive armored base coil
-    g.fillStyle = isHurt ? '#ffffff' : isPhase2 ? '#4c0519' : '#0f172a';
+    // Massive Set 4 Arcanum deep-emerald armored base coil + 1px dark outline
+    g.fillStyle = isHurt ? '#ffffff' : pal.legs;
+    g.strokeStyle = '#05070a';
+    g.lineWidth = 1.3;
     g.beginPath();
     g.ellipse(e.x, ey - 7, 13, 7, 0, 0, Math.PI * 2);
     g.fill();
+    g.stroke();
 
-    // Towering bio-chitinous upper column
-    g.fillStyle = isHurt ? '#ffffff' : isPhase2 ? '#881337' : '#155e75';
+    // Towering Arcanum emerald-prism bio-chitin column
+    g.fillStyle = isHurt ? '#ffffff' : pal.baseArmor;
     g.beginPath();
     g.ellipse(e.x, ey - 16 + rearUpY, 9 + hoodFlare, 12, 0, 0, Math.PI * 2);
     g.fill();
+    g.stroke();
 
-    // Armored dorsal horn-crests + twin crimson-cyan æther conduits
-    g.fillStyle = isWindup && windupPct > 0.5 ? '#fde047' : '#f43f5e';
-    g.fillRect(e.x - 8 - hoodFlare, ey - 23 + rearUpY, 16 + hoodFlare * 2, 4);
-    g.fillStyle = '#38bdf8';
-    g.fillRect(e.x - 5, ey - 27 + rearUpY, 10, 4);
-    g.fillStyle = isPhase2 ? '#fecdd3' : '#e0f2fe';
-    g.fillRect(e.x - 2, ey - 29 + rearUpY, 4, 3);
+    // Bright jade Arcanum horn-crests & twin cyan-rubellite ætheric spine conduits
+    g.fillStyle = isWindup && windupPct > 0.5 ? '#fde047' : pal.trim;
+    g.fillRect(Math.round(e.x) - 8 - hoodFlare, Math.round(ey - 23 + rearUpY), 16 + hoodFlare * 2, 3);
+    g.fillStyle = isPhase2 ? pal.gemPrimary : pal.visorGlow;
+    g.fillRect(Math.round(e.x) - 5, Math.round(ey - 27 + rearUpY), 10, 4);
+    g.fillStyle = isPhase2 ? pal.visorGlow : pal.gemPrimary;
+    g.fillRect(Math.round(e.x) - 3, Math.round(ey - 19 + rearUpY), 6, 5);
+    g.fillStyle = pal.gemCore;
+    g.fillRect(Math.round(e.x) - 2, Math.round(ey - 29 + rearUpY), 4, 2);
   },
   update(rooms, state: OrionState, e: EnemyEntity, dt: number) {
     tickEnemyTacticalTimers(e, dt);

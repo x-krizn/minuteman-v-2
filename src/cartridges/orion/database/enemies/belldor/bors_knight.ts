@@ -19,6 +19,7 @@ import {
   tickEnemyTacticalTimers,
   triggerBossPhase2Transition,
 } from '../../../systems/enemyTacticalAI';
+import { resolveEnemyEquipmentPalette } from '../../../systems/render/enemyEquipmentRenderer';
 import { addOrionInventoryItem, notifyOrionStateChange } from '../../../systems/stateStore';
 import { EnemyEntity, EnemyWikiDefinition, OrionCombatContext, OrionState } from '../../../types';
 
@@ -89,38 +90,51 @@ export const borsKnightEnemy: EnemyWikiDefinition = {
   onDeath(state, e, ctx) {
     handleGrailKnightDefeat(state, e, ctx);
   },
-  render25D(g, e, state, ey, isHurt, isWindup) {
+  render25D(g, e, _state, ey, isHurt, isWindup) {
+    const pal = resolveEnemyEquipmentPalette(e);
     const maxT = Math.max(0.05, e.stateMaxTimer || this.tellDurationSec);
     const windupPct = isWindup ? Math.max(0, Math.min(1, 1 - e.stateTimer / maxT)) : 0;
-    const isAttack = e.state === 'attack';
-    const crouchY = isWindup && e.enraged ? Math.round(windupPct * 3) : 0;
+    const crouchY = isWindup && e.enraged ? Math.round(windupPct * 3) : isWindup ? 1 : 0;
+    const x = Math.round(e.x);
+    const topY = Math.round(ey - 20 + crouchY);
+    const bodyH = 20 - crouchY;
+    const coreColor = e.enraged
+      ? '#ef4444'
+      : (e.hitsLanded || 0) > 0
+        ? '#f43f5e'
+        : pal.gemTertiary;
 
-    // Berserk Striker heavy chassis
-    g.fillStyle = isHurt ? '#ffffff' : e.enraged ? '#450a0a' : '#312e81';
-    g.fillRect(e.x - 8, ey - 20 + crouchY, 16, 20 - crouchY);
-    g.fillStyle = e.enraged ? '#ef4444' : (e.hitsLanded || 0) > 0 ? '#f43f5e' : '#b8a4ff';
-    g.fillRect(e.x - 6, ey - 18 + crouchY, 12, 12);
+    // 1px dark contrast silhouette outline
+    g.fillStyle = '#05070a';
+    g.fillRect(x - 9, topY - 1, 18, bodyH + 2);
 
-    // Weapon posture:
-    // - Normal windup: raises heavy maul overhead
-    // - Enraged windup: coils execution lance low behind hip with crimson tip glint
-    const ang = e.attackAngle ?? Math.atan2(state.y - e.y, state.x - e.x);
-    const cos = Math.cos(ang);
-    const sin = Math.sin(ang);
+    // Heavy Set 12 Camelot Knight steel greaves
+    g.fillStyle = isHurt ? '#ffffff' : pal.legs;
+    g.fillRect(x - 8, topY + bodyH - 6, 16, 6);
+
+    // Broad heavy steel cuirass & fortress pauldrons
+    g.fillStyle = isHurt ? '#ffffff' : pal.baseArmor;
+    g.fillRect(x - 8, topY + 3, 16, Math.max(7, bodyH - 9));
+
+    // Heavy helm & crisp silver-white Knight Errant trim
+    g.fillStyle = isHurt ? '#ffffff' : pal.helm;
+    g.fillRect(x - 5, topY, 10, 4);
+    g.fillStyle = isHurt ? '#ffffff' : pal.trim;
+    g.fillRect(x - 4, topY - 2, 8, 2);
+    g.fillRect(x - 8, topY + 4, 3, 6);
+    g.fillRect(x + 5, topY + 4, 3, 6);
+    g.fillRect(x - 5, topY + 6, 10, 2);
+
+    // Visor slit & reactor core (shifts into crimson Grail Overload vents when enraged)
+    g.fillStyle = isHurt ? '#ffffff' : '#05070a';
+    g.fillRect(x - 4, topY + 2, 8, 2);
+    g.fillStyle = isHurt ? '#ffffff' : e.enraged ? '#ef4444' : pal.visorGlow;
+    g.fillRect(x - 3, topY + 2, 6, 1);
+    g.fillStyle = isHurt ? '#ffffff' : coreColor;
+    g.fillRect(x - 3, topY + 9, 6, 3);
     if (e.enraged) {
-      const thrustExtend = isWindup ? -4 * windupPct : isAttack ? 8 : 2;
-      const wx = e.x + cos * (6 + thrustExtend);
-      const wy = ey - 10 + crouchY + sin * (4 + thrustExtend * 0.5);
-      g.fillStyle = isWindup && windupPct > 0.5 ? '#fde047' : '#fca5a5';
-      g.fillRect(Math.round(wx) - 2, Math.round(wy) - 2, 5, 4);
-    } else {
-      const maulY = isWindup
-        ? ey - 22 - Math.round(windupPct * 6)
-        : isAttack
-          ? ey - 6
-          : ey - 15;
-      g.fillStyle = isWindup && windupPct > 0.5 ? '#fde047' : '#d8b4fe';
-      g.fillRect(e.x + 6, maulY, 5, 6);
+      g.fillStyle = '#fca5a5';
+      g.fillRect(x - 7, topY + 11, 14, 1);
     }
   },
   update(rooms, state: OrionState, e: EnemyEntity, dt: number) {

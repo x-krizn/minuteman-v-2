@@ -18,6 +18,7 @@ import {
   evaluateEnemyTacticalDecision,
   tickEnemyTacticalTimers,
 } from '../../../systems/enemyTacticalAI';
+import { resolveEnemyEquipmentPalette } from '../../../systems/render/enemyEquipmentRenderer';
 import { EnemyEntity, EnemyWikiDefinition, OrionState } from '../../../types';
 
 /**
@@ -55,31 +56,36 @@ export const bogWurmEnemy: EnemyWikiDefinition = {
       g.stroke();
       return true; // Skip standard shadow/bar while submerged
     }
+    const pal = resolveEnemyEquipmentPalette(e);
     const maxT = Math.max(0.05, e.stateMaxTimer || this.tellDurationSec);
     const windupPct = isWindup ? Math.max(0, Math.min(1, 1 - e.stateTimer / maxT)) : 0;
     const isAttack = e.state === 'attack';
     const rearUpY = isWindup ? -4 * windupPct : isAttack ? 2 : 0;
     const hoodFlare = isWindup ? Math.round(windupPct * 3) : isAttack ? 2 : 0;
 
-    // Lower serpentine coil
-    g.fillStyle = isHurt ? '#ffffff' : '#0369a1';
+    // Lower serpentine coil (Set 3 Shadowcraft dark olive-gold scales + 1px dark outline)
+    g.fillStyle = isHurt ? '#ffffff' : pal.legs;
+    g.strokeStyle = '#05070a';
+    g.lineWidth = 1.2;
     g.beginPath();
     g.ellipse(e.x, ey - 5, 8, 5, 0, 0, Math.PI * 2);
     g.fill();
+    g.stroke();
 
-    // Rearing upper body + flared bio-electric hood
-    g.fillStyle = isHurt ? '#ffffff' : '#0284c7';
+    // Rearing upper body + flared Shadowcraft recon hood
+    g.fillStyle = isHurt ? '#ffffff' : pal.baseArmor;
     g.beginPath();
     g.ellipse(e.x, ey - 10 + rearUpY, 6 + hoodFlare, 8, 0, 0, Math.PI * 2);
     g.fill();
+    g.stroke();
 
-    // Glowing ætheric vein nodes along the spine (charge up bottom-to-top during windup)
-    g.fillStyle = isWindup && windupPct > 0.5 ? '#fde047' : '#38bdf8';
-    g.fillRect(e.x - 4 - hoodFlare, ey - 15 + rearUpY, 8 + hoodFlare * 2, 4);
-    if (isWindup || isAttack) {
-      g.fillStyle = '#e0f2fe';
-      g.fillRect(e.x - 2, ey - 17 + rearUpY, 4, 2);
-    }
+    // Golden Shadowcraft crest ridge & glowing Rubellite / Charoite ætheric spine veins
+    g.fillStyle = isHurt ? '#ffffff' : pal.trim;
+    g.fillRect(Math.round(e.x) - 4 - hoodFlare, Math.round(ey - 16 + rearUpY), 8 + hoodFlare * 2, 2);
+    g.fillStyle = isWindup && windupPct > 0.5 ? '#fde047' : pal.gemPrimary;
+    g.fillRect(Math.round(e.x) - 3 - hoodFlare, Math.round(ey - 14 + rearUpY), 6 + hoodFlare * 2, 3);
+    g.fillStyle = isWindup || isAttack ? pal.gemCore : pal.visorGlow;
+    g.fillRect(Math.round(e.x) - 2, Math.round(ey - 12 + rearUpY), 4, 2);
   },
   update(rooms, state: OrionState, e: EnemyEntity, dt: number) {
     tickEnemyTacticalTimers(e, dt);

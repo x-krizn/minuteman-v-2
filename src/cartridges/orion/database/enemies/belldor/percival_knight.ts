@@ -19,6 +19,7 @@ import {
   tickEnemyTacticalTimers,
   triggerBossPhase2Transition,
 } from '../../../systems/enemyTacticalAI';
+import { resolveEnemyEquipmentPalette } from '../../../systems/render/enemyEquipmentRenderer';
 import { addOrionInventoryItem, notifyOrionStateChange } from '../../../systems/stateStore';
 import { EnemyEntity, EnemyWikiDefinition, OrionCombatContext, OrionState } from '../../../types';
 
@@ -88,28 +89,50 @@ export const percivalKnightEnemy: EnemyWikiDefinition = {
     handleGrailKnightDefeat(state, e, ctx);
   },
   render25D(g, e, state, ey, isHurt, isWindup) {
+    const pal = resolveEnemyEquipmentPalette(e);
     const maxT = Math.max(0.05, e.stateMaxTimer || this.tellDurationSec);
     const windupPct = isWindup ? Math.max(0, Math.min(1, 1 - e.stateTimer / maxT)) : 0;
-    const isAttack = e.state === 'attack';
     const isChargingShield = e.shields.energyPhase === 'heat_charging';
-    const isGuarding = (e.activeGuardTimer || 0) > 0;
     const crouchY = isWindup ? Math.round(windupPct * 2) : 0;
+    const x = Math.round(e.x);
+    const topY = Math.round(ey - 18 + crouchY);
+    const bodyH = 18 - crouchY;
 
-    // Heavy Camelot Guardian chassis
-    g.fillStyle = isHurt ? '#ffffff' : '#1e3a8a';
-    g.fillRect(e.x - 7, ey - 18 + crouchY, 14, 18 - crouchY);
+    // 1px dark contrast silhouette outline
+    g.fillStyle = '#05070a';
+    g.fillRect(x - 8, topY - 1, 16, bodyH + 2);
 
-    // Tower Shield posture: locked front-center when charging, guarding, or heat-charging his TI-350 Radiant Corona
-    const shieldCentered = isWindup || isAttack || isGuarding || isChargingShield;
-    const shieldX = shieldCentered ? e.x - 5 : e.x - 9;
-    const shieldW = shieldCentered ? 10 : 5;
-    g.fillStyle = isWindup && windupPct > 0.6 ? '#fde047' : '#7dd3fc';
-    g.fillRect(shieldX, ey - 15 + crouchY, shieldW, 13);
+    // Heavy Set 12 Camelot Knight steel greaves
+    g.fillStyle = isHurt ? '#ffffff' : pal.legs;
+    g.fillRect(x - 7, topY + bodyH - 5, 14, 5);
+
+    // Polished steel Guardian breastplate & broad pauldrons
+    g.fillStyle = isHurt ? '#ffffff' : pal.baseArmor;
+    g.fillRect(x - 7, topY + 3, 14, Math.max(6, bodyH - 8));
+
+    // White-silver helm crest, pauldron filigree, and heraldic cross-trim
+    g.fillStyle = isHurt ? '#ffffff' : pal.helm;
+    g.fillRect(x - 4, topY, 8, 4);
+    g.fillStyle = isHurt ? '#ffffff' : pal.trim;
+    g.fillRect(x - 3, topY - 2, 6, 2);
+    g.fillRect(x - 7, topY + 4, 3, 5);
+    g.fillRect(x + 4, topY + 4, 3, 5);
+    g.fillRect(x - 4, topY + 6, 8, 2);
+    g.fillRect(x - 1, topY + 5, 2, 7);
+
+    // Visor slit, cyan reactor core, and Titanite gold belt trim
+    g.fillStyle = isHurt ? '#ffffff' : '#05070a';
+    g.fillRect(x - 3, topY + 2, 6, 2);
+    g.fillStyle = isHurt ? '#ffffff' : pal.visorGlow;
+    g.fillRect(x - 2, topY + 2, 4, 1);
+    g.fillRect(x - 2, topY + 8, 4, 2);
+    g.fillStyle = isHurt ? '#ffffff' : pal.gemSecondary;
+    g.fillRect(x - 5, topY + bodyH - 6, 10, 1);
 
     if (isChargingShield && Math.floor(state.t * 6) % 2 === 0) {
-      g.strokeStyle = '#38bdf8';
+      g.strokeStyle = pal.visorGlow;
       g.lineWidth = 1;
-      g.strokeRect(e.x - 8, ey - 19, 16, 19);
+      g.strokeRect(x - 9, topY - 2, 18, bodyH + 3);
     }
   },
   update(rooms, state: OrionState, e: EnemyEntity, dt: number) {

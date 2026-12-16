@@ -17,6 +17,7 @@ import {
   evaluateEnemyTacticalDecision,
   tickEnemyTacticalTimers,
 } from '../../../systems/enemyTacticalAI';
+import { resolveEnemyEquipmentPalette } from '../../../systems/render/enemyEquipmentRenderer';
 import { EnemyEntity, EnemyWikiDefinition, OrionState } from '../../../types';
 
 /**
@@ -57,32 +58,44 @@ export const camelotKnightEnemy: EnemyWikiDefinition = {
     { itemId: 'trade_coin', chance: 1.0, count: 16 },
     { itemId: 'demantoid_flask', chance: 0.4, count: 1 },
   ],
-  render25D(g, e, state, ey, isHurt, isWindup) {
+  render25D(g, e, _state, ey, isHurt, isWindup) {
+    const pal = resolveEnemyEquipmentPalette(e);
     const maxT = Math.max(0.05, e.stateMaxTimer || this.tellDurationSec);
     const windupPct = isWindup ? Math.max(0, Math.min(1, 1 - e.stateTimer / maxT)) : 0;
-    const isAttack = e.state === 'attack';
     const crouchY = isWindup ? Math.round(windupPct * 2) : 0;
+    const x = Math.round(e.x);
+    const topY = Math.round(ey - 17 + crouchY);
+    const bodyH = 17 - crouchY;
 
-    // Camelot Knight-Errant steel & royal-blue tabard chassis
-    g.fillStyle = isHurt ? '#ffffff' : '#1e3a8a';
-    g.fillRect(e.x - 6, ey - 17 + crouchY, 12, 17 - crouchY);
-    g.fillStyle = isHurt ? '#ffffff' : '#64748b';
-    g.fillRect(e.x - 4, ey - 15 + crouchY, 8, 9);
+    // 1px dark contrast silhouette outline
+    g.fillStyle = '#05070a';
+    g.fillRect(x - 7, topY - 1, 14, bodyH + 2);
 
-    // Warded Heater Shield on left arm
-    const shieldX = isWindup ? e.x - 9 : e.x - 8;
-    g.fillStyle = '#93c5fd';
-    g.fillRect(shieldX, ey - 13 + crouchY, 4, 10);
+    // Deep bronze greaves (Set 2 Aegis Solis Bulwark)
+    g.fillStyle = isHurt ? '#ffffff' : pal.legs;
+    g.fillRect(x - 6, topY + bodyH - 5, 12, 5);
 
-    // Broadsword posture on right arm
-    const ang = e.attackAngle ?? Math.atan2(state.y - e.y, state.x - e.x);
-    const bladeY = isWindup
-      ? ey - 16 - Math.round(windupPct * 5)
-      : isAttack
-        ? ey - 7
-        : ey - 13;
-    g.fillStyle = isWindup && windupPct > 0.55 ? '#fde047' : '#e2e8f0';
-    g.fillRect(e.x + (Math.cos(ang) >= 0 ? 5 : -8), bladeY, 3, 6);
+    // Bronze-gold cuirass & pauldrons
+    g.fillStyle = isHurt ? '#ffffff' : pal.baseArmor;
+    g.fillRect(x - 6, topY + 3, 12, Math.max(5, bodyH - 8));
+
+    // Aegis Halo Dome helm & amber crest
+    g.fillStyle = isHurt ? '#ffffff' : pal.helm;
+    g.fillRect(x - 4, topY, 8, 4);
+    g.fillStyle = isHurt ? '#ffffff' : pal.trim;
+    g.fillRect(x - 3, topY - 1, 6, 2);
+    g.fillRect(x - 6, topY + 4, 2, 5);
+    g.fillRect(x + 4, topY + 4, 2, 5);
+    g.fillRect(x - 4, topY + 6, 8, 2);
+
+    // Visor slit + sapphire reactor & Moonstone heraldic chest jewel
+    g.fillStyle = isHurt ? '#ffffff' : '#05070a';
+    g.fillRect(x - 3, topY + 2, 6, 2);
+    g.fillStyle = isHurt ? '#ffffff' : pal.visorGlow;
+    g.fillRect(x - 2, topY + 2, 4, 1);
+    g.fillRect(x - 2, topY + 9, 4, 2);
+    g.fillStyle = isHurt ? '#ffffff' : pal.gemPrimary;
+    g.fillRect(x - 1, topY + 9, 2, 1);
   },
   update(rooms, state: OrionState, e: EnemyEntity, dt: number) {
     tickEnemyTacticalTimers(e, dt);

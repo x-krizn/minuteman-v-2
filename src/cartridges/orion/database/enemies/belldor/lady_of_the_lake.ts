@@ -19,6 +19,7 @@ import {
   tickEnemyTacticalTimers,
   triggerBossPhase2Transition,
 } from '../../../systems/enemyTacticalAI';
+import { resolveEnemyEquipmentPalette } from '../../../systems/render/enemyEquipmentRenderer';
 import { addOrionInventoryItem, notifyOrionStateChange } from '../../../systems/stateStore';
 import { EnemyEntity, EnemyWikiDefinition, OrionState } from '../../../types';
 
@@ -77,20 +78,50 @@ export const ladyOfTheLakeEnemy: EnemyWikiDefinition = {
     notifyOrionStateChange();
   },
   render25D(g, e, state, ey, isHurt, isWindup) {
+    const pal = resolveEnemyEquipmentPalette(e);
     const maxT = Math.max(0.05, e.stateMaxTimer || this.tellDurationSec);
     const windupPct = isWindup ? Math.max(0, Math.min(1, 1 - e.stateTimer / maxT)) : 0;
     const riseY = isWindup ? -Math.round(windupPct * 4) : 0;
+    const x = Math.round(e.x);
+    const topY = Math.round(ey - 20 + riseY);
+    const bodyH = 20 - riseY;
 
-    g.strokeStyle = '#38bdf8';
+    // Resonant water-surface ripple halo
+    g.strokeStyle = pal.visorGlow;
     g.lineWidth = 1;
     g.beginPath();
     g.ellipse(e.x, e.y, 12 + windupPct * 3, 5, 0, 0, Math.PI * 2);
     g.stroke();
 
-    g.fillStyle = isHurt ? '#ffffff' : '#7e22ce';
-    g.fillRect(e.x - 6, ey - 20 + riseY, 12, 20 - riseY);
-    g.fillStyle = '#e879f9';
-    g.fillRect(e.x - 4, ey - 18 + riseY, 8, 10);
+    // 1px dark silhouette outline
+    g.fillStyle = '#05070a';
+    g.fillRect(x - 7, topY - 1, 14, bodyH + 2);
+
+    // Lower Set 4 Arcanum emerald skirt/coil
+    g.fillStyle = isHurt ? '#ffffff' : pal.legs;
+    g.fillRect(x - 6, topY + bodyH - 7, 12, 7);
+
+    // Emerald-jade prism mantle & armored corset (Set 4 Arcanum Projector)
+    g.fillStyle = isHurt ? '#ffffff' : pal.baseArmor;
+    g.fillRect(x - 6, topY + 3, 12, Math.max(7, bodyH - 10));
+
+    // Bright jade prism lattice & Omniscient dome crown
+    g.fillStyle = isHurt ? '#ffffff' : pal.helm;
+    g.fillRect(x - 4, topY, 8, 4);
+    g.fillStyle = isHurt ? '#ffffff' : pal.trim;
+    g.fillRect(x - 5, topY + 5, 10, 2);
+    g.fillRect(x - 2, topY + 4, 4, 8);
+    g.fillRect(x - 6, topY + 4, 2, 4);
+    g.fillRect(x + 4, topY + 4, 2, 4);
+
+    // Luminous cyan core & Rubellite/Charoite arcane diadem
+    g.fillStyle = isHurt ? '#ffffff' : pal.gemPrimary;
+    g.fillRect(x - 3, topY - 2, 6, 2);
+    g.fillStyle = isHurt ? '#ffffff' : '#05070a';
+    g.fillRect(x - 3, topY + 2, 6, 2);
+    g.fillStyle = isHurt ? '#ffffff' : pal.visorGlow;
+    g.fillRect(x - 2, topY + 2, 4, 1);
+    g.fillRect(x - 1, topY + 8, 2, 3);
 
     // 5-orb arcane wave crown materializes during windup
     if (isWindup) {
@@ -99,7 +130,12 @@ export const ladyOfTheLakeEnemy: EnemyWikiDefinition = {
         const ang = -Math.PI * 0.8 + (i / 4) * Math.PI * 0.6 + state.t * 2;
         const ox = e.x + Math.cos(ang) * 9;
         const oy = ey - 16 + riseY + Math.sin(ang) * 5;
-        g.fillStyle = windupPct > 0.65 ? '#fde047' : '#38bdf8';
+        g.fillStyle =
+          windupPct > 0.65
+            ? '#fde047'
+            : i % 2 === 0
+              ? pal.visorGlow
+              : pal.gemPrimary;
         g.fillRect(Math.round(ox) - 1, Math.round(oy) - 1, 2, 2);
       }
     }

@@ -20,6 +20,7 @@ import { BiomeDefinition, OrionState } from '../../types';
 import { INERTIA_CONSTANTS } from '../inertiaSystem';
 import { drawCompositePlayerMech } from '../playerSpriteSystem';
 import { getPointVisibilityFactor } from './effectsRenderer';
+import { drawEnemyEquipmentMounts25D } from './enemyEquipmentRenderer';
 import { drawBase64Sprite } from './spriteAtlasCache';
 import { drawClusterBiomeWall, isClusterSingleWallChar } from './worldRenderer';
 
@@ -377,6 +378,8 @@ export function renderDepthSortedEntitiesAndProps(
           g.restore();
         }
 
+        drawEnemyEquipmentMounts25D(g, state, e, ey, 'behindBody', isHurt);
+
         const drewEnemySprite = drawBase64Sprite(g, def?.sprite, e.x, ey, state.t, {
           dir: e.dir,
           stateName: e.state,
@@ -392,6 +395,8 @@ export function renderDepthSortedEntitiesAndProps(
             g.fillRect(e.x - 5, ey - 14, 10, 14);
           }
         }
+
+        drawEnemyEquipmentMounts25D(g, state, e, ey, 'inFrontOfBody', isHurt);
 
         // Fighting-Game / Souls Silhouette Flash-Frame Overlay on Enemy
         if ((e.flashTimer || 0) > 0) {

@@ -20,6 +20,7 @@ import {
   tickEnemyTacticalTimers,
   triggerBossPhase2Transition,
 } from '../../../systems/enemyTacticalAI';
+import { resolveEnemyEquipmentPalette } from '../../../systems/render/enemyEquipmentRenderer';
 import { EnemyEntity, EnemyWikiDefinition, OrionState } from '../../../types';
 
 /**
@@ -60,6 +61,7 @@ export const bogWurmQueenEnemy: EnemyWikiDefinition = {
       return true;
     }
 
+    const pal = resolveEnemyEquipmentPalette(e);
     const maxT = Math.max(0.05, e.stateMaxTimer || this.tellDurationSec);
     const windupPct = isWindup ? Math.max(0, Math.min(1, 1 - e.stateTimer / maxT)) : 0;
     const isAttack = e.state === 'attack';
@@ -69,34 +71,36 @@ export const bogWurmQueenEnemy: EnemyWikiDefinition = {
 
     // Phase 2 bio-aura ring
     if (isPhase2) {
-      g.strokeStyle = 'rgba(52, 211, 153, 0.55)';
+      g.strokeStyle = pal.gemPrimary;
       g.lineWidth = 1;
       g.beginPath();
       g.ellipse(e.x, e.y, 13 + Math.sin(state.t * 7) * 2, 5, 0, 0, Math.PI * 2);
       g.stroke();
     }
 
-    // Broad armored lower coil
-    g.fillStyle = isHurt ? '#ffffff' : '#581c87';
+    // Broad armored lower coil (Set 3 Shadowcraft dark olive-gold scales + 1px dark outline)
+    g.fillStyle = isHurt ? '#ffffff' : pal.legs;
+    g.strokeStyle = '#05070a';
+    g.lineWidth = 1.2;
     g.beginPath();
     g.ellipse(e.x, ey - 6, 10, 6, 0, 0, Math.PI * 2);
     g.fill();
+    g.stroke();
 
-    // Rearing regal torso & flared brood hood
-    g.fillStyle = isHurt ? '#ffffff' : '#7e22ce';
+    // Rearing regal torso & flared brood hood (Set 3 Shadowcraft olive-gold plating)
+    g.fillStyle = isHurt ? '#ffffff' : pal.baseArmor;
     g.beginPath();
     g.ellipse(e.x, ey - 13 + rearUpY, 7 + hoodFlare, 10, 0, 0, Math.PI * 2);
     g.fill();
+    g.stroke();
 
-    // Bioluminescent emerald-violet brood crest spines
-    g.fillStyle = isWindup && windupPct > 0.5 ? '#fde047' : '#34d399';
-    g.fillRect(e.x - 6 - hoodFlare, ey - 19 + rearUpY, 12 + hoodFlare * 2, 4);
-    g.fillStyle = isPhase2 ? '#f472b6' : '#c084fc';
-    g.fillRect(e.x - 3, ey - 23 + rearUpY, 6, 4);
-    if (isWindup || isAttack) {
-      g.fillStyle = '#dcfce7';
-      g.fillRect(e.x - 2, ey - 24 + rearUpY, 4, 2);
-    }
+    // Golden Shadowcraft crest ridges & Rubellite/Charoite bioluminescent brood crown
+    g.fillStyle = isWindup && windupPct > 0.5 ? '#fde047' : pal.trim;
+    g.fillRect(Math.round(e.x) - 6 - hoodFlare, Math.round(ey - 19 + rearUpY), 12 + hoodFlare * 2, 3);
+    g.fillStyle = isPhase2 ? pal.gemPrimary : pal.visorGlow;
+    g.fillRect(Math.round(e.x) - 4, Math.round(ey - 23 + rearUpY), 8, 4);
+    g.fillStyle = isWindup || isAttack ? pal.gemCore : pal.gemSecondary;
+    g.fillRect(Math.round(e.x) - 2, Math.round(ey - 15 + rearUpY), 4, 3);
   },
   update(rooms, state: OrionState, e: EnemyEntity, dt: number) {
     tickEnemyTacticalTimers(e, dt);

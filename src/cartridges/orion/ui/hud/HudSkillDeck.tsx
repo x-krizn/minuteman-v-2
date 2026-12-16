@@ -814,6 +814,22 @@ export const HudSkillDeck: React.FC<HudSkillDeckProps> = ({
                 compactRetro ? 'w-6.5 h-6.5 sm:w-7 sm:h-7' : 'w-7 h-7 sm:w-8 sm:h-8'
               } rounded-[1px] border bg-[#090d16]/90 shadow-[1px_1px_0_#020617] flex items-center justify-center transition-transform cursor-pointer ${borderColorClass}`}
             >
+              {/* Active Weapon Hand Indicator Strip (Amber = Main, Cyan = Side, Violet = Aux) */}
+              {isAvailable && skill?.sourceCategory !== 'belt' && (
+                <span
+                  aria-hidden="true"
+                  className={`pointer-events-none absolute bottom-0 inset-x-0 h-[2px] ${
+                    Boolean(state.equipmentSlots?.auxActive && state.equipmentSlots?.slot3 && idx >= 3)
+                      ? 'bg-[#c084fc]'
+                      : idx >= 3 &&
+                          state.equipmentSlots?.slot2 &&
+                          state.equipmentSlots?.mainGrip !== '2h'
+                        ? 'bg-[#38bdf8]'
+                        : 'bg-[#fde047]'
+                  }`}
+                />
+              )}
+
               {/* Remapped Trigger Keycap Badge */}
               <span
                 className={`absolute top-0 left-0.5 text-[9px] font-black leading-none text-[#cbd5e1] ${OUTLINED_TEXT}`}

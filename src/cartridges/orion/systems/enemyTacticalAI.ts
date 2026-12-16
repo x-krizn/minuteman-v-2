@@ -18,7 +18,168 @@ import {
 } from '../types';
 
 /**
- * Compact perception snapshot of the player's live combat posture, momentum, and defensive state.
+ * Tactical reach classification band for an equipped weapon.
+ */
+export type WeaponReachBand =
+  | 'short_melee'
+  | 'standard_melee'
+  | 'long_melee'
+  | 'ranged';
+
+/**
+ * Derived spatial engagement envelope for a weapon (`px` in world space).
+ */
+export interface WeaponSpacingProfile {
+  /** Weapon reach tier used for enemy spacing comparisons. */
+  band: WeaponReachBand;
+  /** Minimum comfortable distance (`px`); stepping closer cramps long weapons or exposes ranged units. */
+  minReachPx: number;
+  /** Sweet-spot distance (`px`) where the wielder prefers to footwork and strike. */
+  idealReachPx: number;
+  /** Outer effective threat radius (`px`) of primary strikes / projectiles. */
+  maxReachPx: number;
+  /** True when the weapon primarily engages at range (bow, bolter, caster, launcher). */
+  isRanged: boolean;
+}
+
+/**
+ * Derives a deterministic `WeaponSpacingProfile` from any weapon ID and optional grip mode (`1h` / `2h`).
+ */
+export function resolveWeaponSpacingProfile(
+  weaponId?: string | null,
+  gripMode?: '1h' | '2h'
+): WeaponSpacingProfile {
+  const id = (weaponId || '').toLowerCase();
+  const wDef = weaponId ? getWeaponDefinition(weaponId) : undefined;
+  const arch = classifyWeaponCombatArchetype(wDef, weaponId || '');
+  const isTwoHand = gripMode === '2h' || wDef?.handing === '2-hand';
+  const cat = (wDef?.category || '').toLowerCase();
+  const cls = (wDef?.weaponClass || '').toLowerCase();
+
+  const isExplicitRangedId =
+    id.includes('bow') ||
+    id.includes('caster') ||
+    id.includes('blaster') ||
+    id.includes('rifle') ||
+    id.includes('pistol') ||
+    id.includes('bolt') ||
+    id.includes('gladius') ||
+    id.includes('staff') ||
+    id.includes('wand') ||
+    id.includes('sling') ||
+    id.includes('crossbow') ||
+    id.includes('launcher') ||
+    id.includes('cannon');
+
+  const isRangedWeapon = wDef
+    ? !arch.isMeleeOrShield || arch.isBow
+    : isExplicitRangedId;
+
+  if (isRangedWeapon) {
+    const isLongRanged =
+      arch.isBow ||
+      cls.includes('greatbow') ||
+      cls.includes('sniper') ||
+      cls.includes('staff') ||
+      cat.includes('bow') ||
+      cat.includes('caster') ||
+      id.includes('longbow') ||
+      id.includes('greatbow');
+    return {
+      band: 'ranged',
+      minReachPx: isLongRanged ? 52 : 44,
+      idealReachPx: isLongRanged ? 88 : 74,
+      maxReachPx: isLongRanged ? 122 : 104,
+      isRanged: true,
+    };
+  }
+
+  const basicMove =
+    wDef?.moveset?.find((mv) => mv.slot === 0) || wDef?.moveset?.[0];
+  const basicMoveRange = Number(basicMove?.range || 0);
+
+  const isLongMelee =
+    arch.isSpearOrPolearm ||
+    arch.isLanceOrPike ||
+    arch.isGreatsword ||
+    cat.includes('spear') ||
+    cat.includes('polearm') ||
+    cls.includes('spear') ||
+    cls.includes('halberd') ||
+    cls.includes('glaive') ||
+    cls.includes('pike') ||
+    cls.includes('partisan') ||
+    cls.includes('lance') ||
+    cls.includes('poleaxe') ||
+    cls.includes('greatsword') ||
+    cls.includes('zweihander') ||
+    cls.includes('greataxe') ||
+    cls.includes('claymore') ||
+    cls.includes('odachi') ||
+    id.includes('spear') ||
+    id.includes('halberd') ||
+    id.includes('lance') ||
+    id.includes('pike') ||
+    id.includes('partisan') ||
+    id.includes('zweihander') ||
+    id.includes('balmung') ||
+    id.includes('excalibur') ||
+    basicMoveRange >= 34;
+
+  if (isLongMelee) {
+    const gripBonus = isTwoHand ? 4 : 0;
+    return {
+      band: 'long_melee',
+      minReachPx: 22,
+      idealReachPx: 33 + gripBonus,
+      maxReachPx: Math.min(48, Math.max(38, basicMoveRange || 38) + gripBonus),
+      isRanged: false,
+    };
+  }
+
+  const isShortMelee =
+    arch.isDaggerOrShortBlade ||
+    arch.isShield ||
+    cls.includes('dagger') ||
+    cls.includes('knife') ||
+    cls.includes('stiletto') ||
+    cls.includes('cinquedea') ||
+    cls.includes('wakizashi') ||
+    cls.includes('khopesh') ||
+    cls.includes('buckler') ||
+    cls.includes('shortsword') ||
+    cls.includes('claw') ||
+    id.includes('dagger') ||
+    id.includes('knife') ||
+    id.includes('cinquedea') ||
+    id.includes('wakizashi') ||
+    id.includes('khopesh') ||
+    id.includes('buckler') ||
+    id.includes('fang') ||
+    (wDef && isPhysicalShieldEquipment(wDef));
+
+  if (isShortMelee) {
+    return {
+      band: 'short_melee',
+      minReachPx: 12,
+      idealReachPx: 20,
+      maxReachPx: 26,
+      isRanged: false,
+    };
+  }
+
+  const gripBonus = isTwoHand ? 3 : 0;
+  return {
+    band: 'standard_melee',
+    minReachPx: 16,
+    idealReachPx: 25 + gripBonus,
+    maxReachPx: Math.min(36, Math.max(28, basicMoveRange || 28) + gripBonus),
+    isRanged: false,
+  };
+}
+
+/**
+ * Compact perception snapshot of the player's live combat posture, momentum, weapon reach, and defensive state.
  */
 export interface PlayerCombatSnapshot {
   /** Player world X coordinate in `px`. */
@@ -49,6 +210,16 @@ export interface PlayerCombatSnapshot {
   isLowHp: boolean;
   /** True when the player is currently staggered or knocked down. */
   isStaggeredOrDown: boolean;
+  /** Canonical ID of the player's currently active weapon hardpoint. */
+  activeWeaponId?: string;
+  /** Derived reach band of the player's active weapon(s). */
+  activeWeaponBand?: WeaponReachBand;
+  /** Ideal spacing distance (`px`) of the player's active weapon(s). */
+  activeWeaponIdealPx?: number;
+  /** Maximum threat reach (`px`) of the player's active weapon(s). */
+  activeWeaponReachPx?: number;
+  /** True when the player's active loadout threatens at range (ranged main, aux launcher active, or bow draw). */
+  playerUsesRanged?: boolean;
 }
 
 /**
@@ -131,6 +302,26 @@ export interface EnemyTacticalContext {
   comboChainPending?: EnemyTacticalManeuverId | null;
   /** Remaining cooldown in seconds before a boss may summon additional broodlings. */
   broodSummonCd?: number;
+  /** Number of nearby hostile combatants currently winding up or executing a melee strike (attack-token gate). */
+  activeAllyMeleeAttackers?: number;
+  /** Number of nearby hostile combatants currently winding up or firing a ranged shot/volley. */
+  activeAllyRangedAttackers?: number;
+  /** Closest same-faction ally actively channeling a stationary Mend Flask (prioritized for Warrior screening). */
+  channelingHealAlly?: NearbyAllyInfo | null;
+  /** Remaining finite self-mend flask charges on this enemy (`1` for Orc Scouts; `0` once spent). */
+  healCharges?: number;
+  /** Remaining lockout seconds after hit/interrupt before another Mend Flask cast may begin. */
+  healLockoutTimer?: number;
+  /** Remaining seconds since this enemy last took damage (prevents mid-combo healing). */
+  recentDamageTimer?: number;
+  /** Enemy's own equipped weapon spacing band. */
+  ownWeaponBand?: WeaponReachBand;
+  /** Enemy's minimum comfortable engagement distance (`px`). */
+  ownWeaponMinPx?: number;
+  /** Enemy's ideal sweet-spot engagement distance (`px`). */
+  ownWeaponIdealPx?: number;
+  /** Enemy's effective outer weapon reach (`px`). */
+  ownWeaponReachPx?: number;
 }
 
 /**
@@ -272,6 +463,12 @@ export function evaluateEnemyTacticalDecision(
   const feats = new Set(ctx.activeFeats);
   const isGorgath = Boolean(ctx.spawnKey?.includes('bog_relic_boss_3'));
   const canAttack = ctx.attackCd <= 0;
+  // Squad Attack-Token Coordinator: at most 1 standard melee striker at a time, and ranged fire staggers off-beat
+  const hasMeleeAttackToken = (ctx.activeAllyMeleeAttackers ?? 0) < 1;
+  const hasRangedAttackToken =
+    (ctx.activeAllyRangedAttackers ?? 0) < 1 && (ctx.activeAllyMeleeAttackers ?? 0) < 1;
+  const canMeleeAttack = canAttack && hasMeleeAttackToken;
+  const canRangedAttack = canAttack && hasRangedAttackToken;
   const playerRushingUs =
     !ctx.targetIsNpc &&
     player.isChargingOrDashing &&
@@ -281,22 +478,69 @@ export function evaluateEnemyTacticalDecision(
     !ctx.targetIsNpc &&
     (player.isShieldBroken || player.isStaggeredOrDown || player.isLowHp);
 
+  // Dual-Sided Weapon Spacing Analysis (Enemy Own Reach vs Player Active Weapon Reach)
+  const fallbackEnemySpacing = ctx.loadout?.mainWeaponId
+    ? resolveWeaponSpacingProfile(ctx.loadout.mainWeaponId)
+    : ctx.hasMainRanged
+      ? { band: 'ranged' as WeaponReachBand, minReachPx: 46, idealReachPx: 78, maxReachPx: 108, isRanged: true }
+      : ctx.enemyType === 'camelot_knight' ||
+          ctx.enemyType === 'percival_knight' ||
+          ctx.enemyType === 'tristan_knight' ||
+          ctx.enemyType === 'bors_knight'
+        ? { band: 'long_melee' as WeaponReachBand, minReachPx: 22, idealReachPx: 33, maxReachPx: 40, isRanged: false }
+        : ctx.enemyType === 'bog_crawler'
+          ? { band: 'short_melee' as WeaponReachBand, minReachPx: 12, idealReachPx: 21, maxReachPx: 27, isRanged: false }
+          : { band: 'standard_melee' as WeaponReachBand, minReachPx: 16, idealReachPx: 26, maxReachPx: 33, isRanged: false };
+
+  const ownBand = ctx.ownWeaponBand ?? fallbackEnemySpacing.band;
+  const ownMinReach = ctx.ownWeaponMinPx ?? fallbackEnemySpacing.minReachPx;
+  const ownIdealReach = ctx.ownWeaponIdealPx ?? fallbackEnemySpacing.idealReachPx;
+  const ownMaxReach = ctx.ownWeaponReachPx ?? fallbackEnemySpacing.maxReachPx;
+  const enemyIsRanged = ownBand === 'ranged' || ctx.hasMainRanged;
+
+  const playerIsRanged = Boolean(
+    !ctx.targetIsNpc &&
+      (player.playerUsesRanged ||
+        player.activeWeaponBand === 'ranged' ||
+        player.isDrawingBowOrRanged)
+  );
+  const playerMaxReach = !ctx.targetIsNpc
+    ? player.activeWeaponReachPx ?? (playerIsRanged ? 98 : 28)
+    : 24;
+  // Enemy is out-ranged when player's active weapon significantly exceeds enemy's own reach
+  const enemyOutRangedByPlayer =
+    !ctx.targetIsNpc && !enemyIsRanged && (playerIsRanged || playerMaxReach > ownMaxReach + 6);
+  // Enemy holds reach advantage when its weapon comfortably out-reaches the player's active weapon
+  const enemyOutReachesPlayer =
+    !ctx.targetIsNpc && !playerIsRanged && ownMaxReach > playerMaxReach + 6;
+  // Sweet-spot target distance: match ideal reach; if holding reach advantage, zone just outside player's tip
+  const desiredMeleeSpacingPx = enemyOutReachesPlayer
+    ? Math.min(ownMaxReach - 2, Math.max(ownIdealReach, playerMaxReach + 7))
+    : ownIdealReach;
+  // Ranged danger-close threshold expands when facing long-reach player melee weapons (spears/greatswords)
+  const rangedDangerClosePx = Math.max(44, Math.min(68, playerMaxReach + 16));
+  const rangedIdealMaxPx = Math.max(84, Math.min(ownMaxReach - 6, playerMaxReach + 52));
+
   // Determine whether shield-bearing enemies should raise frontal Physical Guard
   const raisePhysicalGuard =
     ctx.hasPhysicalShield &&
     !ctx.targetIsNpc &&
     (player.isDrawingBowOrRanged ||
+      (enemyOutRangedByPlayer && playerIsRanged && dist > ownMaxReach && dist < 120) ||
       playerRushingUs ||
-      (player.isAttackingOrRecovering && dist <= 46) ||
+      (player.isAttackingOrRecovering && dist <= Math.max(46, playerMaxReach + 12)) ||
       (ctx.faction === 'camelot' && dist > 38 && dist < 110 && player.isDrawingBowOrRanged));
 
   // ─── 1. BOG CRAWLER (Æther Ambush Predator · Flanking + Aux Bandolier) ─────
   if (ctx.enemyType === 'bog_crawler') {
-    if (canAttack) {
-      // Ambush pounce when player turns away, draws bow, heals/low HP, or breaks shield
+    if (canMeleeAttack) {
+      // Ambush pounce when player turns away, draws bow, out-ranges crawler, heals/low HP, or breaks shield
       if (
-        dist <= 44 &&
-        (playerFacingAway || player.isDrawingBowOrRanged || playerVulnerable) &&
+        dist <= Math.max(46, ownMaxReach + 20) &&
+        (playerFacingAway ||
+          player.isDrawingBowOrRanged ||
+          enemyOutRangedByPlayer ||
+          playerVulnerable) &&
         isManeuverReady(ctx.cooldowns, 'flank_ambush')
       ) {
         return {
@@ -307,11 +551,11 @@ export function evaluateEnemyTacticalDecision(
           raisePhysicalGuard: false,
           maneuver: {
             id: 'flank_ambush',
-            tellDurationSec: 0.58,
+            tellDurationSec: 0.62,
             attackDurationSec: 0.22,
-            recoveryDurationSec: 0.52,
-            maneuverCooldownSec: 5.0,
-            attackCooldownSec: 2.1,
+            recoveryDurationSec: 0.72,
+            maneuverCooldownSec: 5.2,
+            attackCooldownSec: 2.25,
             damageMult: 1.2,
             impulseMult: 1.25,
             tellColor: '#fbbf24',
@@ -319,35 +563,8 @@ export function evaluateEnemyTacticalDecision(
           },
         };
       }
-      // Mid-range rotary bandolier dart scatter when player kites
-      if (
-        ctx.hasAuxRangedCarrier &&
-        dist >= 44 &&
-        dist <= 88 &&
-        isManeuverReady(ctx.cooldowns, 'aux_volley')
-      ) {
-        return {
-          intent: 'attack',
-          moveDirX: 0,
-          moveDirY: 0,
-          moveSpeedMult: 0,
-          raisePhysicalGuard: false,
-          maneuver: {
-            id: 'aux_volley',
-            tellDurationSec: 0.64,
-            attackDurationSec: 0.18,
-            recoveryDurationSec: 0.5,
-            maneuverCooldownSec: 5.5,
-            attackCooldownSec: 2.2,
-            damageMult: 0.72,
-            impulseMult: 0.75,
-            tellColor: '#f59e0b',
-            angle,
-          },
-        };
-      }
-      // Standard mandible/khopesh lunge
-      if (dist <= 28) {
+      // Standard mandible/khopesh lunge aligned to own weapon reach
+      if (dist <= Math.max(28, ownMaxReach + 2)) {
         return {
           intent: 'attack',
           moveDirX: 0,
@@ -356,9 +573,9 @@ export function evaluateEnemyTacticalDecision(
           raisePhysicalGuard: false,
           maneuver: {
             id: 'primary_strike',
-            tellDurationSec: 0.66,
+            tellDurationSec: 0.68,
             attackDurationSec: 0.2,
-            recoveryDurationSec: 0.58,
+            recoveryDurationSec: 0.66,
             maneuverCooldownSec: 0,
             attackCooldownSec: 2.35,
             damageMult: 1.0,
@@ -368,6 +585,51 @@ export function evaluateEnemyTacticalDecision(
           },
         };
       }
+    }
+
+    // Mid-range rotary bandolier dart scatter when player kites (obeys ranged stagger token)
+    if (
+      canRangedAttack &&
+      ctx.hasAuxRangedCarrier &&
+      dist >= 46 &&
+      dist <= 90 &&
+      isManeuverReady(ctx.cooldowns, 'aux_volley')
+    ) {
+      return {
+        intent: 'attack',
+        moveDirX: 0,
+        moveDirY: 0,
+        moveSpeedMult: 0,
+        raisePhysicalGuard: false,
+        maneuver: {
+          id: 'aux_volley',
+          tellDurationSec: 0.66,
+          attackDurationSec: 0.18,
+          recoveryDurationSec: 0.62,
+          maneuverCooldownSec: 5.8,
+          attackCooldownSec: 2.3,
+          damageMult: 0.72,
+          impulseMult: 0.75,
+          tellColor: '#f59e0b',
+          angle,
+        },
+      };
+    }
+
+    // Waiting for squad melee token: orbit wide on the flank outside player weapon tip
+    if (!hasMeleeAttackToken && dist < Math.max(56, playerMaxReach + 18)) {
+      const holdBackDist = Math.max(38, Math.min(54, playerMaxReach + 10));
+      const holdVec = normalizeVec(
+        perpX * 0.92 + (dist < holdBackDist ? -dirX * 0.48 : dirX * 0.18),
+        perpY * 0.92 + (dist < holdBackDist ? -dirY * 0.48 : dirY * 0.18)
+      );
+      return {
+        intent: 'flank',
+        moveDirX: holdVec.nx,
+        moveDirY: holdVec.ny,
+        moveSpeedMult: 0.96,
+        raisePhysicalGuard: false,
+      };
     }
 
     // Evade frontal high-momentum charges by skittering diagonally to flank
@@ -382,15 +644,30 @@ export function evaluateEnemyTacticalDecision(
       };
     }
 
-    // Approach along a predatory curving flank arc rather than straight line
+    // Pressure out-ranged player: aggressively weave inward to jam bows, casters, and long polearms
+    if (enemyOutRangedByPlayer && dist > ownIdealReach) {
+      const rushVec = normalizeVec(
+        dirX * 0.88 + perpX * (playerIsRanged ? 0.42 : 0.32),
+        dirY * 0.88 + perpY * (playerIsRanged ? 0.42 : 0.32)
+      );
+      return {
+        intent: 'engage',
+        moveDirX: rushVec.nx,
+        moveDirY: rushVec.ny,
+        moveSpeedMult: player.isDrawingBowOrRanged || player.isAttackingOrRecovering ? 1.28 : 1.18,
+        raisePhysicalGuard: false,
+      };
+    }
+
+    // Approach along a predatory curving flank arc toward ideal weapon spacing
     const flankVec = normalizeVec(
       dirX * 0.78 + perpX * (dist < 48 ? 0.62 : 0.35),
       dirY * 0.78 + perpY * (dist < 48 ? 0.62 : 0.35)
     );
     return {
       intent: dist < 48 ? 'flank' : 'engage',
-      moveDirX: dist > 17 ? flankVec.nx : perpX,
-      moveDirY: dist > 17 ? flankVec.ny : perpY,
+      moveDirX: dist > Math.max(17, ownMinReach) ? flankVec.nx : perpX,
+      moveDirY: dist > Math.max(17, ownMinReach) ? flankVec.ny : perpY,
       moveSpeedMult: playerFacingAway ? 1.18 : 1.0,
       raisePhysicalGuard: false,
     };
@@ -398,7 +675,7 @@ export function evaluateEnemyTacticalDecision(
 
   // ─── 2. BOG WURM (Mire Water-Ambush Apex · Surge + Corrosive Spit) ────────
   if (ctx.enemyType === 'bog_wurm') {
-    if (canAttack) {
+    if (canMeleeAttack) {
       // Water-empowered mire surge when emerging or near water tiles
       if (
         dist <= 44 &&
@@ -413,43 +690,16 @@ export function evaluateEnemyTacticalDecision(
           raisePhysicalGuard: false,
           maneuver: {
             id: 'mire_surge',
-            tellDurationSec: 0.7,
+            tellDurationSec: 0.74,
             attackDurationSec: 0.25,
-            recoveryDurationSec: 0.62,
-            maneuverCooldownSec: 5.5,
-            attackCooldownSec: 2.4,
+            recoveryDurationSec: 0.78,
+            maneuverCooldownSec: 5.8,
+            attackCooldownSec: 2.5,
             damageMult: 1.22,
             impulseMult: 1.38,
-            tellColor: '#34d399',
+            tellColor: '#38bdf8',
             angle,
             tellLabel: 'MIRE SURGE',
-          },
-        };
-      }
-      // Corrosive spit when player camps at range or holds frontal block
-      if (
-        dist >= 36 &&
-        dist <= 104 &&
-        (player.isBlocking || player.isDrawingBowOrRanged || dist >= 48) &&
-        isManeuverReady(ctx.cooldowns, 'corrosive_spit')
-      ) {
-        return {
-          intent: 'attack',
-          moveDirX: 0,
-          moveDirY: 0,
-          moveSpeedMult: 0,
-          raisePhysicalGuard: false,
-          maneuver: {
-            id: 'corrosive_spit',
-            tellDurationSec: 0.72,
-            attackDurationSec: 0.2,
-            recoveryDurationSec: 0.56,
-            maneuverCooldownSec: 4.6,
-            attackCooldownSec: 2.35,
-            damageMult: 0.85,
-            impulseMult: 0.85,
-            tellColor: '#4ade80',
-            angle,
           },
         };
       }
@@ -464,16 +714,56 @@ export function evaluateEnemyTacticalDecision(
             id: 'primary_strike',
             tellDurationSec: 0.76,
             attackDurationSec: 0.22,
-            recoveryDurationSec: 0.65,
+            recoveryDurationSec: 0.72,
             maneuverCooldownSec: 0,
-            attackCooldownSec: 2.5,
+            attackCooldownSec: 2.55,
             damageMult: 1.0,
             impulseMult: 1.1,
-            tellColor: '#34d399',
+            tellColor: '#38bdf8',
             angle,
           },
         };
       }
+    }
+
+    // Corrosive spit when player camps at range or holds frontal block (obeys ranged stagger token)
+    if (
+      canRangedAttack &&
+      dist >= 38 &&
+      dist <= 104 &&
+      (player.isBlocking || player.isDrawingBowOrRanged || dist >= 48) &&
+      isManeuverReady(ctx.cooldowns, 'corrosive_spit')
+    ) {
+      return {
+        intent: 'attack',
+        moveDirX: 0,
+        moveDirY: 0,
+        moveSpeedMult: 0,
+        raisePhysicalGuard: false,
+        maneuver: {
+          id: 'corrosive_spit',
+          tellDurationSec: 0.74,
+          attackDurationSec: 0.2,
+          recoveryDurationSec: 0.68,
+          maneuverCooldownSec: 5.0,
+          attackCooldownSec: 2.45,
+          damageMult: 0.85,
+          impulseMult: 0.85,
+          tellColor: '#4ade80',
+          angle,
+        },
+      };
+    }
+
+    // If an ally already holds the melee token, circle in water or hold mid-distance rather than stacking hitboxes
+    if (!hasMeleeAttackToken && dist < 52) {
+      return {
+        intent: 'flank',
+        moveDirX: perpX,
+        moveDirY: perpY,
+        moveSpeedMult: 0.82,
+        raisePhysicalGuard: false,
+      };
     }
 
     return {
@@ -844,62 +1134,96 @@ export function evaluateEnemyTacticalDecision(
     };
   }
 
-  // ─── 3. ORC SCOUT (Novarin Skirmisher · Suppression Burst + Screen Retreat)
+  // ─── 3. ORC SCOUT (Novarin Skirmisher · Off-Beat Volley + 1-Use Stationary Mend Flask)
   if (ctx.enemyType === 'orc_scout') {
-    const isHurt = ctx.hpRatio < 0.6;
-    // Wounded Scout retreats behind a nearby Orc Warrior (or away from threat) to mend
-    if (isHurt && dist < 80) {
-      // If rushed point-blank while trying to mend, snap a desperate suppression burst first
-      if (
-        canAttack &&
-        dist <= 38 &&
-        isManeuverReady(ctx.cooldowns, 'suppression_burst')
-      ) {
+    const hasFlaskCharge = (ctx.healCharges ?? 0) > 0;
+    const canStartFlask =
+      hasFlaskCharge &&
+      ctx.hpRatio < 0.55 &&
+      (ctx.healLockoutTimer ?? 0) <= 0 &&
+      (ctx.recentDamageTimer ?? 0) <= 0;
+
+    // 1 finite stationary Mend Flask cast: NEVER heals while moving; must space out first, then commit stationary
+    if (canStartFlask) {
+      const behindVanguard =
+        Boolean(ctx.vanguardAlly) &&
+        ctx.vanguardAlly!.dist < 56 &&
+        dist >= 34;
+      if (dist >= 48 || behindVanguard) {
         return {
-          intent: 'attack',
+          intent: 'retreat_heal',
           moveDirX: 0,
           moveDirY: 0,
           moveSpeedMult: 0,
           raisePhysicalGuard: false,
           maneuver: {
-            id: 'suppression_burst',
-            tellDurationSec: 0.58,
-            attackDurationSec: 0.18,
-            recoveryDurationSec: 0.48,
-            maneuverCooldownSec: 5.2,
-            attackCooldownSec: 2.3,
-            damageMult: 0.78,
-            impulseMult: 0.85,
-            tellColor: '#fb923c',
+            id: 'flask_mend',
+            tellDurationSec: 1.15,
+            attackDurationSec: 0.14,
+            recoveryDurationSec: 0.42,
+            maneuverCooldownSec: 8.0,
+            attackCooldownSec: 1.8,
+            damageMult: 0,
+            impulseMult: 0,
+            tellColor: '#4ade80',
             angle,
+            tellLabel: 'MEND FLASK',
           },
         };
       }
-      // Prefer slipping behind a living Orc Warrior ally if one is nearby
+
+      // Too close to safely drink: disengage behind a living Orc Warrior or away from threat (0 HP healed while moving)
       if (ctx.vanguardAlly && ctx.vanguardAlly.dist < 110) {
-        const behindAllyX = ctx.vanguardAlly.x - dirX * 22;
-        const behindAllyY = ctx.vanguardAlly.y - dirY * 22;
+        const behindAllyX = ctx.vanguardAlly.x - dirX * 26;
+        const behindAllyY = ctx.vanguardAlly.y - dirY * 26;
         const ret = normalizeVec(behindAllyX - ctx.x, behindAllyY - ctx.y);
         return {
-          intent: 'retreat_heal',
+          intent: 'kite',
           moveDirX: ret.nx,
           moveDirY: ret.ny,
-          moveSpeedMult: 1.15,
+          moveSpeedMult: 1.12,
           raisePhysicalGuard: false,
         };
       }
       return {
-        intent: 'retreat_heal',
+        intent: 'kite',
         moveDirX: -dirX,
         moveDirY: -dirY,
-        moveSpeedMult: 1.12,
+        moveSpeedMult: 1.08,
         raisePhysicalGuard: false,
       };
     }
 
-    // Trigger rapid 3-arrow suppression fan when player draws bow, breaks shield, or charges
+    // Close-quarters snap suppression burst when rushed point-blank (obeys ranged stagger token)
     if (
-      canAttack &&
+      canRangedAttack &&
+      dist <= 40 &&
+      isManeuverReady(ctx.cooldowns, 'suppression_burst')
+    ) {
+      return {
+        intent: 'attack',
+        moveDirX: 0,
+        moveDirY: 0,
+        moveSpeedMult: 0,
+        raisePhysicalGuard: false,
+        maneuver: {
+          id: 'suppression_burst',
+          tellDurationSec: 0.62,
+          attackDurationSec: 0.18,
+          recoveryDurationSec: 0.58,
+          maneuverCooldownSec: 5.5,
+          attackCooldownSec: 2.4,
+          damageMult: 0.76,
+          impulseMult: 0.82,
+          tellColor: '#fb923c',
+          angle,
+        },
+      };
+    }
+
+    // Trigger rapid 3-arrow suppression fan on off-beat when player draws bow, breaks shield, or charges
+    if (
+      canRangedAttack &&
       dist <= 104 &&
       (player.isDrawingBowOrRanged || playerVulnerable || playerRushingUs) &&
       (feats.has('suppression_chainfire') || feats.has('mounted_archer_specialist')) &&
@@ -913,11 +1237,11 @@ export function evaluateEnemyTacticalDecision(
         raisePhysicalGuard: false,
         maneuver: {
           id: 'suppression_burst',
-          tellDurationSec: 0.64,
+          tellDurationSec: 0.68,
           attackDurationSec: 0.2,
-          recoveryDurationSec: 0.54,
-          maneuverCooldownSec: 5.0,
-          attackCooldownSec: 2.5,
+          recoveryDurationSec: 0.62,
+          maneuverCooldownSec: 5.4,
+          attackCooldownSec: 2.6,
           damageMult: 0.78,
           impulseMult: 0.85,
           tellColor: '#f97316',
@@ -926,7 +1250,8 @@ export function evaluateEnemyTacticalDecision(
       };
     }
 
-    if (canAttack && dist <= 98) {
+    // Disciplined aimed shot staggered off-beat from frontline Warrior swings
+    if (canRangedAttack && dist <= 98) {
       return {
         intent: 'attack',
         moveDirX: 0,
@@ -935,11 +1260,11 @@ export function evaluateEnemyTacticalDecision(
         raisePhysicalGuard: false,
         maneuver: {
           id: 'primary_strike',
-          tellDurationSec: 0.66,
+          tellDurationSec: 0.68,
           attackDurationSec: 0.18,
-          recoveryDurationSec: 0.52,
+          recoveryDurationSec: 0.58,
           maneuverCooldownSec: 0,
-          attackCooldownSec: 2.55,
+          attackCooldownSec: 2.6,
           damageMult: 1.0,
           impulseMult: 1.0,
           tellColor: '#fb923c',
@@ -948,25 +1273,25 @@ export function evaluateEnemyTacticalDecision(
       };
     }
 
-    // Backstep diagonally away from incoming dashes/charges
-    if ((playerRushingUs && dist < 64) || dist < 44) {
+    // Weapon-spacing kite: respect player's active melee weapon reach (extra buffer vs spears/greatswords)
+    if ((playerRushingUs && dist < Math.max(64, rangedDangerClosePx + 14)) || dist < rangedDangerClosePx) {
       const kiteVec = normalizeVec(-dirX * 0.8 + perpX * 0.6, -dirY * 0.8 + perpY * 0.6);
       return {
         intent: 'kite',
         moveDirX: kiteVec.nx,
         moveDirY: kiteVec.ny,
-        moveSpeedMult: playerRushingUs ? 1.24 : 0.92,
+        moveSpeedMult: playerRushingUs ? 1.2 : 0.96,
         raisePhysicalGuard: false,
       };
     }
 
-    if (dist > 84) {
+    if (dist > rangedIdealMaxPx) {
       const adv = normalizeVec(dirX * 0.85 + perpX * 0.35, dirY * 0.85 + perpY * 0.35);
       return {
         intent: 'engage',
         moveDirX: adv.nx,
         moveDirY: adv.ny,
-        moveSpeedMult: 0.86,
+        moveSpeedMult: playerIsRanged ? 1.02 : 0.88,
         raisePhysicalGuard: false,
       };
     }
@@ -975,34 +1300,38 @@ export function evaluateEnemyTacticalDecision(
       intent: 'flank',
       moveDirX: perpX,
       moveDirY: perpY,
-      moveSpeedMult: 0.72,
+      moveSpeedMult: 0.78,
       raisePhysicalGuard: false,
     };
   }
 
   // ─── 4. ORC WARRIOR & MIRE CHIEFTAIN GORGATH (Ichor Raider / Iron Tarkhan) ─
   if (ctx.enemyType === 'orc_warrior') {
-    // Lore: Actively screen wounded Orc Scouts by stepping between threat and scout
+    const screenTarget = ctx.channelingHealAlly || ctx.woundedAlly;
+    // Lore & Duo Role: Actively body-block between player and a channeling/wounded Orc Scout with shield raised
     if (
-      ctx.woundedAlly &&
-      ctx.woundedAlly.type === 'orc_scout' &&
-      dist > 34
+      screenTarget &&
+      screenTarget.type === 'orc_scout' &&
+      dist > 30
     ) {
-      const midX = (ctx.woundedAlly.x + ctx.targetX) * 0.5;
-      const midY = (ctx.woundedAlly.y + ctx.targetY) * 0.5;
+      const midX = (screenTarget.x + ctx.targetX) * 0.5;
+      const midY = (screenTarget.y + ctx.targetY) * 0.5;
       const toScreen = normalizeVec(midX - ctx.x, midY - ctx.y);
       if (Math.hypot(midX - ctx.x, midY - ctx.y) > 10) {
         return {
           intent: 'screen_ally',
           moveDirX: toScreen.nx,
           moveDirY: toScreen.ny,
-          moveSpeedMult: 1.15,
-          raisePhysicalGuard: false,
+          moveSpeedMult: ctx.channelingHealAlly ? 1.22 : 1.12,
+          raisePhysicalGuard: true,
         };
       }
     }
 
-    if (canAttack) {
+    const warriorCanMelee = isGorgath ? canAttack : canMeleeAttack;
+    const warriorCanRanged = isGorgath ? canAttack : canRangedAttack;
+
+    if (warriorCanMelee) {
       // Gorgath signature feat: Avalanche Surge (rush + shockwave + ordnance)
       if (
         (isGorgath || feats.has('avalanche_surge')) &&
@@ -1020,7 +1349,7 @@ export function evaluateEnemyTacticalDecision(
             id: 'avalanche_surge',
             tellDurationSec: 0.86,
             attackDurationSec: 0.28,
-            recoveryDurationSec: 0.72,
+            recoveryDurationSec: 0.78,
             maneuverCooldownSec: 7.0,
             attackCooldownSec: 2.5,
             damageMult: 1.25,
@@ -1032,11 +1361,11 @@ export function evaluateEnemyTacticalDecision(
         };
       }
 
-      // Block-breaker heavy chop when player turtles behind Mode A guard
+      // Block-breaker heavy overhead chop with distinct crimson telegraph & generous punish window on whiff
       if (
         dist <= 40 &&
         !ctx.targetIsNpc &&
-        player.isBlocking &&
+        (player.isBlocking || playerVulnerable) &&
         isManeuverReady(ctx.cooldowns, 'guard_break_slam')
       ) {
         return {
@@ -1047,51 +1376,22 @@ export function evaluateEnemyTacticalDecision(
           raisePhysicalGuard: false,
           maneuver: {
             id: 'guard_break_slam',
-            tellDurationSec: 0.84,
+            tellDurationSec: 0.88,
             attackDurationSec: 0.24,
-            recoveryDurationSec: 0.68,
-            maneuverCooldownSec: 5.0,
-            attackCooldownSec: 2.45,
+            recoveryDurationSec: 0.82,
+            maneuverCooldownSec: 5.4,
+            attackCooldownSec: 2.55,
             damageMult: 1.2,
             impulseMult: 1.52,
-            tellColor: '#f97316',
+            tellColor: '#ef4444',
             angle,
             tellLabel: 'GUARD CRUSH',
           },
         };
       }
 
-      // Dorsal Carrier/Launcher volley when player kites at mid-range or draws bow
-      if (
-        ctx.hasAuxRangedCarrier &&
-        dist >= 46 &&
-        dist <= 108 &&
-        isManeuverReady(ctx.cooldowns, 'aux_volley')
-      ) {
-        return {
-          intent: 'attack',
-          moveDirX: 0,
-          moveDirY: 0,
-          moveSpeedMult: 0,
-          raisePhysicalGuard: false,
-          maneuver: {
-            id: 'aux_volley',
-            tellDurationSec: 0.76,
-            attackDurationSec: 0.22,
-            recoveryDurationSec: 0.56,
-            maneuverCooldownSec: isGorgath ? 4.8 : 5.8,
-            attackCooldownSec: 2.35,
-            damageMult: isGorgath ? 0.92 : 0.78,
-            impulseMult: 1.1,
-            tellColor: '#fb923c',
-            angle,
-            tellLabel: isGorgath ? 'AVALANCHE SALVO' : undefined,
-          },
-        };
-      }
-
-      // Standard Skjaldborg axe cleave
-      if (dist <= 32) {
+      // Standard Skjaldborg axe cleave aligned to own weapon reach
+      if (dist <= Math.max(32, ownMaxReach)) {
         return {
           intent: 'attack',
           moveDirX: 0,
@@ -1102,9 +1402,9 @@ export function evaluateEnemyTacticalDecision(
             id: 'primary_strike',
             tellDurationSec: 0.76,
             attackDurationSec: 0.24,
-            recoveryDurationSec: 0.65,
+            recoveryDurationSec: 0.7,
             maneuverCooldownSec: 0,
-            attackCooldownSec: 2.45,
+            attackCooldownSec: 2.5,
             damageMult: 1.0,
             impulseMult: 1.15,
             tellColor: '#f97316',
@@ -1114,24 +1414,125 @@ export function evaluateEnemyTacticalDecision(
       }
     }
 
+    // Dorsal Carrier/Launcher volley when player kites at mid-range (obeys ranged stagger token)
+    if (
+      warriorCanRanged &&
+      ctx.hasAuxRangedCarrier &&
+      dist >= 48 &&
+      dist <= 108 &&
+      isManeuverReady(ctx.cooldowns, 'aux_volley')
+    ) {
+      return {
+        intent: 'attack',
+        moveDirX: 0,
+        moveDirY: 0,
+        moveSpeedMult: 0,
+        raisePhysicalGuard: false,
+        maneuver: {
+          id: 'aux_volley',
+          tellDurationSec: 0.78,
+          attackDurationSec: 0.22,
+          recoveryDurationSec: 0.64,
+          maneuverCooldownSec: isGorgath ? 4.8 : 6.0,
+          attackCooldownSec: 2.45,
+          damageMult: isGorgath ? 0.92 : 0.78,
+          impulseMult: 1.1,
+          tellColor: '#fb923c',
+          angle,
+          tellLabel: isGorgath ? 'AVALANCHE SALVO' : undefined,
+        },
+      };
+    }
+
+    // If an ally holds the melee token, brace behind shield and hold outside player's tip
+    if (!isGorgath && !hasMeleeAttackToken && dist < Math.max(52, playerMaxReach + 16)) {
+      const braceVec = normalizeVec(
+        perpX * 0.88 + (dist < playerMaxReach + 6 ? -dirX * 0.42 : 0),
+        perpY * 0.88 + (dist < playerMaxReach + 6 ? -dirY * 0.42 : 0)
+      );
+      return {
+        intent: 'hold_guard',
+        moveDirX: braceVec.nx,
+        moveDirY: braceVec.ny,
+        moveSpeedMult: 0.72,
+        raisePhysicalGuard: ctx.hasPhysicalShield,
+      };
+    }
+
+    // Weapon-spacing pressure when out-ranged by player (bows/casters/spears): advance angled behind shield
+    if (enemyOutRangedByPlayer && dist > ownIdealReach) {
+      const pressVec = normalizeVec(dirX * 0.9 + perpX * 0.34, dirY * 0.9 + perpY * 0.34);
+      return {
+        intent: raisePhysicalGuard ? 'hold_guard' : 'engage',
+        moveDirX: pressVec.nx,
+        moveDirY: pressVec.ny,
+        moveSpeedMult: raisePhysicalGuard ? 0.94 : 1.18,
+        raisePhysicalGuard,
+      };
+    }
+
+    // Match ideal sweet-spot reach when holding weapon reach advantage
+    if (enemyOutReachesPlayer && dist < ownMinReach) {
+      const spaceBack = normalizeVec(-dirX * 0.6 + perpX * 0.78, -dirY * 0.6 + perpY * 0.78);
+      return {
+        intent: 'flank',
+        moveDirX: spaceBack.nx,
+        moveDirY: spaceBack.ny,
+        moveSpeedMult: 0.9,
+        raisePhysicalGuard,
+      };
+    }
+
     return {
-      intent: 'engage',
-      moveDirX: dist > 18 ? dirX : 0,
-      moveDirY: dist > 18 ? dirY : 0,
-      moveSpeedMult: playerVulnerable ? 1.16 : 1.0,
-      raisePhysicalGuard: false,
+      intent: raisePhysicalGuard ? 'hold_guard' : 'engage',
+      moveDirX: dist > desiredMeleeSpacingPx - 4 ? dirX : perpX * 0.65,
+      moveDirY: dist > desiredMeleeSpacingPx - 4 ? dirY : perpY * 0.65,
+      moveSpeedMult: raisePhysicalGuard ? 0.78 : playerVulnerable ? 1.14 : 1.0,
+      raisePhysicalGuard,
     };
   }
 
-  // ─── 5. CAMELOT KNIGHT-ERRANT (Mana Phalanx · Shield Charge + Plumbata) ───
+  // ─── 5. CAMELOT KNIGHT-ERRANT (Mana Phalanx · Shield Charge + Counter Lunge + Plumbata)
   if (ctx.enemyType === 'camelot_knight') {
-    if (canAttack) {
-      // Shield Charge feat to punish passive blocking or close mid-range bow draws
+    if (canMeleeAttack) {
+      // Disciplined counter-lunge when the pilot overcommits in close quarters
+      if (
+        dist <= 40 &&
+        !ctx.targetIsNpc &&
+        player.isAttackingOrRecovering &&
+        isManeuverReady(ctx.cooldowns, 'counter_lunge')
+      ) {
+        return {
+          intent: 'attack',
+          moveDirX: 0,
+          moveDirY: 0,
+          moveSpeedMult: 0,
+          raisePhysicalGuard: true,
+          maneuver: {
+            id: 'counter_lunge',
+            tellDurationSec: 0.68,
+            attackDurationSec: 0.22,
+            recoveryDurationSec: 0.78,
+            maneuverCooldownSec: 5.2,
+            attackCooldownSec: 2.4,
+            damageMult: 1.15,
+            impulseMult: 1.25,
+            tellColor: '#93c5fd',
+            angle,
+            tellLabel: 'RIPOSTE',
+          },
+        };
+      }
+
+      // Shield Charge feat to punish passive blocking, bow draws, or out-ranging players
       if (
         feats.has('md_1_2_shield_bash') &&
         dist >= 30 &&
         dist <= 76 &&
-        (player.isBlocking || player.isDrawingBowOrRanged || playerVulnerable) &&
+        (player.isBlocking ||
+          player.isDrawingBowOrRanged ||
+          enemyOutRangedByPlayer ||
+          playerVulnerable) &&
         isManeuverReady(ctx.cooldowns, 'shield_charge')
       ) {
         return {
@@ -1142,11 +1543,11 @@ export function evaluateEnemyTacticalDecision(
           raisePhysicalGuard: true,
           maneuver: {
             id: 'shield_charge',
-            tellDurationSec: 0.78,
+            tellDurationSec: 0.8,
             attackDurationSec: 0.26,
-            recoveryDurationSec: 0.66,
-            maneuverCooldownSec: 5.5,
-            attackCooldownSec: 2.4,
+            recoveryDurationSec: 0.82,
+            maneuverCooldownSec: 5.8,
+            attackCooldownSec: 2.5,
             damageMult: 1.12,
             impulseMult: 1.48,
             tellColor: '#60a5fa',
@@ -1156,35 +1557,7 @@ export function evaluateEnemyTacticalDecision(
         };
       }
 
-      // Dorsal Plumbata darts when player kites beyond spear reach
-      if (
-        ctx.hasAuxRangedCarrier &&
-        dist >= 50 &&
-        dist <= 110 &&
-        isManeuverReady(ctx.cooldowns, 'aux_volley')
-      ) {
-        return {
-          intent: 'attack',
-          moveDirX: 0,
-          moveDirY: 0,
-          moveSpeedMult: 0,
-          raisePhysicalGuard: true,
-          maneuver: {
-            id: 'aux_volley',
-            tellDurationSec: 0.68,
-            attackDurationSec: 0.2,
-            recoveryDurationSec: 0.54,
-            maneuverCooldownSec: 5.2,
-            attackCooldownSec: 2.35,
-            damageMult: 0.76,
-            impulseMult: 0.8,
-            tellColor: '#93c5fd',
-            angle,
-          },
-        };
-      }
-
-      if (dist <= 34) {
+      if (dist <= Math.max(34, ownMaxReach)) {
         return {
           intent: 'attack',
           moveDirX: 0,
@@ -1195,9 +1568,9 @@ export function evaluateEnemyTacticalDecision(
             id: 'primary_strike',
             tellDurationSec: 0.78,
             attackDurationSec: 0.24,
-            recoveryDurationSec: 0.68,
+            recoveryDurationSec: 0.72,
             maneuverCooldownSec: 0,
-            attackCooldownSec: 2.45,
+            attackCooldownSec: 2.5,
             damageMult: 1.0,
             impulseMult: 1.1,
             tellColor: '#60a5fa',
@@ -1207,11 +1580,79 @@ export function evaluateEnemyTacticalDecision(
       }
     }
 
+    // Dorsal Plumbata darts when player kites beyond spear reach (obeys ranged stagger token)
+    if (
+      canRangedAttack &&
+      ctx.hasAuxRangedCarrier &&
+      dist >= 50 &&
+      dist <= 110 &&
+      isManeuverReady(ctx.cooldowns, 'aux_volley')
+    ) {
+      return {
+        intent: 'attack',
+        moveDirX: 0,
+        moveDirY: 0,
+        moveSpeedMult: 0,
+        raisePhysicalGuard: true,
+        maneuver: {
+          id: 'aux_volley',
+          tellDurationSec: 0.7,
+          attackDurationSec: 0.2,
+          recoveryDurationSec: 0.62,
+          maneuverCooldownSec: 5.4,
+          attackCooldownSec: 2.4,
+          damageMult: 0.76,
+          impulseMult: 0.8,
+          tellColor: '#93c5fd',
+          angle,
+        },
+      };
+    }
+
+    // Waiting for melee token: hold shield wall and circle outside player's active reach
+    if (!hasMeleeAttackToken && dist < Math.max(56, playerMaxReach + 16)) {
+      const wallVec = normalizeVec(
+        perpX * 0.88 + (dist < playerMaxReach + 8 ? -dirX * 0.45 : 0),
+        perpY * 0.88 + (dist < playerMaxReach + 8 ? -dirY * 0.45 : 0)
+      );
+      return {
+        intent: 'hold_guard',
+        moveDirX: wallVec.nx,
+        moveDirY: wallVec.ny,
+        moveSpeedMult: 0.74,
+        raisePhysicalGuard: true,
+      };
+    }
+
+    // Pressure out-ranged player: tighten shield advance on an intercept angle
+    if (enemyOutRangedByPlayer && dist > ownIdealReach) {
+      const closeVec = normalizeVec(dirX * 0.92 + perpX * 0.3, dirY * 0.92 + perpY * 0.3);
+      return {
+        intent: raisePhysicalGuard ? 'hold_guard' : 'engage',
+        moveDirX: closeVec.nx,
+        moveDirY: closeVec.ny,
+        moveSpeedMult: raisePhysicalGuard ? 0.92 : 1.16,
+        raisePhysicalGuard,
+      };
+    }
+
+    // Hold spear/sword sweet-spot band when out-reaching a shorter-blade player
+    if (enemyOutReachesPlayer && dist < desiredMeleeSpacingPx - 6) {
+      const footsiesVec = normalizeVec(-dirX * 0.68 + perpX * 0.72, -dirY * 0.68 + perpY * 0.72);
+      return {
+        intent: 'flank',
+        moveDirX: footsiesVec.nx,
+        moveDirY: footsiesVec.ny,
+        moveSpeedMult: 0.88,
+        raisePhysicalGuard,
+      };
+    }
+
     return {
       intent: raisePhysicalGuard ? 'hold_guard' : 'engage',
-      moveDirX: dist > 18 ? dirX : 0,
-      moveDirY: dist > 18 ? dirY : 0,
-      moveSpeedMult: raisePhysicalGuard ? 0.76 : 1.0,
+      moveDirX: dist > desiredMeleeSpacingPx - 3 ? dirX : perpX * 0.6,
+      moveDirY: dist > desiredMeleeSpacingPx - 3 ? dirY : perpY * 0.6,
+      moveSpeedMult: raisePhysicalGuard ? 0.78 : 1.0,
       raisePhysicalGuard,
     };
   }
@@ -1889,8 +2330,8 @@ export function evaluateEnemyTacticalDecision(
     };
   }
 
-  // Fallback generic melee/ranged tactical behavior
-  if (canAttack && dist <= (ctx.hasMainRanged ? 90 : 30)) {
+  // Fallback generic melee/ranged tactical behavior with weapon-spacing awareness
+  if (canAttack && dist <= (enemyIsRanged ? Math.max(90, ownMaxReach) : Math.max(30, ownMaxReach))) {
     return {
       intent: 'attack',
       moveDirX: 0,
@@ -1912,10 +2353,50 @@ export function evaluateEnemyTacticalDecision(
     };
   }
 
+  if (enemyIsRanged) {
+    if (dist < rangedDangerClosePx) {
+      const kiteVec = normalizeVec(-dirX * 0.78 + perpX * 0.62, -dirY * 0.78 + perpY * 0.62);
+      return {
+        intent: 'kite',
+        moveDirX: kiteVec.nx,
+        moveDirY: kiteVec.ny,
+        moveSpeedMult: 0.98,
+        raisePhysicalGuard: false,
+      };
+    }
+    if (dist <= rangedIdealMaxPx) {
+      return {
+        intent: 'flank',
+        moveDirX: perpX,
+        moveDirY: perpY,
+        moveSpeedMult: 0.82,
+        raisePhysicalGuard: false,
+      };
+    }
+  } else if (enemyOutRangedByPlayer && dist > ownIdealReach) {
+    const pressVec = normalizeVec(dirX * 0.9 + perpX * 0.34, dirY * 0.9 + perpY * 0.34);
+    return {
+      intent: raisePhysicalGuard ? 'hold_guard' : 'engage',
+      moveDirX: pressVec.nx,
+      moveDirY: pressVec.ny,
+      moveSpeedMult: raisePhysicalGuard ? 0.92 : 1.18,
+      raisePhysicalGuard,
+    };
+  } else if (enemyOutReachesPlayer && dist < desiredMeleeSpacingPx - 5) {
+    const zoneVec = normalizeVec(-dirX * 0.65 + perpX * 0.75, -dirY * 0.65 + perpY * 0.75);
+    return {
+      intent: 'flank',
+      moveDirX: zoneVec.nx,
+      moveDirY: zoneVec.ny,
+      moveSpeedMult: 0.9,
+      raisePhysicalGuard,
+    };
+  }
+
   return {
     intent: 'engage',
-    moveDirX: dist > 18 ? dirX : 0,
-    moveDirY: dist > 18 ? dirY : 0,
+    moveDirX: dist > Math.max(18, desiredMeleeSpacingPx - 4) ? dirX : perpX * 0.5,
+    moveDirY: dist > Math.max(18, desiredMeleeSpacingPx - 4) ? dirY : perpY * 0.5,
     moveSpeedMult: 1.0,
     raisePhysicalGuard,
   };
@@ -1926,15 +2407,48 @@ export function evaluateEnemyTacticalDecision(
  */
 export function capturePlayerCombatSnapshot(state: OrionState): PlayerCombatSnapshot {
   const dirVec = DIR_VECTORS[state.dir] || { dx: 0, dy: 1, angle: Math.PI / 2 };
-  const facingAngle = dirVec.angle;
-  const currentWeaponId =
+  const facingAngle =
+    Math.hypot(state.faceX || 0, state.faceY || 0) > 0.05
+      ? Math.atan2(state.faceY, state.faceX)
+      : dirVec.angle;
+  const mainWeaponId =
     state.equipmentSlots?.slot1 || state.equippedWeapons[state.activeWeaponIndex] || '';
-  const wDef = getWeaponDefinition(currentWeaponId);
-  const arch = classifyWeaponCombatArchetype(wDef, currentWeaponId);
+  const sideWeaponId = state.equipmentSlots?.slot2 || null;
+  const auxWeaponId = state.equipmentSlots?.slot3 || null;
+  const isTwoHand = state.equipmentSlots?.mainGrip === '2h';
+  const isAuxActive = Boolean(state.equipmentSlots?.auxActive && auxWeaponId);
+
+  const mainProfile = resolveWeaponSpacingProfile(mainWeaponId, isTwoHand ? '2h' : '1h');
+  const sideProfile =
+    !isTwoHand && !isAuxActive && sideWeaponId
+      ? resolveWeaponSpacingProfile(sideWeaponId, '1h')
+      : null;
+  const auxProfile = isAuxActive && auxWeaponId
+    ? resolveWeaponSpacingProfile(auxWeaponId, '1h')
+    : null;
+
+  let activeProfile = mainProfile;
+  let activeWeaponId = mainWeaponId;
+  if (auxProfile && auxProfile.maxReachPx > activeProfile.maxReachPx) {
+    activeProfile = auxProfile;
+    activeWeaponId = auxWeaponId || mainWeaponId;
+  }
+  if (sideProfile && sideProfile.maxReachPx > activeProfile.maxReachPx) {
+    activeProfile = sideProfile;
+    activeWeaponId = sideWeaponId || mainWeaponId;
+  }
+
+  const wDef = getWeaponDefinition(mainWeaponId);
+  const arch = classifyWeaponCombatArchetype(wDef, mainWeaponId);
   const isBlocking = Boolean(state.isHoldingBlock || (state.blockTimer || 0) > 0);
   const isStealthed = Boolean(
     ((state.darkMatterConcealmentTimer || 0) > 0 || (state.stealthDrTimer || 0) > 0) &&
       (state.revealedTimer || 0) <= 0
+  );
+  const playerUsesRanged = Boolean(
+    activeProfile.isRanged ||
+      state.isChargingBow ||
+      (state.activeSkillSlot !== null && !arch.isMeleeOrShield)
   );
 
   return {
@@ -1967,6 +2481,11 @@ export function capturePlayerCombatSnapshot(state: OrionState): PlayerCombatSnap
     isStaggeredOrDown: Boolean(
       (state.staggerRecoveryTimer || 0) > 0 || (state.knockdownTimer || 0) > 0
     ),
+    activeWeaponId,
+    activeWeaponBand: activeProfile.band,
+    activeWeaponIdealPx: activeProfile.idealReachPx,
+    activeWeaponReachPx: activeProfile.maxReachPx,
+    playerUsesRanged,
   };
 }
 
@@ -2022,15 +2541,41 @@ export function buildEnemyTacticalContext(
 
   let woundedAlly: NearbyAllyInfo | null = null;
   let vanguardAlly: NearbyAllyInfo | null = null;
+  let channelingHealAlly: NearbyAllyInfo | null = null;
   let allyCountNearby = 0;
+  let activeAllyMeleeAttackers = 0;
+  let activeAllyRangedAttackers = 0;
 
   for (const other of state.enemies) {
     if (other.id === e.id || other.frame.integrity <= 0) continue;
-    if (other.faction !== e.faction) continue;
+    if (other.faction === 'npc' || other.faction === 'poe') continue;
     const d = Math.hypot(other.x - e.x, other.y - e.y);
-    if (d > 140) continue;
+
+    // Squad attack-token telemetry spans all nearby hostile combatants so mixed groups never overlap swings
+    if (d <= 175 && (other.state === 'windup' || other.state === 'attack')) {
+      const mId = other.activeManeuverId;
+      if (mId !== 'flask_mend') {
+        const isRangedAction =
+          mId === 'aux_volley' ||
+          mId === 'suppression_burst' ||
+          mId === 'corrosive_spit' ||
+          mId === 'acid_barrage' ||
+          mId === 'arcane_lance' ||
+          (other.type === 'orc_scout' && mId === 'primary_strike');
+        if (isRangedAction) {
+          activeAllyRangedAttackers++;
+        } else if (d <= 155) {
+          activeAllyMeleeAttackers++;
+        }
+      }
+    }
+
+    if (other.faction !== e.faction || d > 140) continue;
     allyCountNearby++;
     const hpRatio = other.frame.integrity / Math.max(1, other.frame.maxIntegrity);
+    if (other.isChannelingHeal && (!channelingHealAlly || d < channelingHealAlly.dist)) {
+      channelingHealAlly = { x: other.x, y: other.y, dist: d, type: other.type, hpRatio };
+    }
     if (hpRatio < 0.72 && (!woundedAlly || d < woundedAlly.dist)) {
       woundedAlly = { x: other.x, y: other.y, dist: d, type: other.type, hpRatio };
     }
@@ -2044,6 +2589,21 @@ export function buildEnemyTacticalContext(
       vanguardAlly = { x: other.x, y: other.y, dist: d, type: other.type, hpRatio };
     }
   }
+
+  const ownSpacing = loadout?.mainWeaponId
+    ? resolveWeaponSpacingProfile(loadout.mainWeaponId)
+    : mainArch.isMeleeOrShield
+      ? resolveWeaponSpacingProfile(
+          e.type === 'camelot_knight' ||
+            e.type === 'percival_knight' ||
+            e.type === 'tristan_knight' ||
+            e.type === 'bors_knight'
+            ? 'spear'
+            : e.type === 'bog_crawler'
+              ? 'dagger'
+              : 'long_sword'
+        )
+      : resolveWeaponSpacingProfile('short_bow');
 
   return {
     enemyType: e.type,
@@ -2065,6 +2625,10 @@ export function buildEnemyTacticalContext(
     hasAuxRangedCarrier,
     hasMainMelee: mainArch.isMeleeOrShield,
     hasMainRanged: !mainArch.isMeleeOrShield,
+    ownWeaponBand: ownSpacing.band,
+    ownWeaponMinPx: ownSpacing.minReachPx,
+    ownWeaponIdealPx: ownSpacing.idealReachPx,
+    ownWeaponReachPx: ownSpacing.maxReachPx,
     activeFeats: loadout?.activeFeatIds || [],
     activeCodexId: loadout?.activeCodexId ?? undefined,
     cooldowns: e.tacticalCooldowns || {},
@@ -2072,7 +2636,13 @@ export function buildEnemyTacticalContext(
     strafeDir: e.tacticalStrafeDir || 1,
     woundedAlly,
     vanguardAlly,
+    channelingHealAlly,
     allyCountNearby,
+    activeAllyMeleeAttackers,
+    activeAllyRangedAttackers,
+    healCharges: e.healCharges ?? 0,
+    healLockoutTimer: e.healLockoutTimer ?? 0,
+    recentDamageTimer: e.recentDamageTimer ?? 0,
     targetX: targetOverride ? targetOverride.x : state.x,
     targetY: targetOverride ? targetOverride.y : state.y,
     targetIsNpc: Boolean(targetOverride?.isNpc),
@@ -2126,6 +2696,7 @@ export function beginEnemyManeuverWindup(
   e.tacticalTellColor = plan.tellColor;
   e.activeManeuverDamageMult = plan.damageMult;
   e.activeManeuverImpulseMult = plan.impulseMult;
+  e.isChannelingHeal = plan.id === 'flask_mend';
 
   if (plan.consumesComboChain) {
     e.comboChainPending = null;
@@ -2163,6 +2734,7 @@ export function clearEnemyActiveManeuver(e: EnemyEntity): void {
   e.tacticalTellColor = undefined;
   e.activeManeuverDamageMult = 1.0;
   e.activeManeuverImpulseMult = 1.0;
+  e.isChannelingHeal = false;
 }
 
 /**

@@ -12,3 +12,4 @@ export { resolveSpriteStripSliceCoords } from './render/spriteAtlasCache';
 export * from './worldSystem';
 export * from './inertiaSystem';
 export * from './graphicsSettingsStore';
+export * from './vendorEconomySystem';

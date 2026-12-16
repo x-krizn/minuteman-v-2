@@ -223,6 +223,12 @@ export function spawnEnemyByType(
     lastInertiaOutcomeTimer: 0,
     visionRadiusTiles:
       overrides?.visionRadiusTiles ?? state.enemyBaseLight ?? def.visionRadiusTiles ?? 5,
+    healCharges: overrides?.healCharges ?? (type === 'orc_scout' ? 1 : 0),
+    healLockoutTimer: 0,
+    isChannelingHeal: false,
+    recentDamageTimer: 0,
+    lastTrackedDefenseTotal:
+      def.frameIntegrity + def.armor.durability + def.shields.capacity,
     ...overrides,
     name: overrides?.name || def.name,
   };
@@ -497,6 +503,53 @@ export function spawnRoomEnemies(
 }
 
 /**
+ * Cancels an active stationary enemy Mend Flask channel when struck by any player attack,
+ * restoring `0` HP, applying brief punish stagger (`0.35s`), and starting a `3.5s` lockout cooldown.
+ */
+export function interruptEnemyHealChannel(
+  state: OrionState,
+  e: EnemyEntity,
+  ctx?: OrionCombatContext
+): boolean {
+  if (!e.isChannelingHeal) return false;
+  e.isChannelingHeal = false;
+  e.activeManeuverId = undefined;
+  e.tacticalTellColor = undefined;
+  e.state = 'recovery';
+  e.stateTimer = 0.45;
+  e.stateMaxTimer = 0.45;
+  e.stun = Math.max(e.stun || 0, 0.35);
+  e.healLockoutTimer = Math.max(e.healLockoutTimer || 0, 3.5);
+  e.recentDamageTimer = Math.max(e.recentDamageTimer || 0, 2.5);
+  e.flashColor = '#4ade80';
+  e.flashTimer = 0.22;
+  e.flashMaxTimer = 0.22;
+  e.flashKind = 'stagger';
+  soundSystem.playHit();
+  if (ctx?.spawnParticles) {
+    ctx.spawnParticles(e.x, e.y, e.z + 10, 10, '#4ade80', 'BROKEN');
+  } else {
+    for (let p = 0; p < 8; p++) {
+      const ang = (Math.PI * 2 * p) / 8;
+      state.particles.push({
+        x: e.x,
+        y: e.y,
+        z: e.z + 9,
+        vx: Math.cos(ang) * 34,
+        vy: Math.sin(ang) * 34,
+        vz: 16,
+        life: 0.32,
+        maxLife: 0.32,
+        color: '#4ade80',
+        size: 2.5,
+        fade: true,
+      });
+    }
+  }
+  return true;
+}
+
+/**
  * Executes per-frame AI behavior, telegraph windups, movement, and defeat hooks for all active enemies in `state.enemies`. Mutates `state: OrionState`.
  */
 export function updateEnemies(
@@ -507,74 +560,114 @@ export function updateEnemies(
 ): void {
   for (let i = state.enemies.length - 1; i >= 0; i--) {
     const e = state.enemies[i];
-
-    if (e.hurt > 0) e.hurt -= dt;
-    if ((e.lastInertiaOutcomeTimer || 0) > 0) {
-      e.lastInertiaOutcomeTimer = Math.max(0, (e.lastInertiaOutcomeTimer || 0) - dt);
-    }
-    if ((e.petrifyImmunityTimer || 0) > 0) {
-      e.petrifyImmunityTimer = Math.max(0, (e.petrifyImmunityTimer || 0) - dt);
-    }
-    if ((e.petrifiedTimer || 0) > 0) {
-      const prevPet = e.petrifiedTimer || 0;
-      e.petrifiedTimer = Math.max(0, prevPet - dt);
-      e.stun = Math.max(e.stun, e.petrifiedTimer);
-      e.knockbackVx = 0;
-      e.knockbackVy = 0;
-      if (prevPet > 0 && e.petrifiedTimer <= 0) {
-        // Stone-Hardened immunity for 8.0s after thawing from Gorgon's Gaze
-        e.petrifyImmunityTimer = 8.0;
-      }
-    }
-    if ((e.blindedTimer || 0) > 0) {
-      e.blindedTimer = Math.max(0, (e.blindedTimer || 0) - dt);
-    }
-    if ((e.knockdownTimer || 0) > 0) {
-      e.knockdownTimer = Math.max(0, (e.knockdownTimer || 0) - dt);
-      e.stun = Math.max(e.stun, e.knockdownTimer);
-      e.knockbackVx = (e.knockbackVx || 0) * 0.45;
-      e.knockbackVy = (e.knockbackVy || 0) * 0.45;
-    }
-
-    // Apply physical knockback displacement slide (`Δv = J / m_eff`, `inertia-v0.md`)
-    const ekvx = e.knockbackVx || 0;
-    const ekvy = e.knockbackVy || 0;
-    if (Math.abs(ekvx) > 1.0 || Math.abs(ekvy) > 1.0) {
-      e.x = moveEntityX(rooms, state, e.x, e.y, e.z, ekvx * dt);
-      e.y = moveEntityY(rooms, state, e.x, e.y, e.z, ekvy * dt);
-      const decay = Math.exp(-10.0 * dt);
-      e.knockbackVx = ekvx * decay;
-      e.knockbackVy = ekvy * decay;
-    } else {
-      e.knockbackVx = 0;
-      e.knockbackVy = 0;
-    }
-
-    const beforeX = e.x;
-    const beforeY = e.y;
-
     const def = getEnemyDefinition(e.type);
-    if (def) {
-      let enemyUpdateDt = dt;
-      const eqFeats = state.equippedFeats || [];
-      const wakeAuraActive =
-        eqFeats.includes('wake_stabilizer') &&
-        eqFeats.includes('sanctified_wake') &&
-        (state.isBoosterDashing || (state.sanctifiedWakeTimer || 0) > 0);
-      if (
-        wakeAuraActive &&
-        (e.state === 'windup' || e.state === 'attack') &&
-        Math.hypot(e.x - state.x, e.y - state.y) <=
-          Math.max(36, 0.5 * ((state.baseLight || 5) + (state.lightBuffDelta || 0)) * 22)
-      ) {
-        // Sanctified Wake / Consecrated Slipstream: reduces incoming attack speed inside 50% light radius
-        enemyUpdateDt = dt * 0.68;
+
+    // Lethal-Tick Safety Gate: if an enemy is already at 0 HP from player damage this frame,
+    // skip AI/healing updates completely so no archetype can self-heal out of a killing blow.
+    const alreadyDefeated = e.frame.integrity <= 0;
+
+    if (!alreadyDefeated) {
+      const currentDefenseTotal =
+        e.frame.integrity + e.armor.durability + e.shields.capacity;
+      const tookDamageSinceLastTick =
+        e.hurt > 0 ||
+        (typeof e.lastTrackedDefenseTotal === 'number' &&
+          currentDefenseTotal < e.lastTrackedDefenseTotal - 0.01);
+
+      if (tookDamageSinceLastTick) {
+        e.recentDamageTimer = Math.max(e.recentDamageTimer || 0, 2.5);
+        if (e.isChannelingHeal) {
+          interruptEnemyHealChannel(state, e, ctx);
+        }
       }
-      def.update(rooms, state, e, enemyUpdateDt);
-      // Glance of the Gatekeeper Blind (-50% tracking accuracy during windup/chase)
-      if ((e.blindedTimer || 0) > 0 && typeof e.attackAngle === 'number' && e.state === 'windup') {
-        e.attackAngle += Math.sin(e.t * 11 + e.id) * 0.45 * dt;
+
+      if (e.hurt > 0) e.hurt -= dt;
+      if ((e.healLockoutTimer || 0) > 0) {
+        e.healLockoutTimer = Math.max(0, (e.healLockoutTimer || 0) - dt);
       }
+      if ((e.recentDamageTimer || 0) > 0) {
+        e.recentDamageTimer = Math.max(0, (e.recentDamageTimer || 0) - dt);
+      }
+      if ((e.lastInertiaOutcomeTimer || 0) > 0) {
+        e.lastInertiaOutcomeTimer = Math.max(0, (e.lastInertiaOutcomeTimer || 0) - dt);
+      }
+      if ((e.petrifyImmunityTimer || 0) > 0) {
+        e.petrifyImmunityTimer = Math.max(0, (e.petrifyImmunityTimer || 0) - dt);
+      }
+      if ((e.petrifiedTimer || 0) > 0) {
+        const prevPet = e.petrifiedTimer || 0;
+        e.petrifiedTimer = Math.max(0, prevPet - dt);
+        e.stun = Math.max(e.stun, e.petrifiedTimer);
+        e.knockbackVx = 0;
+        e.knockbackVy = 0;
+        if (prevPet > 0 && e.petrifiedTimer <= 0) {
+          // Stone-Hardened immunity for 8.0s after thawing from Gorgon's Gaze
+          e.petrifyImmunityTimer = 8.0;
+        }
+      }
+      if ((e.blindedTimer || 0) > 0) {
+        e.blindedTimer = Math.max(0, (e.blindedTimer || 0) - dt);
+      }
+      if ((e.knockdownTimer || 0) > 0) {
+        e.knockdownTimer = Math.max(0, (e.knockdownTimer || 0) - dt);
+        e.stun = Math.max(e.stun, e.knockdownTimer);
+        e.knockbackVx = (e.knockbackVx || 0) * 0.45;
+        e.knockbackVy = (e.knockbackVy || 0) * 0.45;
+      }
+
+      // Apply physical knockback displacement slide (`Δv = J / m_eff`, `inertia-v0.md`)
+      const ekvx = e.knockbackVx || 0;
+      const ekvy = e.knockbackVy || 0;
+      if (Math.abs(ekvx) > 1.0 || Math.abs(ekvy) > 1.0) {
+        e.x = moveEntityX(rooms, state, e.x, e.y, e.z, ekvx * dt);
+        e.y = moveEntityY(rooms, state, e.x, e.y, e.z, ekvy * dt);
+        const decay = Math.exp(-10.0 * dt);
+        e.knockbackVx = ekvx * decay;
+        e.knockbackVy = ekvy * decay;
+      } else {
+        e.knockbackVx = 0;
+        e.knockbackVy = 0;
+      }
+
+      const beforeX = e.x;
+      const beforeY = e.y;
+
+      if (def) {
+        let enemyUpdateDt = dt;
+        const eqFeats = state.equippedFeats || [];
+        const wakeAuraActive =
+          eqFeats.includes('wake_stabilizer') &&
+          eqFeats.includes('sanctified_wake') &&
+          (state.isBoosterDashing || (state.sanctifiedWakeTimer || 0) > 0);
+        if (
+          wakeAuraActive &&
+          (e.state === 'windup' || e.state === 'attack') &&
+          Math.hypot(e.x - state.x, e.y - state.y) <=
+            Math.max(36, 0.5 * ((state.baseLight || 5) + (state.lightBuffDelta || 0)) * 22)
+        ) {
+          // Sanctified Wake / Consecrated Slipstream: reduces incoming attack speed inside 50% light radius
+          enemyUpdateDt = dt * 0.68;
+        }
+        def.update(rooms, state, e, enemyUpdateDt);
+        // Glance of the Gatekeeper Blind (-50% tracking accuracy during windup/chase)
+        if ((e.blindedTimer || 0) > 0 && typeof e.attackAngle === 'number' && e.state === 'windup') {
+          e.attackAngle += Math.sin(e.t * 11 + e.id) * 0.45 * dt;
+        }
+      }
+
+      e.lastTrackedDefenseTotal =
+        e.frame.integrity + e.armor.durability + e.shields.capacity;
+
+      // Track enemy velocity (`vx`, `vy`), forward momentum fraction `μ`, and effective weight `m_eff`
+      e.vx = dt > 0 ? (e.x - beforeX) / dt : 0;
+      e.vy = dt > 0 ? (e.y - beforeY) / dt : 0;
+      e.prevX = e.x;
+      e.prevY = e.y;
+      const eProf = resolveEnemyInertiaProfile(e);
+      e.baseWeight = eProf.baseWeight;
+      e.stability = eProf.stability;
+      e.currentMu = computeMomentumFraction(e.vx, e.vy, state.x - e.x, state.y - e.y);
+      e.effectiveWeight = computeEffectiveWeight(eProf.baseWeight, e.currentMu);
     }
 
     // Record enemy in Pilot Codex once sighted within light range, locked-on, or damaged
@@ -590,17 +683,6 @@ export function updateEnemies(
       state.discoveredCodex.enemies = state.discoveredCodex.enemies || {};
       state.discoveredCodex.enemies[e.type] = true;
     }
-
-    // Track enemy velocity (`vx`, `vy`), forward momentum fraction `μ`, and effective weight `m_eff`
-    e.vx = dt > 0 ? (e.x - beforeX) / dt : 0;
-    e.vy = dt > 0 ? (e.y - beforeY) / dt : 0;
-    e.prevX = e.x;
-    e.prevY = e.y;
-    const eProf = resolveEnemyInertiaProfile(e);
-    e.baseWeight = eProf.baseWeight;
-    e.stability = eProf.stability;
-    e.currentMu = computeMomentumFraction(e.vx, e.vy, state.x - e.x, state.y - e.y);
-    e.effectiveWeight = computeEffectiveWeight(eProf.baseWeight, e.currentMu);
 
     if (e.frame.integrity <= 0) {
       soundSystem.playExplosion();

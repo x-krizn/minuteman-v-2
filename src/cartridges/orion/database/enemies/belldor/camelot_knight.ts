@@ -143,7 +143,8 @@ export const camelotKnightEnemy: EnemyWikiDefinition = {
             });
           }
         } else {
-          const lungeDist = mId === 'shield_charge' ? 26 : 18;
+          const lungeDist =
+            mId === 'shield_charge' ? 26 : mId === 'counter_lunge' ? 22 : 18;
           stepEnemyWithCollision(
             rooms,
             state,
@@ -156,11 +157,23 @@ export const camelotKnightEnemy: EnemyWikiDefinition = {
             y: e.y,
             z: e.z,
             angle: ang,
-            arcSpan: mId === 'shield_charge' ? Math.PI * 0.65 : Math.PI * 0.75,
-            radius: mId === 'shield_charge' ? 27 : 24,
-            width: mId === 'shield_charge' ? 18 : 15,
-            style: mId === 'shield_charge' ? 'bash' : 'chop',
-            color: '#60a5fa',
+            arcSpan:
+              mId === 'shield_charge'
+                ? Math.PI * 0.65
+                : mId === 'counter_lunge'
+                  ? Math.PI * 0.42
+                  : Math.PI * 0.75,
+            radius:
+              mId === 'shield_charge' ? 27 : mId === 'counter_lunge' ? 29 : 24,
+            width:
+              mId === 'shield_charge' ? 18 : mId === 'counter_lunge' ? 10 : 15,
+            style:
+              mId === 'shield_charge'
+                ? 'bash'
+                : mId === 'counter_lunge'
+                  ? 'thrust'
+                  : 'chop',
+            color: mId === 'counter_lunge' ? '#93c5fd' : '#60a5fa',
             coreColor: '#e0f2fe',
             life: 0.25,
             maxLife: 0.25,
@@ -175,7 +188,14 @@ export const camelotKnightEnemy: EnemyWikiDefinition = {
       e.stateTimer -= dt;
       if (e.stateTimer <= 0) {
         e.state = 'recovery';
-        e.stateTimer = e.activeManeuverId === 'aux_volley' ? 0.56 : 0.7;
+        e.stateTimer =
+          e.activeManeuverId === 'shield_charge'
+            ? 0.82
+            : e.activeManeuverId === 'counter_lunge'
+              ? 0.78
+              : e.activeManeuverId === 'aux_volley'
+                ? 0.62
+                : 0.72;
         e.stateMaxTimer = e.stateTimer;
       }
       return;

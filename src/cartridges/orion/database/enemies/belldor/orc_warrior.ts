@@ -73,32 +73,37 @@ export const orcWarriorEnemy: EnemyWikiDefinition = {
   attackSpeed: 158,
   commitment: 1.0,
   lootTable: [
-    { itemId: 'trade_coin', chance: 1.0, count: 8 },
-    { itemId: 'orc_war_paint', chance: 0.35 },
+    { itemId: 'trade_coin', chance: 1.0, count: 10 },
+    { itemId: 'orc_war_paint', chance: 0.42 },
   ],
   render25D(g, e, _state, ey, isHurt, isWindup) {
     const maxT = Math.max(0.05, e.stateMaxTimer || this.tellDurationSec);
     const windupPct = isWindup ? Math.max(0, Math.min(1, 1 - e.stateTimer / maxT)) : 0;
     const isAttack = e.state === 'attack';
-    const braceCrouch = isWindup ? 1 : 0;
+    const isRecovery = e.state === 'recovery';
+    const isGuarding = (e.activeGuardTimer || 0) > 0 && !isWindup && !isAttack && !isRecovery;
+    const braceCrouch = isWindup ? 1 : isRecovery ? 2 : 0;
 
     // Heavy armored torso
-    g.fillStyle = isHurt ? '#ffffff' : '#7c2d12';
+    g.fillStyle = isHurt ? '#ffffff' : isRecovery ? '#6b2710' : '#7c2d12';
     g.fillRect(e.x - 7, ey - 16 + braceCrouch, 14, 16 - braceCrouch);
-    g.fillStyle = '#ea580c';
+    g.fillStyle = isRecovery ? '#c2410c' : '#ea580c';
     g.fillRect(e.x - 5, ey - 14 + braceCrouch, 10, 8);
 
-    // Left-hand heavy boarding shield (tucked wide during windup to expose overhead chop)
-    const shieldOffsetX = isWindup ? -10 : -9;
-    g.fillStyle = '#fdba74';
-    g.fillRect(e.x + shieldOffsetX, ey - 13 + braceCrouch, 4, 11);
+    // Left-hand heavy boarding shield (braced high during guard, tucked wide during windup, dropped during recovery)
+    const shieldOffsetX = isWindup ? -10 : isGuarding ? -8 : isRecovery ? -11 : -9;
+    const shieldY = ey - (isGuarding ? 15 : isRecovery ? 10 : 13) + braceCrouch;
+    g.fillStyle = isGuarding ? '#fef3c7' : '#fdba74';
+    g.fillRect(e.x + shieldOffsetX, shieldY, 4, 11);
 
-    // Right-hand boarding axe (raised high overhead during windup, slammed down during attack)
+    // Right-hand boarding axe (raised high overhead during windup, slammed down during attack/recovery)
     const axeY = isWindup
       ? ey - 16 - Math.round(windupPct * 6)
       : isAttack
         ? ey - 6
-        : ey - 12;
+        : isRecovery
+          ? ey - 7
+          : ey - 12;
     g.fillStyle = isWindup && windupPct > 0.55 ? '#fde047' : '#cbd5e1';
     g.fillRect(e.x + 6, axeY, 4, 5);
   },
@@ -240,7 +245,14 @@ export const orcWarriorEnemy: EnemyWikiDefinition = {
       e.stateTimer -= dt;
       if (e.stateTimer <= 0) {
         e.state = 'recovery';
-        e.stateTimer = e.activeManeuverId === 'aux_volley' ? 0.56 : 0.7;
+        e.stateTimer =
+          e.activeManeuverId === 'guard_break_slam'
+            ? 0.82
+            : e.activeManeuverId === 'avalanche_surge'
+              ? 0.78
+              : e.activeManeuverId === 'aux_volley'
+                ? 0.64
+                : 0.7;
         e.stateMaxTimer = e.stateTimer;
       }
       return;
@@ -265,6 +277,10 @@ export const orcWarriorEnemy: EnemyWikiDefinition = {
     const playerSnap = capturePlayerCombatSnapshot(state);
     const tCtx = buildEnemyTacticalContext(rooms, state, e, target);
     const decision = evaluateEnemyTacticalDecision(tCtx, playerSnap);
+
+    if (decision.raisePhysicalGuard) {
+      e.activeGuardTimer = Math.max(e.activeGuardTimer || 0, 0.35);
+    }
 
     if (decision.maneuver) {
       beginEnemyManeuverWindup(state, e, decision.maneuver);

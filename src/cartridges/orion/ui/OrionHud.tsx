@@ -257,18 +257,29 @@ export const OrionHud: React.FC = () => {
         }}
       />
 
-      {/* 2. INTERACTABLE CONTEXT MENU OVERLAY */}
+      {/* 2. INTERACTABLE CONTEXT MENU & UNIFIED NPC DIALOGUE OVERLAY */}
       {contextMenu && contextMenu.options.length > 0 && (
         <div
           role="dialog"
           data-universal-menu="true"
           aria-label={contextMenu.title}
-          className="pointer-events-auto absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-40 min-w-[200px] sm:min-w-[240px] max-w-[90%] bg-[#090d16]/95 border-2 border-[#38bdf8]/90 rounded-xs p-2.5 shadow-[3px_3px_0_#020617] flex flex-col gap-1.5"
+          className="pointer-events-auto absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-40 min-w-[230px] sm:min-w-[300px] max-w-[92%] sm:max-w-[440px] bg-[#090d16]/96 border-2 rounded-xs p-2.5 shadow-[3px_3px_0_#020617] flex flex-col gap-2"
+          style={{ borderColor: contextMenu.accentColor || '#38bdf8' }}
         >
           <div className="flex items-center justify-between gap-2 pb-1 border-b border-[#1e293b]">
-            <span className="text-[11px] font-black tracking-wider uppercase text-[#38bdf8] truncate">
-              {formatOrionLoreLabel(contextMenu.title, devMode)}
-            </span>
+            <div className="flex flex-col min-w-0">
+              <span
+                className="text-[11px] font-black tracking-wider uppercase truncate"
+                style={{ color: contextMenu.accentColor || '#38bdf8' }}
+              >
+                {formatOrionLoreLabel(contextMenu.title, devMode)}
+              </span>
+              {contextMenu.speakerRole && (
+                <span className="text-[9px] font-bold tracking-wider uppercase text-[#94a3b8] truncate">
+                  {formatOrionLoreLabel(contextMenu.speakerRole, devMode)}
+                </span>
+              )}
+            </div>
             <button
               type="button"
               data-menu-back="true"
@@ -277,11 +288,20 @@ export const OrionHud: React.FC = () => {
                 soundSystem.playMenuBeep();
                 setTick((t) => t + 1);
               }}
-              className="text-[9px] px-1.5 py-0.5 bg-[#0f172a] border border-[#475569] text-[#94a3b8] hover:text-white rounded-xs cursor-pointer"
+              className="text-[9px] px-1.5 py-0.5 bg-[#0f172a] border border-[#475569] text-[#94a3b8] hover:text-white rounded-xs cursor-pointer shrink-0"
             >
               [B] ESC
             </button>
           </div>
+
+          {(contextMenu.dialogueText || contextMenu.subtitle) && (
+            <div className="px-2.5 py-2 rounded-xs bg-[#05070a]/90 border border-[#1e293b] text-[10px] sm:text-[11px] leading-relaxed text-[#e2e8f0] font-normal whitespace-pre-wrap">
+              {formatOrionLoreLabel(
+                contextMenu.dialogueText || contextMenu.subtitle || '',
+                devMode
+              )}
+            </div>
+          )}
 
           <div className="flex flex-col gap-1">
             {contextMenu.options.map((opt, idx) => {

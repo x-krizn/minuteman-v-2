@@ -23,6 +23,72 @@ import { getPointVisibilityFactor } from './effectsRenderer';
 import { drawBase64Sprite } from './spriteAtlasCache';
 import { drawClusterBiomeWall, isClusterSingleWallChar } from './worldRenderer';
 
+// ─── ACTOR GROUND-PLANE FOOT FACING INDICATOR ────────────────────────────────
+
+/**
+ * Draws a crisp, 2.5D-foreshortened directional chevron around an actor's ground shadow
+ * so facing direction is legible at a glance for the player, enemies, and NPCs.
+ */
+function drawActorFootFacingChevron(
+  g: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  angle: number,
+  shadowRadius: number,
+  color: string,
+  coreColor: string,
+  alpha: number = 0.88
+): void {
+  const ryScale = 0.52;
+  const baseR = Math.max(5.5, shadowRadius + 1.8);
+  const tipR = baseR + 3.4;
+  const wingSpread = 0.42;
+
+  const tipX = x + Math.cos(angle) * tipR;
+  const tipY = y + Math.sin(angle) * tipR * ryScale;
+  const leftX = x + Math.cos(angle - wingSpread) * baseR;
+  const leftY = y + Math.sin(angle - wingSpread) * baseR * ryScale;
+  const rightX = x + Math.cos(angle + wingSpread) * baseR;
+  const rightY = y + Math.sin(angle + wingSpread) * baseR * ryScale;
+
+  g.save();
+  g.globalAlpha *= alpha;
+  g.lineCap = 'round';
+  g.lineJoin = 'round';
+
+  // High-contrast 1px dark backing so the chevron reads cleanly over water, stone, and FX
+  g.strokeStyle = '#020617';
+  g.lineWidth = 2.6;
+  g.beginPath();
+  g.moveTo(leftX, leftY);
+  g.lineTo(tipX, tipY);
+  g.lineTo(rightX, rightY);
+  g.stroke();
+
+  // Crisp directional chevron stroke
+  g.strokeStyle = color;
+  g.lineWidth = 1.25;
+  g.beginPath();
+  g.moveTo(leftX, leftY);
+  g.lineTo(tipX, tipY);
+  g.lineTo(rightX, rightY);
+  g.stroke();
+
+  // Subtle ground arc hug on the forward hem of the shadow
+  g.strokeStyle = color;
+  g.globalAlpha *= 0.42;
+  g.lineWidth = 0.9;
+  g.beginPath();
+  g.ellipse(x, y, baseR - 0.6, (baseR - 0.6) * ryScale, 0, angle - 0.55, angle + 0.55);
+  g.stroke();
+
+  // Bright tip pixel for razor-sharp heading readability
+  g.globalAlpha = Math.min(1, alpha);
+  g.fillStyle = coreColor;
+  g.fillRect(Math.round(tipX - 0.5), Math.round(tipY - 0.5), 1.4, 1.4);
+  g.restore();
+}
+
 // ─── DEPTH-SORTED ENTITY, PROP, PICKUP & PLAYER MECH RENDERER (LAYER 2) ──────
 
 /**
@@ -180,18 +246,120 @@ export function renderDepthSortedEntitiesAndProps(
         g.ellipse(e.x, e.y + 1, shadowR, shadowR * 0.5, 0, 0, Math.PI * 2);
         g.fill();
 
-        // Readable Tactical Windup Tell Ring (tightens toward strike release)
+        // Crisp ground-plane directional foot chevron for all enemies & NPCs
+        const entityFacingAngle =
+          (e.state === 'windup' || e.state === 'attack') && e.attackAngle !== undefined
+            ? e.attackAngle
+            : Math.hypot(e.vx || 0, e.vy || 0) > 3.5
+              ? Math.atan2(e.vy || 0, e.vx || 0)
+              : (DIR_VECTORS[e.dir] || DIR_VECTORS.S).angle;
+        const isCalmNpc = e.faction === 'npc' && e.npcDisposition !== 'feral';
+        const isPoeEntity = e.type === 'bog_poe';
+        const npcChevronColor =
+          e.npcRoleId === 'cyclopse_vendor_custom'
+            ? '#38bdf8'
+            : e.npcRoleId === 'cyclopse_vendor_crafting'
+              ? '#fb923c'
+              : e.npcRoleId === 'cyclopse_vendor_magitech'
+                ? '#c084fc'
+                : e.npcRoleId === 'cyclopse_vendor_legendary'
+                  ? '#fde047'
+                  : '#7dd3fc';
+        const footColor = isPoeEntity
+          ? '#67e8f9'
+          : isCalmNpc
+            ? npcChevronColor
+            : isWindup
+              ? e.tacticalTellColor || '#fbbf24'
+              : e.enraged || (e.bossPhase || 1) >= 2
+                ? '#f87171'
+                : '#fbbf24';
+        const footCore = isCalmNpc || isPoeEntity ? '#f0f9ff' : '#fef9c3';
+        drawActorFootFacingChevron(
+          g,
+          e.x,
+          e.y + 1,
+          entityFacingAngle,
+          shadowR,
+          footColor,
+          footCore,
+          isCalmNpc ? 0.72 : isWindup ? 0.95 : 0.82
+        );
+
+        // Readable Tactical Windup Tell Ring (Mend Flask channel vs offensive strike chevron)
         if (isWindup && e.type !== 'bog_poe') {
           const maxT = Math.max(0.05, e.stateMaxTimer || 0.7);
           const windupPct = Math.max(0, Math.min(1, 1 - e.stateTimer / maxT));
-          const tellColor = e.tacticalTellColor || e.emissiveColor || '#fbbf24';
-          const ringR = 14 - windupPct * 5;
+          if (e.isChannelingHeal) {
+            const pulse = 0.5 + 0.5 * Math.sin(state.t * 14);
+            const ringR = 11 + pulse * 1.5;
+            g.save();
+            g.strokeStyle = 'rgba(74, 222, 128, 0.32)';
+            g.lineWidth = 1.2;
+            g.beginPath();
+            g.ellipse(e.x, e.y + 1, ringR, ringR * 0.54, 0, 0, Math.PI * 2);
+            g.stroke();
+
+            // Sweeping emerald channel progress arc (interrupt on hit)
+            g.strokeStyle = windupPct > 0.78 ? '#dcfce7' : '#4ade80';
+            g.globalAlpha = 0.85;
+            g.lineWidth = 1.8;
+            g.beginPath();
+            g.arc(
+              e.x,
+              ey - 9,
+              9.5,
+              -Math.PI / 2,
+              -Math.PI / 2 + Math.PI * 2 * windupPct
+            );
+            g.stroke();
+            g.restore();
+          } else {
+            const tellColor = e.tacticalTellColor || e.emissiveColor || '#fbbf24';
+            const ringR = 14 - windupPct * 5;
+            const strikeAng = e.attackAngle ?? Math.atan2(state.y - e.y, state.x - e.x);
+            const tipDist = 11 + windupPct * 4;
+            const tipX = e.x + Math.cos(strikeAng) * tipDist;
+            const tipY = e.y + 1 + Math.sin(strikeAng) * tipDist * 0.65;
+            const leftX = e.x + Math.cos(strikeAng - 0.38) * (tipDist - 4);
+            const leftY = e.y + 1 + Math.sin(strikeAng - 0.38) * (tipDist - 4) * 0.65;
+            const rightX = e.x + Math.cos(strikeAng + 0.38) * (tipDist - 4);
+            const rightY = e.y + 1 + Math.sin(strikeAng + 0.38) * (tipDist - 4) * 0.65;
+
+            g.save();
+            g.strokeStyle = windupPct > 0.72 ? '#ffffff' : tellColor;
+            g.globalAlpha = 0.45 + windupPct * 0.45;
+            g.lineWidth = windupPct > 0.72 ? 1.5 : 1;
+            g.beginPath();
+            g.ellipse(e.x, e.y + 1, ringR, ringR * 0.52, 0, 0, Math.PI * 2);
+            g.stroke();
+
+            // Directional commit chevron along strike vector
+            g.beginPath();
+            g.moveTo(leftX, leftY);
+            g.lineTo(tipX, tipY);
+            g.lineTo(rightX, rightY);
+            g.stroke();
+            g.restore();
+          }
+        }
+
+        // Exposed Recovery Punish-Window Cue (brief ground stance arc while enemy recovers)
+        if (
+          e.state === 'recovery' &&
+          e.type !== 'bog_poe' &&
+          e.faction !== 'npc' &&
+          (e.stateTimer || 0) > 0.08
+        ) {
+          const recMax = Math.max(0.1, e.stateMaxTimer || 0.7);
+          const recRatio = Math.max(0, Math.min(1, e.stateTimer / recMax));
           g.save();
-          g.strokeStyle = windupPct > 0.72 ? '#ffffff' : tellColor;
-          g.globalAlpha = 0.45 + windupPct * 0.45;
-          g.lineWidth = windupPct > 0.72 ? 1.5 : 1;
+          g.strokeStyle = '#fde68a';
+          g.globalAlpha = 0.16 + recRatio * 0.28;
+          g.lineWidth = 1;
+          g.setLineDash([2, 2]);
           g.beginPath();
-          g.ellipse(e.x, e.y + 1, ringR, ringR * 0.52, 0, 0, Math.PI * 2);
+          g.ellipse(e.x, e.y + 1, 10, 5.2, 0, 0, Math.PI * 2);
           g.stroke();
           g.restore();
         }
@@ -370,12 +538,26 @@ export function renderDepthSortedEntitiesAndProps(
         const cy = comp.y - cz * Z_SCALE;
         const pulse = Math.sin(state.t * (comp.hoveringObjective ? 7.5 : 4.2));
 
-        // Soft shadow on bog ground
+        // Soft shadow on bog ground + subtle facing chevron
         g.save();
         g.fillStyle = 'rgba(0, 0, 0, 0.32)';
         g.beginPath();
         g.ellipse(comp.x, comp.y + 1, 3.5, 1.8, 0, 0, Math.PI * 2);
         g.fill();
+        const poeAng =
+          Math.hypot(comp.vx || 0, comp.vy || 0) > 2
+            ? Math.atan2(comp.vy || 0, comp.vx || 0)
+            : (DIR_VECTORS[state.dir] || DIR_VECTORS.S).angle;
+        drawActorFootFacingChevron(
+          g,
+          comp.x,
+          comp.y + 1,
+          poeAng,
+          4.0,
+          poeStyle.hexColor,
+          poeStyle.coreHexColor,
+          0.65
+        );
 
         // If hovering over an objective, draw a subtle beckoning ring around the objective tile
         if (
@@ -462,6 +644,33 @@ export function renderDepthSortedEntitiesAndProps(
         g.beginPath();
         g.ellipse(state.x, state.y + 1, shadowR, shadowR * 0.45, 0, 0, Math.PI * 2);
         g.fill();
+
+        const playerFacingAngle =
+          Math.hypot(state.faceX || 0, state.faceY || 0) > 0.05
+            ? Math.atan2(state.faceY, state.faceX)
+            : (DIR_VECTORS[state.dir] || DIR_VECTORS.S).angle;
+        const isPlayerActing =
+          state.skillTellTimer > 0 || state.skillActionTimer > 0 || Boolean(state.isChargingBow);
+        const playerChevronColor = isPlayerStealthed
+          ? '#c084fc'
+          : isPlayerActing
+            ? '#fde047'
+            : '#38bdf8';
+        const playerChevronCore = isPlayerStealthed
+          ? '#f5d0fe'
+          : isPlayerActing
+            ? '#ffffff'
+            : '#e0f2fe';
+        drawActorFootFacingChevron(
+          g,
+          state.x,
+          state.y + 1,
+          playerFacingAngle,
+          shadowR,
+          playerChevronColor,
+          playerChevronCore,
+          isPlayerStealthed ? 0.65 : 0.94
+        );
       }
 
       const py = state.y - state.z * Z_SCALE;

@@ -7,7 +7,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { soundSystem } from '../../../../engine/core/soundSystem';
 import {
   CYCLOPEAN_VENDOR_SPRITE_CONFIGS,
-  CyclopeanVendorId,
+  isCyclopeanVendorRoleId,
 } from '../../database/enemies/belldor/cyclopse_vendor_sprites';
 import {
   canForgeExteriorArmorPiece,
@@ -58,109 +58,61 @@ import {
 } from '../../database/progression';
 import {
   addOrionInventoryItem,
+  advanceVendorRestockEpoch,
+  countEquippedCopiesOfWeapon,
+  evaluateConsumablePrice,
+  evaluateEquipmentPowerAndPrice,
   getOrionGraphicsSettings,
+  getOrRollVendorEquipmentStock,
   notifyOrionStateChange,
+  ORION_VENDOR_PROFILES,
+  sellOwnedConsumableForScrap,
+  sellOwnedEquipmentForScrap,
   syncStateGates,
+  VENDOR_CONSUMABLE_CATALOG,
 } from '../../systems';
 import { drawBase64Sprite } from '../../systems/render/spriteAtlasCache';
 import {
   GemId,
   ModDomain,
   OrionState,
+  OrionVendorModalId,
   WEAPON_CATEGORIES,
   WeaponCategory,
 } from '../../types';
 import { SpriteCanvasIcon } from '../satchel/SatchelCanvases';
 
 /**
- * Props for `OrionVendorModal`, supplying live `OrionState`, the interacted `CyclopeanVendorId`, and modal close callback. Supports the React overlay HUD.
- */
-/**
- * Props for `OrionVendorModal`, supplying live `OrionState`, the interacted `CyclopeanVendorId`, and modal close callback. Supports the React overlay HUD.
+ * Props for `OrionVendorModal`, supplying live `OrionState`, the interacted `OrionVendorModalId`, and modal close callback. Supports the React overlay HUD.
  */
 export interface OrionVendorModalProps {
   state: OrionState;
-  initialVendorId: CyclopeanVendorId;
+  initialVendorId: OrionVendorModalId;
   onClose: () => void;
 }
 
-const VENDOR_CATALOG_CONSUMABLE_IDS: readonly {
-  id: string;
-  baseScrapCost: number;
-  categoryLabel: string;
-}[] = [
-  { id: 'grail_water', baseScrapCost: 22, categoryLabel: 'Moonstone / Grail Water Flask' },
-  { id: 'demantoid_flask', baseScrapCost: 15, categoryLabel: 'Demantoid Repair Flask' },
-  { id: 'spinel_flask', baseScrapCost: 16, categoryLabel: 'Spinel Velocity Flask' },
-  { id: 'carnelian_flask', baseScrapCost: 16, categoryLabel: 'Carnelian Impact Flask' },
-  { id: 'titanite_flask', baseScrapCost: 16, categoryLabel: 'Titanite Bulwark Flask' },
-  { id: 'kyanite_flask', baseScrapCost: 16, categoryLabel: 'Kyanite Aether Flask' },
-  { id: 'charoite_flask', baseScrapCost: 16, categoryLabel: 'Charoite Phase Flask' },
-  { id: 'rubellite_flask', baseScrapCost: 18, categoryLabel: 'Rubellite Overclock Flask' },
-  { id: 'hematite_flask', baseScrapCost: 18, categoryLabel: 'Hematite Mass Flask' },
-  { id: 'orc_war_paint', baseScrapCost: 20, categoryLabel: 'Tactical Field Kit' },
-  { id: 'booster_kit', baseScrapCost: 35, categoryLabel: 'Thruster Field Rig' },
-];
-
-const VENDOR_META: Record<
-  CyclopeanVendorId,
-  {
-    shortTitle: string;
-    fullTitle: string;
-    subtitle: string;
-    accentColor: string;
-    borderClass: string;
-    locationLabel: string;
-  }
-> = {
-  cyclopse_vendor_custom: {
-    shortTitle: '1. CUSTOM OUTFITTER',
-    fullTitle: 'CYCLOPEAN CUSTOM OUTFITTER',
-    subtitle:
-      'Modular 3S Custom Ordnance (8 Weapon Classes · 81 Weapons) & Field Consumable Kits (11 Items)',
-    accentColor: '#38bdf8',
-    borderClass: 'border-[#38bdf8]/80',
-    locationLabel: 'The Forge — Camelot Border Town (4,0) & The Artisan Bailey (6,-1)',
-  },
-  cyclopse_vendor_crafting: {
-    shortTitle: '2. MASTER CRAFTER',
-    fullTitle: 'CYCLOPEAN MASTER CRAFTER & DWARF FORGE',
-    subtitle:
-      '29 Crafted Weapon Components · 17 Material-Crafted Sub-Systems · 4 Armor Blueprints (Sets 12–15) · Action Mods',
-    accentColor: '#fb923c',
-    borderClass: 'border-[#fb923c]/80',
-    locationLabel: 'The Forge — Camelot Border Town (4,0) & The Artisan Bailey (6,-1)',
-  },
-  cyclopse_vendor_magitech: {
-    shortTitle: '3. MAGITECH ARTIFICER',
-    fullTitle: 'CYCLOPEAN MAGITECH ARTIFICER & GEM CRUCIBLE',
-    subtitle:
-      '10:1 Gemstone Transmutation · 37 Magitech Purist Relics (0S–3S + 1G) · 48 Manufacturer Sub-Systems',
-    accentColor: '#c084fc',
-    borderClass: 'border-[#c084fc]/80',
-    locationLabel: 'The Forge — Camelot Border Town (4,0) & The Artisan Bailey (6,-1)',
-  },
-  cyclopse_vendor_legendary: {
-    shortTitle: '4. RELIC FORGEMASTER',
-    fullTitle: 'CYCLOPEAN RELIC FORGEMASTER — INNER CRUCIBLE',
-    subtitle:
-      '6 Legendary Folklore Artifacts & 3 Lore-Bound Companion Relic Fusions (Excalibur + Avalon, Yawarakai-Te + Juuchi Yosamu, Aegis + Medusa’s Head)',
-    accentColor: '#fde047',
-    borderClass: 'border-[#fde047]/80',
-    locationLabel: 'The Forge — Camelot Border Town (4,0) & The Artisan Bailey (6,-1)',
-  },
+const TOWN_VENDOR_GLYPHS: Record<string, { sigil: string; tag: string }> = {
+  vendor_oswin: { sigil: '⚒', tag: 'SMITH' },
+  vendor_mirella: { sigil: '⚗', tag: 'HERB' },
+  vendor_aldous: { sigil: '◈', tag: 'LORE' },
+  vendor_caelum: { sigil: '✠', tag: 'BELL' },
+  vendor_scavenger: { sigil: '⚙', tag: 'TRADE' },
 };
 
 /**
- * Renders an animated 4-frame `16×16` Cyclopean Dwarf Vendor portrait from their `64×16` sprite strip.
+ * Renders an animated 4-frame `16×16` Cyclopean Dwarf Vendor portrait for Forge specialists,
+ * or a crisp Forge-matched merchant sigil badge for Town and Field vendors.
  */
-const AnimatedCyclopeanPortrait: React.FC<{
-  vendorId: CyclopeanVendorId;
+const VendorHeaderPortrait: React.FC<{
+  vendorId: OrionVendorModalId;
+  accentColor: string;
   timeSec: number;
-}> = ({ vendorId, timeSec }) => {
+}> = ({ vendorId, accentColor, timeSec }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const isCyclopean = isCyclopeanVendorRoleId(vendorId);
 
   useEffect(() => {
+    if (!isCyclopean) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -180,7 +132,24 @@ const AnimatedCyclopeanPortrait: React.FC<{
       20,
       timeSec
     );
-  }, [vendorId, timeSec]);
+  }, [isCyclopean, vendorId, timeSec]);
+
+  if (!isCyclopean) {
+    const emblem = TOWN_VENDOR_GLYPHS[vendorId] || { sigil: '⚙', tag: 'SHOP' };
+    return (
+      <div
+        className="w-10 h-10 rounded-xs bg-[#05070a] border flex flex-col items-center justify-center shrink-0"
+        style={{ borderColor: accentColor }}
+      >
+        <span className="text-[15px] leading-none" style={{ color: accentColor }}>
+          {emblem.sigil}
+        </span>
+        <span className="text-[7px] font-black tracking-wider text-[#94a3b8] mt-0.5">
+          {emblem.tag}
+        </span>
+      </div>
+    );
+  }
 
   return (
     <canvas
@@ -212,8 +181,11 @@ export const OrionVendorModal: React.FC<OrionVendorModalProps> = ({
     return wDef ? parseEquipmentInstanceId(wDef.id).baseId : baseId;
   };
 
-  const [activeVendor, setActiveVendor] = useState<CyclopeanVendorId>(initialVendorId);
-  const [customSubTab, setCustomSubTab] = useState<'weapons' | 'consumables'>('weapons');
+  const [activeVendor, setActiveVendor] = useState<OrionVendorModalId>(initialVendorId);
+  const [customSubTab, setCustomSubTab] = useState<
+    'rotating' | 'consumables' | 'sell' | 'sandbox_armory'
+  >('rotating');
+  const [townSubTab, setTownSubTab] = useState<'rotating' | 'consumables' | 'sell'>('rotating');
   const [weaponClassFilter, setWeaponClassFilter] = useState<'ALL' | WeaponCategory>('ALL');
 
   const [crafterSubTab, setCrafterSubTab] = useState<
@@ -243,6 +215,8 @@ export const OrionVendorModal: React.FC<OrionVendorModalProps> = ({
 
   useEffect(() => {
     setActiveVendor(initialVendorId);
+    setCustomSubTab('rotating');
+    setTownSubTab('rotating');
   }, [initialVendorId]);
 
   const sayCtx = {
@@ -264,10 +238,9 @@ export const OrionVendorModal: React.FC<OrionVendorModalProps> = ({
     0
   );
 
+  const meta = ORION_VENDOR_PROFILES[activeVendor] || ORION_VENDOR_PROFILES.cyclopse_vendor_custom;
   const canSwitchAllVendorsInHub =
-    state.room === '6,-1' || state.room === '-4,0' || devMode;
-
-  const meta = VENDOR_META[activeVendor];
+    meta.isForgeSpecialist && (state.room === '6,-1' || state.room === '-4,0' || devMode);
 
   const equippedSlot1 = canonicalizeWeaponId(
     state.equipmentSlots?.slot1 || state.equippedWeapons[0]
@@ -328,18 +301,460 @@ export const OrionVendorModal: React.FC<OrionVendorModalProps> = ({
     getWeaponDefinition(activeTargetWeaponId) ||
     getWeaponDefinition(equippedSlot1 || 'long_sword');
 
+  const activeRotatingStock = meta.usesRandomizedEquipmentStock
+    ? getOrRollVendorEquipmentStock(state, activeVendor)
+    : [];
+  const availableRotatingCount = activeRotatingStock.filter((entry) => entry.stock > 0).length;
+
+  const renderRotatingStockPanel = () => {
+    return (
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-xs bg-[#090d16] border border-[#1e293b] text-[9px]">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-black" style={{ color: meta.accentColor }}>
+              LIMITED ROTATING STOCK · EPOCH #{state.vendorStockEpoch || 1}
+            </span>
+            <span className="px-1.5 py-0.2 rounded-[2px] bg-[#1e293b] text-[#e2e8f0] font-bold">
+              {availableRotatingCount}/{activeRotatingStock.length} IN STOCK
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="text-[#94a3b8]">
+              Restocks on Waystation rest or map change · Prices scale by Item Power (PWR)
+            </span>
+            {isCheatMode && (
+              <button
+                type="button"
+                onClick={() => {
+                  advanceVendorRestockEpoch(state);
+                  soundSystem.playSelect();
+                  sayCtx.say(`FORCED VENDOR RESTOCK (EPOCH #${state.vendorStockEpoch})`);
+                  notifyOrionStateChange();
+                  setRefresh((r) => r + 1);
+                }}
+                className="px-2 py-0.5 rounded-xs bg-[#1e1b4b] hover:bg-[#312e81] text-[#c4b5fd] border border-[#818cf8]/60 text-[8px] font-bold cursor-pointer"
+              >
+                ↻ RESTOCK NOW
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+          {activeRotatingStock.map((entry) => {
+            const w = getWeaponDefinition(entry.weaponId);
+            if (!w) return null;
+            const ownedCount = getOwnedWeaponCount(state, w.id);
+            const isOwned = isEquipmentUnlocked(state, w.id) || ownedCount > 0;
+            const valuation = evaluateEquipmentPowerAndPrice(w.id, priceMarkupMult);
+            const finalPrice = valuation.buyPrice;
+            const isSoldOut = entry.stock <= 0;
+            const canAfford = isCheatMode || (state.salvageScrap ?? 0) >= finalPrice;
+
+            return (
+              <div
+                key={`${activeVendor}-${state.vendorStockEpoch || 1}-${entry.weaponId}`}
+                className={`p-2.5 rounded-xs border flex flex-col justify-between gap-1.5 ${
+                  isSoldOut
+                    ? 'bg-[#05070a]/75 border-[#1e293b] opacity-65'
+                    : isOwned
+                      ? 'bg-[#0f172a] border-[#38bdf8]/55'
+                      : 'bg-[#090d16] border-[#334155]'
+                }`}
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-[10px] font-bold text-[#f8fafc] truncate">
+                      {w.name}
+                    </span>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <span className="text-[8px] px-1.5 py-0.2 rounded-[2px] bg-[#1e1b4b] text-[#fde047] border border-[#fde047]/40 font-black">
+                        PWR {valuation.powerScore}
+                      </span>
+                      <span className="text-[8px] px-1.5 py-0.2 rounded-[2px] bg-[#082f49] text-[#7dd3fc] font-bold">
+                        {valuation.powerTierLabel}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-1 text-[9px] text-[#94a3b8] mt-0.5">
+                    <span>
+                      {w.category} · {w.primaryDamageType} · {w.explicitEquipWeight ?? 10} WT
+                    </span>
+                    <span
+                      className={`font-bold ${
+                        isSoldOut ? 'text-[#f87171]' : 'text-[#86efac]'
+                      }`}
+                    >
+                      {isSoldOut ? 'SOLD OUT' : `${entry.stock}/${entry.maxStock} IN STOCK`}
+                    </span>
+                  </div>
+                  <div className="text-[9px] text-[#cbd5e1] line-clamp-2 mt-1">
+                    {w.description}
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-1 pt-1.5 border-t border-[#1e293b]">
+                  <div className="flex flex-col">
+                    <span className="text-[10px] font-black text-[#ffd27d]">
+                      {finalPrice} SCRAP
+                      {isBorderTownDisfavor ? ' (+25%)' : ''}
+                    </span>
+                    <span className="text-[8px] text-[#94a3b8]">
+                      Owned: <b className="text-[#fde047]">{ownedCount}/2</b> · Resale:{' '}
+                      {valuation.sellPrice}
+                    </span>
+                  </div>
+                  {isSoldOut ? (
+                    <span className="px-2 py-0.5 rounded-xs text-[9px] font-black bg-[#1e293b] text-[#94a3b8] border border-[#334155]">
+                      SOLD OUT
+                    </span>
+                  ) : !isOwned ? (
+                    <button
+                      type="button"
+                      disabled={!canAfford}
+                      onClick={() => {
+                        if (!canAfford) {
+                          soundSystem.playMenuBeep();
+                          return;
+                        }
+                        if (!isCheatMode) {
+                          state.salvageScrap = Math.max(
+                            0,
+                            (state.salvageScrap ?? 0) - finalPrice
+                          );
+                        }
+                        unlockEquipmentItem(state, w.id, sayCtx);
+                        entry.stock = Math.max(0, entry.stock - 1);
+                        soundSystem.playCoin();
+                        sayCtx.say(
+                          `PURCHASED ${w.name.toUpperCase()} (PWR ${valuation.powerScore}) FOR ${finalPrice} SCRAP`
+                        );
+                        notifyOrionStateChange();
+                        setRefresh((r) => r + 1);
+                      }}
+                      className={`px-2.5 py-0.5 rounded-xs text-[9px] font-bold border ${
+                        canAfford
+                          ? 'bg-[#052e16] hover:bg-[#14532d] text-[#86efac] border-[#22c55e]/60 cursor-pointer'
+                          : 'bg-[#05070a] text-[#475569] border-[#1e293b] cursor-not-allowed'
+                      }`}
+                    >
+                      BUY ITEM
+                    </button>
+                  ) : ownedCount < 2 ? (
+                    <button
+                      type="button"
+                      disabled={!canAfford}
+                      onClick={() => {
+                        if (!canAfford) {
+                          soundSystem.playMenuBeep();
+                          return;
+                        }
+                        if (!isCheatMode) {
+                          state.salvageScrap = Math.max(
+                            0,
+                            (state.salvageScrap ?? 0) - finalPrice
+                          );
+                        }
+                        const ok = acquireAdditionalWeaponCopy(state, w.id, sayCtx);
+                        if (ok) {
+                          entry.stock = Math.max(0, entry.stock - 1);
+                          soundSystem.playPowerup();
+                          sayCtx.say(
+                            `PURCHASED 2ND COPY OF ${w.name.toUpperCase()} FOR ${finalPrice} SCRAP`
+                          );
+                        } else {
+                          soundSystem.playMenuBeep();
+                        }
+                        notifyOrionStateChange();
+                        setRefresh((r) => r + 1);
+                      }}
+                      className={`px-2 py-0.5 rounded-xs text-[9px] font-bold border ${
+                        canAfford
+                          ? 'bg-[#082f49] hover:bg-[#0c4a6e] text-[#7dd3fc] border-[#38bdf8]/60 cursor-pointer'
+                          : 'bg-[#05070a] text-[#475569] border-[#1e293b] cursor-not-allowed'
+                      }`}
+                    >
+                      + BUY 2ND COPY
+                    </button>
+                  ) : (
+                    <span className="text-[9px] font-bold text-[#86efac]">2/2 OWNED</span>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  };
+
+  const renderConsumablesPanel = (consumableIds: readonly string[]) => {
+    const allowedSet = new Set(consumableIds);
+    const items = VENDOR_CONSUMABLE_CATALOG.filter((entry) => allowedSet.has(entry.id));
+    return (
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5">
+        {items.map((entry) => {
+          const itemDef = getItemDefinition(entry.id);
+          const { buyPrice: finalPrice } = evaluateConsumablePrice(entry.id, priceMarkupMult);
+          const canAfford = isCheatMode || (state.salvageScrap ?? 0) >= finalPrice;
+          const invSlot = state.inventorySlots.find((s) => s.itemId === entry.id);
+          const currentCount =
+            entry.id === 'booster_kit'
+              ? state.hasBoosterKit
+                ? 1
+                : 0
+              : invSlot?.count || 0;
+
+          return (
+            <div
+              key={entry.id}
+              className="p-2.5 rounded-xs bg-[#090d16] border border-[#1e293b] flex flex-col justify-between gap-1.5"
+            >
+              <div>
+                <div className="flex items-center justify-between gap-1">
+                  <span className="text-[10px] font-bold text-[#fde047]">
+                    {itemDef?.name || entry.id}
+                  </span>
+                  <span className="text-[9px] text-[#94a3b8]">
+                    Owned: <b className="text-[#f8fafc]">{currentCount}</b>
+                  </span>
+                </div>
+                <div className="text-[9px] text-[#7dd3fc]">{entry.categoryLabel}</div>
+                <div className="text-[9px] text-[#cbd5e1] mt-0.5">
+                  {itemDef?.description || 'Field tactical supply.'}
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-1 pt-1 border-t border-[#1e293b]">
+                <span className="text-[9px] font-bold text-[#ffd27d]">
+                  {finalPrice} SCRAP
+                  {isBorderTownDisfavor ? ' (+25%)' : ''}
+                </span>
+                <button
+                  type="button"
+                  disabled={
+                    !canAfford ||
+                    (entry.id === 'booster_kit' && Boolean(state.hasBoosterKit))
+                  }
+                  onClick={() => {
+                    if (!canAfford) {
+                      soundSystem.playMenuBeep();
+                      return;
+                    }
+                    if (!isCheatMode) {
+                      state.salvageScrap = Math.max(
+                        0,
+                        (state.salvageScrap ?? 0) - finalPrice
+                      );
+                    }
+                    if (entry.id === 'booster_kit') {
+                      state.hasBoosterKit = true;
+                    }
+                    addOrionInventoryItem(state, entry.id, 1);
+                    soundSystem.playCoin();
+                    sayCtx.say(
+                      `PURCHASED ${(itemDef?.name || entry.id).toUpperCase()} FOR ${finalPrice} SCRAP`
+                    );
+                    notifyOrionStateChange();
+                    setRefresh((r) => r + 1);
+                  }}
+                  className={`px-2.5 py-0.5 rounded-xs text-[9px] font-bold border ${
+                    entry.id === 'booster_kit' && state.hasBoosterKit
+                      ? 'bg-[#1e293b] text-[#fde047] border-[#475569] cursor-default'
+                      : canAfford
+                        ? 'bg-[#052e16] hover:bg-[#14532d] text-[#86efac] border-[#22c55e]/60 cursor-pointer'
+                        : 'bg-[#05070a] text-[#475569] border-[#1e293b] cursor-not-allowed'
+                  }`}
+                >
+                  {entry.id === 'booster_kit' && state.hasBoosterKit
+                    ? 'INSTALLED'
+                    : 'PURCHASE ×1'}
+                </button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    );
+  };
+
+  const renderSellPanel = () => {
+    const ownedEquipment = Object.values(WEAPON_REGISTRY)
+      .filter((w) => w.weaponTier !== 'legendary' && !w.isLegendary)
+      .filter((w) => getOwnedWeaponCount(state, w.id) > 0 || isEquipmentUnlocked(state, w.id))
+      .map((w) => {
+        const ownedCount = Math.max(
+          getOwnedWeaponCount(state, w.id),
+          isEquipmentUnlocked(state, w.id) ? 1 : 0
+        );
+        const equippedCopies = countEquippedCopiesOfWeapon(state, w.id);
+        const valuation = evaluateEquipmentPowerAndPrice(w.id, 1.0);
+        return { w, ownedCount, equippedCopies, valuation };
+      })
+      .sort((a, b) => b.valuation.powerScore - a.valuation.powerScore);
+
+    const sellableConsumables = state.inventorySlots.filter((slot) => {
+      if (slot.count <= 0) return false;
+      const def = getItemDefinition(slot.itemId);
+      if (!def) return false;
+      return def.category === 'consumable' || def.category === 'valuable';
+    });
+
+    return (
+      <div className="space-y-3">
+        <div>
+          <div className="flex items-center justify-between gap-2 mb-1.5">
+            <span className="text-[10px] font-black tracking-wider text-[#fde047]">
+              SELL OWNED EQUIPMENT (POWER-SCALED SCRAP PAYOUT)
+            </span>
+            <span className="text-[9px] text-[#94a3b8]">
+              Equipped copies are protected — unequip in Satchel to sell your last copy
+            </span>
+          </div>
+          {ownedEquipment.length === 0 ? (
+            <div className="p-3 rounded-xs bg-[#090d16] border border-[#1e293b] text-[10px] text-[#94a3b8]">
+              No sellable equipment in your armory.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5">
+              {ownedEquipment.map(({ w, ownedCount, equippedCopies, valuation }) => {
+                const canSell = ownedCount > equippedCopies;
+                return (
+                  <div
+                    key={`sell-eq-${w.id}`}
+                    className={`p-2 rounded-xs border flex flex-col justify-between gap-1 ${
+                      canSell
+                        ? 'bg-[#090d16] border-[#334155]'
+                        : 'bg-[#05070a]/80 border-[#1e293b] opacity-80'
+                    }`}
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-[10px] font-bold text-[#e2e8f0] truncate">
+                          {w.name}
+                        </span>
+                        <span className="text-[8px] px-1.5 py-0.2 rounded-[2px] bg-[#1e1b4b] text-[#fde047] font-black shrink-0">
+                          PWR {valuation.powerScore}
+                        </span>
+                      </div>
+                      <div className="text-[9px] text-[#94a3b8] mt-0.5">
+                        {w.category} · Owned: <b className="text-[#f8fafc]">{ownedCount}</b>
+                        {equippedCopies > 0 && (
+                          <span className="ml-1.5 text-[#38bdf8] font-bold">
+                            ({equippedCopies} EQUIPPED)
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-1 pt-1 border-t border-[#1e293b]">
+                      <span className="text-[9px] font-bold text-[#86efac]">
+                        +{valuation.sellPrice} SCRAP
+                      </span>
+                      <button
+                        type="button"
+                        disabled={!canSell}
+                        onClick={() => {
+                          const res = sellOwnedEquipmentForScrap(state, w.id);
+                          if (res.sold) {
+                            soundSystem.playCoin();
+                            sayCtx.say(
+                              `SOLD ${w.name.toUpperCase()} FOR +${res.scrapGained} SCRAP`
+                            );
+                            notifyOrionStateChange();
+                            setRefresh((r) => r + 1);
+                          } else {
+                            soundSystem.playMenuBeep();
+                            if (res.reason) sayCtx.say(res.reason.toUpperCase());
+                          }
+                        }}
+                        className={`px-2 py-0.5 rounded-xs text-[9px] font-bold border ${
+                          canSell
+                            ? 'bg-[#451a03] hover:bg-[#78350f] text-[#fde047] border-[#f59e0b]/70 cursor-pointer'
+                            : 'bg-[#05070a] text-[#64748b] border-[#1e293b] cursor-not-allowed'
+                        }`}
+                      >
+                        {canSell ? `SELL ×1 (+${valuation.sellPrice})` : 'EQUIPPED'}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        <div>
+          <div className="text-[10px] font-black tracking-wider text-[#7dd3fc] mb-1.5">
+            SELL FIELD CONSUMABLES &amp; SALVAGE ITEMS
+          </div>
+          {sellableConsumables.length === 0 ? (
+            <div className="p-3 rounded-xs bg-[#090d16] border border-[#1e293b] text-[10px] text-[#94a3b8]">
+              No surplus consumables or trade goods in satchel.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5">
+              {sellableConsumables.map((slot) => {
+                const def = getItemDefinition(slot.itemId);
+                const { sellPrice } = evaluateConsumablePrice(slot.itemId, 1.0);
+                return (
+                  <div
+                    key={`sell-item-${slot.itemId}`}
+                    className="p-2 rounded-xs bg-[#090d16] border border-[#1e293b] flex items-center justify-between gap-2"
+                  >
+                    <div className="min-w-0">
+                      <div className="text-[10px] font-bold text-[#e2e8f0] truncate">
+                        {def?.name || slot.itemId}
+                      </div>
+                      <div className="text-[9px] text-[#94a3b8]">
+                        Qty: <b className="text-[#f8fafc]">{slot.count}</b> · +{sellPrice} SCRAP ea
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const res = sellOwnedConsumableForScrap(state, slot.itemId);
+                        if (res.sold) {
+                          soundSystem.playCoin();
+                          sayCtx.say(
+                            `SOLD ${(def?.name || slot.itemId).toUpperCase()} FOR +${res.scrapGained} SCRAP`
+                          );
+                          notifyOrionStateChange();
+                          setRefresh((r) => r + 1);
+                        } else {
+                          soundSystem.playMenuBeep();
+                        }
+                      }}
+                      className="px-2 py-0.5 rounded-xs text-[9px] font-bold border bg-[#451a03] hover:bg-[#78350f] text-[#fde047] border-[#f59e0b]/70 cursor-pointer shrink-0"
+                    >
+                      SELL ×1 (+{sellPrice})
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  };
+
   return (
     <aside
       data-universal-menu="true"
       aria-label={meta.fullTitle}
       className="absolute inset-0 z-40 pointer-events-auto bg-[#05070a]/96 backdrop-blur-xs flex flex-col p-2.5 sm:p-3 overflow-hidden select-none font-mono text-[#e2e8f0]"
     >
-      {/* Top Vendor Header & Animated 64x16 (4-frame 16x16) Portrait */}
+      {/* Top Vendor Header & Animated 64x16 Portrait / Merchant Emblem */}
       <div
         className={`flex flex-wrap items-center justify-between gap-2 p-2 mb-2 rounded-xs bg-[#090d16] border ${meta.borderClass} shrink-0`}
       >
         <div className="flex items-center gap-2.5 min-w-0">
-          <AnimatedCyclopeanPortrait vendorId={activeVendor} timeSec={state.t || 0} />
+          <VendorHeaderPortrait
+            vendorId={activeVendor}
+            accentColor={meta.accentColor}
+            timeSec={state.t || 0}
+          />
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <span
@@ -384,7 +799,7 @@ export const OrionVendorModal: React.FC<OrionVendorModalProps> = ({
                       : 'bg-[#05070a] text-[#94a3b8] border-[#334155] hover:border-[#fde047]'
                   }`}
                 >
-                  {VENDOR_META[vId].shortTitle}
+                  {ORION_VENDOR_PROFILES[vId].shortTitle}
                 </button>
               ))}
             </div>
@@ -428,7 +843,7 @@ export const OrionVendorModal: React.FC<OrionVendorModalProps> = ({
                   : 'bg-[#05070a] text-[#94a3b8] border-[#334155]'
               }`}
             >
-              {VENDOR_META[vId].shortTitle}
+              {ORION_VENDOR_PROFILES[vId].shortTitle}
             </button>
           ))}
         </div>
@@ -437,6 +852,78 @@ export const OrionVendorModal: React.FC<OrionVendorModalProps> = ({
       {statusBanner && (
         <div className="px-2.5 py-1 mb-1.5 rounded-xs bg-[#0f172a] border border-[#fde047]/60 text-[10px] font-bold text-[#fde047] shrink-0">
           ✦ {statusBanner}
+        </div>
+      )}
+
+      {/* ==========================================================================
+          TOWN & FIELD VENDORS (Full Forge-Style Buy/Sell Menu + 4–6 Rotating Stock)
+         ========================================================================== */}
+      {!meta.isForgeSpecialist && (
+        <div className="flex-1 min-h-0 flex flex-col gap-2 overflow-hidden">
+          {isBorderTownDisfavor && (
+            <div className="px-2.5 py-1 rounded-xs bg-[#450a0a] border border-[#ef4444]/70 text-[9px] font-bold text-[#fca5a5] shrink-0">
+              ⚠ BORDER TOWN FACTION PENALTY (+25% SCRAP MARKUP): You took Sir Bedivere’s Signet Ring
+              and have not yet resolved the Border Town Orc Invasion.
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center justify-between gap-1.5 shrink-0">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  soundSystem.playSelect();
+                  setTownSubTab('rotating');
+                }}
+                className={`px-2.5 py-1 rounded-xs text-[10px] font-bold border cursor-pointer ${
+                  townSubTab === 'rotating'
+                    ? 'bg-[#fde047] text-[#05070a] border-[#ffd27d]'
+                    : 'bg-[#090d16] text-[#94a3b8] border-[#1e293b]'
+                }`}
+              >
+                BUY · ROTATING GEAR ({availableRotatingCount}/{activeRotatingStock.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  soundSystem.playSelect();
+                  setTownSubTab('consumables');
+                }}
+                className={`px-2.5 py-1 rounded-xs text-[10px] font-bold border cursor-pointer ${
+                  townSubTab === 'consumables'
+                    ? 'bg-[#38bdf8] text-[#05070a] border-[#7dd3fc]'
+                    : 'bg-[#090d16] text-[#94a3b8] border-[#1e293b]'
+                }`}
+              >
+                BUY · FIELD SUPPLIES ({meta.consumableIds.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  soundSystem.playSelect();
+                  setTownSubTab('sell');
+                }}
+                className={`px-2.5 py-1 rounded-xs text-[10px] font-bold border cursor-pointer ${
+                  townSubTab === 'sell'
+                    ? 'bg-[#f59e0b] text-[#05070a] border-[#fbbf24]'
+                    : 'bg-[#090d16] text-[#94a3b8] border-[#1e293b]'
+                }`}
+              >
+                SELL GEAR &amp; ITEMS
+              </button>
+            </div>
+            <span className="text-[9px] text-[#94a3b8] hidden md:inline">
+              {meta.locationLabel}
+            </span>
+          </div>
+
+          <div className="flex-1 min-h-0 overflow-y-auto pr-1">
+            {townSubTab === 'rotating'
+              ? renderRotatingStockPanel()
+              : townSubTab === 'consumables'
+                ? renderConsumablesPanel(meta.consumableIds)
+                : renderSellPanel()}
+          </div>
         </div>
       )}
 
@@ -453,20 +940,20 @@ export const OrionVendorModal: React.FC<OrionVendorModalProps> = ({
           )}
 
           <div className="flex flex-wrap items-center justify-between gap-1.5 shrink-0">
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => {
                   soundSystem.playSelect();
-                  setCustomSubTab('weapons');
+                  setCustomSubTab('rotating');
                 }}
                 className={`px-2.5 py-1 rounded-xs text-[10px] font-bold border cursor-pointer ${
-                  customSubTab === 'weapons'
+                  customSubTab === 'rotating'
                     ? 'bg-[#38bdf8] text-[#05070a] border-[#7dd3fc]'
                     : 'bg-[#090d16] text-[#94a3b8] border-[#1e293b]'
                 }`}
               >
-                MODULAR 3S CUSTOM WEAPONS (8 CLASSES)
+                BUY · ROTATING GEAR ({availableRotatingCount}/{activeRotatingStock.length})
               </button>
               <button
                 type="button"
@@ -480,11 +967,41 @@ export const OrionVendorModal: React.FC<OrionVendorModalProps> = ({
                     : 'bg-[#090d16] text-[#94a3b8] border-[#1e293b]'
                 }`}
               >
-                BELT FLASKS &amp; FIELD KITS (11 ITEMS)
+                BUY · FIELD KITS ({meta.consumableIds.length})
               </button>
+              <button
+                type="button"
+                onClick={() => {
+                  soundSystem.playSelect();
+                  setCustomSubTab('sell');
+                }}
+                className={`px-2.5 py-1 rounded-xs text-[10px] font-bold border cursor-pointer ${
+                  customSubTab === 'sell'
+                    ? 'bg-[#f59e0b] text-[#05070a] border-[#fbbf24]'
+                    : 'bg-[#090d16] text-[#94a3b8] border-[#1e293b]'
+                }`}
+              >
+                SELL GEAR &amp; ITEMS
+              </button>
+              {isCheatMode && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundSystem.playSelect();
+                    setCustomSubTab('sandbox_armory');
+                  }}
+                  className={`px-2.5 py-1 rounded-xs text-[10px] font-bold border cursor-pointer ${
+                    customSubTab === 'sandbox_armory'
+                      ? 'bg-[#c084fc] text-[#05070a] border-[#e9d5ff]'
+                      : 'bg-[#090d16] text-[#c4b5fd] border-[#312e81]'
+                  }`}
+                >
+                  SANDBOX CATALOG (ALL 8 CLASSES)
+                </button>
+              )}
             </div>
 
-            {customSubTab === 'weapons' && (
+            {customSubTab === 'sandbox_armory' && isCheatMode && (
               <div className="flex flex-wrap items-center gap-1">
                 <button
                   type="button"
@@ -519,7 +1036,13 @@ export const OrionVendorModal: React.FC<OrionVendorModalProps> = ({
           </div>
 
           <div className="flex-1 min-h-0 overflow-y-auto pr-1">
-            {customSubTab === 'weapons' ? (
+            {customSubTab === 'rotating' ? (
+              renderRotatingStockPanel()
+            ) : customSubTab === 'consumables' ? (
+              renderConsumablesPanel(meta.consumableIds)
+            ) : customSubTab === 'sell' ? (
+              renderSellPanel()
+            ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5">
                 {Object.values(WEAPON_REGISTRY)
                   .filter((w) => w.weaponTier === 'customizable')
@@ -529,11 +1052,9 @@ export const OrionVendorModal: React.FC<OrionVendorModalProps> = ({
                   )
                   .map((w) => {
                     const ownedCount = getOwnedWeaponCount(state, w.id);
-                    const isOwned = isCheatMode || isEquipmentUnlocked(state, w.id);
-                    const basePrice =
-                      w.weightClass === 'heavy' ? 36 : w.weightClass === 'medium' ? 28 : 22;
-                    const finalPrice = Math.ceil(basePrice * priceMarkupMult);
-                    const canAfford = isCheatMode || (state.salvageScrap ?? 0) >= finalPrice;
+                    const isOwned = isEquipmentUnlocked(state, w.id) || ownedCount > 0;
+                    const valuation = evaluateEquipmentPowerAndPrice(w.id, priceMarkupMult);
+                    const finalPrice = valuation.buyPrice;
 
                     return (
                       <div
@@ -549,12 +1070,13 @@ export const OrionVendorModal: React.FC<OrionVendorModalProps> = ({
                             <span className="text-[10px] font-bold text-[#e2e8f0] truncate">
                               {w.name}
                             </span>
-                            <span className="text-[9px] px-1.5 py-0.2 rounded-[2px] bg-[#082f49] text-[#7dd3fc] font-bold shrink-0">
-                              3S CUSTOM · {w.explicitEquipWeight ?? 10} WT
+                            <span className="text-[8px] px-1.5 py-0.2 rounded-[2px] bg-[#1e1b4b] text-[#fde047] font-black shrink-0">
+                              PWR {valuation.powerScore} · {w.explicitEquipWeight ?? 10} WT
                             </span>
                           </div>
                           <div className="text-[9px] text-[#94a3b8]">
-                            {w.category} · {w.primaryDamageType} · Owned: <b className="text-[#fde047]">{ownedCount}/2</b>
+                            {w.category} · {w.primaryDamageType} · Owned:{' '}
+                            <b className="text-[#fde047]">{ownedCount}/2</b>
                           </div>
                           <div className="text-[9px] text-[#cbd5e1] line-clamp-2 mt-0.5">
                             {w.description}
@@ -564,67 +1086,34 @@ export const OrionVendorModal: React.FC<OrionVendorModalProps> = ({
                         <div className="flex items-center justify-between gap-1 pt-1 border-t border-[#1e293b]">
                           <span className="text-[9px] font-bold text-[#ffd27d]">
                             {finalPrice} SCRAP
-                            {isBorderTownDisfavor ? ' (+25%)' : ''}
                           </span>
                           {!isOwned ? (
                             <button
                               type="button"
-                              disabled={!canAfford}
                               onClick={() => {
-                                if (!canAfford) {
-                                  soundSystem.playMenuBeep();
-                                  return;
-                                }
-                                if (!isCheatMode) {
-                                  state.salvageScrap = Math.max(
-                                    0,
-                                    (state.salvageScrap ?? 0) - finalPrice
-                                  );
-                                }
                                 unlockEquipmentItem(state, w.id, sayCtx);
                                 soundSystem.playCoin();
-                                sayCtx.say(
-                                  `PURCHASED ${w.name.toUpperCase()} FOR ${finalPrice} SCRAP`
-                                );
+                                sayCtx.say(`UNLOCKED ${w.name.toUpperCase()} (SANDBOX)`);
                                 notifyOrionStateChange();
                                 setRefresh((r) => r + 1);
                               }}
-                              className={`px-2 py-0.5 rounded-xs text-[9px] font-bold border ${
-                                canAfford
-                                  ? 'bg-[#052e16] hover:bg-[#14532d] text-[#86efac] border-[#22c55e]/60 cursor-pointer'
-                                  : 'bg-[#05070a] text-[#475569] border-[#1e293b] cursor-not-allowed'
-                              }`}
+                              className="px-2 py-0.5 rounded-xs text-[9px] font-bold border bg-[#052e16] hover:bg-[#14532d] text-[#86efac] border-[#22c55e]/60 cursor-pointer"
                             >
-                              BUY BASE FRAME
+                              UNLOCK FRAME
                             </button>
                           ) : ownedCount < 2 ? (
                             <button
                               type="button"
-                              disabled={!canAfford}
                               onClick={() => {
-                                if (!canAfford) {
-                                  soundSystem.playMenuBeep();
-                                  return;
-                                }
-                                if (!isCheatMode) {
-                                  state.salvageScrap = Math.max(
-                                    0,
-                                    (state.salvageScrap ?? 0) - finalPrice
-                                  );
-                                }
                                 const ok = acquireAdditionalWeaponCopy(state, w.id, sayCtx);
                                 if (ok) soundSystem.playPowerup();
                                 else soundSystem.playMenuBeep();
                                 notifyOrionStateChange();
                                 setRefresh((r) => r + 1);
                               }}
-                              className={`px-2 py-0.5 rounded-xs text-[9px] font-bold border ${
-                                canAfford
-                                  ? 'bg-[#082f49] hover:bg-[#0c4a6e] text-[#7dd3fc] border-[#38bdf8]/60 cursor-pointer'
-                                  : 'bg-[#05070a] text-[#475569] border-[#1e293b] cursor-not-allowed'
-                              }`}
+                              className="px-2 py-0.5 rounded-xs text-[9px] font-bold border bg-[#082f49] hover:bg-[#0c4a6e] text-[#7dd3fc] border-[#38bdf8]/60 cursor-pointer"
                             >
-                              + BUY 2ND COPY (PAIRED)
+                              + ADD 2ND COPY
                             </button>
                           ) : (
                             <span className="text-[9px] font-bold text-[#86efac]">
@@ -635,90 +1124,6 @@ export const OrionVendorModal: React.FC<OrionVendorModalProps> = ({
                       </div>
                     );
                   })}
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5">
-                {VENDOR_CATALOG_CONSUMABLE_IDS.map((entry) => {
-                  const itemDef = getItemDefinition(entry.id);
-                  const finalPrice = Math.ceil(entry.baseScrapCost * priceMarkupMult);
-                  const canAfford = isCheatMode || (state.salvageScrap ?? 0) >= finalPrice;
-                  const invSlot = state.inventorySlots.find((s) => s.itemId === entry.id);
-                  const currentCount =
-                    entry.id === 'booster_kit'
-                      ? state.hasBoosterKit
-                        ? 1
-                        : 0
-                      : invSlot?.count || 0;
-
-                  return (
-                    <div
-                      key={entry.id}
-                      className="p-2.5 rounded-xs bg-[#090d16] border border-[#1e293b] flex flex-col justify-between gap-1.5"
-                    >
-                      <div>
-                        <div className="flex items-center justify-between gap-1">
-                          <span className="text-[10px] font-bold text-[#fde047]">
-                            {itemDef?.name || entry.id}
-                          </span>
-                          <span className="text-[9px] text-[#94a3b8]">
-                            Owned: <b className="text-[#f8fafc]">{currentCount}</b>
-                          </span>
-                        </div>
-                        <div className="text-[9px] text-[#7dd3fc]">{entry.categoryLabel}</div>
-                        <div className="text-[9px] text-[#cbd5e1] mt-0.5">
-                          {itemDef?.description || 'Field tactical supply.'}
-                        </div>
-                      </div>
-
-                      <div className="flex items-center justify-between gap-1 pt-1 border-t border-[#1e293b]">
-                        <span className="text-[9px] font-bold text-[#ffd27d]">
-                          {finalPrice} SCRAP
-                          {isBorderTownDisfavor ? ' (+25%)' : ''}
-                        </span>
-                        <button
-                          type="button"
-                          disabled={
-                            !canAfford ||
-                            (entry.id === 'booster_kit' && Boolean(state.hasBoosterKit))
-                          }
-                          onClick={() => {
-                            if (!canAfford) {
-                              soundSystem.playMenuBeep();
-                              return;
-                            }
-                            if (!isCheatMode) {
-                              state.salvageScrap = Math.max(
-                                0,
-                                (state.salvageScrap ?? 0) - finalPrice
-                              );
-                            }
-                            if (entry.id === 'booster_kit') {
-                              state.hasBoosterKit = true;
-                            }
-                            addOrionInventoryItem(state, entry.id, 1);
-                            soundSystem.playCoin();
-                            sayCtx.say(
-                              `PURCHASED ${(itemDef?.name || entry.id).toUpperCase()} FOR ${finalPrice} SCRAP`
-                            );
-                            notifyOrionStateChange();
-                            setRefresh((r) => r + 1);
-                          }}
-                          className={`px-2.5 py-0.5 rounded-xs text-[9px] font-bold border ${
-                            entry.id === 'booster_kit' && state.hasBoosterKit
-                              ? 'bg-[#1e293b] text-[#fde047] border-[#475569] cursor-default'
-                              : canAfford
-                                ? 'bg-[#052e16] hover:bg-[#14532d] text-[#86efac] border-[#22c55e]/60 cursor-pointer'
-                                : 'bg-[#05070a] text-[#475569] border-[#1e293b] cursor-not-allowed'
-                          }`}
-                        >
-                          {entry.id === 'booster_kit' && state.hasBoosterKit
-                            ? 'INSTALLED'
-                            : 'PURCHASE ×1'}
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
               </div>
             )}
           </div>
@@ -2129,7 +2534,8 @@ export const OrionVendorModal: React.FC<OrionVendorModalProps> = ({
                     const isOwned = isCheatMode || isEquipmentUnlocked(state, w.id);
                     const ownedCount = getOwnedWeaponCount(state, w.id);
                     const modProfile = resolveWeaponModificationProfile(state, w.id);
-                    const scrapCost = 42;
+                    const valuation = evaluateEquipmentPowerAndPrice(w.id, priceMarkupMult);
+                    const scrapCost = valuation.buyPrice;
                     const canAfford = isCheatMode || (state.salvageScrap ?? 0) >= scrapCost;
 
                     return (
@@ -2147,9 +2553,14 @@ export const OrionVendorModal: React.FC<OrionVendorModalProps> = ({
                               {w.code ? `[${w.code}] ` : ''}
                               {w.name}
                             </span>
-                            <span className="text-[9px] px-1.5 py-0.2 rounded-[2px] bg-[#2e1065] text-[#c4b5fd] font-bold shrink-0">
-                              {modProfile.openDomains.length}S + 1G · {w.explicitEquipWeight ?? 12} WT
-                            </span>
+                            <div className="flex items-center gap-1 shrink-0">
+                              <span className="text-[8px] px-1.5 py-0.2 rounded-[2px] bg-[#1e1b4b] text-[#fde047] border border-[#fde047]/40 font-black">
+                                PWR {valuation.powerScore}
+                              </span>
+                              <span className="text-[9px] px-1.5 py-0.2 rounded-[2px] bg-[#2e1065] text-[#c4b5fd] font-bold">
+                                {modProfile.openDomains.length}S + 1G · {w.explicitEquipWeight ?? 12} WT
+                              </span>
+                            </div>
                           </div>
                           {modProfile.puristResonance && (
                             <div className="text-[9px] text-[#86efac] mt-0.5">
@@ -2161,7 +2572,8 @@ export const OrionVendorModal: React.FC<OrionVendorModalProps> = ({
 
                         <div className="flex items-center justify-between gap-1 pt-1 border-t border-[#1e293b]">
                           <span className="text-[9px] font-bold text-[#ffd27d]">
-                            {scrapCost} SCRAP · Owned: {ownedCount}/2
+                            {scrapCost} SCRAP
+                            {isBorderTownDisfavor ? ' (+25%)' : ''} · Owned: {ownedCount}/2
                           </span>
                           {!isOwned ? (
                             <button

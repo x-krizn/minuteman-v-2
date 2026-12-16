@@ -1044,8 +1044,11 @@ export function resolveChunkBlueprint(
 
   // Enforce Sanctuary Buffer Zone around Drop-Pod (-3,0) and First Campfire (0,0) with zero adjacent off-path spawns
   if (distFromSetPath >= 1 && !isNearSanctuaryRoom(cx, cy)) {
+    // Deterministic breathing-room cadence so adjacent 3x3 streamed chunks stay tactical (1-2 enemies per active chunk)
     const shouldSpawnSquad =
-      distFromSetPath >= 2 || ((chunkHash >>> 2) % 2 === 0);
+      distFromSetPath === 1
+        ? (chunkHash >>> 2) % 3 === 0
+        : (chunkHash >>> 2) % 2 === 0;
 
     if (shouldSpawnSquad) {
       const waterTiles: Array<{ x: number; y: number }> = [];
@@ -1106,7 +1109,7 @@ export function resolveChunkBlueprint(
       const hasStoneChoke = chokeTiles.length >= 4;
 
       if (hasRichWater && (effectiveTierScore >= 3 || (chunkHash & 1) === 0)) {
-        // 1. Wurm Marsh Ambush: Bog Wurm (or rare deep Queen) directly on '~' + Crawler flanker on dry cover
+        // 1. Wurm Marsh Ambush: Bog Wurm (or solo rare deep Queen) directly on '~' + Crawler flanker on dry cover (max 2)
         const isDeepQueen = distFromSetPath >= 5 && (chunkHash >>> 4) % 5 === 0;
         const t1 = pickTile(waterTiles, dryFallback, 1);
         if (t1) {
@@ -1121,34 +1124,23 @@ export function resolveChunkBlueprint(
                 : {}),
           });
         }
-        if (distFromSetPath >= 2) {
+        if (!isDeepQueen && distFromSetPath >= 2) {
           const t2 = pickTile(coverTiles, dryFallback, 5);
           if (t2) {
             spawns.push({
               type: 'bog_crawler',
               localTileX: t2.x,
               localTileY: t2.y,
-              ...(isDeepAbyss ? { emissiveColor: eliteTone, isAbyssElite: isVeryDeep } : {}),
-            });
-          }
-        }
-        if (isVeryDeep) {
-          const t3 = pickTile(waterTiles, coverTiles, 11);
-          if (t3) {
-            spawns.push({
-              type: waterTiles.some((w) => w.x === t3.x && w.y === t3.y)
-                ? 'bog_wurm'
-                : 'bog_crawler',
-              localTileX: t3.x,
-              localTileY: t3.y,
-              name: 'Abyssal Mire Stalker',
-              emissiveColor: '#f43f5e',
-              isAbyssElite: true,
+              ...(isVeryDeep
+                ? { name: 'Abyssal Mire Stalker', emissiveColor: '#f43f5e', isAbyssElite: true }
+                : isDeepAbyss
+                  ? { emissiveColor: eliteTone }
+                  : {}),
             });
           }
         }
       } else if (hasStoneChoke && effectiveTierScore >= 4 && ((chunkHash >>> 3) % 3 === 0)) {
-        // 2. Ruined Causeway Camelot Knight Patrol (NEVER named knights!)
+        // 2. Ruined Causeway Camelot Knight Patrol (NEVER named knights! max 2)
         const t1 = pickTile(chokeTiles, dryFallback, 2);
         if (t1) {
           spawns.push({
@@ -1172,16 +1164,18 @@ export function resolveChunkBlueprint(
           }
         }
       } else if (effectiveTierScore >= 3) {
-        // 3. Orc Choke & Overwatch Squad: Orc Warrior anchors central choke/bridge; Orc Scout holds rear cover
+        // 3. Orc Choke & Overwatch Duo: 1 Warrior vanguard + 1 Scout rear overwatch (max 2)
         const t1 = pickTile(chokeTiles, openDryTiles, 3);
         if (t1) {
           spawns.push({
             type: 'orc_warrior',
             localTileX: t1.x,
             localTileY: t1.y,
-            ...(isDeepAbyss
-              ? { name: 'Fog-Touched Orc Warrior', emissiveColor: eliteTone, isAbyssElite: isVeryDeep }
-              : {}),
+            ...(isVeryDeep
+              ? { name: 'Abyss-Stalker Vanguard', emissiveColor: '#f43f5e', isAbyssElite: true }
+              : isDeepAbyss
+                ? { name: 'Fog-Touched Orc Warrior', emissiveColor: eliteTone }
+                : {}),
           });
         }
         if (distFromSetPath >= 2) {
@@ -1195,21 +1189,8 @@ export function resolveChunkBlueprint(
             });
           }
         }
-        if (isVeryDeep) {
-          const t3 = pickTile(coverTiles, dryFallback, 13);
-          if (t3) {
-            spawns.push({
-              type: 'orc_warrior',
-              localTileX: t3.x,
-              localTileY: t3.y,
-              name: 'Abyss-Stalker Vanguard',
-              emissiveColor: '#f43f5e',
-              isAbyssElite: true,
-            });
-          }
-        }
       } else {
-        // 4. Outer Bog Rim Skirmishers: Bog Crawler in cover or Orc Scout near pillars
+        // 4. Outer Bog Rim Skirmishers: solo Crawler or Orc Scout at rim, max 2 deeper
         const t1 = pickTile(coverTiles, dryFallback, 4);
         if (t1) {
           spawns.push({
@@ -1218,7 +1199,7 @@ export function resolveChunkBlueprint(
             localTileY: t1.y,
           });
         }
-        if (distFromSetPath >= 2) {
+        if (distFromSetPath >= 3) {
           const t2 = pickTile(coverTiles, dryFallback, 8);
           if (t2) {
             spawns.push({
@@ -1542,8 +1523,11 @@ function spawnChunkInitialEnemies(
       }
 
       if (def.companionSpawnType) {
+        const hasExplicitCompanion =
+          Boolean(def.companionSpawnChar) &&
+          blueprint.grid10x9.some((row) => row.includes(def.companionSpawnChar!));
         const compKey = `${enemySpawnKey}:companion`;
-        if (!state.clearedRooms?.[compKey]) {
+        if (!hasExplicitCompanion && !state.clearedRooms?.[compKey]) {
           const compDef = getEnemyDefinition(def.companionSpawnType);
           const compOverrides = compDef?.customSpawnSetup?.(state, px + 16, py, embeddedIndex++);
           spawnEnemyByType(state, def.companionSpawnType, px + 16, py, {

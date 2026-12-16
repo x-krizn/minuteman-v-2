@@ -43,7 +43,8 @@ export const bogWurmEnemy: EnemyWikiDefinition = {
   tellDurationSec: 0.78,
   attackCooldownSec: 2.6,
   lootTable: [
-    { itemId: 'corrupted_shard', chance: 0.45, count: 1 },
+    { itemId: 'corrupted_shard', chance: 0.65, count: 1 },
+    { itemId: 'trade_coin', chance: 0.8, count: 8 },
   ],
   render25D(g, e, state, ey, isHurt, isWindup) {
     if (e.isSubmerged) {
@@ -203,7 +204,12 @@ export const bogWurmEnemy: EnemyWikiDefinition = {
       e.stateTimer -= dt;
       if (e.stateTimer <= 0) {
         e.state = 'recovery';
-        e.stateTimer = e.activeManeuverId === 'corrosive_spit' ? 0.58 : 0.72;
+        e.stateTimer =
+          e.activeManeuverId === 'mire_surge'
+            ? 0.78
+            : e.activeManeuverId === 'corrosive_spit'
+              ? 0.68
+              : 0.72;
         e.stateMaxTimer = e.stateTimer;
       }
       return;
@@ -250,10 +256,18 @@ export const bogWurmEnemy: EnemyWikiDefinition = {
       return false;
     };
 
-    // Retreating to regenerate at < 65% HP: must reach '~' before it can submerge and heal
-    if (e.frame.integrity < e.frame.maxIntegrity * 0.65 && e.attackCd > 0.4) {
-      if (seekWaterToSubmerge(1.15)) {
-        e.frame.integrity = Math.min(e.frame.maxIntegrity, e.frame.integrity + 9 * dt);
+    // Retreating to regenerate at < 60% HP: requires > 0 HP, uninterrupted out-of-hit window, and standing on '~'
+    if (
+      e.frame.integrity > 0 &&
+      e.frame.integrity < e.frame.maxIntegrity * 0.6 &&
+      e.attackCd > 0.4 &&
+      e.hurt <= 0 &&
+      (e.recentDamageTimer || 0) <= 0
+    ) {
+      if (seekWaterToSubmerge(1.1)) {
+        if (e.frame.integrity > 0) {
+          e.frame.integrity = Math.min(e.frame.maxIntegrity, e.frame.integrity + 6 * dt);
+        }
         e.t += dt * 3;
         const driftX = Math.cos(e.t) * e.speed * 0.45 * dt;
         const driftY = Math.sin(e.t) * e.speed * 0.45 * dt;

@@ -42,7 +42,8 @@ export const bogCrawlerEnemy: EnemyWikiDefinition = {
   tellDurationSec: 0.68,
   attackCooldownSec: 2.4,
   lootTable: [
-    { itemId: 'demantoid_flask', chance: 0.35 },
+    { itemId: 'trade_coin', chance: 0.75, count: 6 },
+    { itemId: 'demantoid_flask', chance: 0.45 },
     { itemId: 'rusted_gate_key', chance: 0.25 },
   ],
   render25D(g, e, state, ey, isHurt, isWindup) {
@@ -177,7 +178,12 @@ export const bogCrawlerEnemy: EnemyWikiDefinition = {
       e.stateTimer -= dt;
       if (e.stateTimer <= 0) {
         e.state = 'recovery';
-        e.stateTimer = e.activeManeuverId === 'flank_ambush' ? 0.52 : 0.6;
+        e.stateTimer =
+          e.activeManeuverId === 'flank_ambush'
+            ? 0.72
+            : e.activeManeuverId === 'aux_volley'
+              ? 0.62
+              : 0.66;
         e.stateMaxTimer = e.stateTimer;
       }
       return;
@@ -188,7 +194,7 @@ export const bogCrawlerEnemy: EnemyWikiDefinition = {
       if (e.stateTimer <= 0) {
         e.state = 'idle';
         e.attackCd =
-          e.activeManeuverId === 'flank_ambush' ? 2.1 : this.attackCooldownSec;
+          e.activeManeuverId === 'flank_ambush' ? 2.25 : this.attackCooldownSec;
         clearEnemyActiveManeuver(e);
       }
       return;

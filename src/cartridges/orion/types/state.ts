@@ -381,15 +381,39 @@ export interface OrionState {
   worldMapModalMode?: 'none' | 'menu' | 'campfire' | 'waygate';
   /** True when the Campfire Hearth / Magitech Artificer 10:1 Gemstone Exchange modal is open */
   campfireGemExchangeOpen?: boolean;
-  /** Active in-world Cyclopean Dwarf Vendor & Forge modal ID (v2.1.2 Vendor & Forge Architecture) */
-  activeVendorModal?:
-    | 'cyclopse_vendor_custom'
-    | 'cyclopse_vendor_crafting'
-    | 'cyclopse_vendor_magitech'
-    | 'cyclopse_vendor_legendary'
-    | null;
+  /** Active in-world Vendor & Forge modal ID (supports all 4 Cyclopean Forge specialists and town/field merchants) */
+  activeVendorModal?: OrionVendorModalId | null;
+  /** Monotonic restock generation counter incremented on Waystation rest or map/area change */
+  vendorStockEpoch?: number;
+  /** Persistent limited randomized equipment stocks per vendor keyed by `${vendorId}@${epoch}` */
+  vendorStocks?: Record<string, OrionVendorStockEntry[]>;
   /** Active Campfire Rest fade-out / full-black midpoint refresh / fade-in sequence state */
   restSequence?: OrionCampfireRestSequenceState | null;
+}
+
+/**
+ * Canonical identifier union for every in-world Forge and Town/Field Vendor modal.
+ */
+export type OrionVendorModalId =
+  | 'cyclopse_vendor_custom'
+  | 'cyclopse_vendor_crafting'
+  | 'cyclopse_vendor_magitech'
+  | 'cyclopse_vendor_legendary'
+  | 'vendor_oswin'
+  | 'vendor_mirella'
+  | 'vendor_aldous'
+  | 'vendor_caelum'
+  | 'vendor_scavenger';
+
+/**
+ * Persistent rotating equipment stock entry carried by randomized gear vendors.
+ */
+export interface OrionVendorStockEntry {
+  weaponId: string;
+  stock: number;
+  maxStock: number;
+  powerScore: number;
+  basePrice: number;
 }
 
 /**
@@ -422,6 +446,12 @@ export interface OrionContextMenuOption {
 export interface OrionContextMenuState {
   title: string;
   subtitle?: string;
+  /** Spoken NPC / spirit dialogue rendered inside the context menu dialogue box */
+  dialogueText?: string;
+  /** Optional speaker role or faction tag displayed beside the dialogue header */
+  speakerRole?: string;
+  /** Optional hex accent color for the context menu header and dialogue frame */
+  accentColor?: string;
   targetType: string;
   targetKey?: string;
   x?: number;

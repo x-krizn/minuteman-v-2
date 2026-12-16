@@ -24,10 +24,7 @@ import {
   getWeaponDefinition,
   WEAPON_REGISTRY,
 } from '../../database/equipment/weapons';
-import {
-  CyclopeanVendorId,
-  isCyclopeanVendorRoleId,
-} from '../../database/enemies/belldor/cyclopse_vendor_sprites';
+import { isCyclopeanVendorRoleId } from '../../database/enemies/belldor/cyclopse_vendor_sprites';
 import { ARMOR_BLUEPRINTS } from '../../database/items/blueprints';
 import {
   countBrokenSovereignSeals,
@@ -61,6 +58,12 @@ import {
   setOrionFlag,
   syncStateGates,
 } from '../playerSystem';
+import {
+  advanceVendorRestockEpoch,
+  isOrionVendorModalId,
+  ORION_VENDOR_PROFILES,
+  resolveVendorModalIdForNpc,
+} from '../vendorEconomySystem';
 import { isLanternTileLit } from '../../database/world/global/biomes/general/tiles/poe_lantern';
 import {
   ORION_CACHE_DEFINITIONS,
@@ -701,17 +704,14 @@ export function checkWorldInteractivePrompt(
     }
   } else if (nearbyCalmNpc) {
     candidateKey = `${effectiveRoom}:npc:${nearbyCalmNpc.id}`;
-    if (isCyclopeanVendorRoleId(nearbyCalmNpc.npcRoleId)) {
-      candidateText =
-        nearbyCalmNpc.npcRoleId === 'cyclopse_vendor_custom'
-          ? '[A] CUSTOM OUTFITTER'
-          : nearbyCalmNpc.npcRoleId === 'cyclopse_vendor_crafting'
-            ? '[A] MASTER CRAFTER FORGE'
-            : nearbyCalmNpc.npcRoleId === 'cyclopse_vendor_magitech'
-              ? '[A] MAGITECH ARTIFICER'
-              : '[A] RELIC FORGEMASTER';
+    const npcVendorId = resolveVendorModalIdForNpc(
+      nearbyCalmNpc.npcRoleId,
+      nearbyCalmNpc.isLoyalist
+    );
+    if (npcVendorId) {
+      candidateText = `[A] ${ORION_VENDOR_PROFILES[npcVendorId].shortTitle}`;
     } else {
-      candidateText = nearbyCalmNpc.isLoyalist ? '[A] SPEAK' : '[A] TRADE';
+      candidateText = '[A] SPEAK';
     }
     candidateWx = nearbyCalmNpc.x;
     candidateWy = nearbyCalmNpc.y;
@@ -1007,45 +1007,8 @@ export function performDirectWorldInteraction(
   );
 
   if (nearbyPoe) {
-    const wasDeclined = state.flags.poe_state === 'declined';
-    if (wasDeclined) {
-      soundSystem.playSelect();
-      ctx.say(
-        state.flags.first_campfire_lit
-          ? 'THE SMALL FLAME WATCHES QUIETLY FROM THE REEDS AS THE HEARTH CRACKLES.'
-          : 'THE SMALL FLAME GESTURES SILENTLY TOWARD THE COLD CHARRED STONES IN THE CLEARING.'
-      );
-      notifyOrionStateChange();
-      return true;
-    }
-    state.flags.poe_state = 'companion';
-    state.flags.campfire_unlocked = true;
-    state.flags.poe_lantern_gift = true;
-    state.flags.bog_exit_revealed = true;
-    state.poeCompanion = {
-      x: nearbyPoe.x,
-      y: nearbyPoe.y,
-      z: 10,
-      vx: 0,
-      vy: 0,
-      hoveringObjective: false,
-    };
-    state.enemies = state.enemies.filter((e) => e.type !== 'bog_poe');
-    unlockLevel2SecondaryWeapon(state);
-    for (const e of state.enemies) {
-      if (
-        e.type === 'bog_wurm' ||
-        e.type === 'bog_wurm_queen' ||
-        e.type === 'bog_wurm_hivelord'
-      ) {
-        e.isSubmerged = false;
-      }
-    }
-    syncStateGates(state);
-    soundSystem.playPowerup();
-    ctx.say(
-      'THE LITTLE FLAME BOBS WARMLY AND DRIFTS TO YOUR SHOULDER, CASTING SPARKS TOWARD THE COLD HEARTH.'
-    );
+    soundSystem.playSelect();
+    executeWorldInteraction(rooms, state, ctx);
     notifyOrionStateChange();
     return true;
   }
@@ -1113,80 +1076,8 @@ export function performDirectWorldInteraction(
       Math.hypot(e.x - state.x, e.y - state.y) < 24
   );
   if (nearbyCalmNpc) {
-    const roleId = nearbyCalmNpc.npcRoleId || '';
-    if (isCyclopeanVendorRoleId(roleId)) {
-      state.activeVendorModal = roleId;
-      soundSystem.playSelect();
-      notifyOrionStateChange();
-      return true;
-    }
-    if (nearbyCalmNpc.isLoyalist) {
-      if (state.flags.bedivere_ring_choice === 'taken') {
-        nearbyCalmNpc.provokedByPlayer = true;
-        nearbyCalmNpc.npcDisposition = 'feral';
-        nearbyCalmNpc.faction = 'hostile';
-        soundSystem.playMenuBeep();
-        ctx.say(
-          `${nearbyCalmNpc.name.toUpperCase()} SPOTS BEDIVERE’S RING IN YOUR IRON GRIP: "YOU ROBBED HIS CORPSE!"`
-        );
-      } else {
-        soundSystem.playSelect();
-        if (!state.lootedCaches[`npc_gift:${nearbyCalmNpc.id}`]) {
-          state.lootedCaches[`npc_gift:${nearbyCalmNpc.id}`] = true;
-          addOrionInventoryItem(state, 'demantoid_flask', 1);
-          const giftedHeater = unlockEquipmentItem(state, 'heater_shield');
-          ctx.say(
-            giftedHeater
-              ? `${nearbyCalmNpc.name.toUpperCase()}: "YOU LEFT BEDIVERE’S RING IN PEACE. TAKE THIS SHIELD AND VIAL FOR THE ROAD AHEAD."`
-              : `${nearbyCalmNpc.name.toUpperCase()}: "YOU LEFT BEDIVERE’S RING IN PEACE. TAKE THIS RESTORATIVE VIAL."`
-          );
-        } else if (state.flags.border_town_raid_victory) {
-          ctx.say(
-            `${nearbyCalmNpc.name.toUpperCase()}: "WE CHARTED THE SAFE NORTHERN BOG ROUTE ON YOUR MAP TO THE NW CATHEDRAL COURTYARD BREACH [2,2]! CLAIM THE 3 BOG KNIGHT RELICS AT [-1,2] PERCIVAL, [1,2] TRISTAN & [2,-2] BORS!"`
-          );
-        } else if (roleId === 'npc_elspeth') {
-          ctx.say(
-            'SISTER ELSPETH: "THE WEST CATHEDRAL SANCTUM [2,1] ONLY ANSWERS ONE WHO BEARS THE THREE BOG KNIGHT RELICS."'
-          );
-        } else {
-          ctx.say(
-            `${nearbyCalmNpc.name.toUpperCase()}: "DEFEND THE TOWN FROM THE ORC INVASION AND WE WILL CHART THE SAFE NORTHERN BOG TRAIL TO THE NW COURTYARD BREACH [2,2]."`
-          );
-        }
-      }
-    } else {
-      if (state.salvageScrap >= 15) {
-        state.salvageScrap -= 15;
-        addOrionInventoryItem(state, 'demantoid_flask', 1);
-        const nextGear = resolveContextualEquipmentDrop(state, {
-          areaId: state.areaId,
-          regionId: state.regionId,
-          roomCoord: effectiveRoom,
-          allowSecondCopy: true,
-        });
-        if (nextGear) {
-          unlockEquipmentItem(state, nextGear);
-          const gName = getWeaponDefinition(nextGear)?.name || nextGear.toUpperCase();
-          soundSystem.playPowerup();
-          ctx.say(
-            `${nearbyCalmNpc.name.toUpperCase()} BARTERS A VIAL AND A SALVAGED ${gName.toUpperCase()} FOR 15 SCRAP.`
-          );
-        } else {
-          soundSystem.playCoin();
-          ctx.say(`${nearbyCalmNpc.name.toUpperCase()} TRADES A GREEN VIAL FOR 15 PIECES OF SCRAP.`);
-        }
-      } else if (state.flags.border_town_raid_victory) {
-        soundSystem.playSelect();
-        ctx.say(
-          `${nearbyCalmNpc.name.toUpperCase()}: "THANK YOU FOR SAVING BORDER TOWN! FOLLOW THE NORTHERN BOG PERIMETER [3,-2 -> 2,-2] TO THE NW COURTYARD BREACH [2,2]!"`
-        );
-      } else {
-        soundSystem.playMenuBeep();
-        ctx.say(
-          `${nearbyCalmNpc.name.toUpperCase()}: "BRING 15 PIECES OF SCRAP IF YOU WANT TO BARTER SUPPLIES, PILOT."`
-        );
-      }
-    }
+    soundSystem.playSelect();
+    executeWorldInteraction(rooms, state, ctx);
     notifyOrionStateChange();
     return true;
   }
@@ -2186,10 +2077,17 @@ export function executeWorldInteraction(
     (e) => e.type === 'bog_poe' && Math.hypot(e.x - state.x, e.y - state.y) < 26
   );
   if (nearbyPoe) {
+    const wasDeclined = state.flags?.poe_state === 'declined';
+    const poeDialogue = wasDeclined
+      ? state.flags?.first_campfire_lit
+        ? 'The small pale flame watches quietly from the reeds as the hearth crackles nearby. It waits in case you change your mind.'
+        : 'The small pale flame bobs gently among the reeds, glancing toward the cold charred stones in the clearing.'
+      : 'A trembling pale flame hovers before your visor, its warmth answering the steady hum inside your chest. It drifts closer as if offering to walk beside you.';
     return openFilteredContextMenu({
       title: 'WANDERING POE SPIRIT',
-      subtitle:
-        'A small pale flame bobs among the reeds, watching your heavy iron silhouette with quiet curiosity.',
+      speakerRole: 'Æther Wisp · Bog Clearing',
+      dialogueText: poeDialogue,
+      accentColor: '#67e8f9',
       targetType: 'poe',
       targetKey: `${effectiveRoom}:poe`,
       x: nearbyPoe.x,
@@ -2201,10 +2099,14 @@ export function executeWorldInteraction(
           id: 'poe_accept',
           label: 'Accept Companion ("Walk with me")',
         },
-        {
-          id: 'poe_decline',
-          label: 'Decline ("I will walk alone")',
-        },
+        ...(wasDeclined
+          ? []
+          : [
+              {
+                id: 'poe_decline',
+                label: 'Decline ("I will walk alone")',
+              },
+            ]),
         {
           id: 'poe_attack',
           label: 'Strike the Spirit',
@@ -2258,69 +2160,75 @@ export function executeWorldInteraction(
       Math.hypot(e.x - state.x, e.y - state.y) < 24
   );
   if (nearbyCalmNpc) {
-    if (isCyclopeanVendorRoleId(nearbyCalmNpc.npcRoleId)) {
-      const vRole = nearbyCalmNpc.npcRoleId;
-      const vendorMeta =
-        vRole === 'cyclopse_vendor_custom'
-          ? {
-              title: 'CYCLOPEAN CUSTOM OUTFITTER',
-              subtitle:
-                'Purchase base Custom weapons across all 8 weapon classes plus Belt Flasks and Field Kits for Scrap.',
-              actionLabel: 'Open Custom Outfitter Catalog',
-            }
-          : vRole === 'cyclopse_vendor_crafting'
-            ? {
-                title: 'CYCLOPEAN MASTER CRAFTER',
-                subtitle:
-                  'Fabricate 29 Crafted Weapon Components, 17 Material-Crafted Chassis Sub-Systems, and 4 Dwarf Forge Armor Blueprints (Sets 12–15).',
-                actionLabel: 'Open Master Crafter & Dwarf Forge',
-              }
-            : vRole === 'cyclopse_vendor_magitech'
-              ? {
-                  title: 'CYCLOPEAN MAGITECH ARTIFICER',
-                  subtitle:
-                    'Requisition 37 Magitech Purist Relics, 48 Manufacturer Sub-Systems, and execute 10:1 Gemstone Transmutation.',
-                  actionLabel: 'Open Artificer & 10:1 Gem Crucible',
-                }
-              : {
-                  title: 'CYCLOPEAN RELIC FORGEMASTER',
-                  subtitle:
-                    'Bind 6 Legendary Folklore Artifacts with their 3 Lore-Bound Companion Relics (Excalibur + Avalon, Yawarakai-Te + Juuchi Yosamu, Aegis + Medusa’s Head).',
-                  actionLabel: 'Open Relic Forgemaster Anvil',
-                };
-      return openFilteredContextMenu({
-        title: vendorMeta.title,
-        subtitle: vendorMeta.subtitle,
-        targetType: 'npc',
-        targetKey: `${effectiveRoom}:npc:${nearbyCalmNpc.id}`,
-        x: nearbyCalmNpc.x,
-        y: nearbyCalmNpc.y,
-        selectedIndex: 0,
-        options: [
-          {
-            id: `vendor_open:${vRole}`,
-            label: vendorMeta.actionLabel,
-          },
-          { id: 'inspect', label: 'Inspect' },
-          { id: 'leave', label: 'Step Back' },
-        ],
+    const vRole = nearbyCalmNpc.npcRoleId || '';
+    const vendorId = resolveVendorModalIdForNpc(vRole, nearbyCalmNpc.isLoyalist);
+    const vendorProfile = vendorId ? ORION_VENDOR_PROFILES[vendorId] : null;
+    const displayName = nearbyCalmNpc.name.split(' (')[0];
+
+    const npcGreeting =
+      vRole === 'cyclopse_vendor_custom'
+        ? '"Fresh ordnance off the rack, pilot. I rotate a tight bench of 3S custom frames every hearth-rest or sector haul—price matches the steel’s true power. Need gear or looking to offload surplus?"'
+        : vRole === 'cyclopse_vendor_crafting'
+          ? '"Bring me salvaged components, blueprints, or spare scrap. My anvil tunes weapon hardware, chassis sub-systems, and Dwarf Forge plate to your frame’s weight."'
+          : vRole === 'cyclopse_vendor_magitech'
+            ? '"Ten shards into one pure cut, or a factory-tuned Magitech relic calibrated for your reactor. Mind the resonance balance—power always asks its price."'
+            : vRole === 'cyclopse_vendor_legendary'
+              ? '"Only folklore relics and their true companion artifacts belong on this inner crucible. Bring both halves and we will wake their sleeping oaths."'
+              : vRole === 'npc_oswin'
+                ? '"Master Oswin here. I keep a small rotating rack of forged blades, spears, and shields ready between raids. Rest at a hearth or travel sectors and I’ll have fresh pieces hammered out."'
+                : vRole === 'npc_mirella'
+                  ? '"Mirella of the Bog. Keep your frame sealed against the rot—I’ve brewed restorative tonics and set aside a handful of light arms I pulled from the marsh."'
+                  : vRole === 'npc_aldous'
+                    ? '"Old Aldous, Archivist. I catalogue curios, casters, and dorsal rigs recovered from fallen outriders. Look over today’s ledger, or sell me any spare hardware you don’t field."'
+                    : vRole === 'npc_caelum'
+                      ? '"Peace upon your hull, traveler. The bell-tower holds sanctified arms and Grail tonics for those who stand against the fog. Browse the vestry stores if you have need."'
+                      : vRole === 'npc_elspeth'
+                        ? '"May the bell’s vigil steady you, Iron Knight. The West Cathedral Sanctum answers only one who bears the three Bog Knight Relics."'
+                        : vRole === 'npc_garrick' || vRole === 'npc_guard' || vRole === 'npc_hale'
+                          ? state.flags?.bedivere_ring_choice === 'taken'
+                            ? '"Hold right there, Iron Frame... what is that silver signet gleaming in your gauntlet?"'
+                            : state.flags?.border_town_raid_victory
+                              ? '"Border Town still stands because of your steel. Ask if you need the northern bog route to the Cathedral breach."'
+                              : '"Keep your weapon raised, pilot. Orc raiding bands still probe the outer palisade."'
+                          : '"Rough times out in the mire, pilot. I’ve got a few salvaged weapons and flasks laid out if you want to browse—or sell me what you’ve outgrown."';
+
+    const menuOptions: Array<{ id: string; label: string }> = [];
+    if (vendorProfile && vendorId) {
+      menuOptions.push({
+        id: `vendor_open:${vendorId}`,
+        label: vendorProfile.isForgeSpecialist
+          ? `Open ${vendorProfile.shortTitle.replace(/^\d+\.\s*/, '')} Menu`
+          : 'Open Vendor Menu (Buy & Sell)',
       });
     }
+    menuOptions.push({
+      id: `npc_talk:${nearbyCalmNpc.id}`,
+      label:
+        nearbyCalmNpc.isLoyalist &&
+        state.flags?.bedivere_ring_choice !== 'taken' &&
+        !state.lootedCaches[`npc_gift:${nearbyCalmNpc.id}`]
+          ? 'Speak & Receive Quartermaster Aid'
+          : 'Speak / Ask for News',
+    });
+    menuOptions.push({ id: 'inspect', label: 'Inspect' });
+    menuOptions.push({ id: 'leave', label: 'Step Back' });
+
     return openFilteredContextMenu({
-      title: nearbyCalmNpc.isLoyalist ? 'BORDER TOWN WATCHER' : 'MIRE SCAVENGER',
+      title: vendorProfile ? vendorProfile.fullTitle : displayName.toUpperCase(),
+      speakerRole: vendorProfile
+        ? vendorProfile.locationLabel
+        : nearbyCalmNpc.isLoyalist
+          ? 'Camelot Loyalist Watch'
+          : 'Border Town Resident',
+      dialogueText: npcGreeting,
+      accentColor: vendorProfile?.accentColor || (nearbyCalmNpc.isLoyalist ? '#7dd3fc' : '#fbbf24'),
       targetType: 'npc',
       targetKey: `${effectiveRoom}:npc:${nearbyCalmNpc.id}`,
       x: nearbyCalmNpc.x,
       y: nearbyCalmNpc.y,
+      entityId: nearbyCalmNpc.id,
       selectedIndex: 0,
-      options: [
-        {
-          id: 'primary',
-          label: nearbyCalmNpc.isLoyalist ? 'Speak' : 'Barter Scrap',
-        },
-        { id: 'inspect', label: 'Inspect' },
-        { id: 'leave', label: 'Step Back' },
-      ],
+      options: menuOptions,
     });
   }
 
@@ -2815,9 +2723,16 @@ export function executeContextMenuOption(
     }
     syncStateGates(state);
     soundSystem.playPowerup();
-    ctx.say(
-      'THE LITTLE FLAME BOBS EAGERLY AND DRIFTS TO YOUR SHOULDER, ITS WARMTH ANSWERING THE HUM IN YOUR CHEST.'
-    );
+    state.contextMenu = {
+      title: 'WANDERING POE SPIRIT',
+      speakerRole: 'Companion Bonded',
+      dialogueText:
+        'The little flame bobs eagerly and drifts to your shoulder, its warmth answering the hum in your chest. It casts a pale cyan spark toward the cold hearth stones.',
+      accentColor: '#67e8f9',
+      targetType: 'poe',
+      selectedIndex: 0,
+      options: [{ id: 'leave', label: 'Continue' }],
+    };
     notifyOrionStateChange();
     return true;
   }
@@ -2841,9 +2756,16 @@ export function executeContextMenuOption(
     }
     syncStateGates(state);
     soundSystem.playSelect();
-    ctx.say(
-      'THE SPIRIT DIMS IN QUIET UNDERSTANDING, GESTURING ONCE TOWARD THE COLD HEARTH STONES BEFORE SETTLING BACK INTO THE REEDS.'
-    );
+    state.contextMenu = {
+      title: 'WANDERING POE SPIRIT',
+      speakerRole: 'Æther Wisp · Bog Clearing',
+      dialogueText:
+        'The spirit dims in quiet understanding, gesturing once toward the cold hearth stones before settling softly back among the reeds.',
+      accentColor: '#67e8f9',
+      targetType: 'poe',
+      selectedIndex: 0,
+      options: [{ id: 'leave', label: 'Continue' }],
+    };
     notifyOrionStateChange();
     return true;
   }
@@ -2862,9 +2784,16 @@ export function executeContextMenuOption(
       state.flags.bog_exit_revealed = true;
       state.poeCompanion = undefined;
       addOrionInventoryItem(state, 'corrupted_shard', 1);
-      ctx.say(
-        'THE FRAGILE FLAME SHATTERS INTO COLD ASH, LEAVING A CRYSTALLINE SHARD IN THE MIRE.'
-      );
+      state.contextMenu = {
+        title: 'SHATTERED WISP',
+        speakerRole: 'Bog Clearing',
+        dialogueText:
+          'The fragile flame shatters into cold ash, leaving a crystalline Corrupted Shard resting in the mire.',
+        accentColor: '#f87171',
+        targetType: 'poe',
+        selectedIndex: 0,
+        options: [{ id: 'leave', label: 'Continue' }],
+      };
     }
     unlockLevel2SecondaryWeapon(state);
     syncStateGates(state);
@@ -2873,10 +2802,114 @@ export function executeContextMenuOption(
     return true;
   }
 
+  if (chosen.id.startsWith('npc_talk:')) {
+    const targetId = Number(chosen.id.slice('npc_talk:'.length));
+    const npc =
+      state.enemies.find((e) => e.id === targetId) ||
+      state.enemies.find(
+        (e) =>
+          e.type === 'town_npc' &&
+          e.npcDisposition !== 'feral' &&
+          Math.hypot(e.x - state.x, e.y - state.y) < 32
+      );
+    if (npc) {
+      const roleId = npc.npcRoleId || '';
+      const vendorId = resolveVendorModalIdForNpc(roleId, npc.isLoyalist);
+      const vendorProfile = vendorId ? ORION_VENDOR_PROFILES[vendorId] : null;
+      const speakerName = npc.name.split(' (')[0].toUpperCase();
+      let dialogueLine = '';
+      let accent = vendorProfile?.accentColor || (npc.isLoyalist ? '#7dd3fc' : '#fbbf24');
+
+      if (npc.isLoyalist) {
+        if (state.flags.bedivere_ring_choice === 'taken') {
+          npc.provokedByPlayer = true;
+          npc.npcDisposition = 'feral';
+          npc.faction = 'hostile';
+          soundSystem.playMenuBeep();
+          accent = '#ef4444';
+          dialogueLine =
+            '"That’s Sir Bedivere’s signet ring in your iron grip! You robbed a fallen knight’s corpse—draw your weapon!"';
+        } else if (!state.lootedCaches[`npc_gift:${npc.id}`]) {
+          state.lootedCaches[`npc_gift:${npc.id}`] = true;
+          addOrionInventoryItem(state, 'demantoid_flask', 1);
+          const giftedHeater = unlockEquipmentItem(state, 'heater_shield');
+          soundSystem.playPowerup();
+          dialogueLine = giftedHeater
+            ? '"Word reached us that you left Sir Bedivere’s ring in peace. Honor is rare out in the fog—take this Heater Shield and a Demantoid Repair Flask for the road ahead."'
+            : '"Word reached us that you left Sir Bedivere’s ring in peace. Take this Demantoid Repair Flask for the road ahead."';
+        } else if (state.flags.border_town_raid_victory) {
+          soundSystem.playSelect();
+          dialogueLine =
+            '"We charted the safe northern bog route to the NW Cathedral Courtyard Breach [2,2]. Claim the three Bog Knight Relics held by Sir Percival [-1,2], Sir Tristan [1,2], and Sir Bors [2,-2] to unseal the West Cathedral Sanctum."';
+        } else if (roleId === 'npc_elspeth') {
+          soundSystem.playSelect();
+          dialogueLine =
+            '"The West Cathedral Sanctum [2,1] only answers one who bears the three Bog Knight Relics. Listen for the bell when the mist thickens."';
+        } else {
+          soundSystem.playSelect();
+          dialogueLine =
+            '"Defend Border Town from the Orc raiding party and our scouts will chart the safe northern bog trail straight to the NW Cathedral Courtyard Breach [2,2]."';
+        }
+      } else if (isCyclopeanVendorRoleId(roleId)) {
+        soundSystem.playSelect();
+        dialogueLine =
+          roleId === 'cyclopse_vendor_custom'
+            ? '"My rotating rack refreshes whenever you rest by a Waystation Hearth or travel to a new sector. Stronger frames and heavier ordnance cost more Scrap, and I’ll buy back any spare gear you’ve outgrown."'
+            : roleId === 'cyclopse_vendor_crafting'
+              ? '"Bring Dwarf Forge armor blueprints from the bog bosses and components from your expeditions. Properly tuned parts matter more than raw bulk."'
+              : roleId === 'cyclopse_vendor_magitech'
+                ? '"Ten raw gemstones transmute into one precision stone of your choosing. Pair your Magitech weapon with a resonance gem that fits your reactor."'
+                : '"Excalibur seeks Avalon’s scabbard, Yawarakai-Te answers Juuchi Yosamu, and Aegis remembers Medusa’s gaze. Bring them here when you are ready."';
+      } else if (state.flags.border_town_raid_victory) {
+        soundSystem.playSelect();
+        dialogueLine =
+          '"Thank you for holding the palisade against those raiders! Follow the northern bog perimeter [3,-2 -> 2,-2] toward the NW Courtyard Breach [2,2]—and check my rotating wares whenever you return from a haul."';
+      } else {
+        soundSystem.playSelect();
+        dialogueLine =
+          roleId === 'npc_oswin'
+            ? '"I hammer out 4 to 6 pieces each rest cycle from whatever alloy reaches town. Higher-power blades cost more Scrap, but I’ll always pay fair coin for spare weapons you bring back."'
+            : roleId === 'npc_mirella'
+              ? '"The mire eats careless iron. Keep a Demantoid or Grail flask on your belt, and check back after resting at a Waystation when my fresh stock arrives."'
+              : roleId === 'npc_aldous'
+                ? '"Every relic carries an imprint of its maker’s power. Rest at a Waystation or cross into another sector and my couriers will bring new curios to the table."'
+                : roleId === 'npc_caelum'
+                  ? '"Even in this fog, good steel and clean tonics keep the dark at bay. Browse the vestry stores anytime you pass through."'
+                  : '"Every time you rest at a Waystation or change sectors I turn over my salvage table with 4 to 6 fresh pieces. Open my shop if you want to buy or sell."';
+      }
+
+      const replyOptions: Array<{ id: string; label: string }> = [];
+      if (vendorId && npc.npcDisposition !== 'feral') {
+        replyOptions.push({
+          id: `vendor_open:${vendorId}`,
+          label: 'Open Vendor Menu (Buy & Sell)',
+        });
+      }
+      replyOptions.push({ id: 'leave', label: 'Close Dialogue' });
+
+      state.contextMenu = {
+        title: vendorProfile ? vendorProfile.fullTitle : speakerName,
+        speakerRole: vendorProfile
+          ? vendorProfile.locationLabel
+          : npc.isLoyalist
+            ? 'Camelot Loyalist Watch'
+            : 'Border Town Resident',
+        dialogueText: dialogueLine,
+        accentColor: accent,
+        targetType: 'npc',
+        entityId: npc.id,
+        selectedIndex: 0,
+        options: replyOptions,
+      };
+      notifyOrionStateChange();
+      return true;
+    }
+  }
+
   if (chosen.id.startsWith('vendor_open:')) {
     const vendorRole = chosen.id.slice('vendor_open:'.length);
-    if (isCyclopeanVendorRoleId(vendorRole)) {
-      state.activeVendorModal = vendorRole as CyclopeanVendorId;
+    if (isOrionVendorModalId(vendorRole)) {
+      state.activeVendorModal = vendorRole;
       soundSystem.playSelect();
       notifyOrionStateChange();
       return true;
@@ -3051,7 +3084,21 @@ export function executeContextMenuOption(
     };
     const baseMsg = inspectMessages[menu.targetType] || `${menu.title} — QUIET IN THE MIST.`;
     const featBonusMsg = evaluateInspectionFeatBonus(state, menu.targetType);
-    ctx.say(featBonusMsg ? `${baseMsg} · ${featBonusMsg}` : baseMsg);
+    const fullInspectText = featBonusMsg ? `${baseMsg}\n\n${featBonusMsg}` : baseMsg;
+    if (menu.targetType === 'npc' || menu.targetType === 'poe') {
+      state.contextMenu = {
+        title: menu.title,
+        speakerRole: menu.speakerRole || 'Observation',
+        dialogueText: fullInspectText,
+        accentColor: menu.accentColor || '#38bdf8',
+        targetType: menu.targetType,
+        entityId: menu.entityId,
+        selectedIndex: 0,
+        options: [{ id: 'leave', label: 'Close' }],
+      };
+    } else {
+      ctx.say(featBonusMsg ? `${baseMsg} · ${featBonusMsg}` : baseMsg);
+    }
     saveOrionGame(state);
     notifyOrionStateChange();
     return true;
@@ -3354,9 +3401,10 @@ export function updateCampfireRestSequence(
     }
     state.actionCooldowns = {};
 
-    // Clear transient projectiles & pickups and refresh/respawn world entities
+    // Clear transient projectiles & pickups, refresh world entities, and restock randomized gear vendors
     state.projectiles = [];
     state.pickups = [];
+    advanceVendorRestockEpoch(state);
     resetAetherFogGraph(rooms, state);
     state.spawnGraceTimer = 3.0;
     if (isChunkedExpanseRoom(state.room)) {

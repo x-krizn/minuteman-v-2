@@ -4,6 +4,7 @@
  */
 
 import { soundSystem } from '../../../../engine/core/soundSystem';
+import { advanceVendorRestockEpoch } from '../vendorEconomySystem';
 import {
   AETHER_PYRAMID_DEPTHS,
   CHUNK_H_PX,
@@ -1770,10 +1771,23 @@ export function syncRoomHierarchyState(state: OrionState): void {
     regionDef.defaultBiomeId ||
     'belldor_bog';
 
+  const prevAreaId = state.areaId;
+  const prevMapId = state.mapId;
+  const nextAreaId = areaDef.id;
+  const nextMapId = mapDef?.id || mapId;
+
   state.regionId = regionDef.id;
-  state.areaId = areaDef.id;
-  state.mapId = mapDef?.id || mapId;
+  state.areaId = nextAreaId;
+  state.mapId = nextMapId;
   state.biomeId = getBiomeDefinition(biomeId).id;
+
+  // Restock randomized gear vendors whenever the player changes map or area
+  if (
+    (prevMapId && prevMapId !== nextMapId) ||
+    (prevAreaId && prevAreaId !== nextAreaId)
+  ) {
+    advanceVendorRestockEpoch(state);
+  }
 
   state.discoveredWaystations = (state.discoveredWaystations || []).filter(
     (id) => id !== 'ws_bog_drop_pod'

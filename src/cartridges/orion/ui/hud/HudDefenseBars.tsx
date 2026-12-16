@@ -717,76 +717,135 @@ export const HudDefenseBars: React.FC<HudDefenseBarsProps> = ({
         </div>
 
         {/* Main Hand (Right), Side Hand (Left), and Aux (Back) Readouts + Segmented Ammo Pips */}
-        <div className="flex flex-col items-end bg-transparent w-full gap-0.5">
-          {/* 1. MAIN HAND (RIGHT) */}
-          <div className="flex items-center justify-end gap-1 max-w-full text-[9px] font-bold leading-none">
-            {!compactRetro && <span className="text-[#fde047] shrink-0">R·MAIN:</span>}
-            <span className="text-[#f8fafc] truncate">{activeWeaponName}</span>
-          </div>
+        {(() => {
+          const isAuxActive = Boolean(state.equipmentSlots?.auxActive && slot3Id);
+          const isMainActive = Boolean(slot1Id);
+          const isSideActive = Boolean(slot2Id && mainGrip !== '2h' && !isAuxActive);
+          const isActingNow =
+            state.skillTellTimer > 0 || state.skillActionTimer > 0 || Boolean(state.isChargingBow);
+          const activeSlot = state.activeSkillSlot;
+          const isGuardingNow = Boolean(state.isHoldingBlock || (state.blockTimer || 0) > 0);
+          const isMainFiring =
+            isMainActive &&
+            isActingNow &&
+            (activeSlot === null || activeSlot <= 2 || mainGrip === '2h');
+          const isSideFiring =
+            isSideActive &&
+            (isGuardingNow || (isActingNow && activeSlot !== null && activeSlot >= 3));
+          const isAuxFiring =
+            isAuxActive && isActingNow && activeSlot !== null && activeSlot >= 3;
 
-          {!compactRetro && (
-            <>
-              {/* 2. SIDE HAND (LEFT) */}
-              <button
-                type="button"
-                onClick={() => {
-                  performAuxiliarySwap(state, {
-                    say: (txt) => {
-                      state.toastText = txt;
-                      state.toastTimer = 2.2;
-                    },
-                  });
-                }}
-                title={`Side Hand (Left) · Click or Hold [L · ${lKeyBadge}] to swap Side (Left) ⇄ Aux (Back)`}
-                className="pointer-events-auto flex items-center justify-end gap-1 max-w-full text-[9px] font-bold leading-none hover:text-[#fbbf24] cursor-pointer bg-transparent"
+          return (
+            <div className="flex flex-col items-end bg-transparent w-full gap-0.5">
+              {/* 1. MAIN HAND (RIGHT) */}
+              <div
+                title={`Active Main Hand (${mainGrip === '2h' ? '2-Handed Grip' : '1-Handed Grip'})`}
+                className={`w-full flex items-center justify-between gap-1 px-1 py-0.5 rounded-[1px] border text-[9px] font-bold leading-none transition-all ${
+                  isMainFiring
+                    ? 'bg-[#422006]/95 border-[#fde047] border-l-2 border-l-[#fef08a] text-[#ffffff] shadow-[0_0_8px_rgba(253,224,71,0.55)]'
+                    : isMainActive
+                      ? 'bg-[#1c1917]/92 border-[#facc15]/80 border-l-2 border-l-[#fde047] text-[#fef9c3] shadow-[0_0_5px_rgba(250,204,21,0.28)]'
+                      : 'bg-[#05070a]/55 border-[#1e293b]/70 text-[#64748b] opacity-70'
+                }`}
               >
-                <span className="text-[#38bdf8] shrink-0">L·SIDE:</span>
-                <span className="text-[#cbd5e1] truncate">{sideDisplayName}</span>
-              </button>
+                <span className="flex items-center gap-0.5 shrink-0">
+                  <span className="text-[#fde047]">▸</span>
+                  {!compactRetro && <span className="text-[#fde047]">R·MAIN</span>}
+                </span>
+                <span className="truncate text-right">{activeWeaponName}</span>
+              </div>
 
-              {/* 3. AUXILIARY (BACK) */}
-              <button
-                type="button"
-                onClick={() => {
-                  performAuxiliarySwap(state, {
-                    say: (txt) => {
-                      state.toastText = txt;
-                      state.toastTimer = 2.2;
-                    },
-                  });
-                }}
-                title={`Auxiliary (Back) · Click or Hold [L · ${lKeyBadge}] to swap Side (Left) ⇄ Aux (Back)`}
-                className="pointer-events-auto flex items-center justify-end gap-1 max-w-full text-[9px] font-bold leading-none hover:text-[#fbbf24] cursor-pointer bg-transparent"
-              >
-                <span className="text-[#c084fc] shrink-0">B·AUX:</span>
-                <span className="text-[#cbd5e1] truncate">{auxDisplayName}</span>
-              </button>
-            </>
-          )}
+              {!compactRetro && (
+                <>
+                  {/* 2. SIDE HAND (LEFT) */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      performAuxiliarySwap(state, {
+                        say: (txt) => {
+                          state.toastText = txt;
+                          state.toastTimer = 2.2;
+                        },
+                      });
+                    }}
+                    title={`Side Hand (Left) · ${isSideActive ? 'ACTIVE' : mainGrip === '2h' ? 'LOCKED (2H GRIP)' : 'STOWED'} · Click or Hold [L · ${lKeyBadge}] to swap Side ⇄ Aux`}
+                    className={`pointer-events-auto w-full flex items-center justify-between gap-1 px-1 py-0.5 rounded-[1px] border text-[9px] font-bold leading-none cursor-pointer transition-all ${
+                      isSideFiring
+                        ? 'bg-[#0c4a6e]/95 border-[#7dd3fc] border-l-2 border-l-[#e0f2fe] text-[#ffffff] shadow-[0_0_8px_rgba(56,189,248,0.6)]'
+                        : isSideActive
+                          ? 'bg-[#082f49]/85 border-[#38bdf8]/80 border-l-2 border-l-[#38bdf8] text-[#e0f2fe] shadow-[0_0_5px_rgba(56,189,248,0.28)] hover:border-[#7dd3fc]'
+                          : 'bg-[#05070a]/55 border-[#1e293b]/70 text-[#64748b] opacity-65 hover:opacity-90 hover:border-[#475569]'
+                    }`}
+                  >
+                    <span className="flex items-center gap-0.5 shrink-0">
+                      <span className={isSideActive ? 'text-[#38bdf8]' : 'text-[#475569]'}>
+                        {isSideActive ? '▸' : '·'}
+                      </span>
+                      <span className={isSideActive ? 'text-[#7dd3fc]' : 'text-[#64748b]'}>
+                        L·SIDE
+                      </span>
+                    </span>
+                    <span className="truncate text-right">{sideDisplayName}</span>
+                  </button>
 
-          {isReloading ? (
-            <div className="text-[9px] text-[#f59e0b] font-black tracking-wider animate-pulse mt-0.5">
-              {isKhopesh ? 'STANCE' : 'RELOAD'} {reloadTimer.toFixed(1)}s
+                  {/* 3. AUXILIARY (BACK) */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      performAuxiliarySwap(state, {
+                        say: (txt) => {
+                          state.toastText = txt;
+                          state.toastTimer = 2.2;
+                        },
+                      });
+                    }}
+                    title={`Auxiliary (Back) · ${isAuxActive ? 'ACTIVE' : 'STOWED'} · Click or Hold [L · ${lKeyBadge}] to swap Side ⇄ Aux`}
+                    className={`pointer-events-auto w-full flex items-center justify-between gap-1 px-1 py-0.5 rounded-[1px] border text-[9px] font-bold leading-none cursor-pointer transition-all ${
+                      isAuxFiring
+                        ? 'bg-[#581c87]/95 border-[#e879f9] border-l-2 border-l-[#fae8ff] text-[#ffffff] shadow-[0_0_8px_rgba(192,132,252,0.6)]'
+                        : isAuxActive
+                          ? 'bg-[#2e1065]/85 border-[#c084fc]/85 border-l-2 border-l-[#c084fc] text-[#f3e8ff] shadow-[0_0_5px_rgba(192,132,252,0.32)] hover:border-[#e879f9]'
+                          : 'bg-[#05070a]/55 border-[#1e293b]/70 text-[#64748b] opacity-65 hover:opacity-90 hover:border-[#475569]'
+                    }`}
+                  >
+                    <span className="flex items-center gap-0.5 shrink-0">
+                      <span className={isAuxActive ? 'text-[#c084fc]' : 'text-[#475569]'}>
+                        {isAuxActive ? '▸' : '·'}
+                      </span>
+                      <span className={isAuxActive ? 'text-[#d8b4fe]' : 'text-[#64748b]'}>
+                        B·AUX
+                      </span>
+                    </span>
+                    <span className="truncate text-right">{auxDisplayName}</span>
+                  </button>
+                </>
+              )}
+
+              {isReloading ? (
+                <div className="text-[9px] text-[#f59e0b] font-black tracking-wider animate-pulse mt-0.5">
+                  {isKhopesh ? 'STANCE' : 'RELOAD'} {reloadTimer.toFixed(1)}s
+                </div>
+              ) : (
+                <div className="flex items-center gap-0.5 mt-0.5">
+                  {Array.from({ length: maxAmmo }).map((_, i) => (
+                    <div
+                      key={i}
+                      className={`h-1.5 rounded-[1px] border transition-colors ${
+                        isKhopesh ? 'w-2.5' : 'w-1.5'
+                      } ${
+                        i < ammo
+                          ? isKhopesh
+                            ? 'bg-[#e879f9] border-[#020617]'
+                            : 'bg-[#38bdf8] border-[#020617]'
+                          : 'bg-[#090d16] border-[#475569]/80'
+                      }`}
+                    />
+                  ))}
+                </div>
+              )}
             </div>
-          ) : (
-            <div className="flex items-center gap-0.5 mt-0.5">
-              {Array.from({ length: maxAmmo }).map((_, i) => (
-                <div
-                  key={i}
-                  className={`h-1.5 rounded-[1px] border transition-colors ${
-                    isKhopesh ? 'w-2.5' : 'w-1.5'
-                  } ${
-                    i < ammo
-                      ? isKhopesh
-                        ? 'bg-[#e879f9] border-[#020617]'
-                        : 'bg-[#38bdf8] border-[#020617]'
-                      : 'bg-[#090d16] border-[#475569]/80'
-                  }`}
-                />
-              ))}
-            </div>
-          )}
-        </div>
+          );
+        })()}
       </section>
     </header>
   );

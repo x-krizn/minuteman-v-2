@@ -39,7 +39,8 @@ export type EnemyTacticalManeuverId =
   | 'acid_barrage'
   | 'abyssal_slam'
   | 'brood_call'
-  | 'feint_step';
+  | 'feint_step'
+  | 'flask_mend';
 
 /**
  * Canonical Equipment, Hardware, Component, Gemstone, and Active Feat Loadout for an enemy combatant.
@@ -197,6 +198,16 @@ export interface EnemyEntity {
   comboChainPending?: EnemyTacticalManeuverId | null;
   /** Remaining cooldown in seconds before a brood-capable boss may summon reinforcements */
   broodSummonCd?: number;
+  /** Remaining finite self-mend flask charges (`1` for Orc Scouts; `0` once consumed) */
+  healCharges?: number;
+  /** Cooldown in seconds after taking damage or being interrupted before another mend cast may start */
+  healLockoutTimer?: number;
+  /** True while actively performing a stationary, interruptible Mend Flask channel */
+  isChannelingHeal?: boolean;
+  /** Remaining seconds since last incoming hit (blocks mid-combo regeneration and submerged mending) */
+  recentDamageTimer?: number;
+  /** Last observed sum of Shield + Armor + Frame used to detect any incoming damage for heal-channel interruption */
+  lastTrackedDefenseTotal?: number;
 }
 
 /**

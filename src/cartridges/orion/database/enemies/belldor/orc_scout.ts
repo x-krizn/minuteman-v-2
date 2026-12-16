@@ -55,34 +55,47 @@ export const orcScoutEnemy: EnemyWikiDefinition = {
   visionRadiusTiles: 5,
   companionSpawnType: 'orc_warrior',
   companionSpawnChar: 'o',
-  description: 'Ranged skirmisher that stays back, shoots from range, and slips away to heal if hurt.',
+  description:
+    'Ranged skirmisher that fires staggered volleys from cover and carries one interruptible Mend Flask.',
   lore:
-    'Orcs always come as a Warrior and a Scout. Kill the Scout first, but do not let the Warrior reach you. If wounded and left unpressured, the Scout retreats to patch its frame.',
-  shields: { type: 'energy', capacity: 15 },
-  armor: { type: 'Ablative', threshold: 3, rating: 1, durability: 25 },
-  frameIntegrity: 42,
+    'Orcs patrol Belldor in tight Warrior-and-Scout duos. The Scout staggers its shots off-beat from the Warrior and carries a single Demantoid Flask—strike it during its stationary cast to shatter the heal.',
+  shields: { type: 'energy', capacity: 18 },
+  armor: { type: 'Ablative', threshold: 3, rating: 1, durability: 28 },
+  frameIntegrity: 46,
   speed: 27,
   damage: 17,
   damageType: 'Pierce',
   tellDurationSec: 0.68,
   attackCooldownSec: 2.6,
   lootTable: [
-    { itemId: 'demantoid_flask', chance: 0.45 },
+    { itemId: 'trade_coin', chance: 0.85, count: 6 },
+    { itemId: 'demantoid_flask', chance: 0.55 },
   ],
   render25D(g, e, state, ey, isHurt, isWindup) {
     const maxT = Math.max(0.05, e.stateMaxTimer || this.tellDurationSec);
     const windupPct = isWindup ? Math.max(0, Math.min(1, 1 - e.stateTimer / maxT)) : 0;
-    const kneelDrop = isWindup ? 2 : 0;
-    const isHealing =
-      !isWindup && e.state !== 'attack' && e.frame.integrity < e.frame.maxIntegrity * 0.6;
+    const isChannelingFlask = Boolean(e.isChannelingHeal && isWindup);
+    const isRecovery = e.state === 'recovery';
+    const kneelDrop = isWindup && !isChannelingFlask ? 2 : isRecovery ? 1 : 0;
 
-    // Scout body (drops to one knee when drawing bow)
-    g.fillStyle = isHurt ? '#ffffff' : '#c2410c';
+    // Scout body (drops to one knee when aiming bow; stands upright while raising Mend Flask)
+    g.fillStyle = isHurt ? '#ffffff' : isRecovery ? '#9a3412' : '#c2410c';
     g.fillRect(e.x - 4, ey - 13 + kneelDrop, 8, 13 - kneelDrop);
 
     const ang = e.attackAngle ?? Math.atan2(state.y - e.y, state.x - e.x);
     const cos = Math.cos(ang);
     const sin = Math.sin(ang);
+
+    if (isChannelingFlask) {
+      // Stationary glowing emerald Demantoid Flask raised overhead during interruptible channel
+      const liftY = Math.round(windupPct * 3);
+      g.fillStyle = '#4ade80';
+      g.fillRect(e.x - 2, ey - 16 - liftY, 4, 4);
+      g.fillStyle = '#dcfce7';
+      g.fillRect(e.x - 1, ey - 15 - liftY, 2, 2);
+      return;
+    }
+
     const bowX = e.x + cos * (isWindup ? 5 + windupPct * 2 : 4);
     const bowY = ey - 8 + kneelDrop + sin * 3;
 
@@ -92,15 +105,14 @@ export const orcScoutEnemy: EnemyWikiDefinition = {
     if (isWindup) {
       g.fillStyle = windupPct > 0.6 ? '#fde047' : '#fb923c';
       g.fillRect(Math.round(bowX + cos * 3) - 1, Math.round(bowY + sin * 2) - 1, 3, 2);
-    } else if (isHealing) {
-      // Contextual self-mend flask held to chest
-      g.fillStyle = '#4ade80';
-      g.fillRect(e.x - 2, ey - 10, 3, 3);
     }
   },
   update(rooms, state: OrionState, e: EnemyEntity, dt: number) {
     tickEnemyTacticalTimers(e, dt);
+    if (e.frame.integrity <= 0) return;
+
     if (e.stun > 0) {
+      e.isChannelingHeal = false;
       e.stun -= dt;
       return;
     }
@@ -111,13 +123,66 @@ export const orcScoutEnemy: EnemyWikiDefinition = {
     const dy = target.y - e.y;
 
     if (e.state === 'windup') {
+      const mId = e.activeManeuverId;
+      // Stationary interruptible Mend Flask cast: emits rising emerald motes; zero movement
+      if (mId === 'flask_mend') {
+        if (!e.isChannelingHeal || (e.healCharges ?? 0) <= 0) {
+          e.state = 'idle';
+          clearEnemyActiveManeuver(e);
+          return;
+        }
+        e.stateTimer -= dt;
+        if (Math.random() < 0.35) {
+          state.particles.push({
+            x: e.x + (Math.random() - 0.5) * 7,
+            y: e.y + (Math.random() - 0.5) * 4,
+            z: 6,
+            vx: 0,
+            vy: -9,
+            vz: 12,
+            life: 0.28,
+            maxLife: 0.28,
+            color: '#4ade80',
+            size: 2,
+            fade: true,
+          });
+        }
+        if (e.stateTimer <= 0) {
+          // Consume the single finite flask charge and apply one clean burst heal
+          e.healCharges = Math.max(0, (e.healCharges ?? 1) - 1);
+          e.isChannelingHeal = false;
+          const healAmt = Math.max(12, Math.round(e.frame.maxIntegrity * 0.45));
+          e.frame.integrity = Math.min(e.frame.maxIntegrity, e.frame.integrity + healAmt);
+          e.frame.state = e.frame.integrity <= 40 ? 'Critical' : 'Operational';
+          e.state = 'recovery';
+          e.stateTimer = 0.42;
+          e.stateMaxTimer = 0.42;
+          for (let p = 0; p < 8; p++) {
+            const ang = (Math.PI * 2 * p) / 8;
+            state.particles.push({
+              x: e.x,
+              y: e.y,
+              z: 8,
+              vx: Math.cos(ang) * 24,
+              vy: Math.sin(ang) * 24,
+              vz: 14,
+              life: 0.34,
+              maxLife: 0.34,
+              color: '#4ade80',
+              size: 2.5,
+              fade: true,
+            });
+          }
+        }
+        return;
+      }
+
       e.stateTimer -= dt;
       if (e.stateTimer <= 0) {
         e.state = 'attack';
         e.stateTimer = 0.18;
         e.stateMaxTimer = 0.18;
         const ang = e.attackAngle ?? Math.atan2(dy, dx);
-        const mId = e.activeManeuverId;
         state.bladeTrails = state.bladeTrails || [];
         state.bladeTrails.push({
           x: e.x,
@@ -165,7 +230,7 @@ export const orcScoutEnemy: EnemyWikiDefinition = {
       e.stateTimer -= dt;
       if (e.stateTimer <= 0) {
         e.state = 'recovery';
-        e.stateTimer = e.activeManeuverId === 'suppression_burst' ? 0.5 : 0.55;
+        e.stateTimer = e.activeManeuverId === 'suppression_burst' ? 0.62 : 0.58;
         e.stateMaxTimer = e.stateTimer;
       }
       return;
@@ -175,7 +240,8 @@ export const orcScoutEnemy: EnemyWikiDefinition = {
       e.stateTimer -= dt;
       if (e.stateTimer <= 0) {
         e.state = 'idle';
-        e.attackCd = this.attackCooldownSec;
+        e.attackCd =
+          e.activeManeuverId === 'flask_mend' ? 1.8 : this.attackCooldownSec;
         clearEnemyActiveManeuver(e);
       }
       return;
@@ -205,25 +271,6 @@ export const orcScoutEnemy: EnemyWikiDefinition = {
         decision.moveDirX * step,
         decision.moveDirY * step
       );
-    }
-
-    if (decision.intent === 'retreat_heal') {
-      e.frame.integrity = Math.min(e.frame.maxIntegrity, e.frame.integrity + 7 * dt);
-      if (Math.random() < 0.25) {
-        state.particles.push({
-          x: e.x + (Math.random() - 0.5) * 6,
-          y: e.y + (Math.random() - 0.5) * 4,
-          z: 6,
-          vx: 0,
-          vy: -8,
-          vz: 10,
-          life: 0.25,
-          maxLife: 0.25,
-          color: '#4ade80',
-          size: 2,
-          fade: true,
-        });
-      }
     }
   },
 };

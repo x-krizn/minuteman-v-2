@@ -90,14 +90,6 @@ const BOG_LOCAL_WAYGATE_STOPS = [
     areaName: 'M00 The Bog (Central Clearing)',
   },
   {
-    id: 'wg_bog_poe_lantern',
-    name: 'Poe Lantern Clearing Conduit',
-    room: '0,-2',
-    localX: 128,
-    localY: 88,
-    areaName: 'M00 The Bog (Northern Branch)',
-  },
-  {
     id: 'wg_bog_exit_gate',
     name: 'Main Bog Perimeter Gate Conduit',
     room: '3,0',

@@ -308,6 +308,10 @@ export interface OrionState {
     targetX?: number;
     targetY?: number;
     objectiveLabel?: string;
+    /** Temporary timer (seconds) while the Poe darts to auto-kindle a local Shrine */
+    shrineKindleTimer?: number;
+    shrineKindleX?: number;
+    shrineKindleY?: number;
   };
   /** Saved world position & progression gate state before entering the [-4,0] Training Sandbox Room */
   preTrainingReturnAnchor?: {
@@ -336,10 +340,12 @@ export interface OrionState {
     y: number;
     title: string;
   };
-  /** Off-path and boss-entrance Lantern Anchors ignited by the pilot (`${roomId}:${tx},${ty}` or `${roomId}:${cx},${cy}` -> true) */
+  /** Permanent place-marker Lanterns ignited by the pilot (`${roomId}:L:${tx},${ty}` -> true) */
   litChunkLanterns?: Record<string, boolean>;
-  /** Most recently lit/attuned Poe Lantern respawn anchor for boss-entrance retries */
+  /** Legacy field retained for backward-compatible save parsing; cleared on load/transition */
   lanternAnchor?: (OrionSpawnAnchor & { label?: string; effectiveRoom?: string }) | null;
+  /** Temporary local-area respawn Shrine automatically kindled by the Poe companion; cleared on leaving the local area */
+  activeShrineAnchor?: OrionShrineAnchor | null;
   /** Persistent registry of object categories (`targetType`) inspected at least once by the pilot */
   inspectedObjects?: Record<string, boolean>;
   /** Deep-Fog Dungeon chunks cleared by the pilot (`${roomId}:${cx},${cy}` -> true) */
@@ -473,6 +479,18 @@ export interface OrionSpawnAnchor {
   room: string;
   x: number;
   y: number;
+}
+
+/**
+ * Local-area respawn Shrine anchor automatically kindled by the Poe companion upon entering a mini-dungeon or boss arena.
+ * Remains active strictly while the pilot stays within `localAreaScopeKey`.
+ */
+export interface OrionShrineAnchor extends OrionSpawnAnchor {
+  tx: number;
+  ty: number;
+  effectiveRoom: string;
+  localAreaScopeKey: string;
+  label?: string;
 }
 
 /**

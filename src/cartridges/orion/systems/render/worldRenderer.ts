@@ -12,6 +12,7 @@ import {
 import { getTileDefinition } from '../../database/world';
 import { isPhaseBarrierSolid } from '../../database/world/global/biomes/general/tiles/desync_wall';
 import { isLanternTileLit } from '../../database/world/global/biomes/general/tiles/poe_lantern';
+import { isShrineTileActive } from '../../database/world/global/biomes/general/tiles/poe_shrine';
 import { BiomeDefinition, ClusterTerrainType, OrionState } from '../../types';
 import {
   getPointVisibilityFactor,
@@ -1635,6 +1636,11 @@ export function drawPlanarWaterReflections(
         g.beginPath();
         g.ellipse(sx + 8 + rippleShift, sy + 5, 4, 6, 0, 0, Math.PI * 2);
         g.fill();
+      } else if (northChar === 'H' && isShrineTileActive(state, tx, ty - 1)) {
+        g.fillStyle = 'rgba(125, 211, 252, 0.42)';
+        g.beginPath();
+        g.ellipse(sx + 8 + rippleShift, sy + 5, 4.5, 6.5, 0, 0, Math.PI * 2);
+        g.fill();
       }
     }
   }
@@ -1723,8 +1729,8 @@ export function drawDirectionalCastShadowsAndLandmarks(
         g.fillRect(bx + 2, by + 3, 12, 11);
         g.fillStyle = 'rgba(15, 23, 42, 0.45)';
         g.fillRect(bx + 1, by + 5, 14, 7);
-      } else if (ch === 'L') {
-        // Crisp 1x pixel-art iron lantern plinth base shadow (no blurry 1x radial gradient wash)
+      } else if (ch === 'L' || ch === 'H') {
+        // Crisp 1x pixel-art lantern / shrine plinth base shadow (no blurry 1x radial gradient wash)
         const bx = tx * TILE_SIZE;
         const by = ty * TILE_SIZE;
         g.fillStyle = 'rgba(2, 6, 23, 0.52)';

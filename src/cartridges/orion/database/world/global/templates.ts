@@ -25,6 +25,7 @@ export const DEFAULT_BIOME_TILE_TYPES: Record<string, string> = {
   G: 'rusted_gate',
   '%': 'desync_wall',
   L: 'poe_lantern',
+  H: 'poe_shrine',
   '1': 'hidden_switch_1',
   '2': 'hidden_switch_2',
   '3': 'hidden_switch_3',

@@ -65,9 +65,9 @@ import {
   resolveVendorModalIdForNpc,
 } from '../vendorEconomySystem';
 import { isLanternTileLit } from '../../database/world/global/biomes/general/tiles/poe_lantern';
+import { isShrineTileActive } from '../../database/world/global/biomes/general/tiles/poe_shrine';
 import {
   ORION_CACHE_DEFINITIONS,
-  ORION_ROOM_METADATA,
   ORION_TUTORIAL_ROOMS,
 } from './roomLoader';
 import {
@@ -81,8 +81,14 @@ import {
   fastTravelViaWaygate,
   rebootAtSpawnAnchor,
   resetAetherFogGraph,
+  returnToLastCampfireViaLantern,
   syncRoomHierarchyState,
 } from './worldTransitions';
+import {
+  clearActiveShrineAnchor,
+  hasPoeCompanionActive,
+  syncLocalAreaShrineOnMove,
+} from './shrineSystem';
 import {
   getDungeonMapSpec,
   isBogSunkenCryptDungeonRoom,
@@ -99,12 +105,7 @@ import {
 } from './chunkStreamingSystem';
 
 function hasPoeCompanionForLantern(state: OrionState): boolean {
-  return (
-    state.flags?.poe_state === 'companion' ||
-    state.flags?.poe_state === 'helped' ||
-    Boolean(state.poeCompanion) ||
-    Boolean(state.flags?.poe_lantern_gift)
-  );
+  return hasPoeCompanionActive(state);
 }
 
 /**
@@ -375,6 +376,7 @@ export function enterDungeonRoomByCoord(
 
   syncRoomHierarchyState(state);
   spawnRoomEnemies(rooms, state);
+  syncLocalAreaShrineOnMove(rooms, state, ctx);
   soundSystem.playPowerup();
 
   const dngSpec = getDungeonMapSpec(dungeonId);
@@ -446,6 +448,7 @@ export function extractFromBogSunkenCryptToCampfire(
     state.poeCompanion.hoveringObjective = false;
   }
 
+  clearActiveShrineAnchor(state);
   syncRoomHierarchyState(state);
   if (isChunkedExpanseRoom(state.room)) {
     updateChunkedRoomStreaming(rooms, state, true);
@@ -697,11 +700,21 @@ export function checkWorldInteractivePrompt(
     const isLit = isLanternTileLit(state, lTx, lTy, effectiveRoom);
     const hasPoe = hasPoeCompanionForLantern(state);
     candidateKey = `${effectiveRoom}:lantern:${lTx},${lTy}:${isLit ? 'lit' : 'unlit'}:${hasPoe ? 'poe' : 'nopoe'}`;
-    if (hasPoe) {
-      candidateText = isLit ? '[A] ATTUNE LANTERN' : '[A] LIGHT LANTERN';
+    if (isLit) {
+      candidateText = '[A] LANTERN (RETURN)';
+    } else if (hasPoe) {
+      candidateText = '[A] LIGHT LANTERN';
     } else {
       candidateText = '[A] EXAMINE LANTERN';
     }
+  } else if (facingTile === 'H' || currentTile === 'H') {
+    const hTx = isFacingTargetTile('H') ? ax : tx;
+    const hTy = isFacingTargetTile('H') ? ay : ty;
+    candidateWx = hTx * TILE_SIZE + 8;
+    candidateWy = hTy * TILE_SIZE + 8;
+    const isActive = isShrineTileActive(state, hTx, hTy, effectiveRoom);
+    candidateKey = `${effectiveRoom}:shrine:${hTx},${hTy}:${isActive ? 'active' : 'dormant'}`;
+    candidateText = isActive ? '[A] ACTIVE SHRINE' : '[A] DORMANT SHRINE';
   } else if (nearbyCalmNpc) {
     candidateKey = `${effectiveRoom}:npc:${nearbyCalmNpc.id}`;
     const npcVendorId = resolveVendorModalIdForNpc(
@@ -1016,11 +1029,15 @@ export function performDirectWorldInteraction(
   if (facingTile === 'L' || currentTile === 'L') {
     const lx = targetOverride?.tx !== undefined ? targetOverride.tx : facingTile === 'L' ? ax : tx;
     const ly = targetOverride?.ty !== undefined ? targetOverride.ty : facingTile === 'L' ? ay : ty;
+    const alreadyLit = isLanternTileLit(state, lx, ly, effectiveRoom);
+    if (alreadyLit) {
+      return returnToLastCampfireViaLantern(rooms, state, ctx);
+    }
     const hasPoe = hasPoeCompanionForLantern(state);
     if (!hasPoe && !isCheatModeActive(state)) {
       soundSystem.playMenuBeep();
       ctx.say(
-        'THE IRON SHRINE LANTERN IS COLD AND DARK. IT AWAITS THE LIVING FLAME OF A POE COMPANION TO KINDLE ITS WICK.'
+        'THIS WAYFARER LANTERN IS COLD AND DARK. ONLY A POE COMPANION CAN KINDLE ITS PERMANENT PLACE-MARKER FLAME.'
       );
       notifyOrionStateChange();
       return true;
@@ -1049,22 +1066,32 @@ export function performDirectWorldInteraction(
       const lcy = Math.floor(ly / 9);
       state.litChunkLanterns[`${lcx},${lcy}`] = true;
     }
-    const roomMeta =
-      ORION_ROOM_METADATA[effectiveRoom] || ORION_ROOM_METADATA[state.room];
-    const roomTitle = roomMeta?.title || `SECTOR [${effectiveRoom}]`;
-    state.lanternAnchor = {
-      areaId: state.areaId,
-      room: state.room,
-      effectiveRoom,
-      x: Math.round(state.x),
-      y: Math.round(state.y),
-      label: roomTitle,
-    };
+    // Lanterns are permanent exploration place-markers only — never respawn anchors
+    state.lanternAnchor = null;
     soundSystem.playPowerup();
     ctx.say(
-      `YOUR POE COMPANION KINDLES THE SHRINE LANTERN WITH PALE CYAN FLAME — LOCAL RESPAWN ATTUNED AT ${roomTitle.toUpperCase()}.`
+      'POE KINDLED THE LANTERN — LOCATION PERMANENTLY MARKED. INTERACT AGAIN TO RETURN TO YOUR LAST CAMPFIRE.'
     );
     saveOrionGame(state);
+    notifyOrionStateChange();
+    return true;
+  }
+
+  if (facingTile === 'H' || currentTile === 'H') {
+    const hx = targetOverride?.tx !== undefined ? targetOverride.tx : facingTile === 'H' ? ax : tx;
+    const hy = targetOverride?.ty !== undefined ? targetOverride.ty : facingTile === 'H' ? ay : ty;
+    if (!isShrineTileActive(state, hx, hy, effectiveRoom) && hasPoeCompanionActive(state)) {
+      if (syncLocalAreaShrineOnMove(rooms, state, ctx)) {
+        return true;
+      }
+    }
+    const isActive = isShrineTileActive(state, hx, hy, effectiveRoom);
+    soundSystem.playSelect();
+    ctx.say(
+      isActive
+        ? 'ACTIVE LOCAL SHRINE — YOUR POE’S FLAME HOLDS THIS RESPAWN POINT WHILE YOU REMAIN IN THIS AREA.'
+        : 'A DORMANT STONE SHRINE. IT REMAINS UNLIT UNTIL A POE COMPANION TRAVELS WITH YOU INTO THIS AREA.'
+    );
     notifyOrionStateChange();
     return true;
   }
@@ -2123,12 +2150,12 @@ export function executeWorldInteraction(
     const isLit = isLanternTileLit(state, lx, ly, effectiveRoom);
     const hasPoe = hasPoeCompanionForLantern(state);
     return openFilteredContextMenu({
-      title: isLit ? 'LIT POE SHRINE LANTERN' : 'UNLIT SHRINE LANTERN',
-      subtitle: hasPoe
-        ? isLit
-          ? 'Pale cyan fire burns steadily inside the iron cage, anchoring your return if you fall nearby.'
-          : 'Your Poe companion hovers near the cold wick, ready to kindle a local respawn beacon.'
-        : 'An unlit iron lantern cage. Only the living flame of a Poe companion can kindle its wick.',
+      title: isLit ? 'LIT WAYFARER LANTERN' : 'UNLIT WAYFARER LANTERN',
+      subtitle: isLit
+        ? 'Permanent place-marker ("I have been here before"). Cannot be traveled to, but can return you to the last Campfire visited.'
+        : hasPoe
+          ? 'Your Poe companion hovers near the cold wick, ready to kindle a permanent place-marker and return beacon.'
+          : 'An unlit iron lantern cage. Only the living flame of a Poe companion can kindle its wick.',
       targetType: 'lantern',
       targetKey: `${effectiveRoom}:L:${lx},${ly}`,
       tx: lx,
@@ -2136,17 +2163,47 @@ export function executeWorldInteraction(
       x: lx * TILE_SIZE + 8,
       y: ly * TILE_SIZE + 8,
       selectedIndex: 0,
+      options: isLit
+        ? [
+            {
+              id: 'lantern_return_campfire',
+              label: 'Return to Last Campfire',
+            },
+            { id: 'inspect', label: 'Inspect' },
+            { id: 'leave', label: 'Step Back' },
+          ]
+        : [
+            {
+              id: 'primary',
+              label: hasPoe
+                ? 'Light Lantern with Poe Flame (Mark Location)'
+                : isCheatModeActive(state)
+                  ? 'Attune Poe & Light Lantern (Sandbox)'
+                  : 'Touch Cold Iron Lantern',
+            },
+            { id: 'inspect', label: 'Inspect' },
+            { id: 'leave', label: 'Step Back' },
+          ],
+    });
+  }
+
+  if (facingTile === 'H' || currentTile === 'H') {
+    const hx = facingTile === 'H' ? ax : tx;
+    const hy = facingTile === 'H' ? ay : ty;
+    const isActive = isShrineTileActive(state, hx, hy, effectiveRoom);
+    return openFilteredContextMenu({
+      title: isActive ? 'ACTIVE LOCAL SHRINE' : 'DORMANT SHRINE',
+      subtitle: isActive
+        ? 'Automatically kindled by your Poe companion. Respawn point only — remains active strictly while you stay in this local area.'
+        : 'A cold stone Shrine. Remains unlit until your Poe companion travels with you into this area.',
+      targetType: 'shrine',
+      targetKey: `${effectiveRoom}:H:${hx},${hy}`,
+      tx: hx,
+      ty: hy,
+      x: hx * TILE_SIZE + 8,
+      y: hy * TILE_SIZE + 8,
+      selectedIndex: 0,
       options: [
-        {
-          id: 'primary',
-          label: hasPoe
-            ? isLit
-              ? 'Attune Respawn to Lit Lantern'
-              : 'Light Lantern with Poe Flame (Enable Local Respawn)'
-            : isCheatModeActive(state)
-              ? 'Attune Poe & Light Lantern (Sandbox)'
-              : 'Touch Cold Iron Lantern',
-        },
         { id: 'inspect', label: 'Inspect' },
         { id: 'leave', label: 'Step Back' },
       ],
@@ -2663,27 +2720,36 @@ export function executeContextMenuOption(
     return false;
   }
 
-  if (chosen.id === 'respawn_lantern') {
-    const anchor = state.lanternAnchor || state.spawnAnchor;
+  if (chosen.id === 'lantern_return_campfire') {
+    return returnToLastCampfireViaLantern(rooms, state, ctx);
+  }
+
+  if (chosen.id === 'respawn_shrine') {
+    const anchor = state.activeShrineAnchor || state.spawnAnchor;
     const roomLabel =
-      state.lanternAnchor?.label || state.lanternAnchor?.effectiveRoom || anchor.room;
+      state.activeShrineAnchor?.label ||
+      state.activeShrineAnchor?.effectiveRoom ||
+      anchor.room;
     rebootAtSpawnAnchor(
       rooms,
       state,
       ctx,
-      `RECONSTRUCTED AT LIT POE LANTERN — ${String(roomLabel).toUpperCase()}.`,
-      anchor
+      `RECONSTRUCTED AT ACTIVE LOCAL SHRINE — ${String(roomLabel).toUpperCase()}.`,
+      anchor,
+      Boolean(state.activeShrineAnchor)
     );
     return true;
   }
 
-  if (chosen.id === 'respawn_campfire') {
+  if (chosen.id === 'respawn_campfire' || chosen.id === 'respawn_lantern') {
+    clearActiveShrineAnchor(state);
     rebootAtSpawnAnchor(
       rooms,
       state,
       ctx,
       'CRITICAL INTEGRITY FAILURE — RECONSTRUCTED AT LAST CAMPFIRE WAYSTATION.',
-      state.spawnAnchor
+      state.spawnAnchor,
+      false
     );
     return true;
   }
@@ -3064,7 +3130,9 @@ export function executeContextMenuOption(
       poe:
         'A TREMBLING WISP OF LIVING ÆTHER. IT WARMS THE HEAVY IRON OF YOUR FINGERS AND GLANCES TOWARD THE ASHEN HEARTH.',
       lantern:
-        'A WROUGHT-IRON LANTERN CAGE ETCHED WITH SPIRIT-RUNES. WHEN KINDLED BY A POE COMPANION, ITS PALE FLAME ANCHORS YOUR SOUL NEARBY.',
+        'A WROUGHT-IRON WAYFARER LANTERN. ONCE KINDLED BY A POE COMPANION IT BURNS FOREVER TO MARK EXPLORED GROUND AND CAN WARP YOU BACK TO YOUR LAST CAMPFIRE.',
+      shrine:
+        'A CARVED SANCTUM SHRINE. YOUR POE COMPANION AUTOMATICALLY LIGHTS IT UPON ENTERING A MINI-DUNGEON OR BOSS ARENA TO HOLD A TEMPORARY LOCAL RESPAWN POINT.',
       waygate:
         'A TOWERING RING OF ANCIENT STONE THRUMMING WITH LIVING ÆTHER CURRENTS.',
       scout:
@@ -3384,6 +3452,7 @@ export function updateCampfireRestSequence(
       x: Math.round(state.x),
       y: Math.round(state.y),
     };
+    clearActiveShrineAnchor(state);
 
     // Restore Frame, Armor, Shields, Heat, Energy, Ammo, and Cooldowns at full black
     state.frame.integrity = state.frame.maxIntegrity || 200;

@@ -25,6 +25,7 @@ import { computeEffectivePlayerLightTiles } from '../../database/progression';
 import { GLOBAL_ROOM_REGISTRY, LOCAL_ROOM_REGISTRY } from '../../database/world';
 import { isPhaseBarrierSolid } from '../../database/world/global/biomes/general/tiles/desync_wall';
 import { isLanternTileLit } from '../../database/world/global/biomes/general/tiles/poe_lantern';
+import { isShrineTileActive } from '../../database/world/global/biomes/general/tiles/poe_shrine';
 import {
   AetherCardinalDir,
   BiomeDefinition,
@@ -1819,6 +1820,15 @@ export function resolveRoomLightingProfile(
             radius: isLit ? 46 : 14,
             color: isLit ? '#38bdf8' : '#d97706',
           });
+        } else if (ch === 'H') {
+          if (isShrineTileActive(state, tx, ty, effectiveRoomKey)) {
+            staticLightAnchors.push({
+              x: cx,
+              y: cy,
+              radius: 44,
+              color: '#7dd3fc',
+            });
+          }
         } else if (ch === 'D' && state.room === '-4,0') {
           staticLightAnchors.push({ x: cx, y: cy, radius: 20, color: '#e11d48' });
         } else if (ch === 'Q') {
@@ -2673,6 +2683,16 @@ export function drawDynamicLightingAndBloomPass(
             color: isLit ? '#38bdf8' : '#d97706',
             intensity: isLit ? 0.32 : 0.16,
           });
+        } else if (ch === 'H') {
+          if (isShrineTileActive(state, tx, ty)) {
+            lights.push({
+              x: cx,
+              y: cy - 6,
+              radius: 40 + pulse,
+              color: '#7dd3fc',
+              intensity: 0.34,
+            });
+          }
         } else if (ch === 'D' && state.room === '-4,0') {
           lights.push({
             x: cx,

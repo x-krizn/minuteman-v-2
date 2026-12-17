@@ -1301,7 +1301,7 @@ export function regenerateWorldEnemiesAndOffPathTiles(
 
   ensureExpanseGridAllocated(rooms, SUNKEN_BOG_EXPANSE_ROOM_ID, true);
   state.generatedChunks = {};
-  state.litChunkLanterns = {};
+  state.litChunkLanterns = state.litChunkLanterns || {};
   state.clearedDeepFogDungeons = {};
   state.activeChunkX = undefined;
   state.activeChunkY = undefined;
@@ -1845,7 +1845,7 @@ export function syncActiveMiniDungeonGateLockdown(
             } else if (isSideWall) {
               setExpanseGridTileAt(roomGrid, gx, gy, '#');
             } else if (gx === spec.lanternGx && gy === spec.lanternGy) {
-              setExpanseGridTileAt(roomGrid, gx, gy, 'L');
+              setExpanseGridTileAt(roomGrid, gx, gy, 'H');
             } else {
               setExpanseGridTileAt(roomGrid, gx, gy, ':');
             }
@@ -1872,7 +1872,7 @@ export function syncActiveMiniDungeonGateLockdown(
             } else if (isSideWall) {
               setExpanseGridTileAt(roomGrid, gx, gy, '#');
             } else if (gx === spec.lanternGx && gy === spec.lanternGy) {
-              setExpanseGridTileAt(roomGrid, gx, gy, 'L');
+              setExpanseGridTileAt(roomGrid, gx, gy, 'H');
             } else {
               setExpanseGridTileAt(roomGrid, gx, gy, ':');
             }

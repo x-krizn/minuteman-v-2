@@ -238,7 +238,7 @@ export const room02SunkenBellTowerSteps: RoomDefinition = {
   chunkPlacement: { rx: 0, ry: 2, startCx: 30, startCy: 39, chunksW: 2, chunksH: 2 },
   grid: [
     '######::::######',
-    '#,,P,#L:::#,P,,#',
+    '#,,P,#H:::#,P,,#',
     '#,..~#::::#~..,#',
     '#,..~##GG##~..,#',
     '#,..s::P:::o..,#',
@@ -526,7 +526,7 @@ export const roomWcathD1Vestibule: RoomDefinition = {
   },
   grid: [
     '######::::######',
-    '#~~P~#L:::#~P~~#',
+    '#~~P~#H:::#~P~~#',
     '#~~~~#::::#~~~~#',
     '#~~s~##GG##~s~~#',
     '#~~~~..::..~~~~#',

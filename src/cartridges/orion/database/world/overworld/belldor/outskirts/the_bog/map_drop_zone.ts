@@ -369,7 +369,7 @@ export const roomNeg11RottingTimberApproach: RoomDefinition = {
   chunkPlacement: { rx: -1, ry: 1, startCx: 13, startCy: 23, chunksW: 2, chunksH: 2 },
   grid: [
     '######::::######',
-    '#,,P,#L:::#,P,,#',
+    '#,,P,#H:::#,P,,#',
     '#,..~#::::#~..,#',
     '#,..s##GG##.o.,#',
     '#,###..::..###,#',

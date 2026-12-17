@@ -112,8 +112,10 @@ import {
   evaluateCathedralDoorStatus,
   executeContextMenuOption,
   executeWorldInteraction,
+  isActiveShrineValidForCurrentArea,
   rebootAtSpawnAnchor,
   rehydrateAetherFogRooms,
+  syncLocalAreaShrineOnMove,
   syncRoomHierarchyState,
   updateCampfireRestSequence,
   updateChunkedRoomStreaming,
@@ -189,7 +191,8 @@ function serializeOrionSaveData(state: OrionState) {
     hibernatedChunkEnemies: state.hibernatedChunkEnemies || {},
     lastSafeChunkCoord: state.lastSafeChunkCoord,
     litChunkLanterns: state.litChunkLanterns || {},
-    lanternAnchor: state.lanternAnchor ?? null,
+    lanternAnchor: null,
+    activeShrineAnchor: state.activeShrineAnchor ?? null,
     inspectedObjects: state.inspectedObjects || {},
     clearedDeepFogDungeons: state.clearedDeepFogDungeons || {},
     baseLight: state.baseLight ?? 5,
@@ -377,9 +380,10 @@ function applySerializedSaveDataToState(
     data.litChunkLanterns && typeof data.litChunkLanterns === 'object'
       ? data.litChunkLanterns
       : {};
-  state.lanternAnchor =
-    data.lanternAnchor && typeof data.lanternAnchor === 'object'
-      ? data.lanternAnchor
+  state.lanternAnchor = null;
+  state.activeShrineAnchor =
+    data.activeShrineAnchor && typeof data.activeShrineAnchor === 'object'
+      ? data.activeShrineAnchor
       : null;
   state.inspectedObjects =
     data.inspectedObjects && typeof data.inspectedObjects === 'object'
@@ -911,6 +915,7 @@ export function createInitialOrionState(
     exploredTiles: {},
     litChunkLanterns: {},
     lanternAnchor: null,
+    activeShrineAnchor: null,
     inspectedObjects: {},
     contextMenu: null,
     flags: {
@@ -2582,6 +2587,7 @@ export function isSolidAt(
 
 const NON_PROJECTILE_BLOCKING_CHARS = new Set([
   'L', // Poe Lantern
+  'H', // Local Respawn Shrine
   '1', // Counterweight Switch 1
   '2', // Counterweight Switch 2
   '3', // Counterweight Switch 3
@@ -2595,6 +2601,7 @@ const NON_PROJECTILE_BLOCKING_CHARS = new Set([
 
 const NON_PROJECTILE_BLOCKING_TYPES = new Set([
   'lantern',
+  'shrine',
   'switch',
   'cache',
   'chest',
@@ -2983,7 +2990,20 @@ export function updateCompanionPoe(
   let bestObjY: number | undefined;
   let bestObjDist = Infinity;
 
-  if (roomGrid && roomGrid.length > 0) {
+  // Brief choreographed flight over a newly auto-kindled Local Respawn Shrine
+  if (
+    comp.shrineKindleTimer &&
+    comp.shrineKindleTimer > 0 &&
+    comp.shrineKindleX !== undefined &&
+    comp.shrineKindleY !== undefined
+  ) {
+    comp.shrineKindleTimer = Math.max(0, comp.shrineKindleTimer - dt);
+    bestObjX = comp.shrineKindleX;
+    bestObjY = comp.shrineKindleY;
+    bestObjDist = 0;
+  }
+
+  if (bestObjX === undefined && roomGrid && roomGrid.length > 0) {
     const minTx = Math.max(0, Math.floor((camX + 8) / TILE_SIZE));
     const maxTx = Math.min(
       (roomGrid[0]?.length || 1) - 1,
@@ -3121,9 +3141,9 @@ export function updatePlayerSystem(
     }
   }
 
-  // Check player defeat: Frame Integrity collapses -> Choose Respawn at Lit Lantern or Last Campfire (or reboot directly if no lantern is lit)
+  // Check player defeat: Frame Integrity collapses -> Choose Respawn at Active Local Shrine or Last Campfire (or reboot directly at Campfire if no local Shrine is active)
   if (state.frame.integrity <= 0) {
-    if (state.lanternAnchor && state.lanternAnchor.room) {
+    if (isActiveShrineValidForCurrentArea(state) && state.activeShrineAnchor) {
       if (state.contextMenu?.targetType !== 'respawn_choice') {
         soundSystem.playExplosion();
         state.flickerTimer = 0.6;
@@ -3136,7 +3156,8 @@ export function updatePlayerSystem(
         state.isHoldingBlock = false;
         state.isChargingBow = false;
         state.projectiles = [];
-        const lanternLabel = state.lanternAnchor.label || 'Lit Boss-Entrance Lantern';
+        const shrineLabel =
+          state.activeShrineAnchor.label || 'Active Local Shrine';
         state.contextMenu = {
           title: 'FRAME INTEGRITY DESTROYED',
           subtitle: 'Choose where to reboot your frame:',
@@ -3144,8 +3165,8 @@ export function updatePlayerSystem(
           selectedIndex: 0,
           options: [
             {
-              id: 'respawn_lantern',
-              label: `Respawn at Lit Lantern (${lanternLabel})`,
+              id: 'respawn_shrine',
+              label: `Respawn at Active Local Shrine (${shrineLabel})`,
             },
             {
               id: 'respawn_campfire',
@@ -3181,7 +3202,7 @@ export function updatePlayerSystem(
       rooms,
       state,
       combatCtx,
-      'FRAME DESTROYED · PILOT REBOOTED AT ANCHOR'
+      'FRAME DESTROYED · PILOT REBOOTED AT LAST CAMPFIRE WAYSTATION'
     );
     return false;
   }
@@ -4324,6 +4345,7 @@ export function updatePlayerSystem(
     }
   }
 
+  syncLocalAreaShrineOnMove(rooms, state, combatCtx);
   updateCompanionPoe(rooms, state, dt);
   updateTutorialSystem(state, combatCtx, dt);
   return true;

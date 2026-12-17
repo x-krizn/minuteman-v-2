@@ -9,9 +9,9 @@ import { OrionState, TileDefinition } from '../../../../../../types';
 import { DOODAD_CELLS, DOODADS_01_BASE64 } from './doodads_atlas';
 
 /**
- * Checks whether a specific Poe Lantern tile `(tx, ty)` is currently lit.
- * The origin Poe Clearing lantern (`0,-2`, or Unified Bog chunks `12..13, 3..4`) lights when the Poe is befriended;
- * all boss-entrance and off-path lanterns light individually when the pilot interacts with them with the Poe companion.
+ * Checks whether a specific Wayfarer Lantern tile `(tx, ty)` has been permanently lit by the pilot.
+ * Lanterns act as permanent "I've been here before" place-markers: they stay unlit until manually
+ * kindled with a Poe companion, and remain lit forever afterward.
  */
 export function isLanternTileLit(
   state: OrionState,
@@ -31,24 +31,9 @@ export function isLanternTileLit(
   if (roomKey === '-3,-1') {
     const cx = Math.floor(tx / 10);
     const cy = Math.floor(ty / 9);
-    if (litMap[`${roomKey}:${cx},${cy}`]) {
+    if (litMap[`${roomKey}:${cx},${cy}`] || litMap[`${cx},${cy}`]) {
       return true;
     }
-    // Origin Poe Clearing (0,-2 at chunks 12..13, 3..4)
-    if (
-      cx >= 12 &&
-      cx <= 13 &&
-      cy >= 3 &&
-      cy <= 4 &&
-      (state.flags?.poe_state === 'companion' || state.flags?.poe_state === 'helped')
-    ) {
-      return true;
-    }
-  } else if (
-    roomKey === '0,-2' &&
-    (state.flags?.poe_state === 'companion' || state.flags?.poe_state === 'helped')
-  ) {
-    return true;
   }
   return false;
 }

@@ -11,7 +11,6 @@ import {
   getEffectiveRoomCoord,
   getRoomDimensions,
   isChunkedExpanseRoom,
-  makeChunkPersistenceKey,
   TILE_SIZE,
   UNIFIED_BOG_ROOM_PLACEMENTS,
 } from '../../constants';
@@ -19,6 +18,8 @@ import {
   getDungeonMapSpec,
   parseBogDungeonRoomCoord,
 } from '../../database/world/overworld/topology';
+import { isLanternTileLit } from '../../database/world/global/biomes/general/tiles/poe_lantern';
+import { isShrineTileActive } from '../../database/world/global/biomes/general/tiles/poe_shrine';
 import {
   formatOrionLoreLabel,
   getActiveChunkLandmarkLabel,
@@ -50,6 +51,7 @@ interface DiscoveredLandmarkMarker {
     | 'waygate'
     | 'drop_pod'
     | 'lantern'
+    | 'shrine'
     | 'gate'
     | 'cache'
     | 'switch'
@@ -204,23 +206,29 @@ function resolveLandmarkForTile(
         color: '#fbbf24',
       };
     }
-    const cx = Math.floor(localTx / CHUNK_COLS);
-    const cy = Math.floor(localTy / CHUNK_ROWS);
-    const chunkKey = makeChunkPersistenceKey(effectiveRoom, cx, cy);
-    const isLit = Boolean(
-      state.litChunkLanterns?.[chunkKey] ||
-        state.flags?.poe_state === 'companion' ||
-        state.flags?.poe_state === 'helped'
-    );
+    const isLit = isLanternTileLit(state, tx, ty, effectiveRoom);
     return {
       id: `lm:L:${effectiveRoom}:${tx},${ty}`,
       char: 'L',
       tx,
       ty,
-      label: formatOrionLoreLabel('Poe Lantern Shrine', devMode),
+      label: formatOrionLoreLabel('Wayfarer Lantern', devMode),
       category: 'lantern',
-      statusLabel: isLit ? 'Lantern Ignited' : 'Unlit Shrine',
+      statusLabel: isLit ? 'Visited Marker (Lit)' : 'Unlit Lantern',
       color: isLit ? '#22d3ee' : '#64748b',
+    };
+  }
+  if (ch === 'H') {
+    const isActive = isShrineTileActive(state, tx, ty, effectiveRoom);
+    return {
+      id: `lm:H:${effectiveRoom}:${tx},${ty}`,
+      char: 'H',
+      tx,
+      ty,
+      label: formatOrionLoreLabel('Local Respawn Shrine', devMode),
+      category: 'shrine',
+      statusLabel: isActive ? 'Active Local Respawn' : 'Dormant Shrine',
+      color: isActive ? '#7dd3fc' : '#64748b',
     };
   }
   if (ch === 'G' || ch === 'M') {
@@ -760,6 +768,7 @@ export const LocalMiniMapCanvas: React.FC<LocalMiniMapCanvasProps> = ({ state })
     state.lootedCaches,
     state.unlockedGates,
     state.litChunkLanterns,
+    state.activeShrineAnchor,
     roomGrid,
     cols,
     rows,

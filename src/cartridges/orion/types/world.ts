@@ -24,6 +24,7 @@ export type OrionTileType =
   | 'barricade'
   | 'desync_wall'
   | 'lantern'
+  | 'shrine'
   | 'switch'
   | 'dungeon_door'
   | 'waystation'

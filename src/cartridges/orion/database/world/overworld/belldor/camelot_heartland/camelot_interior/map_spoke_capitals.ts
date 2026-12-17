@@ -108,7 +108,7 @@ export const room8Neg1CarduelGreenChapel: RoomDefinition = {
     '::M:::..:::M::',
     '###..::::..###',
     '#..P.#MM#.P..#',
-    '#....#L:#....#',
+    '#....#H:#....#',
     '######..######',
   ],
   cache: {
@@ -167,7 +167,7 @@ export const room81CaerUskChapelPerilous: RoomDefinition = {
   },
   grid: [
     '######..######',
-    '#....#L:#....#',
+    '#....#H:#....#',
     '#..P.#MM#.P..#',
     '#...::K:::...#',
     '###..:W::....#',
@@ -231,7 +231,7 @@ export const room82TintagaelRedLaunds: RoomDefinition = {
   },
   grid: [
     '######..######',
-    '#~~~~#L:#~~~~#',
+    '#~~~~#H:#~~~~#',
     '#~~P.#MM#.P~~#',
     '#....::::....#',
     '#...::K:::...#',
@@ -300,7 +300,7 @@ export const room9Neg1JoyousGardDolorousTower: RoomDefinition = {
     '#..P::::::P..#',
     '#...::K:::...#',
     '###..::::....#',
-    ':LM:::Qo:::::#',
+    ':HM:::Qo:::::#',
     '::M:::..:::::#',
     '###..::::....#',
     '#..P.::::.P..#',

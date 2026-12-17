@@ -69,6 +69,10 @@ import {
   ROOM_REGISTRY,
 } from './roomLoader';
 import { getCanonicalRoomPersistenceKey } from './worldPersistence';
+import {
+  clearActiveShrineAnchor,
+  syncLocalAreaShrineOnMove,
+} from './shrineSystem';
 
 export {
   AETHER_PYRAMID_DEPTHS,
@@ -1675,6 +1679,7 @@ export function transitionViaAetherDoor(
 
     syncRoomHierarchyState(state);
     updateChunkedRoomStreaming(rooms, state, true);
+    syncLocalAreaShrineOnMove(rooms, state, ctx);
     soundSystem.playSelect();
     notifyOrionStateChange();
     return true;
@@ -1745,6 +1750,7 @@ export function transitionViaAetherDoor(
 
   spawnRoomEnemies(rooms, state);
   spawnDynamicNodeFeatures(rooms, state, targetNode);
+  syncLocalAreaShrineOnMove(rooms, state, ctx);
 
   soundSystem.playSelect();
   notifyOrionStateChange();
@@ -1948,6 +1954,7 @@ export function fastTravelToWaystation(
   if (isChunkedExpanseRoom(state.room)) {
     hibernateAllActiveExpanseEnemies(state);
   }
+  clearActiveShrineAnchor(state);
   resetUnclearedMiniDungeons(state, rooms);
   resetAetherFogGraph(rooms, state);
 
@@ -2060,6 +2067,7 @@ export function fastTravelViaWaygate(
     return false;
   }
 
+  clearActiveShrineAnchor(state);
   resetAetherFogGraph(rooms, state);
 
   const [rxStr, ryStr] = String(wg.room ?? '0,0').split(',');
@@ -2113,9 +2121,15 @@ export function rebootAtSpawnAnchor(
   state: OrionState,
   ctx: OrionCombatContext,
   reasonToast: string,
-  anchorOverride?: { areaId: string; room: string; x: number; y: number } | null
+  anchorOverride?: { areaId: string; room: string; x: number; y: number } | null,
+  preserveActiveShrine: boolean = false
 ): void {
   state.contextMenu = null;
+  if (!preserveActiveShrine) {
+    clearActiveShrineAnchor(state);
+  } else {
+    state.lanternAnchor = null;
+  }
   state.frame.integrity = state.frame.maxIntegrity || 200;
   state.frame.state = 'Operational';
   state.armor.durability = state.armor.maxDurability;
@@ -2197,8 +2211,121 @@ export function rebootAtSpawnAnchor(
   } else {
     spawnRoomEnemies(rooms, state);
   }
+  syncLocalAreaShrineOnMove(rooms, state, ctx);
   syncStateGates(state);
   notifyOrionStateChange();
+}
+
+/**
+ * One-way return warp triggered from any lit Wayfarer Lantern (`'L'`), returning the pilot cleanly to
+ * the last Campfire Waystation visited (`state.spawnAnchor`). Lanterns can never be traveled TO, and
+ * returning to a Campfire immediately clears any active local Shrine anchor.
+ */
+export function returnToLastCampfireViaLantern(
+  rooms: Record<string, string[]>,
+  state: OrionState,
+  ctx?: OrionCombatContext
+): boolean {
+  if (state.flags?.orc_raid_active) {
+    const msg = 'LANTERN RETURN BLOCKED: DEAL WITH THE ACTIVE ORC RAID FIRST!';
+    if (ctx) ctx.say(msg);
+    else {
+      state.toastText = msg;
+      state.toastTimer = 2.6;
+    }
+    soundSystem.playMenuBeep();
+    return false;
+  }
+
+  if (isChunkedExpanseRoom(state.room)) {
+    hibernateAllActiveExpanseEnemies(state);
+  }
+  clearActiveShrineAnchor(state);
+  resetUnclearedMiniDungeons(state, rooms);
+  resetAetherFogGraph(rooms, state);
+
+  const defaultPos = getBogStartingClearingSpawnPx();
+  const anchor = state.spawnAnchor || {
+    areaId: 'm00_the_bog',
+    room: SUNKEN_BOG_EXPANSE_ROOM_ID,
+    x: defaultPos.x,
+    y: defaultPos.y,
+  };
+
+  const bogPlacement = getUnifiedBogRoomPlacement(anchor.room);
+  if (bogPlacement) {
+    const authoredGrid =
+      ROOM_REGISTRY[bogPlacement.roomCoord]?.grid ||
+      ORION_TUTORIAL_ROOMS[bogPlacement.roomCoord];
+    const dim = getRoomDimensions(authoredGrid);
+    const unifiedPos = convertBogRoomPosToUnifiedPx(
+      bogPlacement.roomCoord,
+      anchor.x,
+      anchor.y,
+      dim.cols,
+      dim.rows
+    );
+    state.areaId = anchor.areaId;
+    state.room = SUNKEN_BOG_EXPANSE_ROOM_ID;
+    state.rx = bogPlacement.rx;
+    state.ry = bogPlacement.ry;
+    state.x = unifiedPos.x;
+    state.y = unifiedPos.y;
+  } else {
+    if (!rooms[anchor.room] && ORION_TUTORIAL_ROOMS[anchor.room]) {
+      rooms[anchor.room] = [...ORION_TUTORIAL_ROOMS[anchor.room]];
+    }
+    const [rxStr, ryStr] = String(anchor.room ?? '0,0').split(',');
+    state.areaId = anchor.areaId;
+    state.room = anchor.room;
+    state.rx = Number(rxStr) || 0;
+    state.ry = Number(ryStr) || 0;
+    state.x = anchor.x;
+    state.y = anchor.y;
+  }
+
+  state.z = 0;
+  state.vz = 0;
+  state.vx = 0;
+  state.vy = 0;
+  state.glidePhase = 'idle';
+  state.glideFrame = 0;
+  state.glideStepIndex = 0;
+  state.glideStepTimer = 0;
+  state.glideInertiaVx = 0;
+  state.glideInertiaVy = 0;
+  state.projectiles = [];
+  state.pickups = [];
+  state.contextMenu = null;
+  state.flickerTimer = 0.45;
+  state.spawnGraceTimer = 3.0;
+  if (state.poeCompanion) {
+    state.poeCompanion.x = state.x - 10;
+    state.poeCompanion.y = state.y - 10;
+    state.poeCompanion.hoveringObjective = false;
+  }
+
+  syncRoomHierarchyState(state);
+  if (isChunkedExpanseRoom(state.room)) {
+    updateChunkedRoomStreaming(rooms, state, true);
+  } else {
+    spawnRoomEnemies(rooms, state);
+  }
+  syncLocalAreaShrineOnMove(rooms, state, ctx);
+  soundSystem.playPowerup();
+  const destInfo = getRoomWorldInfo(state);
+  const destName =
+    getAreaDefinition(state.areaId)?.waystation?.name ||
+    destInfo.roomTitle ||
+    'Last Campfire';
+  const msg = `LANTERN BEACON RETURN -> ${destName.toUpperCase()}`;
+  if (ctx) ctx.say(msg);
+  else {
+    state.toastText = msg;
+    state.toastTimer = 2.8;
+  }
+  notifyOrionStateChange();
+  return true;
 }
 
 /**
@@ -2265,6 +2392,7 @@ export function handleWorldRoomTransition(
       graph.loopDepth = 0;
       syncRoomHierarchyState(state);
       spawnRoomEnemies(rooms, state);
+      syncLocalAreaShrineOnMove(rooms, state, ctx);
       soundSystem.playSelect();
       notifyOrionStateChange();
       return;
@@ -2307,6 +2435,7 @@ export function handleWorldRoomTransition(
       graph.loopDepth = 0;
       syncRoomHierarchyState(state);
       spawnRoomEnemies(rooms, state);
+      syncLocalAreaShrineOnMove(rooms, state, ctx);
       soundSystem.playSelect();
       notifyOrionStateChange();
       return;
@@ -2343,6 +2472,7 @@ export function handleWorldRoomTransition(
     graph.loopDepth = 0;
     syncRoomHierarchyState(state);
     spawnRoomEnemies(rooms, state);
+    syncLocalAreaShrineOnMove(rooms, state, ctx);
     soundSystem.playSelect();
     notifyOrionStateChange();
     return;

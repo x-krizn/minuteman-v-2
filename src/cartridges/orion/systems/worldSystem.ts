@@ -8,3 +8,4 @@ export * from './world/worldPersistence';
 export * from './world/worldTransitions';
 export * from './world/tutorialSystem';
 export * from './world/chunkStreamingSystem';
+export * from './world/shrineSystem';

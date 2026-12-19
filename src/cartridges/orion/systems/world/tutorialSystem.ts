@@ -254,9 +254,11 @@ export function resetBogSunkenCryptDungeonProgress(
   options?: { preserveLootedCaches?: boolean }
 ): void {
   const preserveLootedCaches = Boolean(options?.preserveLootedCaches);
+  const isDungeonRoomKey = (k: string): boolean =>
+    k.startsWith('dng_') || k.startsWith('und_') || k.startsWith('prison_');
   if (state.clearedRooms) {
     for (const key of Object.keys(state.clearedRooms)) {
-      if (key.startsWith('dng_')) {
+      if (isDungeonRoomKey(key)) {
         delete state.clearedRooms[key];
       }
     }
@@ -264,17 +266,26 @@ export function resetBogSunkenCryptDungeonProgress(
   if (state.lootedCaches) {
     for (const key of Object.keys(state.lootedCaches)) {
       if (preserveLootedCaches) {
-        if (key.startsWith('switch:dng_')) {
+        if (
+          key.startsWith('switch:dng_') ||
+          key.startsWith('switch:und_') ||
+          key.startsWith('switch:prison_')
+        ) {
           delete state.lootedCaches[key];
         }
-      } else if (key.startsWith('dng_') || key.includes(':dng_')) {
+      } else if (
+        isDungeonRoomKey(key) ||
+        key.includes(':dng_') ||
+        key.includes(':und_') ||
+        key.includes(':prison_')
+      ) {
         delete state.lootedCaches[key];
       }
     }
   }
   if (state.unlockedGates) {
     for (const key of Object.keys(state.unlockedGates)) {
-      if (key.startsWith('dng_')) {
+      if (isDungeonRoomKey(key)) {
         delete state.unlockedGates[key];
       }
     }
@@ -289,7 +300,11 @@ export function resetBogSunkenCryptDungeonProgress(
     for (const flagKey of Object.keys(state.flags)) {
       if (
         flagKey.startsWith('desync_lock:dng_') ||
-        flagKey.startsWith('switch_cache_revealed:dng_')
+        flagKey.startsWith('switch_cache_revealed:dng_') ||
+        flagKey.startsWith('desync_lock:und_') ||
+        flagKey.startsWith('switch_cache_revealed:und_') ||
+        flagKey.startsWith('desync_lock:prison_') ||
+        flagKey.startsWith('switch_cache_revealed:prison_')
       ) {
         delete state.flags[flagKey];
       }
@@ -297,7 +312,7 @@ export function resetBogSunkenCryptDungeonProgress(
   }
   if (rooms) {
     for (const key of Object.keys(ORION_TUTORIAL_ROOMS)) {
-      if (key.startsWith('dng_')) {
+      if (isDungeonRoomKey(key)) {
         rooms[key] = [...ORION_TUTORIAL_ROOMS[key]];
       }
     }
@@ -404,7 +419,11 @@ export function extractFromBogSunkenCryptToCampfire(
   state: OrionState,
   ctx?: OrionCombatContext
 ): boolean {
-  const returnCoord = String(state.flags?.dungeon_surface_return_room || '3,2');
+  const activeDngCell = parseBogDungeonRoomCoord(getEffectiveRoomCoord(state));
+  const fallbackSurface = activeDngCell
+    ? getDungeonMapSpec(activeDngCell.dungeonId).surfaceRoomCoord || '4,2'
+    : '4,2';
+  const returnCoord = String(state.flags?.dungeon_surface_return_room || fallbackSurface);
   const placement = getUnifiedBogRoomPlacement(returnCoord);
   const targetGrid = ORION_TUTORIAL_ROOMS[returnCoord] || rooms[returnCoord];
   const { cols, rows, widthPx, heightPx } = getRoomDimensions(targetGrid);
@@ -885,31 +904,7 @@ export function checkWorldInteractivePrompt(
       }
     }
     if (!candidateKey) {
-      if (effectiveRoom === 'cath_d1' || state.room === 'cath_d1') {
-        const isCleared = Boolean(
-          state.flags?.mini_dng_cathedral_cleared || state.unlockedGates?.['cath_boss']
-        );
-        if (!isCleared) {
-          const isInside = tx < gTx;
-          candidateKey = `cath_d1:vestibule:${isInside ? 'sealed' : 'enter'}`;
-          candidateText = isInside
-            ? 'SEALED UNTIL GRAIL KNIGHTS DEFEATED'
-            : '[A] ENTER CATHEDRAL SANCTUM';
-        }
-      } else if (effectiveRoom === 'wcath_d1' || state.room === 'wcath_d1') {
-        const hasAllRelics = countRecoveredBogKnightRelics(state.inventorySlots, state.flags) >= 3;
-        const isCleared = Boolean(
-          state.flags?.mini_dng_west_cathedral_cleared || state.unlockedGates?.['2,1']
-        );
-        if (!isCleared) {
-          const isInside = ty > gTy;
-          candidateKey = `wcath_d1:vestibule:${isInside && hasAllRelics ? 'sealed' : 'enter'}`;
-          candidateText =
-            isInside && hasAllRelics
-              ? 'SEALED UNTIL LADY OF THE LAKE DEFEATED'
-              : '[A] CROSS SUB-VAULT VESTIBULE';
-        }
-      } else if (state.flags.orc_raid_active) {
+      if (state.flags.orc_raid_active) {
         candidateKey = `${effectiveRoom}:gate:raid`;
         candidateText = 'GATE BARRED';
       } else if (!state.unlockedGates[effectiveRoom] && !state.unlockedGates[state.room]) {
@@ -1763,66 +1758,6 @@ export function performDirectWorldInteraction(
       }
     }
 
-    if (effectiveRoom === 'cath_d1' || state.room === 'cath_d1') {
-      const isCleared = Boolean(
-        state.flags?.mini_dng_cathedral_cleared || state.unlockedGates?.['cath_boss']
-      );
-      if (isCleared) {
-        state.unlockedGates['cath_d1'] = true;
-        const curRoom = rooms[state.room];
-        if (curRoom) rooms[state.room] = curRoom.map((r) => r.replace(/G/g, ':'));
-        soundSystem.playPowerup();
-        notifyOrionStateChange();
-        return true;
-      }
-      const isInside = tx < gTx;
-      if (isInside) {
-        soundSystem.playMenuBeep();
-        return true;
-      }
-      state.x = (gTx - 2) * TILE_SIZE + 8;
-      state.y = gTy * TILE_SIZE + 8;
-      if (state.poeCompanion) {
-        state.poeCompanion.x = state.x - 10;
-        state.poeCompanion.y = state.y - 10;
-      }
-      soundSystem.playPowerup();
-      notifyOrionStateChange();
-      return true;
-    }
-
-    if (effectiveRoom === 'wcath_d1' || state.room === 'wcath_d1') {
-      const hasAllRelics = countRecoveredBogKnightRelics(state.inventorySlots, state.flags) >= 3;
-      const isCleared = Boolean(
-        state.flags?.mini_dng_west_cathedral_cleared || state.unlockedGates?.['2,1']
-      );
-      const isInside = ty > gTy;
-      if (isCleared || !hasAllRelics) {
-        state.x = 8 * TILE_SIZE;
-        state.y = (isInside ? gTy - 2 : gTy + 2) * TILE_SIZE + 8;
-        if (state.poeCompanion) {
-          state.poeCompanion.x = state.x - 10;
-          state.poeCompanion.y = state.y - 10;
-        }
-        soundSystem.playPowerup();
-        notifyOrionStateChange();
-        return true;
-      }
-      if (isInside) {
-        soundSystem.playMenuBeep();
-        return true;
-      }
-      state.x = 8 * TILE_SIZE;
-      state.y = (gTy + 2) * TILE_SIZE + 8;
-      if (state.poeCompanion) {
-        state.poeCompanion.x = state.x - 10;
-        state.poeCompanion.y = state.y - 10;
-      }
-      soundSystem.playPowerup();
-      notifyOrionStateChange();
-      return true;
-    }
-
     if (state.flags.orc_raid_active) {
       soundSystem.playMenuBeep();
       ctx.say('THE IRON BARS TREMBLE UNDER THE CLASH OF STEEL IN THE STREETS.');
@@ -2384,7 +2319,7 @@ export function executeWorldInteraction(
         options: [
           {
             id: 'dungeon_enter:dng_looping',
-            label: `Enter Looping Dungeon (Sunken Crypts · 4F Hybrid + Task Gates · Depth ${loopDepth})`,
+            label: `Enter Cathedral Crypts (6F Hybrid + Task Gates · Depth ${loopDepth})`,
           },
           {
             id: 'dungeon_enter:dng_linear',
@@ -2445,9 +2380,14 @@ export function executeWorldInteraction(
           label: `Ascend to B${upCell?.floor || dngInfo.floor - 1}F (Room [${(upCell?.cellLabel || '1').toUpperCase()}])`,
         });
       }
+      const surfaceCoord = String(
+        state.flags?.dungeon_surface_return_room ||
+          getDungeonMapSpec(dngInfo.dungeonId).surfaceRoomCoord ||
+          '4,2'
+      );
       conduitOptions.push({
         id: 'dungeon_extract',
-        label: 'Extract to Surface Campfire [3,2]',
+        label: `Extract to Surface [${surfaceCoord}]`,
       });
       conduitOptions.push({ id: 'leave', label: 'Step Back' });
 
@@ -2620,48 +2560,25 @@ export function executeWorldInteraction(
     let primaryLabel = isCathedral ? 'Cross Vestibule Threshold' : 'Unbar the Gate';
 
     if (isChunkedExpanseRoom(state.room) && !isCathedral) {
-      if (gx >= 67 && gx <= 72 && gy >= 108 && gy <= 113) {
-        menuTitle = 'SUNKEN RELIQUARY VESTIBULE (SIR PERCIVAL)';
-        primaryLabel =
-          ty >= 112
-            ? 'Gate Sealed Until Sir Percival Is Defeated'
-            : 'Enter Sunken Reliquary Mini-Dungeon (Seals Behind You)';
-      } else if (gx >= 127 && gx <= 132 && gy >= 135 && gy <= 140) {
-        menuTitle = 'DROWNED CHAPEL VESTIBULE (SIR TRISTAN)';
-        primaryLabel =
-          ty >= 139
-            ? 'Gate Sealed Until Sir Tristan Is Defeated'
-            : 'Enter Drowned Chapel Mini-Dungeon (Seals Behind You)';
-      } else if (gx >= 140 && gx <= 145 && gy >= 33 && gy <= 38) {
-        menuTitle = 'SUNKEN WATCHTOWER VESTIBULE (SIR BORS)';
-        primaryLabel =
-          tx >= 144
-            ? 'Gate Sealed Until Sir Bors Is Defeated'
-            : 'Enter Sunken Watchtower Mini-Dungeon (Seals Behind You)';
-      } else if (gx >= 150 && gx <= 155 && gy >= 87 && gy <= 92) {
-        menuTitle = 'EASTERN ORC RAVINE VESTIBULE';
-        primaryLabel =
-          tx >= 154
-            ? 'Gate Sealed Until First Orc Party Is Defeated'
-            : 'Enter Eastern Orc Ravine Mini-Dungeon (Seals Behind You)';
+      const matchedSpec = getBogMiniDungeonComplexSpecs().find(
+        (spec) =>
+          gx >= spec.vestibuleMinGx &&
+          gx <= spec.vestibuleMaxGx + 2 &&
+          gy >= spec.vestibuleMinGy &&
+          gy <= spec.vestibuleMaxGy + 2
+      );
+      if (matchedSpec) {
+        const isInside =
+          matchedSpec.entryDir === 'N'
+            ? ty > matchedSpec.gateFixedCoord
+            : tx > matchedSpec.gateFixedCoord;
+        menuTitle = matchedSpec.title.toUpperCase();
+        primaryLabel = isInside ? matchedSpec.sealedPrompt : matchedSpec.enterPrompt;
       }
-    } else if (!isCathedral && (effectiveRoom === 'cath_d1' || state.room === 'cath_d1')) {
-      menuTitle = 'CATHEDRAL SANCTUM VESTIBULE (GRAIL KNIGHTS)';
-      primaryLabel =
-        tx < gx
-          ? 'Gate Sealed Until Grail Knights Are Defeated'
-          : 'Enter Cathedral Sanctum Mini-Dungeon (Seals Behind You)';
-    } else if (!isCathedral && (effectiveRoom === 'wcath_d1' || state.room === 'wcath_d1')) {
-      const hasAllRelics = countRecoveredBogKnightRelics(state.inventorySlots, state.flags) >= 3;
-      menuTitle = 'WEST CATHEDRAL SUB-VAULT VESTIBULE (LADY OF THE LAKE)';
-      primaryLabel =
-        ty > gy && hasAllRelics
-          ? 'Gate Sealed Until Lady of the Lake Is Defeated'
-          : 'Cross Sub-Vault Vestibule Threshold';
     } else if (isCathedral) {
       if (effectiveRoom === '2,2') {
-        menuTitle = 'NORTH CATHEDRAL ARCHWAY';
-        primaryLabel = 'Enter Cathedral District [5,0]';
+        menuTitle = 'CATHEDRAL COURTYARD ARCHWAY';
+        primaryLabel = 'Enter Cathedral Main Floor [5,0]';
       } else if (effectiveRoom === '4,2' || effectiveRoom === '3,2') {
         menuTitle = 'CRYPT DUNGEON VESTIBULE';
         primaryLabel = 'Unseal Dungeon Vestibule Archway';
@@ -3314,11 +3231,13 @@ export const CAMPFIRE_REST_STORY_HOOKS: CampfireRestStoryHook[] = [
   },
   {
     id: 'unmet_poe_curious_approach',
-    onceFlag: 'story_rest_poe_approached_hearth',
     condition: (state, effectiveRoom) =>
       effectiveRoom === '0,0' &&
+      Number(state.flags?.bog_campfire_rest_count || 0) >= 2 &&
       (!state.flags?.poe_state || state.flags.poe_state === 'unmet'),
     execute: (_rooms, state) => {
+      state.flags = state.flags || {};
+      state.flags.story_rest_poe_approached_hearth = true;
       const existingPoe = state.enemies.find((e) => e.type === 'bog_poe');
       const targetX = Math.round(state.x);
       const targetY = Math.max(32, Math.round(state.y - 22));
@@ -3328,7 +3247,7 @@ export const CAMPFIRE_REST_STORY_HOOKS: CampfireRestStoryHook[] = [
       } else {
         spawnEnemyByType(state, 'bog_poe', targetX, targetY);
       }
-      return 'AS THE EMBERS SETTLE, A CURIOUS PALE FLAME DRIFTS TO THE EDGE OF THE FIRELIGHT.';
+      return 'ON YOUR SECOND REST BY THE BOG EMBERS, A CURIOUS PALE FLAME DRIFTS TO THE EDGE OF THE FIRELIGHT.';
     },
   },
   {
@@ -3435,6 +3354,10 @@ export function updateCampfireRestSequence(
   if (!seq.midpointTriggered && seq.elapsed >= seq.duration * 0.5) {
     seq.midpointTriggered = true;
     state.flags = state.flags || {};
+    if (seq.effectiveRoom === '0,0') {
+      state.flags.bog_campfire_rest_count =
+        Number(state.flags.bog_campfire_rest_count || 0) + 1;
+    }
 
     syncRoomHierarchyState(state);
     const areaDef = getAreaDefinition(state.areaId);

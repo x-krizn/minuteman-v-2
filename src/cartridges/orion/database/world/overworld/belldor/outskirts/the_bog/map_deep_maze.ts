@@ -31,11 +31,6 @@ export const mapDeepBogMaze: MapDefinition = {
     '0,2',
     '1,2',
     '2,2',
-    'wcath_d1',
-    'wcath_d2',
-    'wcath_d3',
-    'wcath_d4',
-    '2,1',
     '3,2',
     ...BOG_DEEP_MAZE_EXTENSION_COORDS,
   ],
@@ -44,17 +39,17 @@ export const mapDeepBogMaze: MapDefinition = {
       coord: '1,1',
       globalRoomId: 'global_sinkhole_bridge',
       biomeId: 'belldor_bog',
-      title: 'Submerged Causeway',
-      bannerTitle: 'SUBMERGED CAUSEWAY · WETLAND EXPANSE',
-      chunkPlacement: { rx: 1, ry: 1, startCx: 33, startCy: 24, chunksW: 2, chunksH: 2 },
+      title: 'Submerged Causeway (East Pocket)',
+      bannerTitle: 'SUBMERGED CAUSEWAY · EASTERN MIRE POCKET',
+      chunkPlacement: { rx: 1, ry: 1, startCx: 30, startCy: 30, chunksW: 2, chunksH: 2 },
     },
     {
       coord: '2,-1',
       globalRoomId: 'global_marsh_crossing',
       biomeId: 'belldor_bog',
       title: 'Northern Reed Hollow',
-      bannerTitle: 'NORTHERN REED HOLLOW',
-      chunkPlacement: { rx: 2, ry: -1, startCx: 25, startCy: 11, chunksW: 2, chunksH: 2 },
+      bannerTitle: 'NORTHERN REED HOLLOW · NORTHERN BOG EDGE',
+      chunkPlacement: { rx: 2, ry: -1, startCx: 28, startCy: 7, chunksW: 2, chunksH: 2 },
     },
   ],
   connectedMapIds: [
@@ -127,7 +122,7 @@ export const room20DeepBogMaze: RoomDefinition = {
     W: { targetKeyCoord: '1,0', routeTotal: 0 },
     S: { targetKeyCoord: '3,-1', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 2, ry: 0, startCx: 55, startCy: 22, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 2, ry: 0, startCx: 54, startCy: 28, chunksW: 2, chunksH: 2 },
   grid: [
     ',,,,,,..::::..,,,,',
     ',,,~~~~,,,,~~~~,,,',
@@ -158,17 +153,17 @@ export const room22DrownedLakeCauseway: RoomDefinition = {
   areaId: 'm00_the_bog',
   regionId: 'region_belldor_outskirts',
   biomeId: 'belldor_bog',
-  title: 'Flooded Cathedral Courtyard',
-  bannerTitle: 'FLOODED CATHEDRAL COURTYARD · FENCED SANCTUARY & NW BREACH',
-  landmarkLabel: 'IMPASSABLE COURTYARD FENCE, NW BREACH, NE WURM NEST & SE RIM PATH',
+  title: 'Cathedral Courtyard (Outer Approach)',
+  bannerTitle: 'CATHEDRAL COURTYARD · OUTER SANCTUARY',
+  landmarkLabel: 'CATHEDRAL MAIN COURTYARD (WEST TO ENTRANCE HALL & UNDERCROFT · EAST TO DROPSITE)',
   isWalledComplex: true,
   cols: 18,
   rows: 13,
   lighting: {
     safetyTier: 'hazard',
-    ambientDarkness: 0.58,
-    cornerShadowIntensity: 0.78,
-    playerVisionRadiusPx: 84,
+    ambientDarkness: 0.48,
+    cornerShadowIntensity: 0.7,
+    playerVisionRadiusPx: 92,
     ambientTintColor: '#22d3ee',
   },
   lootPool: {
@@ -178,25 +173,24 @@ export const room22DrownedLakeCauseway: RoomDefinition = {
   },
   routes: {
     N: { targetKeyCoord: '3,-2', routeTotal: 0 },
-    W: { targetKeyCoord: 'wcath_d1', routeTotal: 0 },
-    E: { targetKeyCoord: '0,-1', routeTotal: 0 },
-    S: { targetKeyCoord: '-3,0', routeTotal: 0 },
+    W: { targetKeyCoord: '5,0', routeTotal: 0 },
+    E: { targetKeyCoord: '-3,0', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 2, ry: 2, startCx: 25, startCy: 17, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 2, ry: 2, startCx: 22, startCy: 26, chunksW: 2, chunksH: 2 },
   grid: [
-    '##::::############',
+    '#######::::#######',
     '#:..::~~~..~W~~~,#',
     '#:::..~~~..~~~W~,#',
     '#:::..:::::::...,#',
     '####..:::::::...,#',
-    '::::..::.::.:...##',
-    '::::..:::::::...##',
+    '::::::::::::::::::',
+    '::::::::::::::::::',
     '####..~~.::.~~..##',
     '#:::..~~.::.~~.###',
     '######::.::.::#:..',
     '#,,,,#::L:::::#:..',
-    '#,,,,####MM####:::',
-    '#########::####:::',
+    '#,,,,##########:::',
+    '##################',
   ],
 };
 
@@ -235,7 +229,7 @@ export const room02SunkenBellTowerSteps: RoomDefinition = {
     E: { targetKeyCoord: 'bog_tris_d2', routeTotal: 0 },
     S: { targetKeyCoord: 'bog_tris_d4', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 0, ry: 2, startCx: 30, startCy: 39, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 0, ry: 2, startCx: 6, startCy: 19, chunksW: 2, chunksH: 2 },
   grid: [
     '######::::######',
     '#,,P,#H:::#,P,,#',
@@ -306,7 +300,7 @@ export const room12DrownedCloisterSanctum: RoomDefinition = {
   routes: {
     W: { targetKeyCoord: 'bog_tris_d6', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 1, ry: 2, startCx: 39, startCy: 41, chunksW: 3, chunksH: 3 },
+  chunkPlacement: { rx: 1, ry: 2, startCx: 15, startCy: 21, chunksW: 3, chunksH: 3 },
   grid: [
     '############################',
     '#,,P,~~~~::::::::::~~~~,P,,#',
@@ -397,7 +391,7 @@ export const room2Neg2MistFenLeviathanBasin: RoomDefinition = {
   routes: {
     W: { targetKeyCoord: 'bog_bors_d6', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 2, ry: -2, startCx: 48, startCy: 5, chunksW: 3, chunksH: 3 },
+  chunkPlacement: { rx: 2, ry: -2, startCx: 20, startCy: 3, chunksW: 3, chunksH: 3 },
   grid: [
     '############################',
     '#,,P,~~~~::::::::::~~~~,P,,#',
@@ -463,11 +457,10 @@ export const room3Neg2FenWatchBridge: RoomDefinition = {
     equipmentDropChance: 0.5,
   },
   routes: {
-    E: { targetKeyCoord: '0,-2', routeTotal: 0 },
+    E: { targetKeyCoord: '0,0', routeTotal: 0 },
     S: { targetKeyCoord: '2,2', routeTotal: 0 },
-    N: { targetKeyCoord: '2,-1', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 3, ry: -2, startCx: 25, startCy: 14, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 3, ry: -2, startCx: 22, startCy: 22, chunksW: 2, chunksH: 2 },
   grid: [
     ',,,,,..::::..,,,',
     ',,,P,~~~~~~,P,,,',
@@ -485,265 +478,26 @@ export const room3Neg2FenWatchBridge: RoomDefinition = {
 };
 
 /**
- * Canonical database definition for `roomWcathD1Vestibule` (`West Cathedral Sub-Vault Vestibule`, id `'room_wcath_d1_vestibule'`, coord `"wcath_d1"`, scope `'local'`, safety tier `'hazard'`).
- * Outer walled flooded vestibule of the West Cathedral Sub-Vault Mini-Dungeon, matching the Bog boss complex gatehouse pattern with a sealing gate (`GG`) and respawn Lantern (`L`).
+ * Retired legacy West Cathedral Sub-Vault room list (replaced by the 4-Floor Cathedral Undercroft `dng_undercroft` leading into `2,1`).
  */
-export const roomWcathD1Vestibule: RoomDefinition = {
-  id: 'room_wcath_d1_vestibule',
-  scope: 'local',
-  nodeType: 'key',
-  coord: 'wcath_d1',
-  mapId: 'map_deep_bog_maze',
-  areaId: 'm00_the_bog',
-  regionId: 'region_belldor_outskirts',
-  biomeId: 'belldor_bog',
-  title: 'West Cathedral Sub-Vault Vestibule',
-  bannerTitle: 'WEST CATHEDRAL SUB-VAULT VESTIBULE · MINI-DUNGEON THRESHOLD (1/4)',
-  landmarkLabel: 'FLOODED SUB-VAULT GATEHOUSE (NORTH TO COURTYARD · SOUTH TO UNDERCROFT)',
-  isWalledComplex: true,
-  cols: 16,
-  rows: 12,
-  doorDirs: ['N', 'S'],
-  lighting: {
-    safetyTier: 'hazard',
-    ambientDarkness: 0.52,
-    cornerShadowIntensity: 0.76,
-    playerVisionRadiusPx: 90,
-    ambientTintColor: '#22d3ee',
-  },
-  enemySpawnTypes: {
-    s: 'bog_crawler',
-    K: 'camelot_knight',
-  },
-  lootPool: {
-    equipmentIds: ['grace_edge', 'hl220_lightburst_lance', 'cl350_litany'],
-    gemIds: ['moonstone', 'kyanite', 'demantoid'],
-    equipmentDropChance: 0.55,
-  },
-  routes: {
-    N: { targetKeyCoord: '2,2', routeTotal: 0 },
-    S: { targetKeyCoord: 'wcath_d2', routeTotal: 0 },
-  },
-  grid: [
-    '######::::######',
-    '#~~P~#H:::#~P~~#',
-    '#~~~~#::::#~~~~#',
-    '#~~s~##GG##~s~~#',
-    '#~~~~..::..~~~~#',
-    '#~~P...::...P~~#',
-    '#~~~~..::..~~~~#',
-    '#~~##..::..##~~#',
-    '#~~~~..::..~~~~#',
-    '#~~P~..::..~P~~#',
-    '#~~~~..::..~~~~#',
-    '######::::######',
-  ],
-};
+export const WEST_CATHEDRAL_MINI_DUNGEON_ROOMS: RoomDefinition[] = [];
 
 /**
- * Canonical database definition for `roomWcathD2SubmergedNave` (`Submerged Undercroft Nave`, id `'room_wcath_d2_submerged_nave'`, coord `"wcath_d2"`, scope `'local'`, safety tier `'hazard'`).
- * Flooded colonnade branching West to the Flooded Baptistery Alcove (`wcath_d3`) and South toward the Drowned Apse Crossing (`wcath_d4`).
- */
-export const roomWcathD2SubmergedNave: RoomDefinition = {
-  id: 'room_wcath_d2_submerged_nave',
-  scope: 'local',
-  nodeType: 'key',
-  coord: 'wcath_d2',
-  mapId: 'map_deep_bog_maze',
-  areaId: 'm00_the_bog',
-  regionId: 'region_belldor_outskirts',
-  biomeId: 'belldor_bog',
-  title: 'Submerged Undercroft Nave',
-  bannerTitle: 'SUBMERGED UNDERCROFT NAVE · WEST CATHEDRAL SUB-VAULT (2/4)',
-  landmarkLabel: 'DROWNED COLONNADE (WEST TO BAPTISTERY · SOUTH TO APSE CROSSING)',
-  isWalledComplex: true,
-  cols: 16,
-  rows: 12,
-  doorDirs: ['N', 'S', 'W'],
-  lighting: {
-    safetyTier: 'hazard',
-    ambientDarkness: 0.56,
-    cornerShadowIntensity: 0.78,
-    playerVisionRadiusPx: 88,
-    ambientTintColor: '#22d3ee',
-  },
-  enemySpawnTypes: {
-    s: 'bog_crawler',
-    W: 'bog_wurm',
-    K: 'camelot_knight',
-  },
-  lootPool: {
-    equipmentIds: ['wz650_prism_lance', 'grace_edge', 'hallowed_scepter'],
-    gemIds: ['moonstone', 'kyanite', 'rubellite'],
-    equipmentDropChance: 0.65,
-  },
-  routes: {
-    N: { targetKeyCoord: 'wcath_d1', routeTotal: 0 },
-    W: { targetKeyCoord: 'wcath_d3', routeTotal: 0 },
-    S: { targetKeyCoord: 'wcath_d4', routeTotal: 0 },
-  },
-  grid: [
-    '######::::######',
-    '#~~P~..::..~P~~#',
-    '#~~~~..::..~~~~#',
-    '#~~~~::P:::~W~~#',
-    '###::::::..~~~~#',
-    ':::::::K:..~P~~#',
-    ':::::::..::~~~~#',
-    '###~~::P:::~s~~#',
-    '#~~~~..::..~~~~#',
-    '#~~P~..::..~P~~#',
-    '#~~~~..::..~~~~#',
-    '######::::######',
-  ],
-};
-
-/**
- * Canonical database definition for `roomWcathD3BaptisteryVault` (`Flooded Baptistery Alcove`, id `'room_wcath_d3_baptistery_vault'`, coord `"wcath_d3"`, scope `'local'`, safety tier `'hazard'`).
- * Walled side baptistery off `wcath_d2` with a non-permanent counterweight switch (`!`) lowering `%` phase barriers around a submerged reliquary cache (`C`).
- */
-export const roomWcathD3BaptisteryVault: RoomDefinition = {
-  id: 'room_wcath_d3_baptistery_vault',
-  scope: 'local',
-  nodeType: 'key',
-  coord: 'wcath_d3',
-  mapId: 'map_deep_bog_maze',
-  areaId: 'm00_the_bog',
-  regionId: 'region_belldor_outskirts',
-  biomeId: 'belldor_bog',
-  title: 'Flooded Baptistery Alcove',
-  bannerTitle: 'FLOODED BAPTISTERY ALCOVE · SUBMERGED SIDE-VAULT (3/4)',
-  landmarkLabel: 'NON-PERMANENT FLOODGATE SWITCH & PHASE-SEALED CACHE',
-  isWalledComplex: true,
-  cols: 16,
-  rows: 12,
-  doorDirs: ['E'],
-  lighting: {
-    safetyTier: 'hazard',
-    ambientDarkness: 0.58,
-    cornerShadowIntensity: 0.8,
-    playerVisionRadiusPx: 86,
-    ambientTintColor: '#22d3ee',
-  },
-  enemySpawnTypes: {
-    W: 'bog_wurm',
-    s: 'bog_crawler',
-  },
-  lootPool: {
-    equipmentIds: ['wz200_manacore_staff', 'hallowed_scepter', 'grace_edge'],
-    gemIds: ['moonstone', 'kyanite', 'demantoid'],
-    equipmentDropChance: 0.7,
-  },
-  routes: {
-    E: { targetKeyCoord: 'wcath_d2', routeTotal: 0 },
-  },
-  grid: [
-    '################',
-    '#%C%~~~~~~~!:::#',
-    '#%%%~~P~~~~P:::#',
-    '#~~~~~~~~~:::::#',
-    '#~~~W~~~~~:::###',
-    '#~~~~~~~P:::::::',
-    '#~~~~~~~P:::::::',
-    '#~~~s~~~~~:::###',
-    '#~~~~~~~~~:::::#',
-    '#~~P~~~~~~~P:::#',
-    '#~~~~~~~~~~~~~~#',
-    '################',
-  ],
-  cache: {
-    scrap: 50,
-    items: [
-      { itemId: 'kyanite', count: 1 },
-      { itemId: 'grail_water', count: 1 },
-    ],
-    toast: 'LOOTED BAPTISTERY CACHE: +50 SCRAP, KYANITE & GRAIL WATER',
-  },
-};
-
-/**
- * Canonical database definition for `roomWcathD4ApseCrossing` (`Drowned Apse Crossing`, id `'room_wcath_d4_apse_crossing'`, coord `"wcath_d4"`, scope `'local'`, safety tier `'abyss'`).
- * Final flooded walled antechamber leading straight South into the 40x30 Flooded Amphitheater of The Lady of the Lake (`2,1`).
- */
-export const roomWcathD4ApseCrossing: RoomDefinition = {
-  id: 'room_wcath_d4_apse_crossing',
-  scope: 'local',
-  nodeType: 'key',
-  coord: 'wcath_d4',
-  mapId: 'map_deep_bog_maze',
-  areaId: 'm00_the_bog',
-  regionId: 'region_belldor_outskirts',
-  biomeId: 'belldor_bog',
-  title: 'Drowned Apse Crossing',
-  bannerTitle: 'DROWNED APSE CROSSING · AMPHITHEATER ANTECHAMBER (4/4)',
-  landmarkLabel: 'SUBMERGED APSE GUARDIANS (SOUTH TO LADY OF THE LAKE SANCTUM)',
-  isWalledComplex: true,
-  cols: 16,
-  rows: 12,
-  doorDirs: ['N', 'S'],
-  lighting: {
-    safetyTier: 'abyss',
-    ambientDarkness: 0.6,
-    cornerShadowIntensity: 0.82,
-    playerVisionRadiusPx: 90,
-    ambientTintColor: '#22d3ee',
-  },
-  enemySpawnTypes: {
-    K: 'camelot_knight',
-    W: 'bog_wurm',
-    s: 'bog_crawler',
-  },
-  lootPool: {
-    equipmentIds: ['wz650_prism_lance', 'hl220_lightburst_lance', 'hallowed_scepter'],
-    gemIds: ['moonstone', 'rubellite', 'kyanite'],
-    equipmentDropChance: 0.7,
-  },
-  routes: {
-    N: { targetKeyCoord: 'wcath_d2', routeTotal: 0 },
-    S: { targetKeyCoord: '2,1', routeTotal: 0 },
-  },
-  grid: [
-    '######::::######',
-    '#~~P~..::..~P~~#',
-    '#~~~~..::..~~~~#',
-    '#~~s~..::..~~~~#',
-    '#~~##::P:::##~~#',
-    '#~~~~::K:::~~~~#',
-    '#~~~~::::::~~~~#',
-    '#~~##:::P::##~~#',
-    '#~~~~..::..~W~~#',
-    '#~~P~..::..~P~~#',
-    '#~~~~..::..~~~~#',
-    '######::::######',
-  ],
-};
-
-/**
- * Ordered list of West Cathedral Sub-Vault Mini-Dungeon approach rooms registered into overworld topology.
- */
-export const WEST_CATHEDRAL_MINI_DUNGEON_ROOMS: RoomDefinition[] = [
-  roomWcathD1Vestibule,
-  roomWcathD2SubmergedNave,
-  roomWcathD3BaptisteryVault,
-  roomWcathD4ApseCrossing,
-];
-
-/**
- * Canonical database definition for `room21LadyOfTheLakeArena` (`West Cathedral Boss Arena · Lady of the Lake`, id `'room_2_1_lady_of_the_lake_arena'`, coord `"2,1"`, scope `'local'`, safety tier `'abyss'`).
- * Dedicated 40x30 tile (640x480 px) flooded amphitheater boss arena at the end of the West Cathedral Sub-Vault Mini-Dungeon (`wcath_d1`..`wcath_d4` -> `2,1`). Dynamically checks the player's inventory for the 3 Bog Knight Relics (`bedivere_relic_chalice`, `bedivere_relic_spur`, `bedivere_relic_dew`) before manifesting **The Lady of the Lake**, who awards **The Scabbard of Avalon** (`scabbard_of_avalon`) on first victory.
+ * Canonical database definition for `room21LadyOfTheLakeArena` (`Undercroft Abyss · Lady of the Lake Sanctum`, id `'room_2_1_lady_of_the_lake_arena'`, coord `"2,1"`, scope `'local'`, safety tier `'abyss'`).
+ * Dedicated 40x30 tile (640x480 px) flooded amphitheater boss arena at the base of the 4-Floor Cathedral Undercroft (`und_f1_r1`..`und_f4_r2` -> `2,1`). Dynamically checks the player's inventory for the 3 Bog Knight Relics (`bedivere_relic_chalice`, `bedivere_relic_spur`, `bedivere_relic_dew`) before manifesting **The Lady of the Lake**, who awards **The Scabbard of Avalon** (`scabbard_of_avalon`) on first victory.
  */
 export const room21LadyOfTheLakeArena: RoomDefinition = {
   id: 'room_2_1_lady_of_the_lake_arena',
   scope: 'local',
   nodeType: 'key',
   coord: '2,1',
-  mapId: 'map_deep_bog_maze',
-  areaId: 'm00_the_bog',
+  mapId: 'map_cathedral_undercroft',
+  areaId: 'camelot_border_town',
   regionId: 'region_belldor_outskirts',
   biomeId: 'belldor_bog',
-  title: 'West Cathedral Boss Arena (Lady of the Lake)',
-  bannerTitle: 'WEST CATHEDRAL BOSS ARENA · LADY OF THE LAKE SANCTUM',
-  landmarkLabel: 'GRAND FLOODED AMPHITHEATER OF THE LADY OF THE LAKE (REQUIRES 3 KNIGHT RELICS)',
+  title: 'Undercroft Sanctum (Lady of the Lake)',
+  bannerTitle: 'UNDERCROFT FLOOR 4 SANCTUM · LADY OF THE LAKE AMPHITHEATER',
+  landmarkLabel: 'GRAND FLOODED AMPHITHEATER OF THE LADY OF THE LAKE (REQUIRES 3 BOG KNIGHT RELICS)',
   isWalledComplex: true,
   cols: 40,
   rows: 30,
@@ -758,12 +512,12 @@ export const room21LadyOfTheLakeArena: RoomDefinition = {
   miniDungeonSpec: {
     id: 'mini_dng_west_cathedral_lady_of_the_lake',
     miniDungeonId: 'mini_dng_west_cathedral_lady_of_the_lake',
-    title: 'West Cathedral Sub-Vault (Lady of the Lake)',
-    entryRoomCoord: 'wcath_d1',
-    roomCoords: ['wcath_d1', 'wcath_d2', 'wcath_d3', 'wcath_d4', '2,1'],
-    oneWayEntry: true,
-    bossGatedExit: true,
-    resetOnLeaveBeforeBoss: true,
+    title: 'Cathedral Undercroft Sanctum (Lady of the Lake)',
+    entryRoomCoord: 'und_f4_r1',
+    roomCoords: ['und_f4_r1', 'und_f4_r2', '2,1'],
+    oneWayEntry: false,
+    bossGatedExit: false,
+    resetOnLeaveBeforeBoss: false,
     preserveLootedCaches: true,
     bossClearFlag: 'mini_dng_west_cathedral_cleared',
     lockedRetreatDir: 'N',
@@ -782,7 +536,7 @@ export const room21LadyOfTheLakeArena: RoomDefinition = {
     equipmentDropChance: 1.0,
   },
   routes: {
-    N: { targetKeyCoord: 'wcath_d4', routeTotal: 0 },
+    N: { targetKeyCoord: 'und_f4_r2', routeTotal: 0 },
   },
   grid: [
     '##################::::##################',
@@ -857,7 +611,7 @@ export const room3Neg1BogLoopHollow: RoomDefinition = {
   routes: {
     N: { targetKeyCoord: '2,0', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 3, ry: -1, startCx: 55, startCy: 25, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 3, ry: -1, startCx: 54, startCy: 31, chunksW: 2, chunksH: 2 },
   grid: [
     ',,,,,..::::..,,,',
     ',,,~~~~,,~~~~,,,',
@@ -887,17 +641,17 @@ export const room30BogExitPerimeter: RoomDefinition = {
   areaId: 'm00_the_bog',
   regionId: 'region_belldor_outskirts',
   biomeId: 'belldor_bog',
-  title: 'Border Town South Gate & Bog Exit',
-  bannerTitle: 'BORDER TOWN SOUTH GATE · LOCKED IRON GATEHOUSE',
-  landmarkLabel: 'FORTIFIED BORDER TOWN GATEHOUSE (REQUIRES RUSTED GATE KEY)',
+  title: 'Border Town North Road Gate',
+  bannerTitle: 'BOG PATH SOUTH · BORDER TOWN GATEHOUSE',
+  landmarkLabel: 'SOUTH BOG SPINE GATEHOUSE (SOUTH TO BORDER TOWN · NORTH TO BOG PATH)',
   isWalledComplex: true,
   cols: 18,
   rows: 13,
   lighting: {
     safetyTier: 'hazard',
-    ambientDarkness: 0.42,
-    cornerShadowIntensity: 0.62,
-    playerVisionRadiusPx: 96,
+    ambientDarkness: 0.4,
+    cornerShadowIntensity: 0.6,
+    playerVisionRadiusPx: 98,
     ambientTintColor: '#f59e0b',
   },
   lootPool: {
@@ -912,31 +666,29 @@ export const room30BogExitPerimeter: RoomDefinition = {
     equipmentDropChance: 0.65,
   },
   routes: {
-    N: { targetKeyCoord: '-3,0', routeTotal: 0 },
-    E: { targetKeyCoord: '3,2', routeTotal: 0 },
-    W: { targetKeyCoord: '0,1', routeTotal: 0 },
+    N: { targetKeyCoord: '3,2', routeTotal: 0 },
     S: { targetKeyCoord: '4,0', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 3, ry: 0, startCx: 25, startCy: 24, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 3, ry: 0, startCx: 27, startCy: 33, chunksW: 2, chunksH: 2 },
   grid: [
     '#######::::#######',
     '#,,,..::::::..:::#',
     '#,,P,::::::::,::P#',
     '#,,,.~~~~~~..::::#',
     '#,;;.~~~~~~.s#:::#',
-    '::::..o......::::G',
-    '::::.........::::G',
+    '#:::..o......::::#',
+    '#:::.........::::#',
     '#............#:::#',
     '#,;;.~~~~~~..::::#',
     '#,,P,~~W~~~.,P:::#',
     '#,,,.#::::::#::::#',
     '#,,,,#::::::#::::#',
-    '#######GGGG#######',
+    '#######::::#######',
   ],
 };
 
 /**
- * Canonical database definition for `room32BogDungeonCampfire` (`Bog Threshold Campfire & Dungeon Entrance`, id `'room_3_2_bog_dungeon_campfire'`, coord `"3,2"`, scope `'local'`, safety tier `'sanctuary'`).
+ * Canonical database definition for `room32BogDungeonCampfire` (`South Bog Path Waymarker`, id `'room_3_2_bog_dungeon_campfire'`, coord `"3,2"`, scope `'local'`, safety tier `'sanctuary'`).
  */
 export const room32BogDungeonCampfire: RoomDefinition = {
   id: 'room_3_2_bog_dungeon_campfire',
@@ -947,9 +699,9 @@ export const room32BogDungeonCampfire: RoomDefinition = {
   areaId: 'm00_the_bog',
   regionId: 'region_belldor_outskirts',
   biomeId: 'belldor_bog',
-  title: 'Bog Threshold Campfire & Dungeon Waygate',
-  bannerTitle: 'BOG THRESHOLD CAMPFIRE & WALLED DUNGEON VESTIBULE',
-  landmarkLabel: 'EASTERN WAYSTATION HEARTH & WALLED DUNGEON VESTIBULE CONDUIT (SOUTH TO DROWNED CHAPEL TRAIL)',
+  title: 'South Bog Path Waymarker',
+  bannerTitle: 'SOUTH BOG PATH · BORDER TOWN APPROACH',
+  landmarkLabel: 'SOUTH BOG SPINE (NORTH TO DROPSITE · SOUTH TO BORDER TOWN)',
   cols: 18,
   rows: 13,
   lighting: {
@@ -971,22 +723,22 @@ export const room32BogDungeonCampfire: RoomDefinition = {
     equipmentDropChance: 0.75,
   },
   routes: {
-    W: { targetKeyCoord: '3,0', routeTotal: 0 },
-    N: { targetKeyCoord: '0,0', routeTotal: 0 },
+    N: { targetKeyCoord: '-3,0', routeTotal: 0 },
+    S: { targetKeyCoord: '3,0', routeTotal: 0 },
+    W: { targetKeyCoord: '0,1', routeTotal: 0 },
     E: { targetKeyCoord: '1,1', routeTotal: 0 },
-    S: { targetKeyCoord: 'bog_tris_p1', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 3, ry: 2, startCx: 30, startCy: 24, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 3, ry: 2, startCx: 27, startCy: 30, chunksW: 2, chunksH: 2 },
   grid: [
     ',,,,,,..::::..,,,,',
     ',,,P,::::::::,P,,,',
     ',,..::::::::::..,,',
-    ',,..::::::######,,',
-    ',,..:::A::#L::::,#',
-    '::..::::::M::Q:::#',
-    '::..::::::M::::::#',
-    ',,..::::::#:::::,#',
-    ',,..:::P::######,,',
+    ',,..::::::P:::..,,',
+    ',,..:::L::::::..,,',
+    '::::::::::::::::::',
+    '::::::::::::::::::',
+    ',,..::::::::::..,,',
+    ',,..:::P::::::..,,',
     ',,,P,::::::::,P,,,',
     ',,,,..::::::..,,,,',
     ',,,,,..::::..,,,,,',

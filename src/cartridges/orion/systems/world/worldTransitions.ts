@@ -977,9 +977,9 @@ function spawnDynamicNodeFeatures(
     if (depth >= maxDepth && node.hasFogBoss) {
       const fogBossPool = isBogBiome
         ? [
-            { type: 'bog_wurm_hivelord', title: `Bog Wurm Hivelord (Depth ${depth} Boss)` },
-            { type: 'bog_wurm_queen', title: `Bog Wurm Queen (Depth ${depth} Boss)` },
+            { type: 'bog_wurm_queen', title: `Bog Wurm Matriarch (Depth ${depth} Boss)` },
             { type: 'orc_warrior', title: `Fog-Bound Warlord (Depth ${depth} Boss)` },
+            { type: 'camelot_knight', title: `Sunken Vanguard (Depth ${depth} Boss)` },
           ]
         : [
             { type: 'camelot_knight', title: `Drifting Camelot Captain (Depth ${depth} Boss)` },
@@ -1379,24 +1379,31 @@ export function resetAllDungeonsOnDeath(
     }
   }
 
-  // 2. Reset all multi-floor dungeon progress (Looping Crypt, Linear Spire, Roundhouse Catacombs) while keeping opened chests looted
+  // 2. Reset all multi-floor dungeon progress (Cathedral Crypts, Linear Spire, Roundhouse, Cathedral Undercroft, Albion Prison) while keeping opened chests looted
+  const isMultiFloorRoomKey = (k: string): boolean =>
+    k.startsWith('dng_') || k.startsWith('und_') || k.startsWith('prison_');
+
   if (state.clearedRooms) {
     for (const key of Object.keys(state.clearedRooms)) {
-      if (key.startsWith('dng_')) {
+      if (isMultiFloorRoomKey(key)) {
         delete state.clearedRooms[key];
       }
     }
   }
   if (state.unlockedGates) {
     for (const key of Object.keys(state.unlockedGates)) {
-      if (key.startsWith('dng_')) {
+      if (isMultiFloorRoomKey(key)) {
         delete state.unlockedGates[key];
       }
     }
   }
   if (state.lootedCaches) {
     for (const key of Object.keys(state.lootedCaches)) {
-      if (key.startsWith('switch:dng_')) {
+      if (
+        key.startsWith('switch:dng_') ||
+        key.startsWith('switch:und_') ||
+        key.startsWith('switch:prison_')
+      ) {
         delete state.lootedCaches[key];
       }
     }
@@ -1410,9 +1417,11 @@ export function resetAllDungeonsOnDeath(
   delete state.flags.dng_floor_dng_looping;
   delete state.flags.dng_floor_dng_linear;
   delete state.flags.dng_floor_dng_roundhouse;
+  delete state.flags.dng_floor_dng_undercroft;
+  delete state.flags.dng_floor_dng_albion_prison;
   delete state.flags.bog_dungeon_floor;
   for (const key of Object.keys(ORION_TUTORIAL_ROOMS)) {
-    if (key.startsWith('dng_')) {
+    if (isMultiFloorRoomKey(key)) {
       rooms[key] = [...ORION_TUTORIAL_ROOMS[key]];
     }
   }
@@ -1624,29 +1633,22 @@ export function transitionViaAetherDoor(
       const authoredGrid =
         ROOM_REGISTRY[placement.roomCoord]?.grid || ORION_TUTORIAL_ROOMS[placement.roomCoord];
       const nextDim = getRoomDimensions(authoredGrid);
-      const returningFromLadyToCourtyard =
-        (currentNode.id === '2,1' || currentNode.id === 'wcath_d1') &&
-        placement.roomCoord === '2,2';
       const returningFromCathedralToCourtyard =
         currentNode.id === '5,0' && placement.roomCoord === '2,2';
-      const localX = returningFromLadyToCourtyard
-        ? 36
-        : returningFromCathedralToCourtyard
-          ? Math.round(nextDim.widthPx * 0.5)
-          : dir === 'E'
-            ? 16
-            : dir === 'W'
-              ? nextDim.widthPx - 16
-              : Math.round(nextDim.widthPx * 0.5);
-      const localY = returningFromLadyToCourtyard
-        ? Math.round(nextDim.heightPx * 0.46)
-        : returningFromCathedralToCourtyard
-          ? nextDim.heightPx - 36
-          : dir === 'S'
-            ? 16
-            : dir === 'N'
-              ? nextDim.heightPx - 20
-              : Math.round(nextDim.heightPx * 0.5);
+      const localX = returningFromCathedralToCourtyard
+        ? 24
+        : dir === 'E'
+          ? 16
+          : dir === 'W'
+            ? nextDim.widthPx - 16
+            : Math.round(nextDim.widthPx * 0.5);
+      const localY = returningFromCathedralToCourtyard
+        ? Math.round(nextDim.heightPx * 0.5)
+        : dir === 'S'
+          ? 16
+          : dir === 'N'
+            ? nextDim.heightPx - 24
+            : Math.round(nextDim.heightPx * 0.5);
       const unifiedPos = convertBogRoomPosToUnifiedPx(
         placement.roomCoord,
         localX,
@@ -1696,6 +1698,14 @@ export function transitionViaAetherDoor(
     // Arriving at Border Town's Northwest Gate (cols 4..7, row 0) from the Cathedral (5,0)
     state.x = 6 * TILE_SIZE;
     state.y = 20;
+  } else if (targetNode.id === '4,0' && currentNode.id === 'prison_f1_r1') {
+    // Returning North from Albion Prison (k) into Border Town's South-Central Prison Gate (cols 18..21, row 29)
+    state.x = 20 * TILE_SIZE;
+    state.y = 27 * TILE_SIZE;
+  } else if (targetNode.id === '4,0' && currentNode.id === '4,1') {
+    // Returning North from South Wilderness (4,1) into Border Town's Southeast Gate (cols 31..34, row 29)
+    state.x = 32 * TILE_SIZE;
+    state.y = 27 * TILE_SIZE;
   } else if (
     targetNode.id === '4,0' &&
     (currentNode.id === '3,0' || currentNode.id === '3,2' || dir === 'S')
@@ -1717,6 +1727,18 @@ export function transitionViaAetherDoor(
       arrivalDoor.minPx + tNorm * Math.max(0, arrivalDoor.maxPx - arrivalDoor.minPx);
     state.y = dir === 'S' ? 10 : nextDim.heightPx - 10;
     state.x = Math.max(arrivalDoor.minPx, Math.min(arrivalDoor.maxPx, alignedX));
+  }
+
+  if (targetNode.id === 'und_f1_r1' && currentNode.id === '5,0') {
+    state.flags = state.flags || {};
+    state.flags.dungeon_surface_return_room = '5,0';
+    state.flags.dng_active_id = 'dng_undercroft';
+    state.flags.dng_floor_dng_undercroft = 1;
+  } else if (targetNode.id === 'prison_f1_r1' && currentNode.id === '4,0') {
+    state.flags = state.flags || {};
+    state.flags.dungeon_surface_return_room = '4,0';
+    state.flags.dng_active_id = 'dng_albion_prison';
+    state.flags.dng_floor_dng_albion_prison = 1;
   }
 
   const parsedCoord = parseCoordPair(targetNode.coord);
@@ -2336,17 +2358,9 @@ export function handleWorldRoomTransition(
   state: OrionState,
   ctx: OrionCombatContext
 ): void {
-  // On the Unified Bog Grid, walking South out of '3,0' (Border Town Gate, cx=9..10, cy=12..13)
-  // or East out of '3,2' (Bog Threshold, cx=12..13, cy=12..13) transitions directly into '4,0' (Border Town North Gate)!
+  // On the Unified Bog Grid, walking South out of '3,0' (South Bog Gate) transitions directly into '4,0' (Border Town North Gate),
+  // and walking West out of '2,2' (Flooded Cathedral Courtyard) transitions directly into '5,0' (Cathedral Main Floor East doorway).
   if (isChunkedExpanseRoom(state.room)) {
-    const gateUnlocked = Boolean(
-      state.unlockedGates?.['3,0'] ||
-        state.unlockedGates?.['3,2'] ||
-        state.unlockedGates?.['3,2:M'] ||
-        state.unlockedGates?.[state.room] ||
-        state.flags?.bog_dungeon_open ||
-        state.flags?.bog_exit_revealed
-    );
     const gatePlacement = getUnifiedBogRoomPlacement('3,0');
     const isExitingGateSouth = gatePlacement
       ? state.x >= gatePlacement.startCx * CHUNK_W_PX + 24 &&
@@ -2354,19 +2368,8 @@ export function handleWorldRoomTransition(
         state.y >= (gatePlacement.startCy + gatePlacement.chunksH) * CHUNK_H_PX - 18 &&
         state.y < (gatePlacement.startCy + gatePlacement.chunksH) * CHUNK_H_PX + 24
       : false;
-    const thresholdPlacement = getUnifiedBogRoomPlacement('3,2');
-    const isExitingThresholdEast = thresholdPlacement
-      ? state.x >= (thresholdPlacement.startCx + thresholdPlacement.chunksW) * CHUNK_W_PX - 18 &&
-        state.x < (thresholdPlacement.startCx + thresholdPlacement.chunksW) * CHUNK_W_PX + 24 &&
-        state.y >= thresholdPlacement.startCy * CHUNK_H_PX + 24 &&
-        state.y < (thresholdPlacement.startCy + thresholdPlacement.chunksH) * CHUNK_H_PX - 24
-      : false;
 
-    if (
-      gateUnlocked &&
-      !state.flags?.orc_raid_active &&
-      (isExitingGateSouth || isExitingThresholdEast)
-    ) {
+    if (!state.flags?.orc_raid_active && isExitingGateSouth) {
       hibernateAllActiveExpanseEnemies(state);
       if (!rooms['4,0'] && ORION_TUTORIAL_ROOMS['4,0']) {
         rooms['4,0'] = [...ORION_TUTORIAL_ROOMS['4,0']];
@@ -2398,8 +2401,8 @@ export function handleWorldRoomTransition(
       return;
     }
 
-    // Walking West through the West Cathedral Door on the western edge of '2,2' (Flooded Cathedral Courtyard)
-    // transitions into the multi-room walled West Cathedral Sub-Vault Mini-Dungeon Vestibule ('wcath_d1' -> ... -> '2,1')!
+    // Walking West through the Cathedral Archway on the western edge of '2,2' (Flooded Cathedral Courtyard)
+    // transitions directly into '5,0' (Cathedral Main Floor, East doorway)!
     const courtyardPlacement = getUnifiedBogRoomPlacement('2,2');
     const courtyardWestMinX = courtyardPlacement ? courtyardPlacement.startCx * CHUNK_W_PX : -9999;
     const courtyardWestX = courtyardWestMinX + 18;
@@ -2407,19 +2410,19 @@ export function handleWorldRoomTransition(
       courtyardPlacement &&
       state.x >= courtyardWestMinX - 16 &&
       state.x <= courtyardWestX &&
-      state.y >= courtyardPlacement.startCy * CHUNK_H_PX + 48 &&
-      state.y < (courtyardPlacement.startCy + courtyardPlacement.chunksH) * CHUNK_H_PX - 48
+      state.y >= courtyardPlacement.startCy * CHUNK_H_PX + 32 &&
+      state.y < (courtyardPlacement.startCy + courtyardPlacement.chunksH) * CHUNK_H_PX - 32
     ) {
       hibernateAllActiveExpanseEnemies(state);
-      if (!rooms['wcath_d1'] && ORION_TUTORIAL_ROOMS['wcath_d1']) {
-        rooms['wcath_d1'] = [...ORION_TUTORIAL_ROOMS['wcath_d1']];
+      if (!rooms['5,0'] && ORION_TUTORIAL_ROOMS['5,0']) {
+        rooms['5,0'] = [...ORION_TUTORIAL_ROOMS['5,0']];
       }
       const graph = ensureAetherFogGraph(state);
-      state.room = 'wcath_d1';
-      state.rx = 2;
-      state.ry = 1;
-      state.x = 8 * TILE_SIZE;
-      state.y = 20;
+      state.room = '5,0';
+      state.rx = 5;
+      state.ry = 0;
+      state.x = 21 * TILE_SIZE + 8;
+      state.y = 10 * TILE_SIZE;
       state.z = 0;
       state.vz = 0;
       if (state.poeCompanion) {
@@ -2430,7 +2433,7 @@ export function handleWorldRoomTransition(
       state.projectiles = [];
       state.pickups = [];
       state.enemies = [];
-      graph.activeNodeId = 'wcath_d1';
+      graph.activeNodeId = '5,0';
       graph.loopStage = 0;
       graph.loopDepth = 0;
       syncRoomHierarchyState(state);
@@ -2455,8 +2458,8 @@ export function handleWorldRoomTransition(
     state.room = '5,0';
     state.rx = 5;
     state.ry = 0;
-    state.x = 18 * TILE_SIZE;
-    state.y = 8 * TILE_SIZE;
+    state.x = 21 * TILE_SIZE + 8;
+    state.y = 10 * TILE_SIZE;
     state.z = 0;
     state.vz = 0;
     if (state.poeCompanion) {
@@ -2468,6 +2471,64 @@ export function handleWorldRoomTransition(
     state.pickups = [];
     state.enemies = [];
     graph.activeNodeId = '5,0';
+    graph.loopStage = 0;
+    graph.loopDepth = 0;
+    syncRoomHierarchyState(state);
+    spawnRoomEnemies(rooms, state);
+    syncLocalAreaShrineOnMove(rooms, state, ctx);
+    soundSystem.playSelect();
+    notifyOrionStateChange();
+    return;
+  }
+
+  // Border Town ('4,0') has TWO southern gates on row 29:
+  // - South-Central Gate (cols 18..21, x < 26 * TILE_SIZE) leads to 2-Floor Albion Prison ('prison_f1_r1'),
+  //   strictly gated by defeating the East Ravine Orc War Chief ('first_orc_party_cleared')!
+  // - Southeast Gate (cols 31..34, x >= 26 * TILE_SIZE) leads South to South Wilderness ('4,1').
+  if (state.room === '4,0' && state.y >= roomH && state.x < 26 * TILE_SIZE) {
+    const prisonUnlocked = Boolean(
+      state.flags?.first_orc_party_cleared ||
+        state.unlockedGates?.['1,0'] ||
+        state.bypassProgressionGates
+    );
+    if (!prisonUnlocked) {
+      state.y = roomH - 12;
+      soundSystem.playMenuBeep();
+      const msg =
+        'ALBION PRISON SEALED — DEFEAT THE ORC WAR CHIEF IN EAST RAVINE [1,0] TO UNSEAL THE PRISON GATE!';
+      if (ctx) ctx.say(msg);
+      else {
+        state.toastText = msg;
+        state.toastTimer = 3.2;
+      }
+      notifyOrionStateChange();
+      return;
+    }
+
+    if (!rooms['prison_f1_r1'] && ORION_TUTORIAL_ROOMS['prison_f1_r1']) {
+      rooms['prison_f1_r1'] = [...ORION_TUTORIAL_ROOMS['prison_f1_r1']];
+    }
+    const graph = ensureAetherFogGraph(state);
+    state.flags = state.flags || {};
+    state.flags.dungeon_surface_return_room = '4,0';
+    state.flags.dng_active_id = 'dng_albion_prison';
+    state.flags.dng_floor_dng_albion_prison = 1;
+    state.room = 'prison_f1_r1';
+    state.rx = 11;
+    state.ry = 1;
+    state.x = 9 * TILE_SIZE;
+    state.y = 22;
+    state.z = 0;
+    state.vz = 0;
+    if (state.poeCompanion) {
+      state.poeCompanion.x = state.x - 10;
+      state.poeCompanion.y = state.y - 10;
+      state.poeCompanion.hoveringObjective = false;
+    }
+    state.projectiles = [];
+    state.pickups = [];
+    state.enemies = [];
+    graph.activeNodeId = 'prison_f1_r1';
     graph.loopStage = 0;
     graph.loopDepth = 0;
     syncRoomHierarchyState(state);

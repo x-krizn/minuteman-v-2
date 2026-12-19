@@ -13,6 +13,7 @@ import {
   TILE_SIZE,
 } from '../../constants';
 import { getTileDefinition } from '../../database/world';
+import { parseBogDungeonRoomCoord } from '../../database/world/overworld/belldor/outskirts/the_bog/map_sunken_crypt_dungeon';
 import {
   MiniDungeonRuleSpec,
   OrionCombatContext,
@@ -95,6 +96,12 @@ export function resolveLocalShrineScopeKey(
         return `mini:${id}`;
       }
     }
+  }
+
+  const dngCell =
+    parseBogDungeonRoomCoord(effRoom) || parseBogDungeonRoomCoord(state.room);
+  if (dngCell) {
+    return `dungeon:${dngCell.dungeonId}:f${dngCell.floor}`;
   }
 
   return `room:${effRoom}`;

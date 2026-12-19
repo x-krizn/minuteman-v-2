@@ -549,7 +549,7 @@ function buildSetPathCorridorChunk10x9(
 // ─── 1. OFF-PATH WILDERNESS LANDMARK CHUNKS (10×9 TILES EACH) ────────────────
 
 /**
- * Canonical database definition for `AUTHORED_LANDMARK_CHUNKS` — off-path Bog Expanse landmarks including Drowned Reliquary Shrine (`bog_wurm_queen`), Overgrown Munitions Depot (`camelot_knight`), and Abyssal Bog Wurm Hive Nest (`bog_wurm_hivelord`).
+ * Canonical database definition for `AUTHORED_LANDMARK_CHUNKS` — off-path Bog Expanse landmarks including Drowned Reliquary Shrine (`bog_wurm_queen`), Overgrown Munitions Depot (`camelot_knight`), and Sunken Brood Mire Nest (`bog_wurm_queen`).
  */
 export const AUTHORED_LANDMARK_CHUNKS: Record<string, ChunkBlueprint> = {
   // Drowned Reliquary Shrine at Chunk (4, 6) (Off-Path Landmark — Bog Wurm Queen)
@@ -586,9 +586,9 @@ export const AUTHORED_LANDMARK_CHUNKS: Record<string, ChunkBlueprint> = {
     ],
   },
 
-  // Abyssal Bog Wurm Hive Nest at Chunk (8, 42) (Deep Southwest Off-Path Apex Hive Boss)
+  // Sunken Brood Mire Nest at Chunk (8, 42) (Deep Southwest Off-Path Brood Nest; Hivelord relocated to Albion Prison Floor 2)
   '8,42': {
-    title: 'Abyssal Bog Wurm Hive Nest',
+    title: 'Sunken Brood Mire Nest',
     isLandmark: true,
     isSetPath: false,
     hasDeepDungeon: false,
@@ -605,13 +605,12 @@ export const AUTHORED_LANDMARK_CHUNKS: Record<string, ChunkBlueprint> = {
     ],
     spawns: [
       {
-        type: 'bog_wurm_hivelord',
+        type: 'bog_wurm_queen',
         localTileX: 5,
         localTileY: 2,
-        name: 'Bog Wurm Hivelord',
-        emissiveColor: '#f43f5e',
+        name: 'Abyssal Brood Queen',
+        emissiveColor: '#a855f7',
         isAbyssElite: true,
-        isDungeonGuardian: true,
       },
       {
         type: 'bog_wurm',

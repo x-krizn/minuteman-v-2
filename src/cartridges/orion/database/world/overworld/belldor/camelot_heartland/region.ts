@@ -11,18 +11,18 @@ import { RegionDefinition } from '../../../../../types';
  */
 export const regionBelldorCamelotHeartland: RegionDefinition = {
   id: 'region_belldor_camelot_heartland',
-  name: 'Belldor — Camelot Border Town, Albion & Spoke Capitals',
-  title: 'Camelot Border Town, Albion Hub & Four Spoke Capitals (LOCKED)',
+  name: 'Belldor — Albion & Four Spoke Capitals',
+  title: 'Albion Hub & Four Spoke Capitals (LOCKED)',
   scope: 'local',
   world: 'Belldor (Camelot)',
   culture: 'Arthurian (Canon Original Story)',
   defaultBiomeId: 'camelot_border_town',
   desyncStatus: 'Drifting',
   description:
-    'The contested gateway settlement of Camelot Border Town, the Albion Outer Wards & Waygate Concourse, the Four Open Spoke Capitals (Caer-Usk, Tintagael, Carduel, Joyous Gard), and the 4-Seal-Gated Albion Inner Citadel.',
+    'The Albion Outer Wards & Waygate Concourse, the Four Open Spoke Capitals (Caer-Usk, Tintagael, Carduel, Joyous Gard), and the 4-Seal-Gated Albion Inner Citadel.',
   lore:
     'Before the catastrophe, Albion (Camelot) was a center of magic and governance with one of the largest waygates in the network. Four radial causeways link the Round Table Concourse to the outer Spoke Capitals and their Knight Keeps.',
-  localAreaIds: ['camelot_border_town', 'camelot_interior'],
+  localAreaIds: ['camelot_interior'],
   globalAreaIds: ['global_shattered_wilds_area', 'global_aether_drift_corridor_area'],
   connectedRegionIds: [
     'region_belldor_outskirts',

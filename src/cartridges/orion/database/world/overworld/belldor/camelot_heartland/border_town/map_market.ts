@@ -33,13 +33,14 @@ export const mapBorderTownMarket: MapDefinition = {
   connectedMapIds: [
     'map_deep_bog_maze',
     'map_border_town_cathedral',
+    'map_albion_prison',
     'map_camelot_waygate_depths',
     'global_desync_outskirts_map',
   ],
   zoneFeatures: [
     { name: 'North Gate (Primary Bog Entrance) & Northwest Cathedral Gate', status: 'LOCKED', coord: '4,0' },
-    { name: 'Central Plaza, Contained Forge, Armory & Market Hall', status: 'LOCKED', coord: '4,0' },
-    { name: 'West Graveyard Gate, South Wilderness Gate & East Albion Gate', status: 'LOCKED', coord: '4,0' },
+    { name: 'Central Plaza, Dwarf Forge, Armory & Market Hall', status: 'LOCKED', coord: '4,0' },
+    { name: 'West Graveyard Gate, South Albion Prison Gate, SE Wilderness Gate & East Albion Gate', status: 'LOCKED', coord: '4,0' },
   ],
 };
 
@@ -53,11 +54,11 @@ export const room40BorderTownMarket: RoomDefinition = {
   coord: '4,0',
   mapId: 'map_border_town_market',
   areaId: 'camelot_border_town',
-  regionId: 'region_belldor_camelot_heartland',
+  regionId: 'region_belldor_outskirts',
   biomeId: 'camelot_border_town',
   title: 'Border Town Plaza & Contained Forge',
-  bannerTitle: 'BORDER TOWN · FIVE-GATE PLAZA & FORGE',
-  landmarkLabel: 'NORTH BOG GATE · NW CATHEDRAL GATE · WEST GRAVEYARD · SOUTH WILDS · EAST ALBION',
+  bannerTitle: 'BORDER TOWN · PLAZA, DWARF FORGE & PRISON GATE',
+  landmarkLabel: 'N: BOG · W: GRAVEYARD · S: ALBION PRISON · SE: WILDS · E: ALBION',
   cols: 40,
   rows: 30,
   doorDirs: ['N', 'S', 'E', 'W'],
@@ -82,7 +83,7 @@ export const room40BorderTownMarket: RoomDefinition = {
   routes: {
     N: { targetKeyCoord: '3,0', routeTotal: 0 },
     W: { targetKeyCoord: '4,2', routeTotal: 0 },
-    S: { targetKeyCoord: '4,1', routeTotal: 0 },
+    S: { targetKeyCoord: 'prison_f1_r1', routeTotal: 0 },
     E: { targetKeyCoord: '6,0', routeTotal: 0 },
   },
   grid: [
@@ -113,9 +114,9 @@ export const room40BorderTownMarket: RoomDefinition = {
     '#..#:::P::::#....::::::....#:::::::::#.#',
     '#..#::::::::#....::::::....#:::::::::#.#',
     '#..##########....::::::....###########.#',
-    '#..........######::::::######..........#',
-    '#..........######::::::######..........#',
-    '##################::::##################',
+    '#..........######::::::######..::::....#',
+    '#..........######::::::######..::::....#',
+    '##################::::#########::::#####',
   ],
   cache: {
     scrap: 55,

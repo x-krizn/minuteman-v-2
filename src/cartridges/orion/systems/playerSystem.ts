@@ -428,6 +428,23 @@ function applySerializedSaveDataToState(
       rehydrateAetherFogRooms(roomsRef, state);
     }
   }
+  // Migrate retired pre-layout-revision Cathedral/Sub-Vault rooms to their canonical successors
+  if (
+    state.room === 'cath_boss' ||
+    (typeof state.room === 'string' && state.room.startsWith('cath_d'))
+  ) {
+    state.room = '5,0';
+    state.rx = 5;
+    state.ry = 0;
+    state.x = 12 * TILE_SIZE;
+    state.y = 10 * TILE_SIZE;
+  } else if (typeof state.room === 'string' && state.room.startsWith('wcath_d')) {
+    state.room = 'und_f1_r1';
+    state.rx = 11;
+    state.ry = 1;
+    state.x = 9 * TILE_SIZE;
+    state.y = 7 * TILE_SIZE;
+  }
   // One-time v2.2.0 legacy Bucket A/B martial spine migration with 100% gem refund
   migrateLegacyMartialLoadoutV220(state);
 }

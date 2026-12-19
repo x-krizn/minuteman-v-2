@@ -10,12 +10,14 @@ import type {
   RoomDefinition,
   SetPathCorridorSpec,
 } from '../../../types';
+import { ALBION_PRISON_DUNGEON_ROOMS } from './belldor/camelot_heartland/border_town/map_albion_prison';
 import {
   CATHEDRAL_MINI_DUNGEON_ROOMS,
   room42SouthCathedralGraveyard,
   room50BorderTownCathedral,
 } from './belldor/camelot_heartland/border_town/map_cathedral';
 import { room40BorderTownMarket } from './belldor/camelot_heartland/border_town/map_market';
+import { UNDERCROFT_DUNGEON_ROOMS } from './belldor/camelot_heartland/border_town/map_undercroft_dungeon';
 import {
   room81CaerUskChapelPerilous,
   room82TintagaelRedLaunds,
@@ -140,6 +142,8 @@ const AUTHORED_OVERWORLD_ROOMS: RoomDefinition[] = [
   room32BogDungeonCampfire,
   ...BOG_MINI_DUNGEON_EXTENSION_ROOMS,
   ...BOG_SUNKEN_CRYPT_DUNGEON_ROOMS,
+  ...UNDERCROFT_DUNGEON_ROOMS,
+  ...ALBION_PRISON_DUNGEON_ROOMS,
   room40BorderTownMarket,
   room42SouthCathedralGraveyard,
   room50BorderTownCathedral,

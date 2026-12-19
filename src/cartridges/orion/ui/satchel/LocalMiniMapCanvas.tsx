@@ -139,7 +139,10 @@ function resolveLandmarkForTile(
         : dngCell.descendTargetCoord
           ? `Descend to B${dngCell.floor + 1}F`
           : dngCell.ascendTargetCoord
-            ? dngCell.ascendTargetCoord === '3,2'
+            ? dngCell.ascendTargetCoord === '3,2' ||
+              dngCell.ascendTargetCoord === '4,2' ||
+              dngCell.ascendTargetCoord === '5,0' ||
+              dngCell.ascendTargetCoord === '4,0'
               ? 'Surface Extraction Conduit'
               : `Ascend to B${Math.max(1, dngCell.floor - 1)}F`
             : 'Floor Conduit';

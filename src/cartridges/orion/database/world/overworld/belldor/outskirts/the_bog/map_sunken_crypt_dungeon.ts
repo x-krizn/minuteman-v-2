@@ -12,12 +12,21 @@ import {
   MapDefinition,
   RoomDefinition,
 } from '../../../../../../types';
+import {
+  ALBION_PRISON_DUNGEON_CELLS,
+  ALBION_PRISON_DUNGEON_SPEC,
+} from '../../camelot_heartland/border_town/map_albion_prison';
+import {
+  UNDERCROFT_DUNGEON_CELLS,
+  UNDERCROFT_DUNGEON_SPEC,
+} from '../../camelot_heartland/border_town/map_undercroft_dungeon';
 
 // ─── 1. COMPACT PROCEDURAL & BESPOKE DUNGEON ROOM BUILDER ────────────────────
 
 interface BuildDungeonRoomArgs {
   coord: string;
   mapId: string;
+  areaId?: string;
   dungeonId: string;
   floor: number;
   cellLabel: string;
@@ -71,7 +80,7 @@ function createDungeonRoomAndCell(args: BuildDungeonRoomArgs): {
     nodeType: 'key',
     coord: args.coord,
     mapId: args.mapId,
-    areaId: 'm00_the_bog',
+    areaId: args.areaId || (args.dungeonId === 'dng_looping' ? 'camelot_border_town' : 'm00_the_bog'),
     regionId: 'region_belldor_outskirts',
     biomeId: 'belldor_bog',
     title: args.title,
@@ -710,22 +719,275 @@ const loopingEntries = [
     cellLabel: '4',
     floorCol: 0,
     floorRow: 0,
-    title: 'B4F Final Abyssal Core Sanctum [4]',
-    bannerTitle: 'LOOPING CRYPT · B4F FINAL ABYSSAL SANCTUM [4/4]',
-    landmarkLabel: 'B4F FINAL BOSS & DEPTH ADVANCE CONDUIT',
+    title: 'B4F Abyssal Core Sanctum [4]',
+    bannerTitle: 'CATHEDRAL CRYPTS · B4F ABYSSAL SANCTUM [4/4]',
+    landmarkLabel: 'B4F SANCTUM GUARDIAN & B5F DEEP OSSUARY DESCENT CONDUIT',
     routes: { E: 'dng_f4_r3' },
+    grid: TPL_FINAL_SANCTUM_F4R4,
+    ambientTintColor: '#e879f9',
+    safetyTier: 'abyss',
+    enemySpawnTypes: { K: 'camelot_knight', o: 'orc_warrior', W: 'bog_wurm_queen' },
+    equipmentIds: ['wz650_prism_lance', 'wz200_manacore_staff', 'hallowed_scepter', 'grace_edge', 'hl220_lightburst_lance', 'siegebreaker'],
+    gemIds: ['moonstone', 'rubellite', 'demantoid', 'kyanite', 'titanite', 'carnelian'],
+    equipmentDropChance: 0.95,
+    scrap: 90,
+    isBossRoom: true,
+    isFinalRoom: false,
+    descendTargetCoord: 'dng_f5_r1',
+    requiredGateFlag: 'dng_loop_f3_puzzle_solved',
+    requiredGateHint: 'SEALED: SOLVE THE TRI-COUNTERWEIGHT PUZZLE ON B3F ROOM [4] TO UNLOCK THE B4F DEEP DESCENT',
+  }),
+
+  // Floor 5: Dark Stone & Mire Deep Ossuary (1234 Horizontal West -> East)
+  createDungeonRoomAndCell({
+    coord: 'dng_f5_r1',
+    mapId: 'map_bog_sunken_crypts',
+    dungeonId: 'dng_looping',
+    floor: 5,
+    cellLabel: '1',
+    floorCol: 0,
+    floorRow: 0,
+    title: 'B5F Deep Ossuary Threshold [1]',
+    bannerTitle: 'CATHEDRAL CRYPTS · B5F DEEP OSSUARY [1/4]',
+    landmarkLabel: 'ASCEND TO B4F · LOCAL SHRINE · EAST TO DARK STONE CATACOMBS',
+    routes: { E: 'dng_f5_r2' },
+    grid: [
+      '################',
+      '#;;P;::H:::;P;;#',
+      '#;;;;::::::;;;;#',
+      '#;;s;::Q:::;;;;#',
+      '#;;;;::::::..###',
+      '#;;P;:::::::::::',
+      '#;;;;:::::::::::',
+      '#;;;;::P:::..###',
+      '#;~~~::::::~~~;#',
+      '#;;P;::::::;P;;#',
+      '#;;;;;;;;;;;;;;#',
+      '################',
+    ],
+    ambientTintColor: '#a855f7',
+    safetyTier: 'abyss',
+    enemySpawnTypes: { s: 'bog_crawler', K: 'camelot_knight' },
+    equipmentIds: ['wz650_prism_lance', 'hallowed_scepter', 'grace_edge', 'siegebreaker'],
+    gemIds: ['moonstone', 'rubellite', 'demantoid', 'kyanite', 'titanite'],
+    equipmentDropChance: 0.85,
+    scrap: 68,
+    isEntryRoom: true,
+    ascendTargetCoord: 'dng_f4_r4',
+  }),
+  createDungeonRoomAndCell({
+    coord: 'dng_f5_r2',
+    mapId: 'map_bog_sunken_crypts',
+    dungeonId: 'dng_looping',
+    floor: 5,
+    cellLabel: '2',
+    floorCol: 1,
+    floorRow: 0,
+    title: 'B5F Mire-Flooded Catacomb [2]',
+    bannerTitle: 'CATHEDRAL CRYPTS · B5F DEEP OSSUARY [2/4]',
+    landmarkLabel: 'DARK STONE CATACOMB & MIRE CHANNELS',
+    routes: { W: 'dng_f5_r1', E: 'dng_f5_r3' },
+    grid: [
+      '################',
+      '#;;~~~::::~~~;;#',
+      '#;P;~~::::~~;P;#',
+      '#;;s..::::..;;;#',
+      '###;..:K::..;###',
+      '::::::P::P::::::',
+      '::::::....::::::',
+      '###;..::::..;###',
+      '#;;;..:o::..;;;#',
+      '#;P;~W::::~~;P;#',
+      '#;;~~~::::~~~;;#',
+      '################',
+    ],
+    ambientTintColor: '#a855f7',
+    safetyTier: 'abyss',
+    enemySpawnTypes: { K: 'camelot_knight', o: 'orc_warrior', W: 'bog_wurm', s: 'bog_crawler' },
+    equipmentIds: ['wz650_prism_lance', 'wz200_manacore_staff', 'hallowed_scepter', 'siegebreaker'],
+    gemIds: ['moonstone', 'rubellite', 'demantoid', 'kyanite', 'titanite'],
+    equipmentDropChance: 0.88,
+    scrap: 74,
+  }),
+  createDungeonRoomAndCell({
+    coord: 'dng_f5_r3',
+    mapId: 'map_bog_sunken_crypts',
+    dungeonId: 'dng_looping',
+    floor: 5,
+    cellLabel: '3',
+    floorCol: 2,
+    floorRow: 0,
+    title: 'B5F Sealed Reliquary Vault [3]',
+    bannerTitle: 'CATHEDRAL CRYPTS · B5F RELIQUARY VAULT [3/4]',
+    landmarkLabel: 'COUNTERWEIGHT SWITCH & PHASE-SEALED OSSUARY CACHE',
+    routes: { W: 'dng_f5_r2', E: 'dng_f5_r4' },
+    grid: [
+      '################',
+      '#%C%;::::::;!;;#',
+      '#%%%;::::::;P;;#',
+      '#;~~~::P:::~~~;#',
+      '###..::::::..###',
+      ':::::::K::::::::',
+      '::::::P::P::::::',
+      '###..::::::..###',
+      '#;~~W::::::o~~;#',
+      '#;;P;::::::;P;;#',
+      '#;;;;;;;;;;;;;;#',
+      '################',
+    ],
+    ambientTintColor: '#a855f7',
+    safetyTier: 'abyss',
+    enemySpawnTypes: { K: 'camelot_knight', o: 'orc_warrior', W: 'bog_wurm' },
+    equipmentIds: ['wz800_arclight_cannon', 'cl700_sanctifier', 'wz650_prism_lance', 'siegebreaker'],
+    gemIds: ['moonstone', 'rubellite', 'demantoid', 'kyanite', 'titanite'],
+    equipmentDropChance: 0.9,
+    scrap: 82,
+  }),
+  createDungeonRoomAndCell({
+    coord: 'dng_f5_r4',
+    mapId: 'map_bog_sunken_crypts',
+    dungeonId: 'dng_looping',
+    floor: 5,
+    cellLabel: '4',
+    floorCol: 3,
+    floorRow: 0,
+    title: 'B5F Crypt Warden Sanctum [4]',
+    bannerTitle: 'CATHEDRAL CRYPTS · B5F CRYPT WARDEN [4/4]',
+    landmarkLabel: 'B5F CRYPT WARDEN BOSS & B6F ABYSSAL DESCENT CONDUIT',
+    routes: { W: 'dng_f5_r3' },
+    grid: TPL_BOSS_CONDUIT_CHAMBER,
+    ambientTintColor: '#a855f7',
+    safetyTier: 'abyss',
+    enemySpawnTypes: { K: 'camelot_knight', o: 'orc_warrior', W: 'bog_wurm_queen' },
+    equipmentIds: ['wz800_arclight_cannon', 'cl700_sanctifier', 'wz200_manacore_staff', 'siegebreaker'],
+    gemIds: ['moonstone', 'rubellite', 'demantoid', 'kyanite', 'titanite', 'carnelian'],
+    equipmentDropChance: 0.95,
+    scrap: 96,
+    isBossRoom: true,
+    descendTargetCoord: 'dng_f6_r1',
+  }),
+
+  // Floor 6: Deepest Cathedral Crypts Sanctum (4321 Reverse East -> West)
+  createDungeonRoomAndCell({
+    coord: 'dng_f6_r1',
+    mapId: 'map_bog_sunken_crypts',
+    dungeonId: 'dng_looping',
+    floor: 6,
+    cellLabel: '1',
+    floorCol: 3,
+    floorRow: 0,
+    title: 'B6F Abyssal Crypt Entry [1]',
+    bannerTitle: 'CATHEDRAL CRYPTS · B6F DEEPEST SANCTUM [1/4]',
+    landmarkLabel: 'ASCEND TO B5F · LOCAL SHRINE · WEST TO ABYSSAL CRYPT',
+    routes: { W: 'dng_f6_r2' },
+    grid: [
+      '################',
+      '#;;P;::H:::;P;;#',
+      '#;;;;::::::;;;;#',
+      '#;;;;::Q:::;s;;#',
+      '###..::::::;;;;#',
+      ':::::::::::;P;;#',
+      ':::::::::::;;;;#',
+      '###..::P:::;;;;#',
+      '#;~~~::::::~~~;#',
+      '#;;P;::::::;P;;#',
+      '#;;;;;;;;;;;;;;#',
+      '################',
+    ],
+    ambientTintColor: '#f43f5e',
+    safetyTier: 'abyss',
+    enemySpawnTypes: { s: 'bog_crawler', K: 'camelot_knight' },
+    equipmentIds: ['wz800_arclight_cannon', 'cl700_sanctifier', 'wz650_prism_lance'],
+    gemIds: ['moonstone', 'rubellite', 'demantoid', 'kyanite', 'titanite'],
+    equipmentDropChance: 0.9,
+    scrap: 86,
+    isEntryRoom: true,
+    ascendTargetCoord: 'dng_f5_r4',
+  }),
+  createDungeonRoomAndCell({
+    coord: 'dng_f6_r2',
+    mapId: 'map_bog_sunken_crypts',
+    dungeonId: 'dng_looping',
+    floor: 6,
+    cellLabel: '2',
+    floorCol: 2,
+    floorRow: 0,
+    title: 'B6F Fallen Choir Nave [2]',
+    bannerTitle: 'CATHEDRAL CRYPTS · B6F FALLEN CHOIR [2/4]',
+    landmarkLabel: 'ABYSSAL CHOIR & KNIGHT VANGUARD',
+    routes: { E: 'dng_f6_r1', W: 'dng_f6_r3' },
+    grid: [
+      '################',
+      '#;;~~~::::~~~;;#',
+      '#;P;~~::::~~;P;#',
+      '#;;K..::::..;;;#',
+      '###;..:o::..;###',
+      '::::::P::P::::::',
+      '::::::....::::::',
+      '###;..::::..;###',
+      '#;;;..:K::..;;;#',
+      '#;P;~W::::~~;P;#',
+      '#;;~~~::::~~~;;#',
+      '################',
+    ],
+    ambientTintColor: '#f43f5e',
+    safetyTier: 'abyss',
+    enemySpawnTypes: { K: 'camelot_knight', o: 'orc_warrior', W: 'bog_wurm' },
+    equipmentIds: ['wz800_arclight_cannon', 'cl700_sanctifier', 'wz200_manacore_staff', 'siegebreaker'],
+    gemIds: ['moonstone', 'rubellite', 'demantoid', 'kyanite', 'titanite', 'carnelian'],
+    equipmentDropChance: 0.92,
+    scrap: 94,
+  }),
+  createDungeonRoomAndCell({
+    coord: 'dng_f6_r3',
+    mapId: 'map_bog_sunken_crypts',
+    dungeonId: 'dng_looping',
+    floor: 6,
+    cellLabel: '3',
+    floorCol: 1,
+    floorRow: 0,
+    title: 'B6F High Ossuary Treasury [3]',
+    bannerTitle: 'CATHEDRAL CRYPTS · B6F HIGH OSSUARY [3/4]',
+    landmarkLabel: 'FINAL ANTECHAMBER & RELIQUARY CACHE',
+    routes: { E: 'dng_f6_r2', W: 'dng_f6_r4' },
+    grid: TPL_VAULT_CHAMBER,
+    ambientTintColor: '#f43f5e',
+    safetyTier: 'abyss',
+    enemySpawnTypes: { K: 'camelot_knight', o: 'orc_warrior', W: 'bog_wurm', s: 'bog_crawler' },
+    equipmentIds: ['wz800_arclight_cannon', 'cl700_sanctifier', 'hallowed_scepter', 'grace_edge'],
+    gemIds: ['moonstone', 'rubellite', 'demantoid', 'kyanite', 'titanite', 'carnelian'],
+    equipmentDropChance: 0.95,
+    scrap: 102,
+  }),
+  createDungeonRoomAndCell({
+    coord: 'dng_f6_r4',
+    mapId: 'map_bog_sunken_crypts',
+    dungeonId: 'dng_looping',
+    floor: 6,
+    cellLabel: '4',
+    floorCol: 0,
+    floorRow: 0,
+    title: 'B6F Cathedral Crypts Final Sanctum [4]',
+    bannerTitle: 'CATHEDRAL CRYPTS · B6F FINAL ABYSSAL SANCTUM [4/4]',
+    landmarkLabel: 'B6F FINAL CRYPT SOVEREIGN & DEPTH ADVANCE / GRAVEYARD EXTRACT CONDUIT',
+    routes: { E: 'dng_f6_r3' },
     grid: TPL_FINAL_SANCTUM_F4R4,
     ambientTintColor: '#f43f5e',
     safetyTier: 'abyss',
-    enemySpawnTypes: { K: 'camelot_knight', o: 'orc_warrior', W: 'bog_wurm_hivelord' },
-    equipmentIds: ['wz650_prism_lance', 'wz200_manacore_staff', 'hallowed_scepter', 'grace_edge', 'hl220_lightburst_lance', 'siegebreaker'],
+    enemySpawnTypes: { K: 'camelot_knight', o: 'orc_warrior', W: 'bog_wurm_queen' },
+    equipmentIds: [
+      'wz800_arclight_cannon',
+      'cl700_sanctifier',
+      'wz650_prism_lance',
+      'wz200_manacore_staff',
+      'hallowed_scepter',
+      'siegebreaker',
+    ],
     gemIds: ['moonstone', 'rubellite', 'demantoid', 'kyanite', 'titanite', 'carnelian'],
     equipmentDropChance: 1.0,
-    scrap: 110,
+    scrap: 135,
     isBossRoom: true,
     isFinalRoom: true,
-    requiredGateFlag: 'dng_loop_f3_puzzle_solved',
-    requiredGateHint: 'SEALED: SOLVE THE TRI-COUNTERWEIGHT PUZZLE ON B3F ROOM [4] TO UNLOCK THE B4F FINAL SANCTUM',
   }),
 ];
 
@@ -841,7 +1103,7 @@ const linearEntries = [
       grid: n === 1 ? TPL_ENTRY_CONDUIT : n === 4 ? TPL_BOSS_CONDUIT_CHAMBER : n === 3 ? TPL_VAULT_CHAMBER : TPL_CORRIDOR_CHAMBER,
       ambientTintColor: '#e879f9',
       safetyTier: 'abyss',
-      ...(n === 4 ? { enemySpawnTypes: { K: 'camelot_knight', o: 'orc_warrior', W: 'bog_wurm_hivelord' } } : {}),
+      ...(n === 4 ? { enemySpawnTypes: { K: 'camelot_knight', o: 'orc_warrior', W: 'bog_wurm_queen' } } : {}),
       equipmentIds: ['wz650_prism_lance', 'wz200_manacore_staff', 'hallowed_scepter', 'grace_edge', 'siegebreaker'],
       gemIds: ['moonstone', 'rubellite', 'demantoid', 'kyanite', 'titanite', 'carnelian'],
       equipmentDropChance: n === 4 ? 1.0 : 0.8,
@@ -966,7 +1228,7 @@ const roundhouseEntries = [
       ambientTintColor: '#c084fc',
       safetyTier: s.label === 'h' ? 'abyss' : 'hazard',
       ...(s.label === 'h'
-        ? { enemySpawnTypes: { K: 'camelot_knight', o: 'orc_warrior', W: 'bog_wurm_hivelord' } }
+        ? { enemySpawnTypes: { K: 'camelot_knight', o: 'orc_warrior', W: 'bog_wurm_queen' } }
         : {}),
       equipmentIds: ['wz650_prism_lance', 'rs450_radiant_projector', 'hallowed_scepter', 'grace_edge', 'siegebreaker'],
       gemIds: ['kyanite', 'rubellite', 'demantoid', 'titanite', 'moonstone'],
@@ -999,13 +1261,13 @@ function groupCellsIntoFloors(
 }
 
 /**
- * Canonical `DungeonMapSpec` for the 4-floor Hybrid Looping Dungeon (`dng_looping`).
+ * Canonical `DungeonMapSpec` for the 6-floor Cathedral Crypts Dungeon (`dng_looping`).
  */
 export const LOOPING_DUNGEON_SPEC: DungeonMapSpec = {
   dungeonId: 'dng_looping',
-  name: 'Sunken Bog Crypts (Looping Dungeon)',
+  name: 'Cathedral Crypts (6-Floor Dungeon)',
   layout: 'looping',
-  surfaceRoomCoord: '3,2',
+  surfaceRoomCoord: '4,2',
   floors: groupCellsIntoFloors(
     loopingEntries.map((e) => e.cell),
     [
@@ -1032,7 +1294,21 @@ export const LOOPING_DUNGEON_SPEC: DungeonMapSpec = {
       },
       {
         floor: 4,
-        title: 'B4F Reverse Abyssal Core (4321 · Key Boss [3] & Final Room [4])',
+        title: 'B4F Reverse Abyssal Core (4321 · Key Boss [3] & Descent [4])',
+        floorLayout: 'linear_h_rl',
+        gridCols: 4,
+        gridRows: 1,
+      },
+      {
+        floor: 5,
+        title: 'B5F Deep Dark-Stone Ossuary (1234 · Crypt Warden [4])',
+        floorLayout: 'linear_h_lr',
+        gridCols: 4,
+        gridRows: 1,
+      },
+      {
+        floor: 6,
+        title: 'B6F Deepest Cathedral Crypt Sanctum (4321 · Final Sovereign [4])',
         floorLayout: 'linear_h_rl',
         gridCols: 4,
         gridRows: 1,
@@ -1114,23 +1390,25 @@ export const ROUNDHOUSE_DUNGEON_SPEC: DungeonMapSpec = {
 };
 
 /**
- * Registry of all 3 multi-floor dungeon specifications (`dng_looping`, `dng_linear`, `dng_roundhouse`).
+ * Registry of all 5 multi-floor dungeon specifications (`dng_looping`, `dng_linear`, `dng_roundhouse`, `dng_undercroft`, `dng_albion_prison`).
  */
 export const ALL_DUNGEON_MAP_SPECS: Record<string, DungeonMapSpec> = {
   dng_looping: LOOPING_DUNGEON_SPEC,
   dng_linear: LINEAR_DUNGEON_SPEC,
   dng_roundhouse: ROUNDHOUSE_DUNGEON_SPEC,
+  dng_undercroft: UNDERCROFT_DUNGEON_SPEC,
+  dng_albion_prison: ALBION_PRISON_DUNGEON_SPEC,
 };
 
 /**
- * Ordered list of all 20 room coordinates across the 4-floor Sunken Bog Crypts Looping Dungeon.
+ * Ordered list of all 28 room coordinates across the 6-floor Cathedral Crypts Dungeon.
  */
 export const BOG_SUNKEN_CRYPT_DUNGEON_ROOM_COORDS: readonly string[] = loopingEntries.map(
   (e) => e.room.coord
 );
 
 /**
- * Ordered list of all 56 dungeon `RoomDefinition` entries across Looping (`20`), Linear (`16`), and Roundhouse (`20`) dungeons.
+ * Ordered list of all 64 dungeon `RoomDefinition` entries across Cathedral Crypts (`28`), Linear (`16`), and Roundhouse (`20`) dungeons.
  */
 export const BOG_SUNKEN_CRYPT_DUNGEON_ROOMS: readonly RoomDefinition[] = [
   ...loopingEntries.map((e) => e.room),
@@ -1139,7 +1417,7 @@ export const BOG_SUNKEN_CRYPT_DUNGEON_ROOMS: readonly RoomDefinition[] = [
 ];
 
 /**
- * Individual `RoomDefinition` exports for the 20 Sunken Bog Crypts Looping Dungeon rooms (`dng_f1_r1`..`dng_f4_r4`), auto-discovered by `database/world/index.ts`.
+ * Individual `RoomDefinition` exports for the 28 Cathedral Crypts Dungeon rooms (`dng_f1_r1`..`dng_f6_r4`), auto-discovered by `database/world/index.ts`.
  */
 export const [
   roomDngF1R1,
@@ -1162,6 +1440,14 @@ export const [
   roomDngF4R2,
   roomDngF4R3,
   roomDngF4R4,
+  roomDngF5R1,
+  roomDngF5R2,
+  roomDngF5R3,
+  roomDngF5R4,
+  roomDngF6R1,
+  roomDngF6R2,
+  roomDngF6R3,
+  roomDngF6R4,
 ] = loopingEntries.map((e) => e.room);
 
 /**
@@ -1212,16 +1498,25 @@ export const [
   roomDngRndF2L,
 ] = roundhouseEntries.map((e) => e.room);
 
-const DUNGEON_CELL_BY_COORD: Record<string, DungeonRoomCellSpec> = Object.fromEntries(
-  [...loopingEntries, ...linearEntries, ...roundhouseEntries].map((e) => [e.cell.coord, e.cell])
-);
+const DUNGEON_CELL_BY_COORD: Record<string, DungeonRoomCellSpec> = Object.fromEntries([
+  ...[...loopingEntries, ...linearEntries, ...roundhouseEntries].map(
+    (e): [string, DungeonRoomCellSpec] => [e.cell.coord, e.cell]
+  ),
+  ...UNDERCROFT_DUNGEON_CELLS.map((c): [string, DungeonRoomCellSpec] => [c.coord, c]),
+  ...ALBION_PRISON_DUNGEON_CELLS.map((c): [string, DungeonRoomCellSpec] => [c.coord, c]),
+]);
 
 /**
- * Checks whether a room coordinate belongs to any multi-floor dungeon (`dng_looping`, `dng_linear`, or `dng_roundhouse`).
+ * Checks whether a room coordinate belongs to any multi-floor dungeon (`dng_looping`, `dng_linear`, `dng_roundhouse`, `dng_undercroft`, or `dng_albion_prison`).
  */
 export function isBogSunkenCryptDungeonRoom(roomCoord: string | undefined): boolean {
   if (!roomCoord) return false;
-  return Boolean(DUNGEON_CELL_BY_COORD[roomCoord]) || roomCoord.startsWith('dng_');
+  return (
+    Boolean(DUNGEON_CELL_BY_COORD[roomCoord]) ||
+    roomCoord.startsWith('dng_') ||
+    roomCoord.startsWith('und_f') ||
+    roomCoord.startsWith('prison_f')
+  );
 }
 
 /**
@@ -1243,7 +1538,7 @@ export function parseBogDungeonRoomCoord(
 }
 
 /**
- * Returns the `DungeonMapSpec` for a given `dungeonId` (`'dng_looping' | 'dng_linear' | 'dng_roundhouse'`).
+ * Returns the `DungeonMapSpec` for a given `dungeonId` (`'dng_looping' | 'dng_linear' | 'dng_roundhouse' | 'dng_undercroft' | 'dng_albion_prison'`).
  */
 export function getDungeonMapSpec(dungeonId: string | undefined): DungeonMapSpec {
   if (dungeonId && ALL_DUNGEON_MAP_SPECS[dungeonId]) {
@@ -1253,23 +1548,23 @@ export function getDungeonMapSpec(dungeonId: string | undefined): DungeonMapSpec
 }
 
 /**
- * Canonical database definition for `mapBogSunkenCrypts` (`Sunken Bog Crypts — 4-Floor Task-Gated Looping Dungeon`, id `'map_bog_sunken_crypts'`, scope `'local'`).
+ * Canonical database definition for `mapBogSunkenCrypts` (`Cathedral Crypts — 6-Floor Task-Gated Dungeon`, id `'map_bog_sunken_crypts'`, scope `'local'`).
  */
 export const mapBogSunkenCrypts: MapDefinition = {
   id: 'map_bog_sunken_crypts',
-  name: 'Sunken Bog Crypts (Looping Dungeon)',
-  title: '4-Floor Hybrid Linear & Roundhouse Task-Gated Looping Dungeon (3,2)',
+  name: 'Cathedral Crypts (6-Floor Dungeon)',
+  title: '6-Floor Task-Gated Cathedral Crypts Dungeon (Entered via Graveyard 4,2)',
   scope: 'local',
-  areaId: 'm00_the_bog',
+  areaId: 'camelot_border_town',
   biomeId: 'belldor_bog',
   specStatus: 'LOCKED',
-  docRef: 'bog-v2.md',
+  docRef: 'Belldor Outskirts Layout Revision.md',
   openDesignId: 'OD-BOG-DNG-01',
   description:
-    'A 4-floor, 20-room task-gated Looping Dungeon combining Linear and Roundhouse floors. Defeating the Floor 4 Key-Warden grants the key to the sealed room on Floor 2 [e], which unlocks access to the Counterweight Puzzle on Floor 3 [4], which unbars the Final Room on Floor 4 [4].',
+    'A 6-floor, 28-room subterranean crypt complex entered from the Cathedral Graveyard (4,2). Combines Linear, Roundhouse, and deep dark-stone Ossuary tiers (B1F–B6F) with Local Shrines, counterweight switches, and mid-dungeon Crypt Wardens.',
   localRoomCoords: loopingEntries.map((e) => e.room.coord),
   globalRoomSlots: [],
-  connectedMapIds: ['map_deep_bog_maze', 'map_bog_chunked_expanse'],
+  connectedMapIds: ['map_border_town_cathedral'],
   dungeonSpec: LOOPING_DUNGEON_SPEC,
   zoneFeatures: [
     {
@@ -1288,9 +1583,19 @@ export const mapBogSunkenCrypts: MapDefinition = {
       coord: 'dng_f3_r4',
     },
     {
-      name: 'B4F Reverse Abyssal Core (4321 · Key-Warden Boss [3] & Final Sanctum [4])',
+      name: 'B4F Reverse Abyssal Core (4321 · Key-Warden Boss [3] & Deep Descent [4])',
       status: 'LOCKED',
       coord: 'dng_f4_r4',
+    },
+    {
+      name: 'B5F Deep Dark-Stone Ossuary (1234 · Local Shrine & Crypt Warden [4])',
+      status: 'LOCKED',
+      coord: 'dng_f5_r1',
+    },
+    {
+      name: 'B6F Deepest Cathedral Crypt Sanctum (4321 · Local Shrine & Final Sovereign [4])',
+      status: 'LOCKED',
+      coord: 'dng_f6_r4',
     },
   ],
 };

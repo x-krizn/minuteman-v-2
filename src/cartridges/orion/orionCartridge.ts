@@ -42,6 +42,7 @@ import {
   updatePlayerSystem,
   updateProjectiles,
 } from './systems';
+import { tickPickupToasts } from './systems/stateStore';
 import { OrionCombatContext, OrionState } from './types';
 import { OrionGameMenu, OrionHud, OrionSatchel } from './ui';
 
@@ -335,7 +336,7 @@ export function createOrionCartridge(): Cartridge {
       updateChunkedRoomStreaming(rooms, state);
       checkWorldInteractivePrompt(rooms, state);
 
-      // 5. Decay transient internal status notice timers
+      // 5. Decay transient internal status notice timers & transparent pickup toasts
       if (state.toastText) {
         if (!state.toastTimer || state.toastTimer <= 0) {
           state.toastTimer = 2.2;
@@ -345,6 +346,7 @@ export function createOrionCartridge(): Cartridge {
           state.toastText = null;
         }
       }
+      tickPickupToasts(state, dt);
     },
 
     draw(surface: CartridgeSurface) {

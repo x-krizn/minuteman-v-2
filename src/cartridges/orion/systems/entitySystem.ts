@@ -50,12 +50,16 @@ import {
   clearAetherFogOnBossDefeat,
   computeChunkFogMetrics,
   ENEMY_EQUIPMENT_DROP_POOLS,
+  ensureDungeonProgress,
   getCanonicalRoomPersistenceKey,
+  getDungeonCurrentDepth,
   getMaxAetherFogDepth,
   isChunkedExpanseRoom,
+  markDungeonCompletionOnBossDefeat,
   ORION_ROOM_METADATA,
   resolveContextualEquipmentDrop,
   resolveContextualGemPool,
+  spawnBossReturnFlame,
   syncActiveMiniDungeonGateLockdown,
   updateChunkedRoomStreaming,
 } from './worldSystem';
@@ -438,17 +442,10 @@ export function spawnRoomEnemies(
         spawned.damage = Math.round(spawned.damage * relicBossSpec.dmgMult);
       }
 
-      // Scale Multi-Floor Dungeon enemies (Looping, Linear, Roundhouse) by active Dungeon Depth & Floor
+      // Scale Multi-Floor Dungeon & Descent enemies by isolated per-dungeon Depth & Floor
       const dngCell = parseBogDungeonRoomCoord(state.room);
       if (spawned && dngCell) {
-        const depthTier = Math.max(
-          1,
-          Number(
-            state.flags?.[`dng_depth_${dngCell.dungeonId}`] ||
-              state.flags?.bog_dungeon_loop ||
-              1
-          )
-        );
+        const depthTier = getDungeonCurrentDepth(state, dngCell.dungeonId);
         const floorNum = dngCell.floor;
         const isBossRoom = Boolean(dngCell.isBossRoom);
         const hpScale =
@@ -464,12 +461,13 @@ export function spawnRoomEnemies(
         spawned.damage = Math.round(spawned.damage * dmgScale);
         if (isBossRoom && char === 'K') {
           spawned.isDungeonGuardian = true;
+          const depthLabel = dngCell.mode === 'descent' ? ` (Depth ${depthTier})` : '';
           if (dngCell.coord === 'dng_f4_r3') {
-            spawned.name = `B4F Key-Warden Guardian (Depth ${depthTier})`;
+            spawned.name = `B4F Key-Warden Guardian${depthLabel}`;
           } else if (dngCell.isFinalRoom) {
-            spawned.name = `Abyssal Core Sovereign (Depth ${depthTier})`;
+            spawned.name = `Abyssal Core Sovereign${depthLabel}`;
           } else {
-            spawned.name = `B${floorNum}F Floor Warden (Depth ${depthTier})`;
+            spawned.name = `B${floorNum}F Floor Warden${depthLabel}`;
           }
         }
       }
@@ -1065,6 +1063,10 @@ export function updateEnemies(
       if (remainingHostiles.length === 0 && defeatedFaction !== 'poe' && !isChunkedExpanseRoom(state.room)) {
         state.clearedRooms[state.room] = true;
         state.clearedRooms[getCanonicalRoomPersistenceKey(state, state.room)] = true;
+        const clearedDngCell = parseBogDungeonRoomCoord(state.room);
+        if (clearedDngCell) {
+          ensureDungeonProgress(state, clearedDngCell.dungeonId).clearedRooms[state.room] = true;
+        }
       }
 
       // Check progression Mini-Dungeon / Spoke Keep boss clear on room or Expanse chunk block
@@ -1117,6 +1119,10 @@ export function updateEnemies(
             }
           }
           soundSystem.playPowerup();
+          spawnBossReturnFlame(rooms, state, {
+            arenaRoomCoord: miniRoomKey,
+            bossLabel: miniSpec.title || e.name,
+          });
           if (miniSpec.bossClearFlag === 'first_orc_party_cleared') {
             ctx.say(
               'FIRST ORC PARTY DEFEATED! NORTHERN PASSAGE UNSEALED TO BEDIVERE’S CAMP [1,-1]!'
@@ -1138,6 +1144,7 @@ export function updateEnemies(
         !state.flags.dng_loop_f4_boss_key
       ) {
         state.flags.dng_loop_f4_boss_key = true;
+        ensureDungeonProgress(state, 'dng_looping').switchFlags.dng_loop_f4_boss_key = true;
         if (!state.flags['boss_drop_claimed:dng_f4_r3_key']) {
           state.flags['boss_drop_claimed:dng_f4_r3_key'] = true;
           addOrionInventoryItem(state, 'rusted_gate_key', 1);
@@ -1150,9 +1157,34 @@ export function updateEnemies(
         notifyOrionStateChange();
       }
 
+      // Mark Fixed-Depth Dungeon completion or unlock next Escalating Descent Depth on final boss clear,
+      // and spawn a blue Return-to-Entrance flame centered in any cleared Dungeon/Descent boss arena or Lady of the Lake arena
+      const defeatedDngCell = parseBogDungeonRoomCoord(state.room);
+      if (defeatedDngCell && (defeatedDngCell.isBossRoom || defeatedDngCell.isFinalRoom) && remainingHostiles.length === 0) {
+        if (defeatedDngCell.isFinalRoom) {
+          markDungeonCompletionOnBossDefeat(state, defeatedDngCell.dungeonId, ctx);
+        }
+        spawnBossReturnFlame(rooms, state, {
+          arenaRoomCoord: state.room,
+          bossLabel: e.name,
+        });
+      } else if (state.room === '2,1' && remainingHostiles.length === 0 && defeatedFaction !== 'poe') {
+        markDungeonCompletionOnBossDefeat(state, 'dng_undercroft', ctx);
+        spawnBossReturnFlame(rooms, state, {
+          arenaRoomCoord: '2,1',
+          bossLabel: 'Lady of the Lake',
+        });
+      }
+
       // Check if defeating this enemy cleared a Deep-Fog Dungeon or Mini-Dungeon in the chunked expanse
       if (isChunkedExpanseRoom(state.room)) {
-        checkAndUnlockClearedDeepFogDungeon(rooms, state);
+        const clearedDeepFog = checkAndUnlockClearedDeepFogDungeon(rooms, state);
+        if (clearedDeepFog) {
+          spawnBossReturnFlame(rooms, state, {
+            isDeepFogDungeon: true,
+            bossLabel: e.name,
+          });
+        }
         if (rooms[state.room]) {
           syncActiveMiniDungeonGateLockdown(rooms[state.room], state);
         }
@@ -1256,13 +1288,13 @@ export function updatePickups(
           notifyOrionStateChange();
         } else {
           const itemDef = getItemDefinition(p.itemId);
-          state.discoveredCodex = state.discoveredCodex || {};
-          state.discoveredCodex.items = state.discoveredCodex.items || {};
-          state.discoveredCodex.items[p.itemId] = true;
           if (itemDef?.onCollect) {
             itemDef.onCollect(state, ctx);
+            state.discoveredCodex = state.discoveredCodex || {};
+            state.discoveredCodex.items = state.discoveredCodex.items || {};
+            state.discoveredCodex.items[p.itemId] = true;
           } else {
-            addOrionInventoryItem(state, p.itemId, 1);
+            addOrionInventoryItem(state, p.itemId, 1, itemDef?.name);
             ctx.say(`SALVAGED: ${itemDef?.name || p.itemId}`);
           }
         }

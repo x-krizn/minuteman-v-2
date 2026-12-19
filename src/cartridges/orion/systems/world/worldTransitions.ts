@@ -73,6 +73,11 @@ import {
   clearActiveShrineAnchor,
   syncLocalAreaShrineOnMove,
 } from './shrineSystem';
+import {
+  ensureDungeonProgress,
+  getDungeonCurrentDepth,
+  resetAllMultiFloorDungeonsIndividually,
+} from './dungeonProgressSystem';
 
 export {
   AETHER_PYRAMID_DEPTHS,
@@ -1379,60 +1384,18 @@ export function resetAllDungeonsOnDeath(
     }
   }
 
-  // 2. Reset all multi-floor dungeon progress (Cathedral Crypts, Linear Spire, Roundhouse, Cathedral Undercroft, Albion Prison) while keeping opened chests looted
-  const isMultiFloorRoomKey = (k: string): boolean =>
-    k.startsWith('dng_') || k.startsWith('und_') || k.startsWith('prison_');
+  // 2. Reset every multi-floor dungeon independently (Cathedral Crypts, Linear Spire, Roundhouse, Cathedral Undercroft, Albion Prison) while preserving opened chests & unlocked Descent depths
+  resetAllMultiFloorDungeonsIndividually(state, rooms);
 
-  if (state.clearedRooms) {
-    for (const key of Object.keys(state.clearedRooms)) {
-      if (isMultiFloorRoomKey(key)) {
-        delete state.clearedRooms[key];
-      }
-    }
-  }
-  if (state.unlockedGates) {
-    for (const key of Object.keys(state.unlockedGates)) {
-      if (isMultiFloorRoomKey(key)) {
-        delete state.unlockedGates[key];
-      }
-    }
-  }
-  if (state.lootedCaches) {
-    for (const key of Object.keys(state.lootedCaches)) {
-      if (
-        key.startsWith('switch:dng_') ||
-        key.startsWith('switch:und_') ||
-        key.startsWith('switch:prison_')
-      ) {
-        delete state.lootedCaches[key];
-      }
-    }
-  }
-  delete state.flags.dng_loop_f4_boss_key;
-  delete state.flags.dng_loop_f2_room_unlocked;
-  delete state.flags.dng_loop_f3_puzzle_solved;
-  delete state.flags.dng_f3_sw_1;
-  delete state.flags.dng_f3_sw_2;
-  delete state.flags.dng_f3_sw_3;
-  delete state.flags.dng_floor_dng_looping;
-  delete state.flags.dng_floor_dng_linear;
-  delete state.flags.dng_floor_dng_roundhouse;
-  delete state.flags.dng_floor_dng_undercroft;
-  delete state.flags.dng_floor_dng_albion_prison;
-  delete state.flags.bog_dungeon_floor;
-  for (const key of Object.keys(ORION_TUTORIAL_ROOMS)) {
-    if (isMultiFloorRoomKey(key)) {
-      rooms[key] = [...ORION_TUTORIAL_ROOMS[key]];
-    }
-  }
-
-  // 3. Reset Æther Fog loops, Deep-Fog dungeons, and respawn all world/boss enemies (keeping lit lanterns)
+  // 3. Reset Æther Fog loops, Deep-Fog dungeons, and respawn all world/boss enemies (keeping lit lanterns & mini-map lantern pins)
   delete state.flags.__active_fog_dungeon_chunk;
   delete state.flags.__active_fog_dungeon_cx;
   delete state.flags.__active_fog_dungeon_cy;
   const savedLitLanterns = state.litChunkLanterns ? { ...state.litChunkLanterns } : {};
+  const savedLitLanternPins = state.litLanternPins ? { ...state.litLanternPins } : {};
   regenerateWorldEnemiesAndOffPathTiles(rooms, state, false);
   state.litChunkLanterns = savedLitLanterns;
+  state.litLanternPins = savedLitLanternPins;
   resetAetherFogGraph(rooms, state);
 }
 
@@ -1729,16 +1692,17 @@ export function transitionViaAetherDoor(
     state.x = Math.max(arrivalDoor.minPx, Math.min(arrivalDoor.maxPx, alignedX));
   }
 
-  if (targetNode.id === 'und_f1_r1' && currentNode.id === '5,0') {
+  const targetDngCell = parseBogDungeonRoomCoord(targetNode.id);
+  if (targetDngCell) {
     state.flags = state.flags || {};
-    state.flags.dungeon_surface_return_room = '5,0';
-    state.flags.dng_active_id = 'dng_undercroft';
-    state.flags.dng_floor_dng_undercroft = 1;
-  } else if (targetNode.id === 'prison_f1_r1' && currentNode.id === '4,0') {
-    state.flags = state.flags || {};
-    state.flags.dungeon_surface_return_room = '4,0';
-    state.flags.dng_active_id = 'dng_albion_prison';
-    state.flags.dng_floor_dng_albion_prison = 1;
+    const entry = ensureDungeonProgress(state, targetDngCell.dungeonId);
+    entry.currentFloor = targetDngCell.floor;
+    if (!parseBogDungeonRoomCoord(currentNode.id)) {
+      entry.surfaceReturnRoom = currentNode.id;
+      state.flags.dungeon_surface_return_room = currentNode.id;
+    }
+    state.flags.dng_active_id = targetDngCell.dungeonId;
+    state.flags[`dng_floor_${targetDngCell.dungeonId}`] = targetDngCell.floor;
   }
 
   const parsedCoord = parseCoordPair(targetNode.coord);
@@ -1894,22 +1858,14 @@ export function getRoomWorldInfo(state: OrionState): {
     stripParentAreaDesignator(rawBannerTitle) || cleanRoomTitle.toUpperCase();
   const dngCell =
     parseBogDungeonRoomCoord(effRoom) || parseBogDungeonRoomCoord(state.room);
-  const activeDepth = dngCell
-    ? Math.max(
-        1,
-        Number(
-          state.flags?.[`dng_depth_${dngCell.dungeonId}`] ||
-            state.flags?.bog_dungeon_loop ||
-            1
-        )
-      )
-    : Math.max(1, Number(state.flags?.bog_dungeon_loop || 1));
-  const cleanBannerTitle = dngCell
+  const isDescent = Boolean(dngCell && dngCell.mode === 'descent');
+  const activeDepth = dngCell ? getDungeonCurrentDepth(state, dngCell.dungeonId) : 1;
+  const cleanBannerTitle = isDescent
     ? `${baseBannerTitle} · DEPTH ${activeDepth}`
     : baseBannerTitle;
 
   return {
-    roomTitle: dngCell
+    roomTitle: isDescent
       ? `${cleanRoomTitle} [Depth ${activeDepth}]`
       : cleanRoomTitle,
     roomScope: meta?.scope || 'local',
@@ -2510,6 +2466,9 @@ export function handleWorldRoomTransition(
     }
     const graph = ensureAetherFogGraph(state);
     state.flags = state.flags || {};
+    const prisonEntry = ensureDungeonProgress(state, 'dng_albion_prison');
+    prisonEntry.surfaceReturnRoom = '4,0';
+    prisonEntry.currentFloor = 1;
     state.flags.dungeon_surface_return_room = '4,0';
     state.flags.dng_active_id = 'dng_albion_prison';
     state.flags.dng_floor_dng_albion_prison = 1;

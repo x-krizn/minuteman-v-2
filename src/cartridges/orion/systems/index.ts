@@ -14,3 +14,4 @@ export * from './inertiaSystem';
 export * from './graphicsSettingsStore';
 export * from './vendorEconomySystem';
 export * from './render/enemyEquipmentRenderer';
+export { drawEnemyModelPreview } from './render/entityRenderer';

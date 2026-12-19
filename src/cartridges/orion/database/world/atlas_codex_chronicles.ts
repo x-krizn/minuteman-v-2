@@ -608,13 +608,13 @@ export function resolveChronicleFieldNotes(
 
     case '3,2': {
       const deeds = [
-        'You rested by the threshold hearth beside the eastern boundary of the bog, where an ancient stone conduit descends into the Sunken Crypts.',
+        'You crossed the South Bog Path Waymarker along the southern causeway linking the Crash Dropsite to the Border Town approach.',
       ];
       const clues = [
-        'Carved steps spiral down into a multi-floor crypt whose lower chambers loop back upon one another; old mason marks suggest a key taken from the fourth floor’s warden unlocks a sealed study on the second floor.',
+        'Kindling the Wayfarer Lantern here illuminates the entire waymarker clearing on your local mini-map across rests and fog shifts.',
       ];
       return {
-        statusNote: 'Crypt Threshold',
+        statusNote: 'South Bog Waymarker',
         recordedDeeds: deeds,
         atmosphericClues: clues,
       };

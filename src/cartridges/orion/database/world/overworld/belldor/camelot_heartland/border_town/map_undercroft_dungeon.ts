@@ -117,7 +117,22 @@ function createUndercroftRoomAndCell(args: UndercroftRoomArgs): {
 const UND_TPL_ENTRY_SHRINE_EW: string[] = [
   '################',
   '#~~P~::::::~P~~#',
-  '#~~~~::H:::~~~~#',
+  '#~~~~::::::~~~~#',
+  '#~~s~::::::~~~~#',
+  '###..::::::.H:##',
+  '::::::Q:::::::::',
+  '::::::::::::::::',
+  '###..::P:::..###',
+  '#~~~~::::::~s~~#',
+  '#~~P~::::::~P~~#',
+  '#~~~~~~~~~~~~~~#',
+  '################',
+];
+
+const UND_TPL_ENTRY_NO_SHRINE_EW: string[] = [
+  '################',
+  '#~~P~::::::~P~~#',
+  '#~~~~::::::~~~~#',
   '#~~s~::::::~~~~#',
   '###..::::::..###',
   '::::::Q:::::::::',
@@ -149,7 +164,7 @@ const UND_TPL_DESCENT_E: string[] = [
   '#~~P~::::::~P~~#',
   '#~~C~::::::~~~~#',
   '#~~##::P:::~~~~#',
-  '#~~~~::::::..###',
+  '#~~~~::::::.H:##',
   '#~~~Q::K::::::::',
   '#~~~~::P::::::::',
   '#~~~~::::::..###',
@@ -161,7 +176,7 @@ const UND_TPL_DESCENT_E: string[] = [
 
 const UND_TPL_ENTRY_NS: string[] = [
   '################',
-  '#~~P~::H:::~P~~#',
+  '#~~P~::::::~P~~#',
   '#~~~~::::::~~~~#',
   '#~~~~::Q:::~~~~#',
   '#~~s~::P:::~s~~#',
@@ -191,7 +206,7 @@ const UND_TPL_SLUICE_SWITCH_NS: string[] = [
 
 const UND_TPL_DESCENT_N: string[] = [
   '######::::######',
-  '#~~P~..::..~P~~#',
+  '#~~P~H.::..~P~~#',
   '#~~~~..::..~~~~#',
   '#~~W~::P:::~s~~#',
   '#~~~~::::::~~~~#',
@@ -206,7 +221,7 @@ const UND_TPL_DESCENT_N: string[] = [
 
 const UND_TPL_F4_THRESHOLD_S: string[] = [
   '################',
-  '#~~P~::H:::~P~~#',
+  '#~~P~::::::~P~~#',
   '#~~~~::::::~~~~#',
   '#~~~~::Q:::~~~~#',
   '#~~P~::P:::~P~~#',
@@ -303,7 +318,7 @@ const undercroftEntries = [
     floorRow: 0,
     title: 'Undercroft B2F Sluice Landing',
     bannerTitle: 'CATHEDRAL UNDERCROFT · B2F SLUICE LANDING [1/3]',
-    landmarkLabel: 'ASCEND CONDUIT TO B1F · LOCAL SHRINE · SOUTH TO FLOODGATE',
+    landmarkLabel: 'ASCEND CONDUIT TO B1F · SOUTH TO FLOODGATE',
     routes: { S: 'und_f2_r2' },
     grid: UND_TPL_ENTRY_NS,
     ambientTintColor: '#38bdf8',
@@ -363,9 +378,9 @@ const undercroftEntries = [
     floorRow: 0,
     title: 'Undercroft B3F Deep Vault Landing',
     bannerTitle: 'CATHEDRAL UNDERCROFT · B3F DEEP VAULT [1/3]',
-    landmarkLabel: 'ASCEND CONDUIT TO B2F · LOCAL SHRINE · WEST TO DROWNED GALLERY',
+    landmarkLabel: 'ASCEND CONDUIT TO B2F · WEST TO DROWNED GALLERY',
     routes: { W: 'und_f3_r2' },
-    grid: UND_TPL_ENTRY_SHRINE_EW,
+    grid: UND_TPL_ENTRY_NO_SHRINE_EW,
     ambientTintColor: '#06b6d4',
     enemySpawnTypes: { s: 'bog_crawler', K: 'camelot_knight' },
     equipmentIds: ['wz650_prism_lance', 'hl220_lightburst_lance', 'hallowed_scepter'],
@@ -425,7 +440,7 @@ const undercroftEntries = [
     floorRow: 0,
     title: 'Undercroft B4F Avalon Threshold',
     bannerTitle: 'CATHEDRAL UNDERCROFT · B4F AVALON THRESHOLD [1/2]',
-    landmarkLabel: 'ASCEND CONDUIT TO B3F · LOCAL SHRINE · SOUTH TO DROWNED APSE',
+    landmarkLabel: 'ASCEND CONDUIT TO B3F · SOUTH TO DROWNED APSE',
     routes: { S: 'und_f4_r2' },
     grid: UND_TPL_F4_THRESHOLD_S,
     ambientTintColor: '#22d3ee',
@@ -501,6 +516,7 @@ function groupUndercroftFloors(cells: DungeonRoomCellSpec[]): DungeonFloorDefini
 export const UNDERCROFT_DUNGEON_SPEC: DungeonMapSpec = {
   dungeonId: 'dng_undercroft',
   name: 'Cathedral Undercroft (4-Floor Dungeon)',
+  mode: 'dungeon',
   layout: 'linear',
   surfaceRoomCoord: '5,0',
   floors: groupUndercroftFloors(undercroftEntries.map((e) => e.cell)),

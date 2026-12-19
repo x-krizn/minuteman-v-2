@@ -15,6 +15,7 @@ export interface OrionPatchNotesPanelProps {
 }
 
 type PatchNotesSectionId =
+  | 'v222'
   | 'v221'
   | 'v220'
   | 'v216'
@@ -31,6 +32,33 @@ interface PatchBullet {
   summary: string;
   metricTag: string;
 }
+
+const V222_PATCH_ITEMS: PatchBullet[] = [
+  {
+    title: 'Belldor Outskirts Nodegraph Revision, 6F Cathedral Crypts & Poe Campfire Encounter',
+    metricTag: 'BOG KNIGHTS (c/d/e) · 6F CRYPTS · 2ND REST POE',
+    summary:
+      'Refined the Belldor Outskirts progression graph so Sir Percival (Sunken Reliquary), Sir Tristan (Drowned Chapel), and Sir Bors (Sunken Watchtower) drop the three Grail Offering relics directly in their Bog mini-dungeons (retiring the old Cathedral 3-Knight Sanctum), expanded the Cathedral Crypts to 6 floors (B1F–B6F), and tied the Poe lantern-spirit companion encounter to resting at the Bog Campfire a second time.',
+  },
+  {
+    title: 'Persistent Lantern Mini-Map Reveals, Paired Door Shrines & Independent Dungeon Tracking',
+    metricTag: 'FULL-AREA LANTERN PINS · DUNGEONS VS DESCENTS',
+    summary:
+      'Lighting a Wayfarer Lantern now permanently pins its icon and reveals the entire room/area on the Local Mini-Map. Dungeon and mini-dungeon doors pair an exterior Lantern outside the entry door with an interior Poe Shrine inside entry and boss doors. Multi-floor progression is now tracked independently per dungeon—Undercroft (4F), Crypts (6F), and Albion Prison (2F) are fixed-depth Dungeons while Spire and Ring are escalating Descents—and inter-floor transitions preserve all combat resources without free heals.',
+  },
+  {
+    title: 'Live 2.5D Codex Enemy Models & Transparent Pickup Toasts (New Items + Gems)',
+    metricTag: 'CODEX 2.5D MODELS · TRANSPARENT HUD TOASTS',
+    summary:
+      'Upgraded the Pilot Codex Bestiary list and detail inspector to render each enemy’s live 2.5D in-game model instead of colored circles. Restored crisp, transparent-background HUD notifications exclusively for first-time item, weapon, blueprint, and relic discoveries plus every gemstone pickup—keeping the viewport unobstructed.',
+  },
+  {
+    title: 'Inspect-Gated Object Descriptions (+35% Bonus Loot) & Boss Arena Blue Return Flame',
+    metricTag: 'INSPECT +35% BONUS · BLUE RETURN FLAME',
+    summary:
+      'Moved world object descriptions into the Inspect context menu action; inspecting any unopened chest, cache, or fallen scout once grants a 35% chance to roll 1 extra contextual bonus item when opened. Defeating any boss now spawns an animated blue flame centered in the arena that casts blue campfire-style room lighting and returns you outside that dungeon or mini-dungeon entrance door.',
+  },
+];
 
 const V221_PATCH_ITEMS: PatchBullet[] = [
   {
@@ -308,9 +336,9 @@ const TESTER_GUIDE_ITEMS: PatchBullet[] = [
   },
   {
     title: 'Reading the Clean Cockpit HUD & Defense Gauges',
-    metricTag: 'AETH / ESHD · GRD · ENR · HEAT · NO TOAST BAR',
+    metricTag: 'AETH / ESHD · GRD · ENR · HEAT · NEW ITEM & GEM TOASTS',
     summary:
-      'Top-left gauges display Layer 1 (AETH flat shave or ESHD pool with live Standby WAIT countdown, CHG heat-charging state, and CD break reboot), GRD (Class III Physical Shield Guard Posture when blocking), Layer 2 ARM durability, Layer 3 FRAME integrity, ENR (stored Energy + blue pulse cycle progress tick along the bottom edge), and HEAT. Floating HUD pop-up toast banners are removed; contextual prompts, modal notices, and the Spell & Tactical State Helper Bar carry all active feedback.',
+      'Top-left gauges display Layer 1 (AETH flat shave or ESHD pool with live Standby WAIT countdown, CHG heat-charging state, and CD break reboot), GRD (Class III Physical Shield Guard Posture when blocking), Layer 2 ARM durability, Layer 3 FRAME integrity, ENR (stored Energy + blue pulse cycle progress tick along the bottom edge), and HEAT. Transparent-background HUD notifications appear only for first-time item discoveries and every gemstone pickup, while contextual prompts and the Spell & Tactical State Helper Bar carry active combat feedback.',
   },
   {
     title: 'Developer Telemetry & Field Craft Bypass (Dev Mode)',
@@ -324,28 +352,30 @@ const TESTER_GUIDE_ITEMS: PatchBullet[] = [
  * Renders the player-facing Patch Notes & Tester Briefing panel inside the Title Menu and Pause Menu. Supports the React overlay HUD.
  */
 export const OrionPatchNotesPanel: React.FC<OrionPatchNotesPanelProps> = ({ onBack }) => {
-  const [activeTab, setActiveTab] = useState<PatchNotesSectionId>('v221');
+  const [activeTab, setActiveTab] = useState<PatchNotesSectionId>('v222');
 
   const items =
-    activeTab === 'v221'
-      ? V221_PATCH_ITEMS
-      : activeTab === 'v220'
-        ? V220_PATCH_ITEMS
-        : activeTab === 'v216'
-          ? V216_PATCH_ITEMS
-          : activeTab === 'v215'
-            ? V215_PATCH_ITEMS
-            : activeTab === 'v214'
-              ? V214_PATCH_ITEMS
-              : activeTab === 'v213'
-                ? V213_PATCH_ITEMS
-                : activeTab === 'v212'
-                  ? V212_PATCH_ITEMS
-                  : activeTab === 'v211'
-                    ? V211_PATCH_ITEMS
-                    : activeTab === 'v21_systems'
-                      ? V21_OVERHAUL_ITEMS
-                      : TESTER_GUIDE_ITEMS;
+    activeTab === 'v222'
+      ? V222_PATCH_ITEMS
+      : activeTab === 'v221'
+        ? V221_PATCH_ITEMS
+        : activeTab === 'v220'
+          ? V220_PATCH_ITEMS
+          : activeTab === 'v216'
+            ? V216_PATCH_ITEMS
+            : activeTab === 'v215'
+              ? V215_PATCH_ITEMS
+              : activeTab === 'v214'
+                ? V214_PATCH_ITEMS
+                : activeTab === 'v213'
+                  ? V213_PATCH_ITEMS
+                  : activeTab === 'v212'
+                    ? V212_PATCH_ITEMS
+                    : activeTab === 'v211'
+                      ? V211_PATCH_ITEMS
+                      : activeTab === 'v21_systems'
+                        ? V21_OVERHAUL_ITEMS
+                        : TESTER_GUIDE_ITEMS;
 
   return (
     <div className="flex-1 min-h-0 flex flex-col justify-between gap-2 text-[10px] font-mono text-[#e2e8f0] overflow-hidden">
@@ -356,7 +386,7 @@ export const OrionPatchNotesPanel: React.FC<OrionPatchNotesPanelProps> = ({ onBa
             PROJECT ORION — PATCH NOTES &amp; TESTER BRIEFING
           </div>
           <div className="text-[9px] text-[#94a3b8]">
-            Build {ORION_BUILD_LABEL} Feat-Driven Leveling, Boss Encounters &amp; Dungeon Reset · Player-Facing Overview
+            Build {ORION_BUILD_LABEL} Outskirts Revision, Dungeons/Descents, Live Codex &amp; Boss Return Flames · Player-Facing Overview
           </div>
         </div>
 
@@ -365,11 +395,25 @@ export const OrionPatchNotesPanel: React.FC<OrionPatchNotesPanelProps> = ({ onBa
             type="button"
             onClick={() => {
               soundSystem.playSelect();
+              setActiveTab('v222');
+            }}
+            className={`px-2 py-1 rounded-xs text-[9px] font-bold border cursor-pointer transition-colors whitespace-nowrap ${
+              activeTab === 'v222'
+                ? 'bg-[#082f49] text-[#7dd3fc] border-[#38bdf8]'
+                : 'bg-[#090d16] text-[#94a3b8] border-[#1e293b] hover:border-[#475569]'
+            }`}
+          >
+            v2.2.2 Outskirts &amp; QoL
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              soundSystem.playSelect();
               setActiveTab('v221');
             }}
             className={`px-2 py-1 rounded-xs text-[9px] font-bold border cursor-pointer transition-colors whitespace-nowrap ${
               activeTab === 'v221'
-                ? 'bg-[#082f49] text-[#7dd3fc] border-[#38bdf8]'
+                ? 'bg-[#172554] text-[#93c5fd] border-[#60a5fa]'
                 : 'bg-[#090d16] text-[#94a3b8] border-[#1e293b] hover:border-[#475569]'
             }`}
           >

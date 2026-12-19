@@ -16,13 +16,14 @@ import {
 import { getEnemyDefinition } from '../../database/enemies';
 import { getCoinPickupSpriteBase64, getItemDefinition } from '../../database/items';
 import { getTileDefinition } from '../../database/world';
-import { BiomeDefinition, OrionState } from '../../types';
+import { BiomeDefinition, EnemyEntity, OrionState } from '../../types';
 import { INERTIA_CONSTANTS } from '../inertiaSystem';
 import { drawCompositePlayerMech } from '../playerSpriteSystem';
 import { getPointVisibilityFactor } from './effectsRenderer';
 import { drawEnemyEquipmentMounts25D } from './enemyEquipmentRenderer';
 import { drawBase64Sprite } from './spriteAtlasCache';
 import { drawClusterBiomeWall, isClusterSingleWallChar } from './worldRenderer';
+import { getVisibleBossReturnFlames } from '../world/bossFlameQueries';
 
 // ─── ACTOR GROUND-PLANE FOOT FACING INDICATOR ────────────────────────────────
 
@@ -533,6 +534,71 @@ export function renderDepthSortedEntitiesAndProps(
     });
   }
 
+  // Boss-Defeat Azure Return-to-Entrance Flames (depth-sorted in the arena center)
+  for (const flame of getVisibleBossReturnFlames(state)) {
+    renderQueue.push({
+      y: flame.y,
+      draw: () => {
+        const t = state.t || 0;
+        const fx = Math.round(flame.x);
+        const fy = Math.round(flame.y);
+        const flicker = Math.sin(t * 11.5 + fx * 0.3) * 1.4;
+        const sway = Math.sin(t * 7.8 + fy * 0.2) * 1.1;
+
+        g.save();
+        // Ground shadow & subtle azure return sigil ring
+        g.fillStyle = 'rgba(2, 132, 199, 0.24)';
+        g.beginPath();
+        g.ellipse(fx, fy + 1, 9.5 + flicker * 0.4, 4.4 + flicker * 0.2, 0, 0, Math.PI * 2);
+        g.fill();
+
+        g.strokeStyle = 'rgba(125, 211, 252, 0.68)';
+        g.lineWidth = 1;
+        g.beginPath();
+        g.ellipse(fx, fy + 1, 7.2, 3.2, 0, 0, Math.PI * 2);
+        g.stroke();
+
+        // Outer cobalt flame body
+        g.fillStyle = '#0284c7';
+        g.beginPath();
+        g.moveTo(fx - 5, fy);
+        g.quadraticCurveTo(fx - 6, fy - 7, fx + sway, fy - 15 - flicker);
+        g.quadraticCurveTo(fx + 6, fy - 7, fx + 5, fy);
+        g.closePath();
+        g.fill();
+
+        // Mid vibrant sky-blue flame tongue
+        g.fillStyle = '#38bdf8';
+        g.beginPath();
+        g.moveTo(fx - 3.5, fy);
+        g.quadraticCurveTo(fx - 3.5, fy - 6, fx + sway * 0.7, fy - 11.5 - flicker * 0.8);
+        g.quadraticCurveTo(fx + 3.5, fy - 6, fx + 3.5, fy);
+        g.closePath();
+        g.fill();
+
+        // Hot white-cyan core
+        g.fillStyle = '#e0f2fe';
+        g.beginPath();
+        g.moveTo(fx - 1.8, fy - 0.5);
+        g.quadraticCurveTo(fx - 1.5, fy - 4.5, fx + sway * 0.3, fy - 7.5 - flicker * 0.4);
+        g.quadraticCurveTo(fx + 1.5, fy - 4.5, fx + 1.8, fy - 0.5);
+        g.closePath();
+        g.fill();
+
+        // Rising azure ember motes
+        for (let m = 0; m < 3; m++) {
+          const cycle = (t * 0.95 + m * 0.33) % 1;
+          const mx = fx + Math.sin(t * 4.5 + m * 2.1) * (2.5 + cycle * 2.8);
+          const my = fy - 4 - cycle * 16;
+          g.globalAlpha = Math.max(0, (1 - cycle) * 0.9);
+          g.fillStyle = m % 2 === 0 ? '#bae6fd' : '#38bdf8';
+          g.fillRect(Math.round(mx), Math.round(my), 1.5, 1.5);
+        }
+        g.restore();
+      },
+    });
+  }
+
   if (state.flags?.poe_state === 'companion' && state.poeCompanion) {
     const comp = state.poeCompanion;
     renderQueue.push({
@@ -850,4 +916,115 @@ export function renderDepthSortedEntitiesAndProps(
   for (const item of renderQueue) {
     item.draw();
   }
+}
+
+/**
+ * Renders a live 2.5D model preview of any registered enemy archetype (`enemyType`) at `(cx, cy)`
+ * using the exact same `drawEnemyEquipmentMounts25D` + `drawBase64Sprite` / `def.render25D` pipeline
+ * used on the battlefield, replacing placeholder circles in the Pilot Codex Bestiary.
+ */
+export function drawEnemyModelPreview(
+  g: CanvasRenderingContext2D,
+  enemyType: string,
+  cx: number,
+  cy: number,
+  t: number = 0,
+  state?: OrionState
+): boolean {
+  const def = getEnemyDefinition(enemyType);
+  if (!def) return false;
+
+  const syntheticEnemy: EnemyEntity = {
+    id: -1,
+    type: def.type,
+    name: def.name,
+    x: cx,
+    y: cy,
+    z: 0,
+    vx: 0,
+    vy: 0,
+    vz: 0,
+    dir: 'S',
+    state: 'idle',
+    stateTimer: 0,
+    stateMaxTimer: Math.max(0.1, def.tellDurationSec || 0.45),
+    attackCd: 0,
+    stun: 0,
+    hurt: 0,
+    t,
+    emissiveColor: def.emissiveColor || '#f43f5e',
+    faction: def.faction || 'hostile',
+    damage: def.damage,
+    damageType: def.damageType,
+    speed: def.speed,
+    baseWeight: 100,
+    stability: 45,
+    shields: {
+      type: def.shields.type,
+      capacity: def.shields.capacity,
+      maxCapacity: def.shields.capacity,
+      overloaded: false,
+      overloadTimer: 0,
+      rechargeDelay: 0,
+    },
+    armor: {
+      type: def.armor.type,
+      threshold: def.armor.threshold,
+      rating: def.armor.rating,
+      durability: def.armor.durability,
+      maxDurability: def.armor.durability,
+    },
+    frame: {
+      integrity: def.frameIntegrity,
+      maxIntegrity: def.frameIntegrity,
+      state: 'Operational',
+    },
+    isSubmerged: false,
+    bossPhase: 1,
+    equipmentLoadout: def.equipmentLoadout,
+  };
+
+  const previewState: OrionState = state
+    ? ({
+        ...state,
+        x: cx,
+        y: cy + 20,
+        t,
+      } as OrionState)
+    : ({
+        x: cx,
+        y: cy + 20,
+        z: 0,
+        t,
+        flags: {},
+      } as unknown as OrionState);
+
+  g.save();
+  // Ground shadow directly beneath the enemy feet
+  g.fillStyle = 'rgba(2, 6, 23, 0.58)';
+  g.beginPath();
+  g.ellipse(cx, cy + 1, 8, 3.6, 0, 0, Math.PI * 2);
+  g.fill();
+
+  drawEnemyEquipmentMounts25D(g, previewState, syntheticEnemy, cy, 'behindBody', false);
+
+  const drewSprite = drawBase64Sprite(g, def.sprite, cx, cy, t, {
+    dir: 'S',
+    stateName: 'idle',
+    isHurt: false,
+    defaultAnchor: 'bottom-center',
+  });
+
+  if (!drewSprite) {
+    if (def.render25D) {
+      def.render25D(g, syntheticEnemy, previewState, cy, false, false);
+    } else {
+      g.fillStyle = syntheticEnemy.emissiveColor || '#f43f5e';
+      g.fillRect(cx - 5, cy - 14, 10, 14);
+    }
+  }
+
+  drawEnemyEquipmentMounts25D(g, previewState, syntheticEnemy, cy, 'inFrontOfBody', false);
+  g.restore();
+  return true;
 }

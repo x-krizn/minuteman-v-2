@@ -13,7 +13,7 @@ import {
   TILE_SIZE,
 } from '../../constants';
 import { getTileDefinition } from '../../database/world';
-import { parseBogDungeonRoomCoord } from '../../database/world/overworld/belldor/outskirts/the_bog/map_sunken_crypt_dungeon';
+import { parseBogDungeonRoomCoord } from '../../database/world/overworld/topology';
 import {
   MiniDungeonRuleSpec,
   OrionCombatContext,
@@ -53,19 +53,57 @@ export function findMiniDungeonSpecForCoord(
   return undefined;
 }
 
+function isPilotOutsideComplexGate(state: OrionState): boolean {
+  if (!isChunkedExpanseRoom(state.room)) return false;
+  const gx = Math.floor(state.x / TILE_SIZE);
+  const gy = Math.floor(state.y / TILE_SIZE);
+  const complexes = getBogMiniDungeonComplexSpecs();
+  for (const complex of complexes) {
+    if (
+      gx >= complex.vestibuleMinGx &&
+      gx <= complex.vestibuleMaxGx &&
+      gy >= complex.vestibuleMinGy &&
+      gy <= complex.vestibuleMaxGy
+    ) {
+      if (complex.entryDir === 'N' && gy <= complex.gateFixedCoord) {
+        return true;
+      }
+      if (complex.entryDir === 'W' && gx <= complex.gateFixedCoord) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 /**
  * Computes the canonical local-area scope key governing Shrine persistence for the pilot's current position:
- * - Inside any multi-room or single-room `miniDungeonSpec` (including internal Unified Bog walled corridors):
- *   returns `mini:<miniDungeonId>` so the entrance Shrine remains active across the entire mini-dungeon and boss room,
- *   and extinguishes the instant the pilot exits back to the overworld.
- * - Outside a `miniDungeonSpec` (e.g. standalone boss chamber in a multi-floor dungeon):
- *   returns `room:<effectiveRoom>` so the Shrine stays active strictly while inside that local room.
+ * - Inside any multi-floor dungeon (`dng_looping`, `dng_linear`, `dng_roundhouse`, `dng_undercroft`, `dng_albion_prison`, plus `2,1` Lady of the Lake Arena):
+ *   returns `dungeon:<dungeonId>` so the B1F Entry Shrine remains active across intermediate floors until superseded by a Boss Door Shrine or exited to the overworld.
+ * - Inside any walled Bog Mini-Dungeon Complex (once past its vestibule entry gate `'G'`):
+ *   returns `mini:<miniDungeonId>` so the inner Entry Shrine stays active until superseded by the Boss Door Shrine or exited back outside.
+ * - Outside those complexes: returns `room:<effectiveRoom>`.
  */
 export function resolveLocalShrineScopeKey(
   state: OrionState,
   effectiveRoomOverride?: string
 ): string {
   const effRoom = effectiveRoomOverride || getEffectiveRoomCoord(state);
+
+  if (effRoom === '2,1' || state.room === '2,1') {
+    return 'dungeon:dng_undercroft';
+  }
+
+  const dngCell =
+    parseBogDungeonRoomCoord(effRoom) || parseBogDungeonRoomCoord(state.room);
+  if (dngCell) {
+    return `dungeon:${dngCell.dungeonId}`;
+  }
+
+  // On the Unified Bog expanse, do not activate a mini-dungeon scope while still standing outside its vestibule gate
+  if (isPilotOutsideComplexGate(state)) {
+    return `room:${effRoom}`;
+  }
 
   const specByEff =
     findMiniDungeonSpecForCoord(effRoom) ||
@@ -98,12 +136,6 @@ export function resolveLocalShrineScopeKey(
     }
   }
 
-  const dngCell =
-    parseBogDungeonRoomCoord(effRoom) || parseBogDungeonRoomCoord(state.room);
-  if (dngCell) {
-    return `dungeon:${dngCell.dungeonId}:f${dngCell.floor}`;
-  }
-
   return `room:${effRoom}`;
 }
 
@@ -131,6 +163,9 @@ function findSafeRespawnPxNearShrine(
   ty: number,
   state: OrionState
 ): { x: number; y: number } {
+  const rows = roomGrid.length;
+  const cols = roomGrid[0]?.length || 0;
+  const isExpanse = isChunkedExpanseRoom(state.room);
   const offsets: Array<[number, number]> = [
     [0, 1],
     [1, 0],
@@ -140,19 +175,56 @@ function findSafeRespawnPxNearShrine(
     [-1, 1],
     [1, -1],
     [-1, -1],
+    [0, 2],
+    [2, 0],
+    [-2, 0],
+    [0, -2],
   ];
-  for (const [dx, dy] of offsets) {
+
+  let best: { x: number; y: number; score: number } | null = null;
+  for (let idx = 0; idx < offsets.length; idx++) {
+    const [dx, dy] = offsets[idx];
     const nx = tx + dx;
     const ny = ty + dy;
+    if (nx < 0 || ny < 0 || ny >= rows || nx >= cols) continue;
+    // Never respawn directly on a non-expanse room perimeter exit edge
+    if (!isExpanse && (nx === 0 || ny === 0 || nx === cols - 1 || ny === rows - 1)) {
+      continue;
+    }
     const ch = roomGrid[ny]?.[nx];
-    if (!ch) continue;
+    if (!ch || ch === 'G' || ch === 'H' || ch === 'L' || ch === 'Q') continue;
     const def = getTileDefinition(ch, state.biomeId);
-    if (!def.solid && !def.isChasm && !def.isWater && !def.isMud) {
-      return {
+    if (def.solid || def.isChasm || def.isWater || def.isMud) continue;
+
+    // On the Unified Bog expanse, never land outside or on a mini-dungeon vestibule gate
+    if (isExpanse) {
+      let outsideGate = false;
+      for (const complex of getBogMiniDungeonComplexSpecs()) {
+        if (
+          nx >= complex.vestibuleMinGx &&
+          nx <= complex.vestibuleMaxGx &&
+          ny >= complex.vestibuleMinGy &&
+          ny <= complex.vestibuleMaxGy
+        ) {
+          if (complex.entryDir === 'N' && ny <= complex.gateFixedCoord) outsideGate = true;
+          if (complex.entryDir === 'W' && nx <= complex.gateFixedCoord) outsideGate = true;
+        }
+      }
+      if (outsideGate) continue;
+    }
+
+    const score = (Math.abs(dx) + Math.abs(dy)) * 10 + idx;
+    if (!best || score < best.score) {
+      best = {
         x: nx * TILE_SIZE + 8,
         y: ny * TILE_SIZE + 8,
+        score,
       };
     }
+  }
+
+  if (best) {
+    return { x: best.x, y: best.y };
   }
   return {
     x: Math.round(state.x),
@@ -165,6 +237,11 @@ function findLocalShrineTileInCurrentRoom(
   state: OrionState
 ): { tx: number; ty: number } | null {
   if (!roomGrid || roomGrid.length === 0) return null;
+
+  // Never auto-kindle an inner mini-dungeon Shrine while still outside its entry gate
+  if (isPilotOutsideComplexGate(state)) {
+    return null;
+  }
 
   let minTx = 0;
   let maxTx = (roomGrid[0]?.length || 1) - 1;

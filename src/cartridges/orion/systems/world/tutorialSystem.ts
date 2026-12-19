@@ -90,6 +90,13 @@ import {
   syncLocalAreaShrineOnMove,
 } from './shrineSystem';
 import {
+  ensureDungeonProgress,
+  getDungeonCurrentDepth,
+  markDungeonCompletionOnBossDefeat,
+  recordLitLanternPin,
+  resetSingleDungeonProgress,
+} from './dungeonProgressSystem';
+import {
   getDungeonMapSpec,
   isBogSunkenCryptDungeonRoom,
   parseBogDungeonRoomCoord,
@@ -100,13 +107,25 @@ import {
   getBogMiniDungeonComplexSpecs,
   hibernateAllActiveExpanseEnemies,
   isChunkedExpanseRoom,
+  stitchLitLanternLocationsIntoExpanseGrid,
   SUNKEN_BOG_EXPANSE_ROOM_ID,
   updateChunkedRoomStreaming,
 } from './chunkStreamingSystem';
+import {
+  findNearbyBossReturnFlame,
+  returnToEntranceViaBossFlame,
+} from './bossFlameSystem';
 
 function hasPoeCompanionForLantern(state: OrionState): boolean {
   return hasPoeCompanionActive(state);
 }
+
+const LOOTABLE_INSPECT_TARGET_TYPES = new Set<string>(['chest', 'cache', 'scout']);
+
+/**
+ * Probability (`35%`) that opening a previously inspected lootable container yields 1 extra bonus item.
+ */
+export const INSPECT_LOOTABLE_BONUS_CHANCE = 0.35;
 
 /**
  * Extensible hook for future inspection-quality feats that grant greater rewards or deeper insights
@@ -119,13 +138,68 @@ export function evaluateInspectionFeatBonus(
   return null;
 }
 
+/**
+ * Rolls the once-per-lootable `35%` Inspect bonus item when an inspected chest, cache, or fallen scout is opened.
+ * Respects the chest rule (chests never drop health/repair flasks) and awards 1 contextual item via `addOrionInventoryItem`.
+ */
+export function rollInspectedLootableBonusItem(
+  state: OrionState,
+  lootableKeys: string[],
+  isChest: boolean,
+  rng: () => number = Math.random
+): { itemId: string; displayName: string } | null {
+  const inspectedMap = state.inspectedLootables;
+  if (!inspectedMap) return null;
+  const matchedKey = lootableKeys.find((k) => Boolean(k && inspectedMap[k]));
+  if (!matchedKey) return null;
+
+  if (rng() >= INSPECT_LOOTABLE_BONUS_CHANCE) {
+    return null;
+  }
+
+  const traitGemByLine: Record<string, [string, string]> = {
+    Warrior: ['spinel', 'hematite'],
+    Marauder: ['carnelian', 'hematite'],
+    Guardian: ['titanite', 'moonstone'],
+    Cleric: ['demantoid', 'moonstone'],
+    Wizard: ['kyanite', 'rubellite'],
+    Rogue: ['charoite', 'rubellite'],
+  };
+  const [traitGem, reactorGem] = traitGemByLine[state.traitLine] || ['spinel', 'hematite'];
+  const gemPool = [
+    traitGem,
+    reactorGem,
+    ...GEMSTONE_CATALOG.map((g) => g.id),
+  ];
+  const supplyPool = isChest
+    ? ['moonstone', 'titanite', 'kyanite', 'charoite']
+    : ['grail_water', 'demantoid_flask', 'spinel_flask', 'kyanite_flask'];
+
+  const rollPool = rng() < 0.65 ? gemPool : supplyPool;
+  const idx = Math.floor(rng() * rollPool.length) % rollPool.length;
+  const itemId = rollPool[idx] || traitGem;
+  const gemDef = GEMSTONE_CATALOG.find((g) => g.id === itemId);
+  const displayName =
+    gemDef?.name ||
+    itemId
+      .replace(/_/g, ' ')
+      .replace(/\b\w/g, (c) => c.toUpperCase());
+
+  addOrionInventoryItem(state, itemId, 1, displayName);
+  return { itemId, displayName };
+}
+
 function filterContextMenuInspectOption(
   state: OrionState,
   targetType: string,
+  targetKey: string | undefined,
   options: Array<{ id: string; label: string }>
 ): Array<{ id: string; label: string }> {
-  if (state.inspectedObjects?.[targetType]) {
-    return options.filter((opt) => opt.id !== 'inspect');
+  if (LOOTABLE_INSPECT_TARGET_TYPES.has(targetType)) {
+    if (targetKey && state.inspectedLootables?.[targetKey]) {
+      return options.filter((opt) => opt.id !== 'inspect');
+    }
+    return options;
   }
   return options;
 }
@@ -245,83 +319,73 @@ function activateLocalRoomSwitchMechanisms(
 }
 
 /**
- * Clears room clear flags, gate unlocks, and multi-floor puzzle flags for multi-floor dungeon rooms.
- * When `preserveLootedCaches` is `true` (e.g. on player death), opened treasure chests remain looted while switches, doors, and enemies reset.
+ * Clears room clear flags, gate unlocks, and multi-floor puzzle flags for a single dungeon (`dungeonId`, defaulting to `'dng_looping'`).
+ * Leaves every other dungeon's cleared rooms, switches, and Descent depths completely isolated.
+ * When `preserveLootedCaches` is `true`, opened treasure chests remain looted while switches, doors, and enemies reset.
  */
 export function resetBogSunkenCryptDungeonProgress(
   state: OrionState,
   rooms?: Record<string, string[]>,
-  options?: { preserveLootedCaches?: boolean }
+  options?: { preserveLootedCaches?: boolean; dungeonId?: string }
 ): void {
-  const preserveLootedCaches = Boolean(options?.preserveLootedCaches);
-  const isDungeonRoomKey = (k: string): boolean =>
-    k.startsWith('dng_') || k.startsWith('und_') || k.startsWith('prison_');
-  if (state.clearedRooms) {
-    for (const key of Object.keys(state.clearedRooms)) {
-      if (isDungeonRoomKey(key)) {
-        delete state.clearedRooms[key];
+  resetSingleDungeonProgress(
+    state,
+    rooms,
+    options?.dungeonId || 'dng_looping',
+    { preserveLootedCaches: options?.preserveLootedCaches }
+  );
+}
+
+function findDungeonConduitArrivalPx(roomGrid: string[] | undefined): { x: number; y: number } {
+  if (!roomGrid || roomGrid.length === 0) {
+    return { x: 88, y: 88 };
+  }
+  const rows = roomGrid.length;
+  const cols = roomGrid[0]?.length || 16;
+  const isWalkable = (tx: number, ty: number): boolean => {
+    if (tx <= 0 || ty <= 0 || tx >= cols - 1 || ty >= rows - 1) return false;
+    const ch = roomGrid[ty]?.[tx];
+    return ch === '.' || ch === ':' || ch === ';' || ch === ',' || ch === 'H';
+  };
+  let qx = -1;
+  let qy = -1;
+  for (let y = 1; y < rows - 1 && qx < 0; y++) {
+    for (let x = 1; x < cols - 1; x++) {
+      if (roomGrid[y]?.[x] === 'Q') {
+        qx = x;
+        qy = y;
+        break;
       }
     }
   }
-  if (state.lootedCaches) {
-    for (const key of Object.keys(state.lootedCaches)) {
-      if (preserveLootedCaches) {
-        if (
-          key.startsWith('switch:dng_') ||
-          key.startsWith('switch:und_') ||
-          key.startsWith('switch:prison_')
-        ) {
-          delete state.lootedCaches[key];
-        }
-      } else if (
-        isDungeonRoomKey(key) ||
-        key.includes(':dng_') ||
-        key.includes(':und_') ||
-        key.includes(':prison_')
-      ) {
-        delete state.lootedCaches[key];
+  if (qx >= 0 && qy >= 0) {
+    const offsets: Array<[number, number]> = [
+      [0, 1],
+      [1, 0],
+      [-1, 0],
+      [0, -1],
+      [1, 1],
+      [-1, 1],
+      [1, -1],
+      [-1, -1],
+    ];
+    for (const [dx, dy] of offsets) {
+      if (isWalkable(qx + dx, qy + dy)) {
+        return {
+          x: (qx + dx) * TILE_SIZE + 8,
+          y: (qy + dy) * TILE_SIZE + 8,
+        };
       }
     }
+    return { x: qx * TILE_SIZE + 8, y: qy * TILE_SIZE + 8 };
   }
-  if (state.unlockedGates) {
-    for (const key of Object.keys(state.unlockedGates)) {
-      if (isDungeonRoomKey(key)) {
-        delete state.unlockedGates[key];
-      }
-    }
-  }
-  if (state.flags) {
-    delete state.flags.dng_loop_f4_boss_key;
-    delete state.flags.dng_loop_f2_room_unlocked;
-    delete state.flags.dng_loop_f3_puzzle_solved;
-    delete state.flags.dng_f3_sw_1;
-    delete state.flags.dng_f3_sw_2;
-    delete state.flags.dng_f3_sw_3;
-    for (const flagKey of Object.keys(state.flags)) {
-      if (
-        flagKey.startsWith('desync_lock:dng_') ||
-        flagKey.startsWith('switch_cache_revealed:dng_') ||
-        flagKey.startsWith('desync_lock:und_') ||
-        flagKey.startsWith('switch_cache_revealed:und_') ||
-        flagKey.startsWith('desync_lock:prison_') ||
-        flagKey.startsWith('switch_cache_revealed:prison_')
-      ) {
-        delete state.flags[flagKey];
-      }
-    }
-  }
-  if (rooms) {
-    for (const key of Object.keys(ORION_TUTORIAL_ROOMS)) {
-      if (isDungeonRoomKey(key)) {
-        rooms[key] = [...ORION_TUTORIAL_ROOMS[key]];
-      }
-    }
-  }
+  return { x: 88, y: 88 };
 }
 
 /**
- * Enters or transitions to a specific dungeon room coordinate across Looping (`dng_looping`), Linear (`dng_linear`), or Roundhouse (`dng_roundhouse`) dungeons.
- * Preserves floor progress when traversing two-way floor conduits (`resetFloors = false`), and resets floors on a fresh dive or `Depth + 1` (`resetFloors = true`).
+ * Enters or transitions to a specific dungeon room coordinate across Fixed-Depth Dungeons (`dng_looping`, `dng_undercroft`, `dng_albion_prison`)
+ * and Escalating Descents (`dng_linear`, `dng_roundhouse`).
+ * Tracks every dungeon independently and preserves all combat resources (HP, armor, shields, energy, heat, ammo, cooldowns) across floor transitions.
  */
 export function enterDungeonRoomByCoord(
   rooms: Record<string, string[]>,
@@ -337,43 +401,44 @@ export function enterDungeonRoomByCoord(
   state.flags = state.flags || {};
   const dngCell = parseBogDungeonRoomCoord(targetRoomCoord);
   const dungeonId = dngCell?.dungeonId || 'dng_looping';
+  const dngSpec = getDungeonMapSpec(dungeonId);
+  const entry = ensureDungeonProgress(state, dungeonId);
   const targetFloor = dngCell?.floor || 1;
-  const clampedDepth = Math.max(1, Math.round(depthCycle));
+  const clampedDepth =
+    dngSpec.mode === 'descent'
+      ? Math.max(1, Math.min(entry.maxUnlockedDepth, Math.round(depthCycle || 1)))
+      : 1;
+
+  const currentEff = getEffectiveRoomCoord(state);
+  if (!isBogSunkenCryptDungeonRoom(currentEff)) {
+    entry.surfaceReturnRoom = currentEff;
+    state.flags.dungeon_surface_return_room = currentEff;
+  }
+
+  entry.currentFloor = targetFloor;
+  entry.currentDepth = clampedDepth;
 
   state.flags.dng_active_id = dungeonId;
   state.flags[`dng_depth_${dungeonId}`] = clampedDepth;
   state.flags[`dng_floor_${dungeonId}`] = targetFloor;
-  state.flags.bog_dungeon_loop = clampedDepth;
-  const currentEff = getEffectiveRoomCoord(state);
-  if (!isBogSunkenCryptDungeonRoom(currentEff)) {
-    state.flags.dungeon_surface_return_room = currentEff;
-  }
-  state.flags.bog_dungeon_floor = targetFloor;
-  const prevMaxLoop = Number(state.flags.bog_dungeon_max_loop || 1);
-  if (clampedDepth > prevMaxLoop) {
-    state.flags.bog_dungeon_max_loop = clampedDepth;
-  }
 
   if (resetFloors) {
-    resetBogSunkenCryptDungeonProgress(state, rooms);
+    resetSingleDungeonProgress(state, rooms, dungeonId, { preserveLootedCaches: true });
+    entry.currentFloor = targetFloor;
+    entry.currentDepth = clampedDepth;
   }
 
   if (!rooms[targetRoomCoord] && ORION_TUTORIAL_ROOMS[targetRoomCoord]) {
     rooms[targetRoomCoord] = [...ORION_TUTORIAL_ROOMS[targetRoomCoord]];
   }
 
-  state.frame.integrity = state.frame.maxIntegrity || 200;
-  state.frame.state = 'Operational';
-  state.armor.durability = state.armor.maxDurability;
-  state.shields.capacity = state.shields.maxCapacity;
-  state.shields.overloaded = false;
-  state.heat = 0;
+  const spawnPx = findDungeonConduitArrivalPx(rooms[targetRoomCoord]);
 
   state.room = targetRoomCoord;
   state.rx = 10 + targetFloor;
   state.ry = (dngCell?.floorRow || 0) + 1;
-  state.x = 88;
-  state.y = 88;
+  state.x = spawnPx.x;
+  state.y = spawnPx.y;
   state.z = 0;
   state.vz = 0;
   state.vx = 0;
@@ -394,13 +459,13 @@ export function enterDungeonRoomByCoord(
   syncLocalAreaShrineOnMove(rooms, state, ctx);
   soundSystem.playPowerup();
 
-  const dngSpec = getDungeonMapSpec(dungeonId);
   const floorDef = dngSpec.floors.find((f) => f.floor === targetFloor);
   const floorTitle = floorDef?.title.toUpperCase() || `B${targetFloor}F`;
+  const depthTag = dngSpec.mode === 'descent' ? ` [DEPTH ${clampedDepth}]` : '';
   const msg =
-    resetFloors && clampedDepth > 1
-      ? `DUNGEON DEPTH ${clampedDepth} ENGAGED -> ${dngSpec.name.toUpperCase()} · ${floorTitle}`
-      : `${dngSpec.name.toUpperCase()} -> ${floorTitle} · ROOM [${(dngCell?.cellLabel || '1').toUpperCase()}] [DEPTH ${clampedDepth}]`;
+    resetFloors && dngSpec.mode === 'descent' && clampedDepth > 1
+      ? `DESCENT DEPTH ${clampedDepth} ENGAGED -> ${dngSpec.name.toUpperCase()} · ${floorTitle}`
+      : `${dngSpec.name.toUpperCase()} -> ${floorTitle} · ROOM [${(dngCell?.cellLabel || '1').toUpperCase()}]${depthTag}`;
   if (ctx) {
     ctx.say(msg);
   } else {
@@ -412,7 +477,8 @@ export function enterDungeonRoomByCoord(
 }
 
 /**
- * Extracts the pilot from the Sunken Bog Crypts Looping Dungeon back to the surface conduit they entered from (defaulting to `'3,2'`).
+ * Extracts the pilot from a multi-floor dungeon or descent back to the surface conduit they entered from.
+ * Preserves current combat stats (HP, armor, shields, energy, heat) without free healing.
  */
 export function extractFromBogSunkenCryptToCampfire(
   rooms: Record<string, string[]>,
@@ -420,23 +486,23 @@ export function extractFromBogSunkenCryptToCampfire(
   ctx?: OrionCombatContext
 ): boolean {
   const activeDngCell = parseBogDungeonRoomCoord(getEffectiveRoomCoord(state));
+  const activeEntry = activeDngCell
+    ? ensureDungeonProgress(state, activeDngCell.dungeonId)
+    : null;
   const fallbackSurface = activeDngCell
     ? getDungeonMapSpec(activeDngCell.dungeonId).surfaceRoomCoord || '4,2'
     : '4,2';
-  const returnCoord = String(state.flags?.dungeon_surface_return_room || fallbackSurface);
+  const returnCoord = String(
+    activeEntry?.surfaceReturnRoom ||
+      state.flags?.dungeon_surface_return_room ||
+      fallbackSurface
+  );
   const placement = getUnifiedBogRoomPlacement(returnCoord);
   const targetGrid = ORION_TUTORIAL_ROOMS[returnCoord] || rooms[returnCoord];
   const { cols, rows, widthPx, heightPx } = getRoomDimensions(targetGrid);
   const localX = Math.round((widthPx || 160) * 0.5);
   const localY = Math.round((heightPx || 144) * 0.5);
   const unifiedPos = convertBogRoomPosToUnifiedPx(returnCoord, localX, localY, cols, rows);
-
-  state.frame.integrity = state.frame.maxIntegrity || 200;
-  state.frame.state = 'Operational';
-  state.armor.durability = state.armor.maxDurability;
-  state.shields.capacity = state.shields.maxCapacity;
-  state.shields.overloaded = false;
-  state.heat = 0;
 
   if (placement) {
     state.room = SUNKEN_BOG_EXPANSE_ROOM_ID;
@@ -475,8 +541,11 @@ export function extractFromBogSunkenCryptToCampfire(
     spawnRoomEnemies(rooms, state);
   }
   soundSystem.playPowerup();
-  const loopCycle = Math.max(1, Number(state.flags?.bog_dungeon_loop || 1));
-  const msg = `EXTRACTED VIA CONDUIT -> [${returnCoord}] (DEPTH ${loopCycle} SPOILS SECURED)`;
+  const isDescent = activeDngCell?.mode === 'descent';
+  const depthTag = isDescent
+    ? ` (DEPTH ${getDungeonCurrentDepth(state, activeDngCell.dungeonId)} SPOILS SECURED)`
+    : ' (DUNGEON SPOILS SECURED)';
+  const msg = `EXTRACTED VIA CONDUIT -> [${returnCoord}]${depthTag}`;
   if (ctx) {
     ctx.say(msg);
   } else {
@@ -699,6 +768,7 @@ export function checkWorldInteractivePrompt(
   const nearbyPoe = state.enemies.find(
     (e) => e.type === 'bog_poe' && Math.hypot(e.x - state.x, e.y - state.y) < 26
   );
+  const nearbyBossFlame = findNearbyBossReturnFlame(state, 22);
   const nearbyCalmNpc = state.enemies.find(
     (e) =>
       e.type === 'town_npc' &&
@@ -711,6 +781,11 @@ export function checkWorldInteractivePrompt(
     candidateText = '[A] SPEAK';
     candidateWx = nearbyPoe.x;
     candidateWy = nearbyPoe.y;
+  } else if (nearbyBossFlame) {
+    candidateKey = `${state.room}:boss_flame:${nearbyBossFlame.effectiveRoom}`;
+    candidateText = '[A] RETURN TO ENTRANCE';
+    candidateWx = nearbyBossFlame.x;
+    candidateWy = nearbyBossFlame.y;
   } else if (facingTile === 'L' || currentTile === 'L') {
     const lTx = isFacingTargetTile('L') ? ax : tx;
     const lTy = isFacingTargetTile('L') ? ay : ty;
@@ -773,9 +848,12 @@ export function checkWorldInteractivePrompt(
     candidateWy = qTy * TILE_SIZE + 8;
     candidateKey = `${effectiveRoom}:Q`;
     const dngInfo = parseBogDungeonRoomCoord(effectiveRoom);
-    if (effectiveRoom === '3,2' || effectiveRoom === '4,2') {
-      candidateText =
-        effectiveRoom === '4,2' ? '[A] CRYPT DUNGEON CONDUIT' : '[A] DUNGEON CONDUIT';
+    if (effectiveRoom === '4,2') {
+      candidateText = '[A] CATHEDRAL CRYPTS CONDUIT';
+    } else if (effectiveRoom === '9,-1') {
+      candidateText = '[A] SUNKEN SPIRE DESCENT';
+    } else if (effectiveRoom === '8,1') {
+      candidateText = '[A] CATHEDRAL RING DESCENT';
     } else if (dngInfo) {
       if (dngInfo.isFinalRoom) {
         candidateText = '[A] DEPTH / EXTRACT CONDUIT';
@@ -919,12 +997,9 @@ export function checkWorldInteractivePrompt(
     const mTy = isFacingTargetTile('M') ? ay : ty;
     candidateWx = mTx * TILE_SIZE + 8;
     candidateWy = mTy * TILE_SIZE + 8;
-    if (effectiveRoom === '3,2' || effectiveRoom === '4,2') {
+    if (effectiveRoom === '4,2') {
       candidateKey = `${effectiveRoom}:dungeon_vestibule_door`;
-      candidateText =
-        effectiveRoom === '4,2'
-          ? '[A] ENTER CRYPT DUNGEON VESTIBULE'
-          : '[A] ENTER DUNGEON VESTIBULE';
+      candidateText = '[A] ENTER CRYPT DUNGEON VESTIBULE';
     } else if (effectiveRoom === '2,2' && isChunkedExpanseRoom(state.room)) {
       candidateKey = '2,2:cathedral_north_nave_door';
       candidateText = '[A] ENTER CATHEDRAL NAVE';
@@ -1061,11 +1136,15 @@ export function performDirectWorldInteraction(
       const lcy = Math.floor(ly / 9);
       state.litChunkLanterns[`${lcx},${lcy}`] = true;
     }
+    recordLitLanternPin(state, state.room, effectiveRoom, lx, ly);
+    if (isChunkedExpanseRoom(state.room)) {
+      stitchLitLanternLocationsIntoExpanseGrid(rooms, state);
+    }
     // Lanterns are permanent exploration place-markers only — never respawn anchors
     state.lanternAnchor = null;
     soundSystem.playPowerup();
     ctx.say(
-      'POE KINDLED THE LANTERN — LOCATION PERMANENTLY MARKED. INTERACT AGAIN TO RETURN TO YOUR LAST CAMPFIRE.'
+      'POE KINDLED THE LANTERN — LOCATION PERMANENTLY PINNED ON MINI-MAP. INTERACT AGAIN TO RETURN TO YOUR LAST CAMPFIRE.'
     );
     saveOrionGame(state);
     notifyOrionStateChange();
@@ -1190,21 +1269,21 @@ export function performDirectWorldInteraction(
   }
 
   if (currentTile === 'Q' || facingTile === 'Q') {
-    if (effectiveRoom === '3,2' || effectiveRoom === '4,2') {
-      const currentLoop = Math.max(1, Number(state.flags?.bog_dungeon_loop || 1));
-      return enterDungeonRoomByCoord(rooms, state, 'dng_f1_r1', currentLoop, true, ctx);
+    if (effectiveRoom === '4,2') {
+      return enterDungeonRoomByCoord(rooms, state, 'dng_f1_r1', 1, true, ctx);
+    }
+    if (effectiveRoom === '9,-1') {
+      const spireDepth = getDungeonCurrentDepth(state, 'dng_linear');
+      return enterDungeonRoomByCoord(rooms, state, 'dng_lin_f1_1', spireDepth, true, ctx);
+    }
+    if (effectiveRoom === '8,1') {
+      const ringDepth = getDungeonCurrentDepth(state, 'dng_roundhouse');
+      return enterDungeonRoomByCoord(rooms, state, 'dng_rnd_f1_a', ringDepth, true, ctx);
     }
 
     const dngInfo = parseBogDungeonRoomCoord(effectiveRoom);
     if (dngInfo) {
-      const currentDepth = Math.max(
-        1,
-        Number(
-          state.flags?.[`dng_depth_${dngInfo.dungeonId}`] ||
-            state.flags?.bog_dungeon_loop ||
-            1
-        )
-      );
+      const currentDepth = getDungeonCurrentDepth(state, dngInfo.dungeonId);
       const hostileRemaining = state.enemies.some(
         (e) => e.faction !== 'poe' && e.faction !== 'npc'
       );
@@ -1217,16 +1296,20 @@ export function performDirectWorldInteraction(
         return true;
       }
       if (dngInfo.isFinalRoom) {
-        const firstRoom =
-          getDungeonMapSpec(dngInfo.dungeonId).floors[0]?.rooms[0]?.coord || 'dng_f1_r1';
-        return enterDungeonRoomByCoord(
-          rooms,
-          state,
-          firstRoom,
-          currentDepth + 1,
-          true,
-          ctx
-        );
+        markDungeonCompletionOnBossDefeat(state, dngInfo.dungeonId, ctx);
+        if (dngInfo.mode === 'descent') {
+          const firstRoom =
+            getDungeonMapSpec(dngInfo.dungeonId).floors[0]?.rooms[0]?.coord || 'dng_lin_f1_1';
+          return enterDungeonRoomByCoord(
+            rooms,
+            state,
+            firstRoom,
+            currentDepth + 1,
+            true,
+            ctx
+          );
+        }
+        return extractFromBogSunkenCryptToCampfire(rooms, state, ctx);
       }
       if (dngInfo.descendTargetCoord) {
         return enterDungeonRoomByCoord(
@@ -1353,16 +1436,26 @@ export function performDirectWorldInteraction(
   }
 
   if (facingTile === 'S' || currentTile === 'S') {
+    const sx = targetOverride?.tx !== undefined ? targetOverride.tx : facingTile === 'S' ? ax : tx;
+    const sy = targetOverride?.ty !== undefined ? targetOverride.ty : facingTile === 'S' ? ay : ty;
     const scoutKey = `scout:${effectiveRoom}`;
     if (!state.lootedCaches[scoutKey]) {
       state.lootedCaches[scoutKey] = true;
       state.hasBoosterKit = true;
       unlockLevel2SecondaryWeapon(state);
       unlockEquipmentItem(state, 'khopesh');
-      addOrionInventoryItem(state, 'rusted_gate_key', 1);
-      addOrionInventoryItem(state, 'bedivere_list', 1);
-      addOrionInventoryItem(state, 'bedivere_numbered_list', 1);
-      addOrionInventoryItem(state, 'demantoid_flask', 1);
+      addOrionInventoryItem(state, 'rusted_gate_key', 1, 'Rusted Gate Key');
+      addOrionInventoryItem(state, 'bedivere_list', 1, 'Bedivere’s List');
+      addOrionInventoryItem(state, 'bedivere_numbered_list', 1, 'Numbered Relic List');
+      addOrionInventoryItem(state, 'demantoid_flask', 1, 'Demantoid Flask');
+      const inspectBonus = rollInspectedLootableBonusItem(
+        state,
+        [`${effectiveRoom}:S:${sx},${sy}`, `${state.room}:S:${sx},${sy}`],
+        false
+      );
+      if (inspectBonus) {
+        ctx.spawnParticles(sx * TILE_SIZE + 8, sy * TILE_SIZE + 4, 8, 8, '#fde047', '+1 INSPECT BONUS');
+      }
       setOrionFlag(state, 'scout_salvaged', true);
       state.flags.bedivere_list_collected = true;
       state.flags.bedivere_ring_choice = 'pending';
@@ -1371,14 +1464,17 @@ export function performDirectWorldInteraction(
       }
       syncStateGates(state);
       soundSystem.playPowerup();
+      const bonusSuffix = inspectBonus
+        ? ` · INSPECT BONUS: +1 ${inspectBonus.displayName.toUpperCase()}`
+        : '';
       ctx.say(
-        'FROM BEDIVERE’S CORPSE YOU RECOVER THE RUSTED GATE KEY, A CURVED BLADE, AND A NUMBERED VELLUM LIST OF THREE BOG KNIGHT RELICS.'
+        `FROM BEDIVERE’S CORPSE YOU RECOVER THE RUSTED GATE KEY, A CURVED BLADE, AND A NUMBERED VELLUM LIST OF THREE BOG KNIGHT RELICS.${bonusSuffix}`
       );
       notifyOrionStateChange();
       return true;
     } else if (state.flags.bedivere_ring_choice === 'pending') {
       state.flags.bedivere_ring_choice = 'taken';
-      addOrionInventoryItem(state, 'bedivere_ring', 1);
+      addOrionInventoryItem(state, 'bedivere_ring', 1, 'Sir Bedivere’s Signet Ring');
       soundSystem.playCoin();
       ctx.say('YOU PRY SIR BEDIVERE’S SILVER SIGNET RING FROM THE COLD IRON GAUNTLET.');
       notifyOrionStateChange();
@@ -1409,9 +1505,11 @@ export function performDirectWorldInteraction(
       const fogMetrics = isChunkedExpanseRoom(state.room)
         ? computeChunkFogMetrics(state)
         : null;
-      const dngLoopMult = isBogSunkenCryptDungeonRoom(effectiveRoom)
-        ? 1 + (Math.max(1, Number(state.flags?.bog_dungeon_loop || 1)) - 1) * 0.35
-        : 1;
+      const cacheDngCell = parseBogDungeonRoomCoord(effectiveRoom);
+      const dngLoopMult =
+        cacheDngCell && cacheDngCell.mode === 'descent'
+          ? 1 + (getDungeonCurrentDepth(state, cacheDngCell.dungeonId) - 1) * 0.35
+          : 1;
       const lootMult = (fogMetrics ? fogMetrics.lootMultiplier : 1) * dngLoopMult;
       const earnedScrap = Math.round(cacheDef.scrap * lootMult);
       state.salvageScrap += earnedScrap;
@@ -1461,9 +1559,19 @@ export function performDirectWorldInteraction(
         );
         if (nextBlueprint) {
           unlockArmorBlueprint(state, nextBlueprint.id);
-          addOrionInventoryItem(state, nextBlueprint.id, 1);
+          addOrionInventoryItem(state, nextBlueprint.id, 1, nextBlueprint.name);
           gearSuffix += ` · ${nextBlueprint.name.toUpperCase()}`;
         }
+      }
+
+      const inspectBonus = rollInspectedLootableBonusItem(
+        state,
+        [`${state.room}:cache:${cx},${cy}`, `${effectiveRoom}:cache:${cx},${cy}`],
+        isChest
+      );
+      if (inspectBonus) {
+        gearSuffix += ` · INSPECT BONUS: +1 ${inspectBonus.displayName.toUpperCase()}`;
+        ctx.spawnParticles(cx * TILE_SIZE + 8, cy * TILE_SIZE + 4, 8, 8, '#fde047', '+1 BONUS');
       }
 
       const baseToast = isChest
@@ -1553,12 +1661,17 @@ export function performDirectWorldInteraction(
       state.flags[`switch:${state.room}:${facingTile}:anim_t`] = state.t;
       state.flags[`switch:${state.room}:${facingTile}:anim_dir`] = '123';
       activateLocalRoomSwitchMechanisms(rooms, state, effectiveRoom, ax, ay);
+      const loopEntry = ensureDungeonProgress(state, 'dng_looping');
+      loopEntry.switchFlags[swFlag] = true;
       const solvedCount =
         (state.flags.dng_f3_sw_1 ? 1 : 0) +
         (state.flags.dng_f3_sw_2 ? 1 : 0) +
         (state.flags.dng_f3_sw_3 ? 1 : 0);
       if (solvedCount >= 3) {
         state.flags.dng_loop_f3_puzzle_solved = true;
+        loopEntry.switchFlags.dng_loop_f3_puzzle_solved = true;
+        loopEntry.unlockedGates['dng_f4_r3'] = true;
+        loopEntry.unlockedGates['dng_f4_r4'] = true;
         state.unlockedGates['dng_f4_r3'] = true;
         state.unlockedGates['dng_f4_r4'] = true;
         soundSystem.playPowerup();
@@ -1669,6 +1782,10 @@ export function performDirectWorldInteraction(
       state.lootedCaches[toggleKey] = true;
       state.flags[`${toggleKey}:anim_t`] = state.t;
       state.flags[`${toggleKey}:anim_dir`] = '123';
+      const loopEntry = ensureDungeonProgress(state, 'dng_looping');
+      loopEntry.switchFlags.dng_loop_f2_room_unlocked = true;
+      loopEntry.unlockedGates['dng_f3_r3'] = true;
+      loopEntry.unlockedGates['dng_f3_r4'] = true;
       state.flags.dng_loop_f2_room_unlocked = true;
       state.unlockedGates['dng_f3_r3'] = true;
       state.unlockedGates['dng_f3_r4'] = true;
@@ -1737,6 +1854,7 @@ export function performDirectWorldInteraction(
           state.poeCompanion.y = state.y - 10;
         }
         updateChunkedRoomStreaming(rooms, state, true);
+        syncLocalAreaShrineOnMove(rooms, state, ctx);
         soundSystem.playPowerup();
         ctx.say(matchedSpec.enterToast);
         notifyOrionStateChange();
@@ -2030,7 +2148,12 @@ export function executeWorldInteraction(
   ): boolean => {
     state.contextMenu = {
       ...menu,
-      options: filterContextMenuInspectOption(state, menu.targetType, menu.options),
+      options: filterContextMenuInspectOption(
+        state,
+        menu.targetType,
+        menu.targetKey,
+        menu.options
+      ),
     };
     return true;
   };
@@ -2079,6 +2202,27 @@ export function executeWorldInteraction(
     });
   }
 
+  const nearbyBossFlame = findNearbyBossReturnFlame(state, 22);
+  if (nearbyBossFlame) {
+    return openFilteredContextMenu({
+      title: 'AZURE RETURN FLAME',
+      accentColor: '#38bdf8',
+      targetType: 'boss_return_flame',
+      targetKey: `${state.room}:boss_flame:${nearbyBossFlame.effectiveRoom}`,
+      x: nearbyBossFlame.x,
+      y: nearbyBossFlame.y,
+      selectedIndex: 0,
+      options: [
+        {
+          id: `boss_flame_return:${nearbyBossFlame.effectiveRoom}`,
+          label: `Return to Entrance (${nearbyBossFlame.exitLabel})`,
+        },
+        { id: 'inspect', label: 'Inspect' },
+        { id: 'leave', label: 'Step Back' },
+      ],
+    });
+  }
+
   if (facingTile === 'L' || currentTile === 'L') {
     const lx = facingTile === 'L' ? ax : tx;
     const ly = facingTile === 'L' ? ay : ty;
@@ -2086,11 +2230,6 @@ export function executeWorldInteraction(
     const hasPoe = hasPoeCompanionForLantern(state);
     return openFilteredContextMenu({
       title: isLit ? 'LIT WAYFARER LANTERN' : 'UNLIT WAYFARER LANTERN',
-      subtitle: isLit
-        ? 'Permanent place-marker ("I have been here before"). Cannot be traveled to, but can return you to the last Campfire visited.'
-        : hasPoe
-          ? 'Your Poe companion hovers near the cold wick, ready to kindle a permanent place-marker and return beacon.'
-          : 'An unlit iron lantern cage. Only the living flame of a Poe companion can kindle its wick.',
       targetType: 'lantern',
       targetKey: `${effectiveRoom}:L:${lx},${ly}`,
       tx: lx,
@@ -2128,9 +2267,6 @@ export function executeWorldInteraction(
     const isActive = isShrineTileActive(state, hx, hy, effectiveRoom);
     return openFilteredContextMenu({
       title: isActive ? 'ACTIVE LOCAL SHRINE' : 'DORMANT SHRINE',
-      subtitle: isActive
-        ? 'Automatically kindled by your Poe companion. Respawn point only — remains active strictly while you stay in this local area.'
-        : 'A cold stone Shrine. Remains unlit until your Poe companion travels with you into this area.',
       targetType: 'shrine',
       targetKey: `${effectiveRoom}:H:${hx},${hy}`,
       tx: hx,
@@ -2290,26 +2426,11 @@ export function executeWorldInteraction(
     const qy = facingTile === 'Q' ? ay : ty;
     const dngInfo = parseBogDungeonRoomCoord(effectiveRoom);
 
-    if (
-      effectiveRoom === '3,2' ||
-      effectiveRoom === '4,2' ||
-      effectiveRoom === '2,1' ||
-      effectiveRoom === '8,-1' ||
-      effectiveRoom === '8,1' ||
-      effectiveRoom === '8,2' ||
-      effectiveRoom === '9,-1'
-    ) {
-      const loopDepth = Math.max(
-        1,
-        Number(state.flags?.dng_depth_dng_looping || state.flags?.bog_dungeon_loop || 1)
-      );
-      const linDepth = Math.max(1, Number(state.flags?.dng_depth_dng_linear || 1));
-      const rndDepth = Math.max(1, Number(state.flags?.dng_depth_dng_roundhouse || 1));
+    if (effectiveRoom === '4,2') {
+      const loopEntry = ensureDungeonProgress(state, 'dng_looping');
       return openFilteredContextMenu({
-        title: `MULTI-FLOOR KEEP & CRYPT CONDUIT [${effectiveRoom}]`,
-        subtitle:
-          'Select a multi-floor dungeon layout to dive into, or open the Æther Map for world transit.',
-        targetType: 'waygate',
+        title: 'CATHEDRAL CRYPTS CONDUIT [4,2]',
+        targetType: 'dungeon_conduit',
         targetKey: `${effectiveRoom}:Q:${qx},${qy}`,
         tx: qx,
         ty: qy,
@@ -2318,35 +2439,57 @@ export function executeWorldInteraction(
         selectedIndex: 0,
         options: [
           {
-            id: 'dungeon_enter:dng_looping',
-            label: `Enter Cathedral Crypts (6F Hybrid + Task Gates · Depth ${loopDepth})`,
+            id: 'dungeon_enter:dng_looping:1',
+            label: `Enter Cathedral Crypts (6F Fixed-Depth${loopEntry.completed ? ' · Cleared' : ''})`,
           },
-          {
-            id: 'dungeon_enter:dng_linear',
-            label: `Enter Linear Dungeon (Sunken Spire · 4F Linear 1234/4321 · Depth ${linDepth})`,
-          },
-          {
-            id: 'dungeon_enter:dng_roundhouse',
-            label: `Enter Roundhouse Dungeon (Cathedral Ring · 2F 3×3 & 4×4 Rings · Depth ${rndDepth})`,
-          },
+          { id: 'inspect', label: 'Inspect' },
+          { id: 'leave', label: 'Step Back' },
+        ],
+      });
+    }
+
+    if (effectiveRoom === '9,-1' || effectiveRoom === '8,1') {
+      const isSpire = effectiveRoom === '9,-1';
+      const descentId = isSpire ? 'dng_linear' : 'dng_roundhouse';
+      const descentTitle = isSpire ? 'Sunken Spire' : 'Cathedral Ring';
+      const floorsLabel = isSpire ? '4F' : '2F';
+      const descentEntry = ensureDungeonProgress(state, descentId);
+      const descentOptions: Array<{ id: string; label: string }> = [];
+      for (let d = 1; d <= descentEntry.maxUnlockedDepth; d++) {
+        const scaleNote =
+          d > 1
+            ? ` · +${(d - 1) * 35}% HP / +${(d - 1) * 22}% DMG`
+            : '';
+        descentOptions.push({
+          id: `dungeon_enter:${descentId}:${d}`,
+          label: `Enter ${descentTitle} Descent (${floorsLabel} · Depth ${d}${scaleNote})`,
+        });
+      }
+
+      return openFilteredContextMenu({
+        title: `${descentTitle.toUpperCase()} DESCENT CONDUIT [${effectiveRoom}]`,
+        targetType: 'descent_conduit',
+        targetKey: `${effectiveRoom}:Q:${qx},${qy}`,
+        tx: qx,
+        ty: qy,
+        x: qx * TILE_SIZE + 8,
+        y: qy * TILE_SIZE + 8,
+        selectedIndex: 0,
+        options: [
+          ...descentOptions,
           {
             id: 'world_map_waygate',
             label: 'Open Æther Map (World Transit)',
           },
+          { id: 'inspect', label: 'Inspect' },
           { id: 'leave', label: 'Step Back' },
         ],
       });
     }
 
     if (dngInfo) {
-      const currentDepth = Math.max(
-        1,
-        Number(
-          state.flags?.[`dng_depth_${dngInfo.dungeonId}`] ||
-            state.flags?.bog_dungeon_loop ||
-            1
-        )
-      );
+      const entry = ensureDungeonProgress(state, dngInfo.dungeonId);
+      const currentDepth = getDungeonCurrentDepth(state, dngInfo.dungeonId);
       const hostileRemaining = state.enemies.some(
         (e) => e.faction !== 'poe' && e.faction !== 'npc'
       );
@@ -2359,12 +2502,22 @@ export function executeWorldInteraction(
         return true;
       }
 
+      const surfaceCoord = String(
+        entry.surfaceReturnRoom ||
+          dngInfo.surfaceRoomCoord ||
+          getDungeonMapSpec(dngInfo.dungeonId).surfaceRoomCoord ||
+          '4,2'
+      );
       const conduitOptions: Array<{ id: string; label: string }> = [];
       if (dngInfo.isFinalRoom) {
-        conduitOptions.push({
-          id: `dungeon_advance_depth:${dngInfo.dungeonId}`,
-          label: `Advance to Depth ${currentDepth + 1} (Reset & Escalate Dungeon)`,
-        });
+        markDungeonCompletionOnBossDefeat(state, dngInfo.dungeonId);
+        if (dngInfo.mode === 'descent') {
+          const nextDepth = currentDepth + 1;
+          conduitOptions.push({
+            id: `dungeon_advance_depth:${dngInfo.dungeonId}`,
+            label: `Descend to Depth ${nextDepth} (Higher Difficulty: +${currentDepth * 35}% HP / +${currentDepth * 22}% DMG)`,
+          });
+        }
       }
       if (dngInfo.descendTargetCoord) {
         const downCell = parseBogDungeonRoomCoord(dngInfo.descendTargetCoord);
@@ -2380,20 +2533,21 @@ export function executeWorldInteraction(
           label: `Ascend to B${upCell?.floor || dngInfo.floor - 1}F (Room [${(upCell?.cellLabel || '1').toUpperCase()}])`,
         });
       }
-      const surfaceCoord = String(
-        state.flags?.dungeon_surface_return_room ||
-          getDungeonMapSpec(dngInfo.dungeonId).surfaceRoomCoord ||
-          '4,2'
-      );
       conduitOptions.push({
         id: 'dungeon_extract',
-        label: `Extract to Surface [${surfaceCoord}]`,
+        label:
+          dngInfo.isFinalRoom && dngInfo.mode === 'dungeon'
+            ? `Extract to Surface [${surfaceCoord}] (Dungeon Complete)`
+            : `Extract to Surface [${surfaceCoord}]`,
       });
+      conduitOptions.push({ id: 'inspect', label: 'Inspect' });
       conduitOptions.push({ id: 'leave', label: 'Step Back' });
 
+      const titleDepthSuffix =
+        dngInfo.mode === 'descent' ? ` (DEPTH ${currentDepth})` : ' (FIXED-DEPTH)';
       return openFilteredContextMenu({
-        title: `${dngInfo.dungeonName.toUpperCase()} · B${dngInfo.floor}F CONDUIT (DEPTH ${currentDepth})`,
-        targetType: 'waygate',
+        title: `${dngInfo.dungeonName.toUpperCase()} · B${dngInfo.floor}F CONDUIT${titleDepthSuffix}`,
+        targetType: dngInfo.mode === 'descent' ? 'descent_conduit' : 'dungeon_conduit',
         targetKey: `${effectiveRoom}:Q:${qx},${qy}`,
         tx: qx,
         ty: qy,
@@ -2579,7 +2733,7 @@ export function executeWorldInteraction(
       if (effectiveRoom === '2,2') {
         menuTitle = 'CATHEDRAL COURTYARD ARCHWAY';
         primaryLabel = 'Enter Cathedral Main Floor [5,0]';
-      } else if (effectiveRoom === '4,2' || effectiveRoom === '3,2') {
+      } else if (effectiveRoom === '4,2') {
         menuTitle = 'CRYPT DUNGEON VESTIBULE';
         primaryLabel = 'Unseal Dungeon Vestibule Archway';
       } else if (effectiveRoom === '5,0') {
@@ -2639,6 +2793,20 @@ export function executeContextMenuOption(
 
   if (chosen.id === 'lantern_return_campfire') {
     return returnToLastCampfireViaLantern(rooms, state, ctx);
+  }
+
+  if (chosen.id.startsWith('boss_flame_return:')) {
+    const flameKey = chosen.id.slice('boss_flame_return:'.length);
+    const flame =
+      state.bossReturnFlames?.[flameKey] || findNearbyBossReturnFlame(state, 36);
+    if (flame) {
+      const ok = returnToEntranceViaBossFlame(rooms, state, flame, ctx, spawnRoomEnemies);
+      if (ok) {
+        saveOrionGame(state);
+      }
+      return ok;
+    }
+    return false;
   }
 
   if (chosen.id === 'respawn_shrine') {
@@ -2926,24 +3094,30 @@ export function executeContextMenuOption(
   }
 
   if (chosen.id === 'dungeon_enter' || chosen.id.startsWith('dungeon_enter:')) {
-    const targetDngId = chosen.id.includes(':')
-      ? chosen.id.split(':')[1]
-      : 'dng_looping';
+    const parts = chosen.id.split(':');
+    const targetDngId = parts[1] || 'dng_looping';
     const spec = getDungeonMapSpec(targetDngId);
+    const currentSurfaceCoord = getEffectiveRoomCoord(state);
+    if (spec.surfaceRoomCoord && currentSurfaceCoord !== spec.surfaceRoomCoord) {
+      soundSystem.playMenuBeep();
+      ctx.say(
+        `${spec.name.toUpperCase()} CAN ONLY BE ENTERED FROM ITS OWN ENTRANCE [${spec.surfaceRoomCoord}].`
+      );
+      notifyOrionStateChange();
+      return false;
+    }
+    const entry = ensureDungeonProgress(state, spec.dungeonId);
     const firstRoomCoord = spec.floors[0]?.rooms[0]?.coord || 'dng_f1_r1';
-    const currentDepth = Math.max(
-      1,
-      Number(
-        state.flags?.[`dng_depth_${spec.dungeonId}`] ||
-          state.flags?.bog_dungeon_loop ||
-          1
-      )
-    );
+    const parsedDepth = parts[2] ? Number(parts[2]) : entry.currentDepth;
+    const requestedDepth =
+      spec.mode === 'descent'
+        ? Math.max(1, Math.min(entry.maxUnlockedDepth, Math.round(parsedDepth || 1)))
+        : 1;
     return enterDungeonRoomByCoord(
       rooms,
       state,
       firstRoomCoord,
-      currentDepth,
+      requestedDepth,
       true,
       ctx
     );
@@ -2952,14 +3126,9 @@ export function executeContextMenuOption(
   if (chosen.id.startsWith('dungeon_transit:')) {
     const targetRoomCoord = chosen.id.slice('dungeon_transit:'.length);
     const targetCell = parseBogDungeonRoomCoord(targetRoomCoord);
-    const currentDepth = Math.max(
-      1,
-      Number(
-        (targetCell && state.flags?.[`dng_depth_${targetCell.dungeonId}`]) ||
-          state.flags?.bog_dungeon_loop ||
-          1
-      )
-    );
+    const currentDepth = targetCell
+      ? getDungeonCurrentDepth(state, targetCell.dungeonId)
+      : 1;
     return enterDungeonRoomByCoord(
       rooms,
       state,
@@ -2975,20 +3144,34 @@ export function executeContextMenuOption(
       ? chosen.id.split(':')[1]
       : parseBogDungeonRoomCoord(getEffectiveRoomCoord(state))?.dungeonId || 'dng_looping';
     const spec = getDungeonMapSpec(targetDngId);
-    const firstRoomCoord = spec.floors[0]?.rooms[0]?.coord || 'dng_f1_r1';
-    const currentDepth = Math.max(
-      1,
-      Number(
-        state.flags?.[`dng_depth_${spec.dungeonId}`] ||
-          state.flags?.bog_dungeon_loop ||
-          1
-      )
-    );
+    if (spec.mode !== 'descent') {
+      soundSystem.playMenuBeep();
+      ctx.say(`${spec.name.toUpperCase()} HAS A FIXED DEPTH AND CANNOT ESCALATE FURTHER.`);
+      notifyOrionStateChange();
+      return false;
+    }
+    const entry = ensureDungeonProgress(state, spec.dungeonId);
+    const nextDepth = entry.currentDepth + 1;
+    if (nextDepth > entry.maxUnlockedDepth) {
+      const currentCell = parseBogDungeonRoomCoord(getEffectiveRoomCoord(state));
+      const hostileRemaining = state.enemies.some(
+        (e) => e.faction !== 'poe' && e.faction !== 'npc'
+      );
+      if (currentCell?.dungeonId === spec.dungeonId && currentCell.isFinalRoom && !hostileRemaining) {
+        markDungeonCompletionOnBossDefeat(state, spec.dungeonId, ctx);
+      } else {
+        soundSystem.playMenuBeep();
+        ctx.say(`CLEAR DEPTH ${entry.currentDepth} FIRST TO UNLOCK DEPTH ${nextDepth}!`);
+        notifyOrionStateChange();
+        return false;
+      }
+    }
+    const firstRoomCoord = spec.floors[0]?.rooms[0]?.coord || 'dng_lin_f1_1';
     return enterDungeonRoomByCoord(
       rooms,
       state,
       firstRoomCoord,
-      currentDepth + 1,
+      nextDepth,
       true,
       ctx
     );
@@ -2997,14 +3180,9 @@ export function executeContextMenuOption(
   if (chosen.id === 'dungeon_next_floor') {
     const dngInfo = parseBogDungeonRoomCoord(getEffectiveRoomCoord(state));
     const targetCoord = dngInfo?.descendTargetCoord || 'dng_f2_r1';
-    const currentDepth = Math.max(
-      1,
-      Number(
-        (dngInfo && state.flags?.[`dng_depth_${dngInfo.dungeonId}`]) ||
-          state.flags?.bog_dungeon_loop ||
-          1
-      )
-    );
+    const currentDepth = dngInfo
+      ? getDungeonCurrentDepth(state, dngInfo.dungeonId)
+      : 1;
     return enterDungeonRoomByCoord(rooms, state, targetCoord, currentDepth, false, ctx);
   }
 
@@ -3033,57 +3211,110 @@ export function executeContextMenuOption(
 
   if (chosen.id === 'inspect') {
     soundSystem.playSelect();
+    const effectiveRoom = getEffectiveRoomCoord(state);
     state.inspectedObjects = state.inspectedObjects || {};
     state.inspectedObjects[menu.targetType] = true;
+
+    const isLootable = LOOTABLE_INSPECT_TARGET_TYPES.has(menu.targetType);
+    let newlyInspectedLootable = false;
+    if (isLootable && menu.targetKey) {
+      state.inspectedLootables = state.inspectedLootables || {};
+      if (!state.inspectedLootables[menu.targetKey]) {
+        state.inspectedLootables[menu.targetKey] = true;
+        newlyInspectedLootable = true;
+      }
+    }
+
+    const lanternIsLit =
+      menu.targetType === 'lantern' && menu.tx !== undefined && menu.ty !== undefined
+        ? isLanternTileLit(state, menu.tx, menu.ty, effectiveRoom)
+        : false;
+    const shrineIsActive =
+      menu.targetType === 'shrine' && menu.tx !== undefined && menu.ty !== undefined
+        ? isShrineTileActive(state, menu.tx, menu.ty, effectiveRoom)
+        : false;
+
     const inspectMessages: Record<string, string> = {
       chest:
-        'AN IRON-BOUND RELIQUARY HALF-SWALLOWED BY PEAT AND ROOTS. SOMETHING CRYSTALLINE HUMS FAINTLY INSIDE.',
+        'An iron-bound reliquary half-swallowed by peat and roots. Something crystalline hums faintly inside.',
       cache:
-        'A WATERLOGGED CANVAS SATCHEL WEDGED BENEATH TANGLED CYPRESS ROOTS AND MOSSY STONE.',
+        'A waterlogged canvas satchel wedged beneath tangled cypress roots and mossy stone.',
       campfire:
-        getEffectiveRoomCoord(state) === '0,0' && !state.flags?.first_campfire_lit
-          ? 'CHARRED FLAGSTONES COLD TO THE TOUCH. FAINT BLUE EMBERS LINGER WHERE THE REED-SPIRIT GAZES.'
-          : 'A STEADY GOLDEN FLAME DANCES OVER THE STONES. STANDING NEAR IT CALMS THE STRANGE HUM DEEP IN YOUR CHEST.',
+        effectiveRoom === '0,0' && !state.flags?.first_campfire_lit
+          ? 'Charred flagstones cold to the touch. Faint blue embers linger where the reed-spirit gazes.'
+          : 'A steady golden flame dances over the stones. Resting here restores all defenses, repairs hull integrity, and opens the Planet Map travel network.',
       poe:
-        'A TREMBLING WISP OF LIVING ÆTHER. IT WARMS THE HEAVY IRON OF YOUR FINGERS AND GLANCES TOWARD THE ASHEN HEARTH.',
-      lantern:
-        'A WROUGHT-IRON WAYFARER LANTERN. ONCE KINDLED BY A POE COMPANION IT BURNS FOREVER TO MARK EXPLORED GROUND AND CAN WARP YOU BACK TO YOUR LAST CAMPFIRE.',
-      shrine:
-        'A CARVED SANCTUM SHRINE. YOUR POE COMPANION AUTOMATICALLY LIGHTS IT UPON ENTERING A MINI-DUNGEON OR BOSS ARENA TO HOLD A TEMPORARY LOCAL RESPAWN POINT.',
+        'A trembling wisp of living Æther. It warms the heavy iron of your fingers and kindles Wayfarer Lanterns and Local Shrines.',
+      lantern: lanternIsLit
+        ? 'A lit wrought-iron Wayfarer Lantern. Its location stays permanently revealed on your mini-map, and touching its flame can return you to your last Campfire.'
+        : hasPoeCompanionForLantern(state)
+          ? 'An unlit iron Wayfarer Lantern cage. Your Poe companion hovers near the cold wick, ready to kindle a permanent place-marker and return beacon.'
+          : 'An unlit iron Wayfarer Lantern cage. Only the living flame of a Poe companion can kindle its wick.',
+      shrine: shrineIsActive
+        ? 'An active Local Shrine kindled automatically by your Poe companion. Holds your temporary respawn point strictly while you remain in this area.'
+        : 'A dormant carved stone Shrine. Remains unlit until your Poe companion accompanies you inside this doorway.',
+      dungeon_conduit:
+        'A fixed-depth subterranean dungeon conduit. Each dungeon tracks progress separately, and combat vitals carry over without healing between floors.',
+      descent_conduit:
+        'An escalating Æther Descent conduit. Completing the current depth unlocks deeper tiers at higher enemy health, damage, and loot yield, with no healing between floors.',
+      boss_return_flame:
+        'A cool azure flame kindled over the defeated boss’s sanctum. Its glow bathes the room like a sanctuary hearth and can warp you directly outside the entrance doorway.',
       waygate:
-        'A TOWERING RING OF ANCIENT STONE THRUMMING WITH LIVING ÆTHER CURRENTS.',
+        'A towering ring of ancient stone thrumming with living Æther currents linking distant realms.',
       scout:
-        'A HULKING SHELL OF RIVEN SILVER PLATE KNEELING IN THE MIRE—SHAPED STRANGELY LIKE YOUR OWN HEAVY LIMBS. VELLUM NOTES MARK THREE RELICS LOST NEAR THE SOUTHERN WATERS.',
+        'A hulking shell of riven silver plate kneeling in the mire—shaped strangely like your own heavy limbs. Vellum notes mark three relics lost near the southern waters.',
       gate:
-        'TOWERING IRON BARS CHOKED WITH BOG VINES. A CORRODED KEYWAY AND FAINT LANTERN-RUNES MARK THE LOCK.',
+        'Towering iron bars choked with bog vines. A corroded keyway and faint lantern-runes mark the lock.',
       cathedral_gate:
-        'GREAT CATHEDRAL DOORS CARVED WITH THREE COUNTERWEIGHT LEVERS, FOUR KNIGHTS’ CRESTS, AND THE TOWNSFOLK’S VIGIL.',
+        'Great Cathedral doors carved with counterweight sigils and ancient Camelot heraldry.',
       switch:
-        'A TARNISHED BRASS COUNTERWEIGHT LEVER; HEAVY CHAINS RUN BENEATH THE FLAGSTONES TOWARD THE CATHEDRAL AND LOCAL PHASE BARRIERS.',
+        'A tarnished brass counterweight lever; heavy chains run beneath the flagstones toward distant gates and phase barriers.',
       water:
-        'THE DARK BOG WATERS SHIMMER WITH SILVER RIPPLES, ANSWERING THE THREE RELICS YOU CARRY.',
+        'The dark bog waters shimmer with silver ripples, answering the three Bog Knight relics.',
       npc:
-        'A WEATHER-WORN SURVIVOR HUDDLED AGAINST THE MIST, WATCHING YOUR TOWERING IRON SILHOUETTE WITH AWE AND CAUTION.',
+        'A weather-worn survivor huddled against the mist, watching your towering iron silhouette with awe and caution.',
       drop_pod:
-        'THE TRAINING SANDBOX HATCH LEADING BACK TO WHERE YOU STOOD IN THE WORLD.',
+        'The Training Sandbox hatch leading back to your exact coordinates in the world.',
     };
-    const baseMsg = inspectMessages[menu.targetType] || `${menu.title} — QUIET IN THE MIST.`;
+    const baseMsg = inspectMessages[menu.targetType] || `${menu.title} — quiet in the mist.`;
+    const lootNote = newlyInspectedLootable
+      ? 'Careful inspection spots a hidden compartment — 35% chance to recover 1 extra item when opened.'
+      : isLootable
+        ? 'Hidden compartment already marked — 35% chance to recover 1 extra item when opened.'
+        : null;
     const featBonusMsg = evaluateInspectionFeatBonus(state, menu.targetType);
-    const fullInspectText = featBonusMsg ? `${baseMsg}\n\n${featBonusMsg}` : baseMsg;
-    if (menu.targetType === 'npc' || menu.targetType === 'poe') {
-      state.contextMenu = {
-        title: menu.title,
-        speakerRole: menu.speakerRole || 'Observation',
-        dialogueText: fullInspectText,
-        accentColor: menu.accentColor || '#38bdf8',
-        targetType: menu.targetType,
-        entityId: menu.entityId,
-        selectedIndex: 0,
-        options: [{ id: 'leave', label: 'Close' }],
-      };
-    } else {
-      ctx.say(featBonusMsg ? `${baseMsg} · ${featBonusMsg}` : baseMsg);
-    }
+    const fullInspectText = [baseMsg, lootNote, featBonusMsg].filter(Boolean).join('\n\n');
+
+    const followUpOptions: Array<{ id: string; label: string }> = isLootable
+      ? [
+          {
+            id: 'primary',
+            label:
+              menu.targetType === 'chest'
+                ? 'Open Reliquary'
+                : menu.targetType === 'scout'
+                  ? 'Search the Remains'
+                  : 'Search Cache',
+          },
+          { id: 'leave', label: 'Step Back' },
+        ]
+      : [{ id: 'leave', label: 'Close' }];
+
+    state.contextMenu = {
+      title: menu.title,
+      speakerRole: menu.speakerRole || 'INSPECTION',
+      dialogueText: fullInspectText,
+      accentColor: menu.accentColor || (isLootable ? '#fde047' : '#38bdf8'),
+      targetType: menu.targetType,
+      targetKey: menu.targetKey,
+      tx: menu.tx,
+      ty: menu.ty,
+      x: menu.x,
+      y: menu.y,
+      entityId: menu.entityId,
+      selectedIndex: 0,
+      options: followUpOptions,
+    };
     saveOrionGame(state);
     notifyOrionStateChange();
     return true;

@@ -16,6 +16,7 @@ import type {
   StatDelta,
 } from '../../types/equipment';
 import type { OrionState } from '../../types/state';
+import { enqueuePickupToast } from '../../systems/stateStore';
 
 /**
  * Duplicate Gemstone Diminishing Returns curve within a single Exterior Armor piece (`[100%, 70%, 40%]`).
@@ -1432,6 +1433,11 @@ export function unlockArmorBlueprint(state: OrionState, blueprintId: string): bo
   }
   if (!state.equipmentSlots.unlockedBlueprints.includes(blueprintId)) {
     state.equipmentSlots.unlockedBlueprints.push(blueprintId);
+    const label = blueprintId
+      .replace(/^bp_armor_/, 'Armor Blueprint: ')
+      .replace(/_/g, ' ')
+      .replace(/\b\w/g, (ch) => ch.toUpperCase());
+    enqueuePickupToast(state, 'new_item', `bp:${blueprintId}`, label, 1, '#fde047');
     return true;
   }
   return false;

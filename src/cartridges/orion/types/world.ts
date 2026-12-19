@@ -456,6 +456,12 @@ export interface ZoneFeatureSpec {
 export type DungeonLayoutType = 'linear' | 'roundhouse' | 'looping';
 
 /**
+ * Type contract for `DungeonProgressionMode` (dungeon progression mode) in `world.ts`.
+ * Distinguishes fixed-depth story/regional Dungeons (`'dungeon'`) from depth-escalating Descents (`'descent'`).
+ */
+export type DungeonProgressionMode = 'dungeon' | 'descent';
+
+/**
  * Type contract for `DungeonRoomCellSpec` (dungeon room cell spec) in `world.ts`.
  * Positions a dungeon room within a coherent floor grid (`floorCol`, `floorRow`) with an explicit cell label (`'1'..'4'`, `'a'..'l'`).
  */
@@ -497,6 +503,7 @@ export interface DungeonFloorDefinition {
 export interface DungeonMapSpec {
   dungeonId: string;
   name: string;
+  mode: DungeonProgressionMode;
   layout: DungeonLayoutType;
   surfaceRoomCoord: string;
   floors: DungeonFloorDefinition[];

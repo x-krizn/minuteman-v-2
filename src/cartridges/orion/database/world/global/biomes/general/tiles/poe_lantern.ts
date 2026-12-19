@@ -22,9 +22,12 @@ export function isLanternTileLit(
   const roomKey = state.room || '-3,-1';
   const effRoom = effectiveRoomOverride || `${state.rx},${state.ry}`;
   const litMap = state.litChunkLanterns || {};
+  const litPins = state.litLanternPins || {};
   if (
     litMap[`${roomKey}:L:${tx},${ty}`] ||
-    litMap[`${effRoom}:L:${tx},${ty}`]
+    litMap[`${effRoom}:L:${tx},${ty}`] ||
+    litPins[`${roomKey}:L:${tx},${ty}`] ||
+    litPins[`${effRoom}:L:${tx},${ty}`]
   ) {
     return true;
   }

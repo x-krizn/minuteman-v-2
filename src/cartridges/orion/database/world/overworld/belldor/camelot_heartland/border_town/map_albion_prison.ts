@@ -118,8 +118,8 @@ function createPrisonRoomAndCell(args: PrisonRoomArgs): {
 
 const PRISON_TPL_F1_GATEHOUSE: string[] = [
   '######::::######',
-  '#;;P;..::..;P;;#',
-  '#;;;;::H:::;;;;#',
+  '#;;P;H.::..;P;;#',
+  '#;;;;::::::;;;;#',
   '#;;s;..::..;;;;#',
   '#;;;;::Q:::;;###',
   '#;;P;:::::::::::',
@@ -163,7 +163,7 @@ const PRISON_TPL_F1_TORTURE_VAULT: string[] = [
 
 const PRISON_TPL_F1_GAOLER_DESCENT: string[] = [
   '######::::######',
-  '#;;P;..::..;P;;#',
+  '#;;P;H.::..;P;;#',
   '#;;;;..::..;;;;#',
   '#;;o;::P:::;s;;#',
   '###..::::::;;;;#',
@@ -179,7 +179,7 @@ const PRISON_TPL_F1_GAOLER_DESCENT: string[] = [
 const PRISON_TPL_F2_OUBLIETTE_ENTRY: string[] = [
   '################',
   '#~~P~::::::~P~~#',
-  '#~~~~::H:::~~~~#',
+  '#~~~~::::::~~~~#',
   '#~~~~::Q:::~~~~#',
   '#~~P~::::::..###',
   '#~~~~:::::::::::',
@@ -229,7 +229,7 @@ const PRISON_TPL_F2_HIVELORD_PIT: string[] = [
   '#~~~;;::::::::::::;;~~~#',
   '#~~;;::::::s:::::::;;~~#',
   '#~~;::P::::::::::P::;~~#',
-  '###::::::::::::::::::;~#',
+  '###H:::::::::::::::::;~#',
   ':::::::P::::::::P:::Q;~#',
   '::::::::::::W::::::V:;~#',
   '###::::::::::::::::::;~#',
@@ -329,7 +329,7 @@ const prisonEntries = [
     floorRow: 0,
     title: 'Albion Prison B2F Oubliette Landing',
     bannerTitle: 'ALBION PRISON · B2F OUBLIETTE LANDING [1/4]',
-    landmarkLabel: 'ASCEND CONDUIT TO B1F · LOCAL SHRINE · EAST TO FLOODED DRAINS',
+    landmarkLabel: 'ASCEND CONDUIT TO B1F · EAST TO FLOODED DRAINS',
     routes: { E: 'prison_f2_r2' },
     grid: PRISON_TPL_F2_OUBLIETTE_ENTRY,
     ambientTintColor: '#f43f5e',
@@ -435,6 +435,7 @@ function groupPrisonFloors(cells: DungeonRoomCellSpec[]): DungeonFloorDefinition
 export const ALBION_PRISON_DUNGEON_SPEC: DungeonMapSpec = {
   dungeonId: 'dng_albion_prison',
   name: 'Albion Prison (2-Floor Dungeon)',
+  mode: 'dungeon',
   layout: 'linear',
   surfaceRoomCoord: '4,0',
   floors: groupPrisonFloors(prisonEntries.map((e) => e.cell)),

@@ -32,7 +32,7 @@ import type {
   PilotSkillId,
   PilotSkillProgress,
 } from './equipment';
-import type { AetherFogGraphState } from './world';
+import type { AetherFogGraphState, DungeonProgressionMode } from './world';
 
 /**
  * Type contract for `OrionSavedPilotEntry` (orion saved pilot entry) in `state.ts`.
@@ -342,12 +342,20 @@ export interface OrionState {
   };
   /** Permanent place-marker Lanterns ignited by the pilot (`${roomId}:L:${tx},${ty}` -> true) */
   litChunkLanterns?: Record<string, boolean>;
+  /** Persistent mini-map pins for every lit Wayfarer Lantern (`${room}:${tx},${ty}` -> OrionLitLanternPin) */
+  litLanternPins?: Record<string, OrionLitLanternPin>;
   /** Legacy field retained for backward-compatible save parsing; cleared on load/transition */
   lanternAnchor?: (OrionSpawnAnchor & { label?: string; effectiveRoom?: string }) | null;
   /** Temporary local-area respawn Shrine automatically kindled by the Poe companion; cleared on leaving the local area */
   activeShrineAnchor?: OrionShrineAnchor | null;
+  /** Isolated per-dungeon & per-descent progression state keyed by `dungeonId` */
+  dungeonProgress?: Record<string, OrionDungeonProgressEntry>;
   /** Persistent registry of object categories (`targetType`) inspected at least once by the pilot */
   inspectedObjects?: Record<string, boolean>;
+  /** Persistent registry of individual lootable containers (`room:tx,ty`) inspected once for +35% bonus item roll */
+  inspectedLootables?: Record<string, boolean>;
+  /** Active blue-flame "Return to Entrance" beacons spawned in cleared boss arenas keyed by room ID */
+  bossReturnFlames?: Record<string, OrionBossReturnFlame>;
   /** Deep-Fog Dungeon chunks cleared by the pilot (`${roomId}:${cx},${cy}` -> true) */
   clearedDeepFogDungeons?: Record<string, boolean>;
 
@@ -371,6 +379,8 @@ export interface OrionState {
   };
   /** Active world interactable context menu state */
   contextMenu?: OrionContextMenuState | null;
+  /** Transient transparent HUD pickup notifications strictly for first-time item discoveries and gemstone pickups */
+  pickupToasts?: OrionPickupToast[];
   toastText: string | null;
   toastTimer: number;
   promptText: string | null;
@@ -395,6 +405,37 @@ export interface OrionState {
   vendorStocks?: Record<string, OrionVendorStockEntry[]>;
   /** Active Campfire Rest fade-out / full-black midpoint refresh / fade-in sequence state */
   restSequence?: OrionCampfireRestSequenceState | null;
+}
+
+/**
+ * Transparent HUD toast notification entry strictly emitted on first-time item discoveries and every gemstone pickup.
+ */
+export interface OrionPickupToast {
+  id: string;
+  kind: 'new_item' | 'gem';
+  itemKey: string;
+  label: string;
+  count: number;
+  accentColor: string;
+  timer: number;
+  duration: number;
+}
+
+/**
+ * Animated blue-flame Return-to-Entrance beacon spawned in the center of a cleared boss arena.
+ * Illuminates the room like a blue-tinted Campfire and warps the pilot outside the dungeon or mini-dungeon entrance door.
+ */
+export interface OrionBossReturnFlame {
+  room: string;
+  effectiveRoom: string;
+  x: number;
+  y: number;
+  exitRoom: string;
+  exitX: number;
+  exitY: number;
+  exitLabel: string;
+  bossLabel: string;
+  spawnedAt: number;
 }
 
 /**
@@ -491,6 +532,37 @@ export interface OrionShrineAnchor extends OrionSpawnAnchor {
   effectiveRoom: string;
   localAreaScopeKey: string;
   label?: string;
+}
+
+/**
+ * Persistent cartographic pin for a lit Wayfarer Lantern (`'L'`), preserved on the Local Mini-Map
+ * across Campfire rests, death reboots, and Æther Fog chunk resets.
+ */
+export interface OrionLitLanternPin {
+  room: string;
+  effectiveRoom: string;
+  tx: number;
+  ty: number;
+  label: string;
+}
+
+/**
+ * Isolated per-dungeon / per-descent progress entry keyed by `dungeonId` in `OrionState.dungeonProgress`.
+ * Fixed-depth Dungeons (`mode: 'dungeon'`) track finite completion (`completed`) at Depth 1;
+ * Escalating Descents (`mode: 'descent'`) track independent unlocked & completed depth tiers (`1..maxUnlockedDepth`).
+ */
+export interface OrionDungeonProgressEntry {
+  dungeonId: string;
+  mode: DungeonProgressionMode;
+  currentFloor: number;
+  surfaceReturnRoom: string;
+  completed: boolean;
+  clearedRooms: Record<string, boolean>;
+  unlockedGates: Record<string, boolean>;
+  switchFlags: Record<string, boolean>;
+  currentDepth: number;
+  maxUnlockedDepth: number;
+  highestCompletedDepth: number;
 }
 
 /**

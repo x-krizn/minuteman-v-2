@@ -67,6 +67,7 @@ import {
 } from '../equipment/weapons';
 import { getItemDefinition } from '../items';
 import { GEMSTONE_CATALOG, GEMSTONE_REGISTRY, TRAIT_FUNDING_GEMS } from '../items/gemstones';
+import { enqueuePickupToast } from '../../systems/stateStore';
 import {
   CANONICAL_FRAME_FEAT_CATALOG,
   normalizeCanonicalFeatId,
@@ -2075,6 +2076,20 @@ export function unlockEquipmentItem(
     } else if (!isTwoHandOnlyWeapon(wDef, state) && !state.equipmentSlots.slot2) {
       state.equipmentSlots.slot2 = normKey;
     }
+  }
+
+  if (wasNew) {
+    state.discoveredCodex = state.discoveredCodex || {};
+    state.discoveredCodex.weapons = state.discoveredCodex.weapons || {};
+    state.discoveredCodex.weapons[normKey] = true;
+    enqueuePickupToast(
+      state,
+      'new_item',
+      `equip:${normKey}`,
+      getEquipmentDisplayName(normKey),
+      1,
+      '#fde047'
+    );
   }
 
   if (ctx) {

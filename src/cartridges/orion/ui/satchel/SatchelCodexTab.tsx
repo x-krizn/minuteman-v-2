@@ -573,12 +573,14 @@ export const SatchelCodexTab: React.FC<SatchelCodexTabProps> = ({ state }) => {
                   <CodexEntryArtCanvas
                     kind="enemy"
                     title={enemy.name}
+                    enemyType={enemy.type}
+                    state={state}
                     accentColor={enemy.emissiveColor || '#f43f5e'}
                     spriteBase64={enemy.sprite?.base64}
                     spriteCellWidth={enemy.sprite?.cellWidth || 16}
                     spriteCellHeight={enemy.sprite?.cellHeight || 16}
                     subKind={enemy.faction || enemy.type}
-                    sizeClass="w-7 h-7"
+                    sizeClass="w-8 h-8"
                   />
                   <div className="min-w-0 truncate">
                     <span className="font-bold text-[#f8fafc] text-[11px]">{enemy.name}</span>
@@ -769,12 +771,14 @@ export const SatchelCodexTab: React.FC<SatchelCodexTabProps> = ({ state }) => {
                       <CodexEntryArtCanvas
                         kind="enemy"
                         title={activeEnemy.name}
+                        enemyType={activeEnemy.type}
+                        state={state}
                         accentColor={activeEnemy.emissiveColor || '#f43f5e'}
                         spriteBase64={activeEnemy.sprite?.base64}
                         spriteCellWidth={activeEnemy.sprite?.cellWidth || 16}
                         spriteCellHeight={activeEnemy.sprite?.cellHeight || 16}
                         subKind={activeEnemy.faction || activeEnemy.type}
-                        sizeClass="w-14 h-14"
+                        sizeClass="w-16 h-16"
                       />
                       <div>
                         <div className="text-[13px] font-bold text-[#f8fafc]">

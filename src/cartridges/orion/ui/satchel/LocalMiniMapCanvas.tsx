@@ -28,6 +28,7 @@ import {
   getRoomWorldInfo,
   isRoomCacheLooted,
 } from '../../systems';
+import { resolveLanternLocationBounds } from '../../systems/world/dungeonProgressSystem';
 import { OrionDir, OrionState } from '../../types';
 
 /**
@@ -139,10 +140,11 @@ function resolveLandmarkForTile(
         : dngCell.descendTargetCoord
           ? `Descend to B${dngCell.floor + 1}F`
           : dngCell.ascendTargetCoord
-            ? dngCell.ascendTargetCoord === '3,2' ||
-              dngCell.ascendTargetCoord === '4,2' ||
+            ? dngCell.ascendTargetCoord === '4,2' ||
               dngCell.ascendTargetCoord === '5,0' ||
-              dngCell.ascendTargetCoord === '4,0'
+              dngCell.ascendTargetCoord === '4,0' ||
+              dngCell.ascendTargetCoord === '9,-1' ||
+              dngCell.ascendTargetCoord === '8,1'
               ? 'Surface Extraction Conduit'
               : `Ascend to B${Math.max(1, dngCell.floor - 1)}F`
             : 'Floor Conduit';
@@ -195,20 +197,6 @@ function resolveLandmarkForTile(
     };
   }
   if (ch === 'L') {
-    const isBorderTownDistrict =
-      effectiveRoom === '4,0' || effectiveRoom === '4,2' || effectiveRoom === '5,0';
-    if (isBorderTownDistrict) {
-      return {
-        id: `lm:L:${effectiveRoom}:${tx},${ty}`,
-        char: 'L',
-        tx,
-        ty,
-        label: 'Town Brazier Lantern',
-        category: 'lantern',
-        statusLabel: 'Warm Brazier Lit',
-        color: '#fbbf24',
-      };
-    }
     const isLit = isLanternTileLit(state, tx, ty, effectiveRoom);
     return {
       id: `lm:L:${effectiveRoom}:${tx},${ty}`,
@@ -438,7 +426,10 @@ export const LocalMiniMapCanvas: React.FC<LocalMiniMapCanvasProps> = ({ state })
         const baseTx = cell.floorCol * DUNGEON_ROOM_COLS;
         const baseTy = cell.floorRow * DUNGEON_ROOM_ROWS;
         const cellExplored = state.exploredTiles?.[cell.coord] || {};
-        let cellHasExplored = cell.coord === state.room;
+        const cellHasLitLanternPin = Object.values(state.litLanternPins || {}).some(
+          (pin) => pin.room === cell.coord || pin.effectiveRoom === cell.coord
+        );
+        let cellHasExplored = cell.coord === state.room || cellHasLitLanternPin;
 
         if (cellGrid) {
           for (let ly = 0; ly < DUNGEON_ROOM_ROWS; ly++) {
@@ -449,7 +440,7 @@ export const LocalMiniMapCanvas: React.FC<LocalMiniMapCanvasProps> = ({ state })
               if (fty < rows && ftx < cols) {
                 rowChars[fty][ftx] = line[lx] || '.';
               }
-              if (cellExplored[`${lx},${ly}`] || borderTownFloorDef) {
+              if (cellExplored[`${lx},${ly}`] || borderTownFloorDef || cellHasLitLanternPin) {
                 merged[`${ftx},${fty}`] = true;
                 cellHasExplored = true;
               }
@@ -552,6 +543,29 @@ export const LocalMiniMapCanvas: React.FC<LocalMiniMapCanvasProps> = ({ state })
         }
       }
     }
+    // Permanently reveal the entire location for every lit Wayfarer Lantern pinned in this room
+    const roomLitPins = Object.values(state.litLanternPins || {}).filter(
+      (pin) => pin.room === state.room
+    );
+    for (const pin of roomLitPins) {
+      const bounds = resolveLanternLocationBounds(
+        pin.room,
+        pin.effectiveRoom,
+        pin.tx,
+        pin.ty,
+        cols,
+        rows
+      );
+      const minTy = Math.max(0, bounds.minTy);
+      const maxTy = Math.min(rows - 1, bounds.maxTy);
+      const minTx = Math.max(0, bounds.minTx);
+      const maxTx = Math.min(cols - 1, bounds.maxTx);
+      for (let pty = minTy; pty <= maxTy; pty++) {
+        for (let ptx = minTx; ptx <= maxTx; ptx++) {
+          merged[`${ptx},${pty}`] = true;
+        }
+      }
+    }
     const haloRadius = 4;
     for (let dy = -haloRadius; dy <= haloRadius; dy++) {
       for (let dx = -haloRadius; dx <= haloRadius; dx++) {
@@ -567,6 +581,7 @@ export const LocalMiniMapCanvas: React.FC<LocalMiniMapCanvasProps> = ({ state })
 
     const landmarks: DiscoveredLandmarkMarker[] = [];
     const seenGateCategories = new Set<string>();
+    const seenLanternCoords = new Set<string>();
     let exploredCount = 0;
 
     if (roomGrid) {
@@ -591,9 +606,30 @@ export const LocalMiniMapCanvas: React.FC<LocalMiniMapCanvasProps> = ({ state })
             if (seenGateCategories.has(clusterKey)) continue;
             seenGateCategories.add(clusterKey);
           }
+          if (lm.category === 'lantern') {
+            seenLanternCoords.add(`${tx},${ty}`);
+          }
           landmarks.push(lm);
         }
       }
+    }
+
+    // Guarantee every permanently lit Wayfarer Lantern pin renders on the mini-map even if its chunk was refreshed
+    for (const pin of roomLitPins) {
+      if (pin.tx < 0 || pin.tx >= cols || pin.ty < 0 || pin.ty >= rows) continue;
+      const coordKey = `${pin.tx},${pin.ty}`;
+      if (seenLanternCoords.has(coordKey)) continue;
+      seenLanternCoords.add(coordKey);
+      landmarks.push({
+        id: `lm:L:${pin.effectiveRoom}:${pin.tx},${pin.ty}`,
+        char: 'L',
+        tx: pin.tx,
+        ty: pin.ty,
+        label: pin.label || formatOrionLoreLabel('Wayfarer Lantern', devMode),
+        category: 'lantern',
+        statusLabel: 'Visited Marker (Lit)',
+        color: '#22d3ee',
+      });
     }
 
     const exploredZones: ExploredSectorZone[] = [];
@@ -771,6 +807,7 @@ export const LocalMiniMapCanvas: React.FC<LocalMiniMapCanvasProps> = ({ state })
     state.lootedCaches,
     state.unlockedGates,
     state.litChunkLanterns,
+    state.litLanternPins,
     state.activeShrineAnchor,
     roomGrid,
     cols,
@@ -998,7 +1035,7 @@ export const LocalMiniMapCanvas: React.FC<LocalMiniMapCanvasProps> = ({ state })
       if (isExpanse && state.flags?.border_town_raid_victory) {
         const safeWaypoints = [
           { tx: 100, ty: 117, label: 'SOUTH GATE [3,0]' },
-          { tx: 130, ty: 117, label: 'BOG THRESHOLD [3,2]' },
+          { tx: 130, ty: 117, label: 'SOUTH BOG PATH [3,2]' },
           { tx: 130, ty: 90, label: 'FIRST CAMPFIRE [0,0]' },
           { tx: 130, ty: 36, label: 'ROOT HOLLOW [0,-2]' },
           { tx: 95, ty: 36, label: 'SAFE NORTHERN ROUTE [3,-2]' },
@@ -1192,16 +1229,23 @@ export const LocalMiniMapCanvas: React.FC<LocalMiniMapCanvasProps> = ({ state })
     exploredSnapshot.landmarks.find((l) => l.id === selectedLandmarkId) || null;
 
   const panStep = isExpanse ? 12 : 4;
-  const activeDepthVal = Math.max(
-    1,
-    Number(
-      activeDungeonCell
-        ? state.flags?.[`${activeDungeonCell.dungeonId}_depth`] ||
-            state.flags?.sunken_crypt_depth ||
+  const activeDungeonProgress = activeDungeonSpec
+    ? state.dungeonProgress?.[activeDungeonSpec.dungeonId]
+    : undefined;
+  const isEscalatingDescent = activeDungeonSpec?.mode === 'descent';
+  const activeDepthVal = isEscalatingDescent
+    ? Math.max(
+        1,
+        Number(
+          activeDungeonProgress?.currentDepth ||
+            state.flags?.[`dng_depth_${activeDungeonSpec?.dungeonId}`] ||
             1
-        : 1
-    )
-  );
+        )
+      )
+    : 1;
+  const maxUnlockedDepthVal = isEscalatingDescent
+    ? Math.max(activeDepthVal, Number(activeDungeonProgress?.maxUnlockedDepth || 1))
+    : 1;
 
   return (
     <div className="space-y-2 text-[10px] select-none">
@@ -1210,7 +1254,7 @@ export const LocalMiniMapCanvas: React.FC<LocalMiniMapCanvasProps> = ({ state })
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-black text-[#f8fafc] text-[11px] tracking-wider">
             {activeDungeonSpec
-              ? `DUNGEON FLOOR CARTOGRAPHY — ${activeDungeonSpec.name.toUpperCase()}`
+              ? `${isEscalatingDescent ? 'DESCENT' : 'DUNGEON'} FLOOR CARTOGRAPHY — ${activeDungeonSpec.name.toUpperCase()}`
               : borderTownFloorDef
                 ? 'CAMELOT BORDER TOWN — MULTI-DISTRICT TACTICAL CARTOGRAPHY'
                 : 'LOCAL MINI-MAP — PROGRESSIVE EXPLORATION CARTOGRAPHY'}
@@ -1225,10 +1269,16 @@ export const LocalMiniMapCanvas: React.FC<LocalMiniMapCanvasProps> = ({ state })
           {activeDungeonSpec && (
             <>
               <span className="text-[#fde047] font-bold">
-                Layout: {activeDungeonSpec.layout.toUpperCase()}
+                {isEscalatingDescent
+                  ? `DESCENT · DEPTH ${activeDepthVal}/${maxUnlockedDepthVal}`
+                  : `FIXED-DEPTH DUNGEON (${activeDungeonSpec.floors.length}F)`}
               </span>
-              <span>·</span>
-              <span className="text-[#38bdf8] font-bold">Depth {activeDepthVal}</span>
+              {!isEscalatingDescent && activeDungeonProgress?.completed && (
+                <>
+                  <span>·</span>
+                  <span className="text-[#4ade80] font-bold">CLEARED</span>
+                </>
+              )}
               <span>·</span>
             </>
           )}

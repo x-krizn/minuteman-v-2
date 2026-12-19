@@ -21,11 +21,11 @@ import {
 import { AetherCardinalDir, AetherNodeType, OrionDir, OrionState, PilotSkillId } from './types';
 
 /**
- * Canonical semantic version string (`'2.2.1'`) reported by the Project Orion cartridge manifest.
+ * Canonical semantic version string (`'2.2.2'`) reported by the Project Orion cartridge manifest.
  */
-export const ORION_BUILD_VERSION = '2.2.1';
+export const ORION_BUILD_VERSION = '2.2.2';
 /**
- * Formatted player-facing build version label (`'v2.2.1'`) rendered on the Title Screen, Pause Menu, and Patch Notes.
+ * Formatted player-facing build version label (`'v2.2.2'`) rendered on the Title Screen, Pause Menu, and Patch Notes.
  */
 export const ORION_BUILD_LABEL = `v${ORION_BUILD_VERSION}`;
 

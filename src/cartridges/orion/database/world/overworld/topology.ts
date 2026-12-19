@@ -73,6 +73,7 @@ import {
   BOG_SUNKEN_CRYPT_DUNGEON_ROOM_COORDS,
   BOG_SUNKEN_CRYPT_DUNGEON_ROOMS,
   getDungeonMapSpec,
+  getDungeonRoomCoords,
   isBogSunkenCryptDungeonRoom,
   parseBogDungeonRoomCoord,
 } from './belldor/outskirts/the_bog/map_sunken_crypt_dungeon';
@@ -82,6 +83,7 @@ export {
   ALL_DUNGEON_MAP_SPECS,
   BOG_SUNKEN_CRYPT_DUNGEON_ROOM_COORDS,
   getDungeonMapSpec,
+  getDungeonRoomCoords,
   isBogSunkenCryptDungeonRoom,
   parseBogDungeonRoomCoord,
 };

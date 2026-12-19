@@ -99,11 +99,11 @@ const BOG_LOCAL_WAYGATE_STOPS = [
   },
   {
     id: 'wg_bog_threshold_dungeon',
-    name: 'Bog Threshold Campfire & Dungeon Conduit',
+    name: 'South Bog Path Waymarker',
     room: '3,2',
     localX: 128,
     localY: 88,
-    areaName: 'M00 The Bog (Dungeon Threshold)',
+    areaName: 'M00 The Bog (South Path)',
   },
 ];
 

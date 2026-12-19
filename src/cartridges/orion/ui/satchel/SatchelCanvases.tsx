@@ -26,6 +26,7 @@ import {
 import {
   computePlayerWeightRecoveryProfile,
   drawCompositePlayerMech,
+  drawEnemyModelPreview,
   drawHardwarePartSpritePreview,
   resolveSpriteStripSliceCoords,
   subscribeToMechSpriteLoad,
@@ -2225,6 +2226,7 @@ export const CodexEntryArtCanvas: React.FC<{
   spriteCellWidth?: number;
   spriteCellHeight?: number;
   subKind?: string;
+  enemyType?: string;
   chronicleEntryId?: string;
   state?: OrionState;
   sizeClass?: string;
@@ -2238,6 +2240,7 @@ export const CodexEntryArtCanvas: React.FC<{
   spriteCellWidth = 16,
   spriteCellHeight = 16,
   subKind = '',
+  enemyType = '',
   chronicleEntryId = '',
   state,
   sizeClass = 'w-12 h-12',
@@ -2399,6 +2402,32 @@ export const CodexEntryArtCanvas: React.FC<{
       }
     }
 
+    // Tier 1A-Enemy: Live rendered in-game 2.5D enemy model (including equipment mounts, palette, and sprite/render25D)
+    if (kind === 'enemy' && enemyType) {
+      const off = document.createElement('canvas');
+      off.width = 36;
+      off.height = 36;
+      const offCtx = off.getContext('2d');
+      if (offCtx) {
+        offCtx.imageSmoothingEnabled = false;
+        const drewModel = drawEnemyModelPreview(
+          offCtx,
+          enemyType,
+          18,
+          30,
+          state?.t || 0,
+          state
+        );
+        if (drewModel) {
+          ctx.save();
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(off, 0, 0, 36, 36, 4, 4, 56, 56);
+          ctx.restore();
+          return;
+        }
+      }
+    }
+
     // Tier 1B: Live in-game room tile & doodad atlas sprite for Region, Zone, and Landmark chronicles
     if (kind === 'chronicle' && !spriteBase64) {
       const sk = subKind.toLowerCase();
@@ -2510,6 +2539,7 @@ export const CodexEntryArtCanvas: React.FC<{
     spriteCellWidth,
     spriteCellHeight,
     subKind,
+    enemyType,
     chronicleEntryId,
     state,
   ]);

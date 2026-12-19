@@ -257,6 +257,31 @@ export const OrionHud: React.FC = () => {
         }}
       />
 
+      {/* 1B. TRANSPARENT PICKUP TOASTS (First-time item discoveries & gemstone pickups ONLY) */}
+      {state.pickupToasts && state.pickupToasts.length > 0 && (
+        <div
+          aria-live="polite"
+          className="pointer-events-none absolute top-11 sm:top-12 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center gap-0.5 bg-transparent"
+        >
+          {state.pickupToasts.map((toast) => {
+            const fadeRatio = toast.timer < 0.45 ? Math.max(0, toast.timer / 0.45) : 1;
+            return (
+              <div
+                key={toast.id}
+                className={`bg-transparent text-[10px] sm:text-[11px] font-black tracking-wider uppercase whitespace-nowrap ${OUTLINED_TEXT}`}
+                style={{
+                  color: toast.accentColor,
+                  opacity: fadeRatio,
+                }}
+              >
+                {toast.kind === 'gem' ? '◆ ' : '★ '}
+                {formatOrionLoreLabel(toast.label, devMode)}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
       {/* 2. INTERACTABLE CONTEXT MENU & UNIFIED NPC DIALOGUE OVERLAY */}
       {contextMenu && contextMenu.options.length > 0 && (
         <div

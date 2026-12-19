@@ -34,6 +34,7 @@ import {
   WEAPON_REGISTRY,
 } from '../equipment/weapons';
 import { GEMSTONE_REGISTRY } from '../items/gemstones';
+import { enqueuePickupToast } from '../../systems/stateStore';
 import {
   CANONICAL_FRAME_FEAT_CATALOG,
   FEAT_CHAIN_NAMES,
@@ -1593,8 +1594,11 @@ export function grantLootedWeaponComponent(
   if (!state.equipmentSlots) return false;
   state.equipmentSlots.ownedLootedComponents =
     state.equipmentSlots.ownedLootedComponents || {};
-  state.equipmentSlots.ownedLootedComponents[partId] =
-    (state.equipmentSlots.ownedLootedComponents[partId] || 0) + count;
+  const prevCount = state.equipmentSlots.ownedLootedComponents[partId] || 0;
+  state.equipmentSlots.ownedLootedComponents[partId] = prevCount + count;
+  if (prevCount === 0) {
+    enqueuePickupToast(state, 'new_item', `comp:${partId}`, mod.name, 1, '#fde047');
+  }
   ctx?.say(
     `SALVAGED ${mod.weaponClass.toUpperCase()} COMPONENT: ${mod.name.toUpperCase()} [${mod.domain} · ${mod.maxGemSlots}G]`
   );

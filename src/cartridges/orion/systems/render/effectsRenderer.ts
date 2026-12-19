@@ -34,6 +34,7 @@ import {
   RoomLightingProfile,
 } from '../../types';
 import { getOrionGraphicsSettings } from '../graphicsSettingsStore';
+import { getVisibleBossReturnFlames } from '../world/bossFlameQueries';
 
 // ─── MULTI-PASS 2.5D POST-PROCESSING, TRAILS, WEATHER & LIGHTING ─────────────
 
@@ -1850,12 +1851,28 @@ export function resolveRoomLightingProfile(
     }
   }
 
+  // Boss-defeat Azure Return Flames illuminate the arena like a Campfire, tinted cool blue
+  const activeBossFlames = getVisibleBossReturnFlames(state);
+  for (const flame of activeBossFlames) {
+    staticLightAnchors.push({
+      x: flame.x,
+      y: flame.y,
+      radius: 48,
+      color: '#38bdf8',
+    });
+  }
+
   return {
-    safetyTier,
-    ambientDarkness,
-    cornerShadowIntensity,
+    safetyTier: activeBossFlames.length > 0 ? 'sanctuary' : safetyTier,
+    ambientDarkness:
+      activeBossFlames.length > 0 ? Math.min(ambientDarkness, 0.90) : ambientDarkness,
+    cornerShadowIntensity:
+      activeBossFlames.length > 0
+        ? Math.min(cornerShadowIntensity, 0.82)
+        : cornerShadowIntensity,
     effectiveVisionRadiusPx,
-    ambientTintColor: authoredProfile?.ambientTintColor,
+    ambientTintColor:
+      activeBossFlames.length > 0 ? '#38bdf8' : authoredProfile?.ambientTintColor,
     staticLightAnchors,
   };
 }
@@ -2777,6 +2794,28 @@ export function drawDynamicLightingAndBloomPass(
     }
   }
 
+  // Boss-defeat Azure Return Flames emit Campfire-equivalent flickering blue illumination
+  const activeBossFlames = getVisibleBossReturnFlames(state);
+  if (activeBossFlames.length > 0) {
+    const flamePulse = Math.sin((state.t || 0) * 6) * 2;
+    for (const flame of activeBossFlames) {
+      lights.push({
+        x: flame.x,
+        y: flame.y - 3,
+        radius: 44 + flamePulse * 1.2,
+        color: '#38bdf8',
+        intensity: 0.36 + flickerWave * 0.7,
+      });
+      lights.push({
+        x: flame.x,
+        y: flame.y - 2,
+        radius: 70 + flamePulse * 1.5,
+        color: '#0284c7',
+        intensity: 0.22 + flickerWave * 0.35,
+      });
+    }
+  }
+
   if (state.flags?.poe_state === 'companion' && state.poeCompanion) {
     const poeStyle = resolveCompanionPoeColor(state);
     lights.push({
@@ -3166,6 +3205,29 @@ export function drawDynamicLightingAndBloomPass(
         g.restore();
       }
     }
+  }
+
+  // PASS 4.5: Blue-tinted Campfire ambiance when an active Boss Return Flame illuminates the arena
+  const visibleBossFlames = getVisibleBossReturnFlames(state);
+  if (visibleBossFlames.length > 0) {
+    const flamePulse = 0.5 + 0.5 * Math.sin((state.t || 0) * 6.4);
+    g.save();
+    g.globalCompositeOperation = 'screen';
+    g.fillStyle = `rgba(38, 152, 235, ${(0.075 + flamePulse * 0.025).toFixed(3)})`;
+    g.fillRect(0, 0, SCREEN_W, SCREEN_H);
+    for (const flame of visibleBossFlames) {
+      const fx = flame.x - camX;
+      const fy = flame.y - camY - 3;
+      const bluePool = g.createRadialGradient(fx, fy, 4, fx, fy, 74 + flamePulse * 6);
+      bluePool.addColorStop(0, 'rgba(125, 211, 252, 0.24)');
+      bluePool.addColorStop(0.45, 'rgba(56, 189, 248, 0.12)');
+      bluePool.addColorStop(1, 'rgba(2, 132, 199, 0)');
+      g.fillStyle = bluePool;
+      g.beginPath();
+      g.arc(fx, fy, 74 + flamePulse * 6, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.restore();
   }
 
   // PASS 5: High-Contrast Specular Ember & Spirit Bloom (hot pinpoint center + tight halo)

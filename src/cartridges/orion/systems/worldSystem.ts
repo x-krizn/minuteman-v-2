@@ -9,3 +9,5 @@ export * from './world/worldTransitions';
 export * from './world/tutorialSystem';
 export * from './world/chunkStreamingSystem';
 export * from './world/shrineSystem';
+export * from './world/dungeonProgressSystem';
+export * from './world/bossFlameSystem';

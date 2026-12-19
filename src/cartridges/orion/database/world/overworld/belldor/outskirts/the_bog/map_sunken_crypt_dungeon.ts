@@ -139,6 +139,21 @@ function createDungeonRoomAndCell(args: BuildDungeonRoomArgs): {
 }
 
 // Shared 16x12 dungeon chamber templates (carveRoomCardinalDoors seals outer borders & opens only defined route directions)
+const TPL_B1F_ENTRY_SHRINE: string[] = [
+  '################',
+  '#,,P,::::::,P,,#',
+  '#,..::::::::..,#',
+  '#,..::H:::::..,#',
+  '#,P.::Q::::s.P,#',
+  '#,..::::::::..,#',
+  '#,..::::::::..,#',
+  '#,P.:::::::E.P,#',
+  '#,..::::::::..,#',
+  '#,..::::::::..,#',
+  '#,,P,::::::,P,,#',
+  '################',
+];
+
 const TPL_ENTRY_CONDUIT: string[] = [
   '################',
   '#,,P,::::::,P,,#',
@@ -184,10 +199,55 @@ const TPL_VAULT_CHAMBER: string[] = [
   '################',
 ];
 
-const TPL_BOSS_CONDUIT_CHAMBER: string[] = [
+const TPL_BOSS_CONDUIT_CHAMBER_W: string[] = [
   '################',
   '#,,P,::::::,P,,#',
-  '#,~~~::H:::~~~,#',
+  '#,~~~::::::~~~,#',
+  '#,~~~::::::~~~,#',
+  '#,..::o::::..V,#',
+  '#H..::P::P::..,#',
+  '#,..:::K::Q:..,#',
+  '#,..::P::P::..,#',
+  '#,..:::::::...,#',
+  '#,~~W::::::~~~,#',
+  '#,,P,::::::,P,,#',
+  '################',
+];
+
+const TPL_BOSS_CONDUIT_CHAMBER_S: string[] = [
+  '################',
+  '#,,P,::::::,P,,#',
+  '#,~~~::::::~~~,#',
+  '#,~~~::::::~~~,#',
+  '#,..::o::::..V,#',
+  '#,..::P::P::..,#',
+  '#,..:::K::Q:..,#',
+  '#,..::P::P::..,#',
+  '#,..:::::::...,#',
+  '#,~~W::::::~~~,#',
+  '#,,P,:H::::,P,,#',
+  '################',
+];
+
+const TPL_BOSS_CONDUIT_CHAMBER_E: string[] = [
+  '################',
+  '#,,P,::::::,P,,#',
+  '#,~~~::::::~~~,#',
+  '#,~~~::::::~~~,#',
+  '#,..::o::::..V,#',
+  '#,..::P::P::..H#',
+  '#,..:::K::Q:..,#',
+  '#,..::P::P::..,#',
+  '#,..:::::::...,#',
+  '#,~~W::::::~~~,#',
+  '#,,P,::::::,P,,#',
+  '################',
+];
+
+const TPL_BOSS_CONDUIT_CHAMBER_N: string[] = [
+  '################',
+  '#,,P,:H::::,P,,#',
+  '#,~~~::::::~~~,#',
   '#,~~~::::::~~~,#',
   '#,..::o::::..V,#',
   '#,..::P::P::..,#',
@@ -277,10 +337,10 @@ const TPL_PUZZLE_CHAMBER_F3R4: string[] = [
 const TPL_BOSS_GATE_WEST_F4R3: string[] = [
   '################',
   '#,,P,::::::,P,,#',
-  '#,~~~::H:::~~~,#',
+  '#,~~~::::::~~~,#',
   '#,~~~::::::~~~,#',
   '#,..::o::::..V,#',
-  'GG..::P::P::..,#',
+  'GG..::P::P::..H#',
   'GG..:::K::Q:..,#',
   '#,..::P::P::..,#',
   '#,..:::::::...,#',
@@ -292,9 +352,9 @@ const TPL_BOSS_GATE_WEST_F4R3: string[] = [
 const TPL_FINAL_SANCTUM_F4R4: string[] = [
   '################',
   '#,,P,::::::,P,,#',
-  '#,~~~::H:::~~~,#',
-  '#,~~~.::::o~~~,#',
-  '#,..::::::::.V,#',
+  '#,~~~::::::~~~,#',
+  '#,~~~.::::oV~~,#',
+  '#,..::::::::.H,#',
   '#,..::P::P::..GG',
   '#,..::Q::K::..GG',
   '#,..::P::P::..,#',
@@ -322,9 +382,9 @@ const loopingEntries = [
     floorRow: 0,
     title: 'B1F Sunken Mire Entry [1]',
     bannerTitle: 'LOOPING CRYPT · B1F LINEAR [1/4]',
-    landmarkLabel: 'B1F SURFACE RETURN CONDUIT',
+    landmarkLabel: 'B1F SURFACE RETURN CONDUIT & LOCAL ENTRY SHRINE',
     routes: { E: 'dng_f1_r2' },
-    grid: TPL_ENTRY_CONDUIT,
+    grid: TPL_B1F_ENTRY_SHRINE,
     ambientTintColor: '#38bdf8',
     equipmentIds: ['s2_turbine_khopesh', 'n55_gladius', 'm300_hasta', 'sv12_viper'],
     gemIds: ['spinel', 'hematite', 'moonstone'],
@@ -382,7 +442,7 @@ const loopingEntries = [
     bannerTitle: 'LOOPING CRYPT · B1F WARDEN SANCTUM [4/4]',
     landmarkLabel: 'B1F BOSS ARENA & B2F DESCENT CONDUIT',
     routes: { W: 'dng_f1_r3' },
-    grid: TPL_BOSS_CONDUIT_CHAMBER,
+    grid: TPL_BOSS_CONDUIT_CHAMBER_W,
     ambientTintColor: '#a855f7',
     enemySpawnTypes: { K: 'camelot_knight', o: 'orc_warrior', W: 'bog_wurm_queen' },
     equipmentIds: ['b25_brushcutter', 'm350_mauler', 'siegebreaker', 'm450_pilum'],
@@ -749,11 +809,11 @@ const loopingEntries = [
     floorRow: 0,
     title: 'B5F Deep Ossuary Threshold [1]',
     bannerTitle: 'CATHEDRAL CRYPTS · B5F DEEP OSSUARY [1/4]',
-    landmarkLabel: 'ASCEND TO B4F · LOCAL SHRINE · EAST TO DARK STONE CATACOMBS',
+    landmarkLabel: 'ASCEND TO B4F · EAST TO DARK STONE CATACOMBS',
     routes: { E: 'dng_f5_r2' },
     grid: [
       '################',
-      '#;;P;::H:::;P;;#',
+      '#;;P;::::::;P;;#',
       '#;;;;::::::;;;;#',
       '#;;s;::Q:::;;;;#',
       '#;;;;::::::..###',
@@ -855,7 +915,7 @@ const loopingEntries = [
     bannerTitle: 'CATHEDRAL CRYPTS · B5F CRYPT WARDEN [4/4]',
     landmarkLabel: 'B5F CRYPT WARDEN BOSS & B6F ABYSSAL DESCENT CONDUIT',
     routes: { W: 'dng_f5_r3' },
-    grid: TPL_BOSS_CONDUIT_CHAMBER,
+    grid: TPL_BOSS_CONDUIT_CHAMBER_W,
     ambientTintColor: '#a855f7',
     safetyTier: 'abyss',
     enemySpawnTypes: { K: 'camelot_knight', o: 'orc_warrior', W: 'bog_wurm_queen' },
@@ -878,11 +938,11 @@ const loopingEntries = [
     floorRow: 0,
     title: 'B6F Abyssal Crypt Entry [1]',
     bannerTitle: 'CATHEDRAL CRYPTS · B6F DEEPEST SANCTUM [1/4]',
-    landmarkLabel: 'ASCEND TO B5F · LOCAL SHRINE · WEST TO ABYSSAL CRYPT',
+    landmarkLabel: 'ASCEND TO B5F · WEST TO ABYSSAL CRYPT',
     routes: { W: 'dng_f6_r2' },
     grid: [
       '################',
-      '#;;P;::H:::;P;;#',
+      '#;;P;::::::;P;;#',
       '#;;;;::::::;;;;#',
       '#;;;;::Q:::;s;;#',
       '###..::::::;;;;#',
@@ -969,7 +1029,7 @@ const loopingEntries = [
     floorRow: 0,
     title: 'B6F Cathedral Crypts Final Sanctum [4]',
     bannerTitle: 'CATHEDRAL CRYPTS · B6F FINAL ABYSSAL SANCTUM [4/4]',
-    landmarkLabel: 'B6F FINAL CRYPT SOVEREIGN & DEPTH ADVANCE / GRAVEYARD EXTRACT CONDUIT',
+    landmarkLabel: 'B6F FINAL CRYPT SOVEREIGN & GRAVEYARD EXTRACT CONDUIT',
     routes: { E: 'dng_f6_r3' },
     grid: TPL_FINAL_SANCTUM_F4R4,
     ambientTintColor: '#f43f5e',
@@ -1011,7 +1071,7 @@ const linearEntries = [
         ...(n > 1 ? { W: `dng_lin_f1_${n - 1}` } : {}),
         ...(n < 4 ? { E: `dng_lin_f1_${n + 1}` } : {}),
       },
-      grid: n === 1 ? TPL_ENTRY_CONDUIT : n === 4 ? TPL_BOSS_CONDUIT_CHAMBER : n === 3 ? TPL_VAULT_CHAMBER : TPL_CORRIDOR_CHAMBER,
+      grid: n === 1 ? TPL_B1F_ENTRY_SHRINE : n === 4 ? TPL_BOSS_CONDUIT_CHAMBER_W : n === 3 ? TPL_VAULT_CHAMBER : TPL_CORRIDOR_CHAMBER,
       ambientTintColor: '#38bdf8',
       ...(n === 4 ? { enemySpawnTypes: { K: 'camelot_knight', o: 'orc_warrior', W: 'bog_wurm_queen' } } : {}),
       equipmentIds: ['s2_turbine_khopesh', 'n55_gladius', 'm300_hasta', 'b25_brushcutter'],
@@ -1040,7 +1100,7 @@ const linearEntries = [
         ...(n > 1 ? { S: `dng_lin_f2_${n - 1}` } : {}),
         ...(n < 4 ? { N: `dng_lin_f2_${n + 1}` } : {}),
       },
-      grid: n === 1 ? TPL_ENTRY_CONDUIT : n === 4 ? TPL_BOSS_CONDUIT_CHAMBER : n === 3 ? TPL_VAULT_CHAMBER : TPL_CORRIDOR_CHAMBER,
+      grid: n === 1 ? TPL_ENTRY_CONDUIT : n === 4 ? TPL_BOSS_CONDUIT_CHAMBER_S : n === 3 ? TPL_VAULT_CHAMBER : TPL_CORRIDOR_CHAMBER,
       ambientTintColor: '#818cf8',
       ...(n === 4 ? { enemySpawnTypes: { K: 'camelot_knight', o: 'orc_warrior', W: 'bog_wurm_queen' } } : {}),
       equipmentIds: ['m350_mauler', 'wz450_sparkstrike', 'm450_pilum', 'rs450_radiant_projector'],
@@ -1070,7 +1130,7 @@ const linearEntries = [
         ...(n > 1 ? { W: `dng_lin_f3_${n - 1}` } : {}),
         ...(n < 4 ? { E: `dng_lin_f3_${n + 1}` } : {}),
       },
-      grid: n === 1 ? TPL_ENTRY_CONDUIT : n === 4 ? TPL_BOSS_CONDUIT_CHAMBER : n === 3 ? TPL_VAULT_CHAMBER : TPL_CORRIDOR_CHAMBER,
+      grid: n === 1 ? TPL_ENTRY_CONDUIT : n === 4 ? TPL_BOSS_CONDUIT_CHAMBER_W : n === 3 ? TPL_VAULT_CHAMBER : TPL_CORRIDOR_CHAMBER,
       ambientTintColor: '#22d3ee',
       ...(n === 4 ? { enemySpawnTypes: { K: 'camelot_knight', o: 'orc_warrior', W: 'bog_wurm_queen' } } : {}),
       equipmentIds: ['wz650_prism_lance', 'hallowed_scepter', 'grace_edge', 'siegebreaker'],
@@ -1100,7 +1160,7 @@ const linearEntries = [
         ...(n > 1 ? { E: `dng_lin_f4_${n - 1}` } : {}),
         ...(n < 4 ? { W: `dng_lin_f4_${n + 1}` } : {}),
       },
-      grid: n === 1 ? TPL_ENTRY_CONDUIT : n === 4 ? TPL_BOSS_CONDUIT_CHAMBER : n === 3 ? TPL_VAULT_CHAMBER : TPL_CORRIDOR_CHAMBER,
+      grid: n === 1 ? TPL_ENTRY_CONDUIT : n === 4 ? TPL_BOSS_CONDUIT_CHAMBER_E : n === 3 ? TPL_VAULT_CHAMBER : TPL_CORRIDOR_CHAMBER,
       ambientTintColor: '#e879f9',
       safetyTier: 'abyss',
       ...(n === 4 ? { enemySpawnTypes: { K: 'camelot_knight', o: 'orc_warrior', W: 'bog_wurm_queen' } } : {}),
@@ -1180,9 +1240,9 @@ const roundhouseEntries = [
       routes: s.routes,
       grid:
         s.label === 'a'
-          ? TPL_ENTRY_CONDUIT
+          ? TPL_B1F_ENTRY_SHRINE
           : s.label === 'e'
-            ? TPL_BOSS_CONDUIT_CHAMBER
+            ? TPL_BOSS_CONDUIT_CHAMBER_N
             : idx % 2 === 1
               ? TPL_VAULT_CHAMBER
               : TPL_CORRIDOR_CHAMBER,
@@ -1221,7 +1281,7 @@ const roundhouseEntries = [
         s.label === 'a'
           ? TPL_ENTRY_CONDUIT
           : s.label === 'h'
-            ? TPL_BOSS_CONDUIT_CHAMBER
+            ? TPL_BOSS_CONDUIT_CHAMBER_N
             : idx % 3 === 0
               ? TPL_VAULT_CHAMBER
               : TPL_CORRIDOR_CHAMBER,
@@ -1266,6 +1326,7 @@ function groupCellsIntoFloors(
 export const LOOPING_DUNGEON_SPEC: DungeonMapSpec = {
   dungeonId: 'dng_looping',
   name: 'Cathedral Crypts (6-Floor Dungeon)',
+  mode: 'dungeon',
   layout: 'looping',
   surfaceRoomCoord: '4,2',
   floors: groupCellsIntoFloors(
@@ -1318,13 +1379,14 @@ export const LOOPING_DUNGEON_SPEC: DungeonMapSpec = {
 };
 
 /**
- * Canonical `DungeonMapSpec` for the 4-floor Linear Dungeon (`dng_linear`).
+ * Canonical `DungeonMapSpec` for the 4-floor Sunken Spire Gauntlet Escalating Descent (`dng_linear`).
  */
 export const LINEAR_DUNGEON_SPEC: DungeonMapSpec = {
   dungeonId: 'dng_linear',
-  name: 'Sunken Spire Gauntlet (Linear Dungeon)',
+  name: 'Sunken Spire Gauntlet (4-Floor Descent)',
+  mode: 'descent',
   layout: 'linear',
-  surfaceRoomCoord: '3,2',
+  surfaceRoomCoord: '9,-1',
   floors: groupCellsIntoFloors(
     linearEntries.map((e) => e.cell),
     [
@@ -1361,13 +1423,14 @@ export const LINEAR_DUNGEON_SPEC: DungeonMapSpec = {
 };
 
 /**
- * Canonical `DungeonMapSpec` for the 2-floor Roundhouse Dungeon (`dng_roundhouse`).
+ * Canonical `DungeonMapSpec` for the 2-floor Cathedral Ring Catacombs Escalating Descent (`dng_roundhouse`).
  */
 export const ROUNDHOUSE_DUNGEON_SPEC: DungeonMapSpec = {
   dungeonId: 'dng_roundhouse',
-  name: 'Cathedral Ring Catacombs (Roundhouse Dungeon)',
+  name: 'Cathedral Ring Catacombs (2-Floor Descent)',
+  mode: 'descent',
   layout: 'roundhouse',
-  surfaceRoomCoord: '3,2',
+  surfaceRoomCoord: '8,1',
   floors: groupCellsIntoFloors(
     roundhouseEntries.map((e) => e.cell),
     [
@@ -1524,7 +1587,13 @@ export function isBogSunkenCryptDungeonRoom(roomCoord: string | undefined): bool
  */
 export function parseBogDungeonRoomCoord(
   roomCoord: string | undefined
-): (DungeonRoomCellSpec & { maxFloors: number; layout: DungeonMapSpec['layout']; dungeonName: string }) | null {
+): (DungeonRoomCellSpec & {
+  maxFloors: number;
+  mode: DungeonMapSpec['mode'];
+  layout: DungeonMapSpec['layout'];
+  dungeonName: string;
+  surfaceRoomCoord: string;
+}) | null {
   if (!roomCoord) return null;
   const cell = DUNGEON_CELL_BY_COORD[roomCoord];
   if (!cell) return null;
@@ -1532,8 +1601,10 @@ export function parseBogDungeonRoomCoord(
   return {
     ...cell,
     maxFloors: spec.floors.length,
+    mode: spec.mode,
     layout: spec.layout,
     dungeonName: spec.name,
+    surfaceRoomCoord: spec.surfaceRoomCoord,
   };
 }
 
@@ -1545,6 +1616,19 @@ export function getDungeonMapSpec(dungeonId: string | undefined): DungeonMapSpec
     return ALL_DUNGEON_MAP_SPECS[dungeonId];
   }
   return LOOPING_DUNGEON_SPEC;
+}
+
+/**
+ * Returns all room coordinates owned exclusively by a given `dungeonId` (including the Lady of the Lake Arena `2,1` for `dng_undercroft`).
+ */
+export function getDungeonRoomCoords(dungeonId: string): string[] {
+  const spec = ALL_DUNGEON_MAP_SPECS[dungeonId];
+  if (!spec) return [];
+  const coords = spec.floors.flatMap((floor) => floor.rooms.map((cell) => cell.coord));
+  if (dungeonId === 'dng_undercroft' && !coords.includes('2,1')) {
+    coords.push('2,1');
+  }
+  return coords;
 }
 
 /**
@@ -1617,7 +1701,7 @@ export const mapBogLinearSpire: MapDefinition = {
     'A 4-floor, 16-room Linear Dungeon with defined floor borders: Floor 1 progresses West-to-East (1234), Floor 2 ascends South-to-North (4/3/2/1), Floor 3 progresses West-to-East (1234), and Floor 4 reverses East-to-West (4321).',
   localRoomCoords: linearEntries.map((e) => e.room.coord),
   globalRoomSlots: [],
-  connectedMapIds: ['map_deep_bog_maze', 'map_bog_sunken_crypts'],
+  connectedMapIds: ['map_belldor_spoke_capitals'],
   dungeonSpec: LINEAR_DUNGEON_SPEC,
   zoneFeatures: [
     { name: 'B1F Eastward Gallery (1234)', status: 'LOCKED', coord: 'dng_lin_f1_1' },
@@ -1644,7 +1728,7 @@ export const mapBogRoundhouseCatacombs: MapDefinition = {
     'A 2-floor, 20-room Roundhouse Dungeon featuring hollow central courtyards and defined outer borders: Floor 1 forms an 8-room 3×3 ring (abc / h d / gfe) and Floor 2 expands into a 12-room 4×4 ring (bcde / a  f / l  g / kjih).',
   localRoomCoords: roundhouseEntries.map((e) => e.room.coord),
   globalRoomSlots: [],
-  connectedMapIds: ['map_deep_bog_maze', 'map_bog_sunken_crypts'],
+  connectedMapIds: ['map_belldor_spoke_capitals'],
   dungeonSpec: ROUNDHOUSE_DUNGEON_SPEC,
   zoneFeatures: [
     { name: 'B1F 3×3 Ring Cloister (a..h)', status: 'LOCKED', coord: 'dng_rnd_f1_a' },

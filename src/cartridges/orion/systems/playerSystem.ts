@@ -86,6 +86,7 @@ import {
   updateTargetLock,
 } from './combatSystem';
 import { spawnRoomEnemies, updateParticles } from './entitySystem';
+import { stampLanternLocationExplored } from './world/dungeonProgressSystem';
 import {
   computePlayerWeightRecoveryProfile,
   stepPlayerGlideAnimation,
@@ -191,9 +192,13 @@ function serializeOrionSaveData(state: OrionState) {
     hibernatedChunkEnemies: state.hibernatedChunkEnemies || {},
     lastSafeChunkCoord: state.lastSafeChunkCoord,
     litChunkLanterns: state.litChunkLanterns || {},
+    litLanternPins: state.litLanternPins || {},
     lanternAnchor: null,
     activeShrineAnchor: state.activeShrineAnchor ?? null,
+    dungeonProgress: state.dungeonProgress || {},
     inspectedObjects: state.inspectedObjects || {},
+    inspectedLootables: state.inspectedLootables || {},
+    discoveredCodex: state.discoveredCodex || {},
     clearedDeepFogDungeons: state.clearedDeepFogDungeons || {},
     baseLight: state.baseLight ?? 5,
     enemyBaseLight: state.enemyBaseLight ?? 5,
@@ -380,15 +385,99 @@ function applySerializedSaveDataToState(
     data.litChunkLanterns && typeof data.litChunkLanterns === 'object'
       ? data.litChunkLanterns
       : {};
+  state.litLanternPins =
+    data.litLanternPins && typeof data.litLanternPins === 'object'
+      ? { ...data.litLanternPins }
+      : {};
+  // Hydrate missing litLanternPins from legacy litChunkLanterns entries (`room:L:tx,ty`)
+  for (const [litKey, isLit] of Object.entries(state.litChunkLanterns)) {
+    if (!isLit) continue;
+    const match = /^([^:]+):L:(-?\d+),(-?\d+)$/.exec(litKey);
+    if (!match) continue;
+    const roomStr = match[1];
+    const txNum = Number(match[2]);
+    const tyNum = Number(match[3]);
+    if (!Number.isFinite(txNum) || !Number.isFinite(tyNum)) continue;
+    const pinKey = `${roomStr}:L:${txNum},${tyNum}`;
+    const legacyPinKey = `${roomStr}:${txNum},${tyNum}`;
+    const expanseCanonicalKey = `${SUNKEN_BOG_EXPANSE_ROOM_ID}:L:${txNum},${tyNum}`;
+    if (
+      roomStr !== SUNKEN_BOG_EXPANSE_ROOM_ID &&
+      (state.litLanternPins[expanseCanonicalKey] ||
+        state.litChunkLanterns[expanseCanonicalKey])
+    ) {
+      continue;
+    }
+    if (!state.litLanternPins[pinKey] && !state.litLanternPins[legacyPinKey]) {
+      state.litLanternPins[pinKey] = {
+        room: roomStr,
+        effectiveRoom: roomStr,
+        tx: txNum,
+        ty: tyNum,
+        label: `Wayfarer Lantern [${roomStr}]`,
+      };
+    }
+  }
+  for (const pin of Object.values(state.litLanternPins)) {
+    stampLanternLocationExplored(state, pin.room, pin.effectiveRoom, pin.tx, pin.ty);
+  }
   state.lanternAnchor = null;
   state.activeShrineAnchor =
     data.activeShrineAnchor && typeof data.activeShrineAnchor === 'object'
       ? data.activeShrineAnchor
       : null;
+  state.dungeonProgress =
+    data.dungeonProgress && typeof data.dungeonProgress === 'object'
+      ? { ...data.dungeonProgress }
+      : {};
+  // Migrate legacy flat depth flags (`dng_depth_<id>`) into isolated dungeonProgress entries for Descents
+  const legacyDescentSurface: Record<string, string> = {
+    dng_linear: '9,-1',
+    dng_roundhouse: '8,1',
+  };
+  for (const [dngId, surfaceCoord] of Object.entries(legacyDescentSurface)) {
+    const legacyDepth = Number(state.flags?.[`dng_depth_${dngId}`] || 1);
+    if (!state.dungeonProgress[dngId] && legacyDepth > 1) {
+      state.dungeonProgress[dngId] = {
+        dungeonId: dngId,
+        mode: 'descent',
+        currentFloor: 1,
+        surfaceReturnRoom: surfaceCoord,
+        completed: true,
+        clearedRooms: {},
+        unlockedGates: {},
+        switchFlags: {},
+        currentDepth: legacyDepth,
+        maxUnlockedDepth: legacyDepth,
+        highestCompletedDepth: Math.max(0, legacyDepth - 1),
+      };
+    }
+  }
   state.inspectedObjects =
     data.inspectedObjects && typeof data.inspectedObjects === 'object'
       ? data.inspectedObjects
       : {};
+  state.inspectedLootables =
+    data.inspectedLootables && typeof data.inspectedLootables === 'object'
+      ? { ...data.inspectedLootables }
+      : {};
+  if (data.discoveredCodex && typeof data.discoveredCodex === 'object') {
+    state.discoveredCodex = {
+      enemies: { ...(data.discoveredCodex.enemies || {}) },
+      weapons: { ...(data.discoveredCodex.weapons || {}) },
+      items: { ...(data.discoveredCodex.items || {}) },
+      lore: { ...(data.discoveredCodex.lore || {}) },
+    };
+  }
+  state.discoveredCodex = state.discoveredCodex || {};
+  state.discoveredCodex.items = state.discoveredCodex.items || {};
+  for (const slot of state.inventorySlots) {
+    if (slot.count > 0) {
+      state.discoveredCodex.items[slot.itemId] = true;
+    }
+  }
+  state.pickupToasts = [];
+  state.bossReturnFlames = {};
   state.clearedDeepFogDungeons =
     data.clearedDeepFogDungeons && typeof data.clearedDeepFogDungeons === 'object'
       ? data.clearedDeepFogDungeons
@@ -931,9 +1020,27 @@ export function createInitialOrionState(
     enemyBaseLight: 5,
     exploredTiles: {},
     litChunkLanterns: {},
+    litLanternPins: {},
     lanternAnchor: null,
     activeShrineAnchor: null,
+    dungeonProgress: {},
     inspectedObjects: {},
+    inspectedLootables: {},
+    bossReturnFlames: {},
+    discoveredCodex: {
+      enemies: {},
+      weapons: {
+        [startingWeapons[0]]: true,
+      },
+      items: {
+        demantoid_flask: true,
+        grail_water: true,
+        spinel_flask: true,
+        kyanite_flask: true,
+      },
+      lore: {},
+    },
+    pickupToasts: [],
     contextMenu: null,
     flags: {
       [V220_MARTIAL_SPINE_MIGRATION_FLAG]: true,

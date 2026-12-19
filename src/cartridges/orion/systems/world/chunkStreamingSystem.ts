@@ -44,6 +44,7 @@ import { EnemyEntity, OrionCombatContext, OrionState } from '../../types';
 import { spawnEnemyByType } from '../entitySystem';
 import { addOrionInventoryItem, notifyOrionStateChange } from '../playerSystem';
 import { ORION_ROOM_METADATA, ORION_TUTORIAL_ROOMS, ROOM_REGISTRY } from './roomLoader';
+import { stampLanternLocationExplored } from './dungeonProgressSystem';
 import {
   getCanonicalRoomPersistenceKey,
   resolveContextualEquipmentDrop,
@@ -1301,9 +1302,66 @@ export function regenerateWorldEnemiesAndOffPathTiles(
   ensureExpanseGridAllocated(rooms, SUNKEN_BOG_EXPANSE_ROOM_ID, true);
   state.generatedChunks = {};
   state.litChunkLanterns = state.litChunkLanterns || {};
+  state.litLanternPins = state.litLanternPins || {};
   state.clearedDeepFogDungeons = {};
+  state.bossReturnFlames = {};
   state.activeChunkX = undefined;
   state.activeChunkY = undefined;
+
+  // Re-stamp and stitch every permanently lit Wayfarer Lantern's full location onto the mini-map & expanse grid
+  stitchLitLanternLocationsIntoExpanseGrid(rooms, state);
+}
+
+/**
+ * Stamps every permanently lit Wayfarer Lantern's entire location into `state.exploredTiles`
+ * and stitches any ungenerated Unified Bog Expanse chunks belonging to those lamp locations
+ * into `rooms[SUNKEN_BOG_EXPANSE_ROOM_ID]` so their full terrain renders on the Local Mini-Map
+ * without prematurely marking them as enemy-spawned (`state.generatedChunks`).
+ */
+export function stitchLitLanternLocationsIntoExpanseGrid(
+  rooms: Record<string, string[]>,
+  state: OrionState
+): void {
+  const pins = Object.values(state.litLanternPins || {});
+  if (pins.length === 0) return;
+
+  const seed = state.fogGraph?.seed || 104729;
+  const clvl = Math.max(1, state.level || 1);
+  let expanseGrid: string[] | null = null;
+
+  for (const pin of pins) {
+    const bounds = stampLanternLocationExplored(
+      state,
+      pin.room,
+      pin.effectiveRoom,
+      pin.tx,
+      pin.ty
+    );
+    if (
+      isChunkedExpanseRoom(pin.room) &&
+      bounds.minCx !== undefined &&
+      bounds.maxCx !== undefined &&
+      bounds.minCy !== undefined &&
+      bounds.maxCy !== undefined
+    ) {
+      if (!expanseGrid) {
+        expanseGrid = ensureExpanseGridAllocated(rooms, SUNKEN_BOG_EXPANSE_ROOM_ID);
+      }
+      const minCx = Math.max(0, bounds.minCx);
+      const maxCx = Math.min(EXPANSE_CHUNKS_X - 1, bounds.maxCx);
+      const minCy = Math.max(0, bounds.minCy);
+      const maxCy = Math.min(EXPANSE_CHUNKS_Y - 1, bounds.maxCy);
+      for (let cy = minCy; cy <= maxCy; cy++) {
+        for (let cx = minCx; cx <= maxCx; cx++) {
+          const chunkKey = makeChunkPersistenceKey(pin.room, cx, cy);
+          if (!state.generatedChunks?.[chunkKey]) {
+            const blueprint = resolveChunkBlueprint(seed, cx, cy, clvl);
+            stitchChunkIntoExpanseGrid(expanseGrid, cx, cy, blueprint.grid10x9);
+          }
+        }
+      }
+    }
+  }
 }
 
 /**
@@ -1604,6 +1662,8 @@ export interface BogMiniDungeonComplexSpec {
   vestibuleMaxGy: number;
   lanternGx: number;
   lanternGy: number;
+  shrineGx: number;
+  shrineGy: number;
   gateFixedCoord: number;
   gateSpanStart: number;
   gateSpanEnd: number;
@@ -1664,7 +1724,9 @@ function buildMiniDungeonComplexSpec(config: {
       vestibuleMinGy,
       vestibuleMaxGy,
       lanternGx: baseGx + 8,
-      lanternGy: baseGy + 1,
+      lanternGy: baseGy + 2,
+      shrineGx: baseGx + 8,
+      shrineGy: baseGy + 4,
       gateFixedCoord,
       gateSpanStart,
       gateSpanEnd,
@@ -1687,8 +1749,10 @@ function buildMiniDungeonComplexSpec(config: {
     vestibuleMaxGx,
     vestibuleMinGy,
     vestibuleMaxGy,
-    lanternGx: baseGx + 1,
+    lanternGx: baseGx + 2,
     lanternGy: baseGy + 7,
+    shrineGx: baseGx + 4,
+    shrineGy: baseGy + 7,
     gateFixedCoord,
     gateSpanStart,
     gateSpanEnd,
@@ -1844,13 +1908,19 @@ export function syncActiveMiniDungeonGateLockdown(
             } else if (isSideWall) {
               setExpanseGridTileAt(roomGrid, gx, gy, '#');
             } else if (gx === spec.lanternGx && gy === spec.lanternGy) {
-              setExpanseGridTileAt(roomGrid, gx, gy, 'H');
+              setExpanseGridTileAt(roomGrid, gx, gy, 'L');
             } else {
               setExpanseGridTileAt(roomGrid, gx, gy, ':');
             }
           }
         }
-        // Ensure 2 tiles immediately south of the vestibule threshold gate are walkable floor
+        // Stamp the local entry Shrine ('H') just inside the gate and keep the inner threshold clear
+        if (roomGrid[spec.shrineGy]) {
+          setExpanseGridTileAt(roomGrid, spec.shrineGx, spec.shrineGy, 'H');
+        }
+        if (roomGrid[spec.shrineGy + 1]) {
+          setExpanseGridTileAt(roomGrid, spec.shrineGx, spec.shrineGy + 1, ':');
+        }
         for (let gx = spec.gateSpanStart; gx <= spec.gateSpanEnd; gx++) {
           if (roomGrid[spec.gateFixedCoord + 1]) {
             setExpanseGridTileAt(roomGrid, gx, spec.gateFixedCoord + 1, ':');
@@ -1871,13 +1941,17 @@ export function syncActiveMiniDungeonGateLockdown(
             } else if (isSideWall) {
               setExpanseGridTileAt(roomGrid, gx, gy, '#');
             } else if (gx === spec.lanternGx && gy === spec.lanternGy) {
-              setExpanseGridTileAt(roomGrid, gx, gy, 'H');
+              setExpanseGridTileAt(roomGrid, gx, gy, 'L');
             } else {
               setExpanseGridTileAt(roomGrid, gx, gy, ':');
             }
           }
         }
-        // Ensure 2 tiles immediately east of the vestibule threshold gate are walkable floor
+        // Stamp the local entry Shrine ('H') just inside the gate and keep the inner threshold clear
+        if (roomGrid[spec.shrineGy]) {
+          setExpanseGridTileAt(roomGrid, spec.shrineGx, spec.shrineGy, 'H');
+          setExpanseGridTileAt(roomGrid, spec.shrineGx + 1, spec.shrineGy, ':');
+        }
         for (let gy = spec.gateSpanStart; gy <= spec.gateSpanEnd; gy++) {
           if (roomGrid[gy]) {
             setExpanseGridTileAt(roomGrid, spec.gateFixedCoord + 1, gy, ':');
@@ -2040,6 +2114,10 @@ export function updateChunkedRoomStreaming(
   const prevCx = state.activeChunkX;
   const prevCy = state.activeChunkY;
   const chunkChanged = forceRefresh || prevCx !== playerCx || prevCy !== playerCy;
+
+  if (forceRefresh || prevCx === undefined) {
+    stitchLitLanternLocationsIntoExpanseGrid(rooms, state);
+  }
 
   state.activeChunkX = playerCx;
   state.activeChunkY = playerCy;

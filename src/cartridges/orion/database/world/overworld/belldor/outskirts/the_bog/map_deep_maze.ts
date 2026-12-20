@@ -312,7 +312,7 @@ export const room12DrownedCloisterSanctum: RoomDefinition = {
     '#,:::::::P::::::::P:::::::,#',
     '#,::::::::::::::::::::::::,#',
     '#,~~::::::::::::::::::::~~,#',
-    '#H:~~:::::P::::::P::::::~~,#',
+    '#::~~:::::P::::::P::::::~~,#',
     ':::::::::::::K::::::::::W~,#',
     '::::::::::::::::::::::::~~,#',
     '::::::::::P::::::P::::::~~,#',
@@ -395,7 +395,7 @@ export const room2Neg2MistFenLeviathanBasin: RoomDefinition = {
   grid: [
     '############################',
     '#,,P,~~~~::::::::::~~~~,P,,#',
-    '#H:~~::::::::::::::::::~~~,#',
+    '#::~~::::::::::::::::::~~~,#',
     '::::::::::::::::::::::::~~,#',
     '::::::P::::::::::::::P::~~,#',
     '::::::::::::::::::::::::::,#',
@@ -514,7 +514,7 @@ export const room21LadyOfTheLakeArena: RoomDefinition = {
     miniDungeonId: 'mini_dng_west_cathedral_lady_of_the_lake',
     title: 'Cathedral Undercroft Sanctum (Lady of the Lake)',
     entryRoomCoord: 'und_f4_r1',
-    roomCoords: ['und_f4_r1', 'und_f4_r2', '2,1'],
+    roomCoords: ['und_f4_r1', 'und_f4_r2', 'und_f4_buf', '2,1'],
     oneWayEntry: false,
     bossGatedExit: false,
     resetOnLeaveBeforeBoss: false,
@@ -536,11 +536,11 @@ export const room21LadyOfTheLakeArena: RoomDefinition = {
     equipmentDropChance: 1.0,
   },
   routes: {
-    N: { targetKeyCoord: 'und_f4_r2', routeTotal: 0 },
+    N: { targetKeyCoord: 'und_f4_buf', routeTotal: 0 },
   },
   grid: [
     '##################::::##################',
-    '#~~~~~~~~~~~~~~~~H::::~~~~~~~~~~~~~~~~~#',
+    '#~~~~~~~~~~~~~~~~~::::~~~~~~~~~~~~~~~~~#',
     '#~~~~~~~~~~~~~~~~~::::~~~~~~~~~~~~~~~~~#',
     '#~~~P~~~~~~P~~~~~~::::~~~~~~P~~~~~~P~~~#',
     '#~~~~~~~~~~~~~~~~~::::~~~~~~~~~~~~~~~~~#',
@@ -725,8 +725,6 @@ export const room32BogDungeonCampfire: RoomDefinition = {
   routes: {
     N: { targetKeyCoord: '-3,0', routeTotal: 0 },
     S: { targetKeyCoord: '3,0', routeTotal: 0 },
-    W: { targetKeyCoord: '0,1', routeTotal: 0 },
-    E: { targetKeyCoord: '1,1', routeTotal: 0 },
   },
   chunkPlacement: { rx: 3, ry: 2, startCx: 27, startCy: 30, chunksW: 2, chunksH: 2 },
   grid: [

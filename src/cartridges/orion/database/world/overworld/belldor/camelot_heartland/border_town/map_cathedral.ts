@@ -17,7 +17,7 @@ export const mapBorderTownCathedral: MapDefinition = {
   areaId: 'camelot_border_town',
   biomeId: 'camelot_border_town',
   specStatus: 'LOCKED',
-  docRef: 'Belldor Outskirts Layout Revision.md',
+  docRef: 'INDEX.md',
   openDesignId: 'OD-BT-01',
   description:
     'Cathedral Main Floor (5,0) connecting East to the Flooded Cathedral Courtyard & Bog Dropsite (2,2), West into the 4-Floor Cathedral Undercroft (und_f1_r1..2,1), and South into the Cathedral Graveyard (4,2) which borders Border Town (4,0) and houses the entrance to the 6-Floor Cathedral Crypts.',
@@ -99,7 +99,7 @@ export const room50BorderTownCathedral: RoomDefinition = {
     '#::::::P::::P::::::#',
     '#::::::::::::::::::#',
     '###L:::::::::::::###',
-    ':::::::::::::::::::#',
+    '::::::::::::::::::::',
     ':::::::P::::P:::::::',
     '::::::::::::::::::::',
     '###::::::::::::::###',

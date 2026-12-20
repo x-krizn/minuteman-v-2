@@ -438,7 +438,7 @@ export const roomNeg12TimberGoliathLair: RoomDefinition = {
   chunkPlacement: { rx: -1, ry: 2, startCx: 45, startCy: 20, chunksW: 3, chunksH: 3 },
   grid: [
     '###::::::::::::#############',
-    '#,,H:::::::::::~~,,,,~~,,P,#',
+    '#,,::::::::::::~~,,,,~~,,P,#',
     '#,~::::::::::::~~~~~~~~~,,,#',
     '#,~~::::::::::::::::::::~~,#',
     '#,~~::P::::::::::::::P::~~,#',
@@ -682,7 +682,7 @@ export const room10SunkenPylonTrail: RoomDefinition = {
     '#,:::::::P::::::::P::::::::G',
     '#,:::::::::::::::::::::::::G',
     '#,~~:::::::::::::::::::::::G',
-    '#H:~~:::::P::::::P::::::~~~#',
+    '#::~~:::::P::::::P::::::~~~#',
     ':::::::::::::o::::::::::~~~#',
     ':::::::::::::::::o::::::~~~#',
     '::::::::::::::::::::::::~~~#',
@@ -733,7 +733,6 @@ export const room1Neg1BedivereCamp: RoomDefinition = {
     S: { targetKeyCoord: '0,-1', routeTotal: 0 },
     E: { targetKeyCoord: '-2,0', routeTotal: 0 },
     W: { targetKeyCoord: 'bog_bors_p1', routeTotal: 0 },
-    N: { targetKeyCoord: '2,-1', routeTotal: 0 },
   },
   chunkPlacement: { rx: 1, ry: -1, startCx: 28, startCy: 11, chunksW: 2, chunksH: 2 },
   grid: [

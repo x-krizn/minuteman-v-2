@@ -12,6 +12,11 @@ import {
   MapDefinition,
   RoomDefinition,
 } from '../../../../../../types';
+import {
+  buildBossArenaGrid28x24,
+  buildBufferRoomGrid16x12,
+  buildCombatRoomGrid24x18,
+} from '../../outskirts/the_bog/dungeonRoomTemplates';
 
 interface UndercroftRoomArgs {
   coord: string;
@@ -25,7 +30,7 @@ interface UndercroftRoomArgs {
   routes: Partial<Record<AetherCardinalDir, string>>;
   grid: string[];
   ambientTintColor: string;
-  safetyTier?: 'hazard' | 'abyss';
+  safetyTier?: 'sanctuary' | 'hazard' | 'abyss';
   enemySpawnTypes?: Record<string, string>;
   equipmentIds: string[];
   gemIds: string[];
@@ -74,9 +79,15 @@ function createUndercroftRoomAndCell(args: UndercroftRoomArgs): {
     doorDirs,
     lighting: {
       safetyTier: args.safetyTier || (args.isBossRoom ? 'abyss' : 'hazard'),
-      ambientDarkness: Math.min(0.68, 0.5 + (args.floor - 1) * 0.04),
-      cornerShadowIntensity: Math.min(0.86, 0.72 + (args.floor - 1) * 0.03),
-      playerVisionRadiusPx: args.isBossRoom ? 90 : 86,
+      ambientDarkness:
+        args.safetyTier === 'sanctuary'
+          ? 0.42
+          : Math.min(0.68, 0.5 + (args.floor - 1) * 0.04),
+      cornerShadowIntensity:
+        args.safetyTier === 'sanctuary'
+          ? 0.62
+          : Math.min(0.86, 0.72 + (args.floor - 1) * 0.03),
+      playerVisionRadiusPx: args.isBossRoom ? 94 : 88,
       ambientTintColor: args.ambientTintColor,
     },
     ...(args.enemySpawnTypes ? { enemySpawnTypes: args.enemySpawnTypes } : {}),
@@ -114,156 +125,26 @@ function createUndercroftRoomAndCell(args: UndercroftRoomArgs): {
   return { room, cell };
 }
 
-const UND_TPL_ENTRY_SHRINE_EW: string[] = [
-  '################',
-  '#~~P~::::::~P~~#',
-  '#~~~~::::::~~~~#',
-  '#~~s~::::::~~~~#',
-  '###..::::::.H:##',
-  '::::::Q:::::::::',
-  '::::::::::::::::',
-  '###..::P:::..###',
-  '#~~~~::::::~s~~#',
-  '#~~P~::::::~P~~#',
-  '#~~~~~~~~~~~~~~#',
-  '################',
-];
-
-const UND_TPL_ENTRY_NO_SHRINE_EW: string[] = [
-  '################',
-  '#~~P~::::::~P~~#',
-  '#~~~~::::::~~~~#',
-  '#~~s~::::::~~~~#',
-  '###..::::::..###',
-  '::::::Q:::::::::',
-  '::::::::::::::::',
-  '###..::P:::..###',
-  '#~~~~::::::~s~~#',
-  '#~~P~::::::~P~~#',
-  '#~~~~~~~~~~~~~~#',
-  '################',
-];
-
-const UND_TPL_CLOISTER_EW: string[] = [
-  '################',
-  '#~~P~::::::~P~~#',
-  '#~~~~..::..~~~~#',
-  '#~~s~::P:::~W~~#',
-  '###..::::::..###',
-  ':::::::K::::::::',
-  '::::::P::P::::::',
-  '###..::::::..###',
-  '#~~~~::P:::~s~~#',
-  '#~~P~::::::~P~~#',
-  '#~~~~~~~~~~~~~~#',
-  '################',
-];
-
-const UND_TPL_DESCENT_E: string[] = [
-  '################',
-  '#~~P~::::::~P~~#',
-  '#~~C~::::::~~~~#',
-  '#~~##::P:::~~~~#',
-  '#~~~~::::::.H:##',
-  '#~~~Q::K::::::::',
-  '#~~~~::P::::::::',
-  '#~~~~::::::..###',
-  '#~~W~::::::~s~~#',
-  '#~~P~::::::~P~~#',
-  '#~~~~~~~~~~~~~~#',
-  '################',
-];
-
-const UND_TPL_ENTRY_NS: string[] = [
-  '################',
-  '#~~P~::::::~P~~#',
-  '#~~~~::::::~~~~#',
-  '#~~~~::Q:::~~~~#',
-  '#~~s~::P:::~s~~#',
-  '#~~~~::::::~~~~#',
-  '#~~##::::::##~~#',
-  '#~~~~..::..~~~~#',
-  '#~~~~..::..~~~~#',
-  '#~~P~..::..~P~~#',
-  '#~~~~..::..~~~~#',
-  '######::::######',
-];
-
-const UND_TPL_SLUICE_SWITCH_NS: string[] = [
-  '######::::######',
-  '#%C%~..::..!P~~#',
-  '#%%%~..::..~~~~#',
-  '#~~~~..::..~W~~#',
-  '#~~##::P:::##~~#',
-  '#~~~~::::::~~~~#',
-  '#~~~~::K:::~~~~#',
-  '#~~##::P:::##~~#',
-  '#~~s~..::..~~~~#',
-  '#~~P~..::..~P~~#',
-  '#~~~~..::..~~~~#',
-  '######::::######',
-];
-
-const UND_TPL_DESCENT_N: string[] = [
-  '######::::######',
-  '#~~P~H.::..~P~~#',
-  '#~~~~..::..~~~~#',
-  '#~~W~::P:::~s~~#',
-  '#~~~~::::::~~~~#',
-  '#~~~~::K:::~~~~#',
-  '#~~P~::::::~P~~#',
-  '#~~~~::Q:::~~~~#',
-  '#~~V~::::::~~~~#',
-  '#~~P~::::::~P~~#',
-  '#~~~~~~~~~~~~~~#',
-  '################',
-];
-
-const UND_TPL_F4_THRESHOLD_S: string[] = [
-  '################',
-  '#~~P~::::::~P~~#',
-  '#~~~~::::::~~~~#',
-  '#~~~~::Q:::~~~~#',
-  '#~~P~::P:::~P~~#',
-  '#~~~~::::::~~~~#',
-  '#~~~~..::..~~~~#',
-  '#~~##..::..##~~#',
-  '#~~~~..::..~~~~#',
-  '#~~P~..::..~P~~#',
-  '#~~~~..::..~~~~#',
-  '######::::######',
-];
-
-const UND_TPL_F4_APSE_CROSSING: string[] = [
-  '######::::######',
-  '#~~P~..::..~P~~#',
-  '#~~~~..::..~~~~#',
-  '#~~s~..::..~~~~#',
-  '#~~##::P:::##~~#',
-  '#~~~~::K:::~~~~#',
-  '#~~~~::::::~~~~#',
-  '#~~##:::P::##~~#',
-  '#~~~~..::..~W~~#',
-  '#~~P~..::..~P~~#',
-  '#~~~~..::..~~~~#',
-  '######::::######',
-];
-
 const undercroftEntries = [
-  // Floor 1: Westward Flooded Sub-Nave (1 -> 2 -> 3) entered freely West from Cathedral 5,0
+  // Floor 1: Westward Flooded Sub-Nave (Entry Buffer -> 24x18 Cloister -> Pre-Boss Shrine Buffer -> 28x24 Boss)
   createUndercroftRoomAndCell({
     coord: 'und_f1_r1',
     floor: 1,
     cellLabel: '1',
-    floorCol: 2,
+    floorCol: 3,
     floorRow: 0,
     title: 'Undercroft B1F Flooded Vestibule',
-    bannerTitle: 'CATHEDRAL UNDERCROFT · B1F VESTIBULE [1/3]',
-    landmarkLabel: 'EAST TO CATHEDRAL MAIN FLOOR (5,0) · LOCAL SHRINE & WEST TO FLOODED CLOISTER',
+    bannerTitle: 'CATHEDRAL UNDERCROFT · B1F ENTRY BUFFER [1/4]',
+    landmarkLabel: 'SAFE ENTRY BUFFER · B1F POE SHRINE · EAST TO CATHEDRAL (5,0) · WEST TO CLOISTER',
     routes: { E: '5,0', W: 'und_f1_r2' },
-    grid: UND_TPL_ENTRY_SHRINE_EW,
+    grid: buildBufferRoomGrid16x12({
+      theme: 'flooded',
+      openDirs: ['E', 'W'],
+      hasShrine: true,
+      hasConduit: true,
+    }),
     ambientTintColor: '#22d3ee',
-    enemySpawnTypes: { s: 'bog_crawler', K: 'camelot_knight' },
+    safetyTier: 'sanctuary',
     equipmentIds: ['grace_edge', 'hl220_lightburst_lance', 'cl350_litany'],
     gemIds: ['moonstone', 'kyanite', 'demantoid'],
     equipmentDropChance: 0.55,
@@ -274,13 +155,23 @@ const undercroftEntries = [
     coord: 'und_f1_r2',
     floor: 1,
     cellLabel: '2',
-    floorCol: 1,
+    floorCol: 2,
     floorRow: 0,
     title: 'Undercroft B1F Submerged Cloister',
-    bannerTitle: 'CATHEDRAL UNDERCROFT · B1F SUBMERGED CLOISTER [2/3]',
+    bannerTitle: 'CATHEDRAL UNDERCROFT · B1F SUBMERGED CLOISTER [2/4]',
     landmarkLabel: 'DROWNED NAVE COLONNADE & KNIGHT PATROL',
-    routes: { E: 'und_f1_r1', W: 'und_f1_r3' },
-    grid: UND_TPL_CLOISTER_EW,
+    routes: { E: 'und_f1_r1', W: 'und_f1_buf' },
+    grid: buildCombatRoomGrid24x18({
+      theme: 'flooded',
+      variant: 'cloister',
+      openDirs: ['E', 'W'],
+      enemies: [
+        { char: 's', x: 7, y: 5 },
+        { char: 'K', x: 12, y: 8 },
+        { char: 'W', x: 16, y: 12 },
+        { char: 's', x: 7, y: 13 },
+      ],
+    }),
     ambientTintColor: '#22d3ee',
     enemySpawnTypes: { s: 'bog_crawler', W: 'bog_wurm', K: 'camelot_knight' },
     equipmentIds: ['wz650_prism_lance', 'grace_edge', 'hallowed_scepter'],
@@ -289,16 +180,49 @@ const undercroftEntries = [
     scrap: 38,
   }),
   createUndercroftRoomAndCell({
+    coord: 'und_f1_buf',
+    floor: 1,
+    cellLabel: 'S',
+    floorCol: 1,
+    floorRow: 0,
+    title: 'Undercroft B1F Boss Antechamber',
+    bannerTitle: 'CATHEDRAL UNDERCROFT · B1F PRE-BOSS SHRINE [3/4]',
+    landmarkLabel: 'SAFE PRE-BOSS BUFFER · LOCAL POE SHRINE · WEST TO B1F CISTERN GUARDIAN',
+    routes: { E: 'und_f1_r2', W: 'und_f1_r3' },
+    grid: buildBufferRoomGrid16x12({
+      theme: 'flooded',
+      openDirs: ['E', 'W'],
+      hasShrine: true,
+    }),
+    ambientTintColor: '#22d3ee',
+    safetyTier: 'sanctuary',
+    equipmentIds: ['wz650_prism_lance', 'grace_edge', 'hallowed_scepter'],
+    gemIds: ['moonstone', 'kyanite', 'demantoid'],
+    equipmentDropChance: 0.6,
+    scrap: 36,
+  }),
+  createUndercroftRoomAndCell({
     coord: 'und_f1_r3',
     floor: 1,
-    cellLabel: '3',
+    cellLabel: 'B',
     floorCol: 0,
     floorRow: 0,
     title: 'Undercroft B1F Cistern Descent',
-    bannerTitle: 'CATHEDRAL UNDERCROFT · B1F CISTERN DESCENT [3/3]',
-    landmarkLabel: 'B1F GUARDIAN & CONDUIT TO UNDERCROFT B2F',
-    routes: { E: 'und_f1_r2' },
-    grid: UND_TPL_DESCENT_E,
+    bannerTitle: 'CATHEDRAL UNDERCROFT · B1F CISTERN BOSS ARENA [4/4]',
+    landmarkLabel: 'B1F GUARDIAN ARENA & CONDUIT TO UNDERCROFT B2F',
+    routes: { E: 'und_f1_buf' },
+    grid: buildBossArenaGrid28x24({
+      theme: 'flooded',
+      openDirs: ['E'],
+      bossChar: 'K',
+      hasConduit: true,
+      hasVault: true,
+      hasCache: true,
+      escorts: [
+        { char: 'W', x: 10, y: 6 },
+        { char: 's', x: 11, y: 17 },
+      ],
+    }),
     ambientTintColor: '#22d3ee',
     enemySpawnTypes: { s: 'bog_crawler', W: 'bog_wurm', K: 'camelot_knight' },
     equipmentIds: ['wz650_prism_lance', 'hl220_lightburst_lance', 'hallowed_scepter'],
@@ -309,7 +233,7 @@ const undercroftEntries = [
     descendTargetCoord: 'und_f2_r1',
   }),
 
-  // Floor 2: North-to-South Sluice & Baptistery (1 -> 2 -> 3)
+  // Floor 2: North-to-South Sluice & Baptistery (Entry Buffer -> 24x18 Switch Vault -> Pre-Boss Shrine Buffer -> 28x24 Boss)
   createUndercroftRoomAndCell({
     coord: 'und_f2_r1',
     floor: 2,
@@ -317,12 +241,17 @@ const undercroftEntries = [
     floorCol: 0,
     floorRow: 0,
     title: 'Undercroft B2F Sluice Landing',
-    bannerTitle: 'CATHEDRAL UNDERCROFT · B2F SLUICE LANDING [1/3]',
-    landmarkLabel: 'ASCEND CONDUIT TO B1F · SOUTH TO FLOODGATE',
+    bannerTitle: 'CATHEDRAL UNDERCROFT · B2F ENTRY BUFFER [1/4]',
+    landmarkLabel: 'SAFE FLOOR BUFFER · ASCEND CONDUIT TO B1F · SOUTH TO FLOODED BAPTISTERY',
     routes: { S: 'und_f2_r2' },
-    grid: UND_TPL_ENTRY_NS,
+    grid: buildBufferRoomGrid16x12({
+      theme: 'flooded',
+      openDirs: ['S'],
+      hasShrine: false,
+      hasConduit: true,
+    }),
     ambientTintColor: '#38bdf8',
-    enemySpawnTypes: { s: 'bog_crawler', K: 'camelot_knight' },
+    safetyTier: 'sanctuary',
     equipmentIds: ['grace_edge', 'wz200_manacore_staff', 'hallowed_scepter'],
     gemIds: ['moonstone', 'kyanite', 'charoite'],
     equipmentDropChance: 0.65,
@@ -337,10 +266,19 @@ const undercroftEntries = [
     floorCol: 0,
     floorRow: 1,
     title: 'Undercroft B2F Flooded Baptistery',
-    bannerTitle: 'CATHEDRAL UNDERCROFT · B2F FLOODED BAPTISTERY [2/3]',
+    bannerTitle: 'CATHEDRAL UNDERCROFT · B2F FLOODED BAPTISTERY [2/4]',
     landmarkLabel: 'COUNTERWEIGHT FLOODGATE SWITCH & PHASE-SEALED RELIQUARY',
-    routes: { N: 'und_f2_r1', S: 'und_f2_r3' },
-    grid: UND_TPL_SLUICE_SWITCH_NS,
+    routes: { N: 'und_f2_r1', S: 'und_f2_buf' },
+    grid: buildCombatRoomGrid24x18({
+      theme: 'flooded',
+      variant: 'switch_vault',
+      openDirs: ['N', 'S'],
+      enemies: [
+        { char: 'W', x: 16, y: 5 },
+        { char: 'K', x: 11, y: 9 },
+        { char: 's', x: 7, y: 13 },
+      ],
+    }),
     ambientTintColor: '#38bdf8',
     enemySpawnTypes: { s: 'bog_crawler', W: 'bog_wurm', K: 'camelot_knight' },
     equipmentIds: ['wz200_manacore_staff', 'hallowed_scepter', 'grace_edge'],
@@ -349,16 +287,48 @@ const undercroftEntries = [
     scrap: 50,
   }),
   createUndercroftRoomAndCell({
-    coord: 'und_f2_r3',
+    coord: 'und_f2_buf',
     floor: 2,
-    cellLabel: '3',
+    cellLabel: 'S',
     floorCol: 0,
     floorRow: 2,
+    title: 'Undercroft B2F Boss Antechamber',
+    bannerTitle: 'CATHEDRAL UNDERCROFT · B2F PRE-BOSS SHRINE [3/4]',
+    landmarkLabel: 'SAFE PRE-BOSS BUFFER · LOCAL POE SHRINE · SOUTH TO AQUEDUCT WARDEN',
+    routes: { N: 'und_f2_r2', S: 'und_f2_r3' },
+    grid: buildBufferRoomGrid16x12({
+      theme: 'flooded',
+      openDirs: ['N', 'S'],
+      hasShrine: true,
+    }),
+    ambientTintColor: '#38bdf8',
+    safetyTier: 'sanctuary',
+    equipmentIds: ['wz200_manacore_staff', 'hallowed_scepter', 'grace_edge'],
+    gemIds: ['moonstone', 'kyanite', 'demantoid'],
+    equipmentDropChance: 0.68,
+    scrap: 48,
+  }),
+  createUndercroftRoomAndCell({
+    coord: 'und_f2_r3',
+    floor: 2,
+    cellLabel: 'B',
+    floorCol: 0,
+    floorRow: 3,
     title: 'Undercroft B2F Aqueduct Warden',
-    bannerTitle: 'CATHEDRAL UNDERCROFT · B2F AQUEDUCT WARDEN [3/3]',
-    landmarkLabel: 'B2F WARDEN & CONDUIT TO UNDERCROFT B3F',
-    routes: { N: 'und_f2_r2' },
-    grid: UND_TPL_DESCENT_N,
+    bannerTitle: 'CATHEDRAL UNDERCROFT · B2F AQUEDUCT BOSS ARENA [4/4]',
+    landmarkLabel: 'B2F WARDEN ARENA & CONDUIT TO UNDERCROFT B3F',
+    routes: { N: 'und_f2_buf' },
+    grid: buildBossArenaGrid28x24({
+      theme: 'flooded',
+      openDirs: ['N'],
+      bossChar: 'K',
+      hasConduit: true,
+      hasVault: true,
+      escorts: [
+        { char: 'W', x: 9, y: 12 },
+        { char: 's', x: 18, y: 12 },
+      ],
+    }),
     ambientTintColor: '#38bdf8',
     enemySpawnTypes: { s: 'bog_crawler', W: 'bog_wurm_queen', K: 'camelot_knight' },
     equipmentIds: ['wz650_prism_lance', 'wz200_manacore_staff', 'hallowed_scepter'],
@@ -369,20 +339,25 @@ const undercroftEntries = [
     descendTargetCoord: 'und_f3_r1',
   }),
 
-  // Floor 3: Deep Flooded Vaults (1 -> 2 -> 3)
+  // Floor 3: Deep Flooded Vaults (Entry Buffer -> 24x18 Cloister -> Pre-Boss Shrine Buffer -> 28x24 Boss)
   createUndercroftRoomAndCell({
     coord: 'und_f3_r1',
     floor: 3,
     cellLabel: '1',
-    floorCol: 2,
+    floorCol: 3,
     floorRow: 0,
     title: 'Undercroft B3F Deep Vault Landing',
-    bannerTitle: 'CATHEDRAL UNDERCROFT · B3F DEEP VAULT [1/3]',
-    landmarkLabel: 'ASCEND CONDUIT TO B2F · WEST TO DROWNED GALLERY',
+    bannerTitle: 'CATHEDRAL UNDERCROFT · B3F ENTRY BUFFER [1/4]',
+    landmarkLabel: 'SAFE FLOOR BUFFER · ASCEND CONDUIT TO B2F · WEST TO DROWNED CHOIR',
     routes: { W: 'und_f3_r2' },
-    grid: UND_TPL_ENTRY_NO_SHRINE_EW,
+    grid: buildBufferRoomGrid16x12({
+      theme: 'flooded',
+      openDirs: ['W'],
+      hasShrine: false,
+      hasConduit: true,
+    }),
     ambientTintColor: '#06b6d4',
-    enemySpawnTypes: { s: 'bog_crawler', K: 'camelot_knight' },
+    safetyTier: 'sanctuary',
     equipmentIds: ['wz650_prism_lance', 'hl220_lightburst_lance', 'hallowed_scepter'],
     gemIds: ['moonstone', 'kyanite', 'rubellite'],
     equipmentDropChance: 0.72,
@@ -394,13 +369,23 @@ const undercroftEntries = [
     coord: 'und_f3_r2',
     floor: 3,
     cellLabel: '2',
-    floorCol: 1,
+    floorCol: 2,
     floorRow: 0,
     title: 'Undercroft B3F Sunken Choir Vault',
-    bannerTitle: 'CATHEDRAL UNDERCROFT · B3F SUNKEN CHOIR [2/3]',
+    bannerTitle: 'CATHEDRAL UNDERCROFT · B3F SUNKEN CHOIR [2/4]',
     landmarkLabel: 'SUBMERGED CHOIR ARCHES & ABYSSAL GUARD',
-    routes: { E: 'und_f3_r1', W: 'und_f3_r3' },
-    grid: UND_TPL_CLOISTER_EW,
+    routes: { E: 'und_f3_r1', W: 'und_f3_buf' },
+    grid: buildCombatRoomGrid24x18({
+      theme: 'flooded',
+      variant: 'cloister',
+      openDirs: ['E', 'W'],
+      enemies: [
+        { char: 's', x: 7, y: 4 },
+        { char: 'K', x: 12, y: 8 },
+        { char: 'W', x: 16, y: 12 },
+        { char: 'K', x: 8, y: 13 },
+      ],
+    }),
     ambientTintColor: '#06b6d4',
     safetyTier: 'abyss',
     enemySpawnTypes: { s: 'bog_crawler', W: 'bog_wurm', K: 'camelot_knight' },
@@ -410,16 +395,49 @@ const undercroftEntries = [
     scrap: 60,
   }),
   createUndercroftRoomAndCell({
+    coord: 'und_f3_buf',
+    floor: 3,
+    cellLabel: 'S',
+    floorCol: 1,
+    floorRow: 0,
+    title: 'Undercroft B3F Boss Antechamber',
+    bannerTitle: 'CATHEDRAL UNDERCROFT · B3F PRE-BOSS SHRINE [3/4]',
+    landmarkLabel: 'SAFE PRE-BOSS BUFFER · LOCAL POE SHRINE · WEST TO LAKE-GATE WARDEN',
+    routes: { E: 'und_f3_r2', W: 'und_f3_r3' },
+    grid: buildBufferRoomGrid16x12({
+      theme: 'flooded',
+      openDirs: ['E', 'W'],
+      hasShrine: true,
+    }),
+    ambientTintColor: '#06b6d4',
+    safetyTier: 'sanctuary',
+    equipmentIds: ['wz650_prism_lance', 'wz200_manacore_staff', 'grace_edge'],
+    gemIds: ['moonstone', 'kyanite', 'rubellite'],
+    equipmentDropChance: 0.76,
+    scrap: 58,
+  }),
+  createUndercroftRoomAndCell({
     coord: 'und_f3_r3',
     floor: 3,
-    cellLabel: '3',
+    cellLabel: 'B',
     floorCol: 0,
     floorRow: 0,
     title: 'Undercroft B3F Lake-Gate Warden',
-    bannerTitle: 'CATHEDRAL UNDERCROFT · B3F LAKE-GATE WARDEN [3/3]',
-    landmarkLabel: 'B3F WARDEN & DESCENT TO B4F LADY OF THE LAKE SANCTUM',
-    routes: { E: 'und_f3_r2' },
-    grid: UND_TPL_DESCENT_E,
+    bannerTitle: 'CATHEDRAL UNDERCROFT · B3F LAKE-GATE BOSS ARENA [4/4]',
+    landmarkLabel: 'B3F WARDEN ARENA & DESCENT TO B4F LADY OF THE LAKE SANCTUM',
+    routes: { E: 'und_f3_buf' },
+    grid: buildBossArenaGrid28x24({
+      theme: 'flooded',
+      openDirs: ['E'],
+      bossChar: 'K',
+      hasConduit: true,
+      hasVault: true,
+      hasCache: true,
+      escorts: [
+        { char: 'W', x: 10, y: 6 },
+        { char: 's', x: 11, y: 17 },
+      ],
+    }),
     ambientTintColor: '#06b6d4',
     safetyTier: 'abyss',
     enemySpawnTypes: { s: 'bog_crawler', W: 'bog_wurm_queen', K: 'camelot_knight' },
@@ -431,7 +449,7 @@ const undercroftEntries = [
     descendTargetCoord: 'und_f4_r1',
   }),
 
-  // Floor 4: Lake Sanctum Approach (1 -> 2 -> 2,1 Lady of the Lake Amphitheater)
+  // Floor 4: Lake Sanctum Approach (Entry Buffer -> 24x18 Drowned Apse -> Pre-Boss Shrine Buffer -> 2,1 Lady of the Lake)
   createUndercroftRoomAndCell({
     coord: 'und_f4_r1',
     floor: 4,
@@ -439,12 +457,17 @@ const undercroftEntries = [
     floorCol: 0,
     floorRow: 0,
     title: 'Undercroft B4F Avalon Threshold',
-    bannerTitle: 'CATHEDRAL UNDERCROFT · B4F AVALON THRESHOLD [1/2]',
-    landmarkLabel: 'ASCEND CONDUIT TO B3F · SOUTH TO DROWNED APSE',
+    bannerTitle: 'CATHEDRAL UNDERCROFT · B4F ENTRY BUFFER [1/3]',
+    landmarkLabel: 'SAFE FLOOR BUFFER · ASCEND CONDUIT TO B3F · SOUTH TO DROWNED APSE',
     routes: { S: 'und_f4_r2' },
-    grid: UND_TPL_F4_THRESHOLD_S,
+    grid: buildBufferRoomGrid16x12({
+      theme: 'flooded',
+      openDirs: ['S'],
+      hasShrine: false,
+      hasConduit: true,
+    }),
     ambientTintColor: '#22d3ee',
-    safetyTier: 'abyss',
+    safetyTier: 'sanctuary',
     equipmentIds: ['wz650_prism_lance', 'wz200_manacore_staff', 'hallowed_scepter'],
     gemIds: ['moonstone', 'kyanite', 'rubellite', 'demantoid'],
     equipmentDropChance: 0.8,
@@ -459,13 +482,44 @@ const undercroftEntries = [
     floorCol: 0,
     floorRow: 1,
     title: 'Undercroft B4F Drowned Apse Crossing',
-    bannerTitle: 'CATHEDRAL UNDERCROFT · B4F DROWNED APSE [2/2]',
-    landmarkLabel: 'SOUTH DIRECTLY INTO THE LADY OF THE LAKE AMPHITHEATER (2,1)',
-    routes: { N: 'und_f4_r1', S: '2,1' },
-    grid: UND_TPL_F4_APSE_CROSSING,
+    bannerTitle: 'CATHEDRAL UNDERCROFT · B4F DROWNED APSE [2/3]',
+    landmarkLabel: 'ABYSSAL APSE GAUNTLET · SOUTH TO LADY OF THE LAKE SHRINE BUFFER',
+    routes: { N: 'und_f4_r1', S: 'und_f4_buf' },
+    grid: buildCombatRoomGrid24x18({
+      theme: 'flooded',
+      variant: 'cloister',
+      openDirs: ['N', 'S'],
+      enemies: [
+        { char: 's', x: 7, y: 5 },
+        { char: 'K', x: 12, y: 8 },
+        { char: 'W', x: 16, y: 12 },
+      ],
+    }),
     ambientTintColor: '#22d3ee',
     safetyTier: 'abyss',
     enemySpawnTypes: { s: 'bog_crawler', W: 'bog_wurm', K: 'camelot_knight' },
+    equipmentIds: ['wz650_prism_lance', 'hl220_lightburst_lance', 'hallowed_scepter'],
+    gemIds: ['moonstone', 'rubellite', 'kyanite'],
+    equipmentDropChance: 0.85,
+    scrap: 72,
+  }),
+  createUndercroftRoomAndCell({
+    coord: 'und_f4_buf',
+    floor: 4,
+    cellLabel: 'S',
+    floorCol: 0,
+    floorRow: 2,
+    title: 'Undercroft B4F Avalon Sanctum Antechamber',
+    bannerTitle: 'CATHEDRAL UNDERCROFT · B4F PRE-BOSS SHRINE [3/3]',
+    landmarkLabel: 'SAFE PRE-BOSS BUFFER · LOCAL POE SHRINE · SOUTH TO LADY OF THE LAKE (2,1)',
+    routes: { N: 'und_f4_r2', S: '2,1' },
+    grid: buildBufferRoomGrid16x12({
+      theme: 'flooded',
+      openDirs: ['N', 'S'],
+      hasShrine: true,
+    }),
+    ambientTintColor: '#22d3ee',
+    safetyTier: 'sanctuary',
     equipmentIds: ['wz650_prism_lance', 'hl220_lightburst_lance', 'hallowed_scepter'],
     gemIds: ['moonstone', 'rubellite', 'kyanite'],
     equipmentDropChance: 0.85,
@@ -479,7 +533,7 @@ function groupUndercroftFloors(cells: DungeonRoomCellSpec[]): DungeonFloorDefini
       floor: 1,
       title: 'B1F Flooded Sub-Nave (West of Cathedral 5,0)',
       floorLayout: 'linear_h_rl',
-      gridCols: 3,
+      gridCols: 4,
       gridRows: 1,
       rooms: cells.filter((c) => c.floor === 1),
     },
@@ -488,14 +542,14 @@ function groupUndercroftFloors(cells: DungeonRoomCellSpec[]): DungeonFloorDefini
       title: 'B2F Submerged Sluice & Baptistery',
       floorLayout: 'linear_v_bt',
       gridCols: 1,
-      gridRows: 3,
+      gridRows: 4,
       rooms: cells.filter((c) => c.floor === 2),
     },
     {
       floor: 3,
       title: 'B3F Deep Reliquary Vaults',
       floorLayout: 'linear_h_rl',
-      gridCols: 3,
+      gridCols: 4,
       gridRows: 1,
       rooms: cells.filter((c) => c.floor === 3),
     },
@@ -504,7 +558,7 @@ function groupUndercroftFloors(cells: DungeonRoomCellSpec[]): DungeonFloorDefini
       title: 'B4F Avalon Threshold -> Lady of the Lake Arena (2,1)',
       floorLayout: 'linear_v_bt',
       gridCols: 1,
-      gridRows: 2,
+      gridRows: 3,
       rooms: cells.filter((c) => c.floor === 4),
     },
   ];
@@ -523,34 +577,38 @@ export const UNDERCROFT_DUNGEON_SPEC: DungeonMapSpec = {
 };
 
 /**
- * Ordered list of all 11 Cathedral Undercroft `DungeonRoomCellSpec` entries.
+ * Ordered list of all 15 Cathedral Undercroft `DungeonRoomCellSpec` entries.
  */
 export const UNDERCROFT_DUNGEON_CELLS: readonly DungeonRoomCellSpec[] = undercroftEntries.map(
   (e) => e.cell
 );
 
 /**
- * Ordered list of all 11 Cathedral Undercroft `RoomDefinition` entries (`und_f1_r1`..`und_f4_r2`).
+ * Ordered list of all 15 Cathedral Undercroft `RoomDefinition` entries (`und_f1_r1`..`und_f4_buf`).
  */
 export const UNDERCROFT_DUNGEON_ROOMS: readonly RoomDefinition[] = undercroftEntries.map(
   (e) => e.room
 );
 
 /**
- * Individual `RoomDefinition` exports for the 11 Cathedral Undercroft chambers, auto-discovered by `database/world/index.ts`.
+ * Individual `RoomDefinition` exports for the 15 Cathedral Undercroft chambers, auto-discovered by `database/world/index.ts`.
  */
 export const [
   roomUndF1R1,
   roomUndF1R2,
+  roomUndF1Buf,
   roomUndF1R3,
   roomUndF2R1,
   roomUndF2R2,
+  roomUndF2Buf,
   roomUndF2R3,
   roomUndF3R1,
   roomUndF3R2,
+  roomUndF3Buf,
   roomUndF3R3,
   roomUndF4R1,
   roomUndF4R2,
+  roomUndF4Buf,
 ] = undercroftEntries.map((e) => e.room);
 
 /**
@@ -564,9 +622,9 @@ export const mapCathedralUndercroft: MapDefinition = {
   areaId: 'camelot_border_town',
   biomeId: 'belldor_bog',
   specStatus: 'LOCKED',
-  docRef: 'Belldor Outskirts Layout Revision.md',
+  docRef: 'INDEX.md',
   description:
-    'A 4-floor flooded subterranean dungeon entered freely from the West flank of the Cathedral Main Floor (5,0). Descends through four flooded vault tiers (B1F-B4F) equipped with Local Shrines into the 40x30 Flooded Amphitheater of The Lady of the Lake (2,1), where the 3 Bog Knight Relics awaken her.',
+    'A 4-floor flooded subterranean dungeon entered freely from the West flank of the Cathedral Main Floor (5,0). Every floor opens with a safe 16x12 entry buffer, expands into 24x18 flooded combat chambers, stages a safe 16x12 pre-boss Shrine antechamber before each 28x24 floor boss, and descends into the 40x30 Flooded Amphitheater of The Lady of the Lake (2,1).',
   localRoomCoords: [...undercroftEntries.map((e) => e.room.coord), '2,1'],
   globalRoomSlots: [],
   connectedMapIds: ['map_border_town_cathedral'],

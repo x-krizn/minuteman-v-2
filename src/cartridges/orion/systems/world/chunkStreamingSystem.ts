@@ -248,15 +248,26 @@ function stampAuthoredRoomToChunk10x9(
     // Expanded 3x3 Starting Clearing ('-3,0'): spacious dry stone pad with corrosive bog water ('~')
     // framing the North & West perimeter, dry stone causeway (':') projected East to First Campfire ('0,0'),
     // and cobbled road (':') projected South to Border Town Gate ('3,0').
-    for (let r = 0; r < offsetRow; r++) {
-      for (let c = 0; c < blockCols; c++) {
-        block[r][c] = '~';
+    for (let c = offsetCol; c < offsetCol + rawCols && c < blockCols; c++) {
+      const edgeCh = block[offsetRow]?.[c] || '~';
+      const padCh = edgeCh === ':' || edgeCh === '.' ? ':' : '~';
+      for (let r = 0; r < offsetRow; r++) {
+        block[r][c] = padCh;
       }
     }
-    for (let r = 0; r < blockRows; r++) {
+    for (let r = 0; r < offsetRow; r++) {
+      for (let c = 0; c < offsetCol; c++) block[r][c] = '~';
+      for (let c = offsetCol + rawCols; c < blockCols; c++) block[r][c] = '~';
+    }
+    for (let r = offsetRow; r < offsetRow + rawRows && r < blockRows; r++) {
+      const edgeCh = block[r]?.[offsetCol] || '~';
+      const padCh = edgeCh === ':' || edgeCh === '.' ? ':' : '~';
       for (let c = 0; c < offsetCol; c++) {
-        block[r][c] = '~';
+        block[r][c] = padCh;
       }
+    }
+    for (let r = offsetRow + rawRows; r < blockRows; r++) {
+      for (let c = 0; c < offsetCol; c++) block[r][c] = '~';
     }
     const eastEdgeCol = offsetCol + rawCols - 1;
     for (let r = offsetRow; r < offsetRow + rawRows && r < blockRows; r++) {
@@ -280,33 +291,26 @@ function stampAuthoredRoomToChunk10x9(
       }
     }
   } else if (placement.roomCoord === '2,2') {
-    // Flooded Cathedral Courtyard ('2,2'): single NW breach at cols 2..6, impassable fence '#' enclosing NE Wurm Nest
-    // and separating the flooded inner courtyard from the outer SE rim walkway.
-    for (let r = 0; r < offsetRow; r++) {
-      for (let c = 2; c <= 6; c++) {
+    // Flooded Cathedral Courtyard ('2,2'): project actual authored N, W, and E doorways through chunk padding cleanly
+    for (let c = offsetCol; c < offsetCol + rawCols && c < blockCols; c++) {
+      const edgeCh = block[offsetRow]?.[c];
+      if (!isDoorwayOpeningTile(edgeCh)) continue;
+      for (let r = 0; r < offsetRow; r++) {
         block[r][c] = ':';
       }
     }
-    // West Cathedral Doorway padding (leading West to 2,1 West Cathedral Sub-Vault & Lady of the Lake Sanctum)
-    for (let r = 4; r <= 13; r++) {
-      for (let c = 0; c < offsetCol; c++) {
-        block[r][c] = ':';
+    for (let r = offsetRow; r < offsetRow + rawRows && r < blockRows; r++) {
+      const westCh = block[r]?.[offsetCol];
+      if (isDoorwayOpeningTile(westCh)) {
+        for (let c = 0; c < offsetCol; c++) {
+          block[r][c] = ':';
+        }
       }
-    }
-    // South padding: corrosive mire entry at cols 4..13, solid fence divider '#' at col 14, and outer SE rim path at cols 15..18
-    for (let r = offsetRow + rawRows; r < blockRows; r++) {
-      for (let c = 4; c <= 13; c++) {
-        block[r][c] = '~';
-      }
-      block[r][14] = '#';
-      for (let c = 15; c <= 18; c++) {
-        block[r][c] = ':';
-      }
-    }
-    // East padding along the outer SE rim path (cols 19, rows 4..16)
-    for (let r = 4; r <= 16; r++) {
-      for (let c = offsetCol + rawCols; c < blockCols; c++) {
-        block[r][c] = ':';
+      const eastCh = block[r]?.[offsetCol + rawCols - 1];
+      if (isDoorwayOpeningTile(eastCh)) {
+        for (let c = offsetCol + rawCols; c < blockCols; c++) {
+          block[r][c] = ':';
+        }
       }
     }
   } else if (placement.chunksW > 2 || placement.chunksH > 2) {

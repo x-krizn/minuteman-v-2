@@ -29,6 +29,7 @@ import {
   isRoomCacheLooted,
 } from '../../systems';
 import { resolveLanternLocationBounds } from '../../systems/world/dungeonProgressSystem';
+import { ORION_TUTORIAL_ROOMS } from '../../systems/world/roomLoader';
 import { OrionDir, OrionState } from '../../types';
 
 /**
@@ -354,12 +355,51 @@ export const LocalMiniMapCanvas: React.FC<LocalMiniMapCanvasProps> = ({ state })
   }, [activeDungeonSpec, viewedDungeonFloor]);
 
   const rawRoomDims = getRoomDimensions(roomGrid);
-  const cols = activeFloorDef
-    ? activeFloorDef.gridCols * DUNGEON_ROOM_COLS
-    : rawRoomDims.cols;
-  const rows = activeFloorDef
-    ? activeFloorDef.gridRows * DUNGEON_ROOM_ROWS
-    : rawRoomDims.rows;
+
+  // Compute dynamic per-floor room cell bounds so mixed 16x12 buffer, 24x18 combat, and 28x24 boss rooms never clip
+  const dungeonFloorLayout = useMemo(() => {
+    if (!activeFloorDef) return null;
+    let strideCols = DUNGEON_ROOM_COLS;
+    let strideRows = DUNGEON_ROOM_ROWS;
+    const rawDimsByCoord: Record<string, { cols: number; rows: number }> = {};
+    for (const cell of activeFloorDef.rooms) {
+      const grid = rooms?.[cell.coord] || ORION_TUTORIAL_ROOMS[cell.coord];
+      const dims = grid
+        ? getRoomDimensions(grid)
+        : { cols: DUNGEON_ROOM_COLS, rows: DUNGEON_ROOM_ROWS };
+      rawDimsByCoord[cell.coord] = { cols: dims.cols, rows: dims.rows };
+      if (dims.cols > strideCols) strideCols = dims.cols;
+      if (dims.rows > strideRows) strideRows = dims.rows;
+    }
+    const cellRects: Record<
+      string,
+      { baseTx: number; baseTy: number; cellCols: number; cellRows: number }
+    > = {};
+    for (const cell of activeFloorDef.rooms) {
+      const dims = rawDimsByCoord[cell.coord] || {
+        cols: DUNGEON_ROOM_COLS,
+        rows: DUNGEON_ROOM_ROWS,
+      };
+      const offsetX = Math.floor((strideCols - dims.cols) * 0.5);
+      const offsetY = Math.floor((strideRows - dims.rows) * 0.5);
+      cellRects[cell.coord] = {
+        baseTx: cell.floorCol * strideCols + offsetX,
+        baseTy: cell.floorRow * strideRows + offsetY,
+        cellCols: dims.cols,
+        cellRows: dims.rows,
+      };
+    }
+    return {
+      strideCols,
+      strideRows,
+      totalCols: activeFloorDef.gridCols * strideCols,
+      totalRows: activeFloorDef.gridRows * strideRows,
+      cellRects,
+    };
+  }, [activeFloorDef, rooms]);
+
+  const cols = dungeonFloorLayout ? dungeonFloorLayout.totalCols : rawRoomDims.cols;
+  const rows = dungeonFloorLayout ? dungeonFloorLayout.totalRows : rawRoomDims.rows;
 
   const localPlayerTx = Math.max(
     0,
@@ -374,14 +414,19 @@ export const LocalMiniMapCanvas: React.FC<LocalMiniMapCanvasProps> = ({ state })
     activeDungeonCell && activeFloorDef && activeFloorDef.floor === activeDungeonCell.floor
   );
 
+  const activeCellRect =
+    dungeonFloorLayout && activeDungeonCell
+      ? dungeonFloorLayout.cellRects[activeDungeonCell.coord] || null
+      : null;
+
   const playerTx = activeDungeonCell
-    ? isViewingPilotFloor
-      ? activeDungeonCell.floorCol * DUNGEON_ROOM_COLS + localPlayerTx
+    ? isViewingPilotFloor && activeCellRect
+      ? activeCellRect.baseTx + localPlayerTx
       : Math.floor(cols * 0.5)
     : localPlayerTx;
   const playerTy = activeDungeonCell
-    ? isViewingPilotFloor
-      ? activeDungeonCell.floorRow * DUNGEON_ROOM_ROWS + localPlayerTy
+    ? isViewingPilotFloor && activeCellRect
+      ? activeCellRect.baseTy + localPlayerTy
       : Math.floor(rows * 0.5)
     : localPlayerTy;
 
@@ -410,7 +455,7 @@ export const LocalMiniMapCanvas: React.FC<LocalMiniMapCanvasProps> = ({ state })
   // Build effective explored tile lookup (merging persistent exploredTiles with immediate player vision halo)
   const exploredSnapshot = useMemo(() => {
     // Coherent Multi-Room Dungeon Floor Snapshot
-    if (activeDungeonCell && activeFloorDef && rooms) {
+    if (activeDungeonCell && activeFloorDef && dungeonFloorLayout && rooms) {
       const compositeGrid: string[] = Array.from({ length: rows }, () =>
         ' '.repeat(cols)
       );
@@ -422,9 +467,14 @@ export const LocalMiniMapCanvas: React.FC<LocalMiniMapCanvasProps> = ({ state })
       let exploredCount = 0;
 
       for (const cell of activeFloorDef.rooms) {
-        const cellGrid = rooms[cell.coord];
-        const baseTx = cell.floorCol * DUNGEON_ROOM_COLS;
-        const baseTy = cell.floorRow * DUNGEON_ROOM_ROWS;
+        const cellGrid = rooms[cell.coord] || ORION_TUTORIAL_ROOMS[cell.coord];
+        const rect = dungeonFloorLayout.cellRects[cell.coord] || {
+          baseTx: cell.floorCol * dungeonFloorLayout.strideCols,
+          baseTy: cell.floorRow * dungeonFloorLayout.strideRows,
+          cellCols: DUNGEON_ROOM_COLS,
+          cellRows: DUNGEON_ROOM_ROWS,
+        };
+        const { baseTx, baseTy, cellCols, cellRows } = rect;
         const cellExplored = state.exploredTiles?.[cell.coord] || {};
         const cellHasLitLanternPin = Object.values(state.litLanternPins || {}).some(
           (pin) => pin.room === cell.coord || pin.effectiveRoom === cell.coord
@@ -432,9 +482,9 @@ export const LocalMiniMapCanvas: React.FC<LocalMiniMapCanvasProps> = ({ state })
         let cellHasExplored = cell.coord === state.room || cellHasLitLanternPin;
 
         if (cellGrid) {
-          for (let ly = 0; ly < DUNGEON_ROOM_ROWS; ly++) {
+          for (let ly = 0; ly < cellRows; ly++) {
             const line = cellGrid[ly] || '';
-            for (let lx = 0; lx < DUNGEON_ROOM_COLS; lx++) {
+            for (let lx = 0; lx < cellCols; lx++) {
               const ftx = baseTx + lx;
               const fty = baseTy + ly;
               if (fty < rows && ftx < cols) {
@@ -456,12 +506,7 @@ export const LocalMiniMapCanvas: React.FC<LocalMiniMapCanvasProps> = ({ state })
               if (dx * dx + dy * dy <= haloRadius * haloRadius) {
                 const lx = localPlayerTx + dx;
                 const ly = localPlayerTy + dy;
-                if (
-                  lx >= 0 &&
-                  lx < DUNGEON_ROOM_COLS &&
-                  ly >= 0 &&
-                  ly < DUNGEON_ROOM_ROWS
-                ) {
+                if (lx >= 0 && lx < cellCols && ly >= 0 && ly < cellRows) {
                   merged[`${baseTx + lx},${baseTy + ly}`] = true;
                 }
               }
@@ -474,18 +519,18 @@ export const LocalMiniMapCanvas: React.FC<LocalMiniMapCanvasProps> = ({ state })
             roomCoord: cell.coord,
             title: `Room [${cell.cellLabel.toUpperCase()}] · ${cell.title}`,
             minTx: baseTx,
-            maxTx: baseTx + DUNGEON_ROOM_COLS - 1,
+            maxTx: baseTx + cellCols - 1,
             minTy: baseTy,
-            maxTy: baseTy + DUNGEON_ROOM_ROWS - 1,
-            centerTx: baseTx + Math.floor(DUNGEON_ROOM_COLS * 0.5),
-            centerTy: baseTy + Math.floor(DUNGEON_ROOM_ROWS * 0.5),
+            maxTy: baseTy + cellRows - 1,
+            centerTx: baseTx + Math.floor(cellCols * 0.5),
+            centerTy: baseTy + Math.floor(cellRows * 0.5),
           });
         }
 
         // Collect discovered landmarks inside this floor room cell
         if (cellGrid) {
-          for (let ly = 0; ly < DUNGEON_ROOM_ROWS; ly++) {
-            for (let lx = 0; lx < DUNGEON_ROOM_COLS; lx++) {
+          for (let ly = 0; ly < cellRows; ly++) {
+            for (let lx = 0; lx < cellCols; lx++) {
               const ftx = baseTx + lx;
               const fty = baseTy + ly;
               if (!merged[`${ftx},${fty}`]) continue;
@@ -901,20 +946,24 @@ export const LocalMiniMapCanvas: React.FC<LocalMiniMapCanvasProps> = ({ state })
     }
 
     // 2. If inside a Dungeon Floor, draw the Defined Floor Outer Border, Roundhouse Courtyard Border, and Room Cell Grids
-    if (activeFloorDef) {
+    if (activeFloorDef && dungeonFloorLayout) {
       const floorScreenX = Math.floor(CANVAS_W * 0.5 + (0 - centerTileX) * tilePixelSize);
       const floorScreenY = Math.floor(CANVAS_H * 0.5 + (0 - centerTileY) * tilePixelSize);
       const floorScreenW = cols * tilePixelSize;
       const floorScreenH = rows * tilePixelSize;
 
-      // Draw each Room Cell frame & cell label (`1..4` or `a..l`)
+      // Draw each Room Cell frame & cell label (`1..4` or `a..l`) using its true variable tile footprint
       for (const cell of activeFloorDef.rooms) {
-        const rx =
-          floorScreenX + cell.floorCol * DUNGEON_ROOM_COLS * tilePixelSize;
-        const ry =
-          floorScreenY + cell.floorRow * DUNGEON_ROOM_ROWS * tilePixelSize;
-        const rw = DUNGEON_ROOM_COLS * tilePixelSize;
-        const rh = DUNGEON_ROOM_ROWS * tilePixelSize;
+        const rect = dungeonFloorLayout.cellRects[cell.coord] || {
+          baseTx: cell.floorCol * dungeonFloorLayout.strideCols,
+          baseTy: cell.floorRow * dungeonFloorLayout.strideRows,
+          cellCols: DUNGEON_ROOM_COLS,
+          cellRows: DUNGEON_ROOM_ROWS,
+        };
+        const rx = floorScreenX + rect.baseTx * tilePixelSize;
+        const ry = floorScreenY + rect.baseTy * tilePixelSize;
+        const rw = rect.cellCols * tilePixelSize;
+        const rh = rect.cellRows * tilePixelSize;
         const isCurrentRoom = cell.coord === state.room;
         const isVisitedRoom = Boolean(
           isCurrentRoom ||
@@ -935,21 +984,28 @@ export const LocalMiniMapCanvas: React.FC<LocalMiniMapCanvasProps> = ({ state })
         g.lineWidth = isCurrentRoom ? 1.5 : 1;
         g.strokeRect(rx + 0.5, ry + 0.5, rw - 1, rh - 1);
 
-        // Draw open doorway ticks between adjacent connected rooms on the floor
+        // Draw corridor links between adjacent connected rooms on the floor
         g.fillStyle = '#38bdf8';
-        const hasEastNeighbor = activeFloorDef.rooms.some(
+        g.strokeStyle = '#38bdf8';
+        const eastNeighbor = activeFloorDef.rooms.find(
           (other) =>
             other.floorCol === cell.floorCol + 1 && other.floorRow === cell.floorRow
         );
-        const hasSouthNeighbor = activeFloorDef.rooms.some(
+        const southNeighbor = activeFloorDef.rooms.find(
           (other) =>
             other.floorCol === cell.floorCol && other.floorRow === cell.floorRow + 1
         );
-        if (hasEastNeighbor) {
-          g.fillRect(rx + rw - 2, ry + Math.floor(rh * 0.5) - 2, 4, 4);
+        if (eastNeighbor) {
+          const eRect = dungeonFloorLayout.cellRects[eastNeighbor.coord];
+          const eRx = eRect ? floorScreenX + eRect.baseTx * tilePixelSize : rx + rw;
+          const midY = ry + Math.floor(rh * 0.5);
+          g.fillRect(rx + rw - 1, midY - 2, Math.max(4, eRx - (rx + rw) + 2), 4);
         }
-        if (hasSouthNeighbor) {
-          g.fillRect(rx + Math.floor(rw * 0.5) - 2, ry + rh - 2, 4, 4);
+        if (southNeighbor) {
+          const sRect = dungeonFloorLayout.cellRects[southNeighbor.coord];
+          const sRy = sRect ? floorScreenY + sRect.baseTy * tilePixelSize : ry + rh;
+          const midX = rx + Math.floor(rw * 0.5);
+          g.fillRect(midX - 2, ry + rh - 1, 4, Math.max(4, sRy - (ry + rh) + 2));
         }
 
         // Room Cell Label Badge (`1..4` or `a..l` + special tag)
@@ -984,10 +1040,10 @@ export const LocalMiniMapCanvas: React.FC<LocalMiniMapCanvasProps> = ({ state })
       ) {
         const innerCols = activeFloorDef.floorLayout === 'roundhouse_4x4' ? 2 : 1;
         const innerRows = activeFloorDef.floorLayout === 'roundhouse_4x4' ? 2 : 1;
-        const ix = floorScreenX + 1 * DUNGEON_ROOM_COLS * tilePixelSize;
-        const iy = floorScreenY + 1 * DUNGEON_ROOM_ROWS * tilePixelSize;
-        const iw = innerCols * DUNGEON_ROOM_COLS * tilePixelSize;
-        const ih = innerRows * DUNGEON_ROOM_ROWS * tilePixelSize;
+        const ix = floorScreenX + 1 * dungeonFloorLayout.strideCols * tilePixelSize;
+        const iy = floorScreenY + 1 * dungeonFloorLayout.strideRows * tilePixelSize;
+        const iw = innerCols * dungeonFloorLayout.strideCols * tilePixelSize;
+        const ih = innerRows * dungeonFloorLayout.strideRows * tilePixelSize;
 
         g.fillStyle = '#020617';
         g.fillRect(ix, iy, iw, ih);
@@ -1094,17 +1150,15 @@ export const LocalMiniMapCanvas: React.FC<LocalMiniMapCanvasProps> = ({ state })
     }
 
     // 4. Draw Companion Poe orb if active on the viewed floor
+    const activeCellBaseTx = activeCellRect ? activeCellRect.baseTx : 0;
+    const activeCellBaseTy = activeCellRect ? activeCellRect.baseTy : 0;
     if (
       (!activeDungeonCell || isViewingPilotFloor) &&
       state.flags?.poe_state === 'companion' &&
       state.poeCompanion
     ) {
-      const poeTx =
-        (activeDungeonCell ? activeDungeonCell.floorCol * DUNGEON_ROOM_COLS : 0) +
-        state.poeCompanion.x / TILE_SIZE;
-      const poeTy =
-        (activeDungeonCell ? activeDungeonCell.floorRow * DUNGEON_ROOM_ROWS : 0) +
-        state.poeCompanion.y / TILE_SIZE;
+      const poeTx = activeCellBaseTx + state.poeCompanion.x / TILE_SIZE;
+      const poeTy = activeCellBaseTy + state.poeCompanion.y / TILE_SIZE;
       const px = Math.floor(CANVAS_W * 0.5 + (poeTx - centerTileX) * tilePixelSize);
       const py = Math.floor(CANVAS_H * 0.5 + (poeTy - centerTileY) * tilePixelSize);
       g.fillStyle = '#22d3ee';
@@ -1115,12 +1169,8 @@ export const LocalMiniMapCanvas: React.FC<LocalMiniMapCanvasProps> = ({ state })
 
     // 4B. Draw live enemies / knight patrols and town citizens on the mini-map
     if (!activeDungeonCell || isViewingPilotFloor) {
-      const baseTileOffsetX = activeDungeonCell
-        ? activeDungeonCell.floorCol * DUNGEON_ROOM_COLS
-        : 0;
-      const baseTileOffsetY = activeDungeonCell
-        ? activeDungeonCell.floorRow * DUNGEON_ROOM_ROWS
-        : 0;
+      const baseTileOffsetX = activeCellBaseTx;
+      const baseTileOffsetY = activeCellBaseTy;
       for (const enemy of state.enemies || []) {
         if (enemy.faction === 'poe') continue;
         const etx = baseTileOffsetX + enemy.x / TILE_SIZE;
@@ -1156,12 +1206,8 @@ export const LocalMiniMapCanvas: React.FC<LocalMiniMapCanvasProps> = ({ state })
 
     // 5. Draw Pilot Mech directional chevron at live position (when viewing the pilot's active floor)
     if (!activeDungeonCell || isViewingPilotFloor) {
-      const livePilotTileX =
-        (activeDungeonCell ? activeDungeonCell.floorCol * DUNGEON_ROOM_COLS : 0) +
-        state.x / TILE_SIZE;
-      const livePilotTileY =
-        (activeDungeonCell ? activeDungeonCell.floorRow * DUNGEON_ROOM_ROWS : 0) +
-        state.y / TILE_SIZE;
+      const livePilotTileX = activeCellBaseTx + state.x / TILE_SIZE;
+      const livePilotTileY = activeCellBaseTy + state.y / TILE_SIZE;
       const pilotScreenX = Math.floor(
         CANVAS_W * 0.5 + (livePilotTileX - centerTileX) * tilePixelSize
       );

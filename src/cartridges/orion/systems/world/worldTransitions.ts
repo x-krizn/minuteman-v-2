@@ -1599,18 +1599,18 @@ export function transitionViaAetherDoor(
       const returningFromCathedralToCourtyard =
         currentNode.id === '5,0' && placement.roomCoord === '2,2';
       const localX = returningFromCathedralToCourtyard
-        ? 24
+        ? 36
         : dir === 'E'
-          ? 16
+          ? 20
           : dir === 'W'
-            ? nextDim.widthPx - 16
+            ? nextDim.widthPx - 20
             : Math.round(nextDim.widthPx * 0.5);
       const localY = returningFromCathedralToCourtyard
-        ? Math.round(nextDim.heightPx * 0.5)
+        ? 6 * TILE_SIZE
         : dir === 'S'
-          ? 16
+          ? 20
           : dir === 'N'
-            ? nextDim.heightPx - 24
+            ? nextDim.heightPx - 26
             : Math.round(nextDim.heightPx * 0.5);
       const unifiedPos = convertBogRoomPosToUnifiedPx(
         placement.roomCoord,
@@ -2361,7 +2361,7 @@ export function handleWorldRoomTransition(
     // transitions directly into '5,0' (Cathedral Main Floor, East doorway)!
     const courtyardPlacement = getUnifiedBogRoomPlacement('2,2');
     const courtyardWestMinX = courtyardPlacement ? courtyardPlacement.startCx * CHUNK_W_PX : -9999;
-    const courtyardWestX = courtyardWestMinX + 18;
+    const courtyardWestX = courtyardWestMinX + 20;
     if (
       courtyardPlacement &&
       state.x >= courtyardWestMinX - 16 &&
@@ -2373,12 +2373,14 @@ export function handleWorldRoomTransition(
       if (!rooms['5,0'] && ORION_TUTORIAL_ROOMS['5,0']) {
         rooms['5,0'] = [...ORION_TUTORIAL_ROOMS['5,0']];
       }
+      const cathDim = getRoomDimensions(rooms['5,0']);
+      const cathEastDoor = getRoomDoorwayCenterPx(rooms['5,0'], 'E');
       const graph = ensureAetherFogGraph(state);
       state.room = '5,0';
       state.rx = 5;
       state.ry = 0;
-      state.x = 21 * TILE_SIZE + 8;
-      state.y = 10 * TILE_SIZE;
+      state.x = Math.max(24, cathDim.widthPx - 24);
+      state.y = cathEastDoor.y;
       state.z = 0;
       state.vz = 0;
       if (state.poeCompanion) {
@@ -2410,12 +2412,14 @@ export function handleWorldRoomTransition(
     if (!rooms['5,0'] && ORION_TUTORIAL_ROOMS['5,0']) {
       rooms['5,0'] = [...ORION_TUTORIAL_ROOMS['5,0']];
     }
+    const cathDim = getRoomDimensions(rooms['5,0']);
+    const cathSouthDoor = getRoomDoorwayCenterPx(rooms['5,0'], 'S');
     const graph = ensureAetherFogGraph(state);
     state.room = '5,0';
     state.rx = 5;
     state.ry = 0;
-    state.x = 21 * TILE_SIZE + 8;
-    state.y = 10 * TILE_SIZE;
+    state.x = cathSouthDoor.x;
+    state.y = Math.max(24, cathDim.heightPx - 26);
     state.z = 0;
     state.vz = 0;
     if (state.poeCompanion) {
@@ -2472,10 +2476,11 @@ export function handleWorldRoomTransition(
     state.flags.dungeon_surface_return_room = '4,0';
     state.flags.dng_active_id = 'dng_albion_prison';
     state.flags.dng_floor_dng_albion_prison = 1;
+    const prisonNorthDoor = getRoomDoorwayCenterPx(rooms['prison_f1_r1'], 'N');
     state.room = 'prison_f1_r1';
     state.rx = 11;
     state.ry = 1;
-    state.x = 9 * TILE_SIZE;
+    state.x = prisonNorthDoor.x;
     state.y = 22;
     state.z = 0;
     state.vz = 0;

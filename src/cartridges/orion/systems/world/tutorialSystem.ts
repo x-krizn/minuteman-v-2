@@ -12,6 +12,7 @@ import {
   getBogStartingClearingSpawnPx,
   getEffectiveRoomCoord,
   getRoomDimensions,
+  getRoomDoorwayCenterPx,
   getUnifiedBogRoomPlacement,
   isCheatModeActive,
   TILE_SIZE,
@@ -500,8 +501,10 @@ export function extractFromBogSunkenCryptToCampfire(
   const placement = getUnifiedBogRoomPlacement(returnCoord);
   const targetGrid = ORION_TUTORIAL_ROOMS[returnCoord] || rooms[returnCoord];
   const { cols, rows, widthPx, heightPx } = getRoomDimensions(targetGrid);
-  const localX = Math.round((widthPx || 160) * 0.5);
-  const localY = Math.round((heightPx || 144) * 0.5);
+  const hasConduitTile = Boolean(targetGrid?.some((line) => line.includes('Q')));
+  const conduitArrival = hasConduitTile ? findDungeonConduitArrivalPx(targetGrid) : null;
+  const localX = conduitArrival ? conduitArrival.x : Math.round((widthPx || 160) * 0.5);
+  const localY = conduitArrival ? conduitArrival.y : Math.round((heightPx || 144) * 0.5);
   const unifiedPos = convertBogRoomPosToUnifiedPx(returnCoord, localX, localY, cols, rows);
 
   if (placement) {
@@ -1671,9 +1674,16 @@ export function performDirectWorldInteraction(
         state.flags.dng_loop_f3_puzzle_solved = true;
         loopEntry.switchFlags.dng_loop_f3_puzzle_solved = true;
         loopEntry.unlockedGates['dng_f4_r3'] = true;
+        loopEntry.unlockedGates['dng_f4_buf2'] = true;
         loopEntry.unlockedGates['dng_f4_r4'] = true;
         state.unlockedGates['dng_f4_r3'] = true;
+        state.unlockedGates['dng_f4_buf2'] = true;
         state.unlockedGates['dng_f4_r4'] = true;
+        for (const unbarCoord of ['dng_f4_r3', 'dng_f4_buf2', 'dng_f4_r4']) {
+          if (rooms[unbarCoord]) {
+            rooms[unbarCoord] = rooms[unbarCoord].map((r) => r.replace(/G/g, ':'));
+          }
+        }
         soundSystem.playPowerup();
         ctx.say(
           'B3F TRI-COUNTERWEIGHT PUZZLE SOLVED (3/3)! THE PATH TO THE FINAL ROOM [4] ON FLOOR 4 IS UNLOCKED!'
@@ -1907,8 +1917,14 @@ export function performDirectWorldInteraction(
           ctx.say('B2F SIGIL RESONANCE VERIFIED — B3F PUZZLE CHAMBER [4] UNBARRED!');
         } else if (dngInfo.requiredGateFlag === 'dng_loop_f3_puzzle_solved') {
           state.unlockedGates['dng_f4_r3'] = true;
+          state.unlockedGates['dng_f4_buf2'] = true;
           state.unlockedGates['dng_f4_r4'] = true;
-          ctx.say('B3F COUNTERWEIGHT SEAL RELEASED — B4F FINAL ROOM [4] UNBARRED!');
+          for (const unbarCoord of ['dng_f4_r3', 'dng_f4_buf2', 'dng_f4_r4']) {
+            if (rooms[unbarCoord]) {
+              rooms[unbarCoord] = rooms[unbarCoord].map((r) => r.replace(/G/g, ':'));
+            }
+          }
+          ctx.say('B3F COUNTERWEIGHT SEAL RELEASED — B4F PRE-BOSS SANCTUARY & FINAL ROOM [4] UNBARRED!');
         } else {
           ctx.say('THE DUNGEON SEAL PARTED.');
         }
@@ -2012,12 +2028,14 @@ export function performDirectWorldInteraction(
       if (!rooms['5,0'] && ORION_TUTORIAL_ROOMS['5,0']) {
         rooms['5,0'] = [...ORION_TUTORIAL_ROOMS['5,0']];
       }
+      const cathDim = getRoomDimensions(rooms['5,0']);
+      const cathEastDoor = getRoomDoorwayCenterPx(rooms['5,0'], 'E');
       const graph = ensureAetherFogGraph(state);
       state.room = '5,0';
       state.rx = 5;
       state.ry = 0;
-      state.x = 10 * TILE_SIZE;
-      state.y = 22;
+      state.x = Math.max(24, cathDim.widthPx - 24);
+      state.y = cathEastDoor.y;
       state.z = 0;
       state.vz = 0;
       if (state.poeCompanion) {

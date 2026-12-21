@@ -5,6 +5,7 @@
 
 import { TILE_SIZE } from '../../../../../../constants';
 import { drawBase64Sprite } from '../../../../../../systems/render/spriteAtlasCache';
+import { isBossArenaLootHidden } from '../../../../../../systems/world/bossFlameQueries';
 import { TileDefinition } from '../../../../../../types';
 import { DOODAD_CELLS, DOODADS_01_BASE64, isRoomCacheLooted } from './doodads_atlas';
 
@@ -20,7 +21,14 @@ export const chestTile: TileDefinition = {
   blocksHeight: 1,
   bakedTopColor: '#f59e0b',
   bakedFrontColor: '#78350f',
+  checkSolid(state, roomKey, tx, ty) {
+    if (tx !== undefined && ty !== undefined && isBossArenaLootHidden(state, tx, ty, roomKey)) {
+      return false;
+    }
+    return true;
+  },
   renderProp25D(g, tx, ty, sx, sy, state) {
+    if (isBossArenaLootHidden(state, tx, ty)) return;
     const isOpened = isRoomCacheLooted(state, tx, ty);
     const cell = isOpened ? DOODAD_CELLS.CHEST_OPENED : DOODAD_CELLS.CHEST_CLOSED;
 

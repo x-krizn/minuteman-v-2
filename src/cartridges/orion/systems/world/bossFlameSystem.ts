@@ -31,7 +31,20 @@ import { ORION_ROOM_METADATA, ORION_TUTORIAL_ROOMS } from './roomLoader';
 import { syncLocalAreaShrineOnMove } from './shrineSystem';
 import { syncRoomHierarchyState } from './worldTransitions';
 
-const WALKABLE_FLAME_TILES = new Set<string>(['.', ':', ';', ',', '=', '_', '-', 'B']);
+const WALKABLE_FLAME_TILES = new Set<string>([
+  '.',
+  ':',
+  ';',
+  ',',
+  '=',
+  '_',
+  '-',
+  'B',
+  'o',
+  's',
+  'K',
+  'W',
+]);
 
 /**
  * Finds the nearest walkable floor pixel center `(x, y)` inside `[minTx..maxTx, minTy..maxTy]`
@@ -178,6 +191,8 @@ export function spawnBossReturnFlame(
     arenaRoomCoord?: string;
     bossLabel?: string;
     isDeepFogDungeon?: boolean;
+    chunkCx?: number;
+    chunkCy?: number;
   }
 ): OrionBossReturnFlame | null {
   const effectiveRoom = options?.arenaRoomCoord || getEffectiveRoomCoord(state);
@@ -202,8 +217,21 @@ export function spawnBossReturnFlame(
       const maxTy = bossPlacement
         ? (bossPlacement.startCy + bossPlacement.chunksH) * CHUNK_ROWS - 2
         : Math.floor(state.y / TILE_SIZE) + 5;
-      const centerTx = Math.floor((minTx + maxTx) / 2);
-      const centerTy = Math.floor((minTy + maxTy) / 2);
+      let centerTx = Math.floor((minTx + maxTx) / 2);
+      let centerTy = Math.floor((minTy + maxTy) / 2);
+      if (bossPlacement) {
+        const rawBossGrid = ORION_TUTORIAL_ROOMS[complex.bossRoomCoord];
+        const blockCols = bossPlacement.chunksW * CHUNK_COLS;
+        const blockRows = bossPlacement.chunksH * CHUNK_ROWS;
+        const rawRows = rawBossGrid?.length ?? blockRows;
+        const rawCols = rawBossGrid
+          ? Math.max(1, ...rawBossGrid.map((r) => (r ? r.length : 0)))
+          : blockCols;
+        const offsetCol = Math.max(0, Math.floor((blockCols - rawCols) / 2));
+        const offsetRow = Math.max(0, Math.floor((blockRows - rawRows) / 2));
+        centerTx = bossPlacement.startCx * CHUNK_COLS + offsetCol + Math.floor(rawCols / 2);
+        centerTy = bossPlacement.startCy * CHUNK_ROWS + offsetRow + Math.floor(rawRows / 2);
+      }
       const centerPx = findNearestWalkableCenterPx(
         roomGrid,
         centerTx,
@@ -245,7 +273,7 @@ export function spawnBossReturnFlame(
 
   // 2. Deep-Fog Dungeon Chunk Bosses
   if (isChunkedExpanseRoom(state.room) && options?.isDeepFogDungeon) {
-    const metrics = computeChunkFogMetrics(state);
+    const metrics = computeChunkFogMetrics(state, options?.chunkCx, options?.chunkCy);
     const minTx = metrics.cx * CHUNK_COLS + 1;
     const maxTx = (metrics.cx + 1) * CHUNK_COLS - 2;
     const minTy = metrics.cy * CHUNK_ROWS + 1;
@@ -402,7 +430,13 @@ export function spawnBossReturnFlame(
   return null;
 }
 
-export { findNearbyBossReturnFlame, getVisibleBossReturnFlames } from './bossFlameQueries';
+export {
+  BOSS_ARENA_ROOM_COORDS,
+  findNearbyBossReturnFlame,
+  getVisibleBossReturnFlames,
+  isBossArenaLootHidden,
+  resolveBossArenaFlameKeyAtTile,
+} from './bossFlameQueries';
 
 /**
  * Warps the pilot via an active boss-defeat blue flame to just outside the dungeon or mini-dungeon entrance door.

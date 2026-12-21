@@ -8,6 +8,7 @@ import {
   CHUNK_COLS,
   CHUNK_ROWS,
   getEffectiveRoomCoord,
+  getUnifiedBogRoomAtPx,
   getUnifiedBogRoomPlacement,
   GRAVITY,
   TILE_SIZE,
@@ -1069,15 +1070,46 @@ export function updateEnemies(
         }
       }
 
-      // Check progression Mini-Dungeon / Spoke Keep boss clear on room or Expanse chunk block
+      const emitBossFlameRevealBurst = (flame: { x: number; y: number } | null): void => {
+        if (!flame) return;
+        spawnParticles(state, flame.x, flame.y, 10, 14, '#38bdf8');
+        const activeGrid = rooms[state.room];
+        if (!activeGrid) return;
+        const ftx = Math.floor(flame.x / TILE_SIZE);
+        const fty = Math.floor(flame.y / TILE_SIZE);
+        for (let dy = -3; dy <= 3; dy++) {
+          for (let dx = -3; dx <= 3; dx++) {
+            const ch = activeGrid[fty + dy]?.[ftx + dx];
+            if (ch === 'V' || ch === 'C') {
+              spawnParticles(
+                state,
+                (ftx + dx) * TILE_SIZE + 8,
+                (fty + dy) * TILE_SIZE + 8,
+                8,
+                10,
+                '#fde047'
+              );
+            }
+          }
+        }
+      };
+
+      // Check progression Mini-Dungeon / Spoke Keep / Citadel / Bog Boss clear on room or Expanse chunk block
       const effRoomCoord = getEffectiveRoomCoord(state);
+      const enemyBogRoomCoord = isChunkedExpanseRoom(state.room)
+        ? (getUnifiedBogRoomAtPx(e.x, e.y)?.roomCoord ?? null)
+        : null;
       const miniRoomKey = ORION_ROOM_METADATA[state.room]?.miniDungeonSpec
         ? state.room
-        : ORION_ROOM_METADATA[effRoomCoord]?.miniDungeonSpec
-          ? effRoomCoord
-          : null;
+        : enemyBogRoomCoord && ORION_ROOM_METADATA[enemyBogRoomCoord]?.miniDungeonSpec
+          ? enemyBogRoomCoord
+          : ORION_ROOM_METADATA[effRoomCoord]?.miniDungeonSpec
+            ? effRoomCoord
+            : null;
       const miniSpec = miniRoomKey ? ORION_ROOM_METADATA[miniRoomKey]?.miniDungeonSpec : undefined;
-      if (miniRoomKey && miniSpec && !state.flags[miniSpec.bossClearFlag]) {
+      let spawnedFlameThisKill = false;
+
+      if (miniRoomKey && miniSpec && defeatedFaction !== 'poe') {
         const arenaPlacement = isChunkedExpanseRoom(state.room)
           ? getUnifiedBogRoomPlacement(miniRoomKey)
           : undefined;
@@ -1096,41 +1128,60 @@ export function updateEnemies(
             : remainingHostiles.filter((rem) => Math.hypot(rem.x - e.x, rem.y - e.y) < 320)
           : remainingHostiles;
         if (localRemaining.length === 0) {
-          state.flags[miniSpec.bossClearFlag] = true;
-          state.unlockedGates[miniRoomKey] = true;
-          state.unlockedGates[state.room] = true;
-          if (!isChunkedExpanseRoom(state.room) && rooms[state.room]) {
-            rooms[state.room] = rooms[state.room].map((r) => r.replace(/G/g, ':'));
-          } else if (isChunkedExpanseRoom(state.room) && rooms[state.room]) {
-            syncActiveMiniDungeonGateLockdown(rooms[state.room], state);
-          }
-          if (miniSpec.relicRewardItemId) {
-            const rewardClaimKey = `boss_drop_claimed:mini_reward:${miniSpec.relicRewardItemId}`;
-            const alreadyOwned =
-              Boolean(state.flags[rewardClaimKey]) ||
-              Boolean(state.flags[miniSpec.relicRewardItemId]) ||
-              state.inventorySlots.some((s) => s.itemId === miniSpec.relicRewardItemId);
-            if (!alreadyOwned) {
-              state.flags[rewardClaimKey] = true;
-              if (miniSpec.relicRewardItemId.startsWith('seal_')) {
-                state.flags[miniSpec.relicRewardItemId] = true;
-              }
-              addOrionInventoryItem(state, miniSpec.relicRewardItemId, 1);
+          const isFirstClear = !state.flags[miniSpec.bossClearFlag];
+          if (isFirstClear) {
+            state.flags[miniSpec.bossClearFlag] = true;
+            state.unlockedGates[miniRoomKey] = true;
+            state.unlockedGates[state.room] = true;
+            if (!isChunkedExpanseRoom(state.room) && rooms[state.room]) {
+              rooms[state.room] = rooms[state.room].map((r) => r.replace(/G/g, ':'));
+            } else if (isChunkedExpanseRoom(state.room) && rooms[state.room]) {
+              syncActiveMiniDungeonGateLockdown(rooms[state.room], state);
             }
+            if (miniSpec.relicRewardItemId) {
+              const rewardClaimKey = `boss_drop_claimed:mini_reward:${miniSpec.relicRewardItemId}`;
+              const alreadyOwned =
+                Boolean(state.flags[rewardClaimKey]) ||
+                Boolean(state.flags[miniSpec.relicRewardItemId]) ||
+                state.inventorySlots.some((s) => s.itemId === miniSpec.relicRewardItemId);
+              if (!alreadyOwned) {
+                state.flags[rewardClaimKey] = true;
+                if (miniSpec.relicRewardItemId.startsWith('seal_')) {
+                  state.flags[miniSpec.relicRewardItemId] = true;
+                }
+                addOrionInventoryItem(state, miniSpec.relicRewardItemId, 1);
+              }
+            }
+            if (miniRoomKey === '2,1') {
+              markDungeonCompletionOnBossDefeat(state, 'dng_undercroft', ctx);
+            }
+            if (miniSpec.bossClearFlag === 'first_orc_party_cleared') {
+              ctx.say(
+                'FIRST ORC PARTY DEFEATED! NORTHERN PASSAGE UNSEALED TO BEDIVERE’S CAMP [1,-1]!'
+              );
+            } else {
+              ctx.say(
+                `${(miniSpec.title || 'MINI-DUNGEON').toUpperCase()} CLEARED — SANCTUM GATES UNBARRED!`
+              );
+            }
+          } else if (miniRoomKey === '2,1') {
+            markDungeonCompletionOnBossDefeat(state, 'dng_undercroft', ctx);
           }
-          soundSystem.playPowerup();
-          spawnBossReturnFlame(rooms, state, {
-            arenaRoomCoord: miniRoomKey,
-            bossLabel: miniSpec.title || e.name,
-          });
-          if (miniSpec.bossClearFlag === 'first_orc_party_cleared') {
-            ctx.say(
-              'FIRST ORC PARTY DEFEATED! NORTHERN PASSAGE UNSEALED TO BEDIVERE’S CAMP [1,-1]!'
-            );
-          } else {
-            ctx.say(
-              `${(miniSpec.title || 'MINI-DUNGEON').toUpperCase()} CLEARED — SANCTUM GATES UNBARRED!`
-            );
+
+          // Ignite the centered blue return campfire & reveal flanking loot on BOTH first-time and repeat clears
+          if (!state.bossReturnFlames?.[miniRoomKey]) {
+            soundSystem.playPowerup();
+            const spawned = spawnBossReturnFlame(rooms, state, {
+              arenaRoomCoord: miniRoomKey,
+              bossLabel: miniSpec.title || e.name,
+            });
+            emitBossFlameRevealBurst(spawned);
+            spawnedFlameThisKill = Boolean(spawned);
+            if (!isFirstClear) {
+              ctx.say(
+                `${(miniSpec.title || e.name).toUpperCase()} VANQUISHED — BLUE RETURN CAMPFIRE KINDLED!`
+              );
+            }
           }
           notifyOrionStateChange();
         }
@@ -1158,32 +1209,76 @@ export function updateEnemies(
       }
 
       // Mark Fixed-Depth Dungeon completion or unlock next Escalating Descent Depth on final boss clear,
-      // and spawn a blue Return-to-Entrance flame centered in any cleared Dungeon/Descent boss arena or Lady of the Lake arena
+      // and spawn a blue Return-to-Entrance campfire centered in any cleared Dungeon/Descent boss arena
       const defeatedDngCell = parseBogDungeonRoomCoord(state.room);
-      if (defeatedDngCell && (defeatedDngCell.isBossRoom || defeatedDngCell.isFinalRoom) && remainingHostiles.length === 0) {
+      if (
+        defeatedDngCell &&
+        (defeatedDngCell.isBossRoom || defeatedDngCell.isFinalRoom) &&
+        remainingHostiles.length === 0 &&
+        defeatedFaction !== 'poe'
+      ) {
         if (defeatedDngCell.isFinalRoom) {
           markDungeonCompletionOnBossDefeat(state, defeatedDngCell.dungeonId, ctx);
         }
-        spawnBossReturnFlame(rooms, state, {
-          arenaRoomCoord: state.room,
-          bossLabel: e.name,
-        });
-      } else if (state.room === '2,1' && remainingHostiles.length === 0 && defeatedFaction !== 'poe') {
+        if (!state.bossReturnFlames?.[state.room]) {
+          soundSystem.playPowerup();
+          const spawned = spawnBossReturnFlame(rooms, state, {
+            arenaRoomCoord: state.room,
+            bossLabel: e.name,
+          });
+          emitBossFlameRevealBurst(spawned);
+          spawnedFlameThisKill = Boolean(spawned);
+        }
+      } else if (
+        state.room === '2,1' &&
+        remainingHostiles.length === 0 &&
+        defeatedFaction !== 'poe' &&
+        !spawnedFlameThisKill
+      ) {
         markDungeonCompletionOnBossDefeat(state, 'dng_undercroft', ctx);
-        spawnBossReturnFlame(rooms, state, {
-          arenaRoomCoord: '2,1',
-          bossLabel: 'Lady of the Lake',
-        });
+        if (!state.bossReturnFlames?.['2,1']) {
+          soundSystem.playPowerup();
+          const spawned = spawnBossReturnFlame(rooms, state, {
+            arenaRoomCoord: '2,1',
+            bossLabel: 'Lady of the Lake',
+          });
+          emitBossFlameRevealBurst(spawned);
+        }
       }
 
       // Check if defeating this enemy cleared a Deep-Fog Dungeon or Mini-Dungeon in the chunked expanse
-      if (isChunkedExpanseRoom(state.room)) {
-        const clearedDeepFog = checkAndUnlockClearedDeepFogDungeon(rooms, state);
-        if (clearedDeepFog) {
-          spawnBossReturnFlame(rooms, state, {
-            isDeepFogDungeon: true,
-            bossLabel: e.name,
+      // (supports both first-time unlocks AND repeat clears after Campfire rest)
+      if (isChunkedExpanseRoom(state.room) && defeatedFaction !== 'poe') {
+        const enemyCx = Math.floor(e.x / (CHUNK_COLS * TILE_SIZE));
+        const enemyCy = Math.floor(e.y / (CHUNK_ROWS * TILE_SIZE));
+        const enemyFogMetrics = computeChunkFogMetrics(state, enemyCx, enemyCy);
+        const activeFogMetrics = enemyFogMetrics.hasDeepDungeon
+          ? enemyFogMetrics
+          : computeChunkFogMetrics(state);
+        if (activeFogMetrics.hasDeepDungeon) {
+          const remainingInDeepChunk = remainingHostiles.filter((rem) => {
+            const rcx = Math.floor(rem.x / (CHUNK_COLS * TILE_SIZE));
+            const rcy = Math.floor(rem.y / (CHUNK_ROWS * TILE_SIZE));
+            return rcx === activeFogMetrics.cx && rcy === activeFogMetrics.cy;
           });
+          if (remainingInDeepChunk.length === 0) {
+            checkAndUnlockClearedDeepFogDungeon(
+              rooms,
+              state,
+              activeFogMetrics.cx,
+              activeFogMetrics.cy
+            );
+            const deepFlameKey = `deep_fog:${activeFogMetrics.chunkKey}`;
+            if (!state.bossReturnFlames?.[deepFlameKey]) {
+              const spawned = spawnBossReturnFlame(rooms, state, {
+                isDeepFogDungeon: true,
+                chunkCx: activeFogMetrics.cx,
+                chunkCy: activeFogMetrics.cy,
+                bossLabel: e.name,
+              });
+              emitBossFlameRevealBurst(spawned);
+            }
+          }
         }
         if (rooms[state.room]) {
           syncActiveMiniDungeonGateLockdown(rooms[state.room], state);

@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { isBossArenaLootHidden } from '../../../../../../systems/world/bossFlameQueries';
 import { TileDefinition } from '../../../../../../types';
 import { isRoomCacheLooted } from './doodads_atlas';
 
@@ -18,13 +19,17 @@ export const cacheTile: TileDefinition = {
   blocksHeight: 1,
   bakedTopColor: '#fbbf24',
   bakedFrontColor: '#92400e',
-  checkSolid(state, _roomKey, tx, ty) {
+  checkSolid(state, roomKey, tx, ty) {
     if (tx !== undefined && ty !== undefined) {
+      if (isBossArenaLootHidden(state, tx, ty, roomKey)) {
+        return false;
+      }
       return !isRoomCacheLooted(state, tx, ty);
     }
     return false;
   },
   renderProp25D(g, tx, ty, sx, sy, state) {
+    if (isBossArenaLootHidden(state, tx, ty)) return;
     const isOpened = isRoomCacheLooted(state, tx, ty);
 
     // Subtle buried disturbance in the soil (blends into the terrain)

@@ -382,15 +382,15 @@ export function buildBossArenaGrid28x24(opts: BossArenaTemplateOptions): string[
     setCell(m, e.x, e.y, e.char);
   }
 
-  // Optional descent/extract conduit & reward vault positioned cleanly off doorway edges
+  // Optional descent/extract conduit & post-defeat reward chests flanking the centered blue campfire (14, 12)
   if (opts.hasConduit !== false) {
     setCell(m, 14, 17, 'Q');
   }
   if (opts.hasVault !== false) {
-    setCell(m, 19, 6, 'V');
+    setCell(m, 16, 12, 'V');
   }
   if (opts.hasCache) {
-    setCell(m, 8, 6, 'C');
+    setCell(m, 12, 12, 'C');
   }
 
   carveDoorwaysAndWalkways(m, opts.openDirs, opts.gatedDirs);

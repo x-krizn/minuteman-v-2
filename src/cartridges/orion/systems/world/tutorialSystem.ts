@@ -114,6 +114,7 @@ import {
 } from './chunkStreamingSystem';
 import {
   findNearbyBossReturnFlame,
+  isBossArenaLootHidden,
   returnToEntranceViaBossFlame,
 } from './bossFlameSystem';
 
@@ -772,6 +773,10 @@ export function checkWorldInteractivePrompt(
     (e) => e.type === 'bog_poe' && Math.hypot(e.x - state.x, e.y - state.y) < 26
   );
   const nearbyBossFlame = findNearbyBossReturnFlame(state, 22);
+  const isFacingVisibleUnlootedCache =
+    (facingTile === 'C' || facingTile === 'V') &&
+    !isBossArenaLootHidden(state, ax, ay) &&
+    !isRoomCacheLooted(state, ax, ay);
   const nearbyCalmNpc = state.enemies.find(
     (e) =>
       e.type === 'town_npc' &&
@@ -784,7 +789,7 @@ export function checkWorldInteractivePrompt(
     candidateText = '[A] SPEAK';
     candidateWx = nearbyPoe.x;
     candidateWy = nearbyPoe.y;
-  } else if (nearbyBossFlame) {
+  } else if (nearbyBossFlame && !isFacingVisibleUnlootedCache) {
     candidateKey = `${state.room}:boss_flame:${nearbyBossFlame.effectiveRoom}`;
     candidateText = '[A] RETURN TO ENTRANCE';
     candidateWx = nearbyBossFlame.x;
@@ -898,16 +903,18 @@ export function checkWorldInteractivePrompt(
     const isFacingCache = facingTile === 'C' || facingTile === 'V';
     const cx = isFacingCache ? ax : tx;
     const cy = isFacingCache ? ay : ty;
-    candidateWx = cx * TILE_SIZE + 8;
-    candidateWy = cy * TILE_SIZE + 8;
-    const tileChar = isFacingCache ? facingTile : currentTile;
-    const isChest = tileChar === 'V';
-    const looted = isRoomCacheLooted(state, cx, cy);
-    candidateKey = `${state.room}:cache:${cx},${cy}:${looted ? 'empty' : 'full'}`;
-    if (!looted) {
-      candidateText = isChest ? '[A] OPEN' : '[A] SEARCH';
-    } else {
-      candidateText = null;
+    if (!isBossArenaLootHidden(state, cx, cy)) {
+      candidateWx = cx * TILE_SIZE + 8;
+      candidateWy = cy * TILE_SIZE + 8;
+      const tileChar = isFacingCache ? facingTile : currentTile;
+      const isChest = tileChar === 'V';
+      const looted = isRoomCacheLooted(state, cx, cy);
+      candidateKey = `${state.room}:cache:${cx},${cy}:${looted ? 'empty' : 'full'}`;
+      if (!looted) {
+        candidateText = isChest ? '[A] OPEN' : '[A] SEARCH';
+      } else {
+        candidateText = null;
+      }
     }
   } else if (facingTile === '1' || facingTile === '2' || facingTile === '3') {
     candidateWx = ax * TILE_SIZE + 8;
@@ -1497,7 +1504,7 @@ export function performDirectWorldInteraction(
     const targetChar = roomData[cy]?.[cx] || (isFacingCache ? facingTile : currentTile);
     const isChest = targetChar === 'V';
 
-    if (!isRoomCacheLooted(state, cx, cy)) {
+    if (!isBossArenaLootHidden(state, cx, cy) && !isRoomCacheLooted(state, cx, cy)) {
       markRoomCacheLooted(state, cx, cy);
       soundSystem.playPowerup();
 
@@ -2221,7 +2228,11 @@ export function executeWorldInteraction(
   }
 
   const nearbyBossFlame = findNearbyBossReturnFlame(state, 22);
-  if (nearbyBossFlame) {
+  const isFacingVisibleUnlootedCache =
+    (facingTile === 'C' || facingTile === 'V') &&
+    !isBossArenaLootHidden(state, ax, ay) &&
+    !isRoomCacheLooted(state, ax, ay);
+  if (nearbyBossFlame && !isFacingVisibleUnlootedCache) {
     return openFilteredContextMenu({
       title: 'AZURE RETURN FLAME',
       accentColor: '#38bdf8',
@@ -2640,7 +2651,7 @@ export function executeWorldInteraction(
     const cy = isFacingCache ? ay : ty;
     const tileChar = isFacingCache ? facingTile : currentTile;
     const isChest = tileChar === 'V';
-    if (!isRoomCacheLooted(state, cx, cy)) {
+    if (!isBossArenaLootHidden(state, cx, cy) && !isRoomCacheLooted(state, cx, cy)) {
       return openFilteredContextMenu({
         title: isChest ? 'SUNKEN RELIQUARY' : 'MIRE CACHE',
         targetType: isChest ? 'chest' : 'cache',

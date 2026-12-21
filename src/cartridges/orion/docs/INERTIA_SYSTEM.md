@@ -1,6 +1,6 @@
 # PROJECT ORION — INERTIA SYSTEM
 ### Weight, Momentum, Stability, and Hit Reaction — Simplified Physics Model
-*Version: 0.1 | Updated: 2026-10-28 | Status: Active*
+*Version: 0.2 | Updated: 2026-12-20 | Status: Implemented (`src/cartridges/orion/systems/inertiaSystem.ts`)*
 
 ---
 
@@ -58,7 +58,7 @@ Every claim carries a source tag. Do not treat PROPOSED material as decided.
 - Project Orion is a mobile isometric magitech mech action game with persistent, MOBA-inspired action combat. [P1]
 - PvP and PvE share identical rules. No separate PvP modifiers. (The Unification Law.) [P1]
 - Movement is a glide system using latent magic currents. The player does not walk. [A]
-- Frames have weight classes: light, medium, heavy, superheavy. Weapons have weight classes: light, medium, heavy. No numeric weights exist yet. [P1]
+- Frames have numeric weight classes in `INERTIA_CONSTANTS.FRAME_WEIGHT_BY_CLASS` (`light: 80`, `medium: 110`, `heavy: 150`, `superheavy: 200`), weapons in `WEAPON_WEIGHT_BY_CLASS` (`light: 18`, `medium: 35`, `heavy: 65`), and projectiles in `PROJECTILE_WEIGHT_BY_CLASS` (`light: 5`, `medium: 11`, `heavy: 24`), with optional per-weapon/per-enemy overrides (`baseAttackWeight`, `baseAttackSpeed`, `projectileWeight`, `baseWeight`, `baseStability`, `commitment`). [P1]
 - A Stability stat already exists, defined as "recoil absorption, stagger resistance, recovery from impacts," and described as derived from armor + weight. [P1]
 - Damage is a separate system: Base Combat Unit (BCU) = 54 damage per reference weapon chain; frame integrity is 200; armor uses a threshold / rating / durability model. [P1]
 - **Inertia must not change damage numbers.** It governs displacement, interruption, and recovery only. This keeps all BCU validation intact. [INF]
@@ -111,19 +111,18 @@ Terminology: "weight" in this document means mass.
 
 ## 4. MODEL
 
-*PROPOSED*
+*IMPLEMENTED (`INERTIA_CONSTANTS` in `src/cartridges/orion/systems/inertiaSystem.ts`)*
 
-### Variables
+### Variables & Live Constants
 
-| Symbol | Meaning |
-|---|---|
-| `m` | Weight of a body or object (frame, attack, projectile) |
-| `v` | Speed along the relevant axis |
-| `μ` | Forward momentum fraction, 0 to 1. `μ = clamp(speed_toward_incoming_hit / reference_speed, 0, 1)`. Zero when moving away or sideways. |
-| `S` | Frame stability (§5) |
-| `k1`, `k2` | Tuning constants. UNDEFINED. |
-
-`reference_speed` is UNDEFINED (OD-INR-01).
+| Symbol | Meaning | Live Value (`INERTIA_CONSTANTS`) |
+|---|---|---|
+| `m` | Weight of a body or object (frame, attack, projectile) | Frame: `light 80 / medium 110 / heavy 150 / superheavy 200`; Weapon: `light 18 / medium 35 / heavy 65`; Projectile: `light 5 / medium 11 / heavy 24` |
+| `v` | Speed along the relevant axis | `REFERENCE_SPEED = 180 px/s` (`OD-INR-01`) |
+| `μ` | Forward momentum fraction, `0` to `1`. `μ = clamp(speed_toward_axis / REFERENCE_SPEED, 0, 1)`. Zero when moving away or sideways. | Charge visual threshold: `CHARGE_VISUAL_MU_THRESHOLD = 0.55` |
+| `c_atk` | Melee attack commitment factor (`OD-INR-07`) | `COMMITMENT_BY_CLASS`: `poke = 0.35`, `slash = 0.65`, `heavy = 1.0` |
+| `S` | Frame stability (§5, `OD-INR-06`) | `max(5, round((frameWeight × 0.35 + armorRating × 0.85 + flat) × mult))` |
+| `k1`, `k2` | Tuning constants (`OD-INR-10`) | `K1_DEADBAND = 0.45`, `K2_RECOVERY = 1.25` |
 
 ### Equations
 
@@ -132,7 +131,7 @@ Defender effective weight
   m_eff = m_defender × (1 + μ_defender)
 
 Melee impulse
-  attack_mass_eff = attack_weight + attacker_frame_weight × μ_attacker
+  attack_mass_eff = attack_weight + attacker_frame_weight × μ_attacker × c_atk
   J_melee         = attack_mass_eff × attack_speed
 
 Ranged impulse
@@ -142,23 +141,23 @@ Ranged impulse
 Hit reaction
   Δv       = J / m_eff
   Δv_eff   = max(0, Δv − k1·S)
-  recovery = Δv_eff / (k2·S)
-  outcome  = band(Δv_eff)   →  none | flinch | stagger | knockback | knockdown
+  recovery = Δv_eff / (k2·S)   (bounded per band for Law 2 consistency)
+  outcome  = band(Δv_eff)   →  none (<= 0.001) | flinch (< 25) | stagger (< 55) | knockback (< 72) | knockdown (>= 72)
 ```
 
 ### Notes
 
-- Both sides of a melee hit use the same shape: a base weight plus a momentum-scaled bonus. [INF]
+- Both sides of a melee hit use the same shape: a base weight plus a momentum-scaled bonus (`c_atk` scales attacker body mass transfer across `poke 0.35`, `slash 0.65`, and `heavy 1.0`). [INF]
 - **Ranged Knockback Reduction & Grounded Knockdown (`LOCKED`)**:
-  - Ranged projectile weights (`light: 5`, `medium: 11`, `heavy: 24`) and ranged displacement scaling (`0.42×`) are tuned so ranged weapons never push enemies off screen before breaking shields.
-  - While a defender's **Layer 1 Shields** (`shields.capacity > 0` or active `basicFieldValue > 0`) hold, physical knockback displacement speed is dampened (`0.35×`).
-  - Total knockback push speed is capped (`MAX_KNOCKBACK_SPEED_PX = 105`), and excessive effective velocity change (`Δv_eff >= 72` or cumulative impulse exceeding the push cap) converts excess force into a grounded **Knockdown** state (`outcome = 'knockdown'`, `0.65s–1.15s`), flooring the target in place rather than launching them across the room.
-  - **v2.1 Physical Shield Guard Posture & Stability-Scaled Guard-Break Stun (`LOCKED`)**: Physical Shields (`Buckler`, `Targe`, `Heater Shield`, `Kite Shield`, `Round Shield`, `Tower Shield`, `Spiked Pavise`, plus `Aegis`) derive **Maximum Guard Posture** (`guardPostureMax = 45 + 1.2 × S + shieldPostureBonus`) and **Guard-Break Stun Duration** (`guardBreakStunSec = clamp(1.60 - 0.015 × S, 0.45, 1.60)`) directly from Frame Stability (`S`), so high-Stability frames absorb heavier guarded impacts before breaking and recover faster if guard-broken.
+  - Ranged projectile weights (`light: 5`, `medium: 11`, `heavy: 24`) and ranged displacement scaling (`RANGED_DISPLACEMENT_SCALE = 0.42`) are tuned so ranged weapons never push enemies off screen before breaking shields.
+  - While a defender's **Layer 1 Shields** (`shields.capacity > 0` or active `basicFieldValue > 0`) hold, physical knockback displacement speed is dampened (`SHIELD_DISPLACEMENT_MULT = 0.35`), grounded knockdowns downgrade to `stagger`, and ranged knockbacks downgrade to `flinch`.
+  - Total knockback push speed is capped (`MAX_KNOCKBACK_SPEED_PX = 105`), and excessive effective velocity change (`BAND_KNOCKDOWN_MIN = 72`, or cumulative impulse exceeding the push cap while shields are down) converts excess force into a grounded **Knockdown** state (`outcome = 'knockdown'`, `0.68s–1.05s`, in-place slide `KNOCKDOWN_INPLACE_SPEED_PX = 24`), flooring the target in place rather than launching them across the room.
+  - **v2.1 Physical Shield Guard Posture & Stability-Scaled Guard-Break Stun (`LOCKED`)**: Physical Shields (`Buckler`, `Heater`, `Norman`, `Scutum`, `Tower`, plus Legendary `Aegis`) derive **Maximum Guard Posture** (`guardPostureMax = 45 + 1.2 × S + shieldPostureBonus`) and **Guard-Break Stun Duration** (`guardBreakStunSec = clamp(1.60 - 0.015 × S, 0.45, 1.60)`) directly from Frame Stability (`S`), so high-Stability frames absorb heavier guarded impacts before breaking and recover faster if guard-broken.
   - **v2.1.1 Rolling Crowd Control Diminishing Returns (`6.0s` Window, `LOCKED`)**: Hard crowd-control applications (**Stun**, **Knockdown**, **Paralyze**, **Freeze**) on both the player mech and enemies track a rolling **`6.0s` DR window** (`applyHardCrowdControl`): **1st CC = `100%` duration**, **2nd CC within `6.0s` = `50%` duration**, and **3rd CC within `6.0s` = `0%` duration (immune)** while granting a **`3.0s` Unstoppable Grace Window** (`unstoppableTimer = 3.0s`).
   - **v2.1.4 Belldor Enemy Tactical Guard-Breaks & Readable Windup Tells (`LOCKED`)**: All Belldor enemies, elites, Grail Knights, and bosses (`systems/enemyTacticalAI.ts`) share the exact same impulse-momentum, Stability Guard Posture, and `6.0s` rolling CC DR rules as players. High-impulse counter-maneuvers (guard-break slams, shield charges, execution lunges, and energy pulses) telegraph with color-coded tightening ground rings before impact (Law 1), while enemies blocking with Class III Physical Shields render a frontal steel-blue guard arc.
-- A restitution (bounce) factor was considered and folded into tuning for simplicity. Whether it should vary per attack is OD-INR-08. [INF]
-- Band thresholds are UNDEFINED (OD-INR-03).
-- Whether `recovery` is continuous (as above) or snapped to fixed values is UNDEFINED (OD-INR-09). See §10 for the conflict with fixed CC durations.
+- A restitution (bounce) factor was considered and folded into tuning for simplicity. Whether it should vary per attack remains `OD-INR-08`. [INF]
+- **Outcome Band Thresholds (`OD-INR-03` — Implemented):** `none` (`<= 0.001`), `flinch` (`< 25`, recovery `0.08s–0.18s`), `stagger` (`< 55`, recovery `0.24s–0.45s`), `knockback` (`< 72`, recovery `0.48s–0.75s`), `knockdown` (`>= 72`, recovery `0.68s–1.05s`).
+- **Recovery Bounding (`OD-INR-09` — Implemented):** Continuous `Δv_eff / (k2·S)` clamped inside each band's Law 2 window so recovery scales smoothly with `S` while staying within predictable PvE/PvP bounds.
 
 ---
 
@@ -179,7 +178,7 @@ Consequences [INF]:
 - A light frame with high `S` is pushed far but recovers fast.
 - A single `S` drives both jobs (deadband and recovery, plus `v2.1` Physical Shield Guard Posture and Guard-Break recovery) via unified constants. Splitting into two values is deferred unless playtesting requires it. [A, decision accepted]
 
-Default derivation: from frame weight plus components (armor, stabilizers). Exact function UNDEFINED (OD-INR-06). [P1 says "derived from armor + weight"]
+Default derivation (`computeStability` in `inertiaSystem.ts`, `OD-INR-06` implemented): `S = max(5, round((frameWeight × 0.35 + armorRating × 0.85 + stabilityFlat) × stabilityMult))`, incorporating frame plating, armor rating, leg stabilizers, blocking stance, hardware, mods, and feats. [P1]
 
 ---
 
@@ -230,9 +229,9 @@ The player should be able to learn three rules from play, with no numbers shown:
 
 This requires [INF]:
 
-- Distinct visible outcomes for shrugged-off, flinch, stagger, and knockback.
-- A visible charge state, so a mid-charge heavy can be recognized.
-- Few outcome bands (three outcomes plus "none").
+- Distinct visible outcomes for shrugged-off (`none`), `flinch`, `stagger`, `knockback`, and grounded `knockdown`.
+- A visible charge state (`μ >= 0.55`), so a mid-charge heavy can be recognized.
+- Compact outcome bands (`4` reaction states plus `"none"`).
 
 ---
 
@@ -266,26 +265,26 @@ Known interactions with existing documentation [P1]:
 - **Load penalties:** the current load penalty table uses flat mobility percentages; it needs review against the weight model.
 - **Stagger and CC immunity feats:** currently binary immunity; they would become modifiers on this model.
 - **"Anchored":** used in existing feat text but not defined in the glossary.
-- **Enemy attacks:** attacks such as Heavy Strike, Charging Ram, and Shield Bash have no weight or speed fields. Charging Ram and Shield Bash use fixed CC values (0.75 sec knockback recovery, 1.5 sec stun).
-- **CC table:** CC durations are fixed and identical in PvE and PvP. A continuous `recovery` formula may conflict with this; see OD-INR-09.
-- **Data schemas:** the actor and weapon schemas have no weight or speed fields.
+- **Enemy attacks:** `resolveEnemyInertiaProfile()` assigns explicit weight, stability, attack weight, attack speed, commitment, and projectile weight profiles across every Belldor enemy and boss archetype (with optional `EnemyDefinition` overrides).
+- **CC table:** Bounded band-clamped recovery (`OD-INR-09`) coexists with fixed hard CC durations governed by the `6.0s` rolling CC DR law (`100% → 50% → 0% + 3.0s Unstoppable`).
+- **Data schemas:** `WeaponDefinition`, `WeaponActionDefinition`, and `EnemyDefinition` expose optional inertia fields (`baseAttackWeight`, `baseAttackSpeed`, `projectileWeight`, `attackWeight`, `attackSpeed`, `commitment`, `baseWeight`, `baseStability`), falling back cleanly to `INERTIA_CONSTANTS` class tables when omitted.
 
 ---
 
-## 11. OPEN DECISIONS
+## 11. DECISION LOG (`OD-INR-*`)
 
-| # | Decision | Blocks |
+| # | Decision | Status & Live Implementation (`inertiaSystem.ts`) |
 |---|---|---|
-| OD-INR-01 | `reference_speed`: each body's own cap, or one global value | `μ` definition; everything downstream |
-| OD-INR-03 | Outcome band thresholds on `Δv_eff` | Hit reaction outcomes |
-| OD-INR-04 | Numeric weight scale for frames, weapons, attacks, projectiles; and whether frame weight includes loadout | All calculations |
-| OD-INR-06 | Derivation of `S` from frame weight and components | Stability values |
-| OD-INR-07 | Whether the attacker body term is full or scaled by a commitment factor (poke vs ram) | Melee impulse |
-| OD-INR-08 | Restitution: fixed (default) or varying per attack | Melee impulse |
-| OD-INR-09 | Recovery: continuous or snapped to fixed values; interaction with fixed CC durations | Hit reaction, Law 2 |
-| OD-INR-10 | Constants `k1`, `k2` | Deadband and recovery tuning |
-
-Resolved in working session: OD-INR-02 (momentum is directional, charge bonus retained); OD-INR-05 (single stability value `S`).
+| OD-INR-01 | `reference_speed` | **IMPLEMENTED:** Global `REFERENCE_SPEED = 180` px/s. |
+| OD-INR-02 | Directional charge bonus | **LOCKED:** Momentum `μ` is directional; charge bonus retained. |
+| OD-INR-03 | Outcome band thresholds on `Δv_eff` | **IMPLEMENTED:** `none <= 0.001`, `flinch < 25`, `stagger < 55`, `knockback < 72`, `knockdown >= 72`. |
+| OD-INR-04 | Numeric weight scale | **IMPLEMENTED:** Frame `{80, 110, 150, 200}`, Weapon `{18, 35, 65}`, Projectile `{5, 11, 24}`, plus carried hardware/weapon load delta. |
+| OD-INR-05 | Single stability value `S` | **LOCKED:** Single `S` drives deadband, recovery, and Physical Shield Guard Posture / Guard-Break Stun. |
+| OD-INR-06 | Derivation of `S` | **IMPLEMENTED:** `max(5, round((frameWeight × 0.35 + armorRating × 0.85 + flat) × mult))`. |
+| OD-INR-07 | Melee commitment factor | **IMPLEMENTED:** `COMMITMENT_BY_CLASS = { poke: 0.35, slash: 0.65, heavy: 1.0 }`. |
+| OD-INR-08 | Per-attack restitution (bounce) | **OPEN (LOW PRIORITY):** Folded into tuning by default; per-attack bounce deferred unless needed. |
+| OD-INR-09 | Continuous vs. snapped recovery | **IMPLEMENTED:** Continuous `Δv_eff / (k2·S)` clamped within per-band Law 2 windows. |
+| OD-INR-10 | Constants `k1`, `k2` | **IMPLEMENTED:** `K1_DEADBAND = 0.45`, `K2_RECOVERY = 1.25`. |
 
 ---
 
@@ -305,4 +304,4 @@ Resolved in working session: OD-INR-02 (momentum is directional, charge bonus re
 ---
 
 *INERTIA_SYSTEM.md (`inertia-v0.md`) | Project Orion internal documentation*
-*Version 0.1 — Initial capture of the inertia system. Single stability value, directional charge bonus, rock-paper-scissors triangle, recoil via the same impulse rule. Eight open decisions.*
+*Version 0.2 — Synced with live `systems/inertiaSystem.ts` constants (`INERTIA_CONSTANTS`), 5-band grounded Knockdown model, Shield/Ranged displacement damping, Stability derivation, and active weapon/enemy schema fields.*

@@ -23,6 +23,10 @@ import { getPointVisibilityFactor } from './effectsRenderer';
 import { drawEnemyEquipmentMounts25D } from './enemyEquipmentRenderer';
 import { drawBase64Sprite } from './spriteAtlasCache';
 import { drawClusterBiomeWall, isClusterSingleWallChar } from './worldRenderer';
+import {
+  DOODAD_CELLS,
+  DOODADS_01_BASE64,
+} from '../../database/world/global/biomes/general/tiles/doodads_atlas';
 import { getVisibleBossReturnFlames } from '../world/bossFlameQueries';
 
 // ─── ACTOR GROUND-PLANE FOOT FACING INDICATOR ────────────────────────────────
@@ -534,7 +538,7 @@ export function renderDepthSortedEntitiesAndProps(
     });
   }
 
-  // Boss-Defeat Azure Return-to-Entrance Flames (depth-sorted in the arena center)
+  // Boss-Defeat Blue Return-to-Entrance Campfires (exact Campfire asset + animated blue flame)
   for (const flame of getVisibleBossReturnFlames(state)) {
     renderQueue.push({
       y: flame.y,
@@ -542,57 +546,81 @@ export function renderDepthSortedEntitiesAndProps(
         const t = state.t || 0;
         const fx = Math.round(flame.x);
         const fy = Math.round(flame.y);
-        const flicker = Math.sin(t * 11.5 + fx * 0.3) * 1.4;
-        const sway = Math.sin(t * 7.8 + fy * 0.2) * 1.1;
+        const tx = Math.floor(flame.x / TILE_SIZE);
+        const ty = Math.floor(flame.y / TILE_SIZE);
+        const baseFireY = fy + 1;
+        const sway = Math.sin(t * 10 + tx) * 1.1;
+        const stretch = Math.sin(t * 14 + ty) * 1.2;
+        const pulse = 0.65 + Math.sin(t * 6.5) * 0.25;
 
         g.save();
-        // Ground shadow & subtle azure return sigil ring
-        g.fillStyle = 'rgba(2, 132, 199, 0.24)';
+        // Crisp 1x pixel-art charred soot ring & ground shadow matching Æther Campfires
+        g.fillStyle = 'rgba(2, 6, 23, 0.55)';
+        g.fillRect(fx - 6, fy - 5, 12, 11);
+        g.fillStyle = 'rgba(15, 23, 42, 0.45)';
+        g.fillRect(fx - 7, fy - 3, 14, 7);
+
+        g.fillStyle = 'rgba(0, 0, 0, 0.42)';
         g.beginPath();
-        g.ellipse(fx, fy + 1, 9.5 + flicker * 0.4, 4.4 + flicker * 0.2, 0, 0, Math.PI * 2);
+        g.ellipse(fx, fy + 1, 7.5, 3, 0, 0, Math.PI * 2);
         g.fill();
 
-        g.strokeStyle = 'rgba(125, 211, 252, 0.68)';
-        g.lineWidth = 1;
-        g.beginPath();
-        g.ellipse(fx, fy + 1, 7.2, 3.2, 0, 0, Math.PI * 2);
-        g.stroke();
+        // Canonical Campfire log-ring sprite (DOODAD_CELLS.CAMPFIRE_UNLIT)
+        drawBase64Sprite(
+          g,
+          {
+            base64: DOODADS_01_BASE64,
+            cellWidth: 16,
+            cellHeight: 16,
+            col: DOODAD_CELLS.CAMPFIRE_UNLIT.col,
+            row: DOODAD_CELLS.CAMPFIRE_UNLIT.row,
+            renderWidth: 16,
+            renderHeight: 16,
+            anchor: 'bottom-center',
+          },
+          fx,
+          fy + 7,
+          t
+        );
 
-        // Outer cobalt flame body
+        // Cool azure ground firelight halo
+        g.fillStyle = `rgba(56, 189, 248, ${(pulse * 0.38).toFixed(2)})`;
+        g.beginPath();
+        g.arc(fx, baseFireY - 2, 6.5, 0, Math.PI * 2);
+        g.fill();
+
+        // Outer cobalt-blue flame tongue (matching campfire geometry)
         g.fillStyle = '#0284c7';
         g.beginPath();
-        g.moveTo(fx - 5, fy);
-        g.quadraticCurveTo(fx - 6, fy - 7, fx + sway, fy - 15 - flicker);
-        g.quadraticCurveTo(fx + 6, fy - 7, fx + 5, fy);
+        g.moveTo(fx - 4, baseFireY + 1);
+        g.lineTo(fx + sway, baseFireY - 7 - stretch);
+        g.lineTo(fx + 4, baseFireY + 1);
         g.closePath();
         g.fill();
 
         // Mid vibrant sky-blue flame tongue
         g.fillStyle = '#38bdf8';
         g.beginPath();
-        g.moveTo(fx - 3.5, fy);
-        g.quadraticCurveTo(fx - 3.5, fy - 6, fx + sway * 0.7, fy - 11.5 - flicker * 0.8);
-        g.quadraticCurveTo(fx + 3.5, fy - 6, fx + 3.5, fy);
+        g.moveTo(fx - 3, baseFireY + 1);
+        g.lineTo(fx - sway * 0.6, baseFireY - 5 - stretch * 0.6);
+        g.lineTo(fx + 3, baseFireY + 1);
         g.closePath();
         g.fill();
 
-        // Hot white-cyan core
-        g.fillStyle = '#e0f2fe';
-        g.beginPath();
-        g.moveTo(fx - 1.8, fy - 0.5);
-        g.quadraticCurveTo(fx - 1.5, fy - 4.5, fx + sway * 0.3, fy - 7.5 - flicker * 0.4);
-        g.quadraticCurveTo(fx + 1.5, fy - 4.5, fx + 1.8, fy - 0.5);
-        g.closePath();
-        g.fill();
+        // Bright ice-blue & white core
+        g.fillStyle = '#bae6fd';
+        g.fillRect(Math.round(fx - 1.5), Math.round(baseFireY - 3), 3, 3);
+        g.fillStyle = '#f0f9ff';
+        g.fillRect(Math.round(fx - 0.5), Math.round(baseFireY - 2), 1, 2);
 
-        // Rising azure ember motes
-        for (let m = 0; m < 3; m++) {
-          const cycle = (t * 0.95 + m * 0.33) % 1;
-          const mx = fx + Math.sin(t * 4.5 + m * 2.1) * (2.5 + cycle * 2.8);
-          const my = fy - 4 - cycle * 16;
-          g.globalAlpha = Math.max(0, (1 - cycle) * 0.9);
-          g.fillStyle = m % 2 === 0 ? '#bae6fd' : '#38bdf8';
-          g.fillRect(Math.round(mx), Math.round(my), 1.5, 1.5);
+        // Rising blue ember sparks
+        for (let i = 0; i < 2; i++) {
+          const sparkCycle = (t * 1.8 + i * 0.5) % 1;
+          const sparkX = fx + Math.sin(t * 5 + i * 3.1) * 3;
+          const sparkY = baseFireY - 4 - sparkCycle * 8;
+          g.fillStyle = i === 0 ? '#7dd3fc' : '#e0f2fe';
+          g.globalAlpha = Math.max(0, 1 - sparkCycle);
+          g.fillRect(Math.round(sparkX), Math.round(sparkY), 1, 1);
         }
         g.restore();
       },

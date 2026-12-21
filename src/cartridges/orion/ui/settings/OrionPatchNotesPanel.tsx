@@ -41,10 +41,10 @@ const V222_PATCH_ITEMS: PatchBullet[] = [
       'Refined the Belldor Outskirts progression graph so Sir Percival (Sunken Reliquary), Sir Tristan (Drowned Chapel), and Sir Bors (Sunken Watchtower) drop the three Grail Offering relics directly in their Bog mini-dungeons (retiring the old Cathedral 3-Knight Sanctum), expanded the Cathedral Crypts to 6 floors (B1F–B6F), and tied the Poe lantern-spirit companion encounter to resting at the Bog Campfire a second time.',
   },
   {
-    title: 'Persistent Lantern Mini-Map Reveals, Paired Door Shrines & Independent Dungeon Tracking',
-    metricTag: 'FULL-AREA LANTERN PINS · DUNGEONS VS DESCENTS',
+    title: 'Persistent Lantern Mini-Map Reveals, Buffer-Only Poe Shrines & Expanded Dungeons',
+    metricTag: 'FULL-AREA LANTERN PINS · 16×12 BUFFERS · 24×18 / 28×24',
     summary:
-      'Lighting a Wayfarer Lantern now permanently pins its icon and reveals the entire room/area on the Local Mini-Map. Dungeon and mini-dungeon doors pair an exterior Lantern outside the entry door with an interior Poe Shrine inside entry and boss doors. Multi-floor progression is now tracked independently per dungeon—Undercroft (4F), Crypts (6F), and Albion Prison (2F) are fixed-depth Dungeons while Spire and Ring are escalating Descents—and inter-floor transitions preserve all combat resources without free heals.',
+      'Lighting a Wayfarer Lantern now permanently pins its icon and reveals the entire room/area on the Local Mini-Map. Multi-floor dungeons and descents now open every floor with a safe 16×12 entry buffer (Poe Shrine on B1F only), expand combat rooms to 24×18 and boss arenas to 28×24, and place a safe, enemy-free 16×12 pre-boss Shrine buffer directly before every boss arena (including Bog Mini-Dungeons), scrubbing Shrines from all hostile rooms, Spoke Keeps, and boss arenas. Multi-floor progression is tracked independently per dungeon—Undercroft (4F), Crypts (6F), and Albion Prison (2F) are fixed-depth Dungeons while Spire and Ring are escalating Descents—and inter-floor transitions preserve all combat resources without free heals.',
   },
   {
     title: 'Live 2.5D Codex Enemy Models & Transparent Pickup Toasts (New Items + Gems)',
@@ -53,10 +53,10 @@ const V222_PATCH_ITEMS: PatchBullet[] = [
       'Upgraded the Pilot Codex Bestiary list and detail inspector to render each enemy’s live 2.5D in-game model instead of colored circles. Restored crisp, transparent-background HUD notifications exclusively for first-time item, weapon, blueprint, and relic discoveries plus every gemstone pickup—keeping the viewport unobstructed.',
   },
   {
-    title: 'Inspect-Gated Object Descriptions (+35% Bonus Loot) & Boss Arena Blue Return Flame',
-    metricTag: 'INSPECT +35% BONUS · BLUE RETURN FLAME',
+    title: 'Inspect-Gated Object Descriptions (+35% Bonus Loot), Blue Return Campfires & Hidden Boss Chests',
+    metricTag: 'INSPECT +35% BONUS · BLUE CAMPFIRE · POST-DEFEAT LOOT',
     summary:
-      'Moved world object descriptions into the Inspect context menu action; inspecting any unopened chest, cache, or fallen scout once grants a 35% chance to roll 1 extra contextual bonus item when opened. Defeating any boss now spawns an animated blue flame centered in the arena that casts blue campfire-style room lighting and returns you outside that dungeon or mini-dungeon entrance door.',
+      'Moved world object descriptions into the Inspect context menu action; inspecting any unopened chest, cache, or fallen scout once grants a 35% chance to roll 1 extra contextual bonus item when opened. Defeating any boss and its arena hostiles (on both first-time and repeat kills) now ignites a centered blue Return-to-Entrance campfire (reusing the Campfire stone-and-log asset with an animated blue flame and blue-tinted room lighting) that warps you outside that dungeon or mini-dungeon entrance door. Boss-arena reliquaries and caches remain hidden beside the fire until the boss falls, then appear beside it (showing opened if previously looted).',
   },
 ];
 
@@ -212,7 +212,7 @@ const V213_PATCH_ITEMS: PatchBullet[] = [
     title: 'Four Structured Campaign Mini-Dungeons & Dedicated 3×3 Boss Arenas',
     metricTag: '4-ROOM APPROACH · 6-ROOM COMPLEX · 28×24 ARENA',
     summary:
-      'Eastern Orc Ravine (1,0), Sunken Reliquary (-1,-2), Drowned Chapel (1,2), and Sunken Watchtower (2,-2) now each feature a 4-room approach path leading into a 6-room walled enemy-populated mini-dungeon and culminate in a dedicated 3×3-chunk (28×24) boss arena.',
+      'Eastern Orc Ravine (1,0), Sunken Reliquary (-1,2), Drowned Chapel (1,2), and Sunken Watchtower (2,-2) now each feature a 4-room approach path leading into a 6-room walled enemy-populated mini-dungeon and culminate in a dedicated 3×3-chunk (28×24) boss arena.',
   },
   {
     title: 'Full Campfire Enemy & Boss Respawning',
@@ -245,7 +245,7 @@ const V212_PATCH_ITEMS: PatchBullet[] = [
     title: 'Master Crafter, Magitech Artificer & Relic Forgemaster',
     metricTag: 'BLUEPRINTS · 10:1 GEM CRUCIBLE · RELIC FUSION',
     summary:
-      'The Master Crafter synthesizes all 29 Crafted Weapon Components, 17 Crafted Internal Sub-Systems, and 12 Cyclopean Armor Blueprint pieces (Sets 12–15). The Magitech Artificer hosts the 10:1 Gemstone Transmutation Crucible (moved exclusively from Campfires), 37 Magitech Relics, and 48 manufacturer sub-systems. The Relic Forgemaster binds Lore-Bound Companions (Scabbard of Avalon, Juuchi Yosamu, Medusa’s Head) and honors Lake of Fire Knives and Balmung.',
+      'The Master Crafter synthesizes all 33 Crafted Weapon Components, 17 Crafted Internal Sub-Systems, and 12 Cyclopean Armor Blueprint pieces (Sets 12–15). The Magitech Artificer hosts the 10:1 Gemstone Transmutation Crucible (moved exclusively from Campfires), 44 Magitech Relics, and 47 manufacturer sub-systems. The Relic Forgemaster binds Lore-Bound Companions (Scabbard of Avalon, Juuchi Yosamu, Medusa’s Head) and honors Lake of Fire Knives and Balmung.',
   },
   {
     title: 'Three-Faction Belldor Enemy Equipment, Active Feats & Forge Blueprint Drops',

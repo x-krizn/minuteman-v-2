@@ -28,6 +28,7 @@ import {
   getRoomWorldInfo,
   isRoomCacheLooted,
 } from '../../systems';
+import { isBossArenaLootHidden } from '../../systems/world/bossFlameQueries';
 import { resolveLanternLocationBounds } from '../../systems/world/dungeonProgressSystem';
 import { ORION_TUTORIAL_ROOMS } from '../../systems/world/roomLoader';
 import { OrionDir, OrionState } from '../../types';
@@ -253,6 +254,9 @@ function resolveLandmarkForTile(
     };
   }
   if (ch === 'C' || ch === 'V') {
+    if (isBossArenaLootHidden(state, localTx, localTy, effectiveRoom)) {
+      return null;
+    }
     const isChest = ch === 'V';
     const isLooted =
       effectiveRoom === state.room

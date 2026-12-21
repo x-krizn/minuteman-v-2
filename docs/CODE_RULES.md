@@ -1,6 +1,6 @@
 # MINUTEMAN REPOSITORY — CODE RULES
 ### Rules for any AI or human writing code in this repo: Minuteman (the console shell), Knight and Orion (Gemini / AI Studio system instruction)
-*Version: 0.4 | Updated: 2026-11-14 | Location: `docs/CODE_RULES.md`*
+*Version: 0.5 | Updated: 2026-12-20 | Location: `docs/CODE_RULES.md`*
 
 ---
 
@@ -56,9 +56,10 @@ Code is code. **Sections 1 to 8 apply identically to all three areas.** Orion-on
 
 - **Import direction (all areas):**
   - `types/` imports only other types.
-  - `database/` imports only types, sibling data and `constants.ts`.
+  - Pure data catalogs (`database/equipment/`, `database/items/`, `database/characters/`, `database/world/overworld/` regions, areas, maps, rooms, and topology) import only `types/`, sibling data, and `constants.ts` (`0` `systems/` imports).
   - Logic modules never import `ui/` or `components/`. The cartridge entry file (`<area>Cartridge.ts`) may import its own `ui/`, because `renderOverlay` returns React nodes.
-  - Known exceptions that exist today: Orion `database/` files import `systems/` in 28 places, Knight `database/` files import `physics` and `assets/sprites` in 5. Do not add new ones and do not copy the pattern.
+  - **Orion self-contained actor & tile definition rule (`v0.5`):** Because Orion's `import.meta.glob` authoring architecture co-locates `update`, `draw`, and `onInteract` hooks inside individual enemy and tile files (`database/enemies/` and `database/world/global/biomes/*/tiles/`), those definition files may import pure queries, stateless render/atlas helpers, and tactical AI evaluators from the explicit Orion helper allowlist: `systems/enemyHelpers`, `systems/enemyTacticalAI`, `systems/combat/energyShieldLogic`, `systems/render/spriteAtlasCache`, `systems/render/enemyEquipmentRenderer`, `systems/render/worldRenderer`, `systems/world/bossFlameQueries`, and read-only lookups from `systems/stateStore` (audited baseline: `62` imports — `46` in `database/enemies/belldor/`, `16` in `database/world/global/biomes/general/tiles/`, `0` in pure catalogs). Guardrails: (1) allowlisted helpers imported by `database/` must never import `database/world/index.ts` or `database/enemies/index.ts` (avoiding circular TDZ initialization cycles); (2) `database/` files must never import game-loop orchestrators (`combatSystem`, `renderSystem`, `worldSystem`, `playerSystem`, `entitySystem`, `roomLoader`, `worldTransitions`) or `ui/`.
+  - Knight legacy exception: Knight `database/` files import `physics` and `assets/sprites` in 5 places. Do not add new ones in Knight.
 - **Pure functions** for math and resolution. Anything that mutates game state takes the state object explicitly and says so in its JSDoc.
 - **No magic numbers.** Shared dimensions and tuning values live in the area's `constants.ts` (Knight and Orion have one). Read it before using a number. Minuteman has no constants module, so adding one is a Minuteman edit (section 10).
 - **File size.** Plan a split before a file passes 1,000 lines.
@@ -94,7 +95,7 @@ Code is code. **Sections 1 to 8 apply identically to all three areas.** Orion-on
   - New save fields are optional, with defaults applied on load, so older saves still open.
   - Use the existing key constants. Never store credentials.
   - **New keys** are named `minuteman_<area>_<name>_v<N>`, with `<area>` = `knight` or `orion` (for example `minuteman_knight_save_v2`).
-  - **Do not rename an existing key.** Renaming orphans saved data. Existing keys that do not match the pattern: `orion_graphics_settings_v1`, `orion_save_slot_canonical`, `orion_pilot_roster_v1`, and `orion_control_bindings_v1` (stored by Minuteman in `engine/input/inputBindingsStore.ts`).
+  - **Do not rename an existing key.** Renaming orphans saved data. Existing keys that do not match the pattern: `orion_graphics_settings_v2`, `orion_save_slot_canonical`, `orion_pilot_roster_v1`, and `orion_control_bindings_v1` (stored by Minuteman in `engine/input/inputBindingsStore.ts`).
   - A new key version reads the old one and never overwrites it.
 
 ---
@@ -145,29 +146,29 @@ Code is code. **Sections 1 to 8 apply identically to all three areas.** Orion-on
 
 ## 9. BASELINE
 
-*Measured 2026-12-19 (Orion re-measured for `v2.2.2` release). Re-measure after major refactors.*
+*Measured 2026-12-20 (re-measured for `v2.2.2` / `CODE_RULES v0.5` audit). Re-measure after major refactors.*
 
 | Check | Minuteman | Knight | Orion |
 |---|---|---|---|
-| `.ts` / `.tsx` files | 28 | 88 | 215 |
-| License header present | 28 of 28 | 88 of 88 | 215 of 215 |
+| `.ts` / `.tsx` files | 28 | 88 | 216 |
+| License header present | 28 of 28 | 88 of 88 | 216 of 216 |
 | `any`, `@ts-ignore`, `@ts-expect-error`, `TODO`, `FIXME` | 0 | 0 | 0 |
 | Network calls (`fetch`, XHR, WebSocket, `http(s)://`) | 0 | 0 | 0 |
-| Exports with no JSDoc block immediately above | 0 of 95 | 3 of 219 | 0 of 1,913 |
+| Exports with no JSDoc block immediately above | 0 of 94 | 3 of 219 | 0 of 1,936 |
 | `addEventListener` / `removeEventListener` | 24 / 24 | 0 / 0 | 1 / 1 |
 | `setTimeout` / `clearTimeout` | 1 / 1 | 3 / 6 | 7 / 10 |
-| `requestAnimationFrame` / `cancelAnimationFrame` | 6 / 2 (two self-rescheduling loops, one cancel each) | 0 / 0 | 3 / 3 |
+| `requestAnimationFrame` / `cancelAnimationFrame` (call sites) | 6 / 2 (two self-rescheduling loops, one cancel each) | 0 / 0 | 3 / 3 |
 | Files over 1,000 lines | 0 | 0 | 39 |
 | `import.meta.glob` uses | 0 | 15 | 17 |
-| Import statements leaving the area | 4 into cartridges (below) | 12 into Minuteman | 50 into Minuteman |
+| Import statements leaving the area | 3 into cartridges (below) | 12 into Minuteman | 53 into Minuteman |
 | Imports of another cartridge | n/a | 0 | 0 |
 | `[ORION-ANCHOR: …]` comments in code | 0 | 0 | 24 |
 
 | Cross-area fact | Result |
 |---|---|
-| Minuteman imports of cartridges | `src/cartridges/index.ts` imports both cartridge indexes. `src/App.tsx` imports `cartridges` and `cartridges/orion/systems/graphicsSettingsStore`. The second import is an exception that exists today: do not add others. |
+| Minuteman imports of cartridges | `src/cartridges/index.ts` imports both cartridge indexes (`2`). `src/App.tsx` imports `cartridges/orion/systems/graphicsSettingsStore` (`1`). That import in `src/App.tsx` is a pre-existing exception: do not add others. |
 | Knight imports into Minuteman | `engine/core/soundSystem` 8, `types/cartridge` 2, `types/input` 1, `engine/input/inputBindingsStore` 1 |
-| Orion imports into Minuteman | `engine/core/soundSystem` 38, `engine/input/inputBindingsStore` 4, `types/input` 3, `types/cartridge` 1, `engine/input/hardwareGamepad` 1, `engine/input/gamepadStore` 1, `engine/input/keyboardMapper` 1, `utils/fullscreen` 1 |
+| Orion imports into Minuteman | `engine/core/soundSystem` 41, `engine/input/inputBindingsStore` 4, `types/input` 3, `types/cartridge` 1, `engine/input/hardwareGamepad` 1, `engine/input/gamepadStore` 1, `engine/input/keyboardMapper` 1, `utils/fullscreen` 1 |
 
 ---
 
@@ -266,4 +267,4 @@ Use named imports of exports that already exist. Do not change the Minuteman mod
 
 ---
 
-*CODE_RULES.md | Minuteman repository internal documentation | Version 0.4*
+*CODE_RULES.md | Minuteman repository internal documentation | Version 0.5*

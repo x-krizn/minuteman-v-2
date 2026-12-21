@@ -101,6 +101,7 @@ import {
   getOwnedLootedComponentCount,
   getOwnedLoreBoundRelicCount,
   getOwnedWeaponComponentCount,
+  getWeaponGemDuplicateScalar,
   getWeaponInstanceSlotRecords,
   grantCraftedWeaponComponent,
   grantLootedWeaponComponent,
@@ -119,6 +120,7 @@ import {
   unsocketGemFromWeaponComponent,
   unsocketResonanceGemFromMagitechWeapon,
   validateWeaponComponentInstallation,
+  WEAPON_GEM_DUPLICATE_CURVE,
   type WeaponComponentValidationResult,
 } from './weaponComponentMods';
 
@@ -177,6 +179,7 @@ export {
   getOwnedLootedComponentCount,
   getOwnedLoreBoundRelicCount,
   getOwnedWeaponComponentCount,
+  getWeaponGemDuplicateScalar,
   getWeaponInstanceSlotRecords,
   grantCraftedWeaponComponent,
   grantLootedWeaponComponent,
@@ -201,6 +204,7 @@ export {
   unsocketResonanceGemFromMagitechWeapon,
   validateWeaponComponentInstallation,
   WEAPON_DOMAIN_ANATOMY_LABELS,
+  WEAPON_GEM_DUPLICATE_CURVE,
   type WeaponComponentValidationResult,
 };
 
@@ -544,16 +548,17 @@ export const ACTION_MODIFICATION_CATALOG: ActionModificationDefinition[] = [
     origin: 'crafted',
     maxGemSlots: 1,
     weightDelta: 6,
-    gainDescription: '-20% Skill Cooldowns on CQC/Hardware Actions & Hyper-Armor Windup',
-    drawbackDescription: '+20% Tell Windup Duration & +6 WT (Crafted: Max 1 Gem Slot)',
+    gainDescription: 'Hyper-Armor Windup & -12% CQC Skill Cooldowns',
+    drawbackDescription: '+20% Tell Windup Duration, +2 Heat Cost & +6 WT (Crafted: Max 1 Gem Slot)',
     gemCost: [
       { gemId: 'spinel', count: 1 },
       { gemId: 'hematite', count: 1 },
     ],
     modifiers: {
       hyperArmorWindup: true,
-      cooldownMult: 0.8,
+      cooldownMult: 0.88,
       tellDurationMult: 1.2,
+      heatCostDelta: 2,
     },
   },
   {
@@ -565,12 +570,12 @@ export const ACTION_MODIFICATION_CATALOG: ActionModificationDefinition[] = [
     maxGemSlots: 1,
     weightDelta: 10,
     gainDescription: '+14 Stability (S) & Hyper-Armor on Heavy Swings',
-    drawbackDescription: '+15% Tell Windup Duration & +10 WT Inertia/Equip Mass (Crafted: Max 1 Gem Slot)',
+    drawbackDescription: '+18% Tell Windup Duration & +10 WT Inertia/Equip Mass (Crafted: Max 1 Gem Slot)',
     gemCost: [{ gemId: 'carnelian', count: 2 }],
     modifiers: {
       hyperArmorWindup: true,
       stabilityBonus: 14,
-      tellDurationMult: 1.15,
+      tellDurationMult: 1.18,
     },
   },
   {
@@ -581,11 +586,12 @@ export const ACTION_MODIFICATION_CATALOG: ActionModificationDefinition[] = [
     origin: 'crafted',
     maxGemSlots: 1,
     weightDelta: -4,
-    gainDescription: '-4 WT Ultralight Structure & -12% CQC Skill Cooldowns',
-    drawbackDescription: '+3 Reactor Heat Cost per CQC Action (Crafted: Max 1 Gem Slot)',
+    gainDescription: '-4 WT Ultralight Structure & -10% CQC Skill Cooldowns',
+    drawbackDescription: '-4 Stability (S) & +3 Reactor Heat Cost per CQC Action (Crafted: Max 1 Gem Slot)',
     gemCost: [{ gemId: 'charoite', count: 1 }],
     modifiers: {
-      cooldownMult: 0.88,
+      cooldownMult: 0.9,
+      stabilityBonus: -4,
       heatCostDelta: 3,
     },
   },
@@ -597,13 +603,14 @@ export const ACTION_MODIFICATION_CATALOG: ActionModificationDefinition[] = [
     origin: 'looted',
     maxGemSlots: 2,
     weightDelta: 8,
-    gainDescription: '-22% CQC Skill Cooldowns & +10 Stability (S)',
-    drawbackDescription: '+18% Tell Windup Duration & +8 WT (Looted Standalone: 2 Gem Slots)',
+    gainDescription: '-14% CQC Skill Cooldowns & +10 Stability (S)',
+    drawbackDescription: '+18% Tell Windup Duration, +2 Heat Cost & +8 WT (Looted Standalone: 2 Gem Slots)',
     gemCost: [],
     modifiers: {
-      cooldownMult: 0.78,
+      cooldownMult: 0.86,
       stabilityBonus: 10,
       tellDurationMult: 1.18,
+      heatCostDelta: 2,
     },
   },
   {
@@ -614,14 +621,15 @@ export const ACTION_MODIFICATION_CATALOG: ActionModificationDefinition[] = [
     origin: 'looted',
     maxGemSlots: 3,
     weightDelta: 9,
-    gainDescription: 'Hyper-Armor Windup, +16 Stability (S) & -15% CQC Cooldowns',
-    drawbackDescription: '+9 WT Truss Mass & +2 Heat per Action (Looted Standalone: 3 Gem Slots)',
+    gainDescription: 'Hyper-Armor Windup, +16 Stability (S) & -10% CQC Cooldowns',
+    drawbackDescription: '+9 WT Truss Mass, +12% Tell Windup & +3 Heat per Action (Looted Standalone: 3 Gem Slots)',
     gemCost: [],
     modifiers: {
       hyperArmorWindup: true,
       stabilityBonus: 16,
-      cooldownMult: 0.85,
-      heatCostDelta: 2,
+      cooldownMult: 0.9,
+      tellDurationMult: 1.12,
+      heatCostDelta: 3,
     },
   },
 
@@ -634,8 +642,8 @@ export const ACTION_MODIFICATION_CATALOG: ActionModificationDefinition[] = [
     origin: 'crafted',
     maxGemSlots: 1,
     weightDelta: 5,
-    gainDescription: 'Fires +1 extra splinter projectile per ranged attack',
-    drawbackDescription: '+25% Tell Windup Duration & +5 WT (Crafted: Max 1 Gem Slot)',
+    gainDescription: 'Splits ranged shot into +1 extra splinter bolt (~0.60x per-bolt BCU) for wide shield & crowd suppression',
+    drawbackDescription: '+25% Tell Windup, +4 Heat Cost & +5 WT (Crafted: Max 1 Gem Slot)',
     gemCost: [
       { gemId: 'kyanite', count: 1 },
       { gemId: 'rubellite', count: 1 },
@@ -643,6 +651,7 @@ export const ACTION_MODIFICATION_CATALOG: ActionModificationDefinition[] = [
     modifiers: {
       extraProjectiles: 1,
       tellDurationMult: 1.25,
+      heatCostDelta: 4,
     },
   },
   {
@@ -653,12 +662,12 @@ export const ACTION_MODIFICATION_CATALOG: ActionModificationDefinition[] = [
     origin: 'crafted',
     maxGemSlots: 1,
     weightDelta: 4,
-    gainDescription: '-15% Active Skill Cooldowns across Weapon Sets',
-    drawbackDescription: '+4 Reactor Heat Cost per Action & +4 WT (Crafted: Max 1 Gem Slot)',
+    gainDescription: '-12% Active Skill Cooldowns across Weapon Sets',
+    drawbackDescription: '+5 Reactor Heat Cost per Action & +4 WT (Crafted: Max 1 Gem Slot)',
     gemCost: [{ gemId: 'moonstone', count: 1 }],
     modifiers: {
-      cooldownMult: 0.85,
-      heatCostDelta: 4,
+      cooldownMult: 0.88,
+      heatCostDelta: 5,
     },
   },
   {
@@ -669,14 +678,14 @@ export const ACTION_MODIFICATION_CATALOG: ActionModificationDefinition[] = [
     origin: 'crafted',
     maxGemSlots: 1,
     weightDelta: 7,
-    gainDescription: '-18% Ranged Cooldowns & +0.5 Light Radius',
+    gainDescription: '-12% Ranged Cooldowns & +0.5 Light Radius',
     drawbackDescription: '+5 Heat Cost per Ranged Skill & +7 WT Feed Chute (Crafted: Max 1 Gem Slot)',
     gemCost: [
       { gemId: 'spinel', count: 2 },
       { gemId: 'carnelian', count: 1 },
     ],
     modifiers: {
-      cooldownMult: 0.82,
+      cooldownMult: 0.88,
       lightDelta: 0.5,
       heatCostDelta: 5,
     },
@@ -689,13 +698,14 @@ export const ACTION_MODIFICATION_CATALOG: ActionModificationDefinition[] = [
     origin: 'looted',
     maxGemSlots: 2,
     weightDelta: 11,
-    gainDescription: '+15 Stability (S) & +1 Extra Projectile on Ranged Skills',
-    drawbackDescription: '+20% Tell Windup & +11 WT Heavy Cradle (Looted Standalone: 2 Gem Slots)',
+    gainDescription: '+15 Stability (S) & +1 Splinter Suppression Bolt (~0.60x per-bolt BCU) on Ranged Attacks',
+    drawbackDescription: '+22% Tell Windup, +4 Heat Cost & +11 WT Heavy Cradle (Looted Standalone: 2 Gem Slots)',
     gemCost: [],
     modifiers: {
       extraProjectiles: 1,
       stabilityBonus: 15,
-      tellDurationMult: 1.2,
+      tellDurationMult: 1.22,
+      heatCostDelta: 4,
     },
   },
   {
@@ -706,11 +716,11 @@ export const ACTION_MODIFICATION_CATALOG: ActionModificationDefinition[] = [
     origin: 'looted',
     maxGemSlots: 3,
     weightDelta: 5,
-    gainDescription: '-20% Ranged Skill Cooldowns & +1.0 Light Radius',
+    gainDescription: '-14% Ranged Skill Cooldowns & +1.0 Light Radius',
     drawbackDescription: '+6 Heat Cost per Ranged Skill & +5 WT (Looted Standalone: 3 Gem Slots)',
     gemCost: [],
     modifiers: {
-      cooldownMult: 0.8,
+      cooldownMult: 0.86,
       lightDelta: 1.0,
       heatCostDelta: 6,
     },
@@ -2174,17 +2184,18 @@ export interface WeaponGemCombatModifiers {
 
 /**
  * Exported const `WEAPON_GEM_COMBAT_BONUS_DESCRIPTIONS` (weapon gem combat bonus descriptions) in `index.ts`.
+ * Synced to the 9-Gemstone Behavioral Matrix with per-weapon duplicate diminishing returns (`100%/65%/35%/20%`).
  */
 export const WEAPON_GEM_COMBAT_BONUS_DESCRIPTIONS: Record<GemId, string> = {
-  moonstone: '+8 Max Shield & -10% Cooldowns (−5% Direct DMG, +2 WT)',
-  spinel: '+15% Weapon DMG (+22% ≥50 Heat) (+12% Heat Cost, +4 WT)',
-  carnelian: '+4 Armor Shred, +15 Presence & +8 Mass (+10% Windup, +8 WT)',
-  titanite: '+15 Max Shield & +4 Shield on Skill Hit (−4% Move SPD, +6 WT)',
-  demantoid: '-15% Skill Heat Cost & -10% Cooldowns (−5% Velocity, +2 WT)',
-  kyanite: '+15% Projectile Speed/Range & -12% CD (+8% Heat Cost, +2 WT)',
-  charoite: '+20% Stagger DMG, +8% Move SPD & −4 WT (−6 Impact Mass)',
-  rubellite: '+12% All Weapon DMG & +1 Max Ammo (+10% Heat Cost, +4 WT)',
-  hematite: '-4 Heat per Hit & +4 Armor on Kill (+8% Cooldowns, +5 WT)',
+  moonstone: 'Barrier Breaker: +14% Shield DMG & 2.5s Shield-Regen Suppress (−3% Hull BCU, +2 WT)',
+  spinel: 'Thermal Surge: +4% BCU; ≥60% Heat adds +6% Tempo & +8% Impulse (+8% Heat Cost, +4 WT)',
+  carnelian: 'Siege Sunder: +10% Armor DUR Shred, +10% Impulse & +10 Presence (−5% Tempo, +6 WT)',
+  titanite: 'Aegis Anchor: +3 Stability, +0.03s Parry Window & +3 Shield on Skill Hit (−3% Move SPD, +5 WT)',
+  demantoid: 'Cryo Conduit: −8% Skill Heat Cost & −12% Upkeep (−5% Velocity, −4% Impulse, +2 WT)',
+  kyanite: 'Prism Accelerator: +12% Velocity, +8% Reach & −8% Burst Energy (+6% Heat Cost, +2 WT)',
+  charoite: 'Opportunist Edge: +10% True-Stagger DMG, +5% Tempo & −2 WT (−8% Impulse)',
+  rubellite: 'Aether Echo: +4% BCU, +1 Ammo (1st), +8% Cleave & −10% Caster Energy (+8% Heat Cost, +4 WT)',
+  hematite: 'Thermal Siphon: −1.5 Heat on Hit & +3 Armor on Kill (−4% Tempo, +5% CD, +4 WT)',
 };
 
 /**
@@ -2193,13 +2204,13 @@ export const WEAPON_GEM_COMBAT_BONUS_DESCRIPTIONS: Record<GemId, string> = {
 export const WEAPON_GEM_WEIGHT_DELTA: Record<GemId, number> = {
   moonstone: 2,
   spinel: 4,
-  carnelian: 8,
-  titanite: 6,
+  carnelian: 6,
+  titanite: 5,
   demantoid: 2,
   kyanite: 2,
-  charoite: -4,
+  charoite: -2,
   rubellite: 4,
-  hematite: 5,
+  hematite: 4,
 };
 
 /**
@@ -2249,6 +2260,8 @@ export function getWeaponInstalledGems(
 /**
  * Computes the stone-specific combat bonus AND zero-sum physical drawbacks for a weapon, shield,
  * or auxiliary modified with 1–3 Bespoke Weapon Components and Gemstones.
+ * Uses `resolveWeaponModificationProfile` as the single source of truth (including diminishing returns
+ * and Harmonic Diversity bonuses) to prevent double-dipping on Magitech Resonance sockets.
  */
 export function getWeaponGemCombatModifiers(
   state: OrionState | undefined,
@@ -2263,28 +2276,46 @@ export function getWeaponGemCombatModifiers(
   const installedGems = getWeaponInstalledGems(state, targetWpnId);
   const gemId = installedGems[0] || null;
 
+  const rawSkillCd =
+    (1 / Math.max(0.7, modProfile.clampedTempoMultiplier)) *
+    (modProfile.gemCooldownMultiplier ?? 1.0);
+
+  const summaryParts: string[] = [];
+  if (modProfile.installedMods.length > 0) {
+    summaryParts.push(
+      ...modProfile.installedMods.map(({ mod }) => `${mod.name} (${mod.effectSummary})`)
+    );
+  } else if (installedGems.length > 0) {
+    summaryParts.push(
+      ...installedGems
+        .map((g) => WEAPON_GEM_COMBAT_BONUS_DESCRIPTIONS[g])
+        .filter(Boolean)
+    );
+  }
+  if (modProfile.harmonicDiversityBonusLabel) {
+    summaryParts.push(modProfile.harmonicDiversityBonusLabel);
+  }
+
   const base: WeaponGemCombatModifiers = {
     gemId,
     installedGems,
     damageMult: modProfile.bcuDamageMultiplier,
-    lockedOrStaggeredDamageMult: 1.0,
+    lockedOrStaggeredDamageMult: modProfile.staggerDamageMultiplier ?? 1.0,
     maxShieldBonus: 0,
-    skillCooldownMult: Number(
-      (1 / Math.max(0.7, modProfile.clampedTempoMultiplier)).toFixed(2)
-    ),
+    skillCooldownMult: Number(Math.max(0.7, Math.min(1.3, rawSkillCd)).toFixed(2)),
     skillHeatCostMult: modProfile.heatCostMultiplier,
     projectileSpeedMult: modProfile.projectileVelocityMultiplier,
-    moveSpeedMult: 1.0,
+    moveSpeedMult: modProfile.moveSpeedMultiplier ?? 1.0,
     bonusMaxAmmo: modProfile.internalAmmoDelta,
     extraArmorDentOnHit: Math.max(
       0,
       Math.round((modProfile.durShredMultiplier - 1) * 16) +
         Math.max(0, modProfile.thrPierceDelta)
     ),
-    presenceGainOnHit: 0,
-    shieldRestoreOnSkillHit: 0,
+    presenceGainOnHit: modProfile.presenceGainOnHit ?? 0,
+    shieldRestoreOnSkillHit: modProfile.shieldRestoreOnSkillHit ?? 0,
     heatVentOnBasicHit: modProfile.heatVentOnHit,
-    armorRestoreOnKill: 0,
+    armorRestoreOnKill: modProfile.armorRestoreOnKill ?? 0,
     weightDelta: modProfile.weightDelta,
     attackWeightDelta: Math.round((modProfile.meleeImpulseMultiplier - 1) * 20),
     projectileWeightDelta: Math.round(
@@ -2292,80 +2323,79 @@ export function getWeaponGemCombatModifiers(
     ),
     modificationProfile: modProfile,
     summaryLabel:
-      modProfile.installedMods.length > 0
-        ? modProfile.installedMods
-            .map(({ mod }) => `${mod.name} (${mod.effectSummary})`)
-            .join(' · ')
+      summaryParts.length > 0
+        ? summaryParts.join(' · ')
         : 'Unmodified Base Equipment (Col 0)',
   };
 
-  if (installedGems.length === 0 && modProfile.installedMods.length === 0) {
-    return base;
-  }
-
-  // If no bespoke component slots exist (e.g., direct gem socket on Unique Magitech weapon), apply legacy gem modifiers
-  if (modProfile.installedMods.length === 0 && installedGems.length > 0) {
-    base.summaryLabel = installedGems
-      .map((g) => WEAPON_GEM_COMBAT_BONUS_DESCRIPTIONS[g])
-      .filter(Boolean)
-      .join(' · ');
+  // Legacy fallback ONLY when gems came from old `weaponGemMods` / Action Mod inference and were NOT already evaluated in `modProfile.socketedGems`
+  if (modProfile.socketedGems.length === 0 && installedGems.length > 0) {
+    const isRunningHot = (state?.heat ?? 0) >= (state?.maxHeat ?? 100) * 0.6;
+    const gemCounts: Partial<Record<GemId, number>> = {};
 
     for (const g of installedGems) {
-      base.weightDelta += WEAPON_GEM_WEIGHT_DELTA[g] ?? 0;
+      const occ = gemCounts[g] ?? 0;
+      gemCounts[g] = occ + 1;
+      const scale = getWeaponGemDuplicateScalar(occ);
+      base.weightDelta += Math.round((WEAPON_GEM_WEIGHT_DELTA[g] ?? 0) * scale);
       switch (g) {
         case 'moonstone':
-          base.maxShieldBonus += 8;
-          base.skillCooldownMult *= 0.9;
-          base.damageMult *= 0.95;
+          base.damageMult *= 1 - 0.03 * scale;
           break;
         case 'spinel':
-          base.damageMult *= (state?.heat ?? 0) >= 50 ? 1.22 : 1.15;
-          base.skillHeatCostMult *= 1.12;
-          base.attackWeightDelta += 3;
+          base.damageMult *= 1 + 0.04 * scale;
+          base.skillHeatCostMult *= 1 + 0.08 * scale;
+          if (isRunningHot) {
+            base.attackWeightDelta += Math.round(2 * scale);
+          }
           break;
         case 'carnelian':
-          base.extraArmorDentOnHit += 4;
-          base.presenceGainOnHit += 15;
-          base.attackWeightDelta += 8;
-          base.projectileWeightDelta += 6;
-          base.skillCooldownMult *= 1.06;
+          base.extraArmorDentOnHit += Math.round(2 * scale);
+          base.presenceGainOnHit += Math.round(10 * scale);
+          base.attackWeightDelta += Math.round(2 * scale);
+          base.projectileWeightDelta += Math.round(2 * scale);
+          base.skillCooldownMult *= 1 + 0.05 * scale;
           break;
         case 'titanite':
-          base.maxShieldBonus += 15;
-          base.shieldRestoreOnSkillHit += 4;
-          base.moveSpeedMult *= 0.96;
-          base.attackWeightDelta += 5;
+          base.shieldRestoreOnSkillHit += Math.round(3 * scale);
+          base.moveSpeedMult *= 1 - 0.03 * scale;
           break;
         case 'demantoid':
-          base.skillHeatCostMult *= 0.85;
-          base.skillCooldownMult *= 0.9;
-          base.projectileSpeedMult *= 0.95;
+          base.skillHeatCostMult *= 1 - 0.08 * scale;
+          base.projectileSpeedMult *= 1 - 0.05 * scale;
           break;
         case 'kyanite':
-          base.projectileSpeedMult *= 1.15;
-          base.skillCooldownMult *= 0.88;
-          base.skillHeatCostMult *= 1.08;
+          base.projectileSpeedMult *= 1 + 0.12 * scale;
+          base.skillHeatCostMult *= 1 + 0.06 * scale;
           break;
         case 'charoite':
-          base.lockedOrStaggeredDamageMult *= 1.2;
-          base.moveSpeedMult *= 1.08;
-          base.attackWeightDelta -= 6;
-          base.projectileWeightDelta -= 4;
+          base.lockedOrStaggeredDamageMult *= 1 + 0.1 * scale;
+          base.attackWeightDelta -= Math.round(2 * scale);
+          base.projectileWeightDelta -= Math.round(1 * scale);
           break;
         case 'rubellite':
-          base.damageMult *= 1.12;
-          base.bonusMaxAmmo += 1;
-          base.skillHeatCostMult *= 1.1;
-          base.projectileWeightDelta += 3;
+          base.damageMult *= 1 + 0.04 * scale;
+          if (occ === 0) base.bonusMaxAmmo += 1;
+          base.skillHeatCostMult *= 1 + 0.08 * scale;
           break;
         case 'hematite':
-          base.heatVentOnBasicHit += 4;
-          base.armorRestoreOnKill += 4;
-          base.skillCooldownMult *= 1.08;
-          base.attackWeightDelta += 4;
+          base.heatVentOnBasicHit = Math.min(
+            5.5,
+            Number((base.heatVentOnBasicHit + 1.5 * scale).toFixed(2))
+          );
+          base.armorRestoreOnKill += Math.round(3 * scale);
+          base.skillCooldownMult *= 1 + 0.05 * scale;
           break;
       }
     }
+    base.damageMult = Number(Math.max(0.35, Math.min(1.25, base.damageMult)).toFixed(2));
+    base.lockedOrStaggeredDamageMult = Number(
+      Math.max(0.8, Math.min(1.25, base.lockedOrStaggeredDamageMult)).toFixed(2)
+    );
+    base.skillHeatCostMult = Number(Math.max(0.65, base.skillHeatCostMult).toFixed(2));
+    base.skillCooldownMult = Number(
+      Math.max(0.7, Math.min(1.3, base.skillCooldownMult)).toFixed(2)
+    );
   }
 
   return base;
@@ -4596,8 +4626,9 @@ export function computeInterfaceFeatModifiers(
     if (m.lightDelta) lightDelta += m.lightDelta;
   }
 
-  // Rule P-08: Cumulative sustained damage multipliers from feats may not exceed +35% (1.35x)
-  damageMult = Math.min(1.35, Number(damageMult.toFixed(4)));
+  // Rule P-08: Cumulative sustained damage multipliers from feats are capped at +25% (1.25x)
+  // so playstyle mechanics, thermal control, and tactical windows drive combat outcomes.
+  damageMult = Math.min(1.25, Number(damageMult.toFixed(4)));
 
   return {
     damageMult,

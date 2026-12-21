@@ -322,24 +322,6 @@ function activateLocalRoomSwitchMechanisms(
   return { loweredBarriers, unbarredGate, revealedCache };
 }
 
-/**
- * Clears room clear flags, gate unlocks, and multi-floor puzzle flags for a single dungeon (`dungeonId`, defaulting to `'dng_looping'`).
- * Leaves every other dungeon's cleared rooms, switches, and Descent depths completely isolated.
- * When `preserveLootedCaches` is `true`, opened treasure chests remain looted while switches, doors, and enemies reset.
- */
-export function resetBogSunkenCryptDungeonProgress(
-  state: OrionState,
-  rooms?: Record<string, string[]>,
-  options?: { preserveLootedCaches?: boolean; dungeonId?: string }
-): void {
-  resetSingleDungeonProgress(
-    state,
-    rooms,
-    options?.dungeonId || 'dng_looping',
-    { preserveLootedCaches: options?.preserveLootedCaches }
-  );
-}
-
 function findDungeonConduitArrivalPx(roomGrid: string[] | undefined): { x: number; y: number } {
   if (!roomGrid || roomGrid.length === 0) {
     return { x: 88, y: 88 };

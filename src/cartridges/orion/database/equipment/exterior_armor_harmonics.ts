@@ -24,6 +24,15 @@ import { enqueuePickupToast } from '../../systems/stateStore';
 export const DUPLICATE_CURVE: readonly [number, number, number] = [1.0, 0.7, 0.4];
 
 /**
+ * Chassis-wide taper applied to the 4th+ total copy of the same gemstone color across Plating, Head, and Arms.
+ */
+export const CHASSIS_WIDE_GEM_TAPER_THRESHOLD = 3;
+/**
+ * Positive-stat scalar (`0.85×`) applied to the 4th+ matching gemstone copy across exterior armor slots.
+ */
+export const CHASSIS_WIDE_GEM_TAPER_SCALAR = 0.85;
+
+/**
  * Reactor Core Harmonic Resonance mapping (`+20%` positive bonus when a socketed gem matches the active Reactor Family).
  */
 export const REACTOR_FAMILY_GEMS: Record<ExteriorReactorFamily, GemstoneId[]> = {
@@ -864,7 +873,7 @@ export const TIER3_TRIAD_COMBOS: Record<
       heatCapacity: 15,
       stability: 8,
     },
-    summary: '+35% positive gem stats on piece + +1 THR, +15 Heat Cap, +8 Stability',
+    summary: '+35% positive gem stats on piece + +1 THR, +15 Heat Cap, +8 Stability & -15% Thermal Lockout',
   },
   mana_sanctuary: {
     id: 'mana_sanctuary',
@@ -877,7 +886,7 @@ export const TIER3_TRIAD_COMBOS: Record<
       armorDurability: 20,
       supportRepairPowerPct: 0.1,
     },
-    summary: '+35% positive gem stats on piece + +25 Shield, +20 Armor DUR, +10% Repair Power',
+    summary: '+35% positive gem stats on piece + +25 Shield, +20 Armor DUR, +10% Repair & +10 Shield on Parry',
   },
   ether_astral: {
     id: 'ether_astral',
@@ -890,7 +899,7 @@ export const TIER3_TRIAD_COMBOS: Record<
       dashIFrameSec: 0.04,
       weaponSwapSpeedPct: 0.15,
     },
-    summary: '+35% positive gem stats on piece + +5% Move Speed, +0.04s Dash i-Frames, +15% Swap Speed',
+    summary: '+35% positive gem stats on piece + +5% Move, +0.04s Dash i-Frames, +15% Swap & -15% Dash Energy',
   },
   prismatic_core: {
     id: 'prismatic_core',
@@ -900,7 +909,7 @@ export const TIER3_TRIAD_COMBOS: Record<
     boostedGems: 'ALL',
     flatBonus: {},
     grantsPrismaticUniversalAffinity: true,
-    summary: '+30% positive gem stats on piece + +10% positive gem stats on Head & Arms',
+    summary: '+30% positive gem stats on piece + +10% on Head & Arms & +4 Energy on Timed Parry',
   },
 };
 
@@ -1162,6 +1171,7 @@ export function evaluateExteriorArmorPieceSockets(
   options?: {
     reactorFamily?: ReactorFamily | ExteriorReactorFamily | string | null;
     prismaticUniversalAffinity?: boolean;
+    priorChassisGemCounts?: Partial<Record<GemstoneId, number>>;
   }
 ): ExteriorArmorSocketEvalResult {
   const normalizedReactor = normalizeExteriorReactorFamily(options?.reactorFamily);
@@ -1187,10 +1197,20 @@ export function evaluateExteriorArmorPieceSockets(
     const basePayload = PER_SLOT_GEMSTONE_TABLE[gemId]?.[piece.slot];
     if (!basePayload) continue;
 
-    const occurrenceIndex = Math.min(2, occurrenceCounter[gemId] ?? 0);
-    occurrenceCounter[gemId] = (occurrenceCounter[gemId] ?? 0) + 1;
+    const pieceOccurrence = occurrenceCounter[gemId] ?? 0;
+    const occurrenceIndex = Math.min(2, pieceOccurrence);
+    occurrenceCounter[gemId] = pieceOccurrence + 1;
 
-    const duplicateScalar = DUPLICATE_CURVE[occurrenceIndex] ?? 0.4;
+    const priorAcrossChassis = options?.priorChassisGemCounts?.[gemId] ?? 0;
+    const totalChassisIndex = priorAcrossChassis + pieceOccurrence;
+    const chassisTaper =
+      totalChassisIndex >= CHASSIS_WIDE_GEM_TAPER_THRESHOLD
+        ? CHASSIS_WIDE_GEM_TAPER_SCALAR
+        : 1.0;
+
+    const duplicateScalar = Number(
+      ((DUPLICATE_CURVE[occurrenceIndex] ?? 0.4) * chassisTaper).toFixed(3)
+    );
 
     let comboPositiveBoost = 0;
     if (activeCombo) {
@@ -1244,7 +1264,8 @@ export function evaluateExteriorArmorPieceSockets(
 
 /**
  * Evaluates all 3 equipped Exterior Armor pieces (`plating`, `head`, `arms`) together, propagating
- * Core Frame `prismatic_core` (`prismaticUniversalAffinity = true` -> `+10%` positive gem stats on Head and Arms)
+ * Core Frame `prismatic_core` (`prismaticUniversalAffinity = true` -> `+10%` positive gem stats on Head and Arms),
+ * applying the chassis-wide duplicate gemstone taper across pieces (`4th+` copy = `0.85x`),
  * and clamping cumulative combat tempo / stride speed modifiers to `[-0.30, +0.30]` (`0.70x` to `1.30x` — §6.1 Step 5).
  */
 export function evaluateChassisExteriorArmorHarmonics(params: {
@@ -1263,12 +1284,22 @@ export function evaluateChassisExteriorArmorHarmonics(params: {
   combinedGemAndComboDelta: StatDelta;
   combinedTotalExteriorDelta: StatDelta;
 } {
+  const chassisCounts: Partial<Record<GemstoneId, number>> = {};
+  const recordPieceGems = (evalRes: ExteriorArmorSocketEvalResult | null) => {
+    if (!evalRes) return;
+    for (const d of evalRes.socketDetails) {
+      chassisCounts[d.gemId] = (chassisCounts[d.gemId] ?? 0) + 1;
+    }
+  };
+
   const platingEval = params.platingPiece
     ? evaluateExteriorArmorPieceSockets(params.platingPiece, params.platingGems ?? [], {
         reactorFamily: params.reactorFamily,
         prismaticUniversalAffinity: false,
+        priorChassisGemCounts: { ...chassisCounts },
       })
     : null;
+  recordPieceGems(platingEval);
 
   const prismaticUniversalAffinity = platingEval?.activeCombo?.id === 'prismatic_core';
 
@@ -1276,13 +1307,16 @@ export function evaluateChassisExteriorArmorHarmonics(params: {
     ? evaluateExteriorArmorPieceSockets(params.headPiece, params.headGems ?? [], {
         reactorFamily: params.reactorFamily,
         prismaticUniversalAffinity,
+        priorChassisGemCounts: { ...chassisCounts },
       })
     : null;
+  recordPieceGems(headEval);
 
   const armsEval = params.armsPiece
     ? evaluateExteriorArmorPieceSockets(params.armsPiece, params.armsGems ?? [], {
         reactorFamily: params.reactorFamily,
         prismaticUniversalAffinity,
+        priorChassisGemCounts: { ...chassisCounts },
       })
     : null;
 

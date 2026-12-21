@@ -12,7 +12,6 @@ import type {
 } from '../../../types';
 import { ALBION_PRISON_DUNGEON_ROOMS } from './belldor/camelot_heartland/border_town/map_albion_prison';
 import {
-  CATHEDRAL_MINI_DUNGEON_ROOMS,
   room42SouthCathedralGraveyard,
   room50BorderTownCathedral,
 } from './belldor/camelot_heartland/border_town/map_cathedral';
@@ -48,7 +47,6 @@ import {
   room32BogDungeonCampfire,
   room3Neg1BogLoopHollow,
   room3Neg2FenWatchBridge,
-  WEST_CATHEDRAL_MINI_DUNGEON_ROOMS,
 } from './belldor/outskirts/the_bog/map_deep_maze';
 import {
   BOG_MINI_DUNGEON_EXTENSION_ROOMS,
@@ -135,7 +133,6 @@ const AUTHORED_OVERWORLD_ROOMS: RoomDefinition[] = [
   room12DrownedCloisterSanctum,
   room20DeepBogMaze,
   room22DrownedLakeCauseway,
-  ...WEST_CATHEDRAL_MINI_DUNGEON_ROOMS,
   room21LadyOfTheLakeArena,
   room2Neg2MistFenLeviathanBasin,
   room3Neg2FenWatchBridge,
@@ -149,7 +146,6 @@ const AUTHORED_OVERWORLD_ROOMS: RoomDefinition[] = [
   room40BorderTownMarket,
   room42SouthCathedralGraveyard,
   room50BorderTownCathedral,
-  ...CATHEDRAL_MINI_DUNGEON_ROOMS,
   room60WaygateSanctum,
   room6Neg1ArtisanBailey,
   room61TournamentLists,

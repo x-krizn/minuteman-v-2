@@ -41,18 +41,24 @@ import {
 } from '../inertiaSystem';
 import {
   consumePlayerEnergy,
+  HEAT_DECAY_DELAY_SEC,
+  isPlayerThermallyLocked,
   isProjectileBlockedAt,
   notifyOrionStateChange,
   triggerActiveReactorLoading,
+  triggerThermalLockout,
 } from '../playerSystem';
 import {
+  COMBAT_BALANCE_CAPS,
   evaluatePositionalHitQuality,
   getCombatAimVector,
   getLockedTarget,
   isTargetInDirectionalArc,
   isTargetInImpactZone,
   isTargetInThrustCorridor,
+  isTargetTrulyStaggered,
   normalizeAngleDiff,
+  resolveUnifiedPlayerDamageMultiplier,
   triggerEntityFlash,
 } from './combatHelpers';
 import {
@@ -61,6 +67,7 @@ import {
   buildPlayerDamageLayerOptions,
   computeCappedPlayerNonGuardDamageMultiplier,
   PERFECT_BLOCK_WINDOW_SEC,
+  resolveEnemyPerHitIntegrityCap,
   restorePlayerLayer1Shield,
   triggerGorgonsGazeCone,
 } from './damageSystem';
@@ -135,6 +142,8 @@ export function firePrimarySalvoShot(
       ? 0.85
       : 1.0;
 
+  const installedMeleeModId = state.equipmentSlots?.installedMods?.melee;
+  const meleeMod = ACTION_MODIFICATION_CATALOG.find((m) => m.id === installedMeleeModId);
   const installedRangedModId = state.equipmentSlots?.installedMods?.ranged;
   const rangedMod = ACTION_MODIFICATION_CATALOG.find((m) => m.id === installedRangedModId);
   const hwStats = resolveEquippedHardwareStats(state);
@@ -147,13 +156,19 @@ export function firePrimarySalvoShot(
     actionSlot: 1,
     isRanged: !isMeleeOrShield,
   });
-  const tellMult = clampTempoMultiplier(
-    (!isMeleeOrShield ? (rangedMod?.modifiers.tellDurationMult ?? 1.0) : 1.0) *
-      hwStats.tellDurationMult *
-      compDurationMult *
-      artilleryTellMult *
-      martialTellSnap.tellDurationMult
-  );
+  const thermalSlowMult = isPlayerThermallyLocked(state)
+    ? COMBAT_BALANCE_CAPS.THERMAL_LOCKOUT_BASIC_TEMPO_MULT
+    : 1.0;
+  const tellMult =
+    clampTempoMultiplier(
+      (isMeleeOrShield
+        ? (meleeMod?.modifiers.tellDurationMult ?? 1.0)
+        : (rangedMod?.modifiers.tellDurationMult ?? 1.0)) *
+        hwStats.tellDurationMult *
+        compDurationMult *
+        artilleryTellMult *
+        martialTellSnap.tellDurationMult
+    ) * thermalSlowMult;
 
   const rawComboSteps = isMeleeOrShield ? skill0.comboSequence : undefined;
   const comboSteps =
@@ -259,30 +274,24 @@ export function executeBasicAttackShot(
     (state.skillActiveTimers?.['util_cloak'] || 0) > 0;
   const stealthAmbushMult =
     isStealthAmbush && activeFeats.includes('md_6_5c_quantum_assassin')
-      ? 1.35
+      ? 1.24
       : isStealthAmbush &&
           activeFeats.some((f) =>
             ['phantom_strike', 'md_2_2_half_shaft_anchor', 'md_3_2_pommel_hook_arc', 'angel_of_death'].includes(f)
           )
-        ? 1.18
+        ? 1.15
         : 1.0;
   const twinLinkMult =
     activeFeats.includes('main_weapon_twin_link') &&
     doesLoadoutMeetDualWieldRequirement(state, 'paired').met
-      ? 1.22
+      ? 1.12
       : activeFeats.includes('sidearm_twin_link') &&
           doesLoadoutMeetDualWieldRequirement(state, 'unpaired').met
-        ? 1.14
+        ? 1.08
         : 1.0;
   const martyrsMult =
-    activeFeats.includes('martyrs_resolve') && state.frame.integrity <= 80 ? 1.25 : 1.0;
-  const overdriveMult =
-    ((state.overdriveTimer || 0) > 0 ? 1.3 : 1.0) *
-    featMods.damageMult *
-    gemCombatMods.damageMult *
-    stealthAmbushMult *
-    twinLinkMult *
-    martyrsMult;
+    activeFeats.includes('martyrs_resolve') && state.frame.integrity <= 80 ? 1.15 : 1.0;
+  const overdriveBonusMult = (state.overdriveTimer || 0) > 0 ? 1.22 : 1.0;
 
   if (!action) return;
   if (!isMeleeOrShield && state.ammo <= 0) return;
@@ -368,16 +377,35 @@ export function executeBasicAttackShot(
   ) {
     state.heat = Math.max(0, state.heat - 10);
   }
-  state.heatDecayDelayTimer = Math.max(state.heatDecayDelayTimer || 0, 0.45);
+  state.heatDecayDelayTimer = Math.max(
+    state.heatDecayDelayTimer || 0,
+    HEAT_DECAY_DELAY_SEC
+  );
+  if (state.heat >= state.maxHeat) {
+    triggerThermalLockout(state, ctx);
+  }
   const martialShotSnap = resolveMartialCombatSnapshot(state, {
     actionSlot: 1,
     isRanged: !isMeleeOrShield,
     isFinisher: isFinisherStep,
   });
+  const baseShotDamage = action.damage * bowDmgMult * comboDmgMult;
+  const preHitPassiveFactors = [
+    featMods.damageMult,
+    gemCombatMods.damageMult,
+    martialShotSnap.damageMult,
+    twinLinkMult,
+    martyrsMult,
+  ];
+  const preHitTacticalFactors = [overdriveBonusMult, stealthAmbushMult];
   const shotDmg = Math.max(
     1,
     Math.round(
-      action.damage * overdriveMult * martialShotSnap.damageMult * bowDmgMult * comboDmgMult
+      baseShotDamage *
+        resolveUnifiedPlayerDamageMultiplier(
+          preHitPassiveFactors,
+          preHitTacticalFactors
+        )
     )
   );
   const thrPierceDelta =
@@ -649,18 +677,19 @@ export function executeBasicAttackShot(
           }
         }
       }
-      const oathMult = hasKnightsOath && e.faction === 'camelot' ? 1.1 : 1.0;
-      const isLockedOrStaggered =
-        e.id === state.lockedTargetId || e.stun > 0 || (e.knockdownTimer || 0) > 0;
-      const charoiteMult = isLockedOrStaggered
-        ? gemCombatMods.lockedOrStaggeredDamageMult * hwStats.staggerDamageMult
+      const oathMult = hasKnightsOath && e.faction === 'camelot' ? 1.08 : 1.0;
+      const isStaggered = isTargetTrulyStaggered(e);
+      const charoiteMult = isStaggered
+        ? 1.0 +
+          (Math.max(1.0, gemCombatMods.lockedOrStaggeredDamageMult) - 1.0) +
+          (Math.max(1.0, hwStats.staggerDamageMult) - 1.0)
         : 1.0;
-      const adaptiveMult = weapon?.adaptiveDamageTypes ? 1.12 : 1.0;
+      const adaptiveMult = weapon?.adaptiveDamageTypes ? 1.08 : 1.0;
       const hasExecuteFeat =
         activeFeats.some((f) =>
           ['angel_of_death', 'md_6_5c_quantum_assassin', 'md_2_2_half_shaft_anchor'].includes(f)
         ) && e.frame.integrity <= e.frame.maxIntegrity * 0.4;
-      const execMult = hasExecuteFeat ? 1.2 : 1.0;
+      const execMult = hasExecuteFeat ? 1.16 : 1.0;
       let backstabMult = 1.0;
       if (
         activeFeats.some((f) =>
@@ -674,26 +703,28 @@ export function executeBasicAttackShot(
           Math.abs(normalizeAngleDiff(toEnemyAng, enemyFaceAng)) < Math.PI * 0.45 ||
           e.stun > 0
         ) {
-          backstabMult = 1.2;
+          backstabMult = 1.16;
         }
       }
       if (activeFeats.includes('md_6_4a_cleave_counter_suppression')) {
         e.vx = (e.vx || 0) * 0.65;
         e.vy = (e.vy || 0) * 0.65;
       }
+      const unifiedMeleeMult = resolveUnifiedPlayerDamageMultiplier(
+        [...preHitPassiveFactors, oathMult],
+        [
+          ...preHitTacticalFactors,
+          hitEval.damageMult,
+          opticMult > 1 ? 1.18 : 1.0,
+          charoiteMult,
+          adaptiveMult,
+          execMult,
+          backstabMult,
+        ]
+      );
       const effDamage = Math.max(
         1,
-        Math.round(
-          shotDmg *
-            hitEval.damageMult *
-            oathMult *
-            opticMult *
-            charoiteMult *
-            adaptiveMult *
-            execMult *
-            backstabMult *
-            enemyLoadoutProf.incomingDamageMult
-        )
+        Math.round(baseShotDamage * unifiedMeleeMult * enemyLoadoutProf.incomingDamageMult)
       );
       const resolvedDmgType = weapon?.adaptiveDamageTypes
         ? e.shields.capacity > 0
@@ -715,9 +746,10 @@ export function executeBasicAttackShot(
         thrPierceDelta,
         durShredMultiplier:
           durShredMult *
-          (isLockedOrStaggered && activeFeats.includes('suppression_chainfire') ? 1.25 : 1.0),
+          (isStaggered && activeFeats.includes('suppression_chainfire') ? 1.25 : 1.0),
         shieldDamageMultiplier: shieldDmgMult,
         hitQuality: effectiveHitQuality,
+        maxFrameDamageCap: resolveEnemyPerHitIntegrityCap(e),
         activePhysicalGuard: enemyLoadoutProf.activeFrontalPhysicalGuard,
         physicalGuardMultiplier: 1.0,
         defenderStability: eProf.stability,
@@ -1030,6 +1062,7 @@ export function executeBasicAttackShot(
                   thrPierceDelta,
                   durShredMultiplier: durShredMult,
                   shieldDamageMultiplier: shieldDmgMult,
+                  maxFrameDamageCap: resolveEnemyPerHitIntegrityCap(e),
                 }
               );
             }
@@ -1138,16 +1171,17 @@ export function executeBasicAttackShot(
 
     const installedRangedModId = state.equipmentSlots?.installedMods?.ranged;
     const rangedMod = ACTION_MODIFICATION_CATALOG.find((m) => m.id === installedRangedModId);
-    const extraCount =
-      (isBowWeapon ? 0 : rangedMod?.modifiers.extraProjectiles || 0) +
-      (modProfile?.volleyBonusCount ?? 0);
+    const extraFromActionMod = isBowWeapon ? 0 : rangedMod?.modifiers.extraProjectiles || 0;
+    const extraCount = extraFromActionMod + (modProfile?.volleyBonusCount ?? 0);
     const totalProjectiles = Math.max(1, shotProfile.projectilesPerShot + extraCount);
     const offsets: number[] = [];
     for (let i = 0; i < totalProjectiles; i++) {
       if (totalProjectiles === 1) {
         offsets.push(0);
       } else {
-        const stepAng = shotProfile.spreadAngleRad || 0.1;
+        const baseStepAng = shotProfile.spreadAngleRad || 0.1;
+        const stepAng =
+          extraFromActionMod > 0 ? Math.max(baseStepAng, 0.13) : baseStepAng;
         offsets.push((i - (totalProjectiles - 1) / 2) * stepAng);
       }
     }
@@ -1208,6 +1242,20 @@ export function executeBasicAttackShot(
         state.heat = Math.max(0, state.heat - Math.max(1, Math.round(sp.heatVent * 0.5)));
       }
     }
+    // Apply Integration Action Mod thermal heat overhead on ranged basic shots (e.g. Splinter +4 Heat)
+    const rangedModHeatDelta = rangedMod?.modifiers.heatCostDelta ?? 0;
+    if (rangedModHeatDelta > 0) {
+      const scaledModHeat =
+        rangedModHeatDelta * (loadPenalty?.heatMult ?? 1.0) * featMods.heatGenMult;
+      state.heat = Math.min(state.maxHeat, state.heat + scaledModHeat);
+      state.heatDecayDelayTimer = Math.max(
+        state.heatDecayDelayTimer || 0,
+        HEAT_DECAY_DELAY_SEC
+      );
+      if (state.heat >= state.maxHeat) {
+        triggerThermalLockout(state, ctx);
+      }
+    }
     const lockedTarget = getLockedTarget(state);
     const adaptiveDmgType = weapon?.adaptiveDamageTypes
       ? lockedTarget && lockedTarget.shields.capacity <= 0
@@ -1216,12 +1264,19 @@ export function executeBasicAttackShot(
       : effectiveAction1DamageType;
     const volleyDamageScale =
       (modProfile?.volleyBonusCount ?? 0) >= 2 && totalProjectiles >= 3 ? 0.58 : 1.0;
+    // Suppress splinter Action Mod free 2x DPS: 1->2 bolts deals ~0.60x per bolt (1.20x ceiling if both hit)
+    const actionModSplinterScale =
+      extraFromActionMod > 0
+        ? (shotProfile.projectilesPerShot * 1.2) /
+          (shotProfile.projectilesPerShot + extraFromActionMod)
+        : 1.0;
     const adaptiveShotDmg = Math.max(
       2,
       Math.round(
         (weapon?.adaptiveDamageTypes ? shotDmg * 1.12 : shotDmg) *
           shotProfile.perProjectileDamageMult *
-          volleyDamageScale
+          volleyDamageScale *
+          actionModSplinterScale
       )
     );
     const bowSpeedMult = isBowWeapon ? 1.0 + 0.42 * bowChargeRatio : 1.0;
@@ -1354,6 +1409,7 @@ export function executeBasicAttackShot(
                       thrPierceDelta,
                       durShredMultiplier: durShredMult,
                       shieldDamageMultiplier: shieldDmgMult,
+                      maxFrameDamageCap: resolveEnemyPerHitIntegrityCap(e),
                     }
                   );
                 }
@@ -1625,8 +1681,8 @@ export function updateProjectiles(
             .map((fid) => normalizeCanonicalFeatId(fid))
             .filter((fid) => doesPilotMeetFeatEquipmentRequirement(state, fid).met);
           const hasKnightsOath = activeProjFeats.includes('knights_oath');
-          const oathMult = hasKnightsOath && e.faction === 'camelot' ? 1.1 : 1.0;
-          const opticMult = (state.opticMarkTimer || 0) > 0 ? 1.25 : 1.0;
+          const oathMult = hasKnightsOath && e.faction === 'camelot' ? 1.08 : 1.0;
+          const opticMult = (state.opticMarkTimer || 0) > 0 ? 1.18 : 1.0;
           const isStationaryFocus = Math.hypot(state.vx || 0, state.vy || 0) < 6;
           const hasAnchoredFocus =
             (p.damageType === 'Beam' || p.damageType === 'Wave' || isStationaryFocus) &&
@@ -1641,12 +1697,12 @@ export function updateProjectiles(
                 'lightstorm_barrage',
               ].includes(f)
             );
-          const beamMult = hasAnchoredFocus ? 1.15 : 1.0;
+          const beamMult = hasAnchoredFocus ? 1.12 : 1.0;
           const hasExecuteFeat =
             activeProjFeats.some((f) =>
               ['angel_of_death', 'md_6_5c_quantum_assassin', 'md_2_2_half_shaft_anchor'].includes(f)
             ) && e.frame.integrity <= e.frame.maxIntegrity * 0.4;
-          const execMult = hasExecuteFeat ? 1.2 : 1.0;
+          const execMult = hasExecuteFeat ? 1.16 : 1.0;
           if (activeProjFeats.includes('suppression_link')) {
             e.vx = (e.vx || 0) * 0.65;
             e.vy = (e.vy || 0) * 0.65;
@@ -1654,17 +1710,13 @@ export function updateProjectiles(
           }
           const isStealthShot =
             (state.stealthDrTimer || 0) > 0 || (state.darkMatterConcealmentTimer || 0) > 0;
+          const projImpactMult = resolveUnifiedPlayerDamageMultiplier(
+            [oathMult],
+            [hitEval.damageMult, opticMult, beamMult, execMult]
+          );
           const effDamage = Math.max(
             1,
-            Math.round(
-              p.damage *
-                hitEval.damageMult *
-                oathMult *
-                opticMult *
-                beamMult *
-                execMult *
-                enemyLoadoutProf.incomingDamageMult
-            )
+            Math.round(p.damage * projImpactMult * enemyLoadoutProf.incomingDamageMult)
           );
           if (
             effDamage > 0 &&
@@ -1699,12 +1751,13 @@ export function updateProjectiles(
               bypassShields: isStealthShot && activeProjFeats.includes('md_6_5c_quantum_assassin'),
               thrPierceDelta: isStealthShot && activeProjFeats.includes('phantom_strike') ? 10 : 0,
               durShredMultiplier:
-                (e.stun > 0 && activeProjFeats.includes('suppression_chainfire') ? 1.25 : 1.0) *
+                (isTargetTrulyStaggered(e) && activeProjFeats.includes('suppression_chainfire') ? 1.25 : 1.0) *
                 (isStealthShot && activeProjFeats.includes('md_2_2_half_shaft_anchor') ? 1.3 : 1.0),
               hitQuality:
                 isStealthShot && activeProjFeats.includes('md_6_5c_quantum_assassin')
                   ? 'sweet'
                   : hitEval.quality,
+              maxFrameDamageCap: resolveEnemyPerHitIntegrityCap(e),
               activePhysicalGuard: enemyLoadoutProf.activeFrontalPhysicalGuard,
               physicalGuardMultiplier: 1.0,
               defenderStability: eProf.stability,

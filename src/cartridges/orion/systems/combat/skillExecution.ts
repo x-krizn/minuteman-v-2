@@ -23,6 +23,7 @@ import {
 } from '../../database/equipment/weapons';
 import { getItemDefinition } from '../../database/items';
 import {
+  ACTION_MODIFICATION_CATALOG,
   ActiveSpecialistStanceEvaluation,
   buildActionDefinitionFromStanceOverride,
   computeInterfaceFeatModifiers,
@@ -69,8 +70,11 @@ import {
 import {
   consumePlayerEnergy,
   getActiveRoomBounds,
+  HEAT_DECAY_DELAY_SEC,
+  isPlayerThermallyLocked,
   notifyOrionStateChange,
   triggerActiveReactorLoading,
+  triggerThermalLockout,
 } from '../playerSystem';
 import {
   evaluatePositionalHitQuality,
@@ -79,12 +83,15 @@ import {
   isTargetInDirectionalArc,
   isTargetInImpactZone,
   isTargetInThrustCorridor,
+  isTargetTrulyStaggered,
   normalizeAngleDiff,
+  resolveUnifiedPlayerDamageMultiplier,
   triggerEntityFlash,
 } from './combatHelpers';
 import {
   DamageLayerOptions,
   PERFECT_BLOCK_WINDOW_SEC,
+  resolveEnemyPerHitIntegrityCap,
   restorePlayerLayer1Shield,
   triggerGorgonsGazeCone,
 } from './damageSystem';
@@ -689,16 +696,31 @@ function executeBoundCatalogAction(
   }
 
   // Standard Hardware / Utility / Reactor action tell & payload cycle
+  const rawHeat = desc.heatCost ?? 0;
+  if (isPlayerThermallyLocked(state) && rawHeat >= 0) {
+    soundSystem.playMenuBeep();
+    ctx.say(
+      `THERMAL LOCKOUT (${(state.thermalLockoutTimer || 0).toFixed(1)}S) — SKILLS LOCKED`
+    );
+    notifyOrionStateChange();
+    return false;
+  }
+
   const equipped = (state.equippedFeats || [])
     .map((fid) => normalizeCanonicalFeatId(fid))
     .filter((fid) => doesPilotMeetFeatEquipmentRequirement(state, fid).met);
   const featMods = computeInterfaceFeatModifiers(state.equippedFeats || [], state);
   const heatPenaltyMult = state.gates?.loadPenalty?.heatMult ?? 1.0;
-  const rawHeat = desc.heatCost ?? 0;
   if (rawHeat > 0) {
     const scaledHeat = rawHeat * heatPenaltyMult * featMods.heatGenMult;
     state.heat = Math.min(state.maxHeat, state.heat + scaledHeat);
-    state.heatDecayDelayTimer = Math.max(state.heatDecayDelayTimer || 0, 0.45);
+    state.heatDecayDelayTimer = Math.max(
+      state.heatDecayDelayTimer || 0,
+      HEAT_DECAY_DELAY_SEC
+    );
+    if (state.heat >= state.maxHeat) {
+      triggerThermalLockout(state, ctx);
+    }
   } else if (rawHeat < 0) {
     state.heat = Math.max(0, state.heat + rawHeat);
   }
@@ -861,13 +883,17 @@ export function executeActionPayload(
     isRanged: !isMeleeOrShield,
     isFinisher: resolvedActionSlot === 5,
   });
-  const overdriveMult =
-    ((state.overdriveTimer || 0) > 0 ? 1.3 : 1.0) *
-    featMods.damageMult *
-    gemCombatMods.damageMult *
-    specMods.damageMult *
-    martialSnap.damageMult;
-  const opticMult = (state.opticMarkTimer || 0) > 0 ? 1.25 : 1.0;
+  const overdriveBonusMult = (state.overdriveTimer || 0) > 0 ? 1.22 : 1.0;
+  const overdriveMult = resolveUnifiedPlayerDamageMultiplier(
+    [
+      featMods.damageMult,
+      gemCombatMods.damageMult,
+      specMods.damageMult,
+      martialSnap.damageMult,
+    ],
+    [overdriveBonusMult]
+  );
+  const opticMult = (state.opticMarkTimer || 0) > 0 ? 1.18 : 1.0;
   const equippedFeats = (state.equippedFeats || [])
     .map((fid) => normalizeCanonicalFeatId(fid))
     .filter((fid) => doesPilotMeetFeatEquipmentRequirement(state, fid).met);
@@ -879,16 +905,15 @@ export function executeActionPayload(
     baseDmg: number,
     faction?: string,
     target?: (typeof state.enemies)[number],
-    dmgType?: DamageType
+    dmgType?: DamageType,
+    extraTacticalFactors: readonly number[] = []
   ) => {
-    const oathMult = hasKnightsOath && faction === 'camelot' ? 1.1 : 1.0;
-    const isLockedOrStaggered =
-      target &&
-      (target.id === state.lockedTargetId ||
-        target.stun > 0 ||
-        (target.knockdownTimer || 0) > 0);
-    const charoiteMult = isLockedOrStaggered
-      ? gemCombatMods.lockedOrStaggeredDamageMult * hwStats.staggerDamageMult
+    const oathMult = hasKnightsOath && faction === 'camelot' ? 1.08 : 1.0;
+    const isStaggered = isTargetTrulyStaggered(target);
+    const charoiteMult = isStaggered
+      ? 1.0 +
+        (Math.max(1.0, gemCombatMods.lockedOrStaggeredDamageMult) - 1.0) +
+        (Math.max(1.0, hwStats.staggerDamageMult) - 1.0)
       : 1.0;
     const isStationaryFocus = Math.hypot(state.vx || 0, state.vy || 0) < 6;
     const hasAnchoredFocus =
@@ -904,14 +929,14 @@ export function executeActionPayload(
           'lightstorm_barrage',
         ].includes(f)
       );
-    const beamMult = hasAnchoredFocus ? 1.15 : 1.0;
+    const beamMult = hasAnchoredFocus ? 1.12 : 1.0;
     const hasExecuteFeat =
       target &&
       equippedFeats.some((f) =>
         ['angel_of_death', 'md_6_5c_quantum_assassin', 'md_2_2_half_shaft_anchor'].includes(f)
       ) &&
       target.frame.integrity <= target.frame.maxIntegrity * 0.4;
-    const execMult = hasExecuteFeat ? 1.2 : 1.0;
+    const execMult = hasExecuteFeat ? 1.16 : 1.0;
     let backstabMult = 1.0;
     const isStealthAmbush =
       (state.stealthDrTimer || 0) > 0 ||
@@ -937,7 +962,7 @@ export function executeActionPayload(
         target.stun > 0
       ) {
         backstabMult =
-          isStealthAmbush && equippedFeats.includes('md_6_5c_quantum_assassin') ? 1.35 : 1.22;
+          isStealthAmbush && equippedFeats.includes('md_6_5c_quantum_assassin') ? 1.24 : 1.16;
       }
     }
     const hasPairedTwinLink =
@@ -953,21 +978,31 @@ export function executeActionPayload(
           (state.equipmentSlots?.slot2 || state.equipmentSlots?.slot3)
       );
     const twinLinkMult =
-      hasPairedTwinLink || hasUnpairedTwinLink || hasAvalancheSurge ? 1.18 : 1.0;
+      hasPairedTwinLink || hasUnpairedTwinLink || hasAvalancheSurge ? 1.1 : 1.0;
     const martyrsMult =
-      equippedFeats.includes('martyrs_resolve') && state.frame.integrity <= 80 ? 1.22 : 1.0;
-    const finalDmg = Math.round(
-      baseDmg *
-        overdriveMult *
-        opticMult *
-        oathMult *
-        charoiteMult *
-        beamMult *
-        execMult *
-        backstabMult *
-        twinLinkMult *
-        martyrsMult
+      equippedFeats.includes('martyrs_resolve') && state.frame.integrity <= 80 ? 1.15 : 1.0;
+
+    const unifiedMult = resolveUnifiedPlayerDamageMultiplier(
+      [
+        featMods.damageMult,
+        gemCombatMods.damageMult,
+        specMods.damageMult,
+        martialSnap.damageMult,
+        oathMult,
+        twinLinkMult,
+        martyrsMult,
+      ],
+      [
+        overdriveBonusMult,
+        opticMult,
+        charoiteMult,
+        beamMult,
+        execMult,
+        backstabMult,
+        ...extraTacticalFactors,
+      ]
     );
+    const finalDmg = Math.max(1, Math.round(baseDmg * unifiedMult));
     if (
       target &&
       finalDmg > 0 &&
@@ -1317,12 +1352,11 @@ export function executeActionPayload(
         ? weapon.adaptiveDamageTypes[0]
         : weapon.adaptiveDamageTypes[1]
       : dmgType;
-    const adaptiveBonusMult = weapon?.adaptiveDamageTypes ? 1.12 : 1.0;
-    const totalSkillHitDmg = Math.round(
-      computeEnemyDamage(baseDmg, e.faction, e, resolvedDmgType) *
-        adaptiveBonusMult *
-        hitEval.damageMult
-    );
+    const adaptiveBonusMult = weapon?.adaptiveDamageTypes ? 1.08 : 1.0;
+    const totalSkillHitDmg = computeEnemyDamage(baseDmg, e.faction, e, resolvedDmgType, [
+      adaptiveBonusMult,
+      hitEval.damageMult,
+    ]);
     const effectiveArmorBypass = Math.min(
       0.85,
       Math.max(hitEval.armorBypassRatio, specMods.armorThresholdBypassRatio)
@@ -1338,6 +1372,7 @@ export function executeActionPayload(
       durShredMultiplier: durShredMult,
       shieldDamageMultiplier: shieldDmgMult,
       hitQuality: hitEval.quality,
+      maxFrameDamageCap: resolveEnemyPerHitIntegrityCap(e),
       onFlash: (color, dur, kind) => triggerEntityFlash(e, color, dur, kind),
     };
     if (!hasBypassLayer1Shields && shieldBypassRatio > 0 && e.shields.capacity > 0) {
@@ -3094,8 +3129,13 @@ export function executeActionPayload(
   }
 
   if (actionId === 'reactor_aegis_pulse') {
+    const aegisHwStats = resolveEquippedHardwareStats(state);
+    const scaledAegisShield = Math.max(
+      1,
+      Math.round(35 * aegisHwStats.supportRepairPowerMult)
+    );
     triggerActiveReactorLoading(state, 'support_or_guard_block', ctx);
-    restorePlayerLayer1Shield(state, 35, {
+    restorePlayerLayer1Shield(state, scaledAegisShield, {
       canReigniteBrokenBasicField: true,
       endEnergyCooldown: true,
       resetRechargeDelay: true,
@@ -3118,7 +3158,14 @@ export function executeActionPayload(
       maxLife: 0.26,
     });
     soundSystem.playHeal();
-    ctx.spawnParticles(state.x, state.y, state.z + 8, 12, '#77c7ff', '+35 SHIELD');
+    ctx.spawnParticles(
+      state.x,
+      state.y,
+      state.z + 8,
+      12,
+      '#77c7ff',
+      `+${scaledAegisShield} SHIELD`
+    );
     return;
   }
 
@@ -3128,11 +3175,16 @@ export function executeActionPayload(
       state.equipmentSlots?.utility,
       state.traitLine
     );
+    const utilHwStats = resolveEquippedHardwareStats(state);
     if (utilDef.shieldRestore > 0 || utilDef.armorRestore > 0) {
       triggerActiveReactorLoading(state, 'support_or_guard_block', ctx);
     }
     if (utilDef.shieldRestore > 0) {
-      restorePlayerLayer1Shield(state, utilDef.shieldRestore, {
+      const scaledShieldRestore = Math.max(
+        1,
+        Math.round(utilDef.shieldRestore * utilHwStats.supportRepairPowerMult)
+      );
+      restorePlayerLayer1Shield(state, scaledShieldRestore, {
         canReigniteBrokenBasicField: true,
         endEnergyCooldown: true,
         resetRechargeDelay: true,
@@ -3142,9 +3194,17 @@ export function executeActionPayload(
       });
     }
     if (utilDef.armorRestore > 0) {
+      const armorRepairMult = Math.min(
+        1.45,
+        utilHwStats.armorRepairEfficiencyMult * utilHwStats.supportRepairPowerMult
+      );
+      const scaledArmorRestore = Math.max(
+        1,
+        Math.round(utilDef.armorRestore * armorRepairMult)
+      );
       state.armor.durability = Math.min(
         state.armor.maxDurability,
-        state.armor.durability + utilDef.armorRestore
+        state.armor.durability + scaledArmorRestore
       );
     }
     if (utilDef.energyRestore > 0) {
@@ -3775,7 +3835,10 @@ export function getResolvedCombatSkills(state: OrionState): ResolvedCombatSkills
       : undefined;
 
     const wpnModProfile = getWeaponGemCombatModifiers(state, weaponId).modificationProfile;
-    const compParryBonusSec = wpnModProfile?.statModifiers.parryWindowBonusSec ?? 0;
+    const parryHwStats = resolveEquippedHardwareStats(state);
+    const compParryBonusSec =
+      (wpnModProfile?.statModifiers.parryWindowBonusSec ?? 0) +
+      parryHwStats.parryWindowBonusSec;
     const activeRemaining = isBlock
       ? state.isHoldingBlock
         ? Math.max(
@@ -4246,8 +4309,8 @@ export function startHoldingBlock(
   const aimAngle = Math.atan2(aim.dy, aim.dx);
   const specEval = evaluateActiveSpecialistStance(state);
   const compParryBonusSec =
-    getWeaponGemCombatModifiers(state, blockWpnId).modificationProfile?.statModifiers
-      .parryWindowBonusSec ?? 0;
+    (getWeaponGemCombatModifiers(state, blockWpnId).modificationProfile?.statModifiers
+      .parryWindowBonusSec ?? 0) + resolveEquippedHardwareStats(state).parryWindowBonusSec;
   const effectiveBlockWindow =
     PERFECT_BLOCK_WINDOW_SEC +
     specEval.passiveModifiers.perfectBlockWindowBonusSec +
@@ -4430,6 +4493,16 @@ export function activateResolvedCombatSkill(
   }
 
   const desc = getResolvedActionDescriptor(state, skill.id);
+  const rawHeat = skill.heatCost ?? desc.heatCost ?? 0;
+  if (!skill.isBlock && rawHeat >= 0 && isPlayerThermallyLocked(state)) {
+    soundSystem.playMenuBeep();
+    ctx.say(
+      `THERMAL LOCKOUT (${(state.thermalLockoutTimer || 0).toFixed(1)}S) — SKILLS LOCKED`
+    );
+    notifyOrionStateChange();
+    return false;
+  }
+
   const equipped = (state.equippedFeats || [])
     .map((fid) => normalizeCanonicalFeatId(fid))
     .filter((fid) => doesPilotMeetFeatEquipmentRequirement(state, fid).met);
@@ -4480,27 +4553,56 @@ export function activateResolvedCombatSkill(
     }
   }
 
-  const rawHeat = skill.heatCost ?? desc.heatCost ?? 0;
-  if (rawHeat > 0) {
+  const hwStats = resolveEquippedHardwareStats(state);
+  const isMeleeOrShieldSkill =
+    !wpnDef ||
+    wpnDef.equipmentRole === 'melee' ||
+    wpnDef.equipmentRole === 'shield';
+  const activeActionModId = isMeleeOrShieldSkill
+    ? state.equipmentSlots?.installedMods?.melee
+    : state.equipmentSlots?.installedMods?.ranged;
+  const activeActionMod = ACTION_MODIFICATION_CATALOG.find(
+    (m) => m.id === activeActionModId
+  );
+  const actionModHeatDelta = activeActionMod?.modifiers.heatCostDelta ?? 0;
+  const effectiveRawHeat =
+    rawHeat < 0 ? rawHeat : Math.max(0, rawHeat + actionModHeatDelta);
+
+  if (effectiveRawHeat > 0) {
     const scaledHeat =
-      rawHeat * heatPenaltyMult * featMods.heatGenMult * gemCombatMods.skillHeatCostMult;
+      effectiveRawHeat *
+      heatPenaltyMult *
+      featMods.heatGenMult *
+      gemCombatMods.skillHeatCostMult *
+      hwStats.armorHeatCostMult;
     state.heat = Math.min(state.maxHeat, state.heat + scaledHeat);
-    state.heatDecayDelayTimer = Math.max(state.heatDecayDelayTimer || 0, 0.45);
-  } else if (rawHeat < 0) {
-    state.heat = Math.max(0, state.heat + rawHeat);
+    state.heatDecayDelayTimer = Math.max(
+      state.heatDecayDelayTimer || 0,
+      HEAT_DECAY_DELAY_SEC
+    );
+    if (state.heat >= state.maxHeat) {
+      triggerThermalLockout(state, ctx);
+    }
+  } else if (effectiveRawHeat < 0) {
+    state.heat = Math.max(0, state.heat + effectiveRawHeat);
   }
 
-  const hwStats = resolveEquippedHardwareStats(state);
   const nativeCdMult = getNativeSkillCooldownMultiplier(
     state,
     skill.sourceConsumerSlot || 'slot1',
     skillIndex
   );
-  const cdScale = clampTempoMultiplier(
-    featMods.cooldownMult *
-      gemCombatMods.skillCooldownMult *
-      hwStats.cooldownMult *
-      nativeCdMult
+  const actionModCdMult = activeActionMod?.modifiers.cooldownMult ?? 1.0;
+  // Global 0.70x cooldown floor across all stacked Feats, Gems, Hardware, Native Interactions, and Action Mods
+  const cdScale = Math.max(
+    0.7,
+    clampTempoMultiplier(
+      featMods.cooldownMult *
+        gemCombatMods.skillCooldownMult *
+        hwStats.cooldownMult *
+        nativeCdMult *
+        actionModCdMult
+    )
   );
   const isHeavyWeapon = wpnDef?.weightClass === 'heavy';
   const isArtilleryAssistActive =

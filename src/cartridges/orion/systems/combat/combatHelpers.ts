@@ -18,6 +18,89 @@ import { getPointVisibilityFactor } from '../renderSystem';
 const MAX_LOCK_ON_RANGE = 165;
 
 /**
+ * Global combat balance guardrails enforcing the Two-Bucket Unified Damage Budget
+ * (Passive Build Pool + Active Tactical Window Pool) and anti-one-shot limits.
+ */
+export const COMBAT_BALANCE_CAPS = {
+  /** Additive cap for passive build bonuses (feats, gems, components, specialist stance, codex passives). */
+  PASSIVE_BUILD_DAMAGE_CAP: 1.4,
+  /** Additive cap for active tactical windows (sweet-spot, stagger, backstab, execute, overdrive, optic mark). */
+  TACTICAL_WINDOW_DAMAGE_CAP: 1.45,
+  /** Hard ceiling on combined `passiveMult * tacticalMult` so builds reward tactical execution over buff stacking. */
+  COMBINED_DAMAGE_MULT_CAP: 1.95,
+  /** Boss single-hit Frame Integrity loss ceiling (`35%` of max HP). */
+  BOSS_SINGLE_HIT_INTEGRITY_RATIO: 0.35,
+  /** Elite single-hit Frame Integrity loss ceiling (`50%` of max HP). */
+  ELITE_SINGLE_HIT_INTEGRITY_RATIO: 0.5,
+  /** Slowdown multiplier applied to basic attack tells/recoveries while the reactor is in Thermal Lockout (`+35%` duration). */
+  THERMAL_LOCKOUT_BASIC_TEMPO_MULT: 1.35,
+} as const;
+
+/**
+ * Resolves the Two-Bucket Unified Damage Multiplier (`Passive Build Pool` + `Active Tactical Window Pool`):
+ * - Positive bonuses (`factor > 1.0`) sum additively inside their respective bucket and are capped at
+ *   `PASSIVE_BUILD_DAMAGE_CAP` (`1.40x`) and `TACTICAL_WINDOW_DAMAGE_CAP` (`1.45x`).
+ * - Penalties (`factor < 1.0`, such as sour-spot glancing hits) remain multiplicative so bad spacing still hurts.
+ * - The combined positive multiplier is strictly capped at `COMBINED_DAMAGE_MULT_CAP` (`1.95x`).
+ */
+export function resolveUnifiedPlayerDamageMultiplier(
+  passiveFactors: readonly number[],
+  tacticalFactors: readonly number[]
+): number {
+  let passiveBonus = 0;
+  let tacticalBonus = 0;
+  let penaltyMult = 1.0;
+
+  for (const f of passiveFactors) {
+    if (!Number.isFinite(f)) continue;
+    if (f < 1.0) {
+      penaltyMult *= Math.max(0.1, f);
+    } else if (f > 1.0) {
+      passiveBonus += f - 1.0;
+    }
+  }
+
+  for (const f of tacticalFactors) {
+    if (!Number.isFinite(f)) continue;
+    if (f < 1.0) {
+      penaltyMult *= Math.max(0.1, f);
+    } else if (f > 1.0) {
+      tacticalBonus += f - 1.0;
+    }
+  }
+
+  const passiveMult = Math.min(
+    COMBAT_BALANCE_CAPS.PASSIVE_BUILD_DAMAGE_CAP,
+    1.0 + passiveBonus
+  );
+  const tacticalMult = Math.min(
+    COMBAT_BALANCE_CAPS.TACTICAL_WINDOW_DAMAGE_CAP,
+    1.0 + tacticalBonus
+  );
+  const combinedPositive = Math.min(
+    COMBAT_BALANCE_CAPS.COMBINED_DAMAGE_MULT_CAP,
+    passiveMult * tacticalMult
+  );
+  return Number((combinedPositive * penaltyMult).toFixed(4));
+}
+
+/**
+ * Returns `true` only when a target is genuinely staggered, stunned, knocked down, guard-broken, or shield-overloaded.
+ * Passive Lock-On (`lockedTargetId`) intentionally does NOT qualify as a stagger punish window.
+ */
+export function isTargetTrulyStaggered(
+  target: Pick<EnemyEntity, 'stun' | 'knockdownTimer' | 'shields' | 'state'> | undefined | null
+): boolean {
+  if (!target) return false;
+  return (
+    target.stun > 0 ||
+    (target.knockdownTimer || 0) > 0 ||
+    target.state === 'stagger' ||
+    Boolean(target.shields?.overloaded)
+  );
+}
+
+/**
  * Executes `isTargetableEnemy` (is targetable enemy) in `combatHelpers.ts`.
  */
 export function isTargetableEnemy(e: EnemyEntity, state?: OrionState): boolean {

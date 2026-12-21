@@ -120,11 +120,6 @@ export const room50BorderTownCathedral: RoomDefinition = {
 };
 
 /**
- * Retired legacy Cathedral 3-Knight Sanctum room list (the three Grail Knights are now fought in their Bog sanctums: `-1,2`, `1,2`, and `2,-2`).
- */
-export const CATHEDRAL_MINI_DUNGEON_ROOMS: RoomDefinition[] = [];
-
-/**
  * Canonical database definition for `room42SouthCathedralGraveyard` (`Cathedral Graveyard · Crypt Vestibule`, id `'room_4_2_south_cathedral_graveyard'`, coord `"4,2"`, scope `'local'`, safety tier `'hazard'`).
  */
 export const room42SouthCathedralGraveyard: RoomDefinition = {

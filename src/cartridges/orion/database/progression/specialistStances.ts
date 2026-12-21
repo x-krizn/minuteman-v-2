@@ -2103,12 +2103,6 @@ export const SPECIALIST_STANCE_BY_FEAT_ID: Record<string, SpecialistStanceDefini
 })();
 
 /**
- * Keyed lookup dictionary of all Bucket B Martial Codex definitions (`S-01`..`S-19`) by `stanceId`.
- */
-export const SPECIALIST_STANCE_CATALOG: Record<string, SpecialistStanceDefinition> =
-  Object.fromEntries(ALL_MARTIAL_CODEX_STANCES.map((def) => [def.stanceId, def]));
-
-/**
  * Converts a `SpecialistStanceDefinition` into a `FrameFeatDefinition` entry for the Feat catalog.
  */
 function buildFrameFeatFromStance(s: SpecialistStanceDefinition): FrameFeatDefinition {
@@ -2163,7 +2157,7 @@ function buildFrameFeatFromStance(s: SpecialistStanceDefinition): FrameFeatDefin
     gemSockets: ruleP01GemSockets,
     unlocksDescription: `Requires: ${s.requiredEquipmentLabel}`,
     modifiers: {
-      damageMult: s.passiveModifiers.damageMult,
+      heatVentMult: 1.08,
       armorDurabilityDelta: s.passiveModifiers.stabilityBonusFlat,
       cooldownMult: 0.94,
     },
@@ -2481,7 +2475,15 @@ export function evaluateActiveSpecialistStance(
           : `${chosenStance.stanceName} (${chosenStance.shortTag})`
         : `${chosenStance.stanceName} Standby (Base Moveset Mode)`,
       passiveModifiers: isActive
-        ? chosenStance.passiveModifiers
+        ? {
+            ...chosenStance.passiveModifiers,
+            damageMult: Number(
+              Math.min(
+                1.1,
+                1.0 + Math.max(0, chosenStance.passiveModifiers.damageMult - 1.0) * 0.35
+              ).toFixed(3)
+            ),
+          }
         : NEUTRAL_SPECIALIST_PASSIVE_MODIFIERS,
     };
   }
@@ -2581,28 +2583,6 @@ export function buildActionDefinitionFromStanceOverride(
     ammoCount: override.ammoCount,
     noReload: true,
   };
-}
-
-/**
- * Toggles the pilot's `equipmentSlots.stanceOverrideMode` between `'auto'` (Active Specialist Doctrine)
- * and `'base'` (Base Weapon Moveset).
- * Mutates `state: OrionState` (`state.equipmentSlots.stanceOverrideMode`).
- */
-export function toggleSpecialistStanceMode(
-  state: OrionState,
-  ctx?: { say: (text: string) => void }
-): 'auto' | 'base' {
-  if (!state.equipmentSlots) return 'auto';
-  const current = state.equipmentSlots.stanceOverrideMode === 'base' ? 'base' : 'auto';
-  if (current === 'auto') {
-    return setActiveSpecialistStance(state, 'base', ctx);
-  }
-  const eligible = getEligibleSpecialistStances(state);
-  return setActiveSpecialistStance(
-    state,
-    eligible[0]?.featId || state.equipmentSlots.selectedSpecialistStanceId || 'auto',
-    ctx
-  );
 }
 
 /**

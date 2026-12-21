@@ -886,12 +886,12 @@ export const SUBSYSTEM_GEM_TUNING_TABLE: Record<
     },
     kyanite: {
       delta: {
-        cooldownPct: -0.05,
+        cooldownPct: -0.04,
         shield: 8,
-        reactorCadencePct: 0.12,
+        reactorCadencePct: 0.08,
       },
       weightDelta: 2,
-      summaryText: '+12% Reactor Cadence, -5% Cooldowns, +8 Shield / +2 WT',
+      summaryText: '+8% Reactor Cadence, -4% Cooldowns, +8 Shield / +2 WT',
     },
     charoite: {
       delta: { cooldownPct: -0.04, effectiveWeightDelta: -2, shield: -4 },
@@ -901,70 +901,70 @@ export const SUBSYSTEM_GEM_TUNING_TABLE: Record<
     rubellite: {
       delta: {
         shield: 12,
-        cooldownPct: -0.04,
-        heatVentingPct: -0.03,
-        reactorOutputPct: 0.15,
+        cooldownPct: -0.03,
+        heatVentingPct: -0.04,
+        reactorOutputPct: 0.09,
       },
       weightDelta: 0,
-      summaryText: '+15% Reactor Output (E/cycle), +12 Shield / -3% Heat Venting',
+      summaryText: '+9% Reactor Output (E/cycle), +12 Shield / -4% Heat Venting',
     },
     hematite: {
       delta: {
-        heatVentingPct: 0.1,
+        heatVentingPct: 0.08,
         loadCapacity: 4,
         shield: -4,
-        reactorOutputPct: 0.18,
-        thermalEfficiencyDelta: -0.04,
+        reactorOutputPct: 0.1,
+        thermalEfficiencyDelta: -0.05,
       },
       weightDelta: 3,
-      summaryText: '+18% Output (>50% Heat), +10% Heat Venting / -4% Thermal Eff, +3 WT',
+      summaryText: '+10% Output, +8% Heat Venting / -5% Thermal Eff, -4 Shield, +3 WT',
     },
   },
   optics: {
     moonstone: {
-      delta: { shield: 8, lockAccuracyPct: 0.05, heatVentingPct: -0.02 },
+      delta: { shield: 8, lockAccuracyPct: 0.06, heatVentingPct: -0.02 },
       weightDelta: 0,
-      summaryText: '+8 Shield, +5% Lock Accuracy / -2% Heat Venting',
+      summaryText: '+8 Shield, +6% Lock Accuracy / -2% Heat Venting',
     },
     spinel: {
-      delta: { lockAccuracyPct: 0.07, staggerDamagePct: 0.05, heatVentingPct: -0.02 },
+      delta: { lockAccuracyPct: 0.08, staggerDamagePct: 0.04, heatVentingPct: -0.02 },
       weightDelta: 0,
-      summaryText: '+7% Lock Accuracy, +5% Stagger Dmg / -2% Heat Venting',
+      summaryText: '+8% Lock Accuracy, +4% Stagger Dmg / -2% Heat Venting',
     },
     carnelian: {
-      delta: { staggerDamagePct: 0.09, stability: 4, lockAccuracyPct: -0.03 },
+      delta: { staggerDamagePct: 0.06, stability: 4, lockAccuracyPct: -0.03 },
       weightDelta: 0,
-      summaryText: '+9% Stagger Dmg, +4 Stability / -3% Lock Accuracy',
+      summaryText: '+6% Stagger Dmg, +4 Stability / -3% Lock Accuracy',
     },
     titanite: {
-      delta: { shield: 6, lockAccuracyPct: 0.06, heatVentingPct: -0.02 },
+      delta: { shield: 6, lockAccuracyPct: 0.07, heatVentingPct: -0.02 },
       weightDelta: 0,
-      summaryText: '+6 Shield, +6% Lock Accuracy / -2% Heat Venting',
+      summaryText: '+6 Shield, +7% Lock Accuracy / -2% Heat Venting',
     },
     demantoid: {
-      delta: { cooldownPct: -0.06, lockAccuracyPct: 0.05, staggerDamagePct: -0.03 },
+      delta: { cooldownPct: -0.05, lockAccuracyPct: 0.06, staggerDamagePct: -0.03 },
       weightDelta: 0,
-      summaryText: '-6% Cooldowns, +5% Lock Accuracy / -3% Stagger Dmg',
+      summaryText: '-5% Cooldowns, +6% Lock Accuracy / -3% Stagger Dmg',
     },
     kyanite: {
-      delta: { lightRadius: 0.6, lockAccuracyPct: 0.08, stability: -2 },
+      delta: { lightRadius: 0.7, lockAccuracyPct: 0.09, stability: -2 },
       weightDelta: 0,
-      summaryText: '+0.6 Light, +8% Lock Accuracy / -2 Stability',
+      summaryText: '+0.7 Light, +9% Lock Accuracy / -2 Stability',
     },
     charoite: {
-      delta: { lightRadius: 0.6, staggerDamagePct: 0.08, stability: -3 },
+      delta: { lightRadius: 0.7, staggerDamagePct: 0.06, stability: -3 },
       weightDelta: 0,
-      summaryText: '+0.6 Light, +8% Stagger Dmg / -3 Stability',
+      summaryText: '+0.7 Light, +6% Stagger Dmg / -3 Stability',
     },
     rubellite: {
-      delta: { staggerDamagePct: 0.08, cooldownPct: -0.04, stability: -2 },
+      delta: { staggerDamagePct: 0.05, cooldownPct: -0.04, stability: -2 },
       weightDelta: 0,
-      summaryText: '+8% Stagger Dmg, -4% Cooldowns / -2 Stability',
+      summaryText: '+5% Stagger Dmg, -4% Cooldowns / -2 Stability',
     },
     hematite: {
-      delta: { lockAccuracyPct: 0.06, heatVentingPct: 0.04, shield: -3 },
+      delta: { lockAccuracyPct: 0.07, heatVentingPct: 0.04, shield: -3 },
       weightDelta: 0,
-      summaryText: '+6% Lock Accuracy, +4% Heat Venting / -3 Shield',
+      summaryText: '+7% Lock Accuracy, +4% Heat Venting / -3 Shield',
     },
   },
 };
@@ -997,6 +997,7 @@ export function findHardwareItemByNameOrId(
   options?: {
     reactorFamily?: string | null;
     prismaticUniversalAffinity?: boolean;
+    priorChassisGemCounts?: Partial<Record<GemId, number>>;
   }
 ): CanonicalHardwareItemDefinition | undefined {
   if (!nameOrId) return undefined;
@@ -1033,6 +1034,7 @@ export function findHardwareItemByNameOrId(
       {
         reactorFamily: options?.reactorFamily,
         prismaticUniversalAffinity: options?.prismaticUniversalAffinity,
+        priorChassisGemCounts: options?.priorChassisGemCounts,
       }
     );
 
@@ -1311,6 +1313,13 @@ export function resolveEquippedHardwareStats(state: OrionState): {
   parryWindowBonusSec: number;
   supportRepairPowerMult: number;
   armorRepairEfficiencyMult: number;
+  dashIFrameBonusSec: number;
+  guardMitigationBonusPct: number;
+  armorHeatCostMult: number;
+  energyCapacityPctBonus: number;
+  thermalLockoutDurationMult: number;
+  parryShieldRestoreBonus: number;
+  parryEnergyRestoreBonus: number;
   effectiveWeightDelta: number;
   prismaticUniversalAffinity: boolean;
   enablesInertiaHud: boolean;
@@ -1356,21 +1365,36 @@ export function resolveEquippedHardwareStats(state: OrionState): {
   const reactorFamily: 'Ichor' | 'Mana' | 'Ether' =
     equippedReactorItem?.reactorFamily || state.reactor || fallbackProfile.reactor || 'Ichor';
 
+  // Track cumulative gem counts across Plating -> Head -> Arms for the chassis-wide duplicate taper
+  const chassisArmorGemCounts: Partial<Record<GemId, number>> = {};
+  const recordArmorGemCounts = (item?: CanonicalHardwareItemDefinition) => {
+    const details = item?.socketEvalResult?.socketDetails;
+    if (!details) return;
+    for (const d of details) {
+      chassisArmorGemCounts[d.gemId] = (chassisArmorGemCounts[d.gemId] ?? 0) + 1;
+    }
+  };
+
   // Evaluate Core Frame first to detect Prismatic Core Triad (`prismaticUniversalAffinity`)
   const equippedTorsoItem = findHardwareItemByNameOrId(state.equipmentSlots?.plating, {
     reactorFamily,
     prismaticUniversalAffinity: false,
+    priorChassisGemCounts: { ...chassisArmorGemCounts },
   });
+  recordArmorGemCounts(equippedTorsoItem);
   const prismaticUniversalAffinity =
     equippedTorsoItem?.socketEvalResult?.activeCombo?.id === 'prismatic_core';
 
   const equippedHeadItem = findHardwareItemByNameOrId(state.equipmentSlots?.head, {
     reactorFamily,
     prismaticUniversalAffinity,
+    priorChassisGemCounts: { ...chassisArmorGemCounts },
   });
+  recordArmorGemCounts(equippedHeadItem);
   const equippedArmsItem = findHardwareItemByNameOrId(state.equipmentSlots?.arms, {
     reactorFamily,
     prismaticUniversalAffinity,
+    priorChassisGemCounts: { ...chassisArmorGemCounts },
   });
 
   const equippedOpticsItem = findHardwareItemByNameOrId(state.equipmentSlots?.headOptics);
@@ -1499,9 +1523,11 @@ export function resolveEquippedHardwareStats(state: OrionState): {
     equippedArmsItem?.baseModifiers
   );
 
-  // §6.1 Step 5: Global Clamp on cumulative combat tempo and stride speed modifiers to [0.70, 1.30]
+  // §6.1 Step 5: Global Clamps on cumulative tempo, stride speed, cooldown, and hardware stagger stacking
   moveSpeedMult = Math.max(0.7, Math.min(1.3, moveSpeedMult));
   tellDurationMult = Math.max(0.7, Math.min(1.3, tellDurationMult));
+  cooldownMult = Math.max(0.78, Math.min(1.3, cooldownMult));
+  staggerDamageMult = Math.max(0.85, Math.min(1.22, staggerDamageMult));
 
   const activeArmorCombos: Array<{
     slot: 'plating' | 'head' | 'arms';
@@ -1525,6 +1551,16 @@ export function resolveEquippedHardwareStats(state: OrionState): {
       combo: equippedArmsItem.socketEvalResult.activeCombo,
     });
   }
+
+  // Tier 3 Armor Triad Combat Payoffs
+  const hasIchorCrucibleTriad = activeArmorCombos.some((c) => c.combo.id === 'ichor_crucible');
+  const hasManaSanctuaryTriad = activeArmorCombos.some((c) => c.combo.id === 'mana_sanctuary');
+  const hasEtherAstralTriad = activeArmorCombos.some((c) => c.combo.id === 'ether_astral');
+  const hasPrismaticCoreTriad = activeArmorCombos.some((c) => c.combo.id === 'prismatic_core');
+
+  const thermalLockoutDurationMult = hasIchorCrucibleTriad ? 0.85 : 1.0;
+  const parryShieldRestoreBonus = hasManaSanctuaryTriad ? 10 : 0;
+  const parryEnergyRestoreBonus = hasPrismaticCoreTriad ? 4 : 0;
 
   const enablesInertiaHud = Boolean(
     equippedSensoryB?.enablesInertiaHud ||
@@ -1561,9 +1597,14 @@ export function resolveEquippedHardwareStats(state: OrionState): {
     equippedReactorLoader?.maxEnergyDelta ??
     equippedReactorLoader?.subSystemModifiers?.maxEnergyDelta ??
     0;
+  const energyCapacityPctBonus = Math.max(
+    -0.25,
+    Math.min(0.35, combinedExteriorModifiers.energyCapacityPct ?? 0)
+  );
+  const rawMaxEnergy = storageMaxEnergy + reactorGemEnergyBonus + loaderEnergyDelta;
   const maxEnergy = Math.max(
     40,
-    storageMaxEnergy + reactorGemEnergyBonus + loaderEnergyDelta
+    Math.round(rawMaxEnergy * (1 + energyCapacityPctBonus))
   );
   const maxDischargePerSec = equippedReactorDischarge?.maxDischargePerSec ?? 35;
 
@@ -1595,11 +1636,20 @@ export function resolveEquippedHardwareStats(state: OrionState): {
       1 + (equippedReactorItem?.subSystemModifiers?.activeLoadingPulsePct ?? 0)
     ).toFixed(3)
   );
+  const rawDashEnergyCostMult =
+    (1 + (equippedReactorItem?.subSystemModifiers?.dashEnergyCostMultDelta ?? 0)) *
+    (hasEtherAstralTriad ? 0.85 : 1.0);
   const dashEnergyCostMult = Number(
-    Math.max(
-      0.4,
-      1 + (equippedReactorItem?.subSystemModifiers?.dashEnergyCostMultDelta ?? 0)
-    ).toFixed(3)
+    Math.max(0.45, rawDashEnergyCostMult).toFixed(3)
+  );
+  const dashIFrameBonusSec = Number(
+    Math.max(0, Math.min(0.12, combinedExteriorModifiers.dashIFrameSec ?? 0)).toFixed(3)
+  );
+  const guardMitigationBonusPct = Number(
+    Math.max(-0.15, Math.min(0.25, combinedExteriorModifiers.guardMitigationPct ?? 0)).toFixed(3)
+  );
+  const armorHeatCostMult = Number(
+    Math.max(0.75, Math.min(1.25, 1 + (combinedExteriorModifiers.heatCostPct ?? 0))).toFixed(3)
   );
 
   return {
@@ -1631,13 +1681,22 @@ export function resolveEquippedHardwareStats(state: OrionState): {
     shieldRechargeDelayMult: Number(
       Math.max(0.4, 1 + (combinedExteriorModifiers.shieldRechargeDelayPct ?? 0)).toFixed(3)
     ),
-    parryWindowBonusSec: combinedExteriorModifiers.parryWindowSec ?? 0,
+    parryWindowBonusSec: Number(
+      Math.max(0, Math.min(0.12, combinedExteriorModifiers.parryWindowSec ?? 0)).toFixed(3)
+    ),
     supportRepairPowerMult: Number(
-      (1 + (combinedExteriorModifiers.supportRepairPowerPct ?? 0)).toFixed(3)
+      Math.max(0.75, Math.min(1.45, 1 + (combinedExteriorModifiers.supportRepairPowerPct ?? 0))).toFixed(3)
     ),
     armorRepairEfficiencyMult: Number(
-      (1 + (combinedExteriorModifiers.armorRepairEfficiencyPct ?? 0)).toFixed(3)
+      Math.max(0.75, Math.min(1.45, 1 + (combinedExteriorModifiers.armorRepairEfficiencyPct ?? 0))).toFixed(3)
     ),
+    dashIFrameBonusSec,
+    guardMitigationBonusPct,
+    armorHeatCostMult,
+    energyCapacityPctBonus,
+    thermalLockoutDurationMult,
+    parryShieldRestoreBonus,
+    parryEnergyRestoreBonus,
     effectiveWeightDelta: combinedExteriorModifiers.effectiveWeightDelta ?? 0,
     prismaticUniversalAffinity,
     enablesInertiaHud,

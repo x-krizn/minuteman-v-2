@@ -478,11 +478,6 @@ export const room3Neg2FenWatchBridge: RoomDefinition = {
 };
 
 /**
- * Retired legacy West Cathedral Sub-Vault room list (replaced by the 4-Floor Cathedral Undercroft `dng_undercroft` leading into `2,1`).
- */
-export const WEST_CATHEDRAL_MINI_DUNGEON_ROOMS: RoomDefinition[] = [];
-
-/**
  * Canonical database definition for `room21LadyOfTheLakeArena` (`Undercroft Abyss · Lady of the Lake Sanctum`, id `'room_2_1_lady_of_the_lake_arena'`, coord `"2,1"`, scope `'local'`, safety tier `'abyss'`).
  * Dedicated 40x30 tile (640x480 px) flooded amphitheater boss arena at the base of the 4-Floor Cathedral Undercroft (`und_f1_r1`..`und_f4_r2` -> `2,1`). Dynamically checks the player's inventory for the 3 Bog Knight Relics (`bedivere_relic_chalice`, `bedivere_relic_spur`, `bedivere_relic_dew`) before manifesting **The Lady of the Lake**, who awards **The Scabbard of Avalon** (`scabbard_of_avalon`) on first victory.
  */

@@ -197,6 +197,22 @@ export interface ResolvedWeaponModificationProfile {
     component: WeaponComponentMod | null;
     socketedGems: Array<GemId | null>;
   }>;
+  /** Bonus multiplier against truly staggered enemies from weapon gems/mods (`1.0 + sum(staggerDamageMultDelta)`) */
+  staggerDamageMultiplier: number;
+  /** Presence gained on hit from weapon gems (`Carnelian: Siege Sunder`) */
+  presenceGainOnHit: number;
+  /** Layer 1 Shield restored on Guard/Skill Hit (`Titanite: Aegis Anchor`) */
+  shieldRestoreOnSkillHit: number;
+  /** Layer 2 Armor Durability restored on kill (`Hematite: Thermal Siphon`) */
+  armorRestoreOnKill: number;
+  /** Stride speed multiplier from weapon gems/mods (`Titanite` trade-off) */
+  moveSpeedMultiplier: number;
+  /** Extra skill cooldown multiplier penalty/bonus from weapon gems (`Hematite` trade-off) */
+  gemCooldownMultiplier: number;
+  /** Count of distinct gemstone colors socketed across the weapon */
+  distinctGemColorCount: number;
+  /** Active Weapon Harmonic Diversity bonus label when 2+ distinct colors are socketed */
+  harmonicDiversityBonusLabel: string | null;
   /** Aggregated stat modifier bundle for combat and UI consumers */
   statModifiers: {
     weightDelta: number;
@@ -248,6 +264,12 @@ export interface ResolvedWeaponModificationProfile {
     projectileVelocityMultiplier: number;
     upkeepMultiplier: number;
     actionEnergyCostMultiplier: number;
+    staggerDamageMultiplier: number;
+    presenceGainOnHit: number;
+    shieldRestoreOnSkillHit: number;
+    armorRestoreOnKill: number;
+    moveSpeedMultiplier: number;
+    gemCooldownMultiplier: number;
   };
 }
 
@@ -261,16 +283,34 @@ export interface WeaponComponentValidationResult {
   conflictingBehavioralSlotIndex: 0 | 1 | 2 | null;
 }
 
+/**
+ * Per-weapon duplicate gemstone diminishing returns curve (`1st = 100%, 2nd = 65%, 3rd = 35%, 4th+ = 20%`).
+ * Applied to both positive effects and drawbacks across all component & resonance sockets on a single weapon.
+ */
+export const WEAPON_GEM_DUPLICATE_CURVE: readonly [number, number, number, number] = [
+  1.0, 0.65, 0.35, 0.2,
+];
+
+/**
+ * Returns the diminishing return scalar for the `occurrenceIndex`-th copy (`0`-indexed) of a gem color on a weapon.
+ */
+export function getWeaponGemDuplicateScalar(occurrenceIndex: number): number {
+  if (occurrenceIndex <= 0) return WEAPON_GEM_DUPLICATE_CURVE[0];
+  if (occurrenceIndex === 1) return WEAPON_GEM_DUPLICATE_CURVE[1];
+  if (occurrenceIndex === 2) return WEAPON_GEM_DUPLICATE_CURVE[2];
+  return WEAPON_GEM_DUPLICATE_CURVE[3];
+}
+
 const GEM_SOCKET_WEIGHT_DELTA: Record<GemId, number> = {
-  moonstone: 1,
-  spinel: 2,
-  carnelian: 3,
-  titanite: 2,
-  demantoid: 1,
-  kyanite: 1,
+  moonstone: 2,
+  spinel: 4,
+  carnelian: 6,
+  titanite: 5,
+  demantoid: 2,
+  kyanite: 2,
   charoite: -2,
-  rubellite: 2,
-  hematite: 2,
+  rubellite: 4,
+  hematite: 4,
 };
 
 /**
@@ -854,6 +894,12 @@ export function resolveWeaponModificationProfile(
   let projectileVelocityMultDelta = 0;
   let upkeepMultDelta = 0;
   let actionEnergyCostMultDelta = 0;
+  let staggerDamageMultDelta = 0;
+  let presenceGainOnHit = 0;
+  let shieldRestoreOnSkillHit = 0;
+  let armorRestoreOnKill = 0;
+  let moveSpeedMultDelta = 0;
+  let gemCooldownMultDelta = 0;
 
   let effectiveAction1Mode: Action1Mode = baseAction1Mode;
   let behavioralOverride: Action1Override | null = null;
@@ -968,11 +1014,13 @@ export function resolveWeaponModificationProfile(
         break;
       case 'n60_limitanei_spatha':
       case 'n12_plumbata_pod':
-        bcuMultDelta += 0.15;
+        bcuMultDelta += 0.06;
+        thrPierceDelta += 3;
+        swapSpeedMultDelta += 0.08;
         break;
       case 'm450_arbalest_greatbow':
         thrPierceDelta += 6;
-        heatVentOnHit += 3;
+        heatVentOnHit += 2;
         break;
       case 'm10_bodkin_quiver':
         drawTimeMultDelta -= 0.1;
@@ -997,7 +1045,7 @@ export function resolveWeaponModificationProfile(
       case 'hl110_dawnblade':
       case 'ti350_radiant_corona':
         heatVentOnHit += 2;
-        heatVentOnBlock += 5;
+        heatVentOnBlock += 4;
         break;
       case 's9_turbine_odachi':
         lungeMultDelta += 0.25;
@@ -1011,7 +1059,7 @@ export function resolveWeaponModificationProfile(
         break;
       case 's6_phantom_messer':
       case 'vx10_eclipse_disc':
-        heatVentOnBlock += 5;
+        heatVentOnBlock += 4;
         parryWindowBonusSec += 0.05;
         break;
       case 's2_turbine_khopesh':
@@ -1025,7 +1073,7 @@ export function resolveWeaponModificationProfile(
       case 'sv22_stiletto_spatha':
       case 's5_whisper_cinquedea':
         thrPierceDelta += 5;
-        heatVentOnHit += 3;
+        heatVentOnHit += 2;
         parryWindowBonusSec += 0.05;
         break;
       case 'm300_cantabrian_recurve':
@@ -1038,11 +1086,12 @@ export function resolveWeaponModificationProfile(
         shieldDmgMultDelta += 0.2;
         break;
       case 'b55_skjaldborg_axe':
-        heatVentOnHit += 5;
+        heatVentOnHit += 3;
+        stabilityDelta += 4;
         break;
       case 'b80_doppelsoldner_greatsword':
         impulseMultDelta += 0.25;
-        heatVentOnHit += 4;
+        heatVentOnHit += 3;
         break;
       case 'm350_mauler':
       case 'ln1200_avalanche':
@@ -1052,7 +1101,9 @@ export function resolveWeaponModificationProfile(
       case 'wz310_aether_spatha':
       case 'wz450_sparkstrike':
       case 'arc_conductor':
-        bcuMultDelta += 0.15;
+        bcuMultDelta += 0.06;
+        shieldDmgMultDelta += 0.15;
+        actionEnergyCostMultDelta -= 0.1;
         break;
       case 'cl210_sanctum_mace':
       case 'cl150_ward_mote':
@@ -1064,12 +1115,13 @@ export function resolveWeaponModificationProfile(
         cleaveArcMultDelta += 0.2;
         break;
       case 'sr440_shadowfang':
-        thrPierceDelta += 6;
-        bcuMultDelta += 0.2;
+        thrPierceDelta += 5;
+        staggerDamageMultDelta += 0.1;
+        bcuMultDelta += 0.06;
         break;
       case 'wz800_arclight_cannon':
         durShredMultDelta += 0.2;
-        heatCostMultDelta -= 0.15;
+        heatCostMultDelta -= 0.12;
         break;
       case 'b25_brushcutter':
         rangedImpulseMultDelta += 0.2;
@@ -1079,41 +1131,65 @@ export function resolveWeaponModificationProfile(
         cleaveArcMultDelta += 0.2;
         break;
       case 'cl500_absolution':
-        heatVentOnHit += 3;
-        bcuMultDelta += 0.12;
+        heatVentOnHit += 2;
+        shieldDmgMultDelta += 0.12;
+        bcuMultDelta += 0.06;
         break;
     }
   }
 
-  // Apply resonance modifiers from Gemstones (1G Factory Resonance Gem + Gems socketed inside open-domain components)
+  // Apply resonance modifiers from Gemstones with Per-Weapon Duplicate Diminishing Returns (`[1.0, 0.65, 0.35, 0.20]`)
   const isEnergyProjector = baseDef?.shieldClass === 'advanced_energy';
   const isPhysicalShield =
     baseDef?.shieldClass === 'physical' ||
     (weaponClass === 'Shields' && !isEnergyProjector);
+  const isRunningHot = (state?.heat ?? 0) >= (state?.maxHeat ?? 100) * 0.6;
+  const gemOccurrenceCount: Partial<Record<GemId, number>> = {};
 
   for (const g of socketedGems) {
-    weightDelta += GEM_SOCKET_WEIGHT_DELTA[g] ?? 0;
+    const occurrenceIndex = gemOccurrenceCount[g] ?? 0;
+    gemOccurrenceCount[g] = occurrenceIndex + 1;
+    const scale = getWeaponGemDuplicateScalar(occurrenceIndex);
+
+    weightDelta += Math.round((GEM_SOCKET_WEIGHT_DELTA[g] ?? 0) * scale);
+
     if (isEnergyProjector) {
       // v2.1 §5.2.3: Gemstone Sockets in Energy Shield Projectors (slot3)
       switch (g) {
         case 'moonstone':
-          energyShieldPoolDelta += 14;
-          chargeRateMultDelta += 0.08;
+          energyShieldPoolDelta += Math.round(14 * scale);
+          chargeRateMultDelta += 0.08 * scale;
           break;
         case 'titanite':
-          energyShieldPoolDelta += 16;
-          postCooldownSnapDelta += 0.05;
+          energyShieldPoolDelta += Math.round(16 * scale);
+          postCooldownSnapDelta += 0.05 * scale;
           break;
         case 'demantoid':
           heatRechargeRatioOverride = Math.max(heatRechargeRatioOverride ?? 4, 5);
           break;
         case 'hematite':
-          chargeHeatGeneratedMultDelta -= 0.25;
-          chargeRateMultDelta -= 0.1;
+          chargeHeatGeneratedMultDelta -= 0.22 * scale;
+          chargeRateMultDelta -= 0.1 * scale;
           break;
         case 'kyanite':
-          energyShieldPoolDelta += 18;
-          breakCooldownSecDelta += 1;
+          energyShieldPoolDelta += Math.round(18 * scale);
+          breakCooldownSecDelta += occurrenceIndex === 0 ? 1 : 0;
+          break;
+        case 'spinel':
+          chargeRateMultDelta += 0.1 * scale;
+          heatPerHitAbsorbedDelta += Math.max(1, Math.round(1 * scale));
+          break;
+        case 'carnelian':
+          stabilityDelta += Math.round(4 * scale);
+          moveSpeedMultDelta -= 0.02 * scale;
+          break;
+        case 'charoite':
+          swapSpeedMultDelta += 0.08 * scale;
+          energyShieldPoolDelta -= Math.round(8 * scale);
+          break;
+        case 'rubellite':
+          actionEnergyCostMultDelta -= 0.08 * scale;
+          heatCostMultDelta += 0.06 * scale;
           break;
         default:
           break;
@@ -1124,91 +1200,164 @@ export function resolveWeaponModificationProfile(
       // v2.1 §5.2.2: Gemstone Sockets in Physical Shields (slot2 / slot1)
       switch (g) {
         case 'moonstone':
-          guardPostureDelta += 15;
-          bcuMultDelta -= 0.04;
+          guardPostureDelta += Math.round(15 * scale);
+          shieldRegenDebuffSec = Math.max(
+            shieldRegenDebuffSec,
+            Number((2.5 * scale).toFixed(2))
+          );
+          bcuMultDelta -= 0.03 * scale;
           break;
         case 'titanite':
-          activeGuardDisruptionDelta += 2;
-          guardBreakStunMultDelta -= 0.12;
-          stabilityDelta += 2;
+          activeGuardDisruptionDelta += Math.round(2 * scale);
+          guardBreakStunMultDelta -= 0.12 * scale;
+          stabilityDelta += Math.round(3 * scale);
+          parryWindowBonusSec += 0.03 * scale;
+          shieldRestoreOnSkillHit += Math.round(3 * scale);
+          moveSpeedMultDelta -= 0.03 * scale;
           break;
         case 'demantoid':
-          heatVentOnBlock += 1;
+          heatVentOnBlock += Number((1.5 * scale).toFixed(2));
+          heatCostMultDelta -= 0.06 * scale;
           break;
         case 'hematite':
-          shieldDurabilityDelta += 12;
-          armorRatingDelta += 1;
+          shieldDurabilityDelta += Math.round(12 * scale);
+          armorRatingDelta += occurrenceIndex === 0 ? 1 : 0;
+          tempoDelta -= 0.03 * scale;
           break;
         case 'kyanite':
-          bcuMultDelta += 0.06;
-          heatCostMultDelta += 0.04;
+          projectileVelocityMultDelta += 0.1 * scale;
+          actionEnergyCostMultDelta -= 0.08 * scale;
+          heatCostMultDelta += 0.05 * scale;
           break;
         case 'carnelian':
-          durShredMultDelta += 0.1;
-          impulseMultDelta += 0.1;
-          tempoDelta -= 0.04;
+          durShredMultDelta += 0.1 * scale;
+          impulseMultDelta += 0.1 * scale;
+          presenceGainOnHit += Math.round(10 * scale);
+          tempoDelta -= 0.05 * scale;
           break;
         case 'charoite':
-          tempoDelta += 0.05;
-          impulseMultDelta -= 0.06;
+          tempoDelta += 0.05 * scale;
+          staggerDamageMultDelta += 0.08 * scale;
+          impulseMultDelta -= 0.08 * scale;
+          break;
+        case 'spinel':
+          bcuMultDelta += 0.04 * scale;
+          if (isRunningHot) {
+            impulseMultDelta += 0.1 * scale;
+            tempoDelta += 0.05 * scale;
+          }
+          heatCostMultDelta += 0.08 * scale;
+          break;
+        case 'rubellite':
+          bcuMultDelta += 0.04 * scale;
+          cleaveArcMultDelta += 0.08 * scale;
+          heatCostMultDelta += 0.08 * scale;
           break;
         default:
           break;
       }
       continue;
     }
+
+    // Standard Weapon & Auxiliary 9-Gemstone Behavioral Matrix (with Duplicate Diminishing Returns)
     switch (g) {
       case 'moonstone':
-        shieldDmgMultDelta += 0.08;
-        bcuMultDelta -= 0.03;
+        // Barrier Breaker: shreds Layer 1 shields & suppresses shield regen
+        shieldDmgMultDelta += 0.14 * scale;
+        shieldRegenDebuffSec = Math.max(
+          shieldRegenDebuffSec,
+          Number((2.5 * scale).toFixed(2))
+        );
+        bcuMultDelta -= 0.03 * scale;
         break;
       case 'spinel':
-        bcuMultDelta += (state?.heat ?? 0) >= 50 ? 0.12 : 0.08;
-        heatCostMultDelta += 0.08;
+        // Thermal Surge: modest BCU + Running-Hot (>=60% Heat) tempo & impulse surge
+        bcuMultDelta += 0.04 * scale;
+        if (isRunningHot) {
+          tempoDelta += 0.06 * scale;
+          impulseMultDelta += 0.08 * scale;
+          rangedImpulseMultDelta += 0.08 * scale;
+        }
+        heatCostMultDelta += 0.08 * scale;
         break;
       case 'carnelian':
-        durShredMultDelta += 0.1;
-        impulseMultDelta += 0.1;
-        rangedImpulseMultDelta += 0.1;
-        tempoDelta -= 0.04;
+        // Siege Sunder: armor shred, posture impulse, and Presence pressure
+        durShredMultDelta += 0.1 * scale;
+        impulseMultDelta += 0.1 * scale;
+        rangedImpulseMultDelta += 0.1 * scale;
+        presenceGainOnHit += Math.round(10 * scale);
+        tempoDelta -= 0.05 * scale;
         if (
           weaponClass === 'Blades: Straight' ||
           weaponClass === 'Blades: Curved' ||
           weaponClass === 'Impact & Axes' ||
           weaponClass === 'Spears'
         ) {
-          upkeepMultDelta -= 0.15;
+          upkeepMultDelta -= 0.12 * scale;
         }
         break;
       case 'titanite':
-        stabilityDelta += 2;
+        // Aegis Anchor: stability, Timed Parry window, and shield pulse on skill/guard hits
+        stabilityDelta += Math.round(3 * scale);
+        parryWindowBonusSec += 0.03 * scale;
+        shieldRestoreOnSkillHit += Math.round(3 * scale);
+        moveSpeedMultDelta -= 0.03 * scale;
         break;
       case 'demantoid':
-        heatCostMultDelta -= 0.1;
-        upkeepMultDelta -= 0.1;
-        projectileVelocityMultDelta -= 0.04;
+        // Cryo Conduit: cooler skills & reduced upkeep at velocity/impulse cost
+        heatCostMultDelta -= 0.08 * scale;
+        upkeepMultDelta -= 0.12 * scale;
+        projectileVelocityMultDelta -= 0.05 * scale;
+        impulseMultDelta -= 0.04 * scale;
         break;
       case 'kyanite':
-        projectileVelocityMultDelta += 0.1;
-        rangeMultDelta += 0.08;
-        actionEnergyCostMultDelta -= 0.1;
-        heatCostMultDelta += 0.05;
+        // Prism Accelerator: faster shots, longer reach, lower burst energy cost
+        projectileVelocityMultDelta += 0.12 * scale;
+        rangeMultDelta += 0.08 * scale;
+        actionEnergyCostMultDelta -= 0.08 * scale;
+        heatCostMultDelta += 0.06 * scale;
         break;
       case 'charoite':
-        tempoDelta += 0.05;
-        impulseMultDelta -= 0.06;
+        // Opportunist Edge: true-stagger punish, tempo agility, and lighter mass
+        staggerDamageMultDelta += 0.1 * scale;
+        tempoDelta += 0.05 * scale;
+        impulseMultDelta -= 0.08 * scale;
+        rangedImpulseMultDelta -= 0.06 * scale;
         break;
       case 'rubellite':
-        bcuMultDelta += 0.08;
-        heatCostMultDelta += 0.08;
+        // Aether Echo: modest BCU, +1 internal ammo (first copy), wider cleave/blast & caster efficiency
+        bcuMultDelta += 0.04 * scale;
+        if (occurrenceIndex === 0) {
+          internalAmmoDelta += 1;
+        }
+        cleaveArcMultDelta += 0.08 * scale;
+        heatCostMultDelta += 0.08 * scale;
         if (weaponClass === 'Casters') {
-          actionEnergyCostMultDelta -= 0.12;
+          actionEnergyCostMultDelta -= 0.1 * scale;
         }
         break;
       case 'hematite':
-        heatVentOnHit += 2;
-        tempoDelta -= 0.04;
+        // Thermal Siphon: active hit cooling + armor mend on kill at tempo/cooldown cost
+        heatVentOnHit += Number((1.5 * scale).toFixed(2));
+        armorRestoreOnKill += Math.round(3 * scale);
+        tempoDelta -= 0.04 * scale;
+        gemCooldownMultDelta += 0.05 * scale;
         break;
+    }
+  }
+
+  // Weapon Harmonic Diversity Bonus: reward mixing distinct gem colors instead of mono-stacking
+  const distinctGemColorCount = new Set(socketedGems).size;
+  let harmonicDiversityBonusLabel: string | null = null;
+  if (distinctGemColorCount >= 2) {
+    heatVentOnBlock += 1;
+    swapSpeedMultDelta += 0.06;
+    harmonicDiversityBonusLabel =
+      distinctGemColorCount >= 3
+        ? 'Harmonic Triad (+1 Parry Vent, +6% Swap Speed, +2 Stability)'
+        : 'Harmonic Pair (+1 Parry Vent, +6% Swap Speed)';
+    if (distinctGemColorCount >= 3) {
+      stabilityDelta += 2;
     }
   }
 
@@ -1266,10 +1415,10 @@ export function resolveWeaponModificationProfile(
     ),
     stabilityDelta,
     heatPerActionDelta,
-    heatCostMultiplier: Number(Math.max(0.4, 1 + heatCostMultDelta).toFixed(2)),
-    heatVentOnHit,
-    heatVentOnBlock,
-    parryWindowBonusSec: Number(parryWindowBonusSec.toFixed(3)),
+    heatCostMultiplier: Number(Math.max(0.65, 1 + heatCostMultDelta).toFixed(2)),
+    heatVentOnHit: Number(Math.min(5.5, heatVentOnHit).toFixed(2)),
+    heatVentOnBlock: Number(Math.min(10, heatVentOnBlock).toFixed(2)),
+    parryWindowBonusSec: Number(Math.min(0.12, parryWindowBonusSec).toFixed(3)),
     swapTimeMultiplier: Number(
       Math.max(0.7, Math.min(1.3, 1 - swapSpeedMultDelta)).toFixed(2)
     ),
@@ -1279,11 +1428,15 @@ export function resolveWeaponModificationProfile(
     cleaveArcMultiplier: Number(
       Math.max(0.5, 1 + cleaveArcMultDelta).toFixed(2)
     ),
-    bcuDamageMultiplier: Number(Math.max(0.35, 1 + bcuMultDelta).toFixed(2)),
-    finisherBcuMultiplier: Number(
-      Math.max(0.5, 1 + finisherBcuMultDelta).toFixed(2)
+    bcuDamageMultiplier: Number(
+      Math.max(0.35, Math.min(1.25, 1 + bcuMultDelta)).toFixed(2)
     ),
-    step1BcuMultiplier: Number(Math.max(0.5, 1 + step1BcuMultDelta).toFixed(2)),
+    finisherBcuMultiplier: Number(
+      Math.max(0.5, Math.min(1.25, 1 + finisherBcuMultDelta)).toFixed(2)
+    ),
+    step1BcuMultiplier: Number(
+      Math.max(0.5, Math.min(1.2, 1 + step1BcuMultDelta)).toFixed(2)
+    ),
     lungeDistanceMultiplier: Number(
       Math.max(0.5, 1 + lungeMultDelta).toFixed(2)
     ),
@@ -1326,10 +1479,22 @@ export function resolveWeaponModificationProfile(
       Math.max(0.5, 1 + projectileVelocityMultDelta).toFixed(2)
     ),
     upkeepMultiplier: Number(
-      Math.max(0.3, 1 + upkeepMultDelta).toFixed(2)
+      Math.max(0.5, 1 + upkeepMultDelta).toFixed(2)
     ),
     actionEnergyCostMultiplier: Number(
-      Math.max(0.3, 1 + actionEnergyCostMultDelta).toFixed(2)
+      Math.max(0.5, 1 + actionEnergyCostMultDelta).toFixed(2)
+    ),
+    staggerDamageMultiplier: Number(
+      Math.max(0.8, Math.min(1.25, 1 + staggerDamageMultDelta)).toFixed(2)
+    ),
+    presenceGainOnHit: Math.min(25, presenceGainOnHit),
+    shieldRestoreOnSkillHit: Math.min(10, shieldRestoreOnSkillHit),
+    armorRestoreOnKill: Math.min(10, armorRestoreOnKill),
+    moveSpeedMultiplier: Number(
+      Math.max(0.85, Math.min(1.15, 1 + moveSpeedMultDelta)).toFixed(3)
+    ),
+    gemCooldownMultiplier: Number(
+      Math.max(0.85, Math.min(1.25, 1 + gemCooldownMultDelta)).toFixed(3)
     ),
   };
 
@@ -1391,6 +1556,8 @@ export function resolveWeaponModificationProfile(
     volleyBonusCount,
     comboStepCountOverride,
     secondaryProjectile,
+    distinctGemColorCount,
+    harmonicDiversityBonusLabel,
     ...resolvedStatModifiers,
     statModifiers: resolvedStatModifiers,
   };

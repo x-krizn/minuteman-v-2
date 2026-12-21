@@ -2118,7 +2118,13 @@ export function consumePlayerEnergy(
         const excessE = projectedDischarge - sys.maxDischargePerSec;
         const surgeHeat = excessE * (sys.overcurrentHeatPerExcessE || 1.5);
         state.heat = Math.min(state.maxHeat, state.heat + surgeHeat);
-        state.heatDecayDelayTimer = Math.max(state.heatDecayDelayTimer || 0, 0.45);
+        state.heatDecayDelayTimer = Math.max(
+          state.heatDecayDelayTimer || 0,
+          HEAT_DECAY_DELAY_SEC
+        );
+        if (state.heat >= state.maxHeat) {
+          triggerThermalLockout(state, options?.ctx);
+        }
         options?.ctx?.spawnParticles(
           state.x,
           state.y,
@@ -2181,6 +2187,105 @@ export function consumePlayerEnergy(
 }
 
 /**
+ * Post-action cooling pause in seconds (`1.25s`) before passive thermal venting resumes.
+ * Prevents Heat from automatically disappearing between consecutive normal swings or dashes.
+ */
+export const HEAT_DECAY_DELAY_SEC = 1.25;
+
+/**
+ * Forced Reactor Thermal Lockout duration in seconds (`2.6s`) when Heat reaches `100%`.
+ */
+export const THERMAL_LOCKOUT_DURATION_SEC = 2.6;
+
+/**
+ * Heat fraction (`35%`) that must be vented below before Thermal Lockout clears automatically.
+ */
+export const THERMAL_LOCKOUT_CLEAR_HEAT_PCT = 0.35;
+
+/**
+ * Heat fraction (`60%`) at which the pilot enters the Running Hot warning band.
+ */
+export const THERMAL_RUNNING_HOT_PCT = 0.6;
+
+/**
+ * Returns `true` when the pilot's reactor is currently in Thermal Lockout (skills and boost locked, basic tempo slowed).
+ */
+export function isPlayerThermallyLocked(state: OrionState): boolean {
+  return (state.thermalLockoutTimer || 0) > 0;
+}
+
+/**
+ * Engages Reactor Thermal Lockout when Heat reaches `100%`, cutting continuous boost and locking skills/dashes until heat vents.
+ * Mutates `state: OrionState`.
+ */
+export function triggerThermalLockout(
+  state: OrionState,
+  ctx?: OrionCombatContext
+): void {
+  const alreadyLocked = (state.thermalLockoutTimer || 0) > 0;
+  state.heat = Math.min(state.maxHeat, Math.max(state.heat, state.maxHeat));
+  const hwStats = resolveEquippedHardwareStats(state);
+  const lockoutDuration = Number(
+    (THERMAL_LOCKOUT_DURATION_SEC * hwStats.thermalLockoutDurationMult).toFixed(3)
+  );
+  state.thermalLockoutTimer = Math.max(
+    state.thermalLockoutTimer || 0,
+    lockoutDuration
+  );
+  state.isContinuousBoosting = false;
+  state.isBoosterDashing = false;
+  if (!alreadyLocked) {
+    soundSystem.playMenuBeep();
+    ctx?.spawnParticles(
+      state.x,
+      state.y,
+      state.z + 10,
+      12,
+      '#ef4444',
+      'THERMAL LOCKOUT!'
+    );
+    ctx?.say('THERMAL LOCKOUT — SKILLS & BOOST LOCKED UNTIL VENTED');
+    notifyOrionStateChange();
+  }
+}
+
+/**
+ * Vents a burst of Reactor Heat on a Timed Parry and can break Thermal Lockout early as a high-skill defensive reward.
+ * Mutates `state: OrionState`.
+ */
+export function applyParryThermalVent(
+  state: OrionState,
+  baseVentAmount: number,
+  ctx?: OrionCombatContext
+): boolean {
+  const wasLocked = (state.thermalLockoutTimer || 0) > 0;
+  const ventAmount = Math.max(8, baseVentAmount);
+  state.heat = Math.max(0, state.heat - ventAmount);
+  state.heatDecayDelayTimer = Math.min(state.heatDecayDelayTimer || 0, 0.25);
+
+  if (wasLocked) {
+    state.thermalLockoutTimer = Math.max(0, (state.thermalLockoutTimer || 0) - 1.5);
+    if (
+      state.thermalLockoutTimer <= 0 ||
+      state.heat <= state.maxHeat * 0.6
+    ) {
+      state.thermalLockoutTimer = 0;
+      ctx?.spawnParticles(
+        state.x,
+        state.y,
+        state.z + 12,
+        10,
+        '#38bdf8',
+        'PARRY THERMAL FLUSH!'
+      );
+      notifyOrionStateChange();
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
  * Triggers Active Energy Loading (`v2.1` §4.3 & `v2.1.1` §2.2) with strict internal cooldowns (`0.90s–1.20s` ICD)
  * when the pilot executes the matching combat or mobility action.
  */
@@ -2204,29 +2309,29 @@ export function triggerActiveReactorLoading(
   switch (event) {
     case 'dash_start':
       if (loaderReady && (mode === 'rad_dynamo' || mode === 'kinetic_dynamo')) {
-        energyGain += 11;
-        loaderIcdSec = 1.0;
-        triggerLabel = 'KINETIC DYNAMO (+11 E)';
+        energyGain += 6;
+        loaderIcdSec = 1.25;
+        triggerLabel = 'KINETIC DYNAMO (+6 E)';
       } else if (loaderReady && mode === 'spinel_flywheel') {
-        energyGain += 10;
-        loaderIcdSec = 0.9;
-        triggerLabel = 'SPINEL FLYWHEEL (+10 E)';
+        energyGain += 5;
+        loaderIcdSec = 1.15;
+        triggerLabel = 'SPINEL FLYWHEEL (+5 E)';
       }
       if (activeFeats.includes('wake_stabilizer') || activeFeats.includes('dynamic_engagement')) {
-        energyGain += 5;
-        if (!triggerLabel) triggerLabel = 'KINETIC SIPHON (+5 E)';
+        energyGain += 3;
+        if (!triggerLabel) triggerLabel = 'KINETIC SIPHON (+3 E)';
       }
       break;
 
     case 'melee_combo_finisher':
       if (loaderReady && (mode === 'rad_dynamo' || mode === 'kinetic_dynamo')) {
-        energyGain += 11;
-        loaderIcdSec = 1.0;
-        triggerLabel = 'KINETIC DYNAMO (+11 E)';
+        energyGain += 7;
+        loaderIcdSec = 1.15;
+        triggerLabel = 'KINETIC DYNAMO (+7 E)';
       } else if (loaderReady && mode === 'hematite_turbine') {
-        energyGain += 16;
-        loaderIcdSec = 1.2;
-        triggerLabel = 'HEMATITE TURBINE (+16 E)';
+        energyGain += 9;
+        loaderIcdSec = 1.3;
+        triggerLabel = 'HEMATITE TURBINE (+9 E)';
       }
       break;
 
@@ -2236,38 +2341,38 @@ export function triggerActiveReactorLoading(
         activeFeats.includes('md_6_4b_judgment_battery') ||
         activeFeats.includes('md_3_1_edge_alignment')
       ) {
-        energyGain += 4;
+        energyGain += 2;
       }
       break;
 
     case 'backstab_or_sweet_spot':
     case 'ranged_sweetspot_hit':
       if (loaderReady && (mode === 'vx_siphon' || mode === 'phase_siphon')) {
-        energyGain += 12;
-        heatVent += 6;
-        loaderIcdSec = 1.0;
-        triggerLabel = 'PHASE SIPHON (+12 E / -6 HT)';
+        energyGain += 7;
+        heatVent += 4;
+        loaderIcdSec = 1.15;
+        triggerLabel = 'PHASE SIPHON (+7 E / -4 HT)';
       }
       break;
 
     case 'ranged_salvo_skill':
       if (loaderReady && mode === 'spinel_flywheel') {
-        energyGain += 10;
-        loaderIcdSec = 0.9;
-        triggerLabel = 'SPINEL FLYWHEEL (+10 E)';
+        energyGain += 6;
+        loaderIcdSec = 1.15;
+        triggerLabel = 'SPINEL FLYWHEEL (+6 E)';
       }
       break;
 
     case 'blink_through_enemy':
       if (loaderReady && (mode === 'vx_siphon' || mode === 'phase_siphon')) {
-        energyGain += 12;
-        heatVent += 6;
-        loaderIcdSec = 1.0;
-        triggerLabel = 'PHASE SIPHON (+12 E / -6 HT)';
+        energyGain += 7;
+        heatVent += 4;
+        loaderIcdSec = 1.15;
+        triggerLabel = 'PHASE SIPHON (+7 E / -4 HT)';
       }
       if (activeFeats.includes('phase_step') || activeFeats.includes('phase_traversal')) {
-        energyGain += 10;
-        if (!triggerLabel) triggerLabel = 'PHASE BLINK (+10 E)';
+        energyGain += 5;
+        if (!triggerLabel) triggerLabel = 'PHASE BLINK (+5 E)';
       }
       break;
 
@@ -2276,33 +2381,33 @@ export function triggerActiveReactorLoading(
         loaderReady &&
         (mode === 'sanc_cycler' || mode === 'sanc_harmonic' || mode === 'harmonic_cycler')
       ) {
-        energyGain += 11;
-        heatVent += 5;
-        loaderIcdSec = 0.95;
-        triggerLabel = 'HARMONIC CYCLER (+11 E / -5 HT)';
+        energyGain += 6;
+        heatVent += 3;
+        loaderIcdSec = 1.1;
+        triggerLabel = 'HARMONIC CYCLER (+6 E / -3 HT)';
       }
       break;
 
     case 'timed_parry':
       if (loaderReady && mode === 'spinel_flywheel') {
-        energyGain += 10;
-        loaderIcdSec = 0.9;
-        triggerLabel = 'FLYWHEEL PARRY (+10 E)';
+        energyGain += 7;
+        loaderIcdSec = 1.0;
+        triggerLabel = 'FLYWHEEL PARRY (+7 E)';
       } else if (
         loaderReady &&
         (mode === 'sanc_cycler' || mode === 'sanc_harmonic' || mode === 'harmonic_cycler')
       ) {
-        energyGain += 11;
-        heatVent += 5;
-        loaderIcdSec = 0.95;
-        triggerLabel = 'HARMONIC CYCLER (+11 E / -5 HT)';
+        energyGain += 8;
+        heatVent += 4;
+        loaderIcdSec = 1.0;
+        triggerLabel = 'HARMONIC CYCLER (+8 E / -4 HT)';
       }
       if (
         activeFeats.includes('md_4_2_sidearm_twin_link') ||
         activeFeats.includes('guardians_interference')
       ) {
-        energyGain += 18 + sys.energyPerCycle;
-        triggerLabel = 'CHRONO-PARRY (+18 E + PULSE)';
+        energyGain += 10 + Math.round(sys.energyPerCycle * 0.5);
+        triggerLabel = 'CHRONO-PARRY (+10 E + PULSE)';
       }
       break;
 
@@ -2324,12 +2429,12 @@ export function triggerActiveReactorLoading(
     const rawTarget = before + energyGain;
     if (rawTarget > sys.maxEnergy) {
       if (sys.overflowRoutingMode === 'heat_vent') {
-        state.heat = Math.max(0, state.heat - 5);
+        state.heat = Math.max(0, state.heat - 4);
       } else if (
         sys.overflowRoutingMode === 'shield_pulse' ||
         sys.overflowRoutingMode === 'aegis_shunt'
       ) {
-        restorePlayerLayer1Shield(state, 6);
+        restorePlayerLayer1Shield(state, 5);
       }
     }
     state.energy = Math.min(sys.maxEnergy, rawTarget);
@@ -2463,12 +2568,31 @@ export function updatePlayerEnergyBus(
     }
   }
 
-  // 4. Passive Thermal Venting
-  if ((state.heatDecayDelayTimer || 0) > 0) {
+  // 4. Thermal Lockout & Passive Thermal Venting
+  if (state.heat >= state.maxHeat && (state.thermalLockoutTimer || 0) <= 0) {
+    triggerThermalLockout(state, ctx);
+  }
+
+  if ((state.thermalLockoutTimer || 0) > 0) {
+    const featMods = computeInterfaceFeatModifiers(state.equippedFeats || [], state);
+    const baseVentRate = sys.passiveHeatVent * hwStats.heatVentMult * featMods.heatVentMult;
+    const purgeVentRate = Math.max(28, baseVentRate * 1.55);
+    state.thermalLockoutTimer = Math.max(0, (state.thermalLockoutTimer || 0) - dt);
+    state.heat = Math.max(0, state.heat - purgeVentRate * dt);
+    if (
+      state.heat <= state.maxHeat * (THERMAL_LOCKOUT_CLEAR_HEAT_PCT - 0.05) ||
+      (state.thermalLockoutTimer <= 0 &&
+        state.heat <= state.maxHeat * THERMAL_LOCKOUT_CLEAR_HEAT_PCT)
+    ) {
+      state.thermalLockoutTimer = 0;
+      ctx.spawnParticles(state.x, state.y, state.z + 10, 6, '#38bdf8', 'THERMAL CLEAR');
+      notifyOrionStateChange();
+    }
+  } else if ((state.heatDecayDelayTimer || 0) > 0) {
     state.heatDecayDelayTimer = Math.max(0, (state.heatDecayDelayTimer || 0) - dt);
   } else if (!state.isContinuousBoosting && state.heat > 0) {
     const featMods = computeInterfaceFeatModifiers(state.equippedFeats || [], state);
-    const ventRate = sys.passiveHeatVent * hwStats.heatVentMult * featMods.heatVentMult;
+    const ventRate = sys.passiveHeatVent * hwStats.heatVentMult * featMods.heatVentMult * 0.82;
     state.heat = Math.max(0, state.heat - ventRate * dt);
   }
 
@@ -3684,11 +3808,17 @@ export function updatePlayerSystem(
         `REACTOR POWER-TRIP LOCKOUT (${(state.reactorSystem?.powerTripTimer || 0).toFixed(2)}S)`
       );
       notifyOrionStateChange();
-    } else if (state.heat >= state.maxHeat) {
+    } else if (isPlayerThermallyLocked(state) || state.heat >= state.maxHeat) {
+      if (state.heat >= state.maxHeat && !isPlayerThermallyLocked(state)) {
+        triggerThermalLockout(state, combatCtx);
+      } else {
+        soundSystem.playMenuBeep();
+        combatCtx.say(
+          `THERMAL LOCKOUT (${(state.thermalLockoutTimer || 0).toFixed(1)}S) — VENT HEAT BEFORE BOOSTING`
+        );
+        notifyOrionStateChange();
+      }
       state.bHoldTimer = 0;
-      soundSystem.playMenuBeep();
-      combatCtx.say('REACTOR OVERHEATED — VENT HEAT BEFORE BOOSTING');
-      notifyOrionStateChange();
     } else if (
       (equipped.includes('phase_echo') ||
         (equipped.includes('phase_step') && equipped.includes('inertia_management'))) &&
@@ -3722,8 +3852,11 @@ export function updatePlayerSystem(
         state.isBoosterDashing = false;
         state.isContinuousBoosting = false;
         state.boosterCooldown = BOOSTER_DASH_COOLDOWN * 1.25;
-        if (equipped.includes('dynamic_engagement')) {
-          state.dashIFrameTimer = 0.24;
+        const echoDashIFrame =
+          (equipped.includes('dynamic_engagement') ? 0.24 : 0) +
+          hwStats.dashIFrameBonusSec;
+        if (echoDashIFrame > 0) {
+          state.dashIFrameTimer = Math.max(state.dashIFrameTimer || 0, echoDashIFrame);
         }
         if (equipped.includes('phase_traversal')) {
           state.pendingPhaseArrivalOverlapTimer = 0.65;
@@ -3732,7 +3865,13 @@ export function updatePlayerSystem(
         const echoReturnHeat =
           baseBlinkHeat * 2 * gates.loadPenalty.heatMult * featMods.heatGenMult;
         state.heat = Math.min(state.maxHeat, state.heat + echoReturnHeat);
-        state.heatDecayDelayTimer = Math.max(state.heatDecayDelayTimer || 0, 0.45);
+        state.heatDecayDelayTimer = Math.max(
+          state.heatDecayDelayTimer || 0,
+          HEAT_DECAY_DELAY_SEC
+        );
+        if (state.heat >= state.maxHeat) {
+          triggerThermalLockout(state, combatCtx);
+        }
         triggerActiveReactorLoading(state, 'dash_start', combatCtx);
         soundSystem.playDash();
         triggerEntityFlash(state, '#a855f7', 0.16, 'ready');
@@ -3955,7 +4094,13 @@ export function updatePlayerSystem(
         gates.loadPenalty.heatMult *
         featMods.heatGenMult;
       state.heat = Math.min(state.maxHeat, state.heat + dashHeat);
-      state.heatDecayDelayTimer = Math.max(state.heatDecayDelayTimer || 0, 0.45);
+      state.heatDecayDelayTimer = Math.max(
+        state.heatDecayDelayTimer || 0,
+        HEAT_DECAY_DELAY_SEC
+      );
+      if (state.heat >= state.maxHeat) {
+        triggerThermalLockout(state, combatCtx);
+      }
 
       if (hasPhaseStep) {
         // II. Phase Step & III. Phase Traversal: Short-range 'blink' (no traversal across empty gaps, passes through enemies; zeroes μ = 0 on arrival)
@@ -4052,8 +4197,11 @@ export function updatePlayerSystem(
         state.isBoosterDashing = false;
         state.boosterTimer = 0;
         state.boosterCooldown = BOOSTER_DASH_COOLDOWN * 1.25;
-        if (equipped.includes('dynamic_engagement')) {
-          state.dashIFrameTimer = 0.24;
+        const blinkDashIFrame =
+          (equipped.includes('dynamic_engagement') ? 0.24 : 0) +
+          hwStats.dashIFrameBonusSec;
+        if (blinkDashIFrame > 0) {
+          state.dashIFrameTimer = Math.max(state.dashIFrameTimer || 0, blinkDashIFrame);
         }
         if (hasWakeStabilizer && state.lockedTargetId !== null && blinkTraveledPx > 4) {
           const shieldGain = Math.max(4, Math.round((blinkTraveledPx / 40) * 14));
@@ -4089,8 +4237,17 @@ export function updatePlayerSystem(
         state.isBoosterDashing = true;
         state.boosterTimer = (BOOSTER_DASH_DURATION + extraDashSec) * dashDurationMult;
         state.boosterCooldown = BOOSTER_DASH_COOLDOWN;
-        if (equipped.includes('dynamic_engagement')) {
-          state.dashIFrameTimer = isBackstepDash ? 0.12 : 0.24;
+        const standardDashIFrame =
+          (equipped.includes('dynamic_engagement')
+            ? isBackstepDash
+              ? 0.12
+              : 0.24
+            : 0) + hwStats.dashIFrameBonusSec;
+        if (standardDashIFrame > 0) {
+          state.dashIFrameTimer = Math.max(
+            state.dashIFrameTimer || 0,
+            standardDashIFrame
+          );
         }
 
         state.boosterDirX = resolvedDirX;
@@ -4129,7 +4286,11 @@ export function updatePlayerSystem(
     (state.reactorSystem?.powerTripTimer || 0) <= 0
   ) {
     state.bHoldTimer = (state.bHoldTimer || 0) + dt;
-    if (state.bHoldTimer >= B_HOLD_CONTINUOUS_THRESHOLD_SEC && state.heat < state.maxHeat) {
+    if (
+      state.bHoldTimer >= B_HOLD_CONTINUOUS_THRESHOLD_SEC &&
+      !isPlayerThermallyLocked(state) &&
+      state.heat < state.maxHeat
+    ) {
       const hasThrusterEff =
         equipped.includes('dynamic_engagement') || equipped.includes('momentum_guard');
       const continuousBoostDrain = 8.0 * (hasThrusterEff ? 0.75 : 1.0) * dt;
@@ -4165,7 +4326,10 @@ export function updatePlayerSystem(
           featMods.heatGenMult *
           dt;
         state.heat = Math.min(state.maxHeat, state.heat + contHeat);
-        state.heatDecayDelayTimer = Math.max(state.heatDecayDelayTimer || 0, 0.45);
+        state.heatDecayDelayTimer = Math.max(
+          state.heatDecayDelayTimer || 0,
+          HEAT_DECAY_DELAY_SEC
+        );
 
         if (Math.random() < 0.75) {
           state.particles.push({
@@ -4187,9 +4351,7 @@ export function updatePlayerSystem(
           state.isContinuousBoosting = false;
           state.isBoosterDashing = false;
           state.boosterCooldown = 1.05;
-          soundSystem.playMenuBeep();
-          combatCtx.say('REACTOR OVERHEAT — CONTINUOUS BOOST CUT!');
-          notifyOrionStateChange();
+          triggerThermalLockout(state, combatCtx);
         }
       }
     }

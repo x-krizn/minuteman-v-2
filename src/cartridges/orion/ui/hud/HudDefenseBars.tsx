@@ -82,7 +82,10 @@ export const HudDefenseBars: React.FC<HudDefenseBarsProps> = ({
   const heat = state.heat;
   const maxHeat = state.maxHeat || 100;
   const heatPct = Math.max(0, Math.min(100, (heat / maxHeat) * 100));
-  const isOverheating = heatPct >= 80;
+  const thermalLockoutTimer = state.thermalLockoutTimer || 0;
+  const isThermalLockout = thermalLockoutTimer > 0.01;
+  const isHeatCritical = !isThermalLockout && heatPct >= 85;
+  const isRunningHot = !isThermalLockout && !isHeatCritical && heatPct >= 60;
 
   // Generic World & Sector Metadata via worldSystem
   const worldInfo = getRoomWorldInfo(state);
@@ -374,6 +377,7 @@ export const HudDefenseBars: React.FC<HudDefenseBarsProps> = ({
             const isNegativeNet = netBalance < -0.05;
             const tripTimer = rSys?.powerTripTimer || 0;
             const isTripped = tripTimer > 0.01;
+            const isLowEnergy = !isTripped && energyPct < 20;
 
             return (
               <div className="flex flex-col">
@@ -382,24 +386,30 @@ export const HudDefenseBars: React.FC<HudDefenseBarsProps> = ({
                     className={
                       isTripped
                         ? 'text-[#ef4444] animate-pulse font-black tracking-wider'
-                        : isNegativeNet
-                          ? 'text-[#fb923c] tracking-wider'
-                          : 'text-[#a855f7] tracking-wider'
+                        : isLowEnergy
+                          ? 'text-[#f59e0b] animate-pulse font-black tracking-wider'
+                          : isNegativeNet
+                            ? 'text-[#fb923c] tracking-wider'
+                            : 'text-[#a855f7] tracking-wider'
                     }
                   >
                     {isTripped
                       ? `0E TRIP ${tripTimer.toFixed(2)}s`
-                      : isNegativeNet
-                        ? `ENR (${netBalance.toFixed(1)}/s)`
-                        : 'ENR'}
+                      : isLowEnergy
+                        ? 'LOW ENR'
+                        : isNegativeNet
+                          ? `ENR (${netBalance.toFixed(1)}/s)`
+                          : 'ENR'}
                   </span>
                   <span
                     className={
                       isTripped
                         ? 'text-[#ef4444] font-black tabular-nums'
-                        : isNegativeNet
-                          ? 'text-[#fdba74] tabular-nums'
-                          : 'text-[#e9d5ff] tabular-nums'
+                        : isLowEnergy
+                          ? 'text-[#fde68a] font-black tabular-nums'
+                          : isNegativeNet
+                            ? 'text-[#fdba74] tabular-nums'
+                            : 'text-[#e9d5ff] tabular-nums'
                     }
                   >
                     {Math.round(energy)}/{maxEnergy}
@@ -427,9 +437,11 @@ export const HudDefenseBars: React.FC<HudDefenseBarsProps> = ({
                     fill={
                       isTripped
                         ? '#ef4444'
-                        : isNegativeNet
-                          ? '#f97316'
-                          : '#a855f7'
+                        : isLowEnergy
+                          ? '#f59e0b'
+                          : isNegativeNet
+                            ? '#f97316'
+                            : '#a855f7'
                     }
                   />
                   {/* Discrete reactor pulse tick progress bar along bottom edge */}
@@ -453,18 +465,30 @@ export const HudDefenseBars: React.FC<HudDefenseBarsProps> = ({
             <div className="flex justify-between items-center text-[9px] font-bold leading-none">
               <span
                 className={
-                  isOverheating
+                  isThermalLockout
                     ? 'text-[#ef4444] animate-pulse font-black tracking-wider'
-                    : 'text-[#f97316] tracking-wider'
+                    : isHeatCritical
+                      ? 'text-[#fb923c] animate-pulse font-black tracking-wider'
+                      : isRunningHot
+                        ? 'text-[#f59e0b] font-bold tracking-wider'
+                        : 'text-[#f97316] tracking-wider'
                 }
               >
-                {isOverheating ? 'HEAT OVHT' : 'HEAT'}
+                {isThermalLockout
+                  ? `LOCKOUT ${thermalLockoutTimer.toFixed(1)}s`
+                  : isHeatCritical
+                    ? 'HEAT CRIT'
+                    : isRunningHot
+                      ? 'HEAT HOT'
+                      : 'HEAT'}
               </span>
               <span
                 className={
-                  isOverheating
+                  isThermalLockout
                     ? 'text-[#ef4444] font-black tabular-nums'
-                    : 'text-[#fdba74] tabular-nums'
+                    : isHeatCritical || isRunningHot
+                      ? 'text-[#fde68a] font-bold tabular-nums'
+                      : 'text-[#fdba74] tabular-nums'
                 }
               >
                 {Math.round(heat)}/{maxHeat}
@@ -489,8 +513,19 @@ export const HudDefenseBars: React.FC<HudDefenseBarsProps> = ({
                 y="0"
                 width={heatPct}
                 height="3"
-                fill={isOverheating ? '#ef4444' : '#f97316'}
+                fill={
+                  isThermalLockout
+                    ? '#ef4444'
+                    : isHeatCritical
+                      ? '#f97316'
+                      : isRunningHot
+                        ? '#f59e0b'
+                        : '#fb923c'
+                }
               />
+              {/* 35% Thermal Lockout vent threshold tick & 60% Running Hot warning tick */}
+              <line x1="35" y1="0" x2="35" y2="3" stroke="#020617" strokeWidth="0.9" />
+              <line x1="60" y1="0" x2="60" y2="3" stroke="#020617" strokeWidth="0.9" />
             </svg>
           </div>
 

@@ -1,6 +1,6 @@
 # MINUTEMAN REPOSITORY — CODE RULES
 ### Rules for any AI or human writing code in this repo: Minuteman (the console shell), Knight and Orion (Gemini / AI Studio system instruction)
-*Version: 0.5 | Updated: 2026-12-20 | Location: `docs/CODE_RULES.md`*
+*Version: 0.6 | Updated: 2026-12-21 | Location: `docs/CODE_RULES.md`*
 
 ---
 
@@ -146,7 +146,7 @@ Code is code. **Sections 1 to 8 apply identically to all three areas.** Orion-on
 
 ## 9. BASELINE
 
-*Measured 2026-12-20 (re-measured for `v2.2.2` / `CODE_RULES v0.5` audit). Re-measure after major refactors.*
+*Measured 2026-12-21 (re-measured for `v2.2.3` / `CODE_RULES v0.6` audit). Re-measure after major refactors.*
 
 | Check | Minuteman | Knight | Orion |
 |---|---|---|---|
@@ -154,7 +154,7 @@ Code is code. **Sections 1 to 8 apply identically to all three areas.** Orion-on
 | License header present | 28 of 28 | 88 of 88 | 216 of 216 |
 | `any`, `@ts-ignore`, `@ts-expect-error`, `TODO`, `FIXME` | 0 | 0 | 0 |
 | Network calls (`fetch`, XHR, WebSocket, `http(s)://`) | 0 | 0 | 0 |
-| Exports with no JSDoc block immediately above | 0 of 94 | 3 of 219 | 0 of 1,936 |
+| Exports with no JSDoc block immediately above | 0 of 95 | 3 of 219 | 0 of 1,944 |
 | `addEventListener` / `removeEventListener` | 24 / 24 | 0 / 0 | 1 / 1 |
 | `setTimeout` / `clearTimeout` | 1 / 1 | 3 / 6 | 7 / 10 |
 | `requestAnimationFrame` / `cancelAnimationFrame` (call sites) | 6 / 2 (two self-rescheduling loops, one cancel each) | 0 / 0 | 3 / 3 |

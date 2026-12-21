@@ -12,6 +12,7 @@ import {
   getWeaponGemCombatModifiers,
   normalizeCanonicalFeatId,
   resolveActiveAction4DefensiveMode,
+  resolveEquippedHardwareStats,
 } from '../../database/progression';
 import {
   ArmorState,
@@ -31,6 +32,7 @@ import {
   resolvePlayerInertiaProfile,
 } from '../inertiaSystem';
 import {
+  applyParryThermalVent,
   resolveReactorEquipmentBiasEnergyMult,
   triggerActiveReactorLoading,
   triggerZeroEnergyCollapse,
@@ -95,6 +97,8 @@ export interface DamageLayerOptions {
   onEnergyShieldBreak?: () => void;
   /** Callback invoked when Advanced Energy Shield Pool absorbs damage */
   onEnergyHitAbsorbed?: (absorbedAmount: number) => void;
+  /** Optional per-hit Frame Integrity damage cap used for Boss (35% max HP) and Elite (50% max HP) anti-one-shot guardrails */
+  maxFrameDamageCap?: number;
   /** Callback invoked when Class I Basic Aether Field absorbs a hit (`v2.1.1` §1.1 `2 E` per hit draw) */
   onBasicFieldHit?: (rawShave: number) => {
     actualShave: number;
@@ -366,6 +370,37 @@ export function triggerEnergyShieldBreakFlare(
     '#38bdf8',
     hasRadiantCorona ? 'CORONA BLIND FLARE!' : 'WARD FLARE!'
   );
+}
+
+const BOSS_ENEMY_TYPES = new Set<string>([
+  'percival_knight',
+  'tristan_knight',
+  'bors_knight',
+  'lady_of_the_lake',
+  'bog_wurm_queen',
+  'bog_wurm_hivelord',
+]);
+
+const ELITE_ENEMY_TYPES = new Set<string>(['camelot_knight', 'orc_warrior']);
+
+/**
+ * Computes the single-hit Frame Integrity damage cap for an enemy to prevent endgame boss and elite one-shots
+ * while keeping normal trash enemies responsive:
+ * - Bosses (`isBoss`, named boss types, or `maxIntegrity >= 180`): `35%` of `maxIntegrity` per hit.
+ * - Elites (`camelot_knight`, `orc_warrior`, or `maxIntegrity >= 90`): `50%` of `maxIntegrity` per hit.
+ * - Standard enemies: uncapped (`undefined`).
+ */
+export function resolveEnemyPerHitIntegrityCap(
+  target: Pick<EnemyEntity, 'type' | 'frame'> & { isBoss?: boolean }
+): number | undefined {
+  const maxHp = Math.max(1, target.frame.maxIntegrity || 1);
+  if (target.isBoss || BOSS_ENEMY_TYPES.has(target.type) || maxHp >= 180) {
+    return Math.max(1, Math.ceil(maxHp * 0.35));
+  }
+  if (ELITE_ENEMY_TYPES.has(target.type) || maxHp >= 90) {
+    return Math.max(1, Math.ceil(maxHp * 0.5));
+  }
+  return undefined;
 }
 
 // [ORION-ANCHOR: COMBAT-DEFENSE-MATH]
@@ -649,7 +684,11 @@ export function applyDamageToLayers(
 
   // 3. FRAME INTEGRITY LAYER
   if (remaining > 0) {
-    frameDamage = Math.round(remaining);
+    const uncappedFrameDamage = Math.round(remaining);
+    frameDamage =
+      typeof options?.maxFrameDamageCap === 'number' && options.maxFrameDamageCap > 0
+        ? Math.min(uncappedFrameDamage, Math.round(options.maxFrameDamageCap))
+        : uncappedFrameDamage;
     frame.integrity = Math.max(0, frame.integrity - frameDamage);
 
     if (frame.integrity <= 0) {
@@ -1075,9 +1114,15 @@ export function resolveEnemyMeleeAttacks(
             state,
             state.blockingWeaponId || state.equipmentSlots?.slot1 || undefined
           ).modificationProfile;
-          const compParryBonusSec = blockWpnMod?.parryWindowBonusSec ?? 0;
+          const hwStats = resolveEquippedHardwareStats(state);
+          const compParryBonusSec =
+            (blockWpnMod?.parryWindowBonusSec ?? 0) + hwStats.parryWindowBonusSec;
           const compHeatVentOnBlock = blockWpnMod?.heatVentOnBlock ?? 0;
-          const compGuardMitigationMult = blockWpnMod?.guardMitigationMultiplier ?? 1.0;
+          const compGuardMitigationMult = Math.max(
+            0.75,
+            (blockWpnMod?.guardMitigationMultiplier ?? 1.0) +
+              hwStats.guardMitigationBonusPct
+          );
 
           const hasOffHandDeflection = equipped.some((f) =>
             ['md_4_2_sidearm_twin_link', 'md_1_2_shield_bash'].includes(f)
@@ -1111,14 +1156,21 @@ export function resolveEnemyMeleeAttacks(
               : Math.max(state.hitstopTimer || 0, 0.06);
             restorePlayerLayer1Shield(
               state,
-              hasStabilizerPulse ? 18 : isShieldBlock ? 22 : 14,
+              (hasStabilizerPulse ? 18 : isShieldBlock ? 22 : 14) +
+                hwStats.parryShieldRestoreBonus,
               {
                 canReigniteBrokenBasicField: hasOffHandDeflection || hasStabilizerPulse,
                 restoreGuardPosture: true,
                 postureAmount: hasStabilizerPulse ? 25 : 15,
               }
             );
-            state.heat = Math.max(0, state.heat - (14 + compHeatVentOnBlock));
+            if (hwStats.parryEnergyRestoreBonus > 0) {
+              state.energy = Math.min(
+                state.maxEnergy,
+                state.energy + hwStats.parryEnergyRestoreBonus
+              );
+            }
+            applyParryThermalVent(state, 18 + compHeatVentOnBlock, ctx);
             triggerActiveReactorLoading(state, 'timed_parry', ctx);
             soundSystem.playPowerup();
             soundSystem.playSword();
@@ -1253,7 +1305,10 @@ export function resolveEnemyMeleeAttacks(
               undefined,
               buildPlayerDamageLayerOptions(state, ctx, {
                 activePhysicalGuard: true,
-                physicalGuardMultiplier: 1.0,
+                physicalGuardMultiplier: Math.max(
+                  0.85,
+                  1.0 + hwStats.guardMitigationBonusPct
+                ),
                 incomingImpulseJ: blockedImpulseJ,
                 thrPierceDelta: enemyLoadoutProf.thrPierceDelta,
                 durShredMultiplier: enemyLoadoutProf.durShredMultiplier,

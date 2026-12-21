@@ -313,7 +313,7 @@ const MARTIAL_DISCIPLINE_SEEDS: MartialDisciplineSeed[] = [
       'Thrusts and Action 3 strikes ignore +5 Layer 2 Armor THR and deal +25% Melee Impulse (J) against charging foes (μ > 0).',
     tradeOff: '-10% horizontal sweep arc width.',
     gems: ['spinel'],
-    modifiers: { damageMult: 1.06 },
+    modifiers: { accuracyMult: 1.08, damageMult: 1.03 },
   },
   {
     id: 'md_2_3_versatile_grip',
@@ -401,7 +401,7 @@ const MARTIAL_DISCIPLINE_SEEDS: MartialDisciplineSeed[] = [
       'Point-blank strikes (< 24px) inflict a 0.8s daze through guard, while wide finishers gain +20% Melee Impulse (J) and +15% cleave arc.',
     tradeOff: '-6% swing windup tempo on heavy finishers.',
     gems: ['carnelian'],
-    modifiers: { damageMult: 1.06 },
+    modifiers: { heatVentMult: 1.08, damageMult: 1.03 },
   },
   {
     id: 'md_3_3_guard_hook_drawn_edge',
@@ -422,7 +422,7 @@ const MARTIAL_DISCIPLINE_SEEDS: MartialDisciplineSeed[] = [
       'Curved/hooked blades strip -25% enemy guard stability on Action 2/Action 3, while drawn two-handed blades (Odachi, Dadao, Falx) gain +20% step-lunge distance on Step 1.',
     tradeOff: '-8% sustained directional block mitigation (Mode A).',
     gems: ['carnelian', 'charoite'],
-    modifiers: { damageMult: 1.08 },
+    modifiers: { cooldownMult: 0.94, damageMult: 1.04 },
   },
 
   // ─── PILLAR 4: PAIRED & OFF-HAND COORDINATION (MD-4.x) ──────────────────────
@@ -516,7 +516,7 @@ const MARTIAL_DISCIPLINE_SEEDS: MartialDisciplineSeed[] = [
       'Links unpaired Slot 1 + Slot 2 hand weapons so landing a melee finisher empowers your next off-hand caster/blade follow-up (+20% BCU, -40% heat), and dual-blade Action 4 parries deflect with both blades simultaneously.',
     tradeOff: '+8 Reactor Heat on linked discharge.',
     gems: ['charoite', 'spinel'],
-    modifiers: { damageMult: 1.08 },
+    modifiers: { swapTimeMult: 0.88, damageMult: 1.04 },
   },
 
   // ─── PILLAR 5: DRAW, TRAJECTORY & SALVO MECHANICS (MD-5.x) ──────────────────
@@ -627,7 +627,7 @@ const MARTIAL_DISCIPLINE_SEEDS: MartialDisciplineSeed[] = [
       'Sustained beams and wave projections expand in width (+20%) over continuous fire and gain +15% knockback/repulsion control at close range.',
     tradeOff: '-8% stride speed while channeling beams.',
     gems: ['kyanite', 'rubellite'],
-    modifiers: { damageMult: 1.08, lightDelta: 0.5 },
+    modifiers: { heatVentMult: 1.08, lightDelta: 0.5 },
   },
 
   // ─── PILLAR 6: ARCANE-MARTIAL SYNTHESIS (MD-6.x) ────────────────────────────
@@ -651,7 +651,7 @@ const MARTIAL_DISCIPLINE_SEEDS: MartialDisciplineSeed[] = [
       'Melee combo finishers and Action 5 project a 180° crescent energy wave (52px reach, 0.55x BCU Wave).',
     tradeOff: '+7 Energy/Heat per wave.',
     gems: ['carnelian', 'moonstone'],
-    modifiers: { damageMult: 1.12, lightDelta: 0.5 },
+    modifiers: { damageMult: 1.05, cooldownMult: 0.94, lightDelta: 0.5 },
   },
   {
     id: 'md_6_3b_radiant_barrage',
@@ -673,7 +673,7 @@ const MARTIAL_DISCIPLINE_SEEDS: MartialDisciplineSeed[] = [
       'Landing a melee combo finisher empowers your next ranged or dorsal salvo within 4.0s (+25% BCU, -50% heat).',
     tradeOff: '+4 Reactor Heat on empower proc.',
     gems: ['kyanite', 'spinel'],
-    modifiers: { damageMult: 1.1 },
+    modifiers: { accuracyMult: 1.1, damageMult: 1.04 },
   },
   {
     id: 'md_6_4a_cleave_counter_suppression',
@@ -746,7 +746,7 @@ const MARTIAL_DISCIPLINE_SEEDS: MartialDisciplineSeed[] = [
       'Action 5 Finisher triggers an automatic dorsal carrier bombardment (3 munitions at 0.45x BCU each) on locked targets (Rule P-03 Max 2).',
     tradeOff: '+20 Reactor Heat.',
     gems: ['carnelian', 'kyanite', 'hematite'],
-    modifiers: { damageMult: 1.14 },
+    modifiers: { damageMult: 1.06, cooldownMult: 0.92 },
   },
   {
     id: 'md_6_5b_lightstorm_convergence',
@@ -768,7 +768,7 @@ const MARTIAL_DISCIPLINE_SEEDS: MartialDisciplineSeed[] = [
       'Dorsal salvos and Action 5 finishers detonate a 48px Radiant Shockwave (0.75x BCU Wave + 2 Suppression stacks) (Rule P-03 Max 2).',
     tradeOff: '+18 Reactor Heat.',
     gems: ['kyanite', 'moonstone', 'rubellite'],
-    modifiers: { damageMult: 1.15, lightDelta: 0.8 },
+    modifiers: { damageMult: 1.06, heatVentMult: 1.1, lightDelta: 0.8 },
   },
   {
     id: 'md_6_5c_quantum_assassin',
@@ -790,7 +790,7 @@ const MARTIAL_DISCIPLINE_SEEDS: MartialDisciplineSeed[] = [
       'Action 5 phase-blinks across up to 3 targets within 84px (0.75x BCU per jump) and engages explicit Stealth for 2.0s (16s ICD) (Rule P-03 Max 2).',
     tradeOff: '+20 Reactor Heat.',
     gems: ['charoite', 'kyanite', 'spinel'],
-    modifiers: { damageMult: 1.16, moveSpeedMult: 1.08 },
+    modifiers: { damageMult: 1.06, moveSpeedMult: 1.08, swapTimeMult: 0.9 },
   },
 ];
 

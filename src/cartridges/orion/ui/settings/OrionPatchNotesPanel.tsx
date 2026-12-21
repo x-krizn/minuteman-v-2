@@ -15,6 +15,7 @@ export interface OrionPatchNotesPanelProps {
 }
 
 type PatchNotesSectionId =
+  | 'v223'
   | 'v222'
   | 'v221'
   | 'v220'
@@ -32,6 +33,33 @@ interface PatchBullet {
   summary: string;
   metricTag: string;
 }
+
+const V223_PATCH_ITEMS: PatchBullet[] = [
+  {
+    title: 'Combat Economy Overhaul, Thermal Lockout & Anti-One-Shot Damage Caps',
+    metricTag: '2.6s LOCKOUT · <=1.95× CAP · CLASS TEMPOS',
+    summary:
+      'Turned Energy and Reactor Heat into a deliberate spend-and-vent economy with a Running Hot warning (>=60% Heat) and a 2.6s Thermal Lockout at 100% Heat (clearing at <=35% Heat or early via a Timed Parry flush). Replaced global buff stacking and one-shot endgame skills with a unified two-bucket damage multiplier cap (<=1.95×), boss and elite per-hit integrity caps, distinct weapon class tempos, and save-safe playstyle pivots across progression trees.',
+  },
+  {
+    title: 'Equipment Mods & Gemstone Expression Rebalance + Live Armor Triad Payoffs',
+    metricTag: '9 GEM PERKS · 100/65/35/20% · 4 TRIADS',
+    summary:
+      'Gave all 9 weapon gemstones distinct behavioral perks with duplicate diminishing returns [100%, 65%, 35%, 20%], Weapon Harmonic Diversity bonuses (2 colors: +1 Parry Vent & +6% Swap; 3+ colors: +2 Stability), and fixed Magitech Resonance Gem double-dipping. Rebalanced weapon components, splinter Action Mods (~0.60× per bolt on 1->2 split, <=1.2× ceiling, +4 Heat), the 0.70× skill cooldown floor, and 11–13s Action 6 Tactical Utilities. Added a 0.85× chassis-wide taper on 4th+ matching armor gems and wired all four Tier 3 Armor Triads and Exterior Armor harmonics directly into live combat.',
+  },
+  {
+    title: 'Multi-Floor Dungeon Extraction to B1F Starting Shrine',
+    metricTag: 'EXTRACT -> B1F SHRINE · PRESERVED PROGRESS',
+    summary:
+      'Updated the Extract to Surface conduit action across all 5 multi-floor dungeons and descents (Undercroft, Crypts, Albion Prison, Sunken Spire, and Cathedral Ring) to return you to that dungeon’s safe B1F entry-buffer starting shrine while preserving floor progress until you rest or re-enter. Boss-defeat blue return campfires continue to warp you outside the dungeon entrance doorway.',
+  },
+  {
+    title: 'v2.2.3 Dead-Code Cleanup & Full Documentation Parity',
+    metricTag: 'ZERO-CALLER PRUNE · SAVE MIGRATIONS INTACT',
+    summary:
+      'Pruned unused legacy helpers, empty retired room exports, and orphaned retired plating sprites across Project Orion while preserving every active save migration and legacy alias. Synchronized all project documentation, codebase audit baselines, and in-game version badges to v2.2.3.',
+  },
+];
 
 const V222_PATCH_ITEMS: PatchBullet[] = [
   {
@@ -352,30 +380,32 @@ const TESTER_GUIDE_ITEMS: PatchBullet[] = [
  * Renders the player-facing Patch Notes & Tester Briefing panel inside the Title Menu and Pause Menu. Supports the React overlay HUD.
  */
 export const OrionPatchNotesPanel: React.FC<OrionPatchNotesPanelProps> = ({ onBack }) => {
-  const [activeTab, setActiveTab] = useState<PatchNotesSectionId>('v222');
+  const [activeTab, setActiveTab] = useState<PatchNotesSectionId>('v223');
 
   const items =
-    activeTab === 'v222'
-      ? V222_PATCH_ITEMS
-      : activeTab === 'v221'
-        ? V221_PATCH_ITEMS
-        : activeTab === 'v220'
-          ? V220_PATCH_ITEMS
-          : activeTab === 'v216'
-            ? V216_PATCH_ITEMS
-            : activeTab === 'v215'
-              ? V215_PATCH_ITEMS
-              : activeTab === 'v214'
-                ? V214_PATCH_ITEMS
-                : activeTab === 'v213'
-                  ? V213_PATCH_ITEMS
-                  : activeTab === 'v212'
-                    ? V212_PATCH_ITEMS
-                    : activeTab === 'v211'
-                      ? V211_PATCH_ITEMS
-                      : activeTab === 'v21_systems'
-                        ? V21_OVERHAUL_ITEMS
-                        : TESTER_GUIDE_ITEMS;
+    activeTab === 'v223'
+      ? V223_PATCH_ITEMS
+      : activeTab === 'v222'
+        ? V222_PATCH_ITEMS
+        : activeTab === 'v221'
+          ? V221_PATCH_ITEMS
+          : activeTab === 'v220'
+            ? V220_PATCH_ITEMS
+            : activeTab === 'v216'
+              ? V216_PATCH_ITEMS
+              : activeTab === 'v215'
+                ? V215_PATCH_ITEMS
+                : activeTab === 'v214'
+                  ? V214_PATCH_ITEMS
+                  : activeTab === 'v213'
+                    ? V213_PATCH_ITEMS
+                    : activeTab === 'v212'
+                      ? V212_PATCH_ITEMS
+                      : activeTab === 'v211'
+                        ? V211_PATCH_ITEMS
+                        : activeTab === 'v21_systems'
+                          ? V21_OVERHAUL_ITEMS
+                          : TESTER_GUIDE_ITEMS;
 
   return (
     <div className="flex-1 min-h-0 flex flex-col justify-between gap-2 text-[10px] font-mono text-[#e2e8f0] overflow-hidden">
@@ -386,11 +416,25 @@ export const OrionPatchNotesPanel: React.FC<OrionPatchNotesPanelProps> = ({ onBa
             PROJECT ORION — PATCH NOTES &amp; TESTER BRIEFING
           </div>
           <div className="text-[9px] text-[#94a3b8]">
-            Build {ORION_BUILD_LABEL} Outskirts Revision, Dungeons/Descents, Live Codex &amp; Boss Return Flames · Player-Facing Overview
+            Build {ORION_BUILD_LABEL} Combat Economy, Gear/Gem Rebalance &amp; Starting-Shrine Extraction · Player-Facing Overview
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-1">
+          <button
+            type="button"
+            onClick={() => {
+              soundSystem.playSelect();
+              setActiveTab('v223');
+            }}
+            className={`px-2 py-1 rounded-xs text-[9px] font-bold border cursor-pointer transition-colors whitespace-nowrap ${
+              activeTab === 'v223'
+                ? 'bg-[#14532d] text-[#86efac] border-[#22c55e]'
+                : 'bg-[#090d16] text-[#94a3b8] border-[#1e293b] hover:border-[#475569]'
+            }`}
+          >
+            v2.2.3 Balance &amp; Cleanup
+          </button>
           <button
             type="button"
             onClick={() => {

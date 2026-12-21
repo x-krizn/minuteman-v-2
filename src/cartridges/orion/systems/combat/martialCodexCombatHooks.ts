@@ -106,33 +106,33 @@ export function resolveMartialCombatSnapshot(
       );
     }
     if (profile.sidearmTwinLinkBcuMult > 0 && (options?.isFinisher || slot === 2)) {
-      damageMult *= 1 + profile.sidearmTwinLinkBcuMult * 0.35;
+      damageMult *= 1 + profile.sidearmTwinLinkBcuMult * 0.2;
     }
   } else {
     if (profile.rangedSweetspotMult > 1.0) {
-      damageMult *= 1.04;
+      damageMult *= 1.03;
     }
     if (profile.blastWaveStaggerMult > 1.0) {
       meleeImpulseMult *= profile.blastWaveStaggerMult;
     }
   }
 
-  // Pillar 6 Apex passive amplification
+  // Pillar 6 Apex passive amplification (tactical mechanics lead; flat damage kept disciplined)
   if (profile.radiantCleaveEnabled && !isRanged && (options?.isFinisher || slot === 5)) {
-    damageMult *= 1.1;
+    damageMult *= 1.05;
   }
   if (profile.radiantBarrageEnabled && isRanged) {
-    damageMult *= 1.08;
+    damageMult *= 1.04;
   }
   if (profile.salvoLinkApexEnabled && slot === 5) {
-    damageMult *= 1.12;
+    damageMult *= 1.06;
   }
   if (profile.lightstormConvergenceEnabled && slot === 5) {
-    damageMult *= 1.12;
+    damageMult *= 1.06;
   }
   if (profile.quantumAssassinEnabled && slot === 5) {
     tellDurationMult *= 0.92;
-    damageMult *= 1.14;
+    damageMult *= 1.07;
   }
 
   // Active Tier V Grandmaster Capstone (G-01..G-18) Action 2/4/5 upgrades
@@ -183,7 +183,7 @@ export function resolveMartialCombatSnapshot(
       Math.max(0.7, Math.min(1.3, finisherRecoveryMult)).toFixed(3)
     ),
     meleeImpulseMult: Number(Math.max(0.65, Math.min(1.45, meleeImpulseMult)).toFixed(3)),
-    damageMult: Number(Math.min(1.65, damageMult).toFixed(3)),
+    damageMult: Number(Math.min(1.22, damageMult).toFixed(3)),
     armorThrIgnoreDelta,
     armorDurShredMult: Number(Math.min(1.75, armorDurShredMult).toFixed(3)),
     parryWindowBonusSec: Number(Math.min(0.18, parryWindowBonusSec).toFixed(3)),

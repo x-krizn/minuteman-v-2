@@ -500,10 +500,3 @@ export function returnToEntranceViaBossFlame(
   notifyOrionStateChange();
   return true;
 }
-
-/**
- * Clears all transient boss-defeat blue return flames (invoked on Campfire rest / world respawn reset).
- */
-export function clearAllBossReturnFlames(state: OrionState): void {
-  state.bossReturnFlames = {};
-}

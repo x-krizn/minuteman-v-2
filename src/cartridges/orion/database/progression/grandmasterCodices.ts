@@ -432,7 +432,7 @@ export const V220_ADDITIONAL_SPECIALIST_STANCES: SpecialistStanceDefinition[] = 
     offhandFunctionalTypes: ['Buckler', 'Heater'],
     allowedLoadBrackets: ['light', 'medium', 'heavy'],
     passiveModifiers: {
-      damageMult: 1.14,
+      damageMult: 1.06,
       armorThresholdBypassRatio: 0.25,
       extraArmorDentOnHit: 4,
       shieldBypassRatio: 0.15,
@@ -512,7 +512,7 @@ export const V220_ADDITIONAL_SPECIALIST_STANCES: SpecialistStanceDefinition[] = 
     offhandFunctionalTypes: ['Buckler', 'Heater'],
     allowedLoadBrackets: ['light', 'medium', 'heavy'],
     passiveModifiers: {
-      damageMult: 1.15,
+      damageMult: 1.06,
       armorThresholdBypassRatio: 0.28,
       extraArmorDentOnHit: 3,
       shieldBypassRatio: 0.18,
@@ -592,7 +592,7 @@ export const V220_ADDITIONAL_SPECIALIST_STANCES: SpecialistStanceDefinition[] = 
     offhandFunctionalTypes: ['Scutum', 'Tower', 'Norman', 'Heater', 'Aegis'],
     allowedLoadBrackets: ['light', 'medium', 'heavy'],
     passiveModifiers: {
-      damageMult: 1.14,
+      damageMult: 1.06,
       armorThresholdBypassRatio: 0.25,
       extraArmorDentOnHit: 6,
       shieldBypassRatio: 0.1,
@@ -682,7 +682,7 @@ export const V220_ADDITIONAL_SPECIALIST_STANCES: SpecialistStanceDefinition[] = 
     allowsSingleOrTwoHandMain: true,
     allowedLoadBrackets: ['light', 'medium', 'heavy'],
     passiveModifiers: {
-      damageMult: 1.16,
+      damageMult: 1.07,
       armorThresholdBypassRatio: 0.24,
       extraArmorDentOnHit: 3,
       shieldBypassRatio: 0.2,
@@ -770,7 +770,7 @@ export const TWIN_SOUL_CODEX_STANCE: SpecialistStanceDefinition = {
   allowsSingleOrTwoHandMain: true,
   allowedLoadBrackets: ['light', 'medium', 'heavy'],
   passiveModifiers: {
-    damageMult: 1.25,
+    damageMult: 1.1,
     armorThresholdBypassRatio: 0.4,
     extraArmorDentOnHit: 6,
     shieldBypassRatio: 0.3,
@@ -1357,7 +1357,8 @@ export const GRANDMASTER_FRAME_FEATS: FrameFeatDefinition[] = GRANDMASTER_CAPSTO
       gemSockets: gm.gemSockets,
       unlocksDescription: `Upgrades ${gm.pairedSpecialistCode} (${gm.pairTitle})`,
       modifiers: {
-        damageMult: 1.1,
+        heatVentMult: 1.08,
+        cooldownMult: 0.94,
       },
     };
   }

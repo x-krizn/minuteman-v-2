@@ -1,6 +1,6 @@
 # PROJECT ORION — INERTIA SYSTEM
 ### Weight, Momentum, Stability, and Hit Reaction — Simplified Physics Model
-*Version: 0.2 | Updated: 2026-12-20 | Status: Implemented (`src/cartridges/orion/systems/inertiaSystem.ts`)*
+*Version: 0.2 | Updated: 2026-12-21 | Status: Implemented (`src/cartridges/orion/systems/inertiaSystem.ts`)*
 
 ---
 

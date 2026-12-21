@@ -520,6 +520,15 @@ export const HudSkillDeck: React.FC<HudSkillDeckProps> = ({
       title: '0-Energy Power Collapse — Active Channels Cut & 0.45s Action Lockout',
       colorClass: 'border-[#ef4444] bg-[#450a0a]/95 text-[#fca5a5] animate-pulse',
     });
+  } else if ((state.energy ?? 100) < (state.maxEnergy || 100) * 0.2) {
+    spellHelpers.push({
+      id: 'low_energy',
+      kind: 'debuff',
+      label: 'LOW ENR',
+      detail: `${Math.round(state.energy ?? 0)}E`,
+      title: 'Reactor Energy Reserve Critical (< 20%) — Avoid 0E Power Collapse',
+      colorClass: 'border-[#f59e0b] bg-[#451a03]/90 text-[#fde68a]',
+    });
   } else if ((state.reactorSystem?.netEnergyBalancePerSec ?? 0) < -0.05) {
     const netE = state.reactorSystem?.netEnergyBalancePerSec ?? 0;
     spellHelpers.push({
@@ -541,23 +550,33 @@ export const HudSkillDeck: React.FC<HudSkillDeckProps> = ({
       colorClass: 'border-[#fb923c] bg-[#431407]/90 text-[#fdba74]',
     });
   }
-  if (state.heat >= state.maxHeat) {
+  if ((state.thermalLockoutTimer || 0) > 0.01) {
     spellHelpers.push({
-      id: 'overheat',
+      id: 'thermal_lockout',
       kind: 'debuff',
-      label: 'OVERHEAT',
-      detail: '100%',
-      title: 'Reactor Overheated — Thermal Venting Lockout',
-      colorClass: 'border-[#ef4444] bg-[#450a0a]/95 text-[#fca5a5]',
+      label: 'LOCKOUT',
+      detail: `${(state.thermalLockoutTimer || 0).toFixed(1)}s`,
+      title:
+        'Reactor Thermal Lockout — Skills & Boost Locked, Basic Tempo -35% (Timed Parry Flushes Heat)',
+      colorClass: 'border-[#ef4444] bg-[#450a0a]/95 text-[#fca5a5] animate-pulse',
     });
   } else if (state.heat >= state.maxHeat * 0.85) {
     spellHelpers.push({
       id: 'high_heat',
       kind: 'debuff',
-      label: 'HEAT WARN',
+      label: 'HEAT CRIT',
       detail: `${Math.round((state.heat / Math.max(1, state.maxHeat)) * 100)}%`,
-      title: 'Reactor Heat Critical (>= 85%)',
+      title: 'Reactor Heat Critical (>= 85%) — Pause or Parry Before Thermal Lockout',
       colorClass: 'border-[#f97316] bg-[#431407]/90 text-[#fdba74]',
+    });
+  } else if (state.heat >= state.maxHeat * 0.6) {
+    spellHelpers.push({
+      id: 'running_hot',
+      kind: 'debuff',
+      label: 'HOT',
+      detail: `${Math.round((state.heat / Math.max(1, state.maxHeat)) * 100)}%`,
+      title: 'Running Hot (60%–84% Heat) — Pace Skills to Avoid Lockout',
+      colorClass: 'border-[#f59e0b] bg-[#451a03]/85 text-[#fde68a]',
     });
   }
   if (state.gates?.loadPenalty?.loadBracket === 'overloaded') {

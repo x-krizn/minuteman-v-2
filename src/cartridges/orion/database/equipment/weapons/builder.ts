@@ -1095,52 +1095,142 @@ export const COMBAT_TEMPO_CONSTANTS = {
     medium: 1.0, // 1.00x baseline
     heavy: 1.3, // -30% slower tempo
   } as const,
-  /** Ranged Basic Attack (`Slot 0`) per-shot cycle time in seconds (Medium = `0.34s` / `~2.9 shots/s`) */
+  /** Melee class cycle multiplier separating agile Curved Blades from deliberate Spears and heavy Impact & Axes */
+  CATEGORY_MELEE_TEMPO_SCALE: {
+    'Blades: Curved': 0.82,
+    'Blades: Straight': 0.96,
+    Spears: 1.12,
+    Shields: 1.15,
+    'Impact & Axes': 1.32,
+  } as const,
+  /** Ranged Basic Attack (`Slot 0`) per-shot cycle time in seconds (Medium = `0.34s` baseline, widened by subtype) */
   RANGED_BASIC_SHOT_SEC: {
-    light: 0.26, // ~3.8 shots/s
-    medium: 0.34, // ~2.9 shots/s baseline
-    heavy: 0.44, // ~2.3 shots/s
-    minFloor: 0.22, // Strict floor (<= 4.5 shots/s max with all buffs)
-    maxCap: 0.56,
+    light: 0.26,
+    medium: 0.34,
+    heavy: 0.44,
+    minFloor: 0.2,
+    maxCap: 0.95,
   } as const,
-  /** Melee Fluid Combo (`Slot 0`) per-strike cycle time in seconds (Medium = `0.45s` / `~2.2 strikes/s`) */
+  /** Melee Fluid Combo (`Slot 0`) per-strike cycle time in seconds (Medium = `0.45s` baseline, widened by weapon class) */
   MELEE_COMBO_STEP_SEC: {
-    light: 0.35, // ~2.85 strikes/s
-    medium: 0.45, // ~2.22 strikes/s baseline
-    heavy: 0.59, // ~1.69 strikes/s
-    minFloor: 0.28, // Strict floor (<= 3.5 strikes/s max with all buffs)
-    maxCap: 0.74,
+    light: 0.35,
+    medium: 0.45,
+    heavy: 0.59,
+    minFloor: 0.22,
+    maxCap: 0.96,
   } as const,
-  /** Bow Single-Shot Hold-to-Charge (`Slot 0`) full draw duration in seconds (Medium = `1.15s`) */
+  /** Bow Single-Shot Hold-to-Charge (`Slot 0`) full draw duration in seconds */
   BOW_FULL_DRAW_SEC: {
-    light: 0.88,
-    medium: 1.15,
-    heavy: 1.5,
-    minFloor: 0.75,
-    maxCap: 1.75,
+    light: 0.85,
+    medium: 1.18,
+    heavy: 1.6,
+    minFloor: 0.7,
+    maxCap: 1.9,
   } as const,
-  /** Bow Single-Shot nock/reload duration in seconds (Medium = `0.95s`) */
+  /** Bow Single-Shot nock/reload duration in seconds */
   BOW_NOCK_RELOAD_SEC: {
-    light: 0.73,
+    light: 0.7,
     medium: 0.95,
-    heavy: 1.24,
+    heavy: 1.28,
   } as const,
   /** Tactical Skill (`Slots 1–4`) tell & action duration baselines by weight class */
   SKILL_TELL_SEC: {
     light: 0.24,
     medium: 0.32,
-    heavy: 0.42,
-    minFloor: 0.18,
-    maxCap: 0.58,
+    heavy: 0.44,
+    minFloor: 0.16,
+    maxCap: 0.68,
   } as const,
   SKILL_ACTION_SEC: {
-    light: 0.35,
+    light: 0.34,
     medium: 0.46,
-    heavy: 0.6,
-    minFloor: 0.26,
-    maxCap: 0.8,
+    heavy: 0.62,
+    minFloor: 0.24,
+    maxCap: 0.88,
   } as const,
 } as const;
+
+/**
+ * Resolves the weapon-class & functional-type melee cycle duration multiplier so Curved Blades,
+ * Straight Blades, Spears, Shields, and Impact & Axes exhibit distinct combat rhythms.
+ */
+export function resolveCategoryMeleeTempoScale(
+  category: WeaponCategory,
+  functionalType: string
+): number {
+  const baseScale =
+    COMBAT_TEMPO_CONSTANTS.CATEGORY_MELEE_TEMPO_SCALE[
+      category as keyof typeof COMBAT_TEMPO_CONSTANTS.CATEGORY_MELEE_TEMPO_SCALE
+    ] ?? 1.0;
+  const ft = (functionalType || '').toLowerCase();
+  if (
+    ft.includes('dagger') ||
+    ft.includes('kukri') ||
+    ft.includes('shotel') ||
+    ft.includes('sabre') ||
+    ft.includes('short sword') ||
+    ft.includes('buckler')
+  ) {
+    return Number((baseScale * 0.93).toFixed(3));
+  }
+  if (
+    ft.includes('greatsword') ||
+    ft.includes('great hammer') ||
+    ft.includes('maul') ||
+    ft.includes('halberd') ||
+    ft.includes('poleaxe') ||
+    ft.includes('lance') ||
+    ft.includes('tower')
+  ) {
+    return Number((baseScale * 1.09).toFixed(3));
+  }
+  return baseScale;
+}
+
+/**
+ * Resolves the ranged weapon subtype cadence multiplier separating rapid Bolt/Pulse/Plumbata weapons (`0.82x`),
+ * mid-tempo Arc/Wave/Rack weapons (`1.14x`), and heavy Beam/Blast/Nova/Meteoric/Stellar artillery (`1.52x`).
+ */
+export function resolveRangedSubtypeTempoScale(
+  category: WeaponCategory,
+  functionalType: string
+): number {
+  const ft = (functionalType || '').toLowerCase();
+  if (
+    ft.includes('beam') ||
+    ft.includes('blast') ||
+    ft.includes('nova') ||
+    ft.includes('meteoric') ||
+    ft.includes('stellar') ||
+    ft.includes('orbital') ||
+    ft.includes('cannon') ||
+    ft.includes('mortar')
+  ) {
+    return 1.52;
+  }
+  if (
+    ft.includes('wave') ||
+    ft.includes('arc') ||
+    ft.includes('rack') ||
+    ft.includes('battery') ||
+    ft.includes('catalyst') ||
+    ft.includes('bandolier')
+  ) {
+    return 1.14;
+  }
+  if (
+    ft.includes('bolt') ||
+    ft.includes('pulse') ||
+    ft.includes('plumbata') ||
+    ft.includes('kaad') ||
+    ft.includes('dart') ||
+    ft.includes('quiver') ||
+    category === 'Carriers & Munitions'
+  ) {
+    return 0.82;
+  }
+  return 1.0;
+}
 
 /**
  * Clamps any cumulative speed, cooldown, tell, or passive mobility multiplier
@@ -1363,7 +1453,10 @@ export function buildWeaponUniqueComboSequence(
   weightClass: WeaponWeightClass,
   baseRange: number
 ): MeleeComboStepSpec[] {
-  const stepBaseSec = COMBAT_TEMPO_CONSTANTS.MELEE_COMBO_STEP_SEC[weightClass];
+  const classTempoScale = resolveCategoryMeleeTempoScale(category, functionalType);
+  const stepBaseSec = Number(
+    (COMBAT_TEMPO_CONSTANTS.MELEE_COMBO_STEP_SEC[weightClass] * classTempoScale).toFixed(3)
+  );
   return buildFunctionalTypeComboSequence(
     weaponId,
     category,
@@ -1446,12 +1539,13 @@ function normalizeSkillBcuParameters(
   slotIdx: 1 | 2 | 3 | 4,
   weightClass: WeaponWeightClass,
   rawSkill: ActionDefinition,
-  normalizedBaseRange: number
+  normalizedBaseRange: number,
+  category: WeaponCategory = 'Blades: Straight'
 ): { damage: number; cooldownSec: number; heatCost: number; range: number } {
   const wScale = weightClass === 'heavy' ? 1.12 : weightClass === 'light' ? 0.92 : 1.0;
 
   if (slotIdx === 3 && rawSkill.isBlock) {
-    const riposteDmg = Math.round(WEAPON_BCU_REFERENCE * 0.5 * wScale);
+    const riposteDmg = Math.round(WEAPON_BCU_REFERENCE * 0.45 * wScale);
     return {
       damage: riposteDmg,
       cooldownSec: 0,
@@ -1460,40 +1554,79 @@ function normalizeSkillBcuParameters(
     };
   }
 
-  // Canonical BCU budget per tactical skill slot:
-  // Slot 1 (Action 2 — Quick Tactical, [Y] Tap): ~0.62× BCU (31 Light / 34 Medium / 38 Heavy)
-  // Slot 2 (Action 3 — Heavy Lunge / Control / AoE, [R] Tap): ~0.81× BCU (40 Light / 44 Medium / 49 Heavy)
-  // Slot 3 (Action 4 — Ranged Evasive Counter-Step, [Y] Hold): ~0.52× BCU (26 Light / 28 Medium / 31 Heavy)
-  // Slot 4 (Action 5 — Signature Finisher, [R] Hold): ~1.06× BCU (52 Light / 57 Medium / 64 Heavy)
+  // Class identity modifiers: differentiate role payoffs instead of identical Action 5 nukes
+  const classDmgMult =
+    category === 'Impact & Axes'
+      ? 1.1
+      : category === 'Blades: Curved'
+        ? 0.92
+        : category === 'Shields'
+          ? 0.88
+          : category === 'Carriers & Munitions'
+            ? 0.94
+            : 1.0;
+  const classCdMult =
+    category === 'Blades: Curved'
+      ? 0.88
+      : category === 'Shields'
+        ? 0.85
+        : category === 'Carriers & Munitions'
+          ? 0.9
+          : category === 'Impact & Axes'
+            ? 1.1
+            : 1.0;
+  const classHeatDelta =
+    category === 'Impact & Axes'
+      ? 3
+      : category === 'Casters'
+        ? 2
+        : category === 'Blades: Curved' || category === 'Shields'
+          ? -2
+          : 0;
+  const classRangeMult =
+    category === 'Spears' ? 1.1 : category === 'Bows' ? 1.06 : 1.0;
+
+  // Recalibrated tactical skill BCU budget (Action 5 finishers sit in ~36–46 base damage, rewarding tactical setups rather than one-shots):
+  // Slot 1 (Action 2 — Quick Tactical, [Y] Tap): ~0.54× BCU
+  // Slot 2 (Action 3 — Heavy Lunge / Control / AoE, [R] Tap): ~0.68× BCU
+  // Slot 3 (Action 4 — Ranged Evasive Counter-Step, [Y] Hold): ~0.46× BCU
+  // Slot 4 (Action 5 — Signature Tactical Payoff, [R] Hold): ~0.78× BCU
   const targetBcuMult =
-    slotIdx === 1 ? 0.63 : slotIdx === 2 ? 0.81 : slotIdx === 3 ? 0.52 : 1.06;
-  const bcuTargetDmg = Math.round(WEAPON_BCU_REFERENCE * targetBcuMult * wScale);
-  // Blend authored skill damage with strict BCU target (75% strict BCU target + 25% authored nuance, clamped to ±10%)
-  const blendedDmg = Math.round(bcuTargetDmg * 0.75 + rawSkill.damage * 0.25);
+    slotIdx === 1 ? 0.54 : slotIdx === 2 ? 0.68 : slotIdx === 3 ? 0.46 : 0.78;
+  const bcuTargetDmg = Math.round(
+    WEAPON_BCU_REFERENCE * targetBcuMult * wScale * classDmgMult
+  );
+  // Blend authored skill damage with calibrated BCU target (80% target + 20% authored nuance, clamped to ±10%)
+  const blendedDmg = Math.round(bcuTargetDmg * 0.8 + rawSkill.damage * 0.2);
   const minDmg = Math.round(bcuTargetDmg * 0.9);
-  const maxDmg = Math.round(bcuTargetDmg * 1.12);
+  const maxDmg = Math.round(bcuTargetDmg * 1.1);
   const damage = Math.max(minDmg, Math.min(maxDmg, blendedDmg));
 
   const cdBounds: Record<1 | 2 | 3 | 4, [number, number]> = {
-    1: [4.2, 6.2],
-    2: [7.2, 10.2],
-    3: [5.2, 6.8],
-    4: [11.8, 15.5],
+    1: [3.8, 6.4],
+    2: [6.8, 10.8],
+    3: [4.8, 7.0],
+    4: [11.5, 16.5],
   };
   const [cdMin, cdMax] = cdBounds[slotIdx];
-  const scaledCd = Number((rawSkill.cooldownSec * 1.25).toFixed(2));
+  const scaledCd = Number((rawSkill.cooldownSec * 1.25 * classCdMult).toFixed(2));
   const cooldownSec = Math.max(cdMin, Math.min(cdMax, scaledCd));
 
   const heatBounds: Record<1 | 2 | 3 | 4, [number, number]> = {
-    1: [10, 15],
-    2: [16, 22],
-    3: [10, 13],
-    4: [22, 28],
+    1: [9, 17],
+    2: [15, 25],
+    3: [9, 15],
+    4: [22, 32],
   };
   const [heatMin, heatMax] = heatBounds[slotIdx];
-  const heatCost = Math.max(heatMin, Math.min(heatMax, Math.round(rawSkill.heatCost)));
+  const heatCost = Math.max(
+    heatMin,
+    Math.min(heatMax, Math.round(rawSkill.heatCost + classHeatDelta))
+  );
 
-  const rangeScale = slotIdx === 1 ? 1.12 : slotIdx === 2 ? 1.2 : slotIdx === 3 ? 0.9 : 1.28;
+  const rangeScale =
+    (slotIdx === 1 ? 1.12 : slotIdx === 2 ? 1.2 : slotIdx === 3 ? 0.9 : 1.28) *
+    classRangeMult;
   const range = Math.max(20, Math.round(normalizedBaseRange * rangeScale));
 
   return { damage, cooldownSec, heatCost, range };
@@ -2005,7 +2138,13 @@ export function normalizeWeaponCombatFunctions(rawWeaponInput: WeaponDefinition)
         m.description,
         m.isBlock
       );
-      const bcuSkill = normalizeSkillBcuParameters(slotIdx, weightClass, m, bowRange);
+      const bcuSkill = normalizeSkillBcuParameters(
+        slotIdx,
+        weightClass,
+        m,
+        bowRange,
+        category
+      );
       return {
         ...m,
         damage: bcuSkill.damage,
@@ -2024,10 +2163,18 @@ export function normalizeWeaponCombatFunctions(rawWeaponInput: WeaponDefinition)
       };
     });
 
+    const bowSpeedRating = Number(
+      Math.max(
+        0.58,
+        Math.min(1.4, (1.15 / maxChargeSec) * (weightClass === 'light' ? 1.05 : weightClass === 'heavy' ? 0.92 : 1.0))
+      ).toFixed(2)
+    );
+
     return {
       ...weapon,
       category,
       weaponClass: functionalType,
+      baseAttackSpeed: bowSpeedRating,
       upkeepPerSec: energyProfile.upkeepPerSec,
       actionEnergyCost: energyProfile.action1EnergyCost,
       shotsPerChain: 1,
@@ -2113,15 +2260,27 @@ export function normalizeWeaponCombatFunctions(rawWeaponInput: WeaponDefinition)
         };
       }
       const slotIdx = idx as 1 | 2 | 3 | 4;
-      const bcuSkill = normalizeSkillBcuParameters(slotIdx, weightClass, m, meleeRange);
+      const meleeTempoScale = resolveCategoryMeleeTempoScale(category, functionalType);
+      const meleeSkillPace = Math.max(0.84, Math.min(1.26, meleeTempoScale));
+      const bcuSkill = normalizeSkillBcuParameters(
+        slotIdx,
+        weightClass,
+        m,
+        meleeRange,
+        category
+      );
       return {
         ...m,
         damage: bcuSkill.damage,
         range: bcuSkill.range,
         heatCost: bcuSkill.heatCost,
         actionEnergyCost: energyProfile.skillEnergyCosts[slotIdx - 1],
-        tellDurationSec: m.isBlock ? 0.04 : Number((skillTellBase * (idx === 4 ? 1.25 : 1.0)).toFixed(2)),
-        actionDurationSec: m.isBlock ? 0.24 : Number((skillActionBase * (idx === 4 ? 1.25 : 1.0)).toFixed(2)),
+        tellDurationSec: m.isBlock
+          ? 0.04
+          : Number((skillTellBase * meleeSkillPace * (idx === 4 ? 1.25 : 1.0)).toFixed(2)),
+        actionDurationSec: m.isBlock
+          ? 0.24
+          : Number((skillActionBase * meleeSkillPace * (idx === 4 ? 1.25 : 1.0)).toFixed(2)),
         cooldownSec: bcuSkill.cooldownSec,
         isChain: false,
         noReload: true,
@@ -2129,10 +2288,23 @@ export function normalizeWeaponCombatFunctions(rawWeaponInput: WeaponDefinition)
       };
     });
 
+    const meleeTempoScale = resolveCategoryMeleeTempoScale(category, functionalType);
+    const meleeAttackSpeed = Number(
+      Math.max(
+        0.58,
+        Math.min(
+          1.55,
+          (1.05 / meleeTempoScale) *
+            (weightClass === 'light' ? 1.2 : weightClass === 'heavy' ? 0.82 : 1.0)
+        )
+      ).toFixed(2)
+    );
+
     return {
       ...weapon,
       category,
       weaponClass: functionalType,
+      baseAttackSpeed: meleeAttackSpeed,
       upkeepPerSec: energyProfile.upkeepPerSec,
       actionEnergyCost: energyProfile.action1EnergyCost,
       shotsPerChain: comboSequence.length,
@@ -2144,20 +2316,33 @@ export function normalizeWeaponCombatFunctions(rawWeaponInput: WeaponDefinition)
   }
 
   // 3. RANGED WEAPONS (Casters, Carriers & Munitions):
+  const rangedTempoScale = resolveRangedSubtypeTempoScale(category, functionalType);
   const baseShots = Math.max(2, weapon.shotsPerChain);
   const doubledAmmo = baseShots * 2;
   const targetSalvoBcu =
     weightClass === 'light' ? WEAPON_BCU_REFERENCE : weightClass === 'heavy' ? 64 : 58;
-  const normalizedShotDmg = Math.max(5, Math.round(targetSalvoBcu / baseShots));
+  const normalizedShotDmg = Math.max(
+    5,
+    Math.round((targetSalvoBcu / baseShots) * Math.pow(rangedTempoScale, 0.55))
+  );
   const rangedRange = Math.max(72, Math.min(142, baseRange));
 
-  const perShotSec = COMBAT_TEMPO_CONSTANTS.RANGED_BASIC_SHOT_SEC[weightClass];
+  const perShotSec = Number(
+    Math.max(
+      COMBAT_TEMPO_CONSTANTS.RANGED_BASIC_SHOT_SEC.minFloor,
+      Math.min(
+        COMBAT_TEMPO_CONSTANTS.RANGED_BASIC_SHOT_SEC.maxCap,
+        COMBAT_TEMPO_CONSTANTS.RANGED_BASIC_SHOT_SEC[weightClass] * rangedTempoScale
+      )
+    ).toFixed(3)
+  );
   const basicTellSec = Number((perShotSec * 0.34).toFixed(2));
   const basicActionSec = Number((perShotSec - basicTellSec).toFixed(2));
   const scaledChainDuration = Number((doubledAmmo * perShotSec).toFixed(2));
   const scaledReloadSec = Number(
     Math.max(2.1, Math.min(4.2, weapon.reloadDurationSec * 1.25)).toFixed(2)
   );
+  const rangedSkillPace = Math.max(0.84, Math.min(1.26, rangedTempoScale));
 
   const updatedMoveset: ActionDefinition[] = weapon.moveset.map((m, idx) => {
     if (idx === 0) {
@@ -2165,7 +2350,10 @@ export function normalizeWeaponCombatFunctions(rawWeaponInput: WeaponDefinition)
         ...m,
         damage: normalizedShotDmg,
         range: rangedRange,
-        heatCost: weightClass === 'heavy' ? 9 : weightClass === 'medium' ? 6 : 5,
+        heatCost: Math.max(
+          4,
+          Math.round((weightClass === 'heavy' ? 9 : weightClass === 'medium' ? 6 : 5) * Math.pow(rangedTempoScale, 0.45))
+        ),
         actionEnergyCost: energyProfile.action1EnergyCost,
         channelEnergyPerSec: energyProfile.channelEnergyPerSec,
         tellDurationSec: basicTellSec,
@@ -2185,15 +2373,25 @@ export function normalizeWeaponCombatFunctions(rawWeaponInput: WeaponDefinition)
       m.description,
       m.isBlock
     );
-    const bcuSkill = normalizeSkillBcuParameters(slotIdx, weightClass, m, rangedRange);
+    const bcuSkill = normalizeSkillBcuParameters(
+      slotIdx,
+      weightClass,
+      m,
+      rangedRange,
+      category
+    );
     return {
       ...m,
       damage: bcuSkill.damage,
       range: bcuSkill.range,
       heatCost: bcuSkill.heatCost,
       actionEnergyCost: energyProfile.skillEnergyCosts[slotIdx - 1],
-      tellDurationSec: m.isBlock ? 0.04 : Number((skillTellBase * (idx === 4 ? 1.25 : 1.0)).toFixed(2)),
-      actionDurationSec: m.isBlock ? 0.24 : Number((skillActionBase * (idx === 4 ? 1.25 : 1.0)).toFixed(2)),
+      tellDurationSec: m.isBlock
+        ? 0.04
+        : Number((skillTellBase * rangedSkillPace * (idx === 4 ? 1.25 : 1.0)).toFixed(2)),
+      actionDurationSec: m.isBlock
+        ? 0.24
+        : Number((skillActionBase * rangedSkillPace * (idx === 4 ? 1.25 : 1.0)).toFixed(2)),
       cooldownSec: bcuSkill.cooldownSec,
       isChain: false,
       noReload: true,
@@ -2204,10 +2402,22 @@ export function normalizeWeaponCombatFunctions(rawWeaponInput: WeaponDefinition)
     };
   });
 
+  const rangedAttackSpeed = Number(
+    Math.max(
+      0.56,
+      Math.min(
+        1.55,
+        (1.05 / rangedTempoScale) *
+          (weightClass === 'light' ? 1.18 : weightClass === 'heavy' ? 0.82 : 1.0)
+      )
+    ).toFixed(2)
+  );
+
   return {
     ...weapon,
     category,
     weaponClass: functionalType,
+    baseAttackSpeed: rangedAttackSpeed,
     upkeepPerSec: energyProfile.upkeepPerSec,
     actionEnergyCost: energyProfile.action1EnergyCost,
     shotsPerChain: doubledAmmo,

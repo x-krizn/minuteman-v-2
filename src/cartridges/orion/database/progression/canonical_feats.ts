@@ -173,7 +173,7 @@ function buildMasterFeat(s: MasterFeatSeed): FrameFeatDefinition {
     unlocksDescription: `Trigger/Hardware: ${reqLabel}`,
     loadStepUp: s.loadStepUp,
     capacityBonusWt: s.capacityBonusWt,
-    modifiers: s.modifiers || { damageMult: 1.08 },
+    modifiers: s.modifiers || { heatVentMult: 1.04 },
   };
 }
 
@@ -369,7 +369,7 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
       "'Dash' becomes target-seeking toward locked enemy; allows concurrent `[B]` + `[X]` melee execution.",
     tradeOff: '-30% backward/retreat dash distance while locked',
     gems: ['spinel'],
-    modifiers: { damageMult: 1.12, moveSpeedMult: 1.08 },
+    modifiers: { moveSpeedMult: 1.1, cooldownMult: 0.94 },
   },
   {
     id: 'backstep',
@@ -479,7 +479,7 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
       "'Blink' passes through thin terrain cover and enemy projectiles; ranged and caster actions overlap immediately on arrival.",
     tradeOff: '+4 Reactor Heat per blink',
     gems: ['kyanite', 'charoite'],
-    modifiers: { damageMult: 1.14, accuracyMult: 1.14, heatGenMult: 1.06 },
+    modifiers: { accuracyMult: 1.16, cooldownMult: 0.94, heatGenMult: 1.06 },
   },
   {
     id: 'dash_strike',
@@ -506,7 +506,7 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
       'If a melee weapon is equipped, Deft Advance automatically triggers a 50% range / 50% BCU basic melee strike on arrival.',
     tradeOff: "+4 'dash' Reactor Heat",
     gems: ['spinel', 'carnelian'],
-    modifiers: { damageMult: 1.16, heatGenMult: 1.08 },
+    modifiers: { damageMult: 1.05, swapTimeMult: 0.88, heatGenMult: 1.06 },
   },
   {
     id: 'guardians_dash',
@@ -596,7 +596,7 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
       'Unlocks Tier IV Thruster Capstones: Consecrated Slipstream (wake purges 1 status & reduces incoming damage), Phase Echo (press [B] within 1.5s after Phase Step to return to blink origin with μ = 0), and +35% effective thruster mass in Shock Dampening.',
     tradeOff: '+25% boost reactor heat',
     gems: ['spinel', 'charoite'],
-    modifiers: { damageMult: 1.18, moveSpeedMult: 1.12, heatGenMult: 1.15 },
+    modifiers: { damageMult: 1.06, moveSpeedMult: 1.12, heatGenMult: 1.1 },
   },
 
   // ═══════════════════════════════════════════════════════════════════════════
@@ -747,7 +747,7 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
       'Clears Medium Weapons (`9–14 WT`, `0%` recoil/recovery penalty) and grants +10% sweet-spot impulse. Retroactively grants +10% handling to Light weapons.',
     tradeOff: '+4% heat on Light Weapons',
     gems: ['carnelian', 'spinel'],
-    modifiers: { damageMult: 1.1, accuracyMult: 1.08 },
+    modifiers: { accuracyMult: 1.12, swapTimeMult: 0.92 },
   },
   {
     id: 'tree1_heavy_frame',
@@ -823,7 +823,7 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
       'Clears Heavy Weapons (`15–18 WT`, `0%` wind-up penalty) & Dorsal Launchers: +18% Armor Durability Shred. Retroactively improves Medium/Light weapon recoil & guard stability by +8% / +4%.',
     tradeOff: '+10% swap time to sidearms',
     gems: ['carnelian', 'titanite'],
-    modifiers: { damageMult: 1.18, swapTimeMult: 1.08 },
+    modifiers: { damageMult: 1.05, armorDurabilityDelta: 12, swapTimeMult: 1.06 },
   },
   {
     id: 'tree1_superheavy_frame',
@@ -899,7 +899,7 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
       'Apex Clearance: Clears Super-Heavy ordnance & 2H Siege Weapons (`>= 18 WT`) while walking (`μ > 0`) and unlocks Counterbalanced Grip. Retroactively reduces Heavy/Medium/Light weapon recovery by +10% / +6% / +3%.',
     tradeOff: '+15% heat cost on dual-heavy actions; counts toward Rule P-03 Tier V cap',
     gems: ['carnelian', 'hematite', 'titanite'],
-    modifiers: { damageMult: 1.22, heatGenMult: 1.12 },
+    modifiers: { damageMult: 1.08, armorDurabilityDelta: 18, heatGenMult: 1.08 },
   },
 
   // ═══════════════════════════════════════════════════════════════════════════
@@ -1179,7 +1179,7 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
       'Capstone: Raises Basic Aether Field overload limit to 3.0x (`3 * basicValue`); Advanced Energy Shields snap to 50% after break cooldown (instead of 30%) and recharge from 50% → 100% with 0 Heat cost; hits against active shields reflect 40% pre-mitigation damage as a Light Wave (`0.5s` CD).',
     tradeOff: '+25% shield rebuild delay if completely broken',
     gems: ['moonstone', 'kyanite', 'titanite'],
-    modifiers: { shieldCapDelta: 48, heatVentMult: 1.25, damageMult: 1.15 },
+    modifiers: { shieldCapDelta: 48, heatVentMult: 1.25, cooldownMult: 0.92 },
   },
 
   // ═══════════════════════════════════════════════════════════════════════════
@@ -1207,7 +1207,7 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
       '+15 Max Reactor Heat Capacity and +10% passive Heat Dissipation; venting >= 20 Reactor Heat in a single action restores a broken Basic Aether Field OR restores +15 Advanced Energy Shield Pool (0 heat cost).',
     tradeOff: 'None (Root Reactor node)',
     gems: ['carnelian'],
-    modifiers: { heatVentMult: 1.1, damageMult: 1.08 },
+    modifiers: { heatVentMult: 1.14, cooldownMult: 0.95 },
   },
   {
     id: 'overclock_guard',
@@ -1257,7 +1257,7 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
       'Taking melee damage or crossing 70% Heat releases a 3.5m thermal shockwave dealing Blast/Burn damage and venting 14 Heat.',
     tradeOff: '-8% Shield Capacity',
     gems: ['carnelian', 'hematite'],
-    modifiers: { damageMult: 1.15, heatVentMult: 1.15, shieldCapDelta: -8 },
+    modifiers: { damageMult: 1.05, heatVentMult: 1.18, shieldCapDelta: -8 },
   },
   {
     id: 'overclock_barrage',
@@ -1281,7 +1281,7 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
       'While Reactor Heat is between `50%–90%`, grants +22% Attack Tempo, +25% Reload Speed, and +18% all weapon damage.',
     tradeOff: '+15% heat generation on all actions',
     gems: ['carnelian', 'spinel'],
-    modifiers: { damageMult: 1.18, cooldownMult: 0.85, heatGenMult: 1.15 },
+    modifiers: { damageMult: 1.05, cooldownMult: 0.85, heatGenMult: 1.12 },
   },
   {
     id: 'overcharge',
@@ -1306,7 +1306,7 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
       'Allows Charged Attacks and Action 5 Finishers to draw directly from Reactor Heat buffer for +35% BCU and +40% Armor Threshold Pierce.',
     tradeOff: 'Self-inflicts 12 Heat on release',
     gems: ['carnelian', 'kyanite'],
-    modifiers: { damageMult: 1.24, heatGenMult: 1.12 },
+    modifiers: { damageMult: 1.07, heatVentMult: 1.1, heatGenMult: 1.1 },
   },
   {
     id: 'core_overclock',
@@ -1331,7 +1331,7 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
       'Capstone: Reaching 100% Heat no longer causes an Overheat Lockout; instead triggers a `5.0s` Over-Drive state (resets all cooldowns, +30% BCU, zero heat cost) followed by a full vent (`45s` CD).',
     tradeOff: 'Drains 15% Shield Capacity when Over-Drive ends',
     gems: ['carnelian', 'hematite', 'spinel'],
-    modifiers: { cooldownMult: 0.72, damageMult: 1.26, heatVentMult: 1.2 },
+    modifiers: { cooldownMult: 0.78, damageMult: 1.08, heatVentMult: 1.22 },
   },
   {
     id: 'energy_redistribution',
@@ -1381,7 +1381,7 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
       'Activating Action 3 or Action 5 deploys a 4m harmonic grounding ring for `5s` (+25% Heat Dissipation and +15% Energy/Caster damage inside).',
     tradeOff: 'Stationary ring does not follow dash movement',
     gems: ['kyanite', 'moonstone'],
-    modifiers: { heatVentMult: 1.22, damageMult: 1.14 },
+    modifiers: { heatVentMult: 1.24, cooldownMult: 0.92 },
   },
   {
     id: 'font_of_power',
@@ -1508,7 +1508,7 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
       'Reduces passive detection radius by 25%; attacks initiated from Stealth or outside enemy lock cone ignore 30% of Armor Threshold (`THR`).',
     tradeOff: '-10% frontal guard stability',
     gems: ['charoite'],
-    modifiers: { damageMult: 1.14, accuracyMult: 1.1 },
+    modifiers: { accuracyMult: 1.14, moveSpeedMult: 1.05 },
   },
   {
     id: 'healing_shadow',
@@ -1556,7 +1556,7 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
       'Critical hits and flank/stealth attacks siphon 20% of damage dealt as instant Shield & Armor restoration and vent 8 Heat.',
     tradeOff: 'Cannot receive external support barrier links',
     gems: ['rubellite', 'charoite'],
-    modifiers: { damageMult: 1.18, shieldCapDelta: 20, heatVentMult: 1.14 },
+    modifiers: { damageMult: 1.05, shieldCapDelta: 24, heatVentMult: 1.16 },
   },
   {
     id: 'shadow_sanctuary',
@@ -1605,7 +1605,7 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
       'Capstone: Eliminating or staggering an enemy immediately re-cloaks the frame for `3.5s`, restores 35 Shield & 20 Armor DUR, and grants +40% BCU on your next strike.',
     tradeOff: '-15% base Max Armor Durability',
     gems: ['charoite', 'rubellite'],
-    modifiers: { damageMult: 1.28, shieldCapDelta: 30, armorDurabilityDelta: -10 },
+    modifiers: { damageMult: 1.08, shieldCapDelta: 30, armorDurabilityDelta: -10 },
   },
   {
     id: 'phase_beam',
@@ -1629,7 +1629,7 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
       'Ranged and Caster projectiles bypass 25% of Layer 1 Shields and pass through thin cover without losing velocity.',
     tradeOff: '+10% projectile heat cost',
     gems: ['kyanite'],
-    modifiers: { damageMult: 1.14, accuracyMult: 1.12, heatGenMult: 1.08 },
+    modifiers: { accuracyMult: 1.16, cooldownMult: 0.94, heatGenMult: 1.06 },
   },
   {
     id: 'void_strike',
@@ -1653,7 +1653,7 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
       'Dashing or triggering Action 5 projects a holographic decoy for `2.5s` that draws enemy fire and explodes for Wave damage when struck.',
     tradeOff: '+15% Action 5 cooldown',
     gems: ['kyanite', 'charoite'],
-    modifiers: { damageMult: 1.16, cooldownMult: 1.08 },
+    modifiers: { damageMult: 1.05, accuracyMult: 1.12, cooldownMult: 1.06 },
   },
   {
     id: 'arcane_mastery',
@@ -1678,7 +1678,7 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
       'For `2.5s` after arriving from a `0.10 Phase Step` blink, ranged and caster attacks gain +25% BCU, zero recoil, and 100% homing lock tracking.',
     tradeOff: 'Requires Blink arrival trigger',
     gems: ['kyanite', 'spinel'],
-    modifiers: { damageMult: 1.2, accuracyMult: 1.2 },
+    modifiers: { damageMult: 1.06, accuracyMult: 1.2 },
   },
   {
     id: 'spectral_volley',
@@ -1702,7 +1702,7 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
       'Every 3rd ranged or caster attack splits into 2 additional phase-locked echo projectiles dealing 35% BCU each.',
     tradeOff: '-10% primary projectile impact impulse',
     gems: ['kyanite', 'hematite'],
-    modifiers: { damageMult: 1.22, accuracyMult: 1.14 },
+    modifiers: { damageMult: 1.06, accuracyMult: 1.16, heatVentMult: 1.08 },
   },
   {
     id: 'arcane_annihilation',
@@ -1726,7 +1726,7 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
       'Capstone: Stationary (`μ = 0`) charged or channeled ranged attacks pierce all targets in a line, ignore 50% of Layer 1 Shields and 50% of Armor Threshold (`THR`), and deal +45% BCU.',
     tradeOff: 'Immobilizes frame during release frames; +15 Heat',
     gems: ['kyanite', 'charoite', 'rubellite'],
-    modifiers: { damageMult: 1.34, accuracyMult: 1.24, heatGenMult: 1.16 },
+    modifiers: { damageMult: 1.08, accuracyMult: 1.24, heatGenMult: 1.12 },
   },
 
   // ═══════════════════════════════════════════════════════════════════════════
@@ -1778,7 +1778,7 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
       'Firing or swinging your Main Hand weapon automatically queues a synchronized off-hand sidearm assist strike at 40% BCU (`2.5s` internal CD).',
     tradeOff: '+4 Heat per twin-linked assist',
     gems: ['hematite'],
-    modifiers: { damageMult: 1.14, heatGenMult: 1.06 },
+    modifiers: { swapTimeMult: 0.88, cooldownMult: 0.94, heatGenMult: 1.05 },
   },
   {
     id: 'main_weapon_twin_link',
@@ -1803,7 +1803,7 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
       'Paired dual-wielded 1H weapons fire/strike in true parallel: +22% combined volley BCU and shared reload/vent cycles.',
     tradeOff: '-12% single-weapon accuracy at >12m',
     gems: ['hematite', 'spinel'],
-    modifiers: { damageMult: 1.2, cooldownMult: 0.9 },
+    modifiers: { damageMult: 1.05, cooldownMult: 0.88 },
   },
   {
     id: 'radiant_barrage',
@@ -1827,7 +1827,7 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
       'Allows Dorsal Auxiliary Launchers (`Slot 3`) to fire a micro-salvo concurrently during Main Hand Action 5 without requiring an `[L]` Hold weapon swap (`10s` CD).',
     tradeOff: '+10 Heat per concurrent dorsal salvo',
     gems: ['hematite', 'carnelian'],
-    modifiers: { damageMult: 1.22, heatGenMult: 1.1 },
+    modifiers: { damageMult: 1.06, heatVentMult: 1.08, heatGenMult: 1.08 },
   },
   {
     id: 'salvo_link',
@@ -1853,7 +1853,7 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
       'High-impulse strikes (`Δv_eff >= 72`) automatically trigger a synchronized Dorsal/Off-Hand follow-up shock detonation for +30% Blast BCU.',
     tradeOff: '+15% reload duration',
     gems: ['hematite', 'titanite'],
-    modifiers: { damageMult: 1.24, swapTimeMult: 0.85 },
+    modifiers: { damageMult: 1.06, swapTimeMult: 0.82 },
   },
   {
     id: 'avalanche_surge',
@@ -1877,7 +1877,7 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
       'Capstone: Action 5 links all equipped weapons (`Slot 1`, `Slot 2`, and `Slot 3`) into an alpha-strike barrage (+40% total volley BCU, +50% Stagger Damage, `20s` CD).',
     tradeOff: 'Generates +28 Reactor Heat on full-alpha discharge',
     gems: ['hematite', 'carnelian'],
-    modifiers: { damageMult: 1.32, accuracyMult: 1.18, heatGenMult: 1.18 },
+    modifiers: { damageMult: 1.08, accuracyMult: 1.18, heatGenMult: 1.12 },
   },
   {
     id: 'suppression_link',
@@ -1901,7 +1901,7 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
       'Ranged hits inflict `Suppression` (-20% target movement & turn speed for `2.5s`); +15% accuracy against suppressed targets.',
     tradeOff: '-5% fire rate while sprinting',
     gems: ['hematite'],
-    modifiers: { accuracyMult: 1.15, damageMult: 1.1 },
+    modifiers: { accuracyMult: 1.16, cooldownMult: 0.94 },
   },
   {
     id: 'suppression_chainfire',
@@ -1925,7 +1925,7 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
       'Consecutive hits against a Suppressed target stack up to +25% Armor Durability Shred and reduce reload time by 30%.',
     tradeOff: 'Bonus resets if you switch targets',
     gems: ['hematite', 'carnelian'],
-    modifiers: { damageMult: 1.18, accuracyMult: 1.14 },
+    modifiers: { damageMult: 1.05, accuracyMult: 1.16 },
   },
   {
     id: 'guardians_interference',
@@ -1974,7 +1974,7 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
       'Allows Bows, Casters, and Dorsal Ordnance to paint up to 4 targets simultaneously, distributing salvo projectiles across all painted hostiles.',
     tradeOff: '+0.2s lock painting wind-up',
     gems: ['hematite', 'charoite'],
-    modifiers: { accuracyMult: 1.24, damageMult: 1.18 },
+    modifiers: { accuracyMult: 1.24, damageMult: 1.06 },
   },
   {
     id: 'lightstorm_barrage',
@@ -1998,7 +1998,7 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
       'Capstone: Multi-target salvos and sustained ranged fire call down converging arclight sub-munitions that deal AoE Wave damage, inflict heavy Suppression, and restore +15 Shield per target hit.',
     tradeOff: '+20% ammo/flux consumption during convergence',
     gems: ['hematite', 'moonstone', 'titanite'],
-    modifiers: { damageMult: 1.28, accuracyMult: 1.2, shieldCapDelta: 24 },
+    modifiers: { damageMult: 1.08, accuracyMult: 1.2, shieldCapDelta: 24 },
   },
 
   // ═══════════════════════════════════════════════════════════════════════════
@@ -2006,29 +2006,6 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
   // `FOUNDATIONAL_MARTIAL_DISCIPLINE_FEATS` (`martialDisciplines.ts`: 25 nodes, `MD-1.1..MD-6.5C`).
   // ═══════════════════════════════════════════════════════════════════════════
 ];
-
-/**
- * Canonical v2.3 metadata lookup derived from `MASTER_FEAT_SEEDS` for backward compatibility.
- */
-export const CORE_FEAT_V23_METADATA: Record<
-  string,
-  {
-    v23Id: string;
-    rootDomain: FeatRootDomain;
-    subBranch: FeatSubBranch;
-    tradeOff: string;
-  }
-> = Object.fromEntries(
-  MASTER_FEAT_SEEDS.map((s) => [
-    s.id,
-    {
-      v23Id: s.v23Id,
-      rootDomain: s.rootDomain,
-      subBranch: s.subBranch,
-      tradeOff: s.tradeOff,
-    },
-  ])
-);
 
 /**
  * Legacy Core Feat ID, node code (`0.1`..`5.V2`, `MD-1.1`..`MD-6.5C`, `S-01`..`S-19B`, `G-01`..`G-18`), and v2.3 slug normalization map
@@ -2127,7 +2104,7 @@ export const KNIGHTS_OATH_REWARD_FEAT: FrameFeatDefinition = {
   tradeOffDescription: 'None (Campaign Reward Feat)',
   gemSockets: [{ gemId: 'titanite', count: 1 }],
   unlocksDescription: 'Reward Feat — Combined boss fight (Percival, Tristan, Bors)',
-  modifiers: { damageMult: 1.1 },
+  modifiers: { damageMult: 1.06, heatVentMult: 1.08 },
 };
 
 /**

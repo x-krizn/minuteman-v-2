@@ -227,6 +227,8 @@ export interface OrionState {
   stealthDrTimer?: number;
   /** Remaining 14s internal cooldown in seconds for Aegis of the Gorgon's petrifying glare */
   gorgonGazeCooldownTimer?: number;
+  /** Remaining duration in seconds of Reactor Thermal Lockout (triggered at 100% Heat; blocks skills & dash and slows basic attacks until vented) */
+  thermalLockoutTimer?: number;
 
   // Target Lock-On & Multi-Function Input State
   lockedTargetId: number | null;

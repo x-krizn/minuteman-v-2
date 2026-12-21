@@ -391,20 +391,6 @@ export function stampLanternLocationExplored(
 }
 
 /**
- * Back-compatible helper that reveals the entire lamp location into `state.exploredTiles[roomKey]`.
- */
-export function stampLanternExploredHalo(
-  state: OrionState,
-  roomKey: string,
-  tx: number,
-  ty: number,
-  _radius: number = 3,
-  effectiveRoom?: string
-): void {
-  stampLanternLocationExplored(state, roomKey, effectiveRoom || roomKey, tx, ty);
-}
-
-/**
  * Permanently pins a lit Wayfarer Lantern (`'L'`) into `state.litLanternPins` and stamps its entire location
  * into `state.exploredTiles` so the full lamp location persists on the Local Mini-Map forever.
  */

@@ -77,6 +77,7 @@ import {
   ensureDungeonProgress,
   getDungeonCurrentDepth,
   resetAllMultiFloorDungeonsIndividually,
+  resolveCanonicalDungeonSurfaceCoord,
 } from './dungeonProgressSystem';
 
 export {
@@ -1697,9 +1698,13 @@ export function transitionViaAetherDoor(
     state.flags = state.flags || {};
     const entry = ensureDungeonProgress(state, targetDngCell.dungeonId);
     entry.currentFloor = targetDngCell.floor;
-    if (!parseBogDungeonRoomCoord(currentNode.id)) {
-      entry.surfaceReturnRoom = currentNode.id;
-      state.flags.dungeon_surface_return_room = currentNode.id;
+    if (!parseBogDungeonRoomCoord(currentNode.id) && currentNode.id !== '2,1') {
+      const canonicalSurface = resolveCanonicalDungeonSurfaceCoord(
+        targetDngCell.dungeonId,
+        currentNode.id
+      );
+      entry.surfaceReturnRoom = canonicalSurface;
+      state.flags.dungeon_surface_return_room = canonicalSurface;
     }
     state.flags.dng_active_id = targetDngCell.dungeonId;
     state.flags[`dng_floor_${targetDngCell.dungeonId}`] = targetDngCell.floor;

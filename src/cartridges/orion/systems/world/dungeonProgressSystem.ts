@@ -17,6 +17,7 @@ import {
   getDungeonMapSpec,
   getDungeonRoomCoords,
   getUnifiedBogRoomPlacement,
+  isBogSunkenCryptDungeonRoom,
 } from '../../database/world/overworld/topology';
 import {
   OrionCombatContext,
@@ -25,6 +26,32 @@ import {
 } from '../../types';
 import { notifyOrionStateChange } from '../stateStore';
 import { ORION_ROOM_METADATA, ORION_TUTORIAL_ROOMS } from './roomLoader';
+
+/**
+ * Resolves the canonical overworld surface entrance coordinate for a multi-floor dungeon,
+ * rejecting poisoned interior coordinates (such as the Lady of the Lake Arena `'2,1'` or any dungeon cell)
+ * and self-healing legacy saves back to `spec.surfaceRoomCoord`.
+ */
+export function resolveCanonicalDungeonSurfaceCoord(
+  dungeonId: string | undefined,
+  candidate?: string | null
+): string {
+  const spec = getDungeonMapSpec(dungeonId);
+  const canonical = spec.surfaceRoomCoord || '4,2';
+  if (!candidate || typeof candidate !== 'string') {
+    return canonical;
+  }
+  const trimmed = candidate.trim();
+  if (
+    !trimmed ||
+    trimmed === '2,1' ||
+    isBogSunkenCryptDungeonRoom(trimmed) ||
+    trimmed !== canonical
+  ) {
+    return canonical;
+  }
+  return trimmed;
+}
 
 /**
  * Ensures an isolated `OrionDungeonProgressEntry` exists for `dungeonId` on `state.dungeonProgress`
@@ -51,9 +78,10 @@ export function ensureDungeonProgress(
         Math.min(existing.maxUnlockedDepth, Math.round(existing.currentDepth || 1))
       );
     }
-    if (!existing.surfaceReturnRoom) {
-      existing.surfaceReturnRoom = spec.surfaceRoomCoord;
-    }
+    existing.surfaceReturnRoom = resolveCanonicalDungeonSurfaceCoord(
+      id,
+      existing.surfaceReturnRoom
+    );
     existing.clearedRooms = existing.clearedRooms || {};
     existing.unlockedGates = existing.unlockedGates || {};
     existing.switchFlags = existing.switchFlags || {};

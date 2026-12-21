@@ -16,20 +16,20 @@ import {
   SUNKEN_BOG_EXPANSE_ROOM_ID,
   TILE_SIZE,
 } from '../../constants';
-import {
-  getDungeonMapSpec,
-  parseBogDungeonRoomCoord,
-} from '../../database/world/overworld/topology';
+import { parseBogDungeonRoomCoord } from '../../database/world/overworld/topology';
 import { OrionBossReturnFlame, OrionCombatContext, OrionState } from '../../types';
 import { notifyOrionStateChange } from '../stateStore';
 import {
   getBogMiniDungeonComplexSpecs,
   updateChunkedRoomStreaming,
 } from './chunkStreamingSystem';
-import { ensureDungeonProgress } from './dungeonProgressSystem';
+import {
+  ensureDungeonProgress,
+  resolveCanonicalDungeonSurfaceCoord,
+} from './dungeonProgressSystem';
 import { ORION_ROOM_METADATA, ORION_TUTORIAL_ROOMS } from './roomLoader';
 import { syncLocalAreaShrineOnMove } from './shrineSystem';
-import { syncRoomHierarchyState } from './worldTransitions';
+import { ensureAetherFogGraph, syncRoomHierarchyState } from './worldTransitions';
 
 const WALKABLE_FLAME_TILES = new Set<string>([
   '.',
@@ -84,7 +84,7 @@ function findNearestWalkableCenterPx(
  * Finds a safe walkable landing spot beside an exterior Wayfarer Lantern (`'L'`) in a room grid,
  * or falls back to the room's walkable center.
  */
-function findExteriorDoorLandingPx(
+export function findExteriorDoorLandingPx(
   rooms: Record<string, string[]>,
   destCoord: string,
   preferSide?: 'W' | 'S' | 'N' | 'E'
@@ -331,11 +331,10 @@ export function spawnBossReturnFlame(
       dims.rows - 2
     );
     const entry = ensureDungeonProgress(state, dngCell.dungeonId);
-    const surfaceCoord =
-      entry.surfaceReturnRoom ||
-      dngCell.surfaceRoomCoord ||
-      getDungeonMapSpec(dngCell.dungeonId).surfaceRoomCoord ||
-      '4,2';
+    const surfaceCoord = resolveCanonicalDungeonSurfaceCoord(
+      dngCell.dungeonId,
+      entry.surfaceReturnRoom || dngCell.surfaceRoomCoord
+    );
     const preferSide =
       dngCell.dungeonId === 'dng_undercroft'
         ? 'W'
@@ -482,6 +481,11 @@ export function returnToEntranceViaBossFlame(
     state.poeCompanion.y = state.y - 10;
     state.poeCompanion.z = 8;
   }
+
+  const graph = ensureAetherFogGraph(state);
+  graph.activeNodeId = destRoom;
+  graph.loopStage = 0;
+  graph.loopDepth = 0;
 
   syncRoomHierarchyState(state);
   if (isChunkedExpanseRoom(destRoom)) {

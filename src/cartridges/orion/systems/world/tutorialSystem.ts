@@ -96,6 +96,7 @@ import {
   markDungeonCompletionOnBossDefeat,
   recordLitLanternPin,
   resetSingleDungeonProgress,
+  resolveCanonicalDungeonSurfaceCoord,
 } from './dungeonProgressSystem';
 import {
   getDungeonMapSpec,
@@ -113,6 +114,7 @@ import {
   updateChunkedRoomStreaming,
 } from './chunkStreamingSystem';
 import {
+  findExteriorDoorLandingPx,
   findNearbyBossReturnFlame,
   isBossArenaLootHidden,
   returnToEntranceViaBossFlame,
@@ -384,6 +386,52 @@ function findDungeonConduitArrivalPx(roomGrid: string[] | undefined): { x: numbe
   return { x: 88, y: 88 };
 }
 
+function findDungeonShrineArrivalPx(roomGrid: string[] | undefined): { x: number; y: number } {
+  if (!roomGrid || roomGrid.length === 0) {
+    return findDungeonConduitArrivalPx(roomGrid);
+  }
+  const rows = roomGrid.length;
+  const cols = roomGrid[0]?.length || 16;
+  const isWalkable = (tx: number, ty: number): boolean => {
+    if (tx <= 0 || ty <= 0 || tx >= cols - 1 || ty >= rows - 1) return false;
+    const ch = roomGrid[ty]?.[tx];
+    return ch === '.' || ch === ':' || ch === ';' || ch === ',';
+  };
+  let hx = -1;
+  let hy = -1;
+  for (let y = 1; y < rows - 1 && hx < 0; y++) {
+    for (let x = 1; x < cols - 1; x++) {
+      if (roomGrid[y]?.[x] === 'H') {
+        hx = x;
+        hy = y;
+        break;
+      }
+    }
+  }
+  if (hx >= 0 && hy >= 0) {
+    const offsets: Array<[number, number]> = [
+      [0, 1],
+      [1, 0],
+      [-1, 0],
+      [0, -1],
+      [1, 1],
+      [-1, 1],
+      [1, -1],
+      [-1, -1],
+    ];
+    for (const [dx, dy] of offsets) {
+      if (isWalkable(hx + dx, hy + dy)) {
+        return {
+          x: (hx + dx) * TILE_SIZE + 8,
+          y: (hy + dy) * TILE_SIZE + 8,
+        };
+      }
+    }
+    return { x: hx * TILE_SIZE + 8, y: hy * TILE_SIZE + 8 };
+  }
+  return findDungeonConduitArrivalPx(roomGrid);
+}
+
 /**
  * Enters or transitions to a specific dungeon room coordinate across Fixed-Depth Dungeons (`dng_looping`, `dng_undercroft`, `dng_albion_prison`)
  * and Escalating Descents (`dng_linear`, `dng_roundhouse`).
@@ -412,9 +460,10 @@ export function enterDungeonRoomByCoord(
       : 1;
 
   const currentEff = getEffectiveRoomCoord(state);
-  if (!isBogSunkenCryptDungeonRoom(currentEff)) {
-    entry.surfaceReturnRoom = currentEff;
-    state.flags.dungeon_surface_return_room = currentEff;
+  if (!isBogSunkenCryptDungeonRoom(currentEff) && currentEff !== '2,1') {
+    const canonicalSurface = resolveCanonicalDungeonSurfaceCoord(dungeonId, currentEff);
+    entry.surfaceReturnRoom = canonicalSurface;
+    state.flags.dungeon_surface_return_room = canonicalSurface;
   }
 
   entry.currentFloor = targetFloor;
@@ -448,6 +497,13 @@ export function enterDungeonRoomByCoord(
   state.projectiles = [];
   state.pickups = [];
   state.enemies = [];
+  state.lockedTargetId = null;
+  state.contextMenu = null;
+  state.promptText = null;
+  state.dismissedPromptKey = null;
+  state.camX = undefined;
+  state.camY = undefined;
+  state.camRoomId = undefined;
   state.flickerTimer = 0.55;
   state.spawnGraceTimer = 2.5;
   if (state.poeCompanion) {
@@ -455,6 +511,11 @@ export function enterDungeonRoomByCoord(
     state.poeCompanion.y = state.y - 10;
     state.poeCompanion.hoveringObjective = false;
   }
+
+  const graph = ensureAetherFogGraph(state);
+  graph.activeNodeId = targetRoomCoord;
+  graph.loopStage = 0;
+  graph.loopDepth = 0;
 
   syncRoomHierarchyState(state);
   spawnRoomEnemies(rooms, state);
@@ -479,8 +540,9 @@ export function enterDungeonRoomByCoord(
 }
 
 /**
- * Extracts the pilot from a multi-floor dungeon or descent back to the surface conduit they entered from.
- * Preserves current combat stats (HP, armor, shields, energy, heat) without free healing.
+ * Extracts the pilot from any deeper multi-floor dungeon room back to that dungeon's B1F Entry Buffer Starting Shrine (`H`),
+ * preserving current floor progress (cleared rooms, gates, switches) and combat resources without free healing.
+ * When invoked from the B1F Entry Buffer itself, steps the pilot cleanly out to the dungeon's canonical overworld surface entrance.
  */
 export function extractFromBogSunkenCryptToCampfire(
   rooms: Record<string, string[]>,
@@ -488,40 +550,147 @@ export function extractFromBogSunkenCryptToCampfire(
   ctx?: OrionCombatContext
 ): boolean {
   const activeDngCell = parseBogDungeonRoomCoord(getEffectiveRoomCoord(state));
+  const activeSpec = activeDngCell ? getDungeonMapSpec(activeDngCell.dungeonId) : null;
   const activeEntry = activeDngCell
     ? ensureDungeonProgress(state, activeDngCell.dungeonId)
     : null;
-  const fallbackSurface = activeDngCell
-    ? getDungeonMapSpec(activeDngCell.dungeonId).surfaceRoomCoord || '4,2'
-    : '4,2';
-  const returnCoord = String(
+  const b1fEntryCoord = activeSpec?.floors[0]?.rooms[0]?.coord;
+  const isAlreadyAtB1fEntry = Boolean(
+    activeDngCell && b1fEntryCoord && activeDngCell.coord === b1fEntryCoord
+  );
+  const isDescent = activeDngCell?.mode === 'descent';
+  const depthTag =
+    isDescent && activeDngCell
+      ? ` (DEPTH ${getDungeonCurrentDepth(state, activeDngCell.dungeonId)} SPOILS SECURED)`
+      : '';
+
+  // Stage 1: From any deeper dungeon room (B1F boss or B2F–B6F), return to the B1F Entry Buffer Starting Shrine
+  if (activeDngCell && activeSpec && b1fEntryCoord && !isAlreadyAtB1fEntry) {
+    if (!rooms[b1fEntryCoord] && ORION_TUTORIAL_ROOMS[b1fEntryCoord]) {
+      rooms[b1fEntryCoord] = [...ORION_TUTORIAL_ROOMS[b1fEntryCoord]];
+    }
+    const targetGrid = rooms[b1fEntryCoord] || ORION_TUTORIAL_ROOMS[b1fEntryCoord];
+    const arrivalPx = findDungeonShrineArrivalPx(targetGrid);
+
+    state.flags = state.flags || {};
+    if (activeEntry) {
+      activeEntry.currentFloor = 1;
+    }
+    state.flags.dng_active_id = activeSpec.dungeonId;
+    state.flags[`dng_floor_${activeSpec.dungeonId}`] = 1;
+
+    state.room = b1fEntryCoord;
+    state.rx = 11;
+    state.ry = 1;
+    state.x = arrivalPx.x;
+    state.y = arrivalPx.y;
+    state.z = 0;
+    state.vz = 0;
+    state.vx = 0;
+    state.vy = 0;
+    state.projectiles = [];
+    state.pickups = [];
+    state.enemies = [];
+    state.lockedTargetId = null;
+    state.contextMenu = null;
+    state.promptText = null;
+    state.dismissedPromptKey = null;
+    state.camX = undefined;
+    state.camY = undefined;
+    state.camRoomId = undefined;
+    state.flickerTimer = 0.5;
+    state.spawnGraceTimer = 2.5;
+    if (state.poeCompanion) {
+      state.poeCompanion.x = state.x - 10;
+      state.poeCompanion.y = state.y - 10;
+      state.poeCompanion.hoveringObjective = false;
+    }
+
+    const graph = ensureAetherFogGraph(state);
+    graph.activeNodeId = b1fEntryCoord;
+    graph.loopStage = 0;
+    graph.loopDepth = 0;
+
+    syncRoomHierarchyState(state);
+    spawnRoomEnemies(rooms, state);
+    syncLocalAreaShrineOnMove(rooms, state, ctx);
+    soundSystem.playPowerup();
+
+    const msg = `EXTRACTED TO B1F STARTING SHRINE · ${activeSpec.name.toUpperCase()}${depthTag}`;
+    if (ctx) {
+      ctx.say(msg);
+    } else {
+      state.toastText = msg;
+      state.toastTimer = 3.0;
+    }
+    notifyOrionStateChange();
+    return true;
+  }
+
+  // Stage 2: Already standing in the B1F Entry Buffer (or fallback) -> exit cleanly to canonical overworld surface entrance
+  const returnCoord = resolveCanonicalDungeonSurfaceCoord(
+    activeDngCell?.dungeonId,
     activeEntry?.surfaceReturnRoom ||
-      state.flags?.dungeon_surface_return_room ||
-      fallbackSurface
+      (typeof state.flags?.dungeon_surface_return_room === 'string'
+        ? state.flags.dungeon_surface_return_room
+        : undefined)
   );
   const placement = getUnifiedBogRoomPlacement(returnCoord);
   const targetGrid = ORION_TUTORIAL_ROOMS[returnCoord] || rooms[returnCoord];
-  const { cols, rows, widthPx, heightPx } = getRoomDimensions(targetGrid);
   const hasConduitTile = Boolean(targetGrid?.some((line) => line.includes('Q')));
-  const conduitArrival = hasConduitTile ? findDungeonConduitArrivalPx(targetGrid) : null;
-  const localX = conduitArrival ? conduitArrival.x : Math.round((widthPx || 160) * 0.5);
-  const localY = conduitArrival ? conduitArrival.y : Math.round((heightPx || 144) * 0.5);
-  const unifiedPos = convertBogRoomPosToUnifiedPx(returnCoord, localX, localY, cols, rows);
 
-  if (placement) {
+  let destRoom: string;
+  let destX: number;
+  let destY: number;
+
+  if (hasConduitTile) {
+    const { cols, rows } = getRoomDimensions(targetGrid);
+    const conduitArrival = findDungeonConduitArrivalPx(targetGrid);
+    if (placement) {
+      const unifiedPos = convertBogRoomPosToUnifiedPx(
+        returnCoord,
+        conduitArrival.x,
+        conduitArrival.y,
+        cols,
+        rows
+      );
+      destRoom = SUNKEN_BOG_EXPANSE_ROOM_ID;
+      destX = unifiedPos.x;
+      destY = unifiedPos.y;
+    } else {
+      destRoom = returnCoord;
+      destX = conduitArrival.x;
+      destY = conduitArrival.y;
+    }
+  } else {
+    const preferSide =
+      activeDngCell?.dungeonId === 'dng_undercroft'
+        ? 'W'
+        : activeDngCell?.dungeonId === 'dng_albion_prison'
+          ? 'S'
+          : undefined;
+    const landing = findExteriorDoorLandingPx(rooms, returnCoord, preferSide);
+    destRoom = landing.exitRoom;
+    destX = landing.exitX;
+    destY = landing.exitY;
+  }
+
+  if (!isChunkedExpanseRoom(destRoom) && !rooms[destRoom] && ORION_TUTORIAL_ROOMS[destRoom]) {
+    rooms[destRoom] = [...ORION_TUTORIAL_ROOMS[destRoom]];
+  }
+
+  if (placement && isChunkedExpanseRoom(destRoom)) {
     state.room = SUNKEN_BOG_EXPANSE_ROOM_ID;
     state.rx = placement.rx;
     state.ry = placement.ry;
-    state.x = unifiedPos.x;
-    state.y = unifiedPos.y;
   } else {
-    const [rxStr, ryStr] = returnCoord.split(',');
-    state.room = returnCoord;
-    state.rx = Number(rxStr) || 3;
-    state.ry = Number(ryStr) || 2;
-    state.x = localX;
-    state.y = localY;
+    const [rxStr, ryStr] = destRoom.split(',');
+    state.room = destRoom;
+    state.rx = Number(rxStr) || 0;
+    state.ry = Number(ryStr) || 0;
   }
+  state.x = destX;
+  state.y = destY;
   state.z = 0;
   state.vz = 0;
   state.vx = 0;
@@ -529,6 +698,13 @@ export function extractFromBogSunkenCryptToCampfire(
   state.projectiles = [];
   state.pickups = [];
   state.enemies = [];
+  state.lockedTargetId = null;
+  state.contextMenu = null;
+  state.promptText = null;
+  state.dismissedPromptKey = null;
+  state.camX = undefined;
+  state.camY = undefined;
+  state.camRoomId = undefined;
   state.flickerTimer = 0.5;
   state.spawnGraceTimer = 3.0;
   if (state.poeCompanion) {
@@ -536,6 +712,11 @@ export function extractFromBogSunkenCryptToCampfire(
     state.poeCompanion.y = state.y - 10;
     state.poeCompanion.hoveringObjective = false;
   }
+
+  const graph = ensureAetherFogGraph(state);
+  graph.activeNodeId = destRoom;
+  graph.loopStage = 0;
+  graph.loopDepth = 0;
 
   clearActiveShrineAnchor(state);
   syncRoomHierarchyState(state);
@@ -545,11 +726,10 @@ export function extractFromBogSunkenCryptToCampfire(
     spawnRoomEnemies(rooms, state);
   }
   soundSystem.playPowerup();
-  const isDescent = activeDngCell?.mode === 'descent';
-  const depthTag = isDescent
-    ? ` (DEPTH ${getDungeonCurrentDepth(state, activeDngCell.dungeonId)} SPOILS SECURED)`
+  const surfaceTag = isDescent
+    ? depthTag
     : ' (DUNGEON SPOILS SECURED)';
-  const msg = `EXTRACTED VIA CONDUIT -> [${returnCoord}]${depthTag}`;
+  const msg = `EXITED TO SURFACE [${returnCoord}]${surfaceTag}`;
   if (ctx) {
     ctx.say(msg);
   } else {
@@ -2531,12 +2711,11 @@ export function executeWorldInteraction(
         return true;
       }
 
-      const surfaceCoord = String(
-        entry.surfaceReturnRoom ||
-          dngInfo.surfaceRoomCoord ||
-          getDungeonMapSpec(dngInfo.dungeonId).surfaceRoomCoord ||
-          '4,2'
+      const surfaceCoord = resolveCanonicalDungeonSurfaceCoord(
+        dngInfo.dungeonId,
+        entry.surfaceReturnRoom || dngInfo.surfaceRoomCoord
       );
+      const isAtB1fEntry = Boolean(dngInfo.floor === 1 && dngInfo.isEntryRoom);
       const conduitOptions: Array<{ id: string; label: string }> = [];
       if (dngInfo.isFinalRoom) {
         markDungeonCompletionOnBossDefeat(state, dngInfo.dungeonId);
@@ -2564,10 +2743,11 @@ export function executeWorldInteraction(
       }
       conduitOptions.push({
         id: 'dungeon_extract',
-        label:
-          dngInfo.isFinalRoom && dngInfo.mode === 'dungeon'
-            ? `Extract to Surface [${surfaceCoord}] (Dungeon Complete)`
-            : `Extract to Surface [${surfaceCoord}]`,
+        label: isAtB1fEntry
+          ? `Exit to Surface [${surfaceCoord}]`
+          : dngInfo.isFinalRoom && dngInfo.mode === 'dungeon'
+            ? 'Extract to Surface · B1F Starting Shrine (Dungeon Complete)'
+            : 'Extract to Surface (B1F Starting Shrine)',
       });
       conduitOptions.push({ id: 'inspect', label: 'Inspect' });
       conduitOptions.push({ id: 'leave', label: 'Step Back' });

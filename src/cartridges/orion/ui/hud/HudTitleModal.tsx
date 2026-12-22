@@ -19,15 +19,20 @@ import {
   exportOrionPilotSaveFile,
   formatOrionLoreLabel,
   formatOrionSaveFilename,
+  formatPilotPlaytime,
+  formatSaveTimestamp,
   getOrionGraphicsSettings,
   getOrionRoomsRef,
   importOrionPilotSaveJson,
   loadPilotFromRoster,
   loadPilotRoster,
   notifyOrionStateChange,
+  OrionSaveImportConflict,
+  resetPilotPlaytimeClock,
   toggleTrainingSandboxRoom,
 } from '../../systems';
 import { OrionSavedPilotEntry, OrionState } from '../../types';
+import { OrionSaveImportConflictModal } from '../OrionSaveImportConflictModal';
 import { OrionPatchNotesPanel } from '../settings/OrionPatchNotesPanel';
 import { OrionSettingsPanel } from '../settings/OrionSettingsPanel';
 import { ORION_LOGO_BASE64, ORION_MENU_BG_BASE64 } from './titleMenuAssets';
@@ -88,6 +93,11 @@ export const HudTitleModal: React.FC<HudTitleModalProps> = ({
   const saveImportInputRef = useRef<HTMLInputElement | null>(null);
   const saveFeedbackTimerRef = useRef<number | null>(null);
   const [saveFeedback, setSaveFeedback] = useState<string | null>(null);
+  const [pendingImportConflict, setPendingImportConflict] = useState<{
+    rawText: string;
+    conflict: OrionSaveImportConflict;
+    error: string | null;
+  } | null>(null);
 
   useEffect(() => {
     return () => {
@@ -148,15 +158,47 @@ export const HudTitleModal: React.FC<HudTitleModalProps> = ({
         soundSystem.playPowerup();
         state.titleMenuLoadCursor = 0;
         showSaveFeedback(
-          `IMPORTED "${res.entry.pilotName.toUpperCase()}" (${formatOrionSaveFilename(res.entry.pilotName)})`
+          res.overwroteIdentical
+            ? `UPDATED IDENTICAL SAVE "${res.entry.pilotName.toUpperCase()}" (${formatSaveTimestamp(res.entry.updatedAt)})`
+            : `IMPORTED "${res.entry.pilotName.toUpperCase()}" (${formatOrionSaveFilename(res.entry.pilotName)})`
         );
         forceRerender();
+      } else if (res.conflict) {
+        soundSystem.playSelect();
+        setPendingImportConflict({
+          rawText: content,
+          conflict: res.conflict,
+          error: null,
+        });
       } else {
         soundSystem.playMenuBeep();
         showSaveFeedback(res.error || 'FAILED TO IMPORT .SAVE / .JSON FILE');
       }
     };
     reader.readAsText(file);
+  };
+
+  const handleResolveImportConflict = (
+    resolution: { mode: 'overwrite' } | { mode: 'create_new'; newPilotName: string }
+  ) => {
+    if (!pendingImportConflict) return;
+    const res = importOrionPilotSaveJson(pendingImportConflict.rawText, state, false, resolution);
+    if (res.ok && res.entry) {
+      soundSystem.playPowerup();
+      state.titleMenuLoadCursor = 0;
+      setPendingImportConflict(null);
+      showSaveFeedback(
+        resolution.mode === 'overwrite'
+          ? `OVERWROTE "${res.entry.pilotName.toUpperCase()}" (${formatSaveTimestamp(res.entry.updatedAt)})`
+          : `CREATED NEW SAVE "${res.entry.pilotName.toUpperCase()}"`
+      );
+      forceRerender();
+    } else {
+      soundSystem.playMenuBeep();
+      setPendingImportConflict((prev) =>
+        prev ? { ...prev, error: res.error || 'IMPORT RESOLUTION FAILED' } : null
+      );
+    }
   };
 
   // Paint the menu-example-001_6511d310.png backdrop onto a pixel canvas and seamlessly
@@ -246,6 +288,7 @@ export const HudTitleModal: React.FC<HudTitleModalProps> = ({
         soundSystem.playPowerup();
         state.atTitleMenu = false;
         state.titleMenuSubView = 'root';
+        resetPilotPlaytimeClock(state);
         setShowPilotModal(false);
         notifyOrionStateChange();
       } else {
@@ -335,6 +378,7 @@ export const HudTitleModal: React.FC<HudTitleModalProps> = ({
                     soundSystem.playMenuBeep();
                     state.atTitleMenu = false;
                     state.titleMenuSubView = 'root';
+                    resetPilotPlaytimeClock(state);
                     setShowPilotModal(false);
                     notifyOrionStateChange();
                     forceRerender();
@@ -702,8 +746,19 @@ export const HudTitleModal: React.FC<HudTitleModalProps> = ({
                             </div>
                             <div className="text-[9px] text-[#94a3b8] mt-0.5 truncate">
                               Zone: <span className="text-[#cbd5e1]">{zoneLabel}</span>
-                              {devMode ? ` (${entry.room})` : ''} ·{' '}
-                              <span className="text-[#64748b]">{saveFileName}</span>
+                              {devMode ? ` (${entry.room})` : ''} · Saved:{' '}
+                              <span className="text-[#fde68a] tabular-nums">
+                                {formatSaveTimestamp(entry.updatedAt)}
+                              </span>
+                              {typeof entry.playtimeSeconds === 'number' && (
+                                <>
+                                  {' '}
+                                  ·{' '}
+                                  <span className="text-[#7dd3fc] tabular-nums">
+                                    {formatPilotPlaytime(entry.playtimeSeconds)}
+                                  </span>
+                                </>
+                              )}
                             </div>
                           </div>
                           <div className="flex items-center gap-1.5 shrink-0">
@@ -778,6 +833,18 @@ export const HudTitleModal: React.FC<HudTitleModalProps> = ({
             <OrionPatchNotesPanel onBack={() => setSubView('root')} />
           )}
         </div>
+      )}
+
+      {pendingImportConflict && (
+        <OrionSaveImportConflictModal
+          conflict={pendingImportConflict.conflict}
+          errorMessage={pendingImportConflict.error}
+          onOverwrite={() => handleResolveImportConflict({ mode: 'overwrite' })}
+          onCreateNew={(newPilotName) =>
+            handleResolveImportConflict({ mode: 'create_new', newPilotName })
+          }
+          onCancel={() => setPendingImportConflict(null)}
+        />
       )}
     </aside>
   );

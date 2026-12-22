@@ -71,8 +71,10 @@ import { getBiomeDefinition, getTileDefinition } from '../database/world';
 import {
   OrionCapabilityGates,
   OrionCombatContext,
+  OrionPilotStats,
   OrionSavedPilotEntry,
   OrionState,
+  ReactorFamily,
   ReactorSystemState,
   TraitLine,
 } from '../types';
@@ -139,7 +141,163 @@ export {
   subscribeOrionStateChange,
 };
 
-function serializeOrionSaveData(state: OrionState) {
+/**
+ * Normalizes a persisted or partial `pilotStats` payload into a valid `OrionPilotStats` object.
+ */
+export function normalizePilotStats(raw: unknown): OrionPilotStats {
+  const src = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  const rawKills =
+    src.enemyKills && typeof src.enemyKills === 'object'
+      ? (src.enemyKills as Record<string, unknown>)
+      : {};
+  const enemyKills: Record<string, number> = {};
+  let sumKills = 0;
+  for (const [k, v] of Object.entries(rawKills)) {
+    if (typeof v === 'number' && Number.isFinite(v) && v > 0) {
+      const count = Math.floor(v);
+      enemyKills[k] = count;
+      sumKills += count;
+    }
+  }
+  const playtimeSeconds =
+    typeof src.playtimeSeconds === 'number' && Number.isFinite(src.playtimeSeconds) && src.playtimeSeconds >= 0
+      ? src.playtimeSeconds
+      : 0;
+  const totalKillsRaw =
+    typeof src.totalKills === 'number' && Number.isFinite(src.totalKills) && src.totalKills >= 0
+      ? Math.floor(src.totalKills)
+      : 0;
+  const totalDeaths =
+    typeof src.totalDeaths === 'number' && Number.isFinite(src.totalDeaths) && src.totalDeaths >= 0
+      ? Math.floor(src.totalDeaths)
+      : 0;
+  return {
+    playtimeSeconds,
+    totalKills: Math.max(totalKillsRaw, sumKills),
+    totalDeaths,
+    enemyKills,
+  };
+}
+
+/**
+ * Ensures `state.pilotStats` is initialized with valid telemetry defaults and returns it.
+ */
+export function ensurePilotStats(state: OrionState): OrionPilotStats {
+  if (!state.pilotStats || typeof state.pilotStats !== 'object') {
+    state.pilotStats = {
+      playtimeSeconds: 0,
+      totalKills: 0,
+      totalDeaths: 0,
+      enemyKills: {},
+    };
+  } else {
+    if (
+      typeof state.pilotStats.playtimeSeconds !== 'number' ||
+      !Number.isFinite(state.pilotStats.playtimeSeconds) ||
+      state.pilotStats.playtimeSeconds < 0
+    ) {
+      state.pilotStats.playtimeSeconds = 0;
+    }
+    if (
+      typeof state.pilotStats.totalKills !== 'number' ||
+      !Number.isFinite(state.pilotStats.totalKills) ||
+      state.pilotStats.totalKills < 0
+    ) {
+      state.pilotStats.totalKills = 0;
+    }
+    if (
+      typeof state.pilotStats.totalDeaths !== 'number' ||
+      !Number.isFinite(state.pilotStats.totalDeaths) ||
+      state.pilotStats.totalDeaths < 0
+    ) {
+      state.pilotStats.totalDeaths = 0;
+    }
+    if (!state.pilotStats.enemyKills || typeof state.pilotStats.enemyKills !== 'object') {
+      state.pilotStats.enemyKills = {};
+    }
+  }
+  return state.pilotStats;
+}
+
+/**
+ * Flushes elapsed loaded-session time into `state.pilotStats.playtimeSeconds` using wall-clock
+ * checkpoints so gameplay and menu time (Satchel, Pause, Vendors) both accrue while a pilot is active,
+ * while pausing cleanly whenever `state.atTitleMenu` is true.
+ */
+export function flushPilotPlaytime(state: OrionState, nowMs: number = Date.now()): number {
+  const stats = ensurePilotStats(state);
+  if (state.atTitleMenu) {
+    state.lastPlaytimeCheckpointMs = undefined;
+    return stats.playtimeSeconds;
+  }
+  if (
+    typeof state.lastPlaytimeCheckpointMs === 'number' &&
+    Number.isFinite(state.lastPlaytimeCheckpointMs)
+  ) {
+    const rawDeltaSec = (nowMs - state.lastPlaytimeCheckpointMs) / 1000;
+    if (rawDeltaSec > 0) {
+      // Clamp single un-ticked jump to 1 hour to guard against multi-day sleeping tabs
+      stats.playtimeSeconds += Math.min(3600, rawDeltaSec);
+    }
+  }
+  state.lastPlaytimeCheckpointMs = nowMs;
+  return stats.playtimeSeconds;
+}
+
+/**
+ * Resets the runtime playtime wall-clock anchor (`lastPlaytimeCheckpointMs`) without adding elapsed time.
+ */
+export function resetPilotPlaytimeClock(state: OrionState, nowMs: number = Date.now()): void {
+  ensurePilotStats(state);
+  state.lastPlaytimeCheckpointMs = state.atTitleMenu ? undefined : nowMs;
+}
+
+/**
+ * Increments the pilot's lifetime death counter (`pilotStats.totalDeaths`) by 1.
+ */
+export function recordPlayerDeathInPilotStats(state: OrionState): void {
+  const stats = ensurePilotStats(state);
+  stats.totalDeaths += 1;
+}
+
+/**
+ * Formats accumulated character playtime in seconds into `HH:MM:SS`.
+ */
+export function formatPilotPlaytime(seconds: number): string {
+  const safe = Number.isFinite(seconds) && seconds > 0 ? Math.floor(seconds) : 0;
+  const hrs = Math.floor(safe / 3600);
+  const mins = Math.floor((safe % 3600) / 60);
+  const secs = safe % 60;
+  return `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+/**
+ * Formats a Unix epoch millisecond save timestamp as `YYYY-MM-DD HH:MM:SS` (local time),
+ * or `'No timestamp'` when unavailable (legacy saves).
+ */
+export function formatSaveTimestamp(epochMs?: number | null): string {
+  if (typeof epochMs !== 'number' || !Number.isFinite(epochMs) || epochMs <= 0) {
+    return 'No timestamp';
+  }
+  const d = new Date(epochMs);
+  if (Number.isNaN(d.getTime())) return 'No timestamp';
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  const ss = String(d.getSeconds()).padStart(2, '0');
+  return `${y}-${m}-${day} ${hh}:${mm}:${ss}`;
+}
+
+function serializeOrionSaveData(state: OrionState, savedAtOverride?: number) {
+  flushPilotPlaytime(state);
+  const stats = ensurePilotStats(state);
+  const savedAt =
+    typeof savedAtOverride === 'number' && Number.isFinite(savedAtOverride) && savedAtOverride > 0
+      ? savedAtOverride
+      : Date.now();
+  state.savedAt = savedAt;
   if (!state.pilotId) {
     state.pilotId = `pilot_${state.traitLine.toLowerCase()}_${state.pilotName
       .trim()
@@ -149,6 +307,7 @@ function serializeOrionSaveData(state: OrionState) {
   return {
     pilotId: state.pilotId,
     pilotName: state.pilotName,
+    savedAt,
     traitLine: state.traitLine,
     reactor: state.reactor,
     level: state.level,
@@ -199,6 +358,12 @@ function serializeOrionSaveData(state: OrionState) {
     inspectedObjects: state.inspectedObjects || {},
     inspectedLootables: state.inspectedLootables || {},
     discoveredCodex: state.discoveredCodex || {},
+    pilotStats: {
+      playtimeSeconds: stats.playtimeSeconds,
+      totalKills: stats.totalKills,
+      totalDeaths: stats.totalDeaths,
+      enemyKills: { ...stats.enemyKills },
+    },
     clearedDeepFogDungeons: state.clearedDeepFogDungeons || {},
     baseLight: state.baseLight ?? 5,
     enemyBaseLight: state.enemyBaseLight ?? 5,
@@ -476,6 +641,12 @@ function applySerializedSaveDataToState(
       state.discoveredCodex.items[slot.itemId] = true;
     }
   }
+  state.pilotStats = normalizePilotStats(data.pilotStats);
+  state.savedAt =
+    typeof data.savedAt === 'number' && Number.isFinite(data.savedAt) && data.savedAt > 0
+      ? data.savedAt
+      : undefined;
+  state.lastPlaytimeCheckpointMs = Date.now();
   state.pickupToasts = [];
   state.bossReturnFlames = {};
   state.clearedDeepFogDungeons =
@@ -555,6 +726,11 @@ export function loadPilotRoster(): OrionSavedPilotEntry[] {
     if (legacyRaw) {
       const data = JSON.parse(legacyRaw);
       const trait = TRAIT_REGISTRY[(data.traitLine as TraitLine) || 'Warrior'] || TRAIT_REGISTRY.Warrior;
+      const legacyStats = normalizePilotStats(data.pilotStats);
+      const legacySavedAt =
+        typeof data.savedAt === 'number' && Number.isFinite(data.savedAt) && data.savedAt > 0
+          ? data.savedAt
+          : Date.now();
       const entry: OrionSavedPilotEntry = {
         pilotId: data.pilotId || `pilot_${(data.traitLine || 'warrior').toLowerCase()}_default`,
         pilotName: data.pilotName || 'Pilot Vane',
@@ -565,7 +741,10 @@ export function loadPilotRoster(): OrionSavedPilotEntry[] {
         areaId: data.areaId || 'm00_the_bog',
         room: data.room || '0,0',
         tutorialActive: Boolean(data.tutorialActive ?? true),
-        updatedAt: Date.now(),
+        updatedAt: legacySavedAt,
+        playtimeSeconds: legacyStats.playtimeSeconds,
+        totalKills: legacyStats.totalKills,
+        totalDeaths: legacyStats.totalDeaths,
         savedDataJson: legacyRaw,
       };
       localStorage.setItem(ORION_PILOT_ROSTER_KEY, JSON.stringify([entry]));
@@ -582,13 +761,15 @@ export function loadPilotRoster(): OrionSavedPilotEntry[] {
  */
 export function saveOrionGame(state: OrionState): boolean {
   try {
-    const saveData = serializeOrionSaveData(state);
+    const savedAt = Date.now();
+    const saveData = serializeOrionSaveData(state, savedAt);
     const json = JSON.stringify(saveData);
     localStorage.setItem(ORION_ACTIVE_SAVE_KEY, json);
 
     // Also upsert into the §2.4 Pilot Character Roster
     const roster = loadPilotRoster();
     const trait = TRAIT_REGISTRY[state.traitLine] || TRAIT_REGISTRY.Warrior;
+    const stats = ensurePilotStats(state);
     const entry: OrionSavedPilotEntry = {
       pilotId: saveData.pilotId,
       pilotName: state.pilotName,
@@ -599,7 +780,10 @@ export function saveOrionGame(state: OrionState): boolean {
       areaId: state.areaId,
       room: state.room,
       tutorialActive: state.tutorialActive,
-      updatedAt: Date.now(),
+      updatedAt: savedAt,
+      playtimeSeconds: stats.playtimeSeconds,
+      totalKills: stats.totalKills,
+      totalDeaths: stats.totalDeaths,
       savedDataJson: json,
     };
     const nextRoster = [
@@ -686,8 +870,198 @@ export function formatOrionSaveFilename(pilotName: string): string {
 }
 
 /**
+ * Parsed metadata preview extracted from an imported `.save` or `.json` file.
+ */
+export interface OrionSaveImportPreview {
+  pilotId: string;
+  pilotName: string;
+  traitLine: TraitLine;
+  frameModel: string;
+  reactor: ReactorFamily;
+  level: number;
+  areaId: string;
+  room: string;
+  tutorialActive: boolean;
+  /** Authoritative save timestamp in epoch ms, or `null` for legacy saves without a timestamp */
+  savedAt: number | null;
+  playtimeSeconds: number;
+  totalKills: number;
+  totalDeaths: number;
+  normalizedSaveData: Record<string, unknown>;
+}
+
+/**
+ * Conflict descriptor returned when an imported save shares a pilot name with an existing
+ * roster entry without sharing its timestamp.
+ */
+export interface OrionSaveImportConflict {
+  existingEntry: OrionSavedPilotEntry;
+  incoming: OrionSaveImportPreview;
+}
+
+/**
+ * User resolution action for a save-import name/timestamp conflict.
+ */
+export type OrionSaveImportResolution =
+  | { mode: 'overwrite' }
+  | { mode: 'create_new'; newPilotName: string };
+
+/**
+ * Outcome returned by `importOrionPilotSaveJson`.
+ */
+export interface OrionSaveImportResult {
+  ok: boolean;
+  entry?: OrionSavedPilotEntry;
+  conflict?: OrionSaveImportConflict;
+  overwroteIdentical?: boolean;
+  error?: string;
+}
+
+function normalizePilotNameKey(name: string): string {
+  return (name || '').trim().toLowerCase();
+}
+
+function extractEntrySavedAt(entry: OrionSavedPilotEntry): number | null {
+  try {
+    const parsed = JSON.parse(entry.savedDataJson);
+    if (
+      parsed &&
+      typeof parsed.savedAt === 'number' &&
+      Number.isFinite(parsed.savedAt) &&
+      parsed.savedAt > 0
+    ) {
+      return parsed.savedAt;
+    }
+  } catch {
+    // Fall back to roster updatedAt
+  }
+  return typeof entry.updatedAt === 'number' &&
+    Number.isFinite(entry.updatedAt) &&
+    entry.updatedAt > 0
+    ? entry.updatedAt
+    : null;
+}
+
+/**
+ * Inspects a raw `.save` / `.json` file string without mutating localStorage, returning
+ * normalized preview metadata and whether it conflicts with an existing roster entry.
+ */
+export function inspectOrionPilotSaveImport(rawText: string): {
+  ok: boolean;
+  preview?: OrionSaveImportPreview;
+  conflict?: OrionSaveImportConflict;
+  matchingIdenticalEntry?: OrionSavedPilotEntry;
+  error?: string;
+} {
+  try {
+    const trimmed = (rawText || '').trim();
+    if (!trimmed) {
+      return { ok: false, error: 'SAVE FILE IS EMPTY' };
+    }
+    const parsed = JSON.parse(trimmed);
+    const candidate = Array.isArray(parsed) ? parsed[0] : parsed;
+    if (!candidate || typeof candidate !== 'object') {
+      return { ok: false, error: 'INVALID SAVE FORMAT' };
+    }
+
+    const saveDataRaw =
+      typeof candidate.savedDataJson === 'string'
+        ? JSON.parse(candidate.savedDataJson)
+        : candidate;
+
+    if (!saveDataRaw || typeof saveDataRaw !== 'object') {
+      return { ok: false, error: 'UNRECOGNIZED SAVE PAYLOAD' };
+    }
+
+    const saveData: Record<string, unknown> = { ...(saveDataRaw as Record<string, unknown>) };
+    const rawTrait = saveData.traitLine as TraitLine;
+    const validTrait: TraitLine =
+      rawTrait && rawTrait in TRAIT_REGISTRY ? rawTrait : 'Warrior';
+    const trait = TRAIT_REGISTRY[validTrait] || TRAIT_REGISTRY.Warrior;
+    const pilotName =
+      typeof saveData.pilotName === 'string' && saveData.pilotName.trim()
+        ? saveData.pilotName.trim().slice(0, 22)
+        : `Pilot ${validTrait}`;
+    const pilotId =
+      typeof saveData.pilotId === 'string' && saveData.pilotId.trim()
+        ? saveData.pilotId.trim()
+        : `pilot_${validTrait.toLowerCase()}_${pilotName
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '_')}_${Date.now().toString(36)}`;
+
+    const incomingSavedAt: number | null =
+      typeof saveData.savedAt === 'number' &&
+      Number.isFinite(saveData.savedAt) &&
+      saveData.savedAt > 0
+        ? saveData.savedAt
+        : typeof candidate.updatedAt === 'number' &&
+            Number.isFinite(candidate.updatedAt) &&
+            candidate.updatedAt > 0
+          ? candidate.updatedAt
+          : null;
+
+    const stats = normalizePilotStats(saveData.pilotStats);
+    saveData.pilotId = pilotId;
+    saveData.pilotName = pilotName;
+    saveData.traitLine = validTrait;
+    saveData.pilotStats = stats;
+
+    const preview: OrionSaveImportPreview = {
+      pilotId,
+      pilotName,
+      traitLine: validTrait,
+      frameModel: trait.frameModel || 'PNSY W416',
+      reactor: (saveData.reactor as ReactorFamily) || trait.reactor,
+      level: typeof saveData.level === 'number' ? Math.max(1, saveData.level) : 1,
+      areaId: typeof saveData.areaId === 'string' && saveData.areaId ? saveData.areaId : 'm00_the_bog',
+      room: typeof saveData.room === 'string' && saveData.room ? saveData.room : '0,0',
+      tutorialActive: Boolean(saveData.tutorialActive ?? false),
+      savedAt: incomingSavedAt,
+      playtimeSeconds: stats.playtimeSeconds,
+      totalKills: stats.totalKills,
+      totalDeaths: stats.totalDeaths,
+      normalizedSaveData: saveData,
+    };
+
+    const roster = loadPilotRoster();
+    const targetNameKey = normalizePilotNameKey(pilotName);
+    const existingByName = roster.find(
+      (r) => normalizePilotNameKey(r.pilotName) === targetNameKey
+    );
+
+    if (existingByName) {
+      const existingSavedAt = extractEntrySavedAt(existingByName);
+      if (
+        incomingSavedAt !== null &&
+        existingSavedAt !== null &&
+        incomingSavedAt === existingSavedAt
+      ) {
+        return {
+          ok: true,
+          preview,
+          matchingIdenticalEntry: existingByName,
+        };
+      }
+      return {
+        ok: true,
+        preview,
+        conflict: {
+          existingEntry: existingByName,
+          incoming: preview,
+        },
+      };
+    }
+
+    return { ok: true, preview };
+  } catch {
+    return { ok: false, error: 'INVALID .SAVE / .JSON FILE' };
+  }
+}
+
+/**
  * Exports either a saved roster entry (`OrionSavedPilotEntry`) or the live `OrionState`
- * as a JSON-formatted `.save` file named `ORION_<Character_name>.save`.
+ * as a JSON-formatted `.save` file named `ORION_<Character_name>.save`, preserving its
+ * authoritative `savedAt` timestamp for round-trip conflict detection.
  */
 export function exportOrionPilotSaveFile(
   target: OrionSavedPilotEntry | OrionState
@@ -701,6 +1075,13 @@ export function exportOrionPilotSaveFile(
       try {
         const parsed = JSON.parse(target.savedDataJson);
         pilotName = parsed.pilotName || pilotName;
+        if (
+          typeof parsed.savedAt !== 'number' ||
+          !Number.isFinite(parsed.savedAt) ||
+          parsed.savedAt <= 0
+        ) {
+          parsed.savedAt = target.updatedAt || Date.now();
+        }
         jsonPayload = JSON.stringify(parsed, null, 2);
       } catch {
         jsonPayload = target.savedDataJson;
@@ -708,7 +1089,7 @@ export function exportOrionPilotSaveFile(
     } else {
       const state = target as OrionState;
       saveOrionGame(state);
-      const serialized = serializeOrionSaveData(state);
+      const serialized = serializeOrionSaveData(state, state.savedAt);
       pilotName = serialized.pilotName || 'Pilot';
       jsonPayload = JSON.stringify(serialized, null, 2);
     }
@@ -733,73 +1114,98 @@ export function exportOrionPilotSaveFile(
 
 /**
  * Imports a `.save` or `.json` save file (treating `.save` identically to `.json`),
- * validates and normalizes the pilot payload, upserts the pilot into the saved roster,
- * and optionally loads the pilot immediately into `activeState`.
+ * validates and normalizes the pilot payload, and enforces name/timestamp conflict checks:
+ * - Matching name + matching timestamp silently overwrites the existing roster entry.
+ * - Matching name + different/missing timestamp returns `{ ok: false, conflict }` unless
+ *   a `resolution` (`overwrite` or `create_new` with a unique `newPilotName`) is provided.
  */
 export function importOrionPilotSaveJson(
   rawText: string,
   activeState?: OrionState | null,
-  autoLoadIntoState: boolean = false
-): { ok: boolean; entry?: OrionSavedPilotEntry; error?: string } {
+  autoLoadIntoState: boolean = false,
+  resolution?: OrionSaveImportResolution
+): OrionSaveImportResult {
+  const inspection = inspectOrionPilotSaveImport(rawText);
+  if (!inspection.ok || !inspection.preview) {
+    return { ok: false, error: inspection.error || 'INVALID .SAVE / .JSON FILE' };
+  }
+
+  const { preview, conflict, matchingIdenticalEntry } = inspection;
+
+  if (conflict && !resolution) {
+    return { ok: false, conflict };
+  }
+
   try {
-    const trimmed = (rawText || '').trim();
-    if (!trimmed) {
-      return { ok: false, error: 'SAVE FILE IS EMPTY' };
+    const roster = loadPilotRoster();
+    const saveData: Record<string, unknown> = { ...preview.normalizedSaveData };
+    const effectiveSavedAt = preview.savedAt ?? Date.now();
+    let finalPilotId = preview.pilotId;
+    let finalPilotName = preview.pilotName;
+    let replacePilotId: string | null = null;
+    let overwroteIdentical = false;
+
+    if (matchingIdenticalEntry && !resolution) {
+      finalPilotId = matchingIdenticalEntry.pilotId;
+      replacePilotId = matchingIdenticalEntry.pilotId;
+      overwroteIdentical = true;
+    } else if (conflict && resolution) {
+      if (resolution.mode === 'overwrite') {
+        finalPilotId = conflict.existingEntry.pilotId;
+        replacePilotId = conflict.existingEntry.pilotId;
+      } else {
+        const cleanedNewName = (resolution.newPilotName || '').trim().slice(0, 22);
+        if (!cleanedNewName) {
+          return {
+            ok: false,
+            conflict,
+            error: 'PLEASE ENTER A NEW PILOT NAME',
+          };
+        }
+        const newNameKey = normalizePilotNameKey(cleanedNewName);
+        if (roster.some((r) => normalizePilotNameKey(r.pilotName) === newNameKey)) {
+          return {
+            ok: false,
+            conflict,
+            error: `A SAVE NAMED "${cleanedNewName.toUpperCase()}" ALREADY EXISTS`,
+          };
+        }
+        finalPilotName = cleanedNewName;
+        finalPilotId = `pilot_${preview.traitLine.toLowerCase()}_${cleanedNewName
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '_')}_${Date.now().toString(36)}_${Math.random()
+          .toString(36)
+          .slice(2, 6)}`;
+      }
     }
-    const parsed = JSON.parse(trimmed);
-    const candidate = Array.isArray(parsed) ? parsed[0] : parsed;
-    if (!candidate || typeof candidate !== 'object') {
-      return { ok: false, error: 'INVALID SAVE FORMAT' };
-    }
 
-    // Support both raw serialized save payloads and roster wrapper objects with `savedDataJson`
-    const saveData =
-      typeof candidate.savedDataJson === 'string'
-        ? JSON.parse(candidate.savedDataJson)
-        : candidate;
-
-    if (!saveData || typeof saveData !== 'object') {
-      return { ok: false, error: 'UNRECOGNIZED SAVE PAYLOAD' };
-    }
-
-    const rawTrait = saveData.traitLine as TraitLine;
-    const validTrait: TraitLine =
-      rawTrait && rawTrait in TRAIT_REGISTRY ? rawTrait : 'Warrior';
-    const trait = TRAIT_REGISTRY[validTrait] || TRAIT_REGISTRY.Warrior;
-    const pilotName =
-      typeof saveData.pilotName === 'string' && saveData.pilotName.trim()
-        ? saveData.pilotName.trim().slice(0, 22)
-        : `Pilot ${validTrait}`;
-    const pilotId =
-      typeof saveData.pilotId === 'string' && saveData.pilotId.trim()
-        ? saveData.pilotId.trim()
-        : `pilot_${validTrait.toLowerCase()}_${pilotName
-            .toLowerCase()
-            .replace(/[^a-z0-9]+/g, '_')}_${Date.now().toString(36)}`;
-
-    saveData.pilotId = pilotId;
-    saveData.pilotName = pilotName;
-    saveData.traitLine = validTrait;
+    saveData.pilotId = finalPilotId;
+    saveData.pilotName = finalPilotName;
+    saveData.savedAt = effectiveSavedAt;
 
     const canonicalJson = JSON.stringify(saveData);
     const entry: OrionSavedPilotEntry = {
-      pilotId,
-      pilotName,
-      traitLine: validTrait,
-      frameModel: trait.frameModel || 'PNSY W416',
-      reactor: saveData.reactor || trait.reactor,
-      level: typeof saveData.level === 'number' ? Math.max(1, saveData.level) : 1,
-      areaId: saveData.areaId || 'm00_the_bog',
-      room: saveData.room || '0,0',
-      tutorialActive: Boolean(saveData.tutorialActive ?? false),
-      updatedAt: Date.now(),
+      pilotId: finalPilotId,
+      pilotName: finalPilotName,
+      traitLine: preview.traitLine,
+      frameModel: preview.frameModel,
+      reactor: preview.reactor,
+      level: preview.level,
+      areaId: preview.areaId,
+      room: preview.room,
+      tutorialActive: preview.tutorialActive,
+      updatedAt: effectiveSavedAt,
+      playtimeSeconds: preview.playtimeSeconds,
+      totalKills: preview.totalKills,
+      totalDeaths: preview.totalDeaths,
       savedDataJson: canonicalJson,
     };
 
-    const roster = loadPilotRoster();
     const nextRoster = [
       entry,
-      ...roster.filter((r) => r.pilotId !== entry.pilotId),
+      ...roster.filter(
+        (r) => r.pilotId !== entry.pilotId && (!replacePilotId || r.pilotId !== replacePilotId)
+      ),
     ].slice(0, 16);
     localStorage.setItem(ORION_PILOT_ROSTER_KEY, JSON.stringify(nextRoster));
     localStorage.setItem(ORION_ACTIVE_SAVE_KEY, canonicalJson);
@@ -808,7 +1214,7 @@ export function importOrionPilotSaveJson(
       loadPilotFromRoster(activeState, entry.pilotId);
     }
     notifyOrionStateChange();
-    return { ok: true, entry };
+    return { ok: true, entry, overwroteIdentical };
   } catch {
     return { ok: false, error: 'INVALID .SAVE / .JSON FILE' };
   }
@@ -848,6 +1254,7 @@ export function createNewPilotGame(
     spawnRoomEnemies(roomsRef, state);
   }
   syncStateGates(state);
+  resetPilotPlaytimeClock(state);
   saveOrionGame(state);
   notifyOrionStateChange();
 }
@@ -1039,6 +1446,12 @@ export function createInitialOrionState(
         kyanite_flask: true,
       },
       lore: {},
+    },
+    pilotStats: {
+      playtimeSeconds: 0,
+      totalKills: 0,
+      totalDeaths: 0,
+      enemyKills: {},
     },
     pickupToasts: [],
     contextMenu: null,
@@ -3393,6 +3806,7 @@ export function updatePlayerSystem(
   if (state.frame.integrity <= 0) {
     if (isActiveShrineValidForCurrentArea(state) && state.activeShrineAnchor) {
       if (state.contextMenu?.targetType !== 'respawn_choice') {
+        recordPlayerDeathInPilotStats(state);
         soundSystem.playExplosion();
         state.flickerTimer = 0.6;
         state.vx = 0;
@@ -3444,6 +3858,7 @@ export function updatePlayerSystem(
       updateParticles(state, dt);
       return false;
     }
+    recordPlayerDeathInPilotStats(state);
     soundSystem.playExplosion();
     state.flickerTimer = 0.6;
     rebootAtSpawnAnchor(

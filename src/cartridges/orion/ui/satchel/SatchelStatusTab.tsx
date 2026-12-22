@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { soundSystem } from '../../../../engine/core/soundSystem';
 import { TRAIT_REGISTRY } from '../../database/characters';
 import { getWeaponDefinition } from '../../database/equipment/weapons';
@@ -23,6 +23,9 @@ import {
 } from '../../database/progression';
 import {
   applyTraitLineProfile,
+  ensurePilotStats,
+  flushPilotPlaytime,
+  formatPilotPlaytime,
   getActiveWeaponStance,
   getOrionGraphicsSettings,
   hasInertialTelemetryModEquipped,
@@ -65,7 +68,19 @@ export const SatchelStatusTab: React.FC<SatchelStatusTabProps> = ({
   onOpenPilotSkills,
 }) => {
   const [section, setSection] = useState<StatusViewSection>('overview');
+  const [, setPlaytimeTick] = useState<number>(0);
 
+  useEffect(() => {
+    flushPilotPlaytime(state);
+    if (section !== 'overview') return;
+    const id = window.setInterval(() => {
+      flushPilotPlaytime(state);
+      setPlaytimeTick((n) => n + 1);
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [state, section]);
+
+  const pilotStats = ensurePilotStats(state);
   const gates = syncStateGates(state);
   const currentWeaponId = state.equippedWeapons[state.activeWeaponIndex] || 'gladius_boltcaster';
   const trait = TRAIT_REGISTRY[state.traitLine] || TRAIT_REGISTRY.Warrior;
@@ -197,6 +212,34 @@ export const SatchelStatusTab: React.FC<SatchelStatusTabProps> = ({
       <div className="flex-1 min-h-0 overflow-y-auto space-y-2 pr-0.5">
         {section === 'overview' && (
           <>
+            {/* Pilot Service Record: Playtime, Total Kills & Total Deaths */}
+            <div className="p-2 bg-[#090d14] rounded-xs border border-[#334155] grid grid-cols-3 gap-1.5 font-mono tabular-nums">
+              <div className="px-2 py-1.5 bg-[#05070a] border border-[#1e293b] rounded-xs flex flex-col justify-between">
+                <span className="text-[8px] font-bold uppercase tracking-wider text-[#94a3b8]">
+                  Character Playtime
+                </span>
+                <span className="text-[12px] font-black text-[#38bdf8] mt-0.5">
+                  {formatPilotPlaytime(pilotStats.playtimeSeconds)}
+                </span>
+              </div>
+              <div className="px-2 py-1.5 bg-[#05070a] border border-[#1e293b] rounded-xs flex flex-col justify-between">
+                <span className="text-[8px] font-bold uppercase tracking-wider text-[#94a3b8]">
+                  Total Kills
+                </span>
+                <span className="text-[12px] font-black text-[#4ade80] mt-0.5">
+                  {pilotStats.totalKills.toLocaleString()}
+                </span>
+              </div>
+              <div className="px-2 py-1.5 bg-[#05070a] border border-[#1e293b] rounded-xs flex flex-col justify-between">
+                <span className="text-[8px] font-bold uppercase tracking-wider text-[#94a3b8]">
+                  Total Deaths
+                </span>
+                <span className="text-[12px] font-black text-[#fca5a5] mt-0.5">
+                  {pilotStats.totalDeaths.toLocaleString()}
+                </span>
+              </div>
+            </div>
+
             {/* Emergent Historical Meta-Class & Constellation Synthesis */}
             <div className="p-2.5 bg-[#090d14] rounded-xs border border-[#38bdf8]/40 space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-1.5">

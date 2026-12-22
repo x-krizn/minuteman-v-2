@@ -20,12 +20,14 @@ import {
   createInitialOrionState,
   createNewPilotGame,
   drawOrionGame,
+  flushPilotPlaytime,
   handleCombatInput,
   handleWorldRoomTransition,
   loadPilotFromRoster,
   loadPilotRoster,
   ORION_TUTORIAL_ROOMS,
   resetOrionCanvasResolution,
+  resetPilotPlaytimeClock,
   setOrionRoomsRef,
   setOrionStateRef,
   spawnParticles,
@@ -85,6 +87,7 @@ export function createOrionCartridge(): Cartridge {
       state.titleMenuCursor = 0;
       state.titleMenuSubView = 'root';
       state.spawnGraceTimer = 3.0;
+      resetPilotPlaytimeClock(state);
       titleMenuBootGuard = 0.35;
       syncRoomHierarchyState(state);
       syncStateGates(state);
@@ -94,6 +97,8 @@ export function createOrionCartridge(): Cartridge {
     },
 
     destroy() {
+      flushPilotPlaytime(state);
+      state.lastPlaytimeCheckpointMs = undefined;
       resetOrionCanvasResolution();
       currentMenuMode = 'none';
       state.isContinuousBoosting = false;
@@ -109,6 +114,7 @@ export function createOrionCartridge(): Cartridge {
     },
 
     onMenuToggle(menuMode: CartridgeMenuMode) {
+      flushPilotPlaytime(state);
       currentMenuMode = menuMode;
       state.isContinuousBoosting = false;
       state.bHoldTimer = 0;
@@ -141,6 +147,7 @@ export function createOrionCartridge(): Cartridge {
 
       // While on the boot Main Menu, handle navigation across Root Menu ('New', 'Load', 'Training', 'Options') and Subviews
       if (state.atTitleMenu) {
+        state.lastPlaytimeCheckpointMs = undefined;
         updateParticles(state, dt);
         if (titleMenuBootGuard > 0) {
           titleMenuBootGuard = Math.max(0, titleMenuBootGuard - dt);
@@ -279,6 +286,7 @@ export function createOrionCartridge(): Cartridge {
         return;
       }
 
+      flushPilotPlaytime(state);
       state.t += dt;
 
       if ((state.spawnGraceTimer || 0) > 0) {

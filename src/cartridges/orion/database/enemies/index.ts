@@ -12,13 +12,28 @@ import {
   getEnemyLoadoutGemPool,
   resolveEnemyLoadoutCombatProfile,
 } from './belldor/enemyLoadouts';
+import {
+  BESTIARY_VARIANT_BY_ID,
+  BESTIARY_VARIANT_SPECS,
+  buildBestiaryCatalog,
+  resolveEnemyBestiaryId,
+} from './bestiaryCatalog';
+export type {
+  BestiaryEntry,
+  BestiaryVariantSpec,
+  BestiaryVariantTier,
+} from './bestiaryCatalog';
 
 export {
   applyEnemyLoadoutAtSpawn,
   BELLDOR_ENEMY_EQUIPMENT_LOADOUTS,
+  BESTIARY_VARIANT_BY_ID,
+  BESTIARY_VARIANT_SPECS,
+  buildBestiaryCatalog,
   getEnemyEquipmentLoadout,
   getEnemyLoadoutDropPool,
   getEnemyLoadoutGemPool,
+  resolveEnemyBestiaryId,
   resolveEnemyLoadoutCombatProfile,
 };
 
@@ -120,4 +135,12 @@ export function getEnemyBySpawnChar(
 ): EnemyWikiDefinition | undefined {
   const type = resolveEnemyTypeForChar(char, biomeEnemyMap, occurrenceIndex);
   return type ? ENEMY_REGISTRY[type] : undefined;
+}
+
+/**
+ * Returns the complete flat Bestiary catalog combining all base enemy archetypes in
+ * `ENEMY_REGISTRY` and all named field/fog/warden/boss variants.
+ */
+export function getBestiaryCatalog(): ReturnType<typeof buildBestiaryCatalog> {
+  return buildBestiaryCatalog(ENEMY_REGISTRY);
 }

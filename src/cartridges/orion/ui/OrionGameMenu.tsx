@@ -14,6 +14,8 @@ import {
   exportOrionPilotSaveFile,
   formatOrionLoreLabel,
   formatOrionSaveFilename,
+  formatPilotPlaytime,
+  formatSaveTimestamp,
   getOrionGraphicsSettings,
   getOrionStateRef,
   importOrionPilotSaveJson,
@@ -21,6 +23,7 @@ import {
   loadPilotFromRoster,
   loadPilotRoster,
   notifyOrionStateChange,
+  OrionSaveImportConflict,
   saveOrionGame,
   setTutorialStateActive,
   subscribeOrionGraphicsSettings,
@@ -29,6 +32,7 @@ import {
 } from '../systems';
 import { OrionSavedPilotEntry, TraitLine } from '../types';
 import { enterTrainingSandboxRoom } from './hud/HudTitleModal';
+import { OrionSaveImportConflictModal } from './OrionSaveImportConflictModal';
 import { SatchelCodexTab } from './satchel/SatchelCodexTab';
 import { SatchelWorldTab } from './satchel/SatchelWorldTab';
 import { OrionPatchNotesPanel } from './settings/OrionPatchNotesPanel';
@@ -84,6 +88,11 @@ export const OrionGameMenu: React.FC<OrionGameMenuProps> = ({
   const [newPilotName, setNewPilotName] = useState<string>('Pilot Vane');
   const [roster, setRoster] = useState<OrionSavedPilotEntry[]>(() => loadPilotRoster());
   const [, setTick] = useState(0);
+  const [pendingImportConflict, setPendingImportConflict] = useState<{
+    rawText: string;
+    conflict: OrionSaveImportConflict;
+    error: string | null;
+  } | null>(null);
 
   const [devMode, setDevMode] = useState<boolean>(
     () => getOrionGraphicsSettings().devModeEnabled
@@ -213,14 +222,46 @@ export const OrionGameMenu: React.FC<OrionGameMenuProps> = ({
         setRoster(loadPilotRoster());
         soundSystem.playPowerup();
         showToast(
-          `IMPORTED "${res.entry.pilotName.toUpperCase()}" (${formatOrionSaveFilename(res.entry.pilotName)})`
+          res.overwroteIdentical
+            ? `UPDATED IDENTICAL SAVE "${res.entry.pilotName.toUpperCase()}"`
+            : `IMPORTED "${res.entry.pilotName.toUpperCase()}" (${formatOrionSaveFilename(res.entry.pilotName)})`
         );
+      } else if (res.conflict) {
+        soundSystem.playSelect();
+        setPendingImportConflict({
+          rawText: content,
+          conflict: res.conflict,
+          error: null,
+        });
       } else {
         soundSystem.playMenuBeep();
         showToast(res.error || 'FAILED TO IMPORT .SAVE / .JSON FILE');
       }
     };
     reader.readAsText(file);
+  };
+
+  const handleResolveImportConflict = (
+    resolution: { mode: 'overwrite' } | { mode: 'create_new'; newPilotName: string }
+  ) => {
+    if (!pendingImportConflict) return;
+    const state = getOrionStateRef();
+    const res = importOrionPilotSaveJson(pendingImportConflict.rawText, state, false, resolution);
+    if (res.ok && res.entry) {
+      setRoster(loadPilotRoster());
+      soundSystem.playPowerup();
+      setPendingImportConflict(null);
+      showToast(
+        resolution.mode === 'overwrite'
+          ? `OVERWROTE "${res.entry.pilotName.toUpperCase()}" (${formatSaveTimestamp(res.entry.updatedAt)})`
+          : `CREATED NEW SAVE "${res.entry.pilotName.toUpperCase()}"`
+      );
+    } else {
+      soundSystem.playMenuBeep();
+      setPendingImportConflict((prev) =>
+        prev ? { ...prev, error: res.error || 'IMPORT RESOLUTION FAILED' } : null
+      );
+    }
   };
 
   const handleCreateNewPilot = () => {
@@ -514,11 +555,23 @@ export const OrionGameMenu: React.FC<OrionGameMenuProps> = ({
                         <span className="text-[9px] text-[#94a3b8]">
                           · {entry.frameModel} · {zoneLabel}
                         </span>
-                        <span className="text-[9px] text-[#64748b] font-mono">
-                          ({saveFileName})
-                        </span>
                         {isCurrent && (
                           <span className="text-[9px] text-[#4ade80] font-bold">· ACTIVE</span>
+                        )}
+                      </div>
+                      <div className="text-[9px] text-[#94a3b8] mt-0.5 font-mono tabular-nums truncate">
+                        Saved:{' '}
+                        <span className="text-[#fde68a]">
+                          {formatSaveTimestamp(entry.updatedAt)}
+                        </span>
+                        {typeof entry.playtimeSeconds === 'number' && (
+                          <>
+                            {' '}
+                            · Playtime:{' '}
+                            <span className="text-[#7dd3fc]">
+                              {formatPilotPlaytime(entry.playtimeSeconds)}
+                            </span>
+                          </>
                         )}
                       </div>
                     </div>
@@ -811,6 +864,7 @@ export const OrionGameMenu: React.FC<OrionGameMenuProps> = ({
                     if (state) {
                       saveOrionGame(state);
                       state.atTitleMenu = true;
+                      state.lastPlaytimeCheckpointMs = undefined;
                     }
                     soundSystem.playSelect();
                     onResume();
@@ -830,6 +884,18 @@ export const OrionGameMenu: React.FC<OrionGameMenuProps> = ({
             </div>
           </div>
         </div>
+      )}
+
+      {pendingImportConflict && (
+        <OrionSaveImportConflictModal
+          conflict={pendingImportConflict.conflict}
+          errorMessage={pendingImportConflict.error}
+          onOverwrite={() => handleResolveImportConflict({ mode: 'overwrite' })}
+          onCreateNew={(newPilotName) =>
+            handleResolveImportConflict({ mode: 'create_new', newPilotName })
+          }
+          onCancel={() => setPendingImportConflict(null)}
+        />
       )}
     </div>
   );

@@ -17,6 +17,7 @@ import {
   applyEnemyLoadoutAtSpawn,
   getEnemyDefinition,
   getEnemyEquipmentLoadout,
+  resolveEnemyBestiaryId,
 } from '../database/enemies';
 import { getItemDefinition } from '../database/items';
 import { resolveRoomEnemyTypeAtChar } from '../database/world';
@@ -669,7 +670,8 @@ export function updateEnemies(
       e.effectiveWeight = computeEffectiveWeight(eProf.baseWeight, e.currentMu);
     }
 
-    // Record enemy in Pilot Codex once sighted within light range, locked-on, or damaged
+    // Record enemy (including canonical variant ID) in Pilot Codex once sighted, locked-on, or damaged
+    const bestiaryId = resolveEnemyBestiaryId(e);
     const distToPlayer = Math.hypot(e.x - state.x, e.y - state.y);
     if (
       (!e.isSubmerged && distToPlayer <= 78) ||
@@ -680,10 +682,20 @@ export function updateEnemies(
     ) {
       state.discoveredCodex = state.discoveredCodex || {};
       state.discoveredCodex.enemies = state.discoveredCodex.enemies || {};
-      state.discoveredCodex.enemies[e.type] = true;
+      state.discoveredCodex.enemies[bestiaryId] = true;
     }
 
     if (e.frame.integrity <= 0) {
+      state.pilotStats = state.pilotStats || {
+        playtimeSeconds: 0,
+        totalKills: 0,
+        totalDeaths: 0,
+        enemyKills: {},
+      };
+      state.pilotStats.enemyKills = state.pilotStats.enemyKills || {};
+      state.pilotStats.enemyKills[bestiaryId] =
+        (state.pilotStats.enemyKills[bestiaryId] || 0) + 1;
+      state.pilotStats.totalKills = (state.pilotStats.totalKills || 0) + 1;
       soundSystem.playExplosion();
 
       for (let p = 0; p < 10; p++) {

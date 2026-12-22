@@ -6,7 +6,13 @@
 import React, { useMemo, useState } from 'react';
 import { soundSystem } from '../../../../engine/core/soundSystem';
 import { TRAIT_REGISTRY } from '../../database/characters';
-import { ENEMY_REGISTRY, getEnemyLoadoutDropPool } from '../../database/enemies';
+import {
+  BestiaryEntry,
+  BestiaryVariantTier,
+  getBestiaryCatalog,
+  getEnemyLoadoutDropPool,
+  resolveEnemyBestiaryId,
+} from '../../database/enemies';
 import { GEM_MOD_PREFIX_BY_ID } from '../../database/equipment';
 import {
   findHardwareItemByNameOrId,
@@ -32,7 +38,6 @@ import {
 } from '../../database/world';
 import { formatOrionLoreLabel, getOrionGraphicsSettings } from '../../systems';
 import {
-  EnemyWikiDefinition,
   GemId,
   ItemWikiDefinition,
   OrionState,
@@ -72,16 +77,30 @@ interface ChronicleCodexEntry {
   atmosphericClues: string[];
 }
 
+const BESTIARY_TIER_BADGE_STYLES: Record<BestiaryVariantTier, string> = {
+  Base: 'bg-[#0f172a] text-[#94a3b8] border-[#334155]',
+  Variant: 'bg-[#082f49]/70 text-[#7dd3fc] border-[#0284c7]/60',
+  Summon: 'bg-[#064e3b]/60 text-[#6ee7b7] border-[#10b981]/50',
+  Elite: 'bg-[#3b0764]/70 text-[#e9d5ff] border-[#a855f7]/60',
+  'Mini-Boss': 'bg-[#451a03]/75 text-[#fde68a] border-[#f59e0b]/60',
+  Warden: 'bg-[#1e1b4b]/80 text-[#c7d2fe] border-[#6366f1]/60',
+  'Fog Boss': 'bg-[#4c0519]/80 text-[#fda4af] border-[#f43f5e]/70',
+  Boss: 'bg-[#450a0a]/80 text-[#fecaca] border-[#ef4444]/70',
+};
+
 /**
- * Determines whether a specific enemy archetype has been discovered by the pilot
- * via sightings within light range, combat engagement, or narrative progression flags.
+ * Determines whether a specific Bestiary entry (base enemy archetype or named variant)
+ * has been discovered by the pilot via sightings, combat engagement, kills, or narrative flags.
  */
-export function isEnemyDiscoveredInCodex(state: OrionState, def: EnemyWikiDefinition): boolean {
-  if (state.discoveredCodex?.enemies?.[def.type]) {
+export function isEnemyDiscoveredInCodex(state: OrionState, entry: BestiaryEntry): boolean {
+  if (state.discoveredCodex?.enemies?.[entry.id]) {
+    return true;
+  }
+  if ((state.pilotStats?.enemyKills?.[entry.id] || 0) > 0) {
     return true;
   }
   for (const e of state.enemies || []) {
-    if (e.type !== def.type) continue;
+    if (resolveEnemyBestiaryId(e) !== entry.id) continue;
     const dist = Math.hypot(e.x - state.x, e.y - state.y);
     if (
       (!e.isSubmerged && dist <= 84) ||
@@ -93,15 +112,18 @@ export function isEnemyDiscoveredInCodex(state: OrionState, def: EnemyWikiDefini
     }
   }
   const flags = state.flags || {};
-  if (def.type === 'bog_poe' && (flags.poe_state || state.room === '0,0')) return true;
-  if (def.type === 'orc_scout' && flags.scout_state) return true;
-  if (def.type === 'percival_knight' && flags.percival_defeated) return true;
-  if (def.type === 'tristan_knight' && flags.tristan_defeated) return true;
-  if (def.type === 'bors_knight' && flags.bors_defeated) return true;
-  if (def.type === 'lady_of_the_lake' && flags.lady_defeated) return true;
-  if (def.type === 'town_npc' && (flags.town_trust || state.areaId.includes('border_town'))) {
+  if (entry.id === 'bog_poe' && (flags.poe_state || state.room === '0,0')) return true;
+  if (entry.id === 'orc_scout' && flags.scout_state) return true;
+  if (entry.id === 'percival_knight' && flags.percival_defeated) return true;
+  if (entry.id === 'tristan_knight' && flags.tristan_defeated) return true;
+  if (entry.id === 'bors_knight' && flags.bors_defeated) return true;
+  if (entry.id === 'lady_of_the_lake' && flags.lady_defeated) return true;
+  if (entry.id === 'town_npc' && (flags.town_trust || state.areaId.includes('border_town'))) {
     return true;
   }
+  if (entry.id === 'percival_knight__relic_guardian_1' && flags.bog_relic_boss_1) return true;
+  if (entry.id === 'tristan_knight__relic_guardian_2' && flags.bog_relic_boss_2) return true;
+  if (entry.id === 'bors_knight__relic_guardian_3' && flags.bog_relic_boss_3) return true;
   return false;
 }
 
@@ -166,7 +188,7 @@ export const SatchelCodexTab: React.FC<SatchelCodexTabProps> = ({ state }) => {
   const q = searchQuery.trim().toLowerCase();
 
   const discoveredEnemies = useMemo(() => {
-    const all = Object.values(ENEMY_REGISTRY);
+    const all = getBestiaryCatalog();
     const unlocked = all.filter((e) => isEnemyDiscoveredInCodex(state, e));
     return {
       totalCount: all.length,
@@ -175,6 +197,9 @@ export const SatchelCodexTab: React.FC<SatchelCodexTabProps> = ({ state }) => {
           (e) =>
             !q ||
             e.name.toLowerCase().includes(q) ||
+            e.tier.toLowerCase().includes(q) ||
+            (e.parentName || '').toLowerCase().includes(q) ||
+            e.habitat.toLowerCase().includes(q) ||
             (e.faction || '').toLowerCase().includes(q) ||
             e.description.toLowerCase().includes(q) ||
             e.lore.toLowerCase().includes(q)
@@ -182,7 +207,15 @@ export const SatchelCodexTab: React.FC<SatchelCodexTabProps> = ({ state }) => {
         .sort((a, b) => a.name.localeCompare(b.name)),
       unlockedCount: unlocked.length,
     };
-  }, [state, state.enemies, state.discoveredCodex, state.flags, state.lockedTargetId, q]);
+  }, [
+    state,
+    state.enemies,
+    state.discoveredCodex,
+    state.pilotStats,
+    state.flags,
+    state.lockedTargetId,
+    q,
+  ]);
 
   const discoveredWeapons = useMemo(() => {
     const all = Object.values(WEAPON_REGISTRY).filter(
@@ -415,7 +448,7 @@ export const SatchelCodexTab: React.FC<SatchelCodexTabProps> = ({ state }) => {
 
   const activeEnemy =
     category === 'bestiary'
-      ? discoveredEnemies.items.find((e) => e.type === selectedId) || null
+      ? discoveredEnemies.items.find((e) => e.id === selectedId) || null
       : null;
   const activeWeapon =
     category === 'arsenal'
@@ -561,43 +594,58 @@ export const SatchelCodexTab: React.FC<SatchelCodexTabProps> = ({ state }) => {
               or engage them in the bog to log their codex dossier.
             </div>
           ) : (
-            discoveredEnemies.items.map((enemy) => (
-              <button
-                key={enemy.type}
-                type="button"
-                data-menu-focusable="true"
-                onClick={() => openEntryInspector(enemy.type)}
-                className="w-full px-2.5 py-2 hover:bg-[#1e293b]/70 flex items-center justify-between gap-2 text-left transition-colors cursor-pointer"
-              >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <CodexEntryArtCanvas
-                    kind="enemy"
-                    title={enemy.name}
-                    enemyType={enemy.type}
-                    state={state}
-                    accentColor={enemy.emissiveColor || '#f43f5e'}
-                    spriteBase64={enemy.sprite?.base64}
-                    spriteCellWidth={enemy.sprite?.cellWidth || 16}
-                    spriteCellHeight={enemy.sprite?.cellHeight || 16}
-                    subKind={enemy.faction || enemy.type}
-                    sizeClass="w-8 h-8"
-                  />
-                  <div className="min-w-0 truncate">
-                    <span className="font-bold text-[#f8fafc] text-[11px]">{enemy.name}</span>
-                    <span className="text-[#64748b] mx-1.5">·</span>
-                    <span className="text-[9px] text-[#94a3b8]">
-                      {(enemy.faction || 'hostile').toUpperCase()} · {enemy.damageType} ({enemy.damage} DMG)
-                    </span>
+            discoveredEnemies.items.map((enemy) => {
+              const killCount = state.pilotStats?.enemyKills?.[enemy.id] || 0;
+              return (
+                <button
+                  key={enemy.id}
+                  type="button"
+                  data-menu-focusable="true"
+                  onClick={() => openEntryInspector(enemy.id)}
+                  className="w-full px-2.5 py-2 hover:bg-[#1e293b]/70 flex items-center justify-between gap-2 text-left transition-colors cursor-pointer"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <CodexEntryArtCanvas
+                      kind="enemy"
+                      title={enemy.name}
+                      enemyType={enemy.baseType}
+                      state={state}
+                      accentColor={enemy.emissiveColor || '#f43f5e'}
+                      spriteBase64={enemy.sprite?.base64}
+                      spriteCellWidth={enemy.sprite?.cellWidth || 16}
+                      spriteCellHeight={enemy.sprite?.cellHeight || 16}
+                      subKind={enemy.faction || enemy.baseType}
+                      sizeClass="w-8 h-8"
+                    />
+                    <div className="min-w-0 truncate">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="font-bold text-[#f8fafc] text-[11px] truncate">
+                          {enemy.name}
+                        </span>
+                        <span
+                          className={`px-1 py-0.2 rounded-xs border text-[8px] font-bold uppercase shrink-0 ${BESTIARY_TIER_BADGE_STYLES[enemy.tier]}`}
+                        >
+                          {enemy.tier}
+                        </span>
+                      </div>
+                      <div className="text-[9px] text-[#94a3b8] truncate">
+                        {(enemy.faction || 'hostile').toUpperCase()} · {enemy.damageType} ({enemy.damage} DMG)
+                        {enemy.parentName ? ` · Variant of ${enemy.parentName}` : ''}
+                      </div>
+                    </div>
                   </div>
-                </div>
-                <div className="flex items-center gap-2 shrink-0 text-[9px] font-mono tabular-nums text-[#38bdf8]">
-                  <span>
-                    SHLD {enemy.shields.capacity} · ARM {enemy.armor.threshold}/{enemy.armor.rating} · FRM {enemy.frameIntegrity}
-                  </span>
-                  <span className="text-[#64748b]">Inspect →</span>
-                </div>
-              </button>
-            ))
+                  <div className="flex items-center gap-2.5 shrink-0 text-[9px] font-mono tabular-nums">
+                    <span className="text-[#fca5a5] font-bold">
+                      KILLS {killCount}
+                    </span>
+                    <span className="hidden sm:inline text-[#38bdf8]">
+                      SHLD {enemy.shields.capacity} · ARM {enemy.armor.threshold}/{enemy.armor.rating} · FRM {enemy.frameIntegrity}
+                    </span>
+                    <span className="text-[#64748b]">Inspect →</span>
+                  </div>
+                </button>
+              );
+            })
           ))}
 
         {category === 'arsenal' &&
@@ -766,34 +814,51 @@ export const SatchelCodexTab: React.FC<SatchelCodexTabProps> = ({ state }) => {
             <div className="flex-1 min-h-0 overflow-y-auto space-y-2.5 pr-1">
               {activeEnemy && (
                 <>
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
                     <div className="flex items-center gap-3">
                       <CodexEntryArtCanvas
                         kind="enemy"
                         title={activeEnemy.name}
-                        enemyType={activeEnemy.type}
+                        enemyType={activeEnemy.baseType}
                         state={state}
                         accentColor={activeEnemy.emissiveColor || '#f43f5e'}
                         spriteBase64={activeEnemy.sprite?.base64}
                         spriteCellWidth={activeEnemy.sprite?.cellWidth || 16}
                         spriteCellHeight={activeEnemy.sprite?.cellHeight || 16}
-                        subKind={activeEnemy.faction || activeEnemy.type}
+                        subKind={activeEnemy.faction || activeEnemy.baseType}
                         sizeClass="w-16 h-16"
                       />
                       <div>
-                        <div className="text-[13px] font-bold text-[#f8fafc]">
-                          {activeEnemy.name}
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-[13px] font-bold text-[#f8fafc]">
+                            {activeEnemy.name}
+                          </span>
+                          <span
+                            className={`px-1.5 py-0.5 rounded-xs border text-[8px] font-bold uppercase ${BESTIARY_TIER_BADGE_STYLES[activeEnemy.tier]}`}
+                          >
+                            {activeEnemy.tier}
+                          </span>
                           {devMode && (
-                            <span className="ml-2 text-[9px] text-[#64748b] font-mono">
-                              [{activeEnemy.type}]
+                            <span className="text-[9px] text-[#64748b] font-mono">
+                              [{activeEnemy.id}]
                             </span>
                           )}
                         </div>
-                        <div className="text-[9px] text-[#94a3b8]">
+                        <div className="text-[9px] text-[#94a3b8] mt-0.5">
                           Faction: {(activeEnemy.faction || 'hostile').toUpperCase()} · Weight:{' '}
                           {(activeEnemy.weightClass || 'medium').toUpperCase()} · Speed:{' '}
                           {activeEnemy.speed}
+                          {activeEnemy.parentName ? ` · Base: ${activeEnemy.parentName}` : ''}
                         </div>
+                        <div className="text-[9px] text-[#7dd3fc] mt-0.5">
+                          Encounter Zone: {activeEnemy.habitat}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="px-2.5 py-1.5 bg-[#090d14] border border-[#f43f5e]/50 rounded-xs text-right font-mono tabular-nums">
+                      <div className="text-[8px] text-[#94a3b8] uppercase">Confirmed Kills</div>
+                      <div className="text-[14px] font-black text-[#fca5a5] leading-tight">
+                        {(state.pilotStats?.enemyKills?.[activeEnemy.id] || 0).toLocaleString()}
                       </div>
                     </div>
                   </div>
@@ -849,8 +914,8 @@ export const SatchelCodexTab: React.FC<SatchelCodexTabProps> = ({ state }) => {
                           Salvage Drop Chance:{' '}
                           {Math.round(
                             (activeEnemy.equipmentLoadout.dropBaseChance ??
-                              (activeEnemy.type.includes('knight') ||
-                              activeEnemy.type.includes('lady')
+                              (activeEnemy.baseType.includes('knight') ||
+                              activeEnemy.baseType.includes('lady')
                                 ? 1.0
                                 : 0.28)) * 100
                           )}
@@ -983,7 +1048,7 @@ export const SatchelCodexTab: React.FC<SatchelCodexTabProps> = ({ state }) => {
                           Salvageable Loadout Drop Pool (Rolled Directly From Equipped Gear &amp; Blueprints)
                         </div>
                         <div className="flex flex-wrap gap-1.5">
-                          {getEnemyLoadoutDropPool(activeEnemy.type).map((dropId) => {
+                          {getEnemyLoadoutDropPool(activeEnemy.baseType).map((dropId) => {
                             const isBlueprint = dropId.startsWith('bp_armor_');
                             const itemDef = isBlueprint ? ITEM_REGISTRY[dropId] : undefined;
                             const wDef = !isBlueprint ? getWeaponDefinition(dropId) : undefined;

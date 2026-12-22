@@ -35,6 +35,20 @@ import type {
 import type { AetherFogGraphState, DungeonProgressionMode } from './world';
 
 /**
+ * Persistent lifetime pilot service record and per-bestiary-entry kill telemetry.
+ */
+export interface OrionPilotStats {
+  /** Total accumulated session playtime in seconds while this pilot is loaded */
+  playtimeSeconds: number;
+  /** Lifetime defeated enemy count across all base archetypes and variants */
+  totalKills: number;
+  /** Lifetime frame destruction / death reboot count */
+  totalDeaths: number;
+  /** Per-enemy kill counts keyed by canonical bestiary entry ID (`type` or `type__variant`) */
+  enemyKills: Record<string, number>;
+}
+
+/**
  * Type contract for `OrionSavedPilotEntry` (orion saved pilot entry) in `state.ts`.
  */
 export interface OrionSavedPilotEntry {
@@ -48,6 +62,12 @@ export interface OrionSavedPilotEntry {
   room: string;
   tutorialActive: boolean;
   updatedAt: number;
+  /** Accumulated character playtime in seconds recorded on this save */
+  playtimeSeconds?: number;
+  /** Lifetime enemy kill count recorded on this save */
+  totalKills?: number;
+  /** Lifetime death count recorded on this save */
+  totalDeaths?: number;
   savedDataJson: string;
 }
 
@@ -379,6 +399,12 @@ export interface OrionState {
     items?: Record<string, boolean>;
     lore?: Record<string, boolean>;
   };
+  /** Persistent lifetime pilot telemetry (playtime, total kills, total deaths, per-bestiary-entry kills) */
+  pilotStats?: OrionPilotStats;
+  /** Authoritative Unix epoch millisecond timestamp stamped on save (embedded in exported `.save`/`.json` files) */
+  savedAt?: number;
+  /** Non-persisted wall-clock timestamp anchor (ms) used to accumulate continuous loaded session playtime */
+  lastPlaytimeCheckpointMs?: number;
   /** Active world interactable context menu state */
   contextMenu?: OrionContextMenuState | null;
   /** Transient transparent HUD pickup notifications strictly for first-time item discoveries and gemstone pickups */

@@ -21,11 +21,11 @@ import {
 import { AetherCardinalDir, AetherNodeType, OrionDir, OrionState, PilotSkillId } from './types';
 
 /**
- * Canonical semantic version string (`'2.2.3'`) reported by the Project Orion cartridge manifest.
+ * Canonical semantic version string (`'2.2.4'`) reported by the Project Orion cartridge manifest.
  */
-export const ORION_BUILD_VERSION = '2.2.3';
+export const ORION_BUILD_VERSION = '2.2.4';
 /**
- * Formatted player-facing build version label (`'v2.2.3'`) rendered on the Title Screen, Pause Menu, and Patch Notes.
+ * Formatted player-facing build version label (`'v2.2.4'`) rendered on the Title Screen, Pause Menu, and Patch Notes.
  */
 export const ORION_BUILD_LABEL = `v${ORION_BUILD_VERSION}`;
 
@@ -736,6 +736,35 @@ export function getBogStartingClearingSpawnPx(): {
 }
 
 /**
+ * Maximum chunk X index (`cx <= 3`) belonging to the Western Outer Aether Fog Perimeter on the `62x50` Unified Bog Grid.
+ */
+export const OUTER_FOG_WEST_MAX_CX = 3;
+/**
+ * Minimum chunk X index (`cx >= 58`) belonging to the Eastern Outer Aether Fog Perimeter on the `62x50` Unified Bog Grid.
+ */
+export const OUTER_FOG_EAST_MIN_CX = 58;
+/**
+ * Maximum chunk Y index (`cy <= 2`) belonging to the Northern Outer Aether Fog Perimeter on the `62x50` Unified Bog Grid.
+ */
+export const OUTER_FOG_NORTH_MAX_CY = 2;
+/**
+ * Minimum chunk Y index (`cy >= 46`) belonging to the Southern Outer Aether Fog Perimeter on the `62x50` Unified Bog Grid.
+ */
+export const OUTER_FOG_SOUTH_MIN_CY = 46;
+
+/**
+ * Returns how many chunks deep `(cx, cy)` penetrates into the Outer Aether Fog Perimeter (`0` for Set Path
+ * and all open interior/buffer Wilds; `1..4` inside the outer Fog border).
+ */
+export function getOuterFogPenetrationDepth(cx: number, cy: number): number {
+  const west = cx <= OUTER_FOG_WEST_MAX_CX ? OUTER_FOG_WEST_MAX_CX - cx + 1 : 0;
+  const east = cx >= OUTER_FOG_EAST_MIN_CX ? cx - OUTER_FOG_EAST_MIN_CX + 1 : 0;
+  const north = cy <= OUTER_FOG_NORTH_MAX_CY ? OUTER_FOG_NORTH_MAX_CY - cy + 1 : 0;
+  const south = cy >= OUTER_FOG_SOUTH_MIN_CY ? cy - OUTER_FOG_SOUTH_MIN_CY + 1 : 0;
+  return Math.max(west, east, north, south);
+}
+
+/**
  * Computed Æther Fog depth (`0..4`), Manhattan distance from the Set Path, and deep-fog dungeon status for a chunk `(cx, cy)`.
  */
 export interface ChunkFogMetrics {
@@ -743,6 +772,8 @@ export interface ChunkFogMetrics {
   cy: number;
   chunkKey: string;
   distFromSetPath: number;
+  outerFogDepth: number;
+  isOuterFogZone: boolean;
   clvl: number;
   safeDepth: number;
   overDepth: number;
@@ -803,28 +834,33 @@ export function getChunkDistanceFromSetPath(cx: number, cy: number): number {
 }
 
 /**
- * Returns `true` if chunk `(cx, cy)` is an authored or procedural deep-fog dungeon vault off the Set Path.
+ * Returns `true` if chunk `(cx, cy)` is an authored or procedural deep-fog dungeon vault
+ * strictly within the Outer Aether Fog Perimeter.
  */
 export function isDeepFogDungeonChunk(seed: number, cx: number, cy: number): boolean {
+  const outerDepth = getOuterFogPenetrationDepth(cx, cy);
+  if (outerDepth < 1) return false;
   const dist = getChunkDistanceFromSetPath(cx, cy);
   if (dist < 3) return false;
-  // Guarantee signature deep-fog dungeons in outer off-path quadrants plus deterministic rolls
+  // Guarantee signature deep-fog dungeons in outer Fog quadrants plus deterministic rolls
   if (
-    (cx === 3 && cy === 16) ||
-    (cx === 14 && cy === 8) ||
-    (cx === 18 && cy === 38) ||
-    (cx === 48 && cy === 13) ||
-    (cx === 58 && cy === 32) ||
-    (cx === 48 && cy === 45)
+    (cx === 1 && cy === 16) ||
+    (cx === 2 && cy === 1) ||
+    (cx === 2 && cy === 47) ||
+    (cx === 59 && cy === 13) ||
+    (cx === 60 && cy === 32) ||
+    (cx === 59 && cy === 47)
   ) {
     return true;
   }
   const h = hashChunk2D(seed, cx, cy, 77);
-  return h % 8 === 0 || (dist >= 5 && h % 5 === 0);
+  return h % 8 === 0 || (outerDepth >= 3 && h % 5 === 0);
 }
 
 /**
- * Computes `ChunkFogMetrics` (fog depth, Set Path distance, and lantern suppression) for chunk `(cx, cy)` given `state`.
+ * Computes `ChunkFogMetrics` for chunk `(cx, cy)` given `state`.
+ * Interior unassigned Wilds remain clear (`fogIntensity === 0`, `isSoftCapAbyss === false`);
+ * Æther Fog wraps strictly around the outer perimeter (`outerFogDepth >= 1`).
  */
 export function computeChunkFogMetrics(
   state: OrionState,
@@ -839,46 +875,48 @@ export function computeChunkFogMetrics(
   const roomId = state.room || SUNKEN_BOG_EXPANSE_ROOM_ID;
   const chunkKey = makeChunkPersistenceKey(roomId, cx, cy);
   const distFromSetPath = getChunkDistanceFromSetPath(cx, cy);
+  const outerFogDepth = getOuterFogPenetrationDepth(cx, cy);
+  const isOuterFogZone = outerFogDepth > 0 && distFromSetPath > 0;
   const clvl = Math.max(1, state.level || 1);
   const hasLantern = hasPoeLanternGuidance(state);
-  const safeDepth = 1 + Math.floor(clvl / 2) + (hasLantern ? 1 : 0);
-  const overDepth = Math.max(0, distFromSetPath - safeDepth);
+  const safeDepth = Math.min(3, 1 + Math.floor(clvl / 3) + (hasLantern ? 1 : 0));
+  const overDepth = isOuterFogZone ? Math.max(0, outerFogDepth - safeDepth) : 0;
   const isLanternLit = hasLantern || Boolean(state.litChunkLanterns?.[chunkKey]);
 
-  const rawFogIntensity =
-    distFromSetPath === 0
-      ? 0
-      : Number(
-          (
-            distFromSetPath * (0.2 + clvl * 0.03) +
-            overDepth * overDepth * 0.34
-          ).toFixed(2)
-        );
+  const rawFogIntensity = !isOuterFogZone
+    ? 0
+    : Number(
+        (
+          outerFogDepth * (0.28 + clvl * 0.03) +
+          overDepth * overDepth * 0.38
+        ).toFixed(2)
+      );
 
-  const fogIntensity =
-    distFromSetPath === 0
-      ? 0
-      : isLanternLit
-        ? Number(Math.max(0.08, rawFogIntensity * 0.42).toFixed(2))
-        : rawFogIntensity;
+  const fogIntensity = !isOuterFogZone
+    ? 0
+    : isLanternLit
+      ? Number(Math.max(0.1, rawFogIntensity * 0.42).toFixed(2))
+      : rawFogIntensity;
 
-  const isSoftCapAbyss = overDepth > 0 && !isLanternLit;
+  const isSoftCapAbyss = isOuterFogZone && overDepth > 0 && !isLanternLit;
   const seed = state.fogGraph?.seed || 104729;
   const hasDeepDungeon = isDeepFogDungeonChunk(seed, cx, cy);
   const isDeepDungeonCleared = Boolean(state.clearedDeepFogDungeons?.[chunkKey]);
 
-  const lootMultiplier = Number(
-    (1 + fogIntensity * 0.48 + (overDepth > 0 ? 0.35 : 0)).toFixed(2)
-  );
-  const gemBonusChance = Number(
-    Math.min(0.9, fogIntensity * 0.2 + (overDepth > 0 ? 0.22 : 0)).toFixed(2)
-  );
+  const lootMultiplier = !isOuterFogZone
+    ? 1
+    : Number((1 + fogIntensity * 0.48 + (overDepth > 0 ? 0.35 : 0)).toFixed(2));
+  const gemBonusChance = !isOuterFogZone
+    ? 0
+    : Number(Math.min(0.9, fogIntensity * 0.2 + (overDepth > 0 ? 0.22 : 0)).toFixed(2));
 
   return {
     cx,
     cy,
     chunkKey,
     distFromSetPath,
+    outerFogDepth,
+    isOuterFogZone,
     clvl,
     safeDepth,
     overDepth,

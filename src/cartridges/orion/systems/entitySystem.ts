@@ -21,6 +21,12 @@ import {
 } from '../database/enemies';
 import { getItemDefinition } from '../database/items';
 import { resolveRoomEnemyTypeAtChar } from '../database/world';
+import {
+  BORDER_TOWN_MANUAL_RAID_WARNING_SEC,
+  BORDER_TOWN_RAID_INTERVAL_SEC,
+  BORDER_TOWN_RAID_WARNING_SEC,
+  isBorderTownAutoRaidDisabled,
+} from '../database/world/global/biomes/general/tiles/town_lamp';
 import { parseBogDungeonRoomCoord } from '../database/world/overworld/topology';
 import {
   BESPOKE_WEAPON_COMPONENT_BY_ID,
@@ -549,6 +555,600 @@ export function interruptEnemyHealChannel(
   return true;
 }
 
+/** Number of escalating waves per Border Town Orc Raid set (Wave 5 is always a Boss Wave). */
+export const BORDER_TOWN_WAVES_PER_SET = 5;
+
+/** Tactical intermission duration in seconds between cleared raid waves (and before starting a continued set). */
+export const BORDER_TOWN_WAVE_INTERMISSION_SEC = 15;
+
+/** Current phase of an active Border Town (`4,0`) Orc Raid. */
+export type BorderTownRaidPhase = 'combat' | 'intermission' | 'decision';
+
+/** Immediate reward bundle banked upon clearing a Border Town raid wave (plus Set-Clear Bonus on Wave 5). */
+export interface BorderTownRaidWaveReward {
+  scrap: number;
+  setBonusScrap: number;
+  items: Array<{ itemId: string; quantity: number; label: string }>;
+}
+
+/** Single raider spawn entry for a Border Town raid wave. */
+export interface BorderTownRaidWaveSpawn {
+  type: 'orc_scout' | 'orc_warrior';
+  tx: number;
+  ty: number;
+  isBoss?: boolean;
+  bossName?: string;
+}
+
+/** Complete wave blueprint (composition, difficulty multipliers, boss flag, and rewards) for Set `S`, Wave `W`. */
+export interface BorderTownRaidWaveSpec {
+  setNumber: number;
+  waveNumber: number;
+  isBossWave: boolean;
+  statMultiplier: number;
+  damageMultiplier: number;
+  bossName?: string;
+  spawns: BorderTownRaidWaveSpawn[];
+  reward: BorderTownRaidWaveReward;
+}
+
+const BORDER_TOWN_WAVE_SPAWN_SLOTS: ReadonlyArray<{ tx: number; ty: number }> = [
+  { tx: 19, ty: 2 },
+  { tx: 20, ty: 3 },
+  { tx: 2, ty: 14 },
+  { tx: 37, ty: 14 },
+  { tx: 5, ty: 2 },
+  { tx: 3, ty: 15 },
+  { tx: 36, ty: 15 },
+  { tx: 20, ty: 2 },
+];
+
+const BORDER_TOWN_RAID_BOSS_TITLES: ReadonlyArray<string> = [
+  'IRON TARKHAN VANGUARD',
+  'SIEGEBREAKER WARLORD',
+  'DREAD BANNER CHIEFTAIN',
+  'ASHEN HORDE EXECUTOR',
+];
+
+/**
+ * Computes escalating Scrap and supply flask rewards for Border Town raid Set `setNumber`, Wave `waveNumber` (`1..5`).
+ */
+export function getBorderTownRaidWaveReward(
+  setNumber: number,
+  waveNumber: number
+): BorderTownRaidWaveReward {
+  const safeSet = Math.max(1, Math.floor(setNumber || 1));
+  const safeWave = Math.max(1, Math.min(BORDER_TOWN_WAVES_PER_SET, Math.floor(waveNumber || 1)));
+  const baseWaveScrapByWave = [45, 65, 90, 120, 160];
+  const setRewardScale = 1 + (safeSet - 1) * 0.45;
+  const scrap = Math.round(baseWaveScrapByWave[safeWave - 1] * setRewardScale);
+  const isBossWave = safeWave === BORDER_TOWN_WAVES_PER_SET;
+  const setBonusScrap = isBossWave ? 150 * safeSet : 0;
+
+  const items: Array<{ itemId: string; quantity: number; label: string }> = [];
+  if (safeWave === 1) {
+    items.push({ itemId: 'demantoid_flask', quantity: 1, label: 'Demantoid Repair Flask' });
+  } else if (safeWave === 2) {
+    items.push({ itemId: 'titanite_flask', quantity: 1, label: 'Titanite Bastion Phial' });
+  } else if (safeWave === 3) {
+    items.push({ itemId: 'demantoid_flask', quantity: 1, label: 'Demantoid Repair Flask' });
+    items.push({ itemId: 'spinel_flask', quantity: 1, label: 'Spinel Fury Flask' });
+  } else if (safeWave === 4) {
+    items.push({ itemId: 'titanite_flask', quantity: 1, label: 'Titanite Bastion Phial' });
+    items.push({ itemId: 'kyanite_flask', quantity: 1, label: 'Kyanite Arc Condensate' });
+  } else {
+    const bossTonicQty = Math.min(3, safeSet);
+    items.push({
+      itemId: 'demantoid_flask',
+      quantity: bossTonicQty,
+      label: 'Demantoid Repair Flask',
+    });
+    items.push({
+      itemId: 'titanite_flask',
+      quantity: bossTonicQty,
+      label: 'Titanite Bastion Phial',
+    });
+    items.push({ itemId: 'rubellite_flask', quantity: 1, label: 'Rubellite Ether Tonic' });
+    if (safeSet >= 2) {
+      items.push({ itemId: 'carnelian_flask', quantity: 1, label: 'Carnelian Siege Draught' });
+    }
+  }
+
+  return { scrap, setBonusScrap, items };
+}
+
+/**
+ * Resolves enemy composition, difficulty multipliers, boss identity, and rewards for Border Town raid Set `setNumber`, Wave `waveNumber`.
+ */
+export function getBorderTownRaidWaveSpec(
+  setNumber: number,
+  waveNumber: number
+): BorderTownRaidWaveSpec {
+  const safeSet = Math.max(1, Math.floor(setNumber || 1));
+  const safeWave = Math.max(1, Math.min(BORDER_TOWN_WAVES_PER_SET, Math.floor(waveNumber || 1)));
+  const isBossWave = safeWave === BORDER_TOWN_WAVES_PER_SET;
+
+  const waveStatFactors = [1.0, 1.12, 1.26, 1.42, 1.55];
+  const setStatFactor = 1 + (safeSet - 1) * 0.3;
+  const statMultiplier = Number((waveStatFactors[safeWave - 1] * setStatFactor).toFixed(2));
+  const damageMultiplier = Number(
+    ((1 + (safeWave - 1) * 0.09) * (1 + (safeSet - 1) * 0.22)).toFixed(2)
+  );
+
+  const spawns: BorderTownRaidWaveSpawn[] = [];
+  let bossName: string | undefined;
+
+  if (isBossWave) {
+    const baseTitle =
+      BORDER_TOWN_RAID_BOSS_TITLES[(safeSet - 1) % BORDER_TOWN_RAID_BOSS_TITLES.length];
+    bossName = safeSet > BORDER_TOWN_RAID_BOSS_TITLES.length ? `${baseTitle} MK-${safeSet}` : baseTitle;
+    spawns.push({
+      type: 'orc_warrior',
+      tx: 19,
+      ty: 2,
+      isBoss: true,
+      bossName,
+    });
+    const escortTypes: Array<'orc_scout' | 'orc_warrior'> =
+      safeSet >= 2
+        ? ['orc_warrior', 'orc_warrior', 'orc_scout', 'orc_warrior']
+        : ['orc_scout', 'orc_warrior', 'orc_scout', 'orc_warrior'];
+    for (let idx = 0; idx < escortTypes.length; idx++) {
+      const slot = BORDER_TOWN_WAVE_SPAWN_SLOTS[idx + 1];
+      spawns.push({ type: escortTypes[idx], tx: slot.tx, ty: slot.ty });
+    }
+  } else {
+    const waveCompositions: Record<number, Array<'orc_scout' | 'orc_warrior'>> = {
+      1: ['orc_scout', 'orc_warrior', 'orc_scout', 'orc_scout'],
+      2: ['orc_scout', 'orc_warrior', 'orc_scout', 'orc_warrior', 'orc_scout'],
+      3: ['orc_scout', 'orc_warrior', 'orc_scout', 'orc_warrior', 'orc_scout', 'orc_warrior'],
+      4: [
+        'orc_warrior',
+        'orc_warrior',
+        'orc_scout',
+        'orc_warrior',
+        'orc_scout',
+        'orc_warrior',
+        'orc_scout',
+      ],
+    };
+    const types = waveCompositions[safeWave] || waveCompositions[1];
+    for (let idx = 0; idx < types.length; idx++) {
+      const slot = BORDER_TOWN_WAVE_SPAWN_SLOTS[idx % BORDER_TOWN_WAVE_SPAWN_SLOTS.length];
+      spawns.push({ type: types[idx], tx: slot.tx, ty: slot.ty });
+    }
+  }
+
+  return {
+    setNumber: safeSet,
+    waveNumber: safeWave,
+    isBossWave,
+    statMultiplier,
+    damageMultiplier,
+    bossName,
+    spawns,
+    reward: getBorderTownRaidWaveReward(safeSet, safeWave),
+  };
+}
+
+/**
+ * Spawns all scaled raiders (and the Wave 5 Raid Boss) for Border Town raid Set `setNumber`, Wave `waveNumber`.
+ */
+export function spawnBorderTownRaidWave(
+  rooms: Record<string, string[]>,
+  state: OrionState,
+  ctx: OrionCombatContext,
+  setNumber: number,
+  waveNumber: number
+): BorderTownRaidWaveSpec {
+  state.flags = state.flags || {};
+  const spec = getBorderTownRaidWaveSpec(setNumber, waveNumber);
+
+  state.flags.orc_raid_active = true;
+  state.flags.border_town_raid_manual_pending = false;
+  state.flags.border_town_raid_warning_notified = false;
+  state.flags.border_town_raid_countdown_sec = 0;
+  state.flags.border_town_raid_set = spec.setNumber;
+  state.flags.border_town_raid_wave = spec.waveNumber;
+  state.flags.border_town_raid_phase = 'combat';
+  state.flags.border_town_raid_intermission_sec = 0;
+
+  // Ensure no stale raid Orcs remain before populating the new wave
+  state.enemies = state.enemies.filter((e) => e.faction !== 'orc');
+
+  if (rooms['4,0']) {
+    for (const spawn of spec.spawns) {
+      const px = spawn.tx * TILE_SIZE + 8;
+      const py = spawn.ty * TILE_SIZE + 8;
+      const spawned = spawnEnemyByType(state, spawn.type, px, py);
+      if (!spawned) continue;
+
+      const bossHpMult = spawn.isBoss ? 2.4 : 1.0;
+      const bossShieldMult = spawn.isBoss ? 1.5 : 1.0;
+      const bossDmgMult = spawn.isBoss ? 1.35 : 1.0;
+
+      spawned.frame.maxIntegrity = Math.round(
+        spawned.frame.maxIntegrity * spec.statMultiplier * bossHpMult
+      );
+      spawned.frame.integrity = spawned.frame.maxIntegrity;
+      spawned.armor.maxDurability = Math.round(
+        spawned.armor.maxDurability * spec.statMultiplier * bossHpMult
+      );
+      spawned.armor.durability = spawned.armor.maxDurability;
+      spawned.shields.maxCapacity = Math.round(
+        spawned.shields.maxCapacity * spec.statMultiplier * bossShieldMult
+      );
+      spawned.shields.capacity = spawned.shields.maxCapacity;
+      spawned.damage = Math.max(
+        1,
+        Math.round(spawned.damage * spec.damageMultiplier * bossDmgMult)
+      );
+
+      if (spawn.isBoss) {
+        spawned.isBoss = true;
+        spawned.name = spawn.bossName || 'IRON TARKHAN VANGUARD';
+        spawned.state = 'patrol';
+      }
+    }
+  }
+
+  soundSystem.playSelect();
+  if (spec.isBossWave) {
+    ctx.say(
+      `SET ${spec.setNumber} · BOSS WAVE 5/5 — ${spec.bossName} BREACHES THE NORTH GATE!`
+    );
+  } else {
+    ctx.say(
+      `SET ${spec.setNumber} · WAVE ${spec.waveNumber}/${BORDER_TOWN_WAVES_PER_SET} — ${spec.spawns.length} NOVARIN RAIDERS ASSAULT BORDER TOWN!`
+    );
+  }
+  notifyOrionStateChange();
+  return spec;
+}
+
+/**
+ * Opens the Wave 5 completion decision modal offering to continue into Set `setNumber + 1` or end the raid in victory.
+ */
+export function openBorderTownRaidDecisionModal(
+  state: OrionState,
+  setNumber: number,
+  lastReward?: BorderTownRaidWaveReward
+): void {
+  state.flags = state.flags || {};
+  state.flags.border_town_raid_phase = 'decision';
+  const nextSet = Math.max(2, Math.floor(setNumber || 1) + 1);
+  const nextSetBonus = 150 * nextSet;
+  const totalWaves = Number(state.flags.border_town_raid_waves_cleared || setNumber * BORDER_TOWN_WAVES_PER_SET);
+  const totalScrap = Number(state.flags.border_town_raid_total_scrap || 0);
+  const bonusNote = lastReward
+    ? `Banked +${lastReward.scrap} Scrap + ${lastReward.setBonusScrap} Set-Clear Bonus & supply flasks.`
+    : `All wave loot and Set ${setNumber} Clear Bonus have been banked.`;
+
+  state.contextMenu = {
+    title: `RAID SET ${setNumber} CLEARED`,
+    speakerRole: `Waves Cleared: ${totalWaves} · Total Scrap: ${totalScrap}`,
+    dialogueText: `${bonusNote}\nAll earned loot stays yours even if you fall. Press on into Set ${nextSet} for tougher raiders and richer bonuses, or end the raid now to relight Border Town.`,
+    accentColor: '#f59e0b',
+    targetType: 'raid_decision',
+    selectedIndex: 0,
+    options: [
+      {
+        id: 'raid_continue_next_set',
+        label: `Continue to Set ${nextSet} (Harder Waves · +${nextSetBonus} Set Bonus)`,
+      },
+      {
+        id: 'raid_end_victory',
+        label: 'End Raid & Relight Border Town',
+      },
+    ],
+  };
+}
+
+/**
+ * Banks the cleared wave's rewards immediately, then starts a 15-second intermission (Waves 1–4)
+ * or awards the Set-Clear Bonus and prompts Continue / End Raid (Wave 5).
+ */
+export function handleBorderTownRaidWaveCleared(
+  _rooms: Record<string, string[]>,
+  state: OrionState,
+  ctx: OrionCombatContext
+): void {
+  state.flags = state.flags || {};
+  if (!state.flags.orc_raid_active) return;
+
+  const currentSet = Math.max(1, Number(state.flags.border_town_raid_set || 1));
+  const currentWave = Math.max(
+    1,
+    Math.min(BORDER_TOWN_WAVES_PER_SET, Number(state.flags.border_town_raid_wave || 1))
+  );
+  const reward = getBorderTownRaidWaveReward(currentSet, currentWave);
+  const totalWaveScrap = reward.scrap + reward.setBonusScrap;
+
+  state.salvageScrap = (state.salvageScrap || 0) + totalWaveScrap;
+  for (const item of reward.items) {
+    addOrionInventoryItem(state, item.itemId, item.quantity);
+  }
+  state.flags.border_town_raid_waves_cleared =
+    Number(state.flags.border_town_raid_waves_cleared || 0) + 1;
+  state.flags.border_town_raid_total_scrap =
+    Number(state.flags.border_town_raid_total_scrap || 0) + totalWaveScrap;
+
+  const itemSummary = reward.items
+    .map((it) => `${it.quantity}x ${it.label}`)
+    .join(', ');
+
+  soundSystem.playPowerup();
+
+  if (currentWave < BORDER_TOWN_WAVES_PER_SET) {
+    state.flags.border_town_raid_wave = currentWave + 1;
+    state.flags.border_town_raid_phase = 'intermission';
+    state.flags.border_town_raid_intermission_sec = BORDER_TOWN_WAVE_INTERMISSION_SEC;
+    ctx.say(
+      `WAVE ${currentWave}/${BORDER_TOWN_WAVES_PER_SET} CLEARED! +${reward.scrap} SCRAP${itemSummary ? ` & ${itemSummary}` : ''} · NEXT WAVE IN ${BORDER_TOWN_WAVE_INTERMISSION_SEC}S (NO CAMPFIRE REST).`
+    );
+    notifyOrionStateChange();
+    return;
+  }
+
+  // Wave 5 boss wave cleared: award Set-Clear Bonus and open Continue / End Raid choice modal
+  openBorderTownRaidDecisionModal(state, currentSet, reward);
+  ctx.say(
+    `BOSS WAVE 5/5 CLEARED! +${totalWaveScrap} SCRAP (INCL. +${reward.setBonusScrap} SET BONUS) — CHOOSE TO CONTINUE OR END RAID!`
+  );
+  notifyOrionStateChange();
+}
+
+/**
+ * Continues an active Border Town raid into the next 5-wave set after clearing Wave 5, beginning a 15-second intermission.
+ */
+export function continueBorderTownRaidNextSet(
+  state: OrionState,
+  ctx: OrionCombatContext
+): boolean {
+  state.flags = state.flags || {};
+  if (!state.flags.orc_raid_active) return false;
+
+  const nextSet = Math.max(1, Number(state.flags.border_town_raid_set || 1)) + 1;
+  state.flags.border_town_raid_set = nextSet;
+  state.flags.border_town_raid_wave = 1;
+  state.flags.border_town_raid_phase = 'intermission';
+  state.flags.border_town_raid_intermission_sec = BORDER_TOWN_WAVE_INTERMISSION_SEC;
+  state.contextMenu = null;
+
+  soundSystem.playSelect();
+  ctx.say(
+    `SET ${nextSet} ENGAGED! ${BORDER_TOWN_WAVE_INTERMISSION_SEC}S TO PREPARE — USE TONICS & LET SHIELDS RECHARGE.`
+  );
+  notifyOrionStateChange();
+  return true;
+}
+
+/**
+ * Concludes an active Border Town raid in victory, restores town calm, resets the peaceful countdown, and relights the amber Town Lamps.
+ */
+export function concludeBorderTownRaidVictory(
+  state: OrionState,
+  ctx: OrionCombatContext
+): boolean {
+  state.flags = state.flags || {};
+  const completedSets = Math.max(1, Number(state.flags.border_town_raid_set || 1));
+
+  state.flags.orc_raid_active = false;
+  state.flags.border_town_raid_manual_pending = false;
+  state.flags.border_town_raid_victory = true;
+  state.flags.border_town_raid_countdown_sec = BORDER_TOWN_RAID_INTERVAL_SEC;
+  state.flags.border_town_raid_warning_notified = false;
+  delete state.flags.border_town_raid_set;
+  delete state.flags.border_town_raid_wave;
+  delete state.flags.border_town_raid_phase;
+  delete state.flags.border_town_raid_intermission_sec;
+  state.contextMenu = null;
+
+  state.enemies = state.enemies.filter((rem) => rem.faction !== 'orc');
+
+  const survivors = Math.max(
+    1,
+    state.enemies.filter((rem) => rem.faction === 'npc').length
+  );
+  const trustGain =
+    (state.flags.bedivere_ring_choice === 'taken' ? 1 : survivors) + (completedSets - 1);
+  state.flags.town_trust = Number(state.flags.town_trust || 0) + trustGain;
+  for (const rem of state.enemies) {
+    if (
+      rem.type === 'town_npc' &&
+      (!rem.isLoyalist || state.flags.bedivere_ring_choice !== 'taken') &&
+      !rem.provokedByPlayer
+    ) {
+      rem.npcDisposition = 'calm';
+      rem.faction = 'npc';
+    }
+  }
+  syncPostTutorialFrameLevel(state, ctx);
+  syncStateGates(state);
+  soundSystem.playPowerup();
+  ctx.say(
+    `ORC SIEGE REPELLED (${completedSets} SET${completedSets > 1 ? 'S' : ''} CLEARED)! BORDER TOWN LAMPS RELIGHT IN WARM AMBER!`
+  );
+  notifyOrionStateChange();
+  return true;
+}
+
+/**
+ * Cleanly aborts an active Border Town raid when the pilot falls in combat:
+ * preserves all already-earned wave loot, clears remaining raiders, calms town NPCs,
+ * resets the peaceful countdown, and automatically relights Border Town's amber Town Lamps.
+ */
+export function abortBorderTownRaidOnDefeat(state: OrionState): boolean {
+  state.flags = state.flags || {};
+  const wasRaidActive = Boolean(state.flags.orc_raid_active);
+
+  state.flags.orc_raid_active = false;
+  state.flags.border_town_raid_manual_pending = false;
+  state.flags.border_town_raid_countdown_sec = BORDER_TOWN_RAID_INTERVAL_SEC;
+  state.flags.border_town_raid_warning_notified = false;
+  delete state.flags.border_town_raid_set;
+  delete state.flags.border_town_raid_wave;
+  delete state.flags.border_town_raid_phase;
+  delete state.flags.border_town_raid_intermission_sec;
+
+  if (state.contextMenu?.targetType === 'raid_decision') {
+    state.contextMenu = null;
+  }
+
+  if (Array.isArray(state.enemies)) {
+    state.enemies = state.enemies.filter((rem) => rem.faction !== 'orc');
+    for (const rem of state.enemies) {
+      if (
+        rem.type === 'town_npc' &&
+        (!rem.isLoyalist || state.flags.bedivere_ring_choice !== 'taken') &&
+        !rem.provokedByPlayer
+      ) {
+        rem.npcDisposition = 'calm';
+        rem.faction = 'npc';
+      }
+    }
+  }
+
+  return wasRaidActive;
+}
+
+/**
+ * Returns `true` when Border Town guards and Quartermaster Garrick are authorized to trigger a manual Orc Raid
+ * (unlocked after winning at least one Border Town raid, or after defeating Mire Chieftain Gorgath).
+ */
+export function canTriggerManualBorderTownRaid(state: OrionState): boolean {
+  return Boolean(state.flags?.border_town_raid_victory || state.flags?.bog_relic_boss_3);
+}
+
+/**
+ * Manually triggers a Border Town Orc Raid via Quartermaster Garrick, Border Town Guard, or Wounded Scout Hale.
+ * Immediately extinguishes the amber Town Lamps with a 5-second warning countdown before Set 1, Wave 1 breaches.
+ */
+export function triggerManualBorderTownRaid(
+  state: OrionState,
+  ctx: OrionCombatContext
+): boolean {
+  state.flags = state.flags || {};
+  if (state.room !== '4,0') return false;
+  if (!canTriggerManualBorderTownRaid(state)) {
+    soundSystem.playMenuBeep();
+    ctx.say('REPEL AT LEAST ONE BORDER TOWN RAID BEFORE CALLING OUT THE WATCH HORN.');
+    notifyOrionStateChange();
+    return false;
+  }
+  if (state.flags.orc_raid_active || state.flags.border_town_raid_manual_pending) {
+    soundSystem.playMenuBeep();
+    ctx.say('THE WATCH HORN IS ALREADY SOUNDING — PREPARE FOR THE RAID!');
+    notifyOrionStateChange();
+    return false;
+  }
+
+  state.flags.border_town_raid_manual_pending = true;
+  state.flags.border_town_raid_countdown_sec = BORDER_TOWN_MANUAL_RAID_WARNING_SEC;
+  state.flags.border_town_raid_warning_notified = true;
+  state.contextMenu = null;
+
+  soundSystem.playMenuBeep();
+  ctx.say(
+    `WATCH HORN SOUNDED — TOWN LAMPS SNUFF OUT! ORC RAIDERS BREACH IN ${BORDER_TOWN_MANUAL_RAID_WARNING_SEC} SECONDS!`
+  );
+  notifyOrionStateChange();
+  return true;
+}
+
+/**
+ * Advances the periodic Border Town (`4,0`) Orc Raid countdown, manual 5-second watch-horn lead-in,
+ * and active 5-wave raid intermission timers while in town.
+ * Automatic raids stop permanently once Mire Chieftain Gorgath (`bog_relic_boss_3`) is defeated,
+ * while manual raids triggered through guards/quartermaster still run their 5-second lead-in cleanly.
+ */
+export function updateBorderTownRaidCycle(
+  rooms: Record<string, string[]>,
+  state: OrionState,
+  ctx: OrionCombatContext,
+  dt: number
+): void {
+  if (state.room !== '4,0' || dt <= 0) return;
+  if (!state.flags) state.flags = {};
+
+  if (state.flags.orc_raid_active) {
+    const phase = (state.flags.border_town_raid_phase as BorderTownRaidPhase) || 'combat';
+    const currentSet = Math.max(1, Number(state.flags.border_town_raid_set || 1));
+    const currentWave = Math.max(
+      1,
+      Math.min(BORDER_TOWN_WAVES_PER_SET, Number(state.flags.border_town_raid_wave || 1))
+    );
+
+    if (phase === 'intermission') {
+      const prevTimer = Number(state.flags.border_town_raid_intermission_sec ?? BORDER_TOWN_WAVE_INTERMISSION_SEC);
+      const nextTimer = Math.max(0, prevTimer - dt);
+      state.flags.border_town_raid_intermission_sec = nextTimer;
+      if (nextTimer <= 0) {
+        spawnBorderTownRaidWave(rooms, state, ctx, currentSet, currentWave);
+      }
+      return;
+    }
+
+    if (phase === 'decision') {
+      if (!state.contextMenu || state.contextMenu.targetType !== 'raid_decision') {
+        openBorderTownRaidDecisionModal(state, currentSet);
+        notifyOrionStateChange();
+      }
+      return;
+    }
+
+    // Combat phase safety net: if active raid combat has zero Orcs left (e.g., environmental defeat), advance cleanly
+    const remainingOrcs = state.enemies.filter((e) => e.faction === 'orc').length;
+    if (remainingOrcs === 0) {
+      handleBorderTownRaidWaveCleared(rooms, state, ctx);
+    }
+    return;
+  }
+
+  const isManualPending = Boolean(state.flags.border_town_raid_manual_pending);
+
+  // Once Mire Chieftain Gorgath (Bog Relic Boss 3) is defeated, automatic raids stop permanently
+  if (!isManualPending && isBorderTownAutoRaidDisabled(state)) {
+    state.flags.border_town_raid_countdown_sec = BORDER_TOWN_RAID_INTERVAL_SEC;
+    state.flags.border_town_raid_warning_notified = false;
+    return;
+  }
+
+  const rawPrev = state.flags.border_town_raid_countdown_sec;
+  const fallbackInterval = isManualPending
+    ? BORDER_TOWN_MANUAL_RAID_WARNING_SEC
+    : BORDER_TOWN_RAID_INTERVAL_SEC;
+  const prev =
+    typeof rawPrev === 'number' && Number.isFinite(rawPrev) && rawPrev >= 0
+      ? rawPrev
+      : fallbackInterval;
+
+  const next = Math.max(0, prev - dt);
+  state.flags.border_town_raid_countdown_sec = next;
+
+  // Trigger the 60-second automatic pre-raid lamp extinguish warning once per auto cycle
+  if (
+    !isManualPending &&
+    next <= BORDER_TOWN_RAID_WARNING_SEC &&
+    next > 0 &&
+    (prev > BORDER_TOWN_RAID_WARNING_SEC || !state.flags.border_town_raid_warning_notified)
+  ) {
+    state.flags.border_town_raid_warning_notified = true;
+    soundSystem.playMenuBeep();
+    ctx.say('THE TOWN LAMPS SNUFF OUT — AN ORC RAIDING PARTY APPROACHES BORDER TOWN!');
+    notifyOrionStateChange();
+    return;
+  }
+
+  // Countdown reached 0: initiate Set 1, Wave 1 of the escalating 5-wave Orc Raid
+  if (next <= 0) {
+    state.flags.border_town_raid_manual_pending = false;
+    state.flags.border_town_raid_waves_cleared = 0;
+    state.flags.border_town_raid_total_scrap = 0;
+    spawnBorderTownRaidWave(rooms, state, ctx, 1, 1);
+  }
+}
+
 /**
  * Executes per-frame AI behavior, telegraph windups, movement, and defeat hooks for all active enemies in `state.enemies`. Mutates `state: OrionState`.
  */
@@ -1039,34 +1639,13 @@ export function updateEnemies(
       syncPostTutorialFrameLevel(state, ctx);
       syncStateGates(state);
 
-      if (state.flags.orc_raid_active) {
+      if (
+        state.flags.orc_raid_active &&
+        (state.flags.border_town_raid_phase || 'combat') === 'combat'
+      ) {
         const remainingOrcs = state.enemies.filter((rem) => rem.faction === 'orc');
         if (remainingOrcs.length === 0) {
-          state.flags.orc_raid_active = false;
-          state.flags.border_town_raid_victory = true;
-          const survivors = Math.max(
-            1,
-            state.enemies.filter((rem) => rem.faction === 'npc').length
-          );
-          const trustGain = state.flags.bedivere_ring_choice === 'taken' ? 1 : survivors;
-          state.flags.town_trust = Number(state.flags.town_trust || 0) + trustGain;
-          for (const rem of state.enemies) {
-            if (
-              rem.type === 'town_npc' &&
-              (!rem.isLoyalist || state.flags.bedivere_ring_choice !== 'taken') &&
-              !rem.provokedByPlayer
-            ) {
-              rem.npcDisposition = 'calm';
-              rem.faction = 'npc';
-            }
-          }
-          syncPostTutorialFrameLevel(state, ctx);
-          syncStateGates(state);
-          soundSystem.playPowerup();
-          ctx.say(
-            `ORC INVASION REPELLED! SAFE NORTHERN BOG ROUTE TO NW CATHEDRAL BREACH [2,2] REVEALED ON MAP!`
-          );
-          notifyOrionStateChange();
+          handleBorderTownRaidWaveCleared(rooms, state, ctx);
         }
       }
 

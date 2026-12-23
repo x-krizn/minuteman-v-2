@@ -7,6 +7,7 @@ import { getDirFromVector } from '../../../constants';
 import {
   canEnemyDetectPlayer,
   idlePatrolEnemy,
+  stepEnemyAlongGridPath,
   stepEnemyWithCollision,
 } from '../../../systems/enemyHelpers';
 import { drawBase64Sprite } from '../../../systems/render/spriteAtlasCache';
@@ -116,6 +117,61 @@ const BORDER_TOWN_NPC_ROSTER: readonly BorderTownNpcPersona[] = [
 ];
 
 /**
+ * Resolves the canonical Border Town (`4,0`) persona for a tile coordinate so each of the 4 Open-Front
+ * Dwarf Forge stations and all 9 named/town NPCs always occupy their intended district and building.
+ */
+export function resolveBorderTownNpcPersona(
+  tileX: number,
+  tileY: number,
+  spawnCountOfType: number = 0
+): BorderTownNpcPersona {
+  // Open-Front Dwarf Forge (cols 8..16, rows 2..8): 4 clearly spaced Cyclopean Forge specialists
+  if (tileX >= 8 && tileX <= 16 && tileY >= 2 && tileY <= 8) {
+    const forgeVendorIndex =
+      tileY <= 5 ? (tileX < 12 ? 0 : 1) : tileX < 12 ? 2 : 3;
+    const vendorId = ARTISAN_BAILEY_VENDOR_ORDER[forgeVendorIndex];
+    return CYCLOPEAN_VENDOR_PERSONAS[vendorId];
+  }
+  // North Gatehouse Watchpost — Quartermaster Garrick
+  if (tileY <= 8 && tileX >= 18 && tileX <= 24) {
+    return BORDER_TOWN_NPC_ROSTER[0]; // npc_garrick
+  }
+  // Northeast Archive & Curio Hall — Old Aldous
+  if (tileY <= 8 && tileX >= 26) {
+    return BORDER_TOWN_NPC_ROSTER[1]; // npc_aldous
+  }
+  // Northeast Garrison Crossroads — Border Town Guard
+  if (tileY >= 8 && tileY <= 10 && tileX >= 23 && tileX <= 28) {
+    return BORDER_TOWN_NPC_ROSTER[4]; // npc_guard
+  }
+  // East Town Well Commons — Border Town Civilian (Scavenger Vendor)
+  if (tileY >= 10 && tileY <= 13 && tileX >= 30) {
+    return BORDER_TOWN_NPC_ROSTER[8]; // npc_civilian
+  }
+  // Southwest Marsh Apothecary — Mirella, Bog Herbalist
+  if (tileY >= 19 && tileX <= 8) {
+    return BORDER_TOWN_NPC_ROSTER[2]; // npc_mirella
+  }
+  // Southwest Armory Storefront — Master Oswin
+  if (tileY >= 19 && tileX >= 10 && tileX <= 16) {
+    return BORDER_TOWN_NPC_ROSTER[3]; // npc_oswin
+  }
+  // South Prison Gatehouse Watch — Wounded Scout Hale
+  if (tileY >= 20 && tileX >= 17 && tileX <= 23) {
+    return BORDER_TOWN_NPC_ROSTER[7]; // npc_hale
+  }
+  // Southeast Bell-Tower Vestry — Brother Caelum
+  if (tileY >= 19 && tileX >= 24 && tileX <= 31) {
+    return BORDER_TOWN_NPC_ROSTER[6]; // npc_caelum
+  }
+  // Southeast Cloister Garden — Sister Elspeth
+  if (tileY >= 19 && tileX >= 32) {
+    return BORDER_TOWN_NPC_ROSTER[5]; // npc_elspeth
+  }
+  return BORDER_TOWN_NPC_ROSTER[spawnCountOfType % BORDER_TOWN_NPC_ROSTER.length];
+}
+
+/**
  * Canonical database definition for `townNpcEntity` (`Border Town Survivor`, id `'town_npc'`) —
  * Populates Border Town (`4,0`, `4,2`, `5,0`), The Artisan Bailey (`6,-1`), and Round Table Concourse (`8,0`)
  * with Cyclopean Dwarf Vendors, named residents, non-combative civilians, and militant town guards.
@@ -131,7 +187,7 @@ export const townNpcEntity: EnemyWikiDefinition = {
   description:
     'Cyclopean Dwarf Forge Specialists, named residents, non-combative civilians, and militant guards of Camelot.',
   lore:
-    'All four specialized Cyclopean Dwarf vendors occupy the shared Forge shop in Camelot Border Town (4,0) and The Artisan Bailey (6,-1), while civilians and Militant Guards defend Border Town during the Orc Invasion.',
+    'All four specialized Cyclopean Dwarf vendors occupy the Open-Front Dwarf Forge in Camelot Border Town (4,0) and The Artisan Bailey (6,-1), while shopkeepers, clerics, and Militant Guards hold the outer town quarters.',
   shields: { type: 'physical', capacity: 25 },
   armor: { type: 'Hardened', threshold: 4, rating: 2, durability: 35 },
   frameIntegrity: 65,
@@ -145,21 +201,14 @@ export const townNpcEntity: EnemyWikiDefinition = {
     let persona: BorderTownNpcPersona | undefined;
     const tileX = Math.floor(px / 16);
     const tileY = Math.floor(py / 16);
-    // In Border Town (4,0), the northwest contained building (tileX < 12, tileY < 9) is The Forge,
-    // which houses all 4 Cyclopean Dwarf Vendors together as a single forge shop.
-    const isInsideBorderTownForgeShop =
-      state.room === '4,0' && tileX < 12 && tileY < 9;
 
     if (state.room === '6,-1') {
       const baileyVendorIndex =
         tileY <= 5 ? (tileX < 6 ? 0 : 1) : tileX < 6 ? 2 : 3;
       const vendorId = ARTISAN_BAILEY_VENDOR_ORDER[baileyVendorIndex];
       persona = CYCLOPEAN_VENDOR_PERSONAS[vendorId];
-    } else if (isInsideBorderTownForgeShop) {
-      const forgeVendorIndex =
-        tileY <= 6 ? (tileX < 8 ? 0 : 1) : tileX < 8 ? 2 : 3;
-      const vendorId = ARTISAN_BAILEY_VENDOR_ORDER[forgeVendorIndex];
-      persona = CYCLOPEAN_VENDOR_PERSONAS[vendorId];
+    } else if (state.room === '4,0') {
+      persona = resolveBorderTownNpcPersona(tileX, tileY, spawnCountOfType);
     } else if (state.room === '5,0') {
       const rosterIndex = 5 + (spawnCountOfType % 2); // Sister Elspeth & Brother Caelum at Cathedral
       persona = BORDER_TOWN_NPC_ROSTER[rosterIndex];
@@ -229,18 +278,29 @@ export const townNpcEntity: EnemyWikiDefinition = {
     if (e.attackCd > 0) e.attackCd -= dt;
 
     // Self-heal any already-spawned Forge vendor entities so each of the 4 stations always holds its unique specialist
+    // (Never overwrite Militant Guards or named residents walking through the open-front Forge during a raid!)
     const tileX = Math.floor(e.x / 16);
     const tileY = Math.floor(e.y / 16);
-    if (state.room === '4,0' && tileX < 12 && tileY < 9) {
+    const isForgeVendorCandidate =
+      e.npcAiClass !== 'militant_guard' &&
+      (!e.npcRoleId || e.npcRoleId === 'npc_civilian' || isCyclopeanVendorRoleId(e.npcRoleId));
+    if (
+      isForgeVendorCandidate &&
+      state.room === '4,0' &&
+      tileX >= 8 &&
+      tileX <= 16 &&
+      tileY >= 2 &&
+      tileY <= 8
+    ) {
       const forgeVendorIndex =
-        tileY <= 6 ? (tileX < 8 ? 0 : 1) : tileX < 8 ? 2 : 3;
+        tileY <= 5 ? (tileX < 12 ? 0 : 1) : tileX < 12 ? 2 : 3;
       const expectedId = ARTISAN_BAILEY_VENDOR_ORDER[forgeVendorIndex];
       const expectedPersona = CYCLOPEAN_VENDOR_PERSONAS[expectedId];
       if (e.npcRoleId !== expectedPersona.roleId) {
         e.npcRoleId = expectedPersona.roleId;
         e.name = expectedPersona.name;
       }
-    } else if (state.room === '6,-1') {
+    } else if (isForgeVendorCandidate && state.room === '6,-1') {
       const baileyVendorIndex =
         tileY <= 5 ? (tileX < 6 ? 0 : 1) : tileX < 6 ? 2 : 3;
       const expectedId = ARTISAN_BAILEY_VENDOR_ORDER[baileyVendorIndex];
@@ -344,13 +404,22 @@ export const townNpcEntity: EnemyWikiDefinition = {
             isEnemy: false,
           });
         } else if (odist > 16) {
-          stepEnemyWithCollision(
+          const prevX = e.x;
+          const prevY = e.y;
+          stepEnemyAlongGridPath(
             rooms,
             state,
             e,
-            (odx / odist) * e.speed * dt,
-            (ody / odist) * e.speed * dt
+            nearestOrc.x,
+            nearestOrc.y,
+            e.speed * dt,
+            dt
           );
+          const mdx = e.x - prevX;
+          const mdy = e.y - prevY;
+          if (Math.hypot(mdx, mdy) > 0.05) {
+            e.dir = getDirFromVector(mdx, mdy);
+          }
         }
         return;
       }

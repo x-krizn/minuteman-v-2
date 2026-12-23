@@ -976,26 +976,6 @@ export interface SubSystemStatDelta {
 }
 
 /**
- * Canonical Internal Chassis Sub-System Module definition (`Project Orion — AI Studio Implementation Spec (Internal Sub-Systems).md` §2 & §3).
- */
-export interface SubSystemModule {
-  id: string;
-  name: string;
-  slot: SubSystemSlot;
-  origin: SubSystemOrigin;
-  heritageOrMaterial: string;
-  reactorFamily?: ExteriorReactorFamily;
-  weight: number;
-  capacityBonus?: number;
-  maxGemSlots: 0 | 1 | 2;
-  modifiers: SubSystemStatDelta;
-  craftRecipe?: {
-    scrapCost: number;
-    gemCosts: Partial<Record<GemstoneId, number>>;
-  };
-}
-
-/**
  * Type contract for `LoadPenaltySummary` (load penalty summary) in `equipment.ts`.
  */
 export interface LoadPenaltySummary {

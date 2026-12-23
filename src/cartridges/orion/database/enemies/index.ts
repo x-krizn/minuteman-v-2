@@ -18,6 +18,7 @@ import {
   buildBestiaryCatalog,
   resolveEnemyBestiaryId,
 } from './bestiaryCatalog';
+/** Re-exported Bestiary entry and variant taxonomy types for Orion Codex consumers. */
 export type {
   BestiaryEntry,
   BestiaryVariantSpec,

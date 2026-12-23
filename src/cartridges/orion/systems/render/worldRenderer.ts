@@ -13,6 +13,10 @@ import { getTileDefinition } from '../../database/world';
 import { isPhaseBarrierSolid } from '../../database/world/global/biomes/general/tiles/desync_wall';
 import { isLanternTileLit } from '../../database/world/global/biomes/general/tiles/poe_lantern';
 import { isShrineTileActive } from '../../database/world/global/biomes/general/tiles/poe_shrine';
+import {
+  isBorderTownRaidImminent,
+  isTownLampLit,
+} from '../../database/world/global/biomes/general/tiles/town_lamp';
 import { BiomeDefinition, ClusterTerrainType, OrionState } from '../../types';
 import {
   getPointVisibilityFactor,
@@ -1628,6 +1632,11 @@ export function drawPlanarWaterReflections(
         g.fillRect(sx + 3 + rippleShift, sy, 10, 8);
         g.fillStyle = 'rgba(255, 255, 255, 0.12)';
         g.fillRect(sx + 4 - rippleShift, sy + 3, 8, 1);
+      } else if (northChar === 'T' && isTownLampLit(state)) {
+        g.fillStyle = 'rgba(245, 158, 11, 0.38)';
+        g.beginPath();
+        g.ellipse(sx + 8 + rippleShift, sy + 5, 4, 6, 0, 0, Math.PI * 2);
+        g.fill();
       } else if (northChar === 'L') {
         const lanternColor = isLanternTileLit(state, tx, ty - 1)
           ? 'rgba(56, 189, 248, 0.38)'
@@ -1729,7 +1738,7 @@ export function drawDirectionalCastShadowsAndLandmarks(
         g.fillRect(bx + 2, by + 3, 12, 11);
         g.fillStyle = 'rgba(15, 23, 42, 0.45)';
         g.fillRect(bx + 1, by + 5, 14, 7);
-      } else if (ch === 'L' || ch === 'H') {
+      } else if (ch === 'L' || ch === 'H' || ch === 'T') {
         // Crisp 1x pixel-art lantern / shrine plinth base shadow (no blurry 1x radial gradient wash)
         const bx = tx * TILE_SIZE;
         const by = ty * TILE_SIZE;
@@ -1750,6 +1759,54 @@ export function drawDirectionalCastShadowsAndLandmarks(
         }
       }
     }
+  }
+
+  // Border Town ('4,0') Open-Front Dwarf Forge landmarks: glowing North Hearth & central Smithing Anvil
+  if (state.room === '4,0') {
+    const pulse = 0.5 + 0.5 * Math.sin((state.t || 0) * 5.2);
+    const isRaid = Boolean(state.flags?.orc_raid_active);
+    // 1. Stone & forged-iron Forge Hearth centered on row 3, cols 11..13
+    const hx = 11 * TILE_SIZE + 4;
+    const hy = 3 * TILE_SIZE - 1;
+    g.fillStyle = 'rgba(2, 6, 23, 0.52)';
+    g.fillRect(hx - 2, hy + 2, 44, 15);
+    g.fillStyle = '#334155';
+    g.fillRect(hx, hy, 40, 13);
+    g.fillStyle = '#1e293b';
+    g.fillRect(hx + 2, hy + 2, 36, 9);
+    // Glowing coal bed & molten crucible core
+    g.fillStyle = isRaid ? '#9a3412' : '#ea580c';
+    g.fillRect(hx + 5, hy + 4, 30, 6);
+    g.fillStyle = isRaid ? '#ea580c' : pulse > 0.5 ? '#fbbf24' : '#f97316';
+    g.fillRect(hx + 9, hy + 5, 22, 4);
+    g.fillStyle = isRaid ? '#fb923c' : '#fef08a';
+    g.fillRect(hx + 14 + Math.round(pulse * 2), hy + 6, 10, 2);
+    // Iron chimney grate bars
+    g.fillStyle = '#0f172a';
+    for (let bx = hx + 7; bx <= hx + 31; bx += 6) {
+      g.fillRect(bx, hy + 3, 1, 7);
+    }
+
+    // 2. Heavy Smithing Anvil & Quench Trough centered on tile (12, 5)
+    const ax = 12 * TILE_SIZE;
+    const ay = 5 * TILE_SIZE;
+    // Ground shadow
+    g.fillStyle = 'rgba(2, 6, 23, 0.48)';
+    g.fillRect(ax + 1, ay + 11, 14, 4);
+    // Oak stump base
+    g.fillStyle = '#5c3a21';
+    g.fillRect(ax + 4, ay + 8, 8, 5);
+    g.fillStyle = '#3f2716';
+    g.fillRect(ax + 4, ay + 11, 8, 2);
+    // Iron anvil body + tapered horn
+    g.fillStyle = '#64748b';
+    g.fillRect(ax + 2, ay + 4, 12, 4);
+    g.fillStyle = '#94a3b8';
+    g.fillRect(ax + 3, ay + 4, 10, 2);
+    g.fillStyle = '#cbd5e1';
+    g.fillRect(ax + 1, ay + 5, 2, 2); // anvil horn tip
+    g.fillStyle = '#334155';
+    g.fillRect(ax + 5, ay + 8, 6, 1);
   }
 
   g.fillStyle = 'rgba(2, 3, 10, 0.58)';
@@ -1916,7 +1973,8 @@ export function renderWorldLayer0And1(
   // 2B. CURSED LAND TERRAIN & FOLIAGE GRADE:
   // Drains bright forest-green/tan saturation from ground tiles & trees and shifts them
   // into desaturated corpse-slate (#141d24), sickly mire (#17221e), and abyssal indigo (#080612)
-  // before Layer 2 entities/player are rendered.
+  // before Layer 2 entities/player are rendered. Peaceful Border Town ('4,0' when not under Orc raid)
+  // receives a gentle warm sanctuary hearth grade instead of the cold cursed-land wash.
   if (state.room !== '-4,0') {
     const { widthPx, heightPx } = getRoomDimensions(room);
     const rx0 = Math.max(0, minTx * TILE_SIZE);
@@ -1925,20 +1983,41 @@ export function renderWorldLayer0And1(
     const rh = Math.min(heightPx, (maxTy + 1) * TILE_SIZE) - ry0;
     if (rw > 0 && rh > 0) {
       g.save();
-      g.globalCompositeOperation = 'saturation';
-      g.fillStyle = 'hsl(195, 14%, 32%)';
-      g.globalAlpha = 0.72;
-      g.fillRect(rx0, ry0, rw, rh);
+      const isBorderTownRoom = state.room === '4,0';
+      const isBorderTownRaid = isBorderTownRoom && Boolean(state.flags?.orc_raid_active);
+      const isBorderTownPreRaid =
+        isBorderTownRoom && !isBorderTownRaid && isBorderTownRaidImminent(state);
+      const isPeacefulBorderTown =
+        isBorderTownRoom && !isBorderTownRaid && !isBorderTownPreRaid;
+      if (isPeacefulBorderTown) {
+        g.globalCompositeOperation = 'source-over';
+        g.fillStyle = 'rgba(251, 191, 36, 0.08)'; // warm hearth-amber town wash
+        g.globalAlpha = 1.0;
+        g.fillRect(rx0, ry0, rw, rh);
 
-      g.globalCompositeOperation = 'multiply';
-      g.fillStyle = '#5e7076'; // cold corpse-slate & sickly mire darkening
-      g.globalAlpha = 0.64;
-      g.fillRect(rx0, ry0, rw, rh);
+        g.fillStyle = 'rgba(15, 18, 28, 0.12)'; // light frontier dusk grounding
+        g.fillRect(rx0, ry0, rw, rh);
+      } else if (isBorderTownPreRaid) {
+        g.globalCompositeOperation = 'source-over';
+        g.fillStyle = 'rgba(15, 23, 42, 0.36)'; // dim pre-raid twilight dusk after lamps snuff out
+        g.globalAlpha = 1.0;
+        g.fillRect(rx0, ry0, rw, rh);
+      } else {
+        g.globalCompositeOperation = 'saturation';
+        g.fillStyle = 'hsl(195, 14%, 32%)';
+        g.globalAlpha = 0.72;
+        g.fillRect(rx0, ry0, rw, rh);
 
-      g.globalCompositeOperation = 'source-over';
-      g.fillStyle = 'rgba(10, 12, 22, 0.24)'; // subtle abyssal indigo shadow veil
-      g.globalAlpha = 1.0;
-      g.fillRect(rx0, ry0, rw, rh);
+        g.globalCompositeOperation = 'multiply';
+        g.fillStyle = '#5e7076'; // cold corpse-slate & sickly mire darkening
+        g.globalAlpha = 0.64;
+        g.fillRect(rx0, ry0, rw, rh);
+
+        g.globalCompositeOperation = 'source-over';
+        g.fillStyle = 'rgba(10, 12, 22, 0.24)'; // subtle abyssal indigo shadow veil
+        g.globalAlpha = 1.0;
+        g.fillRect(rx0, ry0, rw, rh);
+      }
       g.restore();
     }
   }

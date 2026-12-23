@@ -239,6 +239,35 @@ export const OrionHud: React.FC = () => {
   const promptPositionClass = 'bottom-12 left-1/2 -translate-x-1/2 text-center';
 
   const contextMenu = state.contextMenu;
+  const isBorderTownManualWarningActive =
+    state.room === '4,0' &&
+    Boolean(state.flags?.border_town_raid_manual_pending) &&
+    !state.flags?.orc_raid_active;
+  const isBorderTownRaidHudActive =
+    state.room === '4,0' &&
+    (Boolean(state.flags?.orc_raid_active) || isBorderTownManualWarningActive);
+  const manualWarningSec = Math.max(
+    1,
+    Math.ceil(Number(state.flags?.border_town_raid_countdown_sec || 0))
+  );
+  const raidSet = Math.max(1, Number(state.flags?.border_town_raid_set || 1));
+  const raidWave = Math.max(1, Math.min(5, Number(state.flags?.border_town_raid_wave || 1)));
+  const raidPhase = String(state.flags?.border_town_raid_phase || 'combat');
+  const raidIntermissionSec = Math.max(
+    0,
+    Math.ceil(Number(state.flags?.border_town_raid_intermission_sec || 0))
+  );
+  const raidFoes = Boolean(state.flags?.orc_raid_active)
+    ? state.enemies.filter((e) => e.faction === 'orc')
+    : [];
+  const activeRaidBoss = raidFoes.find((e) => e.isBoss);
+  const isBossWaveActive =
+    !isBorderTownManualWarningActive &&
+    raidPhase === 'combat' &&
+    (raidWave === 5 || Boolean(activeRaidBoss));
+  const isMandatoryContextMenu =
+    contextMenu?.targetType === 'raid_decision' ||
+    contextMenu?.targetType === 'respawn_choice';
 
   return (
     <aside
@@ -257,11 +286,78 @@ export const OrionHud: React.FC = () => {
         }}
       />
 
+      {/* 1A. COMPACT TOP BORDER TOWN RAID BANNER */}
+      {isBorderTownRaidHudActive && (
+        <div
+          aria-live="polite"
+          aria-label="Border Town Raid Status"
+          className="pointer-events-none absolute top-11 sm:top-12 left-1/2 -translate-x-1/2 z-30 flex items-center justify-center max-w-[94%]"
+        >
+          <div
+            className={`px-2.5 py-1 rounded-xs bg-[#090d16]/90 border shadow-[2px_2px_0_#020617] flex items-center gap-2 text-[9px] sm:text-[10px] font-bold tracking-wider uppercase whitespace-nowrap tabular-nums ${
+              isBorderTownManualWarningActive ||
+              raidPhase === 'intermission' ||
+              raidPhase === 'decision'
+                ? 'border-[#f59e0b]/75 text-[#fde68a]'
+                : isBossWaveActive
+                  ? 'border-[#ef4444]/85 text-[#fecaca]'
+                  : 'border-[#dc2626]/70 text-[#f1f5f9]'
+            }`}
+          >
+            {isBorderTownManualWarningActive ? (
+              <>
+                <span className="text-[#f59e0b] font-black">RAID WARNING</span>
+                <span aria-hidden="true" className="text-[#475569]">·</span>
+                <span className="text-[#e2e8f0]">WATCH HORN SOUNDED</span>
+                <span aria-hidden="true" className="text-[#475569]">·</span>
+                <span>BREACH IN {manualWarningSec}s</span>
+              </>
+            ) : raidPhase === 'intermission' ? (
+              <>
+                <span className="text-[#f59e0b] font-black">RAID INTERMISSION</span>
+                <span aria-hidden="true" className="text-[#475569]">·</span>
+                <span className="text-[#e2e8f0]">SET {raidSet}</span>
+                <span aria-hidden="true" className="text-[#475569]">·</span>
+                <span>NEXT WAVE {raidWave}/5 IN {raidIntermissionSec}s</span>
+              </>
+            ) : raidPhase === 'decision' ? (
+              <>
+                <span className="text-[#f59e0b] font-black">SET {raidSet} CLEARED</span>
+                <span aria-hidden="true" className="text-[#475569]">·</span>
+                <span className="text-[#e2e8f0]">CHOOSE CONTINUE OR END RAID</span>
+              </>
+            ) : (
+              <>
+                <span className={isBossWaveActive ? 'text-[#f87171] font-black' : 'text-[#fca5a5] font-black'}>
+                  {isBossWaveActive ? 'BOSS WAVE' : 'ORC RAID'}
+                </span>
+                <span aria-hidden="true" className="text-[#475569]">·</span>
+                <span>SET {raidSet}</span>
+                <span aria-hidden="true" className="text-[#475569]">·</span>
+                <span>WAVE {raidWave}/5</span>
+                <span aria-hidden="true" className="text-[#475569]">·</span>
+                <span className="text-[#fef08a]">FOES: {raidFoes.length}</span>
+                {activeRaidBoss?.name && (
+                  <>
+                    <span aria-hidden="true" className="hidden sm:inline text-[#475569]">·</span>
+                    <span className="hidden sm:inline text-[#f87171] truncate max-w-[160px]">
+                      {activeRaidBoss.name}
+                    </span>
+                  </>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* 1B. TRANSPARENT PICKUP TOASTS (First-time item discoveries & gemstone pickups ONLY) */}
       {state.pickupToasts && state.pickupToasts.length > 0 && (
         <div
           aria-live="polite"
-          className="pointer-events-none absolute top-11 sm:top-12 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center gap-0.5 bg-transparent"
+          className={`pointer-events-none absolute ${
+            isBorderTownRaidHudActive ? 'top-18 sm:top-20' : 'top-11 sm:top-12'
+          } left-1/2 -translate-x-1/2 z-30 flex flex-col items-center gap-0.5 bg-transparent`}
         >
           {state.pickupToasts.map((toast) => {
             const fadeRatio = toast.timer < 0.45 ? Math.max(0, toast.timer / 0.45) : 1;
@@ -305,18 +401,20 @@ export const OrionHud: React.FC = () => {
                 </span>
               )}
             </div>
-            <button
-              type="button"
-              data-menu-back="true"
-              onClick={() => {
-                state.contextMenu = null;
-                soundSystem.playMenuBeep();
-                setTick((t) => t + 1);
-              }}
-              className="text-[9px] px-1.5 py-0.5 bg-[#0f172a] border border-[#475569] text-[#94a3b8] hover:text-white rounded-xs cursor-pointer shrink-0"
-            >
-              [B] ESC
-            </button>
+            {!isMandatoryContextMenu && (
+              <button
+                type="button"
+                data-menu-back="true"
+                onClick={() => {
+                  state.contextMenu = null;
+                  soundSystem.playMenuBeep();
+                  setTick((t) => t + 1);
+                }}
+                className="text-[9px] px-1.5 py-0.5 bg-[#0f172a] border border-[#475569] text-[#94a3b8] hover:text-white rounded-xs cursor-pointer shrink-0"
+              >
+                [B] ESC
+              </button>
+            )}
           </div>
 
           {(contextMenu.dialogueText || contextMenu.subtitle) && (

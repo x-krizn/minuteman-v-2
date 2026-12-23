@@ -593,6 +593,7 @@ export const HudDefenseBars: React.FC<HudDefenseBarsProps> = ({
             if (isChunkedExpanseRoom(state.room)) {
               const fog = computeChunkFogMetrics(state);
               const isSetPath = fog.distFromSetPath === 0;
+              const isOpenWilds = !isSetPath && fog.fogIntensity === 0;
               const fogPct = Math.round(fog.fogIntensity * 100);
 
               return (
@@ -601,18 +602,22 @@ export const HudDefenseBars: React.FC<HudDefenseBarsProps> = ({
                     className={`px-1 rounded-[1px] border bg-[#05070a]/80 ${
                       isSetPath
                         ? 'text-[#4ade80] border-[#4ade80]/85 font-black'
-                        : fog.isSoftCapAbyss
-                          ? 'text-[#f43f5e] border-[#f43f5e]/85 font-black animate-pulse'
-                          : 'text-[#c084fc] border-[#c084fc]/85 font-black'
+                        : isOpenWilds
+                          ? 'text-[#86efac] border-[#22c55e]/75 font-black'
+                          : fog.isSoftCapAbyss
+                            ? 'text-[#f43f5e] border-[#f43f5e]/85 font-black animate-pulse'
+                            : 'text-[#c084fc] border-[#c084fc]/85 font-black'
                     }`}
                   >
                     {isSetPath
                       ? 'SET PATH · SAFE'
-                      : fog.isSoftCapAbyss
-                        ? `ABYSS CAP · DIST ${fog.distFromSetPath} (SAFE ≤${fog.safeDepth})`
-                        : `OFF-PATH · DIST ${fog.distFromSetPath}/${fog.safeDepth}`}
+                      : isOpenWilds
+                        ? 'WILDS · CLEAR'
+                        : fog.isSoftCapAbyss
+                          ? `ABYSS FOG · DEPTH ${fog.outerFogDepth} (SAFE ≤${fog.safeDepth})`
+                          : `OUTER FOG · DEPTH ${fog.outerFogDepth}/${fog.safeDepth}`}
                   </span>
-                  {!isSetPath && (
+                  {fog.fogIntensity > 0 && (
                     <span
                       className={`px-1 rounded-[1px] border bg-[#05070a]/80 ${
                         fog.isSoftCapAbyss

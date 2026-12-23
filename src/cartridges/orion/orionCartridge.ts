@@ -35,6 +35,7 @@ import {
   syncRoomHierarchyState,
   syncStateGates,
   toggleTrainingSandboxRoom,
+  updateBorderTownRaidCycle,
   updateChunkedRoomStreaming,
   updateCombat,
   updateEnemies,
@@ -334,6 +335,7 @@ export function createOrionCartridge(): Cartridge {
 
       // 3. Environmental Hazards, Enemies, Projectiles, Pickups, Particles
       updateEnvironmentalHazards(rooms, state, combatCtx, dt);
+      updateBorderTownRaidCycle(rooms, state, combatCtx, dt);
       updateEnemies(rooms, state, combatCtx, dt);
       updateProjectiles(rooms, state, combatCtx, dt);
       updatePickups(state, combatCtx, dt);

@@ -6,7 +6,10 @@
 import { getDirFromVector } from '../../../constants';
 import {
   canEnemyDetectPlayer,
+  hasClearGroundRay,
   idlePatrolEnemy,
+  resolveOrcRaidTarget,
+  stepEnemyAlongGridPath,
   stepEnemyWithCollision,
 } from '../../../systems/enemyHelpers';
 import {
@@ -19,29 +22,6 @@ import {
 } from '../../../systems/enemyTacticalAI';
 import { resolveEnemyEquipmentPalette } from '../../../systems/render/enemyEquipmentRenderer';
 import { EnemyEntity, EnemyWikiDefinition, OrionState } from '../../../types';
-
-function getOrcTarget(
-  state: OrionState,
-  self: EnemyEntity
-): { x: number; y: number; isNpc: boolean; npcEntity?: EnemyEntity } {
-  if (state.flags?.orc_raid_active) {
-    let closestNpc: EnemyEntity | undefined;
-    let closestDist = Infinity;
-    for (const other of state.enemies) {
-      if (other.id !== self.id && other.faction === 'npc' && other.frame.integrity > 0) {
-        const d = Math.hypot(other.x - self.x, other.y - self.y);
-        if (d < closestDist) {
-          closestDist = d;
-          closestNpc = other;
-        }
-      }
-    }
-    if (closestNpc) {
-      return { x: closestNpc.x, y: closestNpc.y, isNpc: true, npcEntity: closestNpc };
-    }
-  }
-  return { x: state.x, y: state.y, isNpc: false };
-}
 
 /**
  * Canonical database definition for `orcWarriorEnemy` (`Orc Warrior`, id `'orc_warrior'`, load `'heavy'`) — A heavy shield-bearing brawler who closes distance relentlessly and hits like a siege ram..
@@ -129,7 +109,7 @@ export const orcWarriorEnemy: EnemyWikiDefinition = {
     }
     if (e.attackCd > 0) e.attackCd -= dt;
 
-    const target = getOrcTarget(state, e);
+    const target = resolveOrcRaidTarget(rooms, state, e, dt);
     const dx = target.x - e.x;
     const dy = target.y - e.y;
     const dist = Math.hypot(dx, dy) || 1;
@@ -282,8 +262,24 @@ export const orcWarriorEnemy: EnemyWikiDefinition = {
       return;
     }
 
-    if (!target.isNpc && !canEnemyDetectPlayer(rooms, state, e, 96)) {
+    if (
+      !state.flags?.orc_raid_active &&
+      !target.isNpc &&
+      !canEnemyDetectPlayer(rooms, state, e, 96)
+    ) {
       idlePatrolEnemy(rooms, state, e, dt, 8);
+      return;
+    }
+
+    // If a building wall, pillar, or town lamp blocks the path to the target, navigate around it instead of getting stuck or slamming walls
+    const hasClearPath = hasClearGroundRay(rooms, state, e.x, e.y, target.x, target.y);
+    if (!hasClearPath) {
+      const prevX = e.x;
+      const prevY = e.y;
+      stepEnemyAlongGridPath(rooms, state, e, target.x, target.y, e.speed * dt, dt);
+      const mdx = e.x - prevX;
+      const mdy = e.y - prevY;
+      e.dir = Math.hypot(mdx, mdy) > 0.05 ? getDirFromVector(mdx, mdy) : getDirFromVector(dx, dy);
       return;
     }
 
@@ -303,6 +299,8 @@ export const orcWarriorEnemy: EnemyWikiDefinition = {
 
     if (decision.moveSpeedMult > 0) {
       const step = e.speed * decision.moveSpeedMult * dt;
+      const prevX = e.x;
+      const prevY = e.y;
       stepEnemyWithCollision(
         rooms,
         state,
@@ -310,6 +308,11 @@ export const orcWarriorEnemy: EnemyWikiDefinition = {
         decision.moveDirX * step,
         decision.moveDirY * step
       );
+      const moved = Math.hypot(e.x - prevX, e.y - prevY);
+      const advancingTowardTarget = decision.moveDirX * dx + decision.moveDirY * dy > 0;
+      if (advancingTowardTarget && moved < step * 0.25) {
+        stepEnemyAlongGridPath(rooms, state, e, target.x, target.y, step, dt);
+      }
     }
   },
 };

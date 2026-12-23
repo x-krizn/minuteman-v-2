@@ -44,8 +44,8 @@ export const camelotBorderTownArea: AreaWikiDefinition = {
     mapId: 'map_border_town_market',
     room: '4,0',
     x: 312,
-    y: 232,
-    lore: 'Central hearth spire and Dwarf Forge in the Border Town plaza that holds local alignment despite the town’s temporal drift.',
+    y: 264,
+    lore: 'Central hearth spire and Open-Front Dwarf Forge in the Border Town plaza that holds local alignment despite the town’s temporal drift.',
   },
   lootPool: {
     equipmentIds: [
@@ -67,8 +67,8 @@ export const camelotBorderTownArea: AreaWikiDefinition = {
   },
   zoneFeatures: [
     {
-      name: 'Border Town Plaza, Dwarf Forge & Six Gates',
-      detail: '40x30 plaza with North Bog Gate, West Graveyard Gate, South Albion Prison Gate, SE Wilderness Gate & East Albion Gate',
+      name: 'Border Town Plaza, Open-Front Dwarf Forge & Five Gates',
+      detail: '40x30 walled settlement with North Bog Gate, NW Cathedral Avenue, West Graveyard Gate, fortified South Albion Prison Portcullis & East Albion Gate',
       status: 'LOCKED',
       coord: '4,0',
     },

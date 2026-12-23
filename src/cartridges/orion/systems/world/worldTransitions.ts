@@ -47,7 +47,11 @@ import {
   OrionCombatContext,
   OrionState,
 } from '../../types';
-import { spawnEnemyByType, spawnRoomEnemies } from '../entitySystem';
+import {
+  abortBorderTownRaidOnDefeat,
+  spawnEnemyByType,
+  spawnRoomEnemies,
+} from '../entitySystem';
 import { notifyOrionStateChange, syncStateGates } from '../playerSystem';
 import {
   fastTravelFromDeepDungeonToSafeSpot,
@@ -1292,7 +1296,7 @@ export function resetNonPermanentSwitchesOnDeath(
 
   // Event triggers that reset on death
   delete state.flags.knights_pulled_together;
-  delete state.flags.orc_raid_active;
+  abortBorderTownRaidOnDefeat(state);
   if (state.clearedRooms) {
     delete state.clearedRooms['2,1:lady_of_the_lake'];
   }
@@ -1663,13 +1667,13 @@ export function transitionViaAetherDoor(
     state.x = 6 * TILE_SIZE;
     state.y = 20;
   } else if (targetNode.id === '4,0' && currentNode.id === 'prison_f1_r1') {
-    // Returning North from Albion Prison (k) into Border Town's South-Central Prison Gate (cols 18..21, row 29)
+    // Returning North from Albion Prison into Border Town's fortified South Gatehouse courtyard (north of row 28 portcullis)
     state.x = 20 * TILE_SIZE;
-    state.y = 27 * TILE_SIZE;
+    state.y = 26 * TILE_SIZE;
   } else if (targetNode.id === '4,0' && currentNode.id === '4,1') {
-    // Returning North from South Wilderness (4,1) into Border Town's Southeast Gate (cols 31..34, row 29)
-    state.x = 32 * TILE_SIZE;
-    state.y = 27 * TILE_SIZE;
+    // Legacy save fallback: land safely in the open Central Campfire Plaza
+    state.x = 312;
+    state.y = 264;
   } else if (
     targetNode.id === '4,0' &&
     (currentNode.id === '3,0' || currentNode.id === '3,2' || dir === 'S')
@@ -2135,11 +2139,15 @@ export function rebootAtSpawnAnchor(
   state.glideInertiaVx = 0;
   state.glideInertiaVy = 0;
 
+  const wasBorderTownRaid = Boolean(state.flags?.orc_raid_active);
   if (isChunkedExpanseRoom(state.room)) {
     hibernateAllActiveExpanseEnemies(state);
   }
   resetNonPermanentSwitchesOnDeath(state, rooms);
   resetAllDungeonsOnDeath(state, rooms);
+  if (wasBorderTownRaid) {
+    reasonToast = `${reasonToast} · RAID ENDED — EARNED LOOT KEPT & TOWN LAMPS RELIT`;
+  }
 
   const defaultPos = getBogStartingClearingSpawnPx();
   const anchor = anchorOverride || state.spawnAnchor || {
@@ -2446,21 +2454,24 @@ export function handleWorldRoomTransition(
     return;
   }
 
-  // Border Town ('4,0') has TWO southern gates on row 29:
-  // - South-Central Gate (cols 18..21, x < 26 * TILE_SIZE) leads to 2-Floor Albion Prison ('prison_f1_r1'),
-  //   strictly gated by defeating the East Ravine Orc War Chief ('first_orc_party_cleared')!
-  // - Southeast Gate (cols 31..34, x >= 26 * TILE_SIZE) leads South to South Wilderness ('4,1').
-  if (state.room === '4,0' && state.y >= roomH && state.x < 26 * TILE_SIZE) {
-    const prisonUnlocked = Boolean(
-      state.flags?.first_orc_party_cleared ||
-        state.unlockedGates?.['1,0'] ||
-        state.bypassProgressionGates
-    );
+  // Border Town ('4,0') has a single fortified South Prison Gate (cols 18..21, row 28 portcullis -> row 29 exit)
+  // leading directly into 2-Floor Albion Prison ('prison_f1_r1'), gated by defeating the East Ravine Orc War Chief
+  // ('first_orc_party_cleared') and barred during active Orc raids.
+  if (state.room === '4,0' && state.y >= roomH) {
+    const prisonUnlocked =
+      !state.flags?.orc_raid_active &&
+      Boolean(
+        state.flags?.first_orc_party_cleared ||
+          state.unlockedGates?.['1,0'] ||
+          state.unlockedGates?.['4,0'] ||
+          state.bypassProgressionGates
+      );
     if (!prisonUnlocked) {
-      state.y = roomH - 12;
+      state.y = 26 * TILE_SIZE;
       soundSystem.playMenuBeep();
-      const msg =
-        'ALBION PRISON SEALED — DEFEAT THE ORC WAR CHIEF IN EAST RAVINE [1,0] TO UNSEAL THE PRISON GATE!';
+      const msg = state.flags?.orc_raid_active
+        ? 'SOUTH PRISON PORTCULLIS BARRED — REPEL THE ACTIVE ORC RAID FIRST!'
+        : 'ALBION PRISON SEALED — DEFEAT THE ORC WAR CHIEF IN EAST RAVINE [1,0] TO UNSEAL THE PRISON GATE!';
       if (ctx) ctx.say(msg);
       else {
         state.toastText = msg;

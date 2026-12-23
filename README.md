@@ -29,7 +29,7 @@
    - [5.3 Three-Tier Map Architecture (`Local Mini-Map`, `Campfire Planet Map`, `Waygate Æther Map`)](#53-three-tier-map-architecture-local-mini-map-campfire-planet-map-waygate-æther-map)
    - [5.4 Navigating the Æther Fog & Campfire Rest Lifecycle](#54-navigating-the-æther-fog--campfire-rest-lifecycle)
 6. **[The Road Through Belldor (Campaign Field Guide)](#6-the-road-through-belldor-campaign-field-guide)**
-   - [6.1 Stage 1: The Bog (Levels 1–2 · Expanded `62×50`-Chunk / 58-Room Sunken Bog Expanse)](#61-stage-1-the-bog-levels-12--expanded-6250-chunk--58-room-sunken-bog-expanse)
+   - [6.1 Stage 1: The Bog (Levels 1–2 · Expanded `62×50`-Chunk / 62-Room Belldor Outskirts Expanse)](#61-stage-1-the-bog-levels-12--expanded-6250-chunk--62-room-belldor-outskirts-expanse)
    - [6.2 Stage 2: Camelot Border Town (`40×30` 5-Gate Seamless Settlement), Civilian Survival AI & Victory Map Reveal (Levels 3–6)](#62-stage-2-camelot-border-town-4030-5-gate-seamless-settlement-civilian-survival-ai--victory-map-reveal-levels-36)
    - [6.3 Stage 3: Fixed-Depth Dungeons, Escalating Descents, Lady of the Lake & Boss Return Flames](#63-stage-3-fixed-depth-dungeons-escalating-descents-lady-of-the-lake--boss-return-flames)
    - [6.4 Stage 4: Albion Heartland Hub, Four Open Spoke Capitals & The Inner Citadel (Levels 6–10)](#64-stage-4-albion-heartland-hub-four-open-spoke-capitals--the-inner-citadel-levels-610)
@@ -102,7 +102,7 @@ Project Orion can be played using the on-screen virtual handheld pad, keyboard, 
 └─────────────────────────────────────────────────────────────────────────┘
 ```
 
-- **Title Screen Build Stamp & Patch Notes (`v2.2.3`)**: The Title Screen displays the active build version (`v2.2.3`) directly beneath the Project Orion pixel logo in the top-left corner, and the **Patch Notes** menu (accessible from both the Title Screen and `[START]` Pause Menu) tracks every system update and tester guide.
+- **Title Screen Build Stamp & Patch Notes (`v2.2.4`)**: The Title Screen displays the active build version (`v2.2.4`) directly beneath the Project Orion pixel logo in the top-left corner, and the **Patch Notes** menu (accessible from both the Title Screen and `[START]` Pause Menu) tracks every system update and tester guide.
 - **Minimal HUD by Design (Transparent New-Item & Gem Toasts Only)**: Room coordinates (`[rx,ry]`), chunk indices (`CHK(x,y)`), off-path distances, raw physics numbers, and generic pop-up banners are excluded from the live gameplay HUD so your view stays focused on enemy telegraphs, lighting, and terrain hazards. Crisp, **transparent-background** HUD notifications appear beneath the defense bars strictly for **first-time item/weapon/blueprint/relic discoveries** and **every gemstone pickup**. World object descriptions live inside the **`Inspect`** context menu option—and inspecting any unopened chest, cache, or fallen scout once grants a **35% chance for 1 bonus item** when opened. When equipping a Class II Energy Shield, the top-left `ESHD` bar displays live Standby wait (`WAIT`), Reactor Heat charging (`CHG`), and break reboot (`CD`) states; in combat, enemy windup tell rings, frontal physical guard arcs, and enemy Class II shield bars render directly in the arena.
 - **Standardized 4-Tier `9px`–`13px` Typography Hierarchy**: Every menu, HUD readout, prompt, text input field, and Satchel tab uses a strict 4-tier pixel-aligned font scale (`9px` caption/badge floor, `10px` body/control copy, `11px` emphasized text and `<input>` fields, and `12px`–`13px` section/modal headers) with zero sub-`9px` micro-text or oversized headers.
 - **Optional Physics & Developer Telemetry**: Installing the **Inertial Gyro-Telemetry Array** into your **Sensory B** slot inside the Armory enables live Inertia & Stability readouts on the HUD, while pressing **`[F3]`** (or Backquote **`` [`] ``**) toggles full Developer Mode diagnostics.
@@ -193,7 +193,6 @@ Incoming damage cascades sequentially through three distinct defensive layers, b
   2. **Layer 1 Shields Collapse**: Basic Aether Fields shatter into a `5.0s` base overload break (recovering natively scaled by Reactor Heat venting and Shield Regen Delay modifiers), and Advanced Energy Shield Pools drop to `0` and enter their full Break Cooldown (`floor(MaxPool / 50)` sec).
   3. **Weapon & Mobility Lockout (`0.45s`)**: All weapon firing, skill execution, and `[B]` dashes are locked out for `0.45s` while the reactor emergency-charges back to `15%` capacity (`+15` emergency Heat spike).
 - **Active Loading Sub-Systems (`0G`, `0.90s–1.20s` ICD)**: Your equipped **Active Loader** (`slot: 'reactorLoader'`) siphons instant energy (`+10E` to `+16E`) and/or vents heat directly into your bus whenever you trigger its combat condition (`melee_hit`, `melee_combo_finisher`, `ranged_sweetspot_hit`, `ranged_salvo_skill`, `dash_activation`, `timed_parry`, `backstab_or_sweet_spot`, `support_or_guard_block`) subject to a `0.90s–1.20s` internal cooldown.
-- **Thermal Economy, Running Hot (`>= 60%` Heat) & Thermal Lockout (`v2.2.3`)**: Reactor Heat is a deliberate spend-and-vent resource. Crossing **`60%` Heat** enters **Running Hot** (priming thermal synergies such as *Spinel* tempo/impulse surges while warning of approaching saturation). Reaching **`100%` Heat** triggers a **`2.6s` Thermal Lockout** (`OVERHEAT`) that blocks heat-generating skills until Heat vents down to **`<= 35%`**—or clears early via a **Timed Parry** thermal flush.
 - **Thermal Economy, Running Hot (`>= 60%` Heat) & Thermal Lockout (`v2.2.3`)**: Reactor Heat is a deliberate spend-and-vent resource. Crossing **`60%` Heat** enters **Running Hot** (priming thermal synergies such as *Spinel* tempo/impulse surges while warning of approaching saturation). Reaching **`100%` Heat** triggers a **`2.6s` Thermal Lockout** (`OVERHEAT`) that blocks heat-generating skills until Heat vents down to **`<= 35%`**—or clears early via a **Timed Parry** thermal flush.
 
 > [!WARNING]
@@ -482,16 +481,54 @@ Beyond authored settlements and sanctums, Belldor frays into **Æther Fog**: shi
 
 > **Belldor teaches you how to fight. Every other world tests whether you learned.**
 
-### 6.1 Stage 1: The Bog (Levels 1–2 · Expanded `62×50`-Chunk / 58-Room Sunken Bog Expanse)
+### 6.1 Stage 1: The Bog (Levels 1–2 · Expanded `62×50`-Chunk / 62-Room Belldor Outskirts Expanse)
 
-You make planetfall centered on a wide dry-stone sanctuary pad inside the expanded `3×3`-chunk (`26×22`) **Starting Clearing (`-3,0`)** of the drowned **Sunken Bog Expanse** (`62×50` chunks / `620×450` tiles across `58` authored rooms—`23` core Bog Loop & sanctum rooms plus `35` mini-dungeon approach and interior rooms). Refined dry stone causeways (`:`) and walled channels connect the clearing **East** to the **First Campfire (`0,0`)** and **South** toward the locked **Border Town South Gate (`3,0`)**, while off-path marsh waters (`~`) corrode armor and loop through Æther Fog sectors.
+You make planetfall centered on a wide dry-stone sanctuary pad inside the expanded `3×3`-chunk (`26×22`) **Starting Clearing (`-3,0`)** at the heart of the **`62×50`-chunk (`620×450`-tile) Belldor Outskirts Unified Bog Grid** (`62` authored rooms: `23` core Bog & sanctum rooms, `35` mini-dungeon approach and interior rooms, and `4` Outskirts landmarks—**Ruined Bell Tower**, **Outskirts Supply Camp**, **Orc Forward Raid Camp**, and **Mire Escarpment Overlook**).
 
-- **Structured Campaign Mini-Dungeons (`4-Room Approach → 6-Room Walled Complex w/ Safe Pre-Boss Shrine Buffer → 3×3 Boss Arena`)**: Each of the four Bog campaign event areas is reached via a dedicated **4-room approach path** leading into a **6-room walled mini-dungeon** (`oneWayEntry = true`, `bossGatedExit = true`, `resetOnLeaveBeforeBoss = true`, culminating in a **safe, enemy-free `16×12` pre-boss Shrine buffer room** with Poe Local Shrine `H`) before entering a large **`3×3`-chunk (`28×24`) dedicated boss arena**, while opened Reliquary Chests (`V`) and Caches (`C`) remain permanently looted (`preserveLootedCaches = true`) and all enemies and bosses respawn on Campfire Rest:
-  1. **Eastern Orc Ravine (`1,0` — First Orc Party Mini-Dungeon)**: East of the First Campfire (`0,0`), reached via a 4-room causeway approach and walled ravine chambers (with safe `16×12` pre-boss Shrine buffer `bog_orc_d4`) leading into the `3×3` boss arena guarded by the **Orc War-Chief & Scout Pair** (`first_orc_party_cleared`). Defeating them unseals **Albion Prison (`k`)** south of Border Town (`4,0`) and the northern ridge to **Bedivere's Corpse & Camp (`1,-1`)**, whose hidden cache yields the **Rusted Gate Key** (`rusted_gate_key`), **Bedivere's Signet Ring** (`bedivere_ring`), and **Bedivere's Numbered List** (`bedivere_numbered_list`).
-  2. **Sunken Reliquary (`-1,2` — Knight Relic I Mini-Dungeon)**: Reached via a 4-room sunken approach and 6 walled reliquary chambers (concluding in safe `16×12` pre-boss Shrine buffer `bog_perc_d6`) leading into the `3×3` boss arena guarded by **Sir Percival & the Bog Wurm Queen** (`mini_dng_percival_cleared`), yielding **Knight Relic I: Tarnished Grail Chalice** (`bedivere_relic_chalice`).
-  3. **Drowned Chapel (`1,2` — Knight Relic II Mini-Dungeon)**: Reached via a 4-room cloister approach and 6 flooded nave chambers (concluding in safe `16×12` pre-boss Shrine buffer `bog_tris_d6`) leading into the `3×3` boss arena guarded by **Sir Tristan** (`mini_dng_tristan_cleared`), yielding **Knight Relic II: Broken Spur of Camlann** (`bedivere_relic_spur`).
-  4. **Sunken Watchtower (`2,-2` — Knight Relic III Mini-Dungeon)**: Reached via a 4-room rampart approach and 6 walled watchtower chambers (concluding in safe `16×12` pre-boss Shrine buffer `bog_bors_d6`) leading into the `3×3` boss arena guarded by **Sir Bors & Mire Chieftain Gorgath** (`mini_dng_bors_cleared`), yielding **Knight Relic III: Vial of Avalon Dew** (`bedivere_relic_dew`).
-  5. **Flooded Cathedral Courtyard (`2,2`), 4-Floor Cathedral Undercroft (`5,0 → Lady of the Lake 2,1`) & Abyssal Bog Wurm Hive Nest (`8,42`)**: The Cathedral Courtyard is ringed by an impassable perimeter fence (`#`) with a **Northwest (`NW`) breach**, an **East Cathedral entrance** into **Cathedral Main Floor (`5,0`)**, an outer `SE` rim walkway connecting `South ↔ East`, and an inner **`NE` Wurm Nest**. Deep in the off-path southwest expanse (`8,42`) lies the **Abyssal Bog Wurm Hive Nest**. Across the expanse, Bog mobs deploy in terrain-fit squads (Wurms in corrosive water basins, Orc Warriors at chokes, Orc Scouts & Bog Crawlers behind ruins).
+- **Spatial Buffer & Boundary Rules (`Open Interior Wilds` vs. `Wilds → Fog` Outer Perimeter)**:
+  - **Open Traversable Interior Wilds**: Unassigned space between authored landmarks, roads, and corridors inside the expanse is open, traversable **Wilds** (trees, ruins, marsh brush, and corrosive mire channels) so pilots can scout freely off-road without triggering false fog loops.
+  - **Outer Perimeter (`Wilds → Fog`)**: Every outer edge of the unified expanse (`cx <= 3 || cx >= 58 || cy <= 2 || cy >= 46`) transitions through a distinct **Wilds** margin before reaching the deep **Æther Fog** boundary—no authored landmark sits directly against raw Fog.
+
+```text
+                        [ FOG ]
+                           |
+                   ( Wilds -> Fog )
+                        [ KEEP (2,-2) ]
+                           |
+ [ CHAPEL (1,2) ] --- [ BELL TOWER ] --- ( Upper Corridor ) --- [ BEDIVERE (1,-1) ] --- [ FOG ]
+       |                    |                    |                       |
+       |                [ WILD ]          [ SUPPLY CAMP ]        [ RELIQUARY (-1,2) ]
+       |                    |                    |                       |
+       +---------+----------+                    +-----------+-----------+
+                 |                                           |
+ [ FOG ] --- [ CATHEDRAL (5,0 ↓) ] -- [ COURTYARD (2,2) ] --- [ WILD ] --- [ CAMPFIRE (0,0) ] --- [ FOG ]
+                 |                          |                    |                 |
+                 |                          +---- [ SPAWN (-3,0) ]                 |
+                 |                                       |                         |
+         [ GRAVEYARD (4,2 ↓) ]                       [ WILD ]                [ OVERLOOK ]
+                 |                                       |                         |
+                 |                                  [ BOG (3,2) ] --- [ RAID CAMP ]
+                 |                                       |                 |       |
+                 |                                       |            [ WILD ] --- [ RAVINE (1,0) ]
+                 |                                       |
+         [ GRAVEYARD PATH ]                              |
+                 |                                       |
+                 +----(Gate)----> [ TOWN (4,0) ] <----(Gate)----+
+                                        |
+                    +-------------------+-------------------+
+                    |                   |                   |
+                [ WILDS ]       [ PRISON (↓) ]        [ ALBION (6,0) ]
+                                    (Gate)                (Gate)
+                                        |
+                                     [ FOG ]
+```
+
+- **Belldor Outskirts Landmarks & Structured Campaign Mini-Dungeons (`4-Room Approach → 6-Room Walled Complex w/ Safe Pre-Boss Shrine Buffer → 3×3 Boss Arena`)**: From central **Spawn (`-3,0`)**, dry causeways radiate **East** to the **First Campfire (`0,0`)**, **West/North** to the **Flooded Cathedral Courtyard (`2,2`)** and **Cathedral (`5,0`)**, **North** through **Outskirts Supply Camp** toward the **Upper Corridor** (**Ruined Bell Tower** and **Bedivere's Camp `1,-1`**), and **South** down the vertical **Bog Lane (`3,2`)** past the **Orc Forward Raid Camp** and **Mire Escarpment Overlook** toward the locked **Border Town North Gate (`3,0 → 4,0`)**. Each of the four Bog campaign sites opens via a **4-room approach path** into a **6-room walled mini-dungeon** (`oneWayEntry = true`, `bossGatedExit = true`, `resetOnLeaveBeforeBoss = true`, culminating in a **safe, enemy-free `16×12` pre-boss Shrine buffer room** with Poe Local Shrine `H`) before entering a large **`3×3`-chunk (`28×24`) boss arena** (`preserveLootedCaches = true`; all enemies and bosses respawn on Campfire Rest):
+  1. **Southeast Orc Ravine (`1,0` — First Orc Party Mini-Dungeon)**: Reached south of the Campfire (`0,0`) via **Mire Escarpment Overlook** or east from **Bog Lane (`3,2`)** past the **Orc Forward Raid Camp**, leading through 4 approach chambers and walled ravine rooms (pre-boss Shrine buffer `bog_orc_d4`) into the `3×3` boss arena guarded by the **Orc War-Chief & Scout Pair** (`first_orc_party_cleared`). Defeating them unseals **Albion Prison (`k`)** south of Border Town (`4,0`) and the northern ridge to **Bedivere's Corpse & Camp (`1,-1`)**, whose hidden cache yields the **Rusted Gate Key** (`rusted_gate_key`), **Bedivere's Signet Ring** (`bedivere_ring`), and **Bedivere's Numbered List** (`bedivere_numbered_list`).
+  2. **Far-East Sunken Reliquary (`-1,2` — Knight Relic I Mini-Dungeon)**: Branched east off the corridor linking **Bedivere's Camp (`1,-1`)** and the **First Campfire (`0,0`)**, leading through 4 approach rooms and 6 walled reliquary chambers (pre-boss Shrine buffer `bog_perc_d6`) into the `3×3` boss arena guarded by **Sir Percival & the Bog Wurm Queen** (`mini_dng_percival_cleared`), yielding **Knight Relic I: Tarnished Grail Chalice** (`bedivere_relic_chalice`).
+  3. **Northwest Drowned Chapel (`1,2` — Knight Relic II Mini-Dungeon)**: Positioned at the northwest corner west of the **Ruined Bell Tower** (with a southern corridor toward the Cathedral Courtyard), leading through 4 cloister approach rooms and 6 flooded nave chambers (pre-boss Shrine buffer `bog_tris_d6`) into the `3×3` boss arena guarded by **Sir Tristan** (`mini_dng_tristan_cleared`), yielding **Knight Relic II: Broken Spur of Camlann** (`bedivere_relic_spur`).
+  4. **Northern Keep / Sunken Watchtower (`2,-2` — Knight Relic III Mini-Dungeon)**: Anchoring the northern flank above the **Upper Corridor** (flanked by Wilds before the northern Fog margin), leading through 4 rampart approach rooms and 6 walled watchtower chambers (pre-boss Shrine buffer `bog_bors_d6`) into the `3×3` boss arena guarded by **Sir Bors & Mire Chieftain Gorgath** (`mini_dng_bors_cleared`), yielding **Knight Relic III: Vial of Avalon Dew** (`bedivere_relic_dew`) and ending automatic Border Town raids once Gorgath falls.
+  5. **Flooded Cathedral Courtyard (`2,2`), 4-Floor Cathedral Undercroft (`5,0 → Lady of the Lake 2,1`), Graveyard Crypts (`4,2 → 6F`) & Abyssal Bog Wurm Hive Nest (`8,42`)**: The Cathedral Courtyard pairs directly with **Cathedral Main Floor (`5,0`)** on its west side (`5,0` descends West into the 4F Cathedral Undercroft and connects South to **Cathedral Graveyard `4,2`**, which descends into the **6F Sunken / Cathedral Crypts** and runs along the southwest Graveyard Path to Border Town's West Gate). Deep in the off-path southwest Wilds (`8,42`) lies the **Abyssal Bog Wurm Hive Nest**. Across the expanse, Bog mobs deploy in terrain-fit squads (Wurms in corrosive water basins, Orc Warriors at chokes, Orc Scouts & Bog Crawlers behind ruins).
 
 > [!TIP]
 > **Choices in the Mist (Spoiler-Free Hints)**:
@@ -508,9 +545,13 @@ Unlocking the **Border Town North Bog Gate (`3,0` → `4,0`)** with the `rusted_
 
 | Persona / AI Class | Role & Location | Behavior During Peace & Orc Invasion (`orc_raid_active`) |
 | :--- | :--- | :--- |
-| **Non-Combative Civilians** (`npcAiClass: 'civilian_non_combat'`) | **Quartermaster Garrick**, **Old Aldous**, **Mirella**, **Master Oswin**, **Sister Elspeth**, **Brother Caelum**, **Wounded Scout Hale** & **Townsfolk** | **Never initiate combat against the player** (`provokedByPlayer === false`) unless struck first by the pilot. During an Orc Raid (`orc_raid_active`), civilians flee from Orc Raiders toward shelter while raiders actively hunt them. |
-| **Militant Guards** (`npcAiClass: 'militant_guard'`) | **Border Town Guards** & **Loyalist Sentries** | Actively engage Orc Raiders during invasions to defend civilians. Only turn hostile toward the pilot if attacked first or if a Camelot loyalist spots you carrying Bedivere's stolen Signet Ring (`bedivere_ring_choice === 'taken'`). |
+| **Non-Combative Civilians** (`npcAiClass: 'civilian_non_combat'`) | **Quartermaster Garrick**, **Old Aldous**, **Mirella**, **Master Oswin**, **Sister Elspeth**, **Brother Caelum**, **Wounded Scout Hale** & **Townsfolk** | **Never initiate combat against the player** (`provokedByPlayer === false`) unless struck first by the pilot. During an Orc Raid (`orc_raid_active`), civilians flee toward walled interiors for shelter; sheltered indoor vendors are ignored by raiders unless exposed in open streets. |
+| **Militant Guards** (`npcAiClass: 'militant_guard'`) | **Border Town Guards** & **Loyalist Sentries** | Actively engage Orc Raiders during invasions to defend civilians. Only turn hostile toward the pilot if attacked first or if a Camelot loyalist spots you carrying Bedivere's stolen Signet Ring (`bedivere_ring_choice === 'taken'`). After your first raid victory, guards and **Quartermaster Garrick** let you sound the war horn on demand to start a repeatable raid. |
 
+- **Border Town Orc Raid Lifecycle & Raider AI (`v2.2.4`)**:
+  - **Pre-Raid Warning & Repeatable Guard Triggers**: Automatic raids open with a `60`-second twilight/lamp-snuff warning before Wave 1 hits; after surviving your first raid, talking to **Border Town Guards** or **Quartermaster Garrick** offers a repeatable manual raid trigger (`5`-second lamp-snuff warning → Wave 1).
+  - **Ending Automatic Raids**: Defeating **Mire Chieftain Gorgath** in the Northern Keep (`2,-2`) permanently halts automatic Border Town raids while keeping manual guard-triggered raids available whenever you want to defend the town again.
+  - **Raider Target Priority & Wall-Safe Navigation**: Orc raiders strictly prioritize **Player first → Militant Guards second → open-street Civilians last** (ignoring vendors sheltered inside buildings), immediately lock onto the player whenever struck or stepped into combat range, and route cleanly around Border Town's walls and doorways using corner-safe BFS grid pathfinding so raiders never snag on building corners.
 - **Victory in Border Town Defense (`border_town_raid_victory`)**: Repelling the Orc Invasion wave sets `border_town_raid_victory = true`, **reveals the safe northern perimeter route around The Bog to the `NW` Cathedral Courtyard breach (`3,0 → 2,-2 → 2,2`) on your Local Mini-Map (`MAP` tab)**, and unlocks gratitude dialogue from survivors directing you to the three Bog Knight Mini-Dungeons (`-1,2`, `1,2`, `2,-2`) and the Lady of the Lake Sanctum (`2,1`).
 
 ---
@@ -526,11 +567,11 @@ Unlocking the **Border Town North Bog Gate (`3,0` → `4,0`)** with the `rusted_
 
 ### 6.4 Stage 4: Albion Heartland Hub, Four Open Spoke Capitals & The Inner Citadel (Levels 6–10)
 
-Beyond the Border Town Cathedral (`5,0`) lies the **Albion Heartland Hub** and its four open radial **Spoke Capitals**:
+Beyond Border Town's **East Albion Gate (`4,0` → `6,0`)** lies the **Albion Heartland Hub** and its four open radial **Spoke Capitals**:
 
 | Zone & Coordinate | Guardian / Landmark | Sovereign Seal / Function |
 | :--- | :--- | :--- |
-| **Albion Causeway Gate (`6,0`)** | Central Waystation Hearth (`A`) | Primary entry into Albion Outer Wards from Border Town (`5,0`). |
+| **Albion Causeway Gate (`6,0`)** | Central Waystation Hearth (`A`) | Primary entry into Albion Outer Wards from Border Town (`4,0`). |
 | **The Artisan Bailey (`6,-1`)** | **Cyclopean Dwarf Forge** | Mastercraft Frame, Armor Blueprint (`Sets 12–15`), and Relic reforging sanctuary. |
 | **The Tournament Lists (`6,1`)** | Royal Tilt-Yard Champions | Repeatable combat trials and knightly duels. |
 | **Round Table Concourse (`8,0`)** | **Belldor Colossal Waygate (`Q`)** | Radial 4-Spoke nexus & **4-Seal Citadel Gate (`G`)** to the Inner Citadel (`9,0`). |

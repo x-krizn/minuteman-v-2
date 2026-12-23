@@ -1,6 +1,6 @@
 # MINUTEMAN REPOSITORY — CODE RULES
 ### Rules for any AI or human writing code in this repo: Minuteman (the console shell), Knight and Orion (Gemini / AI Studio system instruction)
-*Version: 0.6 | Updated: 2026-12-21 | Location: `docs/CODE_RULES.md`*
+*Version: 0.7 | Updated: 2026-12-23 | Location: `docs/CODE_RULES.md`*
 
 ---
 
@@ -146,21 +146,21 @@ Code is code. **Sections 1 to 8 apply identically to all three areas.** Orion-on
 
 ## 9. BASELINE
 
-*Measured 2026-12-21 (re-measured for `v2.2.3` / `CODE_RULES v0.6` audit). Re-measure after major refactors.*
+*Measured 2026-12-23 (re-measured for `v2.2.4` / `CODE_RULES v0.7` audit). Re-measure after major refactors.*
 
 | Check | Minuteman | Knight | Orion |
 |---|---|---|---|
-| `.ts` / `.tsx` files | 28 | 88 | 216 |
-| License header present | 28 of 28 | 88 of 88 | 216 of 216 |
+| `.ts` / `.tsx` files | 28 | 88 | 219 |
+| License header present | 28 of 28 | 88 of 88 | 219 of 219 |
 | `any`, `@ts-ignore`, `@ts-expect-error`, `TODO`, `FIXME` | 0 | 0 | 0 |
 | Network calls (`fetch`, XHR, WebSocket, `http(s)://`) | 0 | 0 | 0 |
-| Exports with no JSDoc block immediately above | 0 of 95 | 3 of 219 | 0 of 1,944 |
+| Exports with no JSDoc block immediately above | 0 of 95 | 3 of 219 | 0 of 2,009 |
 | `addEventListener` / `removeEventListener` | 24 / 24 | 0 / 0 | 1 / 1 |
 | `setTimeout` / `clearTimeout` | 1 / 1 | 3 / 6 | 7 / 10 |
 | `requestAnimationFrame` / `cancelAnimationFrame` (call sites) | 6 / 2 (two self-rescheduling loops, one cancel each) | 0 / 0 | 3 / 3 |
 | Files over 1,000 lines | 0 | 0 | 39 |
 | `import.meta.glob` uses | 0 | 15 | 17 |
-| Import statements leaving the area | 3 into cartridges (below) | 12 into Minuteman | 53 into Minuteman |
+| Import statements leaving the area | 3 into cartridges (below) | 12 into Minuteman | 54 into Minuteman |
 | Imports of another cartridge | n/a | 0 | 0 |
 | `[ORION-ANCHOR: …]` comments in code | 0 | 0 | 24 |
 
@@ -168,7 +168,7 @@ Code is code. **Sections 1 to 8 apply identically to all three areas.** Orion-on
 |---|---|
 | Minuteman imports of cartridges | `src/cartridges/index.ts` imports both cartridge indexes (`2`). `src/App.tsx` imports `cartridges/orion/systems/graphicsSettingsStore` (`1`). That import in `src/App.tsx` is a pre-existing exception: do not add others. |
 | Knight imports into Minuteman | `engine/core/soundSystem` 8, `types/cartridge` 2, `types/input` 1, `engine/input/inputBindingsStore` 1 |
-| Orion imports into Minuteman | `engine/core/soundSystem` 41, `engine/input/inputBindingsStore` 4, `types/input` 3, `types/cartridge` 1, `engine/input/hardwareGamepad` 1, `engine/input/gamepadStore` 1, `engine/input/keyboardMapper` 1, `utils/fullscreen` 1 |
+| Orion imports into Minuteman | `engine/core/soundSystem` 42, `engine/input/inputBindingsStore` 4, `types/input` 3, `types/cartridge` 1, `engine/input/hardwareGamepad` 1, `engine/input/gamepadStore` 1, `engine/input/keyboardMapper` 1, `utils/fullscreen` 1 |
 
 ---
 
@@ -267,4 +267,4 @@ Use named imports of exports that already exist. Do not change the Minuteman mod
 
 ---
 
-*CODE_RULES.md | Minuteman repository internal documentation | Version 0.5*
+*CODE_RULES.md | Minuteman repository internal documentation | Version 0.7*

@@ -48,6 +48,16 @@ function isMiniDungeonGateOpen(
   );
 }
 
+function isBorderTownPrisonGateOpen(state: OrionState): boolean {
+  if (state.flags?.orc_raid_active) return false;
+  return Boolean(
+    state.flags?.first_orc_party_cleared ||
+      state.unlockedGates?.['1,0'] ||
+      state.unlockedGates?.['4,0'] ||
+      state.bypassProgressionGates
+  );
+}
+
 /**
  * Canonical database definition for `rustedGateTile` (`Bog Exit / Perimeter Gate`, id `'rusted_gate'`, ASCII token `'G'`).
  */
@@ -63,6 +73,9 @@ export const rustedGateTile: TileDefinition = {
   checkSolid(state, roomKey) {
     if (state.flags?.orc_raid_active) return true;
     const effRoom = getEffectiveRoomCoord(state);
+    if (roomKey === '4,0' || effRoom === '4,0') {
+      return !isBorderTownPrisonGateOpen(state);
+    }
     if (roomKey === '8,0' || effRoom === '8,0') {
       return (
         !hasAllFourSovereignSeals(state.inventorySlots, state.flags) &&
@@ -97,37 +110,41 @@ export const rustedGateTile: TileDefinition = {
     const effRoom = getEffectiveRoomCoord(state);
     const miniSpec = resolveMiniSpecForRoom(state.room, effRoom);
     const dngInfo = parseBogDungeonRoomCoord(state.room) || parseBogDungeonRoomCoord(effRoom);
+    const isBorderTownPrisonGate = state.room === '4,0' || effRoom === '4,0';
     const isCitadelGate = state.room === '8,0' || effRoom === '8,0';
     const isOpen =
       !state.flags?.orc_raid_active &&
-      (isCitadelGate
-        ? Boolean(
-            hasAllFourSovereignSeals(state.inventorySlots, state.flags) ||
-              state.unlockedGates['8,0'] ||
-              state.bypassProgressionGates
-          )
-        : miniSpec?.bossGatedExit
-          ? isMiniDungeonGateOpen(state, state.room, effRoom, miniSpec)
-          : dngInfo
-            ? Boolean(
-                (dngInfo.requiredGateFlag && state.flags?.[dngInfo.requiredGateFlag]) ||
+      (isBorderTownPrisonGate
+        ? isBorderTownPrisonGateOpen(state)
+        : isCitadelGate
+          ? Boolean(
+              hasAllFourSovereignSeals(state.inventorySlots, state.flags) ||
+                state.unlockedGates['8,0'] ||
+                state.bypassProgressionGates
+            )
+          : miniSpec?.bossGatedExit
+            ? isMiniDungeonGateOpen(state, state.room, effRoom, miniSpec)
+            : dngInfo
+              ? Boolean(
+                  (dngInfo.requiredGateFlag && state.flags?.[dngInfo.requiredGateFlag]) ||
+                    state.unlockedGates[state.room] ||
+                    state.unlockedGates[effRoom]
+                )
+              : Boolean(
                   state.unlockedGates[state.room] ||
-                  state.unlockedGates[effRoom]
-              )
-            : Boolean(
-                state.unlockedGates[state.room] ||
-                  state.unlockedGates[effRoom] ||
-                  state.clearedRooms[state.room] ||
-                  state.clearedRooms[effRoom] ||
-                  state.flags?.bog_exit_revealed
-              ));
+                    state.unlockedGates[effRoom] ||
+                    state.clearedRooms[state.room] ||
+                    state.clearedRooms[effRoom] ||
+                    state.flags?.bog_exit_revealed
+                ));
 
-    const { rows } = getRoomDimensions();
+    const activeRoomDef = LOCAL_ROOM_REGISTRY[state.room] || LOCAL_ROOM_REGISTRY[effRoom];
+    const { rows } = getRoomDimensions(activeRoomDef?.grid);
     let stairBase64 = bogTiles_15_12; // Default East transition stairs
     if (ty === 0) {
       stairBase64 = bogTiles_14_11; // North stairs
-    } else if (ty >= rows - 1) {
-      stairBase64 = bogTiles_15_11; // South stairs
+    } else if (ty >= rows - 2) {
+      stairBase64 = bogTiles_15_11; // South stairs (including row 28 Prison Portcullis)
     } else if (tx === 0) {
       stairBase64 = bogTiles_15_10; // West stairs
     }

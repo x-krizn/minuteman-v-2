@@ -27,6 +27,10 @@ import { isPhaseBarrierSolid } from '../../database/world/global/biomes/general/
 import { isLanternTileLit } from '../../database/world/global/biomes/general/tiles/poe_lantern';
 import { isShrineTileActive } from '../../database/world/global/biomes/general/tiles/poe_shrine';
 import {
+  isBorderTownRaidImminent,
+  isTownLampLit,
+} from '../../database/world/global/biomes/general/tiles/town_lamp';
+import {
   AetherCardinalDir,
   BiomeDefinition,
   BiomeWeatherType,
@@ -1723,54 +1727,77 @@ export function resolveRoomLightingProfile(
   const isLoop = activeNode?.nodeType === 'loop';
   const loopDepth = Math.max(0, state.fogGraph?.loopDepth || activeNode?.loopDepth || 0);
 
+  const isBorderTown = effectiveRoomKey === '4,0' || state.room === '4,0';
+  const isBorderTownRaid = isBorderTown && Boolean(state.flags?.orc_raid_active);
+  const isBorderTownPreRaid =
+    isBorderTown && !isBorderTownRaid && isBorderTownRaidImminent(state);
+  const isPeacefulBorderTown =
+    isBorderTown && !isBorderTownRaid && !isBorderTownPreRaid;
+
   const safetyTier: 'sanctuary' | 'trail' | 'hazard' | 'abyss' =
-    expanseFog && expanseFog.distFromSetPath > 0
-      ? expanseFog.isSoftCapAbyss
-        ? 'abyss'
-        : 'hazard'
-      : authoredProfile?.safetyTier ||
-        (isLoop
-          ? loopDepth >= 2
+    isBorderTownRaid
+      ? 'hazard'
+      : isBorderTownPreRaid
+        ? 'trail'
+        : expanseFog && expanseFog.fogIntensity > 0
+          ? expanseFog.isSoftCapAbyss
             ? 'abyss'
             : 'hazard'
-          : effectiveRoomKey === '0,0' ||
-              effectiveRoomKey === '0,-2' ||
-              effectiveRoomKey === '-3,0' ||
-              effectiveRoomKey === '-4,0'
-            ? 'sanctuary'
-            : 'trail');
+          : authoredProfile?.safetyTier ||
+            (isLoop
+              ? loopDepth >= 2
+                ? 'abyss'
+                : 'hazard'
+              : effectiveRoomKey === '0,0' ||
+                  effectiveRoomKey === '0,-2' ||
+                  effectiveRoomKey === '-3,0' ||
+                  effectiveRoomKey === '-4,0'
+                ? 'sanctuary'
+                : 'trail');
 
-  // Pitch-black abyss beyond active light pools (92%-97% dark across the cursed land)
-  const baseDarkness =
-    expanseFog && expanseFog.distFromSetPath > 0
-      ? Math.min(0.97, 0.94 + expanseFog.fogIntensity * 0.03)
-      : Math.max(
-          authoredProfile?.ambientDarkness ?? 0,
-          safetyTier === 'sanctuary'
-            ? 0.92
-            : safetyTier === 'trail'
-              ? 0.94
-              : safetyTier === 'hazard'
-                ? 0.96
-                : 0.97
-        );
+  // Pitch-black abyss beyond active light pools (92%-97% dark across the cursed land),
+  // with warm sanctuary lighting in peaceful Border Town, dimmed twilight dusk during the 60s pre-raid warning,
+  // and full siege darkness once an Orc raid begins.
+  const baseDarkness = isPeacefulBorderTown
+    ? Math.max(0.18, Math.min(0.55, authoredProfile?.ambientDarkness ?? 0.34))
+    : isBorderTownPreRaid
+      ? 0.68
+      : isBorderTownRaid
+        ? 0.94
+        : expanseFog && expanseFog.fogIntensity > 0
+          ? Math.min(0.97, 0.94 + expanseFog.fogIntensity * 0.03)
+          : Math.max(
+              authoredProfile?.ambientDarkness ?? 0,
+              safetyTier === 'sanctuary'
+                ? 0.92
+                : safetyTier === 'trail'
+                  ? 0.94
+                  : safetyTier === 'hazard'
+                    ? 0.96
+                    : 0.97
+            );
   const ambientDarkness = isLoop
     ? Math.min(0.97, Math.max(baseDarkness, 0.95 + loopDepth * 0.01))
     : baseDarkness;
 
-  const baseCornerShadow =
-    expanseFog && expanseFog.distFromSetPath > 0
-      ? Math.min(0.96, 0.88 + expanseFog.fogIntensity * 0.06)
-      : Math.max(
-          authoredProfile?.cornerShadowIntensity ?? 0,
-          safetyTier === 'sanctuary'
-            ? 0.84
-            : safetyTier === 'trail'
-              ? 0.88
-              : safetyTier === 'hazard'
-                ? 0.92
-                : 0.96
-        );
+  const baseCornerShadow = isPeacefulBorderTown
+    ? Math.max(0.18, Math.min(0.52, authoredProfile?.cornerShadowIntensity ?? 0.32))
+    : isBorderTownPreRaid
+      ? 0.62
+      : isBorderTownRaid
+        ? 0.88
+        : expanseFog && expanseFog.fogIntensity > 0
+          ? Math.min(0.96, 0.88 + expanseFog.fogIntensity * 0.06)
+          : Math.max(
+              authoredProfile?.cornerShadowIntensity ?? 0,
+              safetyTier === 'sanctuary'
+                ? 0.84
+                : safetyTier === 'trail'
+                  ? 0.88
+                  : safetyTier === 'hazard'
+                    ? 0.92
+                    : 0.96
+            );
   const cornerShadowIntensity = isLoop
     ? Math.min(0.97, Math.max(baseCornerShadow, 0.90 + loopDepth * 0.025))
     : baseCornerShadow;
@@ -1779,11 +1806,17 @@ export function resolveRoomLightingProfile(
   const playerLightTiles = computeEffectivePlayerLightTiles(state);
   const baseLightStatPx = Math.max(
     playerLightTiles * TILE_SIZE,
-    safetyTier === 'sanctuary' ? 84 : 80
+    isPeacefulBorderTown
+      ? (authoredProfile?.playerVisionRadiusPx ?? 148)
+      : isBorderTownPreRaid
+        ? 108
+        : safetyTier === 'sanctuary'
+          ? 84
+          : 80
   );
 
   const fogPenaltyPx =
-    expanseFog && expanseFog.distFromSetPath > 0
+    expanseFog && expanseFog.fogIntensity > 0
       ? Math.round(expanseFog.fogIntensity * 8) - (expanseFog.isLanternLit ? 10 : 0)
       : isLoop
         ? loopDepth * 4
@@ -1811,7 +1844,22 @@ export function resolveRoomLightingProfile(
               ? Boolean(state.flags?.first_campfire_lit)
               : true;
           if (isCampfireLit) {
-            staticLightAnchors.push({ x: cx, y: cy, radius: 44, color: '#d97706' });
+            staticLightAnchors.push({
+              x: cx,
+              y: cy,
+              radius: isPeacefulBorderTown ? 76 : isBorderTownPreRaid ? 58 : 44,
+              color: isPeacefulBorderTown ? '#f59e0b' : '#d97706',
+            });
+          }
+        } else if (ch === 'T') {
+          // Non-Poe Border Town street lamps cast a warm amber pool when lit and go completely dark 60s before raids
+          if (isTownLampLit(state)) {
+            staticLightAnchors.push({
+              x: cx,
+              y: cy,
+              radius: 62,
+              color: '#f59e0b',
+            });
           }
         } else if (ch === 'L') {
           const isLit = isLanternTileLit(state, tx, ty, effectiveRoomKey);
@@ -1837,6 +1885,16 @@ export function resolveRoomLightingProfile(
         }
       }
     }
+  }
+
+  // Open-Front Dwarf Forge hearth emits a warm smithy glow in Border Town (dims during pre-raid warning & Orc raids)
+  if (isBorderTown) {
+    staticLightAnchors.push({
+      x: 12 * TILE_SIZE + 8,
+      y: 3 * TILE_SIZE + 8,
+      radius: isPeacefulBorderTown ? 72 : isBorderTownPreRaid ? 56 : 28,
+      color: isPeacefulBorderTown ? '#fb923c' : '#ea580c',
+    });
   }
 
   // Poe Spirit casts a localized spirit-lantern light aura (visible behind the trees at the edge of 0,0)
@@ -1872,7 +1930,11 @@ export function resolveRoomLightingProfile(
         : cornerShadowIntensity,
     effectiveVisionRadiusPx,
     ambientTintColor:
-      activeBossFlames.length > 0 ? '#38bdf8' : authoredProfile?.ambientTintColor,
+      activeBossFlames.length > 0
+        ? '#38bdf8'
+        : isBorderTownRaid || isBorderTownPreRaid
+          ? undefined
+          : authoredProfile?.ambientTintColor,
     staticLightAnchors,
   };
 }
@@ -2691,7 +2753,17 @@ export function drawDynamicLightingAndBloomPass(
         const cx = tx * TILE_SIZE + 8;
         const cy = ty * TILE_SIZE + 8;
 
-        if (ch === 'L') {
+        if (ch === 'T') {
+          if (isTownLampLit(state)) {
+            lights.push({
+              x: cx,
+              y: cy - 6,
+              radius: 40 + pulse,
+              color: '#f59e0b',
+              intensity: 0.34,
+            });
+          }
+        } else if (ch === 'L') {
           const isLit = isLanternTileLit(state, tx, ty);
           lights.push({
             x: cx,

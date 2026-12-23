@@ -51,7 +51,14 @@ import {
   WAYGATE_REGISTRY,
 } from '../../database/world';
 import { OrionCombatContext, OrionState } from '../../types';
-import { spawnEnemyByType, spawnRoomEnemies } from '../entitySystem';
+import {
+  canTriggerManualBorderTownRaid,
+  concludeBorderTownRaidVictory,
+  continueBorderTownRaidNextSet,
+  spawnEnemyByType,
+  spawnRoomEnemies,
+  triggerManualBorderTownRaid,
+} from '../entitySystem';
 import {
   addOrionInventoryItem,
   notifyOrionStateChange,
@@ -1157,6 +1164,17 @@ export function checkWorldInteractivePrompt(
       if (state.flags.orc_raid_active) {
         candidateKey = `${effectiveRoom}:gate:raid`;
         candidateText = 'GATE BARRED';
+      } else if (effectiveRoom === '4,0' || state.room === '4,0') {
+        const prisonUnlocked = Boolean(
+          state.flags?.first_orc_party_cleared ||
+            state.unlockedGates?.['1,0'] ||
+            state.unlockedGates?.['4,0'] ||
+            state.bypassProgressionGates
+        );
+        if (!prisonUnlocked) {
+          candidateKey = '4,0:albion_prison_gate';
+          candidateText = '[A] EXAMINE PRISON GATE';
+        }
       } else if (!state.unlockedGates[effectiveRoom] && !state.unlockedGates[state.room]) {
         candidateKey = `${effectiveRoom}:gate`;
         const hasKey = state.inventorySlots.some((s) => s.itemId === 'rusted_gate_key');
@@ -1426,6 +1444,14 @@ export function performDirectWorldInteraction(
   }
 
   if (currentTile === 'A' || facingTile === 'A') {
+    if (state.flags?.orc_raid_active) {
+      soundSystem.playMenuBeep();
+      ctx.say(
+        'CAMPFIRE REST IS LOCKED DURING AN ORC RAID — USE TONICS & SHIELD RECHARGE BETWEEN WAVES!'
+      );
+      notifyOrionStateChange();
+      return false;
+    }
     const wasFirstCampfireUnlit = !state.flags.first_campfire_lit;
     const isFacingCampfire = facingTile === 'A';
     const cTx = isFacingCampfire ? ax : tx;
@@ -1908,7 +1934,7 @@ export function performDirectWorldInteraction(
         { room: '2,1', x: 320, y: 248, label: 'LADY OF THE LAKE ARENA (40x30)' },
         { room: '3,0', x: 120, y: 96, label: 'MAIN BOG GATEHOUSE' },
         { room: '3,2', x: 128, y: 88, label: 'BOG THRESHOLD CAMPFIRE & DUNGEON' },
-        { room: '4,0', x: 72, y: 72, label: 'CAMELOT BORDER TOWN' },
+        { room: '4,0', x: 312, y: 264, label: 'CAMELOT BORDER TOWN' },
       ];
       const nextIdx = Number(state.flags.cheat_warp_idx || 0) % warpTargets.length;
       state.flags.cheat_warp_idx = nextIdx + 1;
@@ -2130,6 +2156,27 @@ export function performDirectWorldInteraction(
       soundSystem.playMenuBeep();
       ctx.say(
         `THE ALBION INNER CITADEL GATE IS SEALED BY FOUR ROYAL CRESTS (${sealCount}/4 SOVEREIGN SEALS BROKEN: CARDUEL [8,-1], CAER-USK [8,1], TINTAGAEL [8,2] & JOYOUS GARD [9,-1]).`
+      );
+      return true;
+    }
+
+    if (effectiveRoom === '4,0' || state.room === '4,0') {
+      const prisonUnlocked = Boolean(
+        state.flags?.first_orc_party_cleared ||
+          state.unlockedGates?.['1,0'] ||
+          state.unlockedGates?.['4,0'] ||
+          state.bypassProgressionGates
+      );
+      if (prisonUnlocked) {
+        state.unlockedGates['4,0'] = true;
+        soundSystem.playPowerup();
+        ctx.say('THE ALBION PRISON PORTCULLIS STANDS UNSEALED — DESCEND SOUTH INTO THE CELLBLOCK.');
+        notifyOrionStateChange();
+        return true;
+      }
+      soundSystem.playMenuBeep();
+      ctx.say(
+        'ALBION PRISON SEALED — DEFEAT THE ORC WAR CHIEF IN EAST RAVINE [1,0] TO UNSEAL THE PRISON GATE!'
       );
       return true;
     }
@@ -2506,10 +2553,22 @@ export function executeWorldInteraction(
                         : vRole === 'npc_garrick' || vRole === 'npc_guard' || vRole === 'npc_hale'
                           ? state.flags?.bedivere_ring_choice === 'taken'
                             ? '"Hold right there, Iron Frame... what is that silver signet gleaming in your gauntlet?"'
-                            : state.flags?.border_town_raid_victory
-                              ? '"Border Town still stands because of your steel. Ask if you need the northern bog route to the Cathedral breach."'
-                              : '"Keep your weapon raised, pilot. Orc raiding bands still probe the outer palisade."'
+                            : state.flags?.bog_relic_boss_3
+                              ? '"With Mire Chieftain Gorgath defeated, the horde no longer dares assault Border Town unprovoked. Give the word anytime if you want us to sound the watch horn and draw out a raiding band."'
+                              : state.flags?.border_town_raid_victory
+                                ? '"Border Town still stands because of your steel. Ask for the northern bog route—or tell me when you want to sound the watch horn and draw out another raid."'
+                                : '"Keep your weapon raised, pilot. Orc raiding bands still probe the outer palisade."'
                           : '"Rough times out in the mire, pilot. I’ve got a few salvaged weapons and flasks laid out if you want to browse—or sell me what you’ve outgrown."';
+
+    const isBorderTownWatchNpc =
+      effectiveRoom === '4,0' &&
+      (vRole === 'npc_garrick' || vRole === 'npc_guard' || vRole === 'npc_hale');
+    const canOfferManualRaid =
+      isBorderTownWatchNpc &&
+      canTriggerManualBorderTownRaid(state) &&
+      state.flags?.bedivere_ring_choice !== 'taken' &&
+      !state.flags?.orc_raid_active &&
+      !state.flags?.border_town_raid_manual_pending;
 
     const menuOptions: Array<{ id: string; label: string }> = [];
     if (vendorProfile && vendorId) {
@@ -2518,6 +2577,12 @@ export function executeWorldInteraction(
         label: vendorProfile.isForgeSpecialist
           ? `Open ${vendorProfile.shortTitle.replace(/^\d+\.\s*/, '')} Menu`
           : 'Open Vendor Menu (Buy & Sell)',
+      });
+    }
+    if (canOfferManualRaid) {
+      menuOptions.push({
+        id: 'trigger_border_town_raid',
+        label: 'Start Orc Raid (5s Warning)',
       });
     }
     menuOptions.push({
@@ -2577,6 +2642,14 @@ export function executeWorldInteraction(
   if (currentTile === 'A' || facingTile === 'A') {
     const cx = facingTile === 'A' ? ax : tx;
     const cy = facingTile === 'A' ? ay : ty;
+    if (state.flags?.orc_raid_active) {
+      soundSystem.playMenuBeep();
+      _ctx.say(
+        'CAMPFIRE REST IS LOCKED DURING AN ORC RAID — USE TONICS & SHIELD RECHARGE BETWEEN WAVES!'
+      );
+      notifyOrionStateChange();
+      return false;
+    }
     state.flags.campfire_unlocked = true;
     state.flags.first_campfire_found = true;
     syncStateGates(state);
@@ -3030,6 +3103,23 @@ export function executeContextMenuOption(
     return true;
   }
 
+  // Border Town 5-Wave Raid Set Completion Choice Handlers
+  if (chosen.id === 'raid_continue_next_set') {
+    return continueBorderTownRaidNextSet(state, ctx);
+  }
+
+  if (chosen.id === 'raid_end_victory') {
+    return concludeBorderTownRaidVictory(state, ctx);
+  }
+
+  if (chosen.id === 'trigger_border_town_raid') {
+    return triggerManualBorderTownRaid(state, ctx);
+  }
+
+  if (chosen.id === 'trigger_border_town_raid') {
+    return triggerManualBorderTownRaid(state, ctx);
+  }
+
   // Poe Companion Choice Handlers: Accept, Decline, or Attack
   if (chosen.id === 'poe_accept') {
     state.flags = state.flags || {};
@@ -3227,6 +3317,20 @@ export function executeContextMenuOption(
           label: 'Open Vendor Menu (Buy & Sell)',
         });
       }
+      if (
+        state.room === '4,0' &&
+        (roleId === 'npc_garrick' || roleId === 'npc_guard' || roleId === 'npc_hale') &&
+        canTriggerManualBorderTownRaid(state) &&
+        npc.npcDisposition !== 'feral' &&
+        state.flags?.bedivere_ring_choice !== 'taken' &&
+        !state.flags?.orc_raid_active &&
+        !state.flags?.border_town_raid_manual_pending
+      ) {
+        replyOptions.push({
+          id: 'trigger_border_town_raid',
+          label: 'Start Orc Raid (5s Warning)',
+        });
+      }
       replyOptions.push({ id: 'leave', label: 'Close Dialogue' });
 
       state.contextMenu = {
@@ -3267,6 +3371,12 @@ export function executeContextMenuOption(
 
   if (chosen.id === 'world_map_campfire') {
     state.flags = state.flags || {};
+    if (state.flags.orc_raid_active) {
+      soundSystem.playMenuBeep();
+      ctx.say('WAYSTATION TRAVEL IS SEALED WHILE BORDER TOWN IS UNDER ORC RAID!');
+      notifyOrionStateChange();
+      return false;
+    }
     state.flags.campfire_unlocked = true;
     state.flags.first_campfire_lit = true;
     syncRoomHierarchyState(state);
@@ -3708,6 +3818,14 @@ export function startCampfireRestSequence(
   campfireY: number
 ): void {
   state.flags = state.flags || {};
+  if (state.flags.orc_raid_active) {
+    soundSystem.playMenuBeep();
+    state.toastText =
+      'CAMPFIRE REST IS LOCKED DURING AN ORC RAID — USE TONICS & SHIELD RECHARGE BETWEEN WAVES!';
+    state.toastTimer = 2.6;
+    notifyOrionStateChange();
+    return;
+  }
   state.flags.campfire_unlocked = true;
   state.flags.first_campfire_found = true;
   state.flags.first_campfire_lit = true;

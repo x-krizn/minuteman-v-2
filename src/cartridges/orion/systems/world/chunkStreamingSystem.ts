@@ -20,6 +20,7 @@ import {
   getChunkCoordsFromPx,
   getChunkDistanceFromSetPath,
   getEffectiveRoomCoord,
+  getOuterFogPenetrationDepth,
   getUnifiedBogRoomAtChunk,
   getUnifiedBogRoomAtPx,
   getUnifiedBogRoomPlacement,
@@ -439,11 +440,8 @@ function stampAuthoredRoomToChunk10x9(
     }
   }
 
-  // For '3,0' (Border Town South Gate), ensure Rusted Gate ('G') seals both the South and East exit borders until unlocked
+  // For '3,0' (Border Town North Road Gate), ensure Rusted Gate ('G') seals the South exit border into Border Town until unlocked
   if (placement.roomCoord === '3,0') {
-    for (let r = 4; r <= 13; r++) {
-      block[r][blockCols - 1] = 'G';
-    }
     for (let c = 4; c <= 15; c++) {
       block[blockRows - 1][c] = 'G';
     }
@@ -1044,15 +1042,17 @@ export function resolveChunkBlueprint(
   );
 
   const spawns: ChunkEnemySpawnSpec[] = [];
-  const effectiveTierScore = distFromSetPath + Math.floor(Math.max(1, clvl) / 2);
+  const outerFogDepth = getOuterFogPenetrationDepth(cx, cy);
+  const isOuterFog = outerFogDepth >= 1;
+  const effectiveTierScore =
+    (isOuterFog ? outerFogDepth + 2 : 1) + Math.floor(Math.max(1, clvl) / 2);
 
   // Enforce Sanctuary Buffer Zone around Drop-Pod (-3,0) and First Campfire (0,0) with zero adjacent off-path spawns
   if (distFromSetPath >= 1 && !isNearSanctuaryRoom(cx, cy)) {
-    // Deterministic breathing-room cadence so adjacent 3x3 streamed chunks stay tactical (1-2 enemies per active chunk)
-    const shouldSpawnSquad =
-      distFromSetPath === 1
-        ? (chunkHash >>> 2) % 3 === 0
-        : (chunkHash >>> 2) % 2 === 0;
+    // Open interior Wilds stay airy and exploratory; Outer Fog perimeter spawns denser squads
+    const shouldSpawnSquad = !isOuterFog
+      ? (chunkHash >>> 2) % 3 === 0
+      : (chunkHash >>> 2) % 2 === 0;
 
     if (shouldSpawnSquad) {
       const waterTiles: Array<{ x: number; y: number }> = [];
@@ -1103,8 +1103,8 @@ export function resolveChunkBlueprint(
         return chosen;
       };
 
-      const isDeepAbyss = distFromSetPath >= 3;
-      const isVeryDeep = distFromSetPath >= 4;
+      const isDeepAbyss = outerFogDepth >= 2;
+      const isVeryDeep = outerFogDepth >= 3;
       const eliteTone = isVeryDeep ? '#f43f5e' : isDeepAbyss ? '#c084fc' : undefined;
       const dryFallback = [...openDryTiles, ...coverTiles, ...chokeTiles];
 
@@ -1113,8 +1113,8 @@ export function resolveChunkBlueprint(
       const hasStoneChoke = chokeTiles.length >= 4;
 
       if (hasRichWater && (effectiveTierScore >= 3 || (chunkHash & 1) === 0)) {
-        // 1. Wurm Marsh Ambush: Bog Wurm (or solo rare deep Queen) directly on '~' + Crawler flanker on dry cover (max 2)
-        const isDeepQueen = distFromSetPath >= 5 && (chunkHash >>> 4) % 5 === 0;
+        // 1. Wurm Marsh Ambush: Bog Wurm (or solo rare deep Queen in Outer Fog) directly on '~' + Crawler flanker on dry cover (max 2)
+        const isDeepQueen = outerFogDepth >= 3 && (chunkHash >>> 4) % 5 === 0;
         const t1 = pickTile(waterTiles, dryFallback, 1);
         if (t1) {
           spawns.push({
@@ -1247,7 +1247,7 @@ export function getActiveChunkLandmarkLabel(state: OrionState): string | null {
   if (isDeepFogDungeonChunk(seed, cx, cy)) {
     return 'Sunken Ruin Sanctum';
   }
-  return 'Off-Path Wilds';
+  return getOuterFogPenetrationDepth(cx, cy) > 0 ? 'Outer Æther Fog' : 'Belldor Wilds';
 }
 
 /**
@@ -1423,19 +1423,17 @@ function spawnChunkInitialEnemies(
   const startRow = cy * CHUNK_ROWS;
   const metrics = computeChunkFogMetrics(state, cx, cy);
 
-  // Scale enemy stats by Off-Path Fog Intensity and Soft-Cap Over-Depth
-  const statMult =
-    metrics.distFromSetPath === 0
-      ? 1.0
-      : 1 + metrics.fogIntensity * 0.34 + metrics.overDepth * 0.28;
-  const dmgMult =
-    metrics.distFromSetPath === 0
-      ? 1.0
-      : 1 + metrics.fogIntensity * 0.22 + metrics.overDepth * 0.18;
-  const speedMult =
-    metrics.distFromSetPath === 0
-      ? 1.0
-      : 1 + Math.min(0.35, metrics.fogIntensity * 0.08);
+  // Scale enemy stats strictly inside the Outer Aether Fog Perimeter (open interior Wilds stay unscaled)
+  const hasFogScaling = metrics.fogIntensity > 0;
+  const statMult = !hasFogScaling
+    ? 1.0
+    : 1 + metrics.fogIntensity * 0.34 + metrics.overDepth * 0.28;
+  const dmgMult = !hasFogScaling
+    ? 1.0
+    : 1 + metrics.fogIntensity * 0.22 + metrics.overDepth * 0.18;
+  const speedMult = !hasFogScaling
+    ? 1.0
+    : 1 + Math.min(0.35, metrics.fogIntensity * 0.08);
 
   for (let i = 0; i < blueprint.spawns.length; i++) {
     const spec = blueprint.spawns[i];
@@ -1463,13 +1461,13 @@ function spawnChunkInitialEnemies(
       ...(spec.name ? { name: spec.name } : {}),
       ...(spec.emissiveColor ? { emissiveColor: spec.emissiveColor } : {}),
       spawnKey: enemySpawnKey,
-      fogDepth: metrics.distFromSetPath,
+      fogDepth: metrics.outerFogDepth,
       fogIntensity: metrics.fogIntensity,
       isAbyssElite,
       isDungeonGuardian: Boolean(spec.isDungeonGuardian),
     });
 
-    if (spawned && metrics.distFromSetPath > 0) {
+    if (spawned && hasFogScaling) {
       spawned.shields.maxCapacity = Math.round(
         spawned.shields.maxCapacity * statMult * eliteMult
       );

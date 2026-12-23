@@ -123,6 +123,7 @@ import {
   updateCampfireRestSequence,
   updateChunkedRoomStreaming,
 } from './worldSystem';
+import { abortBorderTownRaidOnDefeat } from './entitySystem';
 
 // ─── 1. REACTIVE STATE STORE & PERSISTENCE ───────────────────────────────────
 
@@ -798,6 +799,100 @@ export function saveOrionGame(state: OrionState): boolean {
 }
 
 /**
+ * Validates a loaded pilot's coordinates when resuming inside Camelot Border Town (`4,0`).
+ * If a legacy save overlaps a newly placed solid wall, pillar, cistern, or locked portcullis tile,
+ * safely relocates the pilot onto the open Central Campfire Plaza (`312, 264`).
+ */
+export function ensureSafeBorderTownSpawn(
+  state: OrionState,
+  rooms?: Record<string, string[]> | null
+): boolean {
+  if (state.room !== '4,0') return false;
+  const grid = rooms?.['4,0'];
+  if (!grid || grid.length === 0) return false;
+  const { cols, rows } = getRoomDimensions(grid);
+  const tx = Math.floor(state.x / TILE_SIZE);
+  const ty = Math.floor(state.y / TILE_SIZE);
+  const outOfBounds = tx < 0 || tx >= cols || ty < 0 || ty >= rows;
+  const ch = outOfBounds ? '#' : grid[ty]?.[tx] || '.';
+  const tileDef = getTileDefinition(ch, state.biomeId);
+  const isBlocked =
+    outOfBounds ||
+    ch === '~' ||
+    (tileDef.checkSolid ? tileDef.checkSolid(state, '4,0', tx, ty) : Boolean(tileDef.solid));
+  if (isBlocked) {
+    state.x = 312;
+    state.y = 264;
+    if (state.poeCompanion) {
+      state.poeCompanion.x = 302;
+      state.poeCompanion.y = 254;
+    }
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Validates a loaded pilot's coordinates when resuming on the Unified Bog Grid (`-3,-1`).
+ * If a legacy save lands on a solid obstacle, locked gate, or corrosive mire after the Belldor Outskirts
+ * layout realignment, snaps to the nearest dry walkable tile or safely relocates to Central Spawn (`-3,0`).
+ */
+export function ensureSafeBogExpanseSpawn(
+  state: OrionState,
+  rooms?: Record<string, string[]> | null
+): boolean {
+  if (state.room !== SUNKEN_BOG_EXPANSE_ROOM_ID) return false;
+  const grid = rooms?.[SUNKEN_BOG_EXPANSE_ROOM_ID];
+  if (!grid || grid.length === 0) return false;
+  const { cols, rows } = getRoomDimensions(grid);
+  const tx = Math.floor(state.x / TILE_SIZE);
+  const ty = Math.floor(state.y / TILE_SIZE);
+
+  const isTileBlocked = (x: number, y: number): boolean => {
+    if (x < 0 || x >= cols || y < 0 || y >= rows) return true;
+    const ch = grid[y]?.[x] || '#';
+    if (ch === '~' || ch === '#' || ch === 'G') return true;
+    const tileDef = getTileDefinition(ch, state.biomeId);
+    return tileDef.checkSolid
+      ? tileDef.checkSolid(state, SUNKEN_BOG_EXPANSE_ROOM_ID, x, y)
+      : Boolean(tileDef.solid);
+  };
+
+  if (!isTileBlocked(tx, ty)) return false;
+
+  // Prefer a nearby dry walkable tile within 3 tiles before falling back to Central Spawn (-3,0)
+  for (let radius = 1; radius <= 3; radius++) {
+    for (let dy = -radius; dy <= radius; dy++) {
+      for (let dx = -radius; dx <= radius; dx++) {
+        if (Math.abs(dx) !== radius && Math.abs(dy) !== radius) continue;
+        const nx = tx + dx;
+        const ny = ty + dy;
+        if (!isTileBlocked(nx, ny)) {
+          state.x = nx * TILE_SIZE + 8;
+          state.y = ny * TILE_SIZE + 8;
+          if (state.poeCompanion) {
+            state.poeCompanion.x = state.x - 10;
+            state.poeCompanion.y = state.y - 10;
+          }
+          return true;
+        }
+      }
+    }
+  }
+
+  const safeSpawn = getBogStartingClearingSpawnPx();
+  state.x = safeSpawn.x;
+  state.y = safeSpawn.y;
+  state.rx = safeSpawn.rx;
+  state.ry = safeSpawn.ry;
+  if (state.poeCompanion) {
+    state.poeCompanion.x = state.x - 10;
+    state.poeCompanion.y = state.y - 10;
+  }
+  return true;
+}
+
+/**
  * Executes `loadOrionGame` (load orion game) in `playerSystem.ts`.
  */
 export function loadOrionGame(state: OrionState): boolean {
@@ -809,8 +904,12 @@ export function loadOrionGame(state: OrionState): boolean {
     state.atTitleMenu = false;
     syncRoomHierarchyState(state);
     const roomsRef = getOrionRoomsRef();
+    ensureSafeBorderTownSpawn(state, roomsRef);
     if (roomsRef) {
       spawnRoomEnemies(roomsRef, state);
+      if (ensureSafeBogExpanseSpawn(state, roomsRef)) {
+        spawnRoomEnemies(roomsRef, state);
+      }
     }
     syncStateGates(state);
     notifyOrionStateChange();
@@ -834,8 +933,12 @@ export function loadPilotFromRoster(state: OrionState, pilotId: string): boolean
     localStorage.setItem(ORION_ACTIVE_SAVE_KEY, target.savedDataJson);
     syncRoomHierarchyState(state);
     const roomsRef = getOrionRoomsRef();
+    ensureSafeBorderTownSpawn(state, roomsRef);
     if (roomsRef) {
       spawnRoomEnemies(roomsRef, state);
+      if (ensureSafeBogExpanseSpawn(state, roomsRef)) {
+        spawnRoomEnemies(roomsRef, state);
+      }
     }
     syncStateGates(state);
     notifyOrionStateChange();
@@ -2616,11 +2719,6 @@ export const THERMAL_LOCKOUT_DURATION_SEC = 2.6;
 export const THERMAL_LOCKOUT_CLEAR_HEAT_PCT = 0.35;
 
 /**
- * Heat fraction (`60%`) at which the pilot enters the Running Hot warning band.
- */
-export const THERMAL_RUNNING_HOT_PCT = 0.6;
-
-/**
  * Returns `true` when the pilot's reactor is currently in Thermal Lockout (skills and boost locked, basic tempo slowed).
  */
 export function isPlayerThermallyLocked(state: OrionState): boolean {
@@ -3804,6 +3902,10 @@ export function updatePlayerSystem(
 
   // Check player defeat: Frame Integrity collapses -> Choose Respawn at Active Local Shrine or Last Campfire (or reboot directly at Campfire if no local Shrine is active)
   if (state.frame.integrity <= 0) {
+    const fellDuringBorderTownRaid = Boolean(state.flags?.orc_raid_active);
+    if (fellDuringBorderTownRaid) {
+      abortBorderTownRaidOnDefeat(state);
+    }
     if (isActiveShrineValidForCurrentArea(state) && state.activeShrineAnchor) {
       if (state.contextMenu?.targetType !== 'respawn_choice') {
         recordPlayerDeathInPilotStats(state);
@@ -3865,7 +3967,9 @@ export function updatePlayerSystem(
       rooms,
       state,
       combatCtx,
-      'FRAME DESTROYED · PILOT REBOOTED AT LAST CAMPFIRE WAYSTATION'
+      fellDuringBorderTownRaid
+        ? 'FRAME DESTROYED · RAID ENDED — EARNED LOOT KEPT & TOWN LAMPS RELIT'
+        : 'FRAME DESTROYED · PILOT REBOOTED AT LAST CAMPFIRE WAYSTATION'
     );
     return false;
   }
@@ -4085,9 +4189,13 @@ export function updatePlayerSystem(
       executeContextMenuOption(rooms, state, combatCtx);
       notifyOrionStateChange();
     } else if (p.b) {
-      state.contextMenu = null;
-      soundSystem.playMenuBeep();
-      notifyOrionStateChange();
+      if (state.contextMenu.targetType === 'raid_decision') {
+        soundSystem.playMenuBeep();
+      } else {
+        state.contextMenu = null;
+        soundSystem.playMenuBeep();
+        notifyOrionStateChange();
+      }
     }
     updateParticles(state, dt);
     return true;

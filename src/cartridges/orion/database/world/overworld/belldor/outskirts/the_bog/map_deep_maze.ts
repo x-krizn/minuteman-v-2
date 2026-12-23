@@ -39,17 +39,17 @@ export const mapDeepBogMaze: MapDefinition = {
       coord: '1,1',
       globalRoomId: 'global_sinkhole_bridge',
       biomeId: 'belldor_bog',
-      title: 'Submerged Causeway (East Pocket)',
-      bannerTitle: 'SUBMERGED CAUSEWAY · EASTERN MIRE POCKET',
-      chunkPlacement: { rx: 1, ry: 1, startCx: 30, startCy: 30, chunksW: 2, chunksH: 2 },
+      title: 'Submerged Causeway (South Wilds Pocket)',
+      bannerTitle: 'SUBMERGED CAUSEWAY · SOUTH WILDS POCKET',
+      chunkPlacement: { rx: 1, ry: 1, startCx: 32, startCy: 40, chunksW: 2, chunksH: 2 },
     },
     {
       coord: '2,-1',
       globalRoomId: 'global_marsh_crossing',
       biomeId: 'belldor_bog',
       title: 'Northern Reed Hollow',
-      bannerTitle: 'NORTHERN REED HOLLOW · NORTHERN BOG EDGE',
-      chunkPlacement: { rx: 2, ry: -1, startCx: 28, startCy: 7, chunksW: 2, chunksH: 2 },
+      bannerTitle: 'NORTHERN REED HOLLOW · NORTHERN WILDS EDGE',
+      chunkPlacement: { rx: 2, ry: -1, startCx: 38, startCy: 8, chunksW: 2, chunksH: 2 },
     },
   ],
   connectedMapIds: [
@@ -122,7 +122,7 @@ export const room20DeepBogMaze: RoomDefinition = {
     W: { targetKeyCoord: '1,0', routeTotal: 0 },
     S: { targetKeyCoord: '3,-1', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 2, ry: 0, startCx: 54, startCy: 28, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 2, ry: 0, startCx: 54, startCy: 38, chunksW: 2, chunksH: 2 },
   grid: [
     ',,,,,,..::::..,,,,',
     ',,,~~~~,,,,~~~~,,,',
@@ -176,7 +176,7 @@ export const room22DrownedLakeCauseway: RoomDefinition = {
     W: { targetKeyCoord: '5,0', routeTotal: 0 },
     E: { targetKeyCoord: '-3,0', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 2, ry: 2, startCx: 22, startCy: 26, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 2, ry: 2, startCx: 16, startCy: 25, chunksW: 2, chunksH: 2 },
   grid: [
     '#######::::#######',
     '#:..::~~~..~W~~~,#',
@@ -229,7 +229,7 @@ export const room02SunkenBellTowerSteps: RoomDefinition = {
     E: { targetKeyCoord: 'bog_tris_d2', routeTotal: 0 },
     S: { targetKeyCoord: 'bog_tris_d4', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 0, ry: 2, startCx: 6, startCy: 19, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 0, ry: 2, startCx: 8, startCy: 15, chunksW: 2, chunksH: 2 },
   grid: [
     '######::::######',
     '#,,P,#::::#,P,,#',
@@ -300,7 +300,7 @@ export const room12DrownedCloisterSanctum: RoomDefinition = {
   routes: {
     W: { targetKeyCoord: 'bog_tris_d6', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 1, ry: 2, startCx: 15, startCy: 21, chunksW: 3, chunksH: 3 },
+  chunkPlacement: { rx: 1, ry: 2, startCx: 17, startCy: 17, chunksW: 3, chunksH: 3 },
   grid: [
     '############################',
     '#,,P,~~~~::::::::::~~~~,P,,#',
@@ -391,7 +391,7 @@ export const room2Neg2MistFenLeviathanBasin: RoomDefinition = {
   routes: {
     W: { targetKeyCoord: 'bog_bors_d6', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 2, ry: -2, startCx: 20, startCy: 3, chunksW: 3, chunksH: 3 },
+  chunkPlacement: { rx: 2, ry: -2, startCx: 35, startCy: 5, chunksW: 3, chunksH: 3 },
   grid: [
     '############################',
     '#,,P,~~~~::::::::::~~~~,P,,#',
@@ -457,10 +457,10 @@ export const room3Neg2FenWatchBridge: RoomDefinition = {
     equipmentDropChance: 0.5,
   },
   routes: {
-    E: { targetKeyCoord: '0,0', routeTotal: 0 },
+    W: { targetKeyCoord: 'bog_tris_p4', routeTotal: 0 },
     S: { targetKeyCoord: '2,2', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 3, ry: -2, startCx: 22, startCy: 22, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 3, ry: -2, startCx: 16, startCy: 21, chunksW: 2, chunksH: 2 },
   grid: [
     ',,,,,..::::..,,,',
     ',,,P,~~~~~~,P,,,',
@@ -606,7 +606,7 @@ export const room3Neg1BogLoopHollow: RoomDefinition = {
   routes: {
     N: { targetKeyCoord: '2,0', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 3, ry: -1, startCx: 54, startCy: 31, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 3, ry: -1, startCx: 54, startCy: 41, chunksW: 2, chunksH: 2 },
   grid: [
     ',,,,,..::::..,,,',
     ',,,~~~~,,~~~~,,,',
@@ -664,7 +664,7 @@ export const room30BogExitPerimeter: RoomDefinition = {
     N: { targetKeyCoord: '3,2', routeTotal: 0 },
     S: { targetKeyCoord: '4,0', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 3, ry: 0, startCx: 27, startCy: 33, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 3, ry: 0, startCx: 27, startCy: 40, chunksW: 2, chunksH: 2 },
   grid: [
     '#######::::#######',
     '#,,,..::::::..:::#',
@@ -696,7 +696,7 @@ export const room32BogDungeonCampfire: RoomDefinition = {
   biomeId: 'belldor_bog',
   title: 'South Bog Path Waymarker',
   bannerTitle: 'SOUTH BOG PATH · BORDER TOWN APPROACH',
-  landmarkLabel: 'SOUTH BOG SPINE · NORTH TO DROPSITE · SOUTH TO BORDER TOWN',
+  landmarkLabel: 'SOUTH BOG LANE · NORTH: SPAWN · EAST: RAID CAMP · SOUTH: BORDER TOWN NORTH GATE',
   cols: 18,
   rows: 13,
   lighting: {
@@ -720,8 +720,10 @@ export const room32BogDungeonCampfire: RoomDefinition = {
   routes: {
     N: { targetKeyCoord: '-3,0', routeTotal: 0 },
     S: { targetKeyCoord: '3,0', routeTotal: 0 },
+    E: { targetKeyCoord: 'bog_raid_camp', routeTotal: 0 },
+    W: { targetKeyCoord: '0,1', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 3, ry: 2, startCx: 27, startCy: 30, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 3, ry: 2, startCx: 27, startCy: 33, chunksW: 2, chunksH: 2 },
   grid: [
     ',,,,,,..::::..,,,,',
     ',,,P,::::::::,P,,,',

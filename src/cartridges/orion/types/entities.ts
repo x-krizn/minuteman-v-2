@@ -128,6 +128,8 @@ export interface EnemyEntity {
   attackAngle?: number;
   hasStruckThisAttack?: boolean;
   spawnKey?: string;
+  /** True if this enemy is a runtime boss (such as a Border Town Wave 5 Raid Boss) */
+  isBoss?: boolean;
   /** True if this enemy is a max-depth Æther Fog Boss whose defeat clears the fog and returns the pilot to the main path */
   isFogBoss?: boolean;
   /** Æther Fog depth (1 .. clvl + 1) or Off-Path chunk distance where this enemy was spawned, used for loot/gem drop scaling */
@@ -208,6 +210,14 @@ export interface EnemyEntity {
   recentDamageTimer?: number;
   /** Last observed sum of Shield + Armor + Frame used to detect any incoming damage for heal-channel interruption */
   lastTrackedDefenseTotal?: number;
+  /** Remaining seconds an Orc raider stays locked onto the player after taking damage or entering close range */
+  raidPlayerAggroTimer?: number;
+  /** Cached tile-grid BFS waypoints for navigating around buildings, lamps, and doorways */
+  cachedPathWaypoints?: Array<{ tx: number; ty: number }>;
+  /** Target room+tile cache key for invalidating cachedPathWaypoints */
+  cachedPathTargetKey?: string;
+  /** Remaining cooldown seconds before recomputing cachedPathWaypoints */
+  cachedPathTimer?: number;
 }
 
 /**

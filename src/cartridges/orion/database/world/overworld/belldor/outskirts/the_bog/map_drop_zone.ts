@@ -43,31 +43,31 @@ export const mapBogDropZone: MapDefinition = {
       biomeId: 'belldor_bog',
       title: 'Southern Mud Causeway (West Pocket)',
       bannerTitle: 'SOUTHERN MUD CAUSEWAY · WESTERN MIRE POCKET',
-      chunkPlacement: { rx: 0, ry: 1, startCx: 24, startCy: 30, chunksW: 2, chunksH: 2 },
+      chunkPlacement: { rx: 0, ry: 1, startCx: 23, startCy: 33, chunksW: 2, chunksH: 2 },
     },
   ],
   connectedMapIds: ['map_deep_bog_maze', 'map_bog_chunked_expanse', 'global_wetland_expanse_map'],
   zoneFeatures: [
     {
-      name: 'Dropsite Clearing (Spacious Dry Sanctuary · N to Campfire · E to East Ravine · W to Cathedral · S to Border Town)',
+      name: 'Dropsite Clearing (Central Spawn · W to Courtyard/Cathedral · E to Campfire · S to Bog & Town)',
       status: 'LOCKED',
       coord: '-3,0',
     },
-    { name: 'Sunken Reliquary Trail (East of Bedivere Camp · 4 rooms)', status: 'LOCKED', coord: '-2,0' },
+    { name: 'Sunken Reliquary Trail (East of Bedivere-Campfire Corridor · 4 rooms)', status: 'LOCKED', coord: '-2,0' },
     {
-      name: 'Sunken Reliquary Mini-Dungeon (6 Rooms + Large Boss Arena · Sir Percival · Knight Relic I)',
+      name: 'Sunken Reliquary Mini-Dungeon (Far East · 6 Rooms + Boss Arena · Sir Percival · Knight Relic I)',
       status: 'LOCKED',
       coord: '-1,2',
     },
-    { name: 'Bog Campfire Waystation (North of Dropsite · 2nd Rest Spawns The Poe)', status: 'LOCKED', coord: '0,0' },
-    { name: 'Bog Lantern Crossing (North Bog Path Place-Marker)', status: 'LOCKED', coord: '0,-2' },
+    { name: 'Bog Campfire Waystation (East of Spawn · N to Bedivere/Reliquary · S to Overlook)', status: 'LOCKED', coord: '0,0' },
+    { name: 'Bog Lantern Crossing (Eastern Corridor between Campfire & Bedivere)', status: 'LOCKED', coord: '0,-2' },
     {
-      name: 'East Ravine Orc Outpost (4-Room Trail + 6 Rooms + Large Boss Arena · Orc War Chief · Gates Albion Prison)',
+      name: 'Ravine Orc Outpost (Southeast · 4-Room Trail + 6 Rooms + Boss Arena · Orc War Chief · Gates Albion Prison)',
       status: 'LOCKED',
       coord: '1,0',
     },
     {
-      name: "Bedivere's Camp (North Bog Spine · Bedivere's List & Bedivere's Ring)",
+      name: "Bedivere's Camp (North-Right · West to Upper Corridor · South to Reliquary & Campfire)",
       status: 'LOCKED',
       coord: '1,-1',
     },
@@ -135,7 +135,7 @@ export const roomDropPodCrater: RoomDefinition = {
   biomeId: 'belldor_bog',
   title: 'Dropsite Clearing (Dry Sanctuary Pad)',
   bannerTitle: 'DROPSITE · DRY SANCTUARY PAD',
-  landmarkLabel: 'DROPSITE SANCTUARY (N: BOG CAMPFIRE · E: EAST RAVINE · W: CATHEDRAL · S: BOG PATH)',
+  landmarkLabel: 'CENTRAL SPAWN (N: WILDS & SUPPLY CAMP · W: COURTYARD/CATHEDRAL · E: CAMPFIRE · S: BOG & TOWN)',
   cols: 26,
   rows: 22,
   lighting: {
@@ -151,12 +151,12 @@ export const roomDropPodCrater: RoomDefinition = {
     equipmentDropChance: 0.35,
   },
   routes: {
-    N: { targetKeyCoord: '0,0', routeTotal: 0 },
-    E: { targetKeyCoord: 'bog_orc_p1', routeTotal: 0 },
+    N: { targetKeyCoord: 'bog_supply_camp', routeTotal: 0 },
+    E: { targetKeyCoord: '0,0', routeTotal: 0 },
     W: { targetKeyCoord: '2,2', routeTotal: 0 },
     S: { targetKeyCoord: '3,2', routeTotal: 0 },
   },
-  chunkPlacement: { rx: -3, ry: 0, startCx: 27, startCy: 26, chunksW: 3, chunksH: 3 },
+  chunkPlacement: { rx: -3, ry: 0, startCx: 27, startCy: 25, chunksW: 3, chunksH: 3 },
   grid: [
     '~~~~~~~~~~::::::~~~~~~~~~~',
     '~~~~~~~~~~::::::~~~~~~~~~~',
@@ -212,10 +212,10 @@ export const roomDownedTreesWest: RoomDefinition = {
     equipmentDropChance: 0.4,
   },
   routes: {
-    W: { targetKeyCoord: '1,-1', routeTotal: 0 },
+    W: { targetKeyCoord: '0,-1', routeTotal: 0 },
     E: { targetKeyCoord: '-1,0', routeTotal: 0 },
   },
-  chunkPlacement: { rx: -2, ry: 0, startCx: 32, startCy: 11, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: -2, ry: 0, startCx: 41, startCy: 16, chunksW: 2, chunksH: 2 },
   grid: [
     ',,,,~~,,,,~~,,,,',
     ',~~~P~~~~~~P~~~,',
@@ -259,7 +259,7 @@ export const roomDownedTreesEast: RoomDefinition = {
     W: { targetKeyCoord: '-2,0', routeTotal: 0 },
     E: { targetKeyCoord: 'bog_perc_p3', routeTotal: 0 },
   },
-  chunkPlacement: { rx: -1, ry: 0, startCx: 37, startCy: 11, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: -1, ry: 0, startCx: 44, startCy: 16, chunksW: 2, chunksH: 2 },
   grid: [
     ',,,,,,....,,,,,,',
     ',,,~~~~,,~~~~,,,',
@@ -312,7 +312,7 @@ export const roomNeg21FallenRootHollow: RoomDefinition = {
     W: { targetKeyCoord: 'bog_perc_d4', routeTotal: 0 },
     S: { targetKeyCoord: 'bog_perc_d6', routeTotal: 0 },
   },
-  chunkPlacement: { rx: -2, ry: 1, startCx: 45, startCy: 14, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: -2, ry: 1, startCx: 48, startCy: 19, chunksW: 2, chunksH: 2 },
   grid: [
     '################',
     '#~~P~~~::~~~P~~#',
@@ -365,7 +365,7 @@ export const roomNeg11RottingTimberApproach: RoomDefinition = {
     W: { targetKeyCoord: '-2,1', routeTotal: 0 },
     S: { targetKeyCoord: 'bog_perc_d3', routeTotal: 0 },
   },
-  chunkPlacement: { rx: -1, ry: 1, startCx: 48, startCy: 14, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: -1, ry: 1, startCx: 51, startCy: 19, chunksW: 2, chunksH: 2 },
   grid: [
     '######::::######',
     '#,,P,#::::#,P,,#',
@@ -435,7 +435,7 @@ export const roomNeg12TimberGoliathLair: RoomDefinition = {
   routes: {
     N: { targetKeyCoord: 'bog_perc_d6', routeTotal: 0 },
   },
-  chunkPlacement: { rx: -1, ry: 2, startCx: 45, startCy: 20, chunksW: 3, chunksH: 3 },
+  chunkPlacement: { rx: -1, ry: 2, startCx: 48, startCy: 25, chunksW: 3, chunksH: 3 },
   grid: [
     '###::::::::::::#############',
     '#,,::::::::::::~~,,,,~~,,P,#',
@@ -486,7 +486,7 @@ export const room00DropPodCrater: RoomDefinition = {
   biomeId: 'belldor_bog',
   title: 'Bog Campfire',
   bannerTitle: 'BOG CAMPFIRE · WAYSTATION SANCTUARY',
-  landmarkLabel: 'WAYSTATION HEARTH (SOUTH TO DROPSITE · NORTH TO BOG PATH · WEST TO CATHEDRAL)',
+  landmarkLabel: 'EAST-CENTER WAYSTATION (WEST: SPAWN · NORTH: BEDIVERE & RELIQUARY · SOUTH: OVERLOOK)',
   cols: 16,
   rows: 12,
   lighting: {
@@ -502,11 +502,11 @@ export const room00DropPodCrater: RoomDefinition = {
     equipmentDropChance: 0.5,
   },
   routes: {
-    S: { targetKeyCoord: '-3,0', routeTotal: 0 },
+    W: { targetKeyCoord: '-3,0', routeTotal: 0 },
     N: { targetKeyCoord: '0,-2', routeTotal: 0 },
-    W: { targetKeyCoord: '3,-2', routeTotal: 0 },
+    S: { targetKeyCoord: 'bog_overlook', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 0, ry: 0, startCx: 28, startCy: 22, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 0, ry: 0, startCx: 38, startCy: 25, chunksW: 2, chunksH: 2 },
   grid: [
     ',,,,,..::::..,,,',
     ',,,,P..::::..P,,',
@@ -549,9 +549,9 @@ export const room0Neg1RuinBranch: RoomDefinition = {
   routes: {
     S: { targetKeyCoord: '0,-2', routeTotal: 0 },
     N: { targetKeyCoord: '1,-1', routeTotal: 0 },
-    W: { targetKeyCoord: 'bog_tris_p1', routeTotal: 0 },
+    E: { targetKeyCoord: '-2,0', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 0, ry: -1, startCx: 28, startCy: 16, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 0, ry: -1, startCx: 38, startCy: 16, chunksW: 2, chunksH: 2 },
   grid: [
     ',,,,,..::::..,,,',
     ',::::..::::..::,',
@@ -602,7 +602,7 @@ export const room0Neg2PoeLanternSanctuary: RoomDefinition = {
     S: { targetKeyCoord: '0,0', routeTotal: 0 },
     N: { targetKeyCoord: '0,-1', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 0, ry: -2, startCx: 28, startCy: 19, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 0, ry: -2, startCx: 38, startCy: 20, chunksW: 2, chunksH: 2 },
   grid: [
     ',,,,,..::::..,,,',
     ',:::P::::::P:::,',
@@ -670,7 +670,7 @@ export const room10SunkenPylonTrail: RoomDefinition = {
     W: { targetKeyCoord: 'bog_orc_d4', routeTotal: 0 },
     E: { targetKeyCoord: '2,0', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 1, ry: 0, startCx: 50, startCy: 28, chunksW: 3, chunksH: 3 },
+  chunkPlacement: { rx: 1, ry: 0, startCx: 50, startCy: 38, chunksW: 3, chunksH: 3 },
   grid: [
     '###GGGGGGGGGGGG#############',
     '#,,::::::::::::,,P,,,,,,P,,#',
@@ -722,7 +722,7 @@ export const room1Neg1BedivereCamp: RoomDefinition = {
   biomeId: 'belldor_bog',
   title: "Bedivere's Camp",
   bannerTitle: "BEDIVERE'S CAMP · NORTH BOG SPINE",
-  landmarkLabel: "BEDIVERE'S LIST & SIGNET RING (WEST: WATCHTOWER · EAST: RELIQUARY · SOUTH: BOG PATH)",
+  landmarkLabel: "BEDIVERE'S CAMP (WEST: UPPER CORRIDOR & KEEP · SOUTH: RELIQUARY & CAMPFIRE)",
   cols: 16,
   rows: 12,
   lighting: {
@@ -739,10 +739,10 @@ export const room1Neg1BedivereCamp: RoomDefinition = {
   },
   routes: {
     S: { targetKeyCoord: '0,-1', routeTotal: 0 },
-    E: { targetKeyCoord: '-2,0', routeTotal: 0 },
     W: { targetKeyCoord: 'bog_bors_p1', routeTotal: 0 },
+    N: { targetKeyCoord: '2,-1', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 1, ry: -1, startCx: 28, startCy: 11, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 1, ry: -1, startCx: 38, startCy: 12, chunksW: 2, chunksH: 2 },
   grid: [
     ',,,,,..::::..,,,',
     ',,,P,::::::,P,,,',

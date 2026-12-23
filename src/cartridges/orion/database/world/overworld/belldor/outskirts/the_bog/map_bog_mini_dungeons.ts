@@ -31,23 +31,24 @@ export const roomBogOrcPath1: RoomDefinition = {
     playerVisionRadiusPx: 84,
   },
   routes: {
-    W: { targetKeyCoord: '-3,0', routeTotal: 0 },
+    N: { targetKeyCoord: 'bog_raid_camp', routeTotal: 0 },
     E: { targetKeyCoord: 'bog_orc_p2', routeTotal: 0 },
+    S: { targetKeyCoord: '1,1', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 10, ry: 0, startCx: 32, startCy: 26, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 10, ry: 0, startCx: 32, startCy: 36, chunksW: 2, chunksH: 2 },
   grid: [
-    ',,,,~~~~,,,,~~~~',
-    ',,,P~~~~,,,,P~~~',
-    ',,~~~..::::..~~~',
-    ',,~~..s::::...~~',
-    ',,..::P::::P::..',
-    '::::::::::::::::',
-    '::::::::::::::::',
-    ',,..::P::::P::..',
-    ',,~~...::::s..~~',
-    ',,~~~..::::..~~~',
-    ',,,P~~~~,,,,P~~~',
-    ',,,,~~~~,,,,~~~~',
+    ',,,,~~::::~~,,,,',
+    ',,,P~~::::~~P,,,',
+    ',,~~~.::::..~~~,',
+    ',,~~..s:::...~~,',
+    ',,..::P:::P::...',
+    ',,..::::::::::::',
+    ',,..::::::::::::',
+    ',,..::P:::P::...',
+    ',,~~..::::s..~~,',
+    ',,~~~.::::..~~~,',
+    ',,,P~~::::~~P,,,',
+    ',,,,~~::::~~,,,,',
   ],
 };
 
@@ -78,7 +79,7 @@ export const roomBogOrcPath2: RoomDefinition = {
     W: { targetKeyCoord: 'bog_orc_p1', routeTotal: 0 },
     E: { targetKeyCoord: 'bog_orc_p3', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 11, ry: 0, startCx: 35, startCy: 26, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 11, ry: 0, startCx: 35, startCy: 36, chunksW: 2, chunksH: 2 },
   grid: [
     ',,,~~~~~~,,~~~~,',
     ',,P~~~~~~..~~~P,',
@@ -119,14 +120,15 @@ export const roomBogOrcPath3: RoomDefinition = {
     playerVisionRadiusPx: 82,
   },
   routes: {
+    N: { targetKeyCoord: 'bog_overlook', routeTotal: 0 },
     W: { targetKeyCoord: 'bog_orc_p2', routeTotal: 0 },
     E: { targetKeyCoord: 'bog_orc_p4', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 12, ry: 0, startCx: 38, startCy: 26, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 12, ry: 0, startCx: 38, startCy: 36, chunksW: 2, chunksH: 2 },
   grid: [
-    ',,,,~~~~~~,,,,,,',
-    ',,P,~~~::~~~,P,,',
-    ',,~~..o::...~~,,',
+    ',,,,~~::::~~,,,,',
+    ',,P,~~::::~~,P,,',
+    ',,~~.o::::..~~,,',
     ',,;;.##::##.;;,,',
     ',,.....::.....,,',
     ':::::::P::::::::',
@@ -166,7 +168,7 @@ export const roomBogOrcPath4: RoomDefinition = {
     W: { targetKeyCoord: 'bog_orc_p3', routeTotal: 0 },
     E: { targetKeyCoord: 'bog_orc_d1', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 13, ry: 0, startCx: 41, startCy: 26, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 13, ry: 0, startCx: 41, startCy: 36, chunksW: 2, chunksH: 2 },
   grid: [
     ',,,,~~~~~~~~,,,,',
     ',,P,~~~::~~~,P,,',
@@ -215,7 +217,7 @@ export const roomBogOrcDng1: RoomDefinition = {
     E: { targetKeyCoord: 'bog_orc_d2', routeTotal: 0 },
     S: { targetKeyCoord: 'bog_orc_d3', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 14, ry: 0, startCx: 44, startCy: 26, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 14, ry: 0, startCx: 44, startCy: 36, chunksW: 2, chunksH: 2 },
   grid: [
     '################',
     '#,,,P..::..P,,,#',
@@ -261,7 +263,7 @@ export const roomBogOrcDng2: RoomDefinition = {
     W: { targetKeyCoord: 'bog_orc_d1', routeTotal: 0 },
     S: { targetKeyCoord: 'bog_orc_d4', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 15, ry: 0, startCx: 47, startCy: 26, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 15, ry: 0, startCx: 47, startCy: 36, chunksW: 2, chunksH: 2 },
   grid: [
     '################',
     '#,,P,~~~~~~,P,,#',
@@ -308,7 +310,7 @@ export const roomBogOrcDng3: RoomDefinition = {
     E: { targetKeyCoord: 'bog_orc_d4', routeTotal: 0 },
     S: { targetKeyCoord: 'bog_orc_d5', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 14, ry: 1, startCx: 44, startCy: 29, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 14, ry: 1, startCx: 44, startCy: 39, chunksW: 2, chunksH: 2 },
   grid: [
     '######::::######',
     '#,,P..::::..P,,#',
@@ -356,7 +358,7 @@ export const roomBogOrcDng4: RoomDefinition = {
     S: { targetKeyCoord: 'bog_orc_d6', routeTotal: 0 },
     E: { targetKeyCoord: '1,0', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 15, ry: 1, startCx: 47, startCy: 29, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 15, ry: 1, startCx: 47, startCy: 39, chunksW: 2, chunksH: 2 },
   grid: [
     '######::::######',
     '#,,P..::::..P,,#',
@@ -402,7 +404,7 @@ export const roomBogOrcDng5: RoomDefinition = {
     N: { targetKeyCoord: 'bog_orc_d3', routeTotal: 0 },
     E: { targetKeyCoord: 'bog_orc_d6', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 14, ry: 2, startCx: 44, startCy: 32, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 14, ry: 2, startCx: 44, startCy: 42, chunksW: 2, chunksH: 2 },
   grid: [
     '######::::######',
     '#,,P..::::..P,,#',
@@ -453,7 +455,7 @@ export const roomBogOrcDng6: RoomDefinition = {
     N: { targetKeyCoord: 'bog_orc_d4', routeTotal: 0 },
     W: { targetKeyCoord: 'bog_orc_d5', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 15, ry: 2, startCx: 47, startCy: 32, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 15, ry: 2, startCx: 47, startCy: 42, chunksW: 2, chunksH: 2 },
   grid: [
     '######::::######',
     '#,,P..::::..P,,#',
@@ -504,7 +506,7 @@ export const roomBogPercPath3: RoomDefinition = {
     W: { targetKeyCoord: '-1,0', routeTotal: 0 },
     E: { targetKeyCoord: 'bog_perc_p4', routeTotal: 0 },
   },
-  chunkPlacement: { rx: -10, ry: 0, startCx: 42, startCy: 11, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: -10, ry: 0, startCx: 47, startCy: 16, chunksW: 2, chunksH: 2 },
   grid: [
     ',,,,~~~~,,,,~~~~',
     ',,P,~~~~..~~P,,,',
@@ -548,7 +550,7 @@ export const roomBogPercPath4: RoomDefinition = {
     W: { targetKeyCoord: 'bog_perc_p3', routeTotal: 0 },
     S: { targetKeyCoord: '-1,1', routeTotal: 0 },
   },
-  chunkPlacement: { rx: -11, ry: 0, startCx: 48, startCy: 11, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: -11, ry: 0, startCx: 51, startCy: 16, chunksW: 2, chunksH: 2 },
   grid: [
     ',,,,~~~~~~~~,,,,',
     ',,P,~~~~~~~~,P,,',
@@ -596,7 +598,7 @@ export const roomBogPercDng3: RoomDefinition = {
     N: { targetKeyCoord: '-1,1', routeTotal: 0 },
     W: { targetKeyCoord: 'bog_perc_d6', routeTotal: 0 },
   },
-  chunkPlacement: { rx: -11, ry: 2, startCx: 48, startCy: 17, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: -11, ry: 2, startCx: 51, startCy: 22, chunksW: 2, chunksH: 2 },
   grid: [
     '######::::######',
     '#,,P..::::..P,,#',
@@ -642,7 +644,7 @@ export const roomBogPercDng4: RoomDefinition = {
     E: { targetKeyCoord: '-2,1', routeTotal: 0 },
     S: { targetKeyCoord: 'bog_perc_d5', routeTotal: 0 },
   },
-  chunkPlacement: { rx: -13, ry: 1, startCx: 42, startCy: 14, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: -13, ry: 1, startCx: 45, startCy: 19, chunksW: 2, chunksH: 2 },
   grid: [
     '################',
     '#,,P,~~~~~~,P,,#',
@@ -693,7 +695,7 @@ export const roomBogPercDng5: RoomDefinition = {
     N: { targetKeyCoord: 'bog_perc_d4', routeTotal: 0 },
     E: { targetKeyCoord: 'bog_perc_d6', routeTotal: 0 },
   },
-  chunkPlacement: { rx: -13, ry: 2, startCx: 42, startCy: 17, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: -13, ry: 2, startCx: 45, startCy: 22, chunksW: 2, chunksH: 2 },
   grid: [
     '######::::######',
     '#,,P..::::..P,,#',
@@ -741,7 +743,7 @@ export const roomBogPercDng6: RoomDefinition = {
     E: { targetKeyCoord: 'bog_perc_d3', routeTotal: 0 },
     S: { targetKeyCoord: '-1,2', routeTotal: 0 },
   },
-  chunkPlacement: { rx: -12, ry: 2, startCx: 45, startCy: 17, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: -12, ry: 2, startCx: 48, startCy: 22, chunksW: 2, chunksH: 2 },
   grid: [
     '######::::######',
     '#,,P..::::..P,,#',
@@ -784,10 +786,10 @@ export const roomBogTrisPath1: RoomDefinition = {
     playerVisionRadiusPx: 84,
   },
   routes: {
-    E: { targetKeyCoord: '0,-1', routeTotal: 0 },
+    E: { targetKeyCoord: 'bog_bell_tower', routeTotal: 0 },
     W: { targetKeyCoord: 'bog_tris_p2', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 0, ry: 10, startCx: 23, startCy: 16, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 0, ry: 10, startCx: 17, startCy: 12, chunksW: 2, chunksH: 2 },
   grid: [
     ',,,,~~~~,,,,~~~~',
     ',,,P~~~~,,,,P~~~',
@@ -831,7 +833,7 @@ export const roomBogTrisPath2: RoomDefinition = {
     E: { targetKeyCoord: 'bog_tris_p1', routeTotal: 0 },
     W: { targetKeyCoord: 'bog_tris_p3', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 0, ry: 11, startCx: 18, startCy: 16, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 0, ry: 11, startCx: 14, startCy: 12, chunksW: 2, chunksH: 2 },
   grid: [
     ',,,~~~~~~,,~~~~,',
     ',,P~~~~~~..~~~P,',
@@ -875,7 +877,7 @@ export const roomBogTrisPath3: RoomDefinition = {
     E: { targetKeyCoord: 'bog_tris_p2', routeTotal: 0 },
     W: { targetKeyCoord: 'bog_tris_p4', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 0, ry: 12, startCx: 12, startCy: 16, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 0, ry: 12, startCx: 11, startCy: 12, chunksW: 2, chunksH: 2 },
   grid: [
     ',,,,~~~~~~~~,,,,',
     ',,,P..~~~~..P,,,',
@@ -917,17 +919,18 @@ export const roomBogTrisPath4: RoomDefinition = {
   },
   routes: {
     E: { targetKeyCoord: 'bog_tris_p3', routeTotal: 0 },
+    W: { targetKeyCoord: '3,-2', routeTotal: 0 },
     S: { targetKeyCoord: '0,2', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 0, ry: 13, startCx: 6, startCy: 16, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 0, ry: 13, startCx: 8, startCy: 12, chunksW: 2, chunksH: 2 },
   grid: [
     ',,,,~~~~~~~~,,,,',
     ',,P,~~~~~~~~,P,,',
     ',,~~..::::..~~,,',
     ',,~~.o::::..~~,,',
     ',,..::P::P::::..',
-    ',,..::::::::::::',
-    ',,..::::::::::::',
+    '::::::::::::::::',
+    '::::::::::::::::',
     ',,..::P::P::..,,',
     ',,~~.s::::..~~,,',
     ',,,P..::::..P,,,',
@@ -968,7 +971,7 @@ export const roomBogTrisDng2: RoomDefinition = {
     E: { targetKeyCoord: 'bog_tris_d3', routeTotal: 0 },
     S: { targetKeyCoord: 'bog_tris_d5', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 1, ry: 14, startCx: 9, startCy: 19, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 1, ry: 14, startCx: 11, startCy: 15, chunksW: 2, chunksH: 2 },
   grid: [
     '################',
     '#,,P,~~~~~~,P,,#',
@@ -1014,7 +1017,7 @@ export const roomBogTrisDng3: RoomDefinition = {
     W: { targetKeyCoord: 'bog_tris_d2', routeTotal: 0 },
     S: { targetKeyCoord: 'bog_tris_d6', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 2, ry: 14, startCx: 12, startCy: 19, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 2, ry: 14, startCx: 14, startCy: 15, chunksW: 2, chunksH: 2 },
   grid: [
     '################',
     '#,,P,~W~~~~,P,,#',
@@ -1065,7 +1068,7 @@ export const roomBogTrisDng4: RoomDefinition = {
     N: { targetKeyCoord: '0,2', routeTotal: 0 },
     E: { targetKeyCoord: 'bog_tris_d5', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 0, ry: 15, startCx: 6, startCy: 22, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 0, ry: 15, startCx: 8, startCy: 18, chunksW: 2, chunksH: 2 },
   grid: [
     '######::::######',
     '#,,P..::::..P,,#',
@@ -1112,7 +1115,7 @@ export const roomBogTrisDng5: RoomDefinition = {
     W: { targetKeyCoord: 'bog_tris_d4', routeTotal: 0 },
     E: { targetKeyCoord: 'bog_tris_d6', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 1, ry: 15, startCx: 9, startCy: 22, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 1, ry: 15, startCx: 11, startCy: 18, chunksW: 2, chunksH: 2 },
   grid: [
     '######::::######',
     '#,,P..::::..P,,#',
@@ -1159,7 +1162,7 @@ export const roomBogTrisDng6: RoomDefinition = {
     W: { targetKeyCoord: 'bog_tris_d5', routeTotal: 0 },
     E: { targetKeyCoord: '1,2', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 2, ry: 15, startCx: 12, startCy: 22, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 2, ry: 15, startCx: 14, startCy: 18, chunksW: 2, chunksH: 2 },
   grid: [
     '######::::######',
     '#,,P..::::..P,,#',
@@ -1206,7 +1209,7 @@ export const roomBogBorsPath1: RoomDefinition = {
     E: { targetKeyCoord: '1,-1', routeTotal: 0 },
     W: { targetKeyCoord: 'bog_bors_p2', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 10, ry: -10, startCx: 23, startCy: 11, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 10, ry: -10, startCx: 34, startCy: 12, chunksW: 2, chunksH: 2 },
   grid: [
     ',,,,~~~~,,,,~~~~',
     ',,P,~~~~..~~P,,,',
@@ -1250,8 +1253,9 @@ export const roomBogBorsPath2: RoomDefinition = {
   routes: {
     E: { targetKeyCoord: 'bog_bors_p1', routeTotal: 0 },
     W: { targetKeyCoord: 'bog_bors_p3', routeTotal: 0 },
+    S: { targetKeyCoord: 'bog_supply_camp', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 11, ry: -10, startCx: 17, startCy: 11, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 11, ry: -10, startCx: 28, startCy: 12, chunksW: 2, chunksH: 2 },
   grid: [
     ',,,,~~~~~~~~,,,,',
     ',,,P..~~~~..P,,,',
@@ -1262,9 +1266,9 @@ export const roomBogBorsPath2: RoomDefinition = {
     '::::::::::::::::',
     ',,..::P::P::..,,',
     ',,~~..::::..~~,,',
-    ',,~~~.~W~~.~~~,,',
-    ',,,P,~~~~~~,P,,,',
-    ',,,,~~~~~~~~,,,,',
+    ',,~~~.::::.~~~,,',
+    ',,,P,.::::.,P,,,',
+    ',,,,~.::::.~,,,,',
   ],
 };
 
@@ -1294,17 +1298,18 @@ export const roomBogBorsPath3: RoomDefinition = {
   },
   routes: {
     E: { targetKeyCoord: 'bog_bors_p2', routeTotal: 0 },
+    W: { targetKeyCoord: 'bog_bell_tower', routeTotal: 0 },
     N: { targetKeyCoord: 'bog_bors_p4', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 11, ry: -11, startCx: 8, startCy: 11, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 11, ry: -11, startCx: 23, startCy: 12, chunksW: 2, chunksH: 2 },
   grid: [
     ',,,,,.::::.,,,,,',
     ',,,P..::::..P,,,',
     ',,~~.s::::..~~,,',
     ',,##..::::..##,,',
     ',,..::P::P::..,,',
-    ',,..::::::::::::',
-    ',,..::::::::::::',
+    '::::::::::::::::',
+    '::::::::::::::::',
     ',,..::P::P::..,,',
     ',,##..::::..##,,',
     ',,~~.o~~~~..~~,,',
@@ -1341,7 +1346,7 @@ export const roomBogBorsPath4: RoomDefinition = {
     S: { targetKeyCoord: 'bog_bors_p3', routeTotal: 0 },
     E: { targetKeyCoord: 'bog_bors_d1', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 11, ry: -12, startCx: 8, startCy: 6, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 11, ry: -12, startCx: 23, startCy: 8, chunksW: 2, chunksH: 2 },
   grid: [
     ',,,,~~~~~~~~,,,,',
     ',,P,~~~~~~~~,P,,',
@@ -1390,7 +1395,7 @@ export const roomBogBorsDng1: RoomDefinition = {
     E: { targetKeyCoord: 'bog_bors_d2', routeTotal: 0 },
     N: { targetKeyCoord: 'bog_bors_d4', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 12, ry: -12, startCx: 11, startCy: 6, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 12, ry: -12, startCx: 26, startCy: 8, chunksW: 2, chunksH: 2 },
   grid: [
     '######::::######',
     '#,,P..::::..P,,#',
@@ -1437,7 +1442,7 @@ export const roomBogBorsDng2: RoomDefinition = {
     E: { targetKeyCoord: 'bog_bors_d3', routeTotal: 0 },
     N: { targetKeyCoord: 'bog_bors_d5', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 13, ry: -12, startCx: 14, startCy: 6, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 13, ry: -12, startCx: 29, startCy: 8, chunksW: 2, chunksH: 2 },
   grid: [
     '######::::######',
     '#,,P..::::..P,,#',
@@ -1483,7 +1488,7 @@ export const roomBogBorsDng3: RoomDefinition = {
     W: { targetKeyCoord: 'bog_bors_d2', routeTotal: 0 },
     N: { targetKeyCoord: 'bog_bors_d6', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 14, ry: -12, startCx: 17, startCy: 6, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 14, ry: -12, startCx: 32, startCy: 8, chunksW: 2, chunksH: 2 },
   grid: [
     '######::::######',
     '#,,P..::::..P,,#',
@@ -1534,7 +1539,7 @@ export const roomBogBorsDng4: RoomDefinition = {
     S: { targetKeyCoord: 'bog_bors_d1', routeTotal: 0 },
     E: { targetKeyCoord: 'bog_bors_d5', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 12, ry: -13, startCx: 11, startCy: 3, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 12, ry: -13, startCx: 26, startCy: 5, chunksW: 2, chunksH: 2 },
   grid: [
     '################',
     '#,,P,~~~~~~,P,,#',
@@ -1581,7 +1586,7 @@ export const roomBogBorsDng5: RoomDefinition = {
     W: { targetKeyCoord: 'bog_bors_d4', routeTotal: 0 },
     E: { targetKeyCoord: 'bog_bors_d6', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 13, ry: -13, startCx: 14, startCy: 3, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 13, ry: -13, startCx: 29, startCy: 5, chunksW: 2, chunksH: 2 },
   grid: [
     '################',
     '#,,P,~~~~~~,P,,#',
@@ -1628,7 +1633,7 @@ export const roomBogBorsDng6: RoomDefinition = {
     W: { targetKeyCoord: 'bog_bors_d5', routeTotal: 0 },
     E: { targetKeyCoord: '2,-2', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 14, ry: -13, startCx: 17, startCy: 3, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 14, ry: -13, startCx: 32, startCy: 5, chunksW: 2, chunksH: 2 },
   grid: [
     '################',
     '#,,P..::::..P,,#',
@@ -1645,8 +1650,209 @@ export const roomBogBorsDng6: RoomDefinition = {
   ],
 };
 
+// ─── 9. BELLDOR OUTSKIRTS LANDMARKS (BELL TOWER · SUPPLY CAMP · RAID CAMP · OVERLOOK) ─
+
 /**
- * Aggregated list of all expanded Bog approach-path and mini-dungeon interior rooms.
+ * Canonical database definition for `roomBogBellTower` (`Ruined Bell Tower`, coord `"bog_bell_tower"`).
+ */
+export const roomBogBellTower: RoomDefinition = {
+  id: 'room_bog_bell_tower',
+  scope: 'local',
+  nodeType: 'key',
+  coord: 'bog_bell_tower',
+  mapId: 'map_deep_bog_maze',
+  areaId: 'm00_the_bog',
+  regionId: 'region_belldor_outskirts',
+  biomeId: 'belldor_bog',
+  title: 'Ruined Bell Tower',
+  bannerTitle: 'RUINED BELL TOWER · UPPER CORRIDOR WATCH',
+  landmarkLabel: 'CRUMBLED BELFRY & SENTRY ARCH (WEST TO CHAPEL · EAST TO KEEP)',
+  cols: 16,
+  rows: 12,
+  lighting: {
+    safetyTier: 'trail',
+    ambientDarkness: 0.44,
+    cornerShadowIntensity: 0.64,
+    playerVisionRadiusPx: 88,
+  },
+  routes: {
+    W: { targetKeyCoord: 'bog_tris_p1', routeTotal: 0 },
+    E: { targetKeyCoord: 'bog_bors_p3', routeTotal: 0 },
+  },
+  chunkPlacement: { rx: 5, ry: -10, startCx: 20, startCy: 12, chunksW: 2, chunksH: 2 },
+  grid: [
+    ',,,####::####,,,',
+    ',,,#..P::P..#,,,',
+    ',,,#...::..C#,,,',
+    ',,~~..s::...~~,,',
+    ',,..::P::P::..,,',
+    '::::::::::::::::',
+    '::::::::::::::::',
+    ',,..::P::P::..,,',
+    ',,~~..::::..~~,,',
+    ',,,P..::::..P,,,',
+    ',,,,,.::::.,,,,,',
+    ',,,,,.::::.,,,,,',
+  ],
+  cache: {
+    scrap: 24,
+    items: [{ itemId: 'demantoid_flask', count: 1 }],
+    toast: 'LOOTED BELL TOWER BELFRY: +24 SCRAP & DEMANTOID FLASK',
+  },
+};
+
+/**
+ * Canonical database definition for `roomBogSupplyCamp` (`Outskirts Supply Camp`, coord `"bog_supply_camp"`).
+ */
+export const roomBogSupplyCamp: RoomDefinition = {
+  id: 'room_bog_supply_camp',
+  scope: 'local',
+  nodeType: 'key',
+  coord: 'bog_supply_camp',
+  mapId: 'map_bog_drop_zone',
+  areaId: 'm00_the_bog',
+  regionId: 'region_belldor_outskirts',
+  biomeId: 'belldor_bog',
+  title: 'Outskirts Supply Camp',
+  bannerTitle: 'OUTSKIRTS SUPPLY CAMP · CENTRAL WILDS WAYSTATION',
+  landmarkLabel: 'CAMELOT FIELD PROVISIONS & LANTERN POST (NORTH TO UPPER CORRIDOR · SOUTH TO SPAWN)',
+  cols: 16,
+  rows: 12,
+  lighting: {
+    safetyTier: 'sanctuary',
+    ambientDarkness: 0.36,
+    cornerShadowIntensity: 0.52,
+    playerVisionRadiusPx: 92,
+    ambientTintColor: '#f59e0b',
+  },
+  routes: {
+    N: { targetKeyCoord: 'bog_bors_p2', routeTotal: 0 },
+    S: { targetKeyCoord: '-3,0', routeTotal: 0 },
+  },
+  chunkPlacement: { rx: 2, ry: -4, startCx: 28, startCy: 16, chunksW: 2, chunksH: 2 },
+  grid: [
+    ',,,,,.::::.,,,,,',
+    ',,,P..::::..P,,,',
+    ',,....::::....,,',
+    ',,..##::::##..,,',
+    ',,..::L:::C:..,,',
+    ',,..::::::::..,,',
+    ',,..::::::::..,,',
+    ',,..::P::P::..,,',
+    ',,....::::....,,',
+    ',,,P..::::..P,,,',
+    ',,,,,.::::.,,,,,',
+    ',,,,,.::::.,,,,,',
+  ],
+  cache: {
+    scrap: 22,
+    items: [{ itemId: 'grail_water', count: 1 }],
+    toast: 'LOOTED SUPPLY CAMP CRATE: +22 SCRAP & GRAIL WATER',
+  },
+};
+
+/**
+ * Canonical database definition for `roomBogRaidCamp` (`Orc Forward Raid Camp`, coord `"bog_raid_camp"`).
+ */
+export const roomBogRaidCamp: RoomDefinition = {
+  id: 'room_bog_raid_camp',
+  scope: 'local',
+  nodeType: 'key',
+  coord: 'bog_raid_camp',
+  mapId: 'map_bog_drop_zone',
+  areaId: 'm00_the_bog',
+  regionId: 'region_belldor_outskirts',
+  biomeId: 'belldor_bog',
+  title: 'Orc Forward Raid Camp',
+  bannerTitle: 'ORC FORWARD RAID CAMP · SOUTH BOG STAGING GROUND',
+  landmarkLabel: 'STAGING PALISADE & PLUNDER PILE (WEST TO BOG LANE · SOUTH TO RAVINE)',
+  cols: 16,
+  rows: 12,
+  lighting: {
+    safetyTier: 'hazard',
+    ambientDarkness: 0.48,
+    cornerShadowIntensity: 0.68,
+    playerVisionRadiusPx: 84,
+  },
+  enemySpawnTypes: { o: 'orc_warrior', s: 'orc_scout' },
+  routes: {
+    W: { targetKeyCoord: '3,2', routeTotal: 0 },
+    S: { targetKeyCoord: 'bog_orc_p1', routeTotal: 0 },
+  },
+  chunkPlacement: { rx: 4, ry: 4, startCx: 32, startCy: 33, chunksW: 2, chunksH: 2 },
+  grid: [
+    ',,,,~~~~~~~~,,,,',
+    ',,P,~~~##~~~,P,,',
+    ',,~~..o::C..~~,,',
+    ',,~~..::::..~~,,',
+    ',,..::P::P::..,,',
+    '::::::::::::..,,',
+    '::::::::::::..,,',
+    ',,..::P::P::..,,',
+    ',,~~.s::::..~~,,',
+    ',,,P..::::..P,,,',
+    ',,,,,.::::.,,,,,',
+    ',,,,,.::::.,,,,,',
+  ],
+  cache: {
+    scrap: 26,
+    items: [{ itemId: 'demantoid_flask', count: 1 }],
+    toast: 'LOOTED ORC RAID CAMP: +26 SCRAP & DEMANTOID FLASK',
+  },
+};
+
+/**
+ * Canonical database definition for `roomBogOverlook` (`Mire Escarpment Overlook`, coord `"bog_overlook"`).
+ */
+export const roomBogOverlook: RoomDefinition = {
+  id: 'room_bog_overlook',
+  scope: 'local',
+  nodeType: 'key',
+  coord: 'bog_overlook',
+  mapId: 'map_bog_drop_zone',
+  areaId: 'm00_the_bog',
+  regionId: 'region_belldor_outskirts',
+  biomeId: 'belldor_bog',
+  title: 'Mire Escarpment Overlook',
+  bannerTitle: 'MIRE ESCARPMENT OVERLOOK · SOUTHEAST RIDGE',
+  landmarkLabel: 'HIGH BOG OVERLOOK & SCOUT BLIND (NORTH TO CAMPFIRE · SOUTH TO RAVINE)',
+  cols: 16,
+  rows: 12,
+  lighting: {
+    safetyTier: 'trail',
+    ambientDarkness: 0.45,
+    cornerShadowIntensity: 0.64,
+    playerVisionRadiusPx: 88,
+  },
+  enemySpawnTypes: { s: 'orc_scout' },
+  routes: {
+    N: { targetKeyCoord: '0,0', routeTotal: 0 },
+    S: { targetKeyCoord: 'bog_orc_p3', routeTotal: 0 },
+  },
+  chunkPlacement: { rx: 8, ry: 3, startCx: 38, startCy: 30, chunksW: 2, chunksH: 2 },
+  grid: [
+    ',,,,,.::::.,,,,,',
+    ',,,P..::::..P,,,',
+    ',,~~..::::..~~,,',
+    ',,~~.s::::C.~~,,',
+    ',,..::P::P::..,,',
+    ',,..::::::::..,,',
+    ',,..::::::::..,,',
+    ',,..::P::P::..,,',
+    ',,~~..::::..~~,,',
+    ',,,P..::::..P,,,',
+    ',,,,,.::::.,,,,,',
+    ',,,,,.::::.,,,,,',
+  ],
+  cache: {
+    scrap: 24,
+    items: [{ itemId: 'grail_water', count: 1 }],
+    toast: 'LOOTED OVERLOOK SCOUT PACK: +24 SCRAP & GRAIL WATER',
+  },
+};
+
+/**
+ * Aggregated list of all expanded Bog approach-path, mini-dungeon interior, and Outskirts landmark rooms.
  */
 export const BOG_MINI_DUNGEON_EXTENSION_ROOMS: RoomDefinition[] = [
   roomBogOrcPath1,
@@ -1684,10 +1890,14 @@ export const BOG_MINI_DUNGEON_EXTENSION_ROOMS: RoomDefinition[] = [
   roomBogBorsDng4,
   roomBogBorsDng5,
   roomBogBorsDng6,
+  roomBogBellTower,
+  roomBogSupplyCamp,
+  roomBogRaidCamp,
+  roomBogOverlook,
 ];
 
 /**
- * Room coordinates added to `map_bog_drop_zone` for Eastern Orc Ravine & Sunken Reliquary extensions.
+ * Room coordinates added to `map_bog_drop_zone` for Eastern Orc Ravine, Sunken Reliquary, and Outskirts camp extensions.
  */
 export const BOG_DROP_ZONE_EXTENSION_COORDS: string[] = [
   'bog_orc_p1',
@@ -1706,10 +1916,13 @@ export const BOG_DROP_ZONE_EXTENSION_COORDS: string[] = [
   'bog_perc_d4',
   'bog_perc_d5',
   'bog_perc_d6',
+  'bog_supply_camp',
+  'bog_raid_camp',
+  'bog_overlook',
 ];
 
 /**
- * Room coordinates added to `map_deep_bog_maze` for Drowned Chapel & Sunken Watchtower extensions.
+ * Room coordinates added to `map_deep_bog_maze` for Drowned Chapel, Northern Keep, and Bell Tower extensions.
  */
 export const BOG_DEEP_MAZE_EXTENSION_COORDS: string[] = [
   'bog_tris_p1',
@@ -1731,4 +1944,5 @@ export const BOG_DEEP_MAZE_EXTENSION_COORDS: string[] = [
   'bog_bors_d4',
   'bog_bors_d5',
   'bog_bors_d6',
+  'bog_bell_tower',
 ];

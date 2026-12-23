@@ -90,107 +90,130 @@ export const mapBogChunkedExpanse: MapDefinition = {
     'map_border_town_market',
   ],
   corridorChunks: [
-    // ─── CENTRAL HUB & NORTH-SOUTH BOG SPINE ─────────────────────────────────
-    // Dropsite [-3,0 at 27..29, 26..28] North -> Bog Campfire [0,0 at 28..29, 22..23]
-    ...vSpan(28, 24, 25, 'Dry Stone Causeway to Bog Campfire'),
-    // Bog Campfire [0,0] North -> Bog Path Lantern [0,-2 at 28..29, 19..20] -> Overgrown Ruin [0,-1 at 28..29, 16..17] -> Bedivere's Camp [1,-1 at 28..29, 11..12] -> Northern Reed Hollow [2,-1 at 28..29, 7..8]
-    ...vSpan(28, 21, 21, 'Lantern Path Walk'),
-    ...vSpan(28, 18, 18, 'Monastic Ruin Steps'),
-    ...vSpan(28, 13, 15, "North Bog Causeway to Bedivere's Camp"),
-    ...vSpan(28, 9, 10, 'Northern Reed Hollow Trail'),
-    // Dropsite [-3,0 at 27..29, 26..28] South -> South Bog Path [3,2 at 27..28, 30..31] -> Border Town North Approach [3,0 at 27..28, 33..34]
-    ...vSpan(27, 29, 29, 'South Bog Waymarker Causeway'),
-    ...vSpan(27, 32, 32, 'Border Town North Approach Road'),
-    // South Bog Path [3,2] lateral flanks: West [0,1 at 24..25, 30..31] & East [1,1 at 30..31, 30..31]
-    ...hSpan(26, 26, 30, 'Southern Mud Causeway Span'),
-    ...hSpan(29, 29, 30, 'Submerged Causeway Span'),
-    // Dropsite [-3,0] West -> Flooded Cathedral Courtyard [2,2 at 22..23, 26..27] (gateway West into Cathedral 5,0)
-    ...hSpan(24, 26, 26, 'Cathedral Courtyard Causeway', { corrosive: true }),
-    // Bog Campfire [0,0] West -> Fen Watch-Bridge [3,-2 at 22..23, 22..23] -> South into Cathedral Courtyard [2,2]
-    ...hSpan(24, 27, 22, 'Fen Watch-Bridge Perimeter Span'),
-    ...vSpan(22, 24, 25, 'NW Cathedral Courtyard Approach'),
+    // ─── CENTRAL HORIZONTAL AXIS: COURTYARD [2,2] ↔ SPAWN [-3,0] ↔ CAMPFIRE [0,0] ─
+    // Courtyard [16..17, 25..26] East -> Spawn [-3,0 at 27..29, 25..27]
+    ...hSpan(18, 26, 25, 'Cathedral Courtyard Causeway', { corrosive: true }),
+    // Spawn [-3,0 at 27..29, 25..27] East -> Bog Campfire [0,0 at 38..39, 25..26]
+    ...hSpan(30, 37, 25, 'Dry Stone Causeway to Bog Campfire'),
 
-    // ─── NODE (b) EAST RAVINE: EAST OF DROPSITE [-3,0] -> 6-ROOM DUNGEON + 3x3 BOSS [1,0] ─
-    ...hSpan(30, 31, 26, 'Eastern Ravine Approach I'),
-    ...hSpan(34, 34, 26, 'Eastern Ravine Approach II'),
-    ...hSpan(37, 37, 26, 'Eastern Ravine Approach III'),
-    ...hSpan(40, 40, 26, 'Eastern Ravine Approach IV'),
-    // Walled Mini-Dungeon Entrance & Interior Corridors
-    ...hSpan(43, 43, 26, 'Orc Ravine Vestibule Approach', { walled: true }),
-    ...hSpan(46, 46, 26, 'Palisade Stockade Passage', { walled: true }),
-    ...vSpan(44, 28, 28, 'Forager Kennel Descent', { walled: true }),
-    ...vSpan(47, 28, 28, 'Garrison Pit Descent', { walled: true }),
-    ...hSpan(46, 46, 29, 'War-Drum Crossing Passage', { walled: true }),
-    ...vSpan(44, 31, 31, 'Supply Dugout Descent', { walled: true }),
-    ...vSpan(47, 31, 31, 'Blood-Bridge Descent', { walled: true }),
-    ...hSpan(46, 46, 32, 'Southern Flank Trench', { walled: true }),
-    // Garrison Pit [bog_orc_d4 at 47..48, 29..30] -> Boss Arena [1,0 at 50..52, 28..30]
-    ...hSpan(49, 49, 29, 'East Ravine Boss Arena Gate', { walled: true }),
-    // Boss Arena [1,0] East -> Corrosive Marsh Trail [2,0 at 54..55, 28..29] -> Northern Bog Hollow [3,-1 at 54..55, 31..32]
-    ...hSpan(53, 53, 28, 'Corrosive Marsh Basin Span'),
-    ...vSpan(54, 30, 30, 'Outer Mist Fen Crossing'),
+    // ─── CENTRAL NORTH-SOUTH WILDS & VERTICAL BOG LANE: SUPPLY CAMP ↔ SPAWN ↔ BOG ↔ TOWN ─
+    // Spawn [-3,0] North through Central Wilds -> Supply Camp [bog_supply_camp at 28..29, 16..17]
+    ...vSpan(28, 18, 24, 'Central Wilds Supply Trail'),
+    // Supply Camp [28..29, 16..17] North -> Upper Corridor [bog_bors_p2 at 28..29, 12..13]
+    ...vSpan(28, 14, 15, 'Upper Corridor Supply Spur'),
+    // Spawn [-3,0 at 27..29, 25..27] South -> Vertical Bog Lane [3,2 at 27..28, 33..34]
+    ...vSpan(27, 28, 32, 'South Bog Lane Causeway'),
+    // Bog Lane [3,2] South -> Border Town North Road Gate [3,0 at 27..28, 40..41]
+    ...vSpan(27, 35, 39, 'Border Town North Approach Road'),
+    // Bog Lane [3,2] West -> Southern Mud Causeway Pocket [0,1 at 23..24, 33..34]
+    ...hSpan(25, 26, 33, 'Southern Mud Causeway Span'),
+    // Bog Lane [3,2] East -> Raid Camp [bog_raid_camp at 32..33, 33..34]
+    ...hSpan(29, 31, 33, 'Raid Camp Marsh Crossing'),
 
-    // ─── NODE (c) SUNKEN RELIQUARY: EAST OF BEDIVERE'S CAMP [1,-1] -> 6-ROOM DUNGEON + 3x3 BOSS [-1,2] ─
-    ...hSpan(30, 31, 11, 'Sunken Reliquary Trail I'),
-    ...hSpan(34, 36, 11, 'Sunken Reliquary Trail II'),
-    ...hSpan(39, 41, 11, 'Sunken Root Approach III'),
-    ...hSpan(44, 47, 11, 'Reliquary Arch Approach IV'),
-    // Walled Mini-Dungeon Entrance & Interior Corridors
-    ...vSpan(48, 13, 13, 'Reliquary Gatehouse Descent', { walled: true }),
-    ...hSpan(47, 47, 14, 'Reliquary West Vault Passage', { walled: true }),
-    ...hSpan(44, 44, 14, 'Choir Gallery Passage', { walled: true }),
-    ...vSpan(48, 16, 16, 'Ossuary Hall Descent', { walled: true }),
-    ...vSpan(45, 16, 16, 'Culvert Antechamber Descent', { walled: true }),
-    ...vSpan(42, 16, 16, 'Reliquary Crypt Descent', { walled: true }),
-    ...hSpan(44, 44, 17, 'Crypt-to-Culvert Passage', { walled: true }),
-    ...hSpan(47, 47, 17, 'Ossuary-to-Culvert Passage', { walled: true }),
-    // Culvert Antechamber [bog_perc_d6 at 45..46, 17..18] -> Boss Arena [-1,2 at 45..47, 20..22]
-    ...vSpan(45, 19, 19, 'Sunken Reliquary Boss Culvert', { walled: true }),
+    // ─── EASTERN SPINE: BEDIVERE [1,-1] ↔ RELIQUARY BRANCH [0,-1] ↔ CAMPFIRE [0,0] ↔ OVERLOOK ─
+    // Northern Reed Hollow [2,-1 at 38..39, 8..9] South -> Bedivere [1,-1 at 38..39, 12..13]
+    ...vSpan(38, 10, 11, 'Northern Reed Hollow Trail'),
+    // Bedivere [1,-1 at 38..39, 12..13] South -> Overgrown Ruin Approach [0,-1 at 38..39, 16..17]
+    ...vSpan(38, 14, 15, "Bedivere's South Ridge Road"),
+    // Overgrown Ruin [0,-1 at 38..39, 16..17] South -> Bog Lantern Clearing [0,-2 at 38..39, 20..21]
+    ...vSpan(38, 18, 19, 'Monastic Ruin Steps'),
+    // Bog Lantern Clearing [0,-2 at 38..39, 20..21] South -> Bog Campfire [0,0 at 38..39, 25..26]
+    ...vSpan(38, 22, 24, 'Lantern Path Walk'),
+    // Bog Campfire [0,0 at 38..39, 25..26] South -> Overlook [bog_overlook at 38..39, 30..31]
+    ...vSpan(38, 27, 29, 'Mire Overlook Ridge'),
+    // Overlook [bog_overlook at 38..39, 30..31] South -> Ravine Approach [bog_orc_p3 at 38..39, 36..37]
+    ...vSpan(38, 32, 35, 'Overlook Ravine Descent'),
 
-    // ─── NODE (d) DROWNED CHAPEL: WEST OF NORTH SPINE [0,-1] -> 6-ROOM DUNGEON + 3x3 BOSS [1,2] ─
-    ...hSpan(25, 27, 16, 'Cloister Road Approach I'),
-    ...hSpan(20, 22, 16, 'Gargoyle Causeway Approach II'),
-    ...hSpan(14, 17, 16, 'Pilgrim Steps Approach III'),
-    ...hSpan(8, 11, 16, 'Narthex Threshold Approach IV'),
-    // Walled Mini-Dungeon Entrance & Interior Corridors
-    ...vSpan(6, 18, 18, 'Drowned Chapel Vestibule Steps', { walled: true }),
-    ...hSpan(8, 8, 19, 'Flooded Nave Passage', { walled: true }),
-    ...hSpan(11, 11, 19, 'Sacristy Vault Passage', { walled: true }),
-    ...vSpan(6, 21, 21, 'Baptistery Descent', { walled: true }),
-    ...vSpan(9, 21, 21, 'Chancel Crossing Descent', { walled: true }),
-    ...vSpan(12, 21, 21, 'Choir-Stall Descent', { walled: true }),
-    ...hSpan(8, 8, 22, 'Baptistery-to-Chancel Passage', { walled: true }),
-    ...hSpan(11, 11, 22, 'Chancel-to-Choir Passage', { walled: true }),
-    // Choir-Stall Hall [bog_tris_d6 at 12..13, 22..23] -> Boss Arena [1,2 at 15..17, 21..23]
-    ...hSpan(14, 14, 22, 'Sir Tristan Sanctum Gate', { walled: true }),
+    // ─── UPPER CORRIDOR & NORTHERN KEEP (SIR BORS): BELL TOWER ↔ UPPER CORRIDOR ↔ BEDIVERE ─
+    // Bell Tower [bog_bell_tower at 20..21, 12..13] East -> bog_bors_p3 [23..24, 12..13]
+    ...hSpan(22, 22, 12, 'Bell Tower Upper Corridor Span'),
+    // bog_bors_p3 [23..24, 12..13] East -> bog_bors_p2 [28..29, 12..13] -> bog_bors_p1 [34..35, 12..13] -> Bedivere [38..39, 12..13]
+    ...hSpan(25, 27, 12, 'Upper Corridor West Span'),
+    ...hSpan(30, 33, 12, 'Upper Corridor East Span'),
+    ...hSpan(36, 37, 12, "Bedivere's Upper Approach"),
+    // Keep Approach North: bog_bors_p3 [23..24, 12..13] North -> bog_bors_p4 [23..24, 8..9]
+    ...vSpan(23, 10, 11, 'Northern Keep Ascent'),
+    // Keep Walled 6-Room Mini-Dungeon + 3x3 Boss Arena [2,-2 at 35..37, 5..7]
+    ...hSpan(25, 25, 8, 'Keep Gatehouse Approach', { walled: true }),
+    ...hSpan(28, 28, 8, 'Armory Barracks Passage', { walled: true }),
+    ...hSpan(31, 31, 8, 'Munitions Vault Passage', { walled: true }),
+    ...vSpan(26, 7, 7, 'Battlement Walk Ascent', { walled: true }),
+    ...vSpan(29, 7, 7, 'War Hall Ascent', { walled: true }),
+    ...vSpan(32, 7, 7, 'Command Antechamber Ascent', { walled: true }),
+    ...hSpan(28, 28, 5, 'Battlement-to-War-Hall Passage', { walled: true }),
+    ...hSpan(31, 31, 5, 'War-Hall-to-Command Passage', { walled: true }),
+    ...hSpan(34, 34, 5, 'Sir Bors Keep Gate', { walled: true }),
 
-    // ─── NODE (e) SUNKEN WATCHTOWER: NW OF BEDIVERE'S CAMP [1,-1] -> 6-ROOM DUNGEON + 3x3 BOSS [2,-2] ─
-    ...hSpan(25, 27, 11, 'Mist-Fen Watchtower Trail I'),
-    ...hSpan(19, 22, 11, 'Signal-Cairn Watchtower Trail II'),
-    ...hSpan(10, 16, 11, 'Garrison Causeway Trail III'),
-    ...vSpan(8, 8, 10, 'Outer Rampart Trail IV'),
-    // Walled Mini-Dungeon Entrance & Interior Corridors
-    ...hSpan(10, 10, 6, 'Watchtower Gatehouse Approach', { walled: true }),
-    ...hSpan(13, 13, 6, 'Armory Barracks Passage', { walled: true }),
-    ...hSpan(16, 16, 6, 'Munitions Vault Passage', { walled: true }),
-    ...vSpan(11, 5, 5, 'Battlement Walk Ascent', { walled: true }),
-    ...vSpan(14, 5, 5, 'War Hall Ascent', { walled: true }),
-    ...vSpan(17, 5, 5, 'Command Antechamber Ascent', { walled: true }),
-    ...hSpan(13, 13, 3, 'Battlement-to-War-Hall Passage', { walled: true }),
-    ...hSpan(16, 16, 3, 'War-Hall-to-Command Passage', { walled: true }),
-    // Command Antechamber [bog_bors_d6 at 17..18, 3..4] -> Boss Arena [2,-2 at 20..22, 3..5]
-    ...hSpan(19, 19, 3, 'Sir Bors Keep Gate', { walled: true }),
+    // ─── NORTHWEST CHAPEL (SIR TRISTAN) & WESTERN CORRIDOR TO COURTYARD ─
+    // Bell Tower [20..21, 12..13] West -> bog_tris_p1 [17..18, 12..13] -> p2 [14..15] -> p3 [11..12] -> p4 [8..9]
+    ...hSpan(19, 19, 12, 'Cloister Road Approach I'),
+    ...hSpan(16, 16, 12, 'Gargoyle Causeway Approach II'),
+    ...hSpan(13, 13, 12, 'Pilgrim Steps Approach III'),
+    ...hSpan(10, 10, 12, 'Narthex Threshold Approach IV'),
+    // Western Corridor: bog_tris_p4 [8..9, 12..13] West -> South [6..7, 12..22] -> East [8..15, 21..22] -> Fen Watch-Bridge [3,-2 at 16..17, 21..22] -> Courtyard [2,2 at 16..17, 25..26]
+    ...vSpan(6, 12, 22, 'Western Chapel-to-Courtyard Corridor'),
+    ...hSpan(8, 15, 21, 'Fen Watch-Bridge Western Span'),
+    ...vSpan(16, 23, 24, 'North Cathedral Courtyard Approach'),
+    // Drowned Chapel Walled 6-Room Mini-Dungeon + 3x3 Boss Arena [1,2 at 17..19, 17..19]
+    ...vSpan(8, 14, 14, 'Drowned Chapel Vestibule Steps', { walled: true }),
+    ...hSpan(10, 10, 15, 'Flooded Nave Passage', { walled: true }),
+    ...hSpan(13, 13, 15, 'Sacristy Vault Passage', { walled: true }),
+    ...vSpan(8, 17, 17, 'Baptistery Descent', { walled: true }),
+    ...vSpan(11, 17, 17, 'Chancel Crossing Descent', { walled: true }),
+    ...vSpan(14, 17, 17, 'Choir-Stall Descent', { walled: true }),
+    ...hSpan(10, 10, 18, 'Baptistery-to-Chancel Passage', { walled: true }),
+    ...hSpan(13, 13, 18, 'Chancel-to-Choir Passage', { walled: true }),
+    ...hSpan(16, 16, 18, 'Sir Tristan Sanctum Gate', { walled: true }),
+
+    // ─── FAR-EAST RELIQUARY (SIR PERCIVAL): EAST OF 0,-1 [38..39, 16..17] ─
+    ...hSpan(40, 40, 16, 'Sunken Reliquary Trail I'),
+    ...hSpan(43, 43, 16, 'Sunken Reliquary Trail II'),
+    ...hSpan(46, 46, 16, 'Sunken Root Approach III'),
+    ...hSpan(49, 50, 16, 'Reliquary Arch Approach IV'),
+    // Reliquary Walled 6-Room Mini-Dungeon + 3x3 Boss Arena [-1,2 at 48..50, 25..27]
+    ...vSpan(51, 18, 18, 'Reliquary Gatehouse Descent', { walled: true }),
+    ...hSpan(50, 50, 19, 'Reliquary West Vault Passage', { walled: true }),
+    ...hSpan(47, 47, 19, 'Choir Gallery Passage', { walled: true }),
+    ...vSpan(51, 21, 21, 'Ossuary Hall Descent', { walled: true }),
+    ...vSpan(48, 21, 21, 'Culvert Antechamber Descent', { walled: true }),
+    ...vSpan(45, 21, 21, 'Reliquary Crypt Descent', { walled: true }),
+    ...hSpan(47, 47, 22, 'Crypt-to-Culvert Passage', { walled: true }),
+    ...hSpan(50, 50, 22, 'Ossuary-to-Culvert Passage', { walled: true }),
+    ...vSpan(48, 24, 24, 'Sunken Reliquary Boss Culvert', { walled: true }),
+
+    // ─── SOUTHEAST RAVINE (ORC OUTPOST · GORGATH): SOUTH OF RAID CAMP & OVERLOOK ─
+    // Raid Camp [32..33, 33..34] South -> bog_orc_p1 [32..33, 36..37]
+    ...vSpan(32, 35, 35, 'Raid Camp Ravine Trail'),
+    // bog_orc_p1 [32..33, 36..37] South -> Submerged Causeway Pocket [1,1 at 32..33, 40..41]
+    ...vSpan(32, 38, 39, 'South Wilds Ravine Flank'),
+    // Ravine 4-Room Approach: p1 [32..33] -> p2 [35..36] -> p3 [38..39] -> p4 [41..42] -> d1 [44..45]
+    ...hSpan(34, 34, 36, 'Ravine Approach I'),
+    ...hSpan(37, 37, 36, 'Ravine Approach II'),
+    ...hSpan(40, 40, 36, 'Ravine Approach III'),
+    // Ravine Walled 6-Room Mini-Dungeon + 3x3 Boss Arena [1,0 at 50..52, 38..40]
+    ...hSpan(43, 43, 36, 'Orc Ravine Vestibule Approach', { walled: true }),
+    ...hSpan(46, 46, 36, 'Palisade Stockade Passage', { walled: true }),
+    ...vSpan(44, 38, 38, 'Forager Kennel Descent', { walled: true }),
+    ...vSpan(47, 38, 38, 'Garrison Pit Descent', { walled: true }),
+    ...hSpan(46, 46, 39, 'War-Drum Crossing Passage', { walled: true }),
+    ...vSpan(44, 41, 41, 'Supply Dugout Descent', { walled: true }),
+    ...vSpan(47, 41, 41, 'Blood-Bridge Descent', { walled: true }),
+    ...hSpan(46, 46, 42, 'Southern Flank Trench', { walled: true }),
+    ...hSpan(49, 49, 39, 'Ravine Boss Arena Gate', { walled: true }),
+    // Boss Arena [1,0 at 50..52, 38..40] East -> Corrosive Marsh Trail [2,0 at 54..55, 38..39] -> Outer Bog Hollow [3,-1 at 54..55, 41..42]
+    ...hSpan(53, 53, 38, 'Corrosive Marsh Basin Span'),
+    ...vSpan(54, 40, 40, 'Outer Mist Fen Crossing'),
   ],
   zoneFeatures: [
-    { name: 'Dropsite (-3,0 · 3x3 Central Bog Hub)', status: 'LOCKED', coord: '-3,-1' },
-    { name: 'Bog Campfire (0,0 · Direct North · 2nd Rest Spawns Poe)', status: 'LOCKED', coord: '-3,-1' },
-    { name: 'East Ravine Orc Outpost (East of Dropsite · Boss Arena 1,0 · Unseals Albion Prison)', status: 'LOCKED', coord: '-3,-1' },
-    { name: "Bedivere's Camp (1,-1 · North Spine between Watchtower & Reliquary)", status: 'LOCKED', coord: '-3,-1' },
-    { name: 'South Bog Path -> Border Town North Gate (3,2 -> 3,0 -> 4,0)', status: 'LOCKED', coord: '-3,-1' },
-    { name: 'Flooded Cathedral Courtyard (2,2 · West of Dropsite -> Cathedral 5,0)', status: 'LOCKED', coord: '-3,-1' },
-    { name: 'Sunken Reliquary (East of Bedivere Camp · Boss Arena -1,2 · Sir Percival)', status: 'LOCKED', coord: '-3,-1' },
-    { name: 'Drowned Chapel (West of North Spine · Boss Arena 1,2 · Sir Tristan)', status: 'LOCKED', coord: '-3,-1' },
-    { name: 'Sunken Watchtower (NW of Bedivere Camp · Boss Arena 2,-2 · Sir Bors)', status: 'LOCKED', coord: '-3,-1' },
+    { name: 'Central Spawn (-3,0 · Dry Sanctuary Anchor)', status: 'LOCKED', coord: '-3,-1' },
+    { name: 'Bog Campfire (0,0 · East-Center Hub · N to Bedivere/Reliquary · S to Overlook)', status: 'LOCKED', coord: '-3,-1' },
+    { name: 'Cathedral Courtyard (2,2 · West-Center · West Gate to Cathedral 5,0)', status: 'LOCKED', coord: '-3,-1' },
+    { name: 'Northern Keep (Sir Bors · 6-Room Complex + Boss Arena 2,-2)', status: 'LOCKED', coord: '-3,-1' },
+    { name: 'Northwest Chapel & Bell Tower (Sir Tristan · 6-Room Complex + Boss Arena 1,2)', status: 'LOCKED', coord: '-3,-1' },
+    { name: "Supply Camp & Bedivere's Camp (Upper Corridor · North-Center & North-Right)", status: 'LOCKED', coord: '-3,-1' },
+    { name: 'Far-East Sunken Reliquary (Sir Percival · 6-Room Complex + Boss Arena -1,2)', status: 'LOCKED', coord: '-3,-1' },
+    { name: 'Vertical Bog Lane, Raid Camp & Overlook -> Southeast Ravine (Boss Arena 1,0)', status: 'LOCKED', coord: '-3,-1' },
+    { name: 'Border Town North Gate (3,0 -> Border Town 4,0)', status: 'LOCKED', coord: '-3,-1' },
   ],
 };
 

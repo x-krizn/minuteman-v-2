@@ -15,6 +15,7 @@ export interface OrionPatchNotesPanelProps {
 }
 
 type PatchNotesSectionId =
+  | 'v224'
   | 'v223'
   | 'v222'
   | 'v221'
@@ -33,6 +34,39 @@ interface PatchBullet {
   summary: string;
   metricTag: string;
 }
+
+const V224_PATCH_ITEMS: PatchBullet[] = [
+  {
+    title: 'Belldor Outskirts Node-Graph Realignment & 4 New Bog Landmarks',
+    metricTag: '62 UNIFIED ROOMS · 4 NEW CAMPS · WILDS -> FOG',
+    summary:
+      'Realigned the 62×50 Unified Bog Grid to the Belldor Outskirts node-graph: Central Spawn (-3,0) connects West to Cathedral Courtyard (2,2), East to Bog Campfire (0,0), North through the new Supply Camp to the Upper Corridor (Ruined Bell Tower, Bedivere’s Camp, Northwest Chapel [Sir Tristan], and Northern Keep [Sir Bors]), Far East to the Sunken Reliquary (Sir Percival), and South down the Bog Lane past the new Raid Camp and Overlook into the Southeast Ravine (Orc War Chief) and Border Town North Gate (3,0). All 4 relic mini-dungeons and gated links to Town, Cathedral, Graveyard (6F Sunken Crypt), Prison, and Albion remain intact.',
+  },
+  {
+    title: 'Open Interior Wilds vs. Outer Aether Fog Perimeter',
+    metricTag: 'CLEAR WILDS · OUTER FOG RING · BUFFERED',
+    summary:
+      'Separated open interior Wilds from Aether Fog: unassigned interior terrain between Outskirts roads and landmarks is now clear, traversable Wilds (zero fog drain or vision squeeze), while Aether Fog and Deep-Fog Sanctums wrap strictly around the outer perimeter behind a dedicated Wilds buffer ring so no authored landmark touches raw Fog.',
+  },
+  {
+    title: 'Border Town Raid Progression Control & Repeatable Guard Triggers',
+    metricTag: '5s LAMP-SNUFF · GUARD TRIGGERS · GORGATH STOP',
+    summary:
+      'After surviving your first Border Town raid, speaking with Town Guards or Quartermaster Garrick lets you manually trigger repeatable raids on demand (launching a 5-second lamp-snuff warning before Wave 1). Defeating Mire Chieftain Gorgath stops Border Town raids from auto-triggering while keeping guard-initiated raids repeatable whenever you want combat or salvage.',
+  },
+  {
+    title: 'Orc Raider Combat Priority & Corner-Safe Grid Pathfinding',
+    metricTag: 'PLAYER FIRST · NO WALL STUCKS · BFS NAV',
+    summary:
+      'Rebuilt Border Town raid targeting so Orc raiders prioritize the Pilot first, defending Militant Guards second, and open-street civilians last—ignoring sheltered vendors indoors and locking immediately onto you whenever struck or engaged in melee range. Added corner-safe BFS grid pathfinding so Orcs and defending Guards route cleanly around buildings and through doorways without getting stuck on walls.',
+  },
+  {
+    title: 'v2.2.4 Dead-Code Pruning, Save-Safe Bog Relocation & Documentation Parity',
+    metricTag: 'DEAD-CODE PRUNE · SAVE SAFETY · AUDIT REFRESH',
+    summary:
+      'Pruned confirmed unused symbols and stale comments across Project Orion while preserving every backward-compatible save migration, legacy item/feat alias, and safe-ground load relocation (including legacy Bog saves after the Outskirts shift). Folded the Belldor Outskirts specification into the canonical Field Manual and Index, refreshed CODE_RULES audit baselines, and bumped Project Orion to v2.2.4.',
+  },
+];
 
 const V223_PATCH_ITEMS: PatchBullet[] = [
   {
@@ -380,32 +414,34 @@ const TESTER_GUIDE_ITEMS: PatchBullet[] = [
  * Renders the player-facing Patch Notes & Tester Briefing panel inside the Title Menu and Pause Menu. Supports the React overlay HUD.
  */
 export const OrionPatchNotesPanel: React.FC<OrionPatchNotesPanelProps> = ({ onBack }) => {
-  const [activeTab, setActiveTab] = useState<PatchNotesSectionId>('v223');
+  const [activeTab, setActiveTab] = useState<PatchNotesSectionId>('v224');
 
   const items =
-    activeTab === 'v223'
-      ? V223_PATCH_ITEMS
-      : activeTab === 'v222'
-        ? V222_PATCH_ITEMS
-        : activeTab === 'v221'
-          ? V221_PATCH_ITEMS
-          : activeTab === 'v220'
-            ? V220_PATCH_ITEMS
-            : activeTab === 'v216'
-              ? V216_PATCH_ITEMS
-              : activeTab === 'v215'
-                ? V215_PATCH_ITEMS
-                : activeTab === 'v214'
-                  ? V214_PATCH_ITEMS
-                  : activeTab === 'v213'
-                    ? V213_PATCH_ITEMS
-                    : activeTab === 'v212'
-                      ? V212_PATCH_ITEMS
-                      : activeTab === 'v211'
-                        ? V211_PATCH_ITEMS
-                        : activeTab === 'v21_systems'
-                          ? V21_OVERHAUL_ITEMS
-                          : TESTER_GUIDE_ITEMS;
+    activeTab === 'v224'
+      ? V224_PATCH_ITEMS
+      : activeTab === 'v223'
+        ? V223_PATCH_ITEMS
+        : activeTab === 'v222'
+          ? V222_PATCH_ITEMS
+          : activeTab === 'v221'
+            ? V221_PATCH_ITEMS
+            : activeTab === 'v220'
+              ? V220_PATCH_ITEMS
+              : activeTab === 'v216'
+                ? V216_PATCH_ITEMS
+                : activeTab === 'v215'
+                  ? V215_PATCH_ITEMS
+                  : activeTab === 'v214'
+                    ? V214_PATCH_ITEMS
+                    : activeTab === 'v213'
+                      ? V213_PATCH_ITEMS
+                      : activeTab === 'v212'
+                        ? V212_PATCH_ITEMS
+                        : activeTab === 'v211'
+                          ? V211_PATCH_ITEMS
+                          : activeTab === 'v21_systems'
+                            ? V21_OVERHAUL_ITEMS
+                            : TESTER_GUIDE_ITEMS;
 
   return (
     <div className="flex-1 min-h-0 flex flex-col justify-between gap-2 text-[10px] font-mono text-[#e2e8f0] overflow-hidden">
@@ -416,11 +452,25 @@ export const OrionPatchNotesPanel: React.FC<OrionPatchNotesPanelProps> = ({ onBa
             PROJECT ORION — PATCH NOTES &amp; TESTER BRIEFING
           </div>
           <div className="text-[9px] text-[#94a3b8]">
-            Build {ORION_BUILD_LABEL} Combat Economy, Gear/Gem Rebalance &amp; Starting-Shrine Extraction · Player-Facing Overview
+            Build {ORION_BUILD_LABEL} Belldor Outskirts Realignment, Guard Raids &amp; Orc BFS AI · Player-Facing Overview
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-1">
+          <button
+            type="button"
+            onClick={() => {
+              soundSystem.playSelect();
+              setActiveTab('v224');
+            }}
+            className={`px-2 py-1 rounded-xs text-[9px] font-bold border cursor-pointer transition-colors whitespace-nowrap ${
+              activeTab === 'v224'
+                ? 'bg-[#064e3b] text-[#6ee7b7] border-[#10b981]'
+                : 'bg-[#090d16] text-[#94a3b8] border-[#1e293b] hover:border-[#475569]'
+            }`}
+          >
+            v2.2.4 Outskirts &amp; Raids
+          </button>
           <button
             type="button"
             onClick={() => {

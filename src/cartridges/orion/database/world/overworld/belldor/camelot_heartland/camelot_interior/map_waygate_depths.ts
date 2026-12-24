@@ -286,7 +286,7 @@ export const room90CastleOfMaidens: RoomDefinition = {
     ambientTintColor: '#f59e0b',
   },
   enemySpawnTypes: {
-    K: 'camelot_knight',
+    K: ['camelot_duelist_knight', 'camelot_knight'],
   },
   miniDungeonSpec: {
     miniDungeonId: 'mini_dng_castle_of_maidens_galahad',

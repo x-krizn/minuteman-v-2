@@ -80,7 +80,7 @@ export const room8Neg1CarduelGreenChapel: RoomDefinition = {
     ambientTintColor: '#22c55e',
   },
   enemySpawnTypes: {
-    K: 'camelot_knight',
+    K: 'camelot_duelist_knight',
   },
   miniDungeonSpec: {
     miniDungeonId: 'mini_dng_carduel_gawain',

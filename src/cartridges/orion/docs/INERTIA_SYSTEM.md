@@ -1,6 +1,6 @@
 # PROJECT ORION — INERTIA SYSTEM
 ### Weight, Momentum, Stability, and Hit Reaction — Simplified Physics Model
-*Version: 0.2 | Updated: 2026-12-21 | Status: Implemented (`src/cartridges/orion/systems/inertiaSystem.ts`)*
+*Version: 0.2 | Updated: 2026-12-24 | Status: Implemented (`src/cartridges/orion/systems/inertiaSystem.ts`)*
 
 ---
 
@@ -265,7 +265,30 @@ Known interactions with existing documentation [P1]:
 - **Load penalties:** the current load penalty table uses flat mobility percentages; it needs review against the weight model.
 - **Stagger and CC immunity feats:** currently binary immunity; they would become modifiers on this model.
 - **"Anchored":** used in existing feat text but not defined in the glossary.
-- **Enemy attacks:** `resolveEnemyInertiaProfile()` assigns explicit weight, stability, attack weight, attack speed, commitment, and projectile weight profiles across every Belldor enemy and boss archetype (with optional `EnemyDefinition` overrides).
+- **Enemy attacks:** `resolveEnemyInertiaProfile()` assigns explicit weight, stability, attack weight, attack speed, commitment, and projectile weight profiles across every Belldor enemy and boss archetype (with optional `EnemyDefinition` overrides):
+
+### 10.1 Live Enemy & Boss Inertia Profiles (`resolveEnemyInertiaProfile` in `systems/inertiaSystem.ts`)
+
+| Archetype (`type`) | Role / Tier | Base Weight (`m`) | Armor Rating | Boss Flat `S` | Base Stability (`S`) | Attack Weight | Attack Speed | Commitment (`c_atk`) | Proj. Weight |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `bog_crawler` | Mire Skirmisher | `75` | `2` | `+0` | `28` | `20` | `115` | `0.55` | `18` |
+| `orc_scout` | Ranged Outrider | `90` | `1` | `+0` | `32` | `22` | `120` | `0.50` | `16` |
+| `orc_warrior` | Heavy Keshig Brawler | `185` | `4` | *(def override)* | `72` | `68` | `158` | `1.00` | `18` |
+| `camelot_knight` | `24×24` Phalanx Knight (Percival Line) | `162` | `4` | *(def override)* | `66` | `54` | `146` | `0.92` | `18` |
+| `camelot_duelist_knight` | `24×24` Duelist Knight (Tristan Line) | `138` | `4` | *(def override)* | `58` | `48` | `162` | `0.85` | `26` |
+| `camelot_siege_knight` | `24×24` Siege Knight (Bors Line) | `168` | `5` | *(def override)* | `68` | `60` | `148` | `0.95` | `18` |
+| `percival_knight` | Grail Boss (Phalanx Guardian) | `195` | `6` | `+14` | `87` | `66` | `160` | `1.00` | `18` |
+| `tristan_knight` | Grail Boss (Dawnblade Duelist) | `160` | `5` | `+10` | `70` | `58` | `172` | `0.90` | `32` |
+| `bors_knight` | Grail Boss (Siege Bulwark · Base / Enraged) | `185` | `6` | `+14` | `84` | `72` / `84` | `164` / `182` | `1.00` | `18` |
+| `bog_wurm` | Wetland Ambush Mob | `145` | `3` | `+0` | `53` | `50` | `142` | `0.80` | `24` |
+| `bog_wurm_queen` | Reliquary / Crypt Mini-Boss | `215` | `5` | `+12` | `92` | `76` | `162` | `0.95` | `36` |
+| `bog_wurm_hivelord` | Albion Prison Apex Boss | `270` | `6` | `+20` | `120` | `90` | `176` | `1.00` | `44` |
+| `lady_of_the_lake` | Avalon Secret Boss (`2,1`) | `235` | `6` | `+16` | `103` | `80` | `168` | `0.95` | `40` |
+| `town_npc` / `bog_poe` | Settlement NPC / Spirit Fallback | `110` | `2` / `0` | `+0` | `40` / `39` | `35` | `125` | `0.75` | `18` |
+| *(Generic `isFogBoss`)* | Procedural Æther Fog Loop Boss Fallback | `195` | `6` *(default)* | `+14` | `87` | `70` | `160` | `1.00` | `18` |
+
+> *Spawn-Time Loadout Stability (`applyEnemyLoadoutAtSpawn` in `enemyLoadouts.ts`):* Base Stability (`S`) above reflects `resolveEnemyInertiaProfile()` before spawn-time loadout passives; enemies carrying `stabilizer_pulse` gain `+8` Stability on spawn, plus `round(0.35 × hw.stabilityBonus)` from each equipped hardware sub-system.
+
 - **CC table:** Bounded band-clamped recovery (`OD-INR-09`) coexists with fixed hard CC durations governed by the `6.0s` rolling CC DR law (`100% → 50% → 0% + 3.0s Unstoppable`).
 - **Data schemas:** `WeaponDefinition`, `WeaponActionDefinition`, and `EnemyDefinition` expose optional inertia fields (`baseAttackWeight`, `baseAttackSpeed`, `projectileWeight`, `attackWeight`, `attackSpeed`, `commitment`, `baseWeight`, `baseStability`), falling back cleanly to `INERTIA_CONSTANTS` class tables when omitted.
 
@@ -304,4 +327,4 @@ Known interactions with existing documentation [P1]:
 ---
 
 *INERTIA_SYSTEM.md (`inertia-v0.md`) | Project Orion internal documentation*
-*Version 0.2 — Synced with live `systems/inertiaSystem.ts` constants (`INERTIA_CONSTANTS`), 5-band grounded Knockdown model, Shield/Ranged displacement damping, Stability derivation, and active weapon/enemy schema fields.*
+*Version 0.2 — Synced with live `v2.2.4` `systems/inertiaSystem.ts` constants (`INERTIA_CONSTANTS`), 5-band grounded Knockdown model, Shield/Ranged displacement damping, Stability derivation, complete `resolveEnemyInertiaProfile()` matrix (including all three `24×24` boss-variant Camelot Knight archetypes), and active weapon/enemy schema fields.*

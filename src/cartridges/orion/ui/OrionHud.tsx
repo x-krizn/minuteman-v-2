@@ -158,8 +158,10 @@ export const OrionHud: React.FC = () => {
       <OrionVendorModal
         state={state}
         initialVendorId={state.activeVendorModal}
+        isAnvilForgeMode={state.activeVendorModalScope === 'anvil_forge'}
         onClose={() => {
           state.activeVendorModal = null;
+          state.activeVendorModalScope = null;
           setTick((t) => t + 1);
         }}
       />

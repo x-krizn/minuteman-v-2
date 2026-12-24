@@ -6,6 +6,7 @@
 import { TILE_SIZE } from '../../../../../../constants';
 import { drawBase64Sprite } from '../../../../../../systems/render/spriteAtlasCache';
 import { OrionState, TileDefinition } from '../../../../../../types';
+import { renderAetherEventSprite25D } from './aether_event';
 import { DOODADS_01_BASE64, resolveLeverDoodadCell } from './doodads_atlas';
 
 function renderSwitchProp(
@@ -107,6 +108,11 @@ export const toggleLeverTile: TileDefinition = {
   char: '!',
   name: 'Æther Phase Toggle Lever',
   renderProp25D(g, tx, ty, sx, sy, state) {
+    const effRoom = `${state.rx},${state.ry}`;
+    if (state.room === '2,1' || effRoom === '2,1') {
+      renderAetherEventSprite25D(g, tx, ty, sx, sy, state, 1.15);
+      return;
+    }
     renderSwitchProp(`toggle:${tx},${ty}`, g, tx, ty, sx, sy, state);
   },
 };

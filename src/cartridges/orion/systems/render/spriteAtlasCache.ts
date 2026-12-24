@@ -35,6 +35,20 @@ export const BASE64_ATLAS_REGISTRY: Record<string, Base64AtlasDefinition> = {};
 const IMAGE_CACHE = new Map<string, CachedSpriteSource>();
 /** 1px silhouette outline canvas cache keyed by `"atlasId:sx,sy,sw,sh:color"`; bounded by finite sprite regions and cleared via `clearSpriteAtlasCaches()`. */
 const OUTLINE_CACHE = new Map<string, HTMLCanvasElement>();
+/** Opaque-pixel white hit-flash silhouette cache keyed by `"atlasId:sx,sy,sw,sh"`; bounded by finite sprite regions and evicted alongside `OUTLINE_CACHE`. */
+const HURT_SILHOUETTE_CACHE = new Map<string, HTMLCanvasElement>();
+/** Active base64 sprite image load subscribers; entries are removed when their `subscribeToSpriteAtlasLoad` cleanup runs on unmount. */
+const SPRITE_ATLAS_LOAD_LISTENERS = new Set<() => void>();
+
+/**
+ * Subscribes a React UI preview canvas to base64 sprite decode completions and returns an unsubscribe cleanup callback.
+ */
+export function subscribeToSpriteAtlasLoad(listener: () => void): () => void {
+  SPRITE_ATLAS_LOAD_LISTENERS.add(listener);
+  return () => {
+    SPRITE_ATLAS_LOAD_LISTENERS.delete(listener);
+  };
+}
 
 function getSourceDimensions(src: CachedSpriteSource): {
   width: number;
@@ -138,6 +152,11 @@ export function getBase64Image(base64OrKey: string): CachedSpriteSource | null {
 
   const img = new Image();
   img.decoding = 'sync';
+  img.onload = () => {
+    for (const listener of SPRITE_ATLAS_LOAD_LISTENERS) {
+      listener();
+    }
+  };
   img.src = dataUri;
   IMAGE_CACHE.set(base64OrKey, img);
   IMAGE_CACHE.set(dataUri, img);
@@ -216,6 +235,33 @@ export function getOutlinedSpriteCanvas(
   return canvas;
 }
 
+function getHurtSilhouetteCanvas(
+  sourceKey: string,
+  src: CachedSpriteSource,
+  srcX: number,
+  srcY: number,
+  cellW: number,
+  cellH: number
+): HTMLCanvasElement | null {
+  if (typeof document === 'undefined') return null;
+  const cacheKey = `${sourceKey}:${srcX},${srcY},${cellW},${cellH}`;
+  const existing = HURT_SILHOUETTE_CACHE.get(cacheKey);
+  if (existing) return existing;
+
+  const sil = document.createElement('canvas');
+  sil.width = cellW;
+  sil.height = cellH;
+  const sctx = sil.getContext('2d');
+  if (!sctx) return null;
+  sctx.imageSmoothingEnabled = false;
+  sctx.drawImage(src, srcX, srcY, cellW, cellH, 0, 0, cellW, cellH);
+  sctx.globalCompositeOperation = 'source-in';
+  sctx.fillStyle = '#ffffff';
+  sctx.fillRect(0, 0, cellW, cellH);
+  HURT_SILHOUETTE_CACHE.set(cacheKey, sil);
+  return sil;
+}
+
 /**
  * Type contract for `DrawBase64SpriteOptions` (draw base64 sprite options) in `spriteAtlasCache.ts`.
  */
@@ -224,6 +270,8 @@ export interface DrawBase64SpriteOptions {
   stateName?: string;
   isHurt?: boolean;
   outlineColor?: string;
+  /** Optional dynamic outline color override taking precedence over `config.outlineColor` (e.g. Phase 2 crimson enrage glow) */
+  overrideOutlineColor?: string;
   defaultAnchor?: 'top-left' | 'center' | 'bottom-center';
   defaultWidth?: number;
   defaultHeight?: number;
@@ -328,14 +376,23 @@ export function drawBase64Sprite(
   timeSec: number = 0,
   options?: DrawBase64SpriteOptions
 ): boolean {
-  if (!config || !config.base64) return false;
-  const src = getBase64Image(config.base64);
+  if (!config) return false;
+  if (config.dirBase64Map) {
+    for (const dirSrc of Object.values(config.dirBase64Map)) {
+      if (dirSrc && !IMAGE_CACHE.has(dirSrc)) {
+        getBase64Image(dirSrc);
+      }
+    }
+  }
+  const activeBase64 = (options?.dir && config.dirBase64Map?.[options.dir]) || config.base64;
+  if (!activeBase64) return false;
+  const src = getBase64Image(activeBase64);
   if (!src) return false;
 
   const dims = getSourceDimensions(src);
   if (!dims.ready) return false;
 
-  const atlasDef = BASE64_ATLAS_REGISTRY[config.base64];
+  const atlasDef = BASE64_ATLAS_REGISTRY[activeBase64];
   const cellW = config.cellWidth || atlasDef?.cellWidth || dims.width;
   const cellH = config.cellHeight || atlasDef?.cellHeight || dims.height;
   if (cellW <= 0 || cellH <= 0) return false;
@@ -410,10 +467,11 @@ export function drawBase64Sprite(
     }
   }
 
-  const activeOutline = config.outlineColor || options?.outlineColor;
+  const activeOutline =
+    options?.overrideOutlineColor || config.outlineColor || options?.outlineColor;
   if (activeOutline) {
     const outlined = getOutlinedSpriteCanvas(
-      config.base64,
+      activeBase64,
       src,
       srcX,
       srcY,
@@ -461,8 +519,16 @@ export function drawBase64Sprite(
   }
 
   if (options?.isHurt) {
-    g.fillStyle = 'rgba(255, 255, 255, 0.6)';
-    g.fillRect(Math.round(drawX), Math.round(drawY), destW, destH);
+    const hurtSil = getHurtSilhouetteCanvas(activeBase64, src, srcX, srcY, cellW, cellH);
+    if (hurtSil) {
+      const prevAlpha = g.globalAlpha;
+      g.globalAlpha = prevAlpha * 0.65;
+      g.drawImage(hurtSil, 0, 0, cellW, cellH, Math.round(drawX), Math.round(drawY), destW, destH);
+      g.globalAlpha = prevAlpha;
+    } else {
+      g.fillStyle = 'rgba(255, 255, 255, 0.55)';
+      g.fillRect(Math.round(drawX), Math.round(drawY), destW, destH);
+    }
   }
 
   if (hasTransform) {

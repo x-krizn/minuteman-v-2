@@ -29,7 +29,12 @@ export type OrionTileType =
   | 'dungeon_door'
   | 'waystation'
   | 'waygate'
-  | 'town_lamp';
+  | 'town_lamp'
+  | 'small_lantern'
+  | 'aether_event'
+  | 'forge_anvil'
+  | 'dungeon_ladder'
+  | 'pressure_plate';
 
 /**
  * Type contract for `BiomeWeatherType` (biome weather type) in `world.ts`.

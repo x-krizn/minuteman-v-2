@@ -23,6 +23,10 @@ import {
 } from '../../constants';
 import { computeEffectivePlayerLightTiles } from '../../database/progression';
 import { GLOBAL_ROOM_REGISTRY, LOCAL_ROOM_REGISTRY } from '../../database/world';
+import {
+  isAetherEventTileInRoom,
+  isDungeonLadderConduitInRoom,
+} from '../../database/world/global/biomes/general/tiles/aether_event';
 import { isPhaseBarrierSolid } from '../../database/world/global/biomes/general/tiles/desync_wall';
 import { isLanternTileLit } from '../../database/world/global/biomes/general/tiles/poe_lantern';
 import { isShrineTileActive } from '../../database/world/global/biomes/general/tiles/poe_shrine';
@@ -1852,7 +1856,7 @@ export function resolveRoomLightingProfile(
             });
           }
         } else if (ch === 'T') {
-          // Non-Poe Border Town street lamps cast a warm amber pool when lit and go completely dark 60s before raids
+          // Non-Poe Town Torches cast a warm amber pool when lit and go dark during raids, pre-raid warnings, or Æther Fog
           if (isTownLampLit(state)) {
             staticLightAnchors.push({
               x: cx,
@@ -1861,6 +1865,14 @@ export function resolveRoomLightingProfile(
               color: '#f59e0b',
             });
           }
+        } else if (ch === 'l') {
+          // Compact dungeon & mini-dungeon Small Lantern fixture
+          staticLightAnchors.push({
+            x: cx,
+            y: cy,
+            radius: 42,
+            color: '#f59e0b',
+          });
         } else if (ch === 'L') {
           const isLit = isLanternTileLit(state, tx, ty, effectiveRoomKey);
           staticLightAnchors.push({
@@ -1880,8 +1892,12 @@ export function resolveRoomLightingProfile(
           }
         } else if (ch === 'D' && state.room === '-4,0') {
           staticLightAnchors.push({ x: cx, y: cy, radius: 20, color: '#e11d48' });
-        } else if (ch === 'Q') {
-          staticLightAnchors.push({ x: cx, y: cy, radius: 24, color: '#22d3ee' });
+        } else if (isAetherEventTileInRoom(ch, effectiveRoomKey)) {
+          staticLightAnchors.push({ x: cx, y: cy, radius: 34, color: '#22d3ee' });
+        } else if (ch === 'Q' && !isDungeonLadderConduitInRoom(ch, effectiveRoomKey)) {
+          staticLightAnchors.push({ x: cx, y: cy, radius: 28, color: '#22d3ee' });
+        } else if (ch === 'F') {
+          staticLightAnchors.push({ x: cx, y: cy, radius: 24, color: '#fb923c' });
         }
       }
     }
@@ -2763,6 +2779,14 @@ export function drawDynamicLightingAndBloomPass(
               intensity: 0.34,
             });
           }
+        } else if (ch === 'l') {
+          lights.push({
+            x: cx,
+            y: cy - 5,
+            radius: 30 + pulse * 0.8,
+            color: '#f59e0b',
+            intensity: 0.28,
+          });
         } else if (ch === 'L') {
           const isLit = isLanternTileLit(state, tx, ty);
           lights.push({
@@ -2803,13 +2827,37 @@ export function drawDynamicLightingAndBloomPass(
               intensity: 0.32 + flickerWave * 0.7,
             });
           }
-        } else if (ch === 'Q') {
+        } else if (isAetherEventTileInRoom(ch, getEffectiveRoomCoord(state))) {
+          // Paired Waygate-matched cyan + violet bloom emitters for every Æther Event node
+          lights.push({
+            x: cx,
+            y: cy - 6,
+            radius: 26 + pulse * 1.15,
+            color: '#22d3ee',
+            intensity: 0.3,
+          });
+          lights.push({
+            x: cx,
+            y: cy - 3,
+            radius: 15 + pulse * 0.6,
+            color: '#c084fc',
+            intensity: 0.2,
+          });
+        } else if (ch === 'Q' && !isDungeonLadderConduitInRoom(ch, getEffectiveRoomCoord(state))) {
           lights.push({
             x: cx,
             y: cy - 8,
             radius: 22 + pulse,
             color: '#22d3ee',
             intensity: 0.26,
+          });
+        } else if (ch === 'F') {
+          lights.push({
+            x: cx,
+            y: cy - 4,
+            radius: 18 + pulse * 0.5,
+            color: '#fb923c',
+            intensity: 0.16,
           });
         } else if (ch === '~' && (tx + ty) % 2 === 0) {
           lights.push({

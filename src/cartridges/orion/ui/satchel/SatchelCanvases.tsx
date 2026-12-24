@@ -4,6 +4,7 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
+import { getEnemyDefinition } from '../../database/enemies';
 import { getWeaponDefinition } from '../../database/equipment/weapons';
 import {
   avalon as AVALON_SPRITE_BASE64,
@@ -30,6 +31,7 @@ import {
   drawHardwarePartSpritePreview,
   resolveSpriteStripSliceCoords,
   subscribeToMechSpriteLoad,
+  subscribeToSpriteAtlasLoad,
 } from '../../systems';
 import { GemId, OrionDir, OrionGlidePhase, OrionState, TraitLine } from '../../types';
 
@@ -2246,6 +2248,14 @@ export const CodexEntryArtCanvas: React.FC<{
   sizeClass = 'w-12 h-12',
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [spriteAtlasTick, setSpriteAtlasTick] = useState(0);
+
+  useEffect(() => {
+    if (kind !== 'enemy') return;
+    return subscribeToSpriteAtlasLoad(() => {
+      setSpriteAtlasTick((n) => n + 1);
+    });
+  }, [kind]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -2404,24 +2414,33 @@ export const CodexEntryArtCanvas: React.FC<{
 
     // Tier 1A-Enemy: Live rendered in-game 2.5D enemy model (including equipment mounts, palette, and sprite/render25D)
     if (kind === 'enemy' && enemyType) {
+      const enemyDef = getEnemyDefinition(enemyType);
+      const enemySpriteH = enemyDef?.sprite
+        ? (enemyDef.sprite.renderHeight ?? enemyDef.sprite.cellHeight ?? 20) *
+          (enemyDef.sprite.scale ?? 1)
+        : 20;
+      const isTallEnemy = enemySpriteH >= 28;
+      const offSize = isTallEnemy ? 44 : 36;
+      const offCx = Math.round(offSize / 2);
+      const offCy = isTallEnemy ? 39 : 30;
       const off = document.createElement('canvas');
-      off.width = 36;
-      off.height = 36;
+      off.width = offSize;
+      off.height = offSize;
       const offCtx = off.getContext('2d');
       if (offCtx) {
         offCtx.imageSmoothingEnabled = false;
         const drewModel = drawEnemyModelPreview(
           offCtx,
           enemyType,
-          18,
-          30,
+          offCx,
+          offCy,
           state?.t || 0,
           state
         );
         if (drewModel) {
           ctx.save();
           ctx.imageSmoothingEnabled = false;
-          ctx.drawImage(off, 0, 0, 36, 36, 4, 4, 56, 56);
+          ctx.drawImage(off, 0, 0, offSize, offSize, 4, 4, 56, 56);
           ctx.restore();
           return;
         }
@@ -2542,6 +2561,7 @@ export const CodexEntryArtCanvas: React.FC<{
     enemyType,
     chronicleEntryId,
     state,
+    spriteAtlasTick,
   ]);
 
   return (

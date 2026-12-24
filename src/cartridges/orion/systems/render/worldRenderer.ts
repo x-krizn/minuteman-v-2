@@ -1738,8 +1738,8 @@ export function drawDirectionalCastShadowsAndLandmarks(
         g.fillRect(bx + 2, by + 3, 12, 11);
         g.fillStyle = 'rgba(15, 23, 42, 0.45)';
         g.fillRect(bx + 1, by + 5, 14, 7);
-      } else if (ch === 'L' || ch === 'H' || ch === 'T') {
-        // Crisp 1x pixel-art lantern / shrine plinth base shadow (no blurry 1x radial gradient wash)
+      } else if (ch === 'L' || ch === 'H' || ch === 'T' || ch === 'l' || ch === 'F') {
+        // Crisp 1x pixel-art lantern / torch / shrine / anvil plinth base shadow (no blurry 1x radial gradient wash)
         const bx = tx * TILE_SIZE;
         const by = ty * TILE_SIZE;
         g.fillStyle = 'rgba(2, 6, 23, 0.52)';

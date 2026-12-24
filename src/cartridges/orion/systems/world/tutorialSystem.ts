@@ -986,6 +986,13 @@ export function checkWorldInteractivePrompt(
     const isActive = isShrineTileActive(state, hTx, hTy, effectiveRoom);
     candidateKey = `${effectiveRoom}:shrine:${hTx},${hTy}:${isActive ? 'active' : 'dormant'}`;
     candidateText = isActive ? '[A] ACTIVE SHRINE' : '[A] DORMANT SHRINE';
+  } else if (facingTile === 'F' || currentTile === 'F') {
+    const fTx = isFacingTargetTile('F') ? ax : tx;
+    const fTy = isFacingTargetTile('F') ? ay : ty;
+    candidateWx = fTx * TILE_SIZE + 8;
+    candidateWy = fTy * TILE_SIZE + 8;
+    candidateKey = `${effectiveRoom}:F:${fTx},${fTy}`;
+    candidateText = '[A] FORGE ANVIL';
   } else if (nearbyCalmNpc) {
     candidateKey = `${effectiveRoom}:npc:${nearbyCalmNpc.id}`;
     const npcVendorId = resolveVendorModalIdForNpc(
@@ -1018,32 +1025,46 @@ export function checkWorldInteractivePrompt(
     } else {
       candidateText = '[A] REST';
     }
-  } else if (currentTile === 'Q' || facingTile === 'Q') {
-    const qTx = isFacingTargetTile('Q') ? ax : tx;
-    const qTy = isFacingTargetTile('Q') ? ay : ty;
+  } else if (
+    currentTile === 'Q' ||
+    facingTile === 'Q' ||
+    currentTile === '=' ||
+    facingTile === '=' ||
+    currentTile === '@' ||
+    facingTile === '@'
+  ) {
+    const isFacingConduit = facingTile === 'Q' || facingTile === '=' || facingTile === '@';
+    const qTx = isFacingConduit ? ax : tx;
+    const qTy = isFacingConduit ? ay : ty;
     candidateWx = qTx * TILE_SIZE + 8;
     candidateWy = qTy * TILE_SIZE + 8;
-    candidateKey = `${effectiveRoom}:Q`;
+    candidateKey = `${effectiveRoom}:${isFacingConduit ? facingTile : currentTile}`;
     const dngInfo = parseBogDungeonRoomCoord(effectiveRoom);
     if (effectiveRoom === '4,2') {
-      candidateText = '[A] CATHEDRAL CRYPTS CONDUIT';
+      candidateText = '[A] ÆTHER EVENT (CATHEDRAL CRYPTS)';
     } else if (effectiveRoom === '9,-1') {
-      candidateText = '[A] SUNKEN SPIRE DESCENT';
+      candidateText = '[A] ÆTHER EVENT (SUNKEN SPIRE)';
     } else if (effectiveRoom === '8,1') {
-      candidateText = '[A] CATHEDRAL RING DESCENT';
+      candidateText = '[A] ÆTHER EVENT (CATHEDRAL RING)';
     } else if (dngInfo) {
       if (dngInfo.isFinalRoom) {
-        candidateText = '[A] DEPTH / EXTRACT CONDUIT';
+        candidateText = '[A] ÆTHER EVENT (EXTRACT / DEPTH)';
+      } else if (dngInfo.floor === 1 && dngInfo.isEntryRoom) {
+        candidateText = '[A] ÆTHER EVENT (EXIT TO SURFACE)';
       } else if (dngInfo.descendTargetCoord && dngInfo.ascendTargetCoord) {
-        candidateText = '[A] FLOOR CONDUIT (UP / DOWN)';
+        candidateText = '[A] LADDER (UP / DOWN)';
       } else if (dngInfo.descendTargetCoord) {
-        candidateText = `[A] DESCEND TO B${dngInfo.floor + 1}F`;
+        candidateText = `[A] LADDER DOWN TO B${dngInfo.floor + 1}F`;
       } else if (dngInfo.ascendTargetCoord) {
         const upFloor = parseBogDungeonRoomCoord(dngInfo.ascendTargetCoord)?.floor || dngInfo.floor - 1;
-        candidateText = `[A] ASCEND TO B${upFloor}F`;
+        candidateText = `[A] LADDER UP TO B${upFloor}F`;
       } else {
-        candidateText = '[A] EXTRACT CONDUIT';
+        candidateText = '[A] ÆTHER EVENT (EXTRACT)';
       }
+    } else if (currentTile === '@' || facingTile === '@') {
+      candidateText = '[A] ÆTHER EVENT';
+    } else if (currentTile === '=' || facingTile === '=') {
+      candidateText = '[A] LADDER';
     } else {
       candidateText = '[A] WAYGATE';
     }
@@ -2685,9 +2706,26 @@ export function executeWorldInteraction(
     });
   }
 
-  if (currentTile === 'Q' || facingTile === 'Q') {
-    const qx = facingTile === 'Q' ? ax : tx;
-    const qy = facingTile === 'Q' ? ay : ty;
+  if (currentTile === 'F' || facingTile === 'F') {
+    state.activeVendorModal = 'cyclopse_vendor_crafting';
+    state.activeVendorModalScope = 'anvil_forge';
+    state.contextMenu = null;
+    soundSystem.playSelect();
+    notifyOrionStateChange();
+    return true;
+  }
+
+  if (
+    currentTile === 'Q' ||
+    facingTile === 'Q' ||
+    currentTile === '=' ||
+    facingTile === '=' ||
+    currentTile === '@' ||
+    facingTile === '@'
+  ) {
+    const isFacingConduit = facingTile === 'Q' || facingTile === '=' || facingTile === '@';
+    const qx = isFacingConduit ? ax : tx;
+    const qy = isFacingConduit ? ay : ty;
     const dngInfo = parseBogDungeonRoomCoord(effectiveRoom);
 
     if (effectiveRoom === '4,2') {
@@ -3356,6 +3394,7 @@ export function executeContextMenuOption(
     const vendorRole = chosen.id.slice('vendor_open:'.length);
     if (isOrionVendorModalId(vendorRole)) {
       state.activeVendorModal = vendorRole;
+      state.activeVendorModalScope = 'single';
       soundSystem.playSelect();
       notifyOrionStateChange();
       return true;
@@ -3364,6 +3403,7 @@ export function executeContextMenuOption(
 
   if (chosen.id === 'campfire_gem_exchange') {
     state.activeVendorModal = 'cyclopse_vendor_magitech';
+    state.activeVendorModalScope = 'single';
     soundSystem.playSelect();
     notifyOrionStateChange();
     return true;

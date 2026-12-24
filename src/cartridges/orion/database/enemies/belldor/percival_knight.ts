@@ -22,6 +22,7 @@ import {
 import { resolveEnemyEquipmentPalette } from '../../../systems/render/enemyEquipmentRenderer';
 import { addOrionInventoryItem, notifyOrionStateChange } from '../../../systems/stateStore';
 import { EnemyEntity, EnemyWikiDefinition, OrionCombatContext, OrionState } from '../../../types';
+import { PERCIVAL_SPRITE_CONFIG } from './percivalSpriteSheet';
 
 function handleGrailKnightDefeat(
   state: OrionState,
@@ -67,6 +68,7 @@ export const percivalKnightEnemy: EnemyWikiDefinition = {
   type: 'percival_knight',
   name: 'Sir Percival (Grail Knight)',
   faction: 'camelot',
+  sprite: PERCIVAL_SPRITE_CONFIG,
   emissiveColor: '#60a5fa',
   tellRadius: 36,
   visionRadiusTiles: 7,

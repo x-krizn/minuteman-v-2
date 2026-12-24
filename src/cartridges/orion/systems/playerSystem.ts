@@ -4143,6 +4143,7 @@ export function updatePlayerSystem(
   if (state.activeVendorModal) {
     if (p.b) {
       state.activeVendorModal = null;
+      state.activeVendorModalScope = null;
       soundSystem.playMenuBeep();
       notifyOrionStateChange();
     }

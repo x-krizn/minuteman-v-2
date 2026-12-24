@@ -4,12 +4,14 @@
  */
 
 import { TILE_SIZE } from '../../../../../../constants';
+import { drawBase64Sprite } from '../../../../../../systems/render/spriteAtlasCache';
 import { OrionState, TileDefinition } from '../../../../../../types';
+import { TORCH_EXTINGUISHED_BASE64, TORCH_LIGHTED_BASE64 } from './prop_pack_atlas';
 
 /** Default peaceful interval (in seconds) between periodic Border Town Orc raids. */
 export const BORDER_TOWN_RAID_INTERVAL_SEC = 240;
 
-/** Lead window (in seconds) before an automatic Border Town raid when all Town Lamps snuff out as a warning. */
+/** Lead window (in seconds) before an automatic Border Town raid when all Town Torches snuff out as a warning. */
 export const BORDER_TOWN_RAID_WARNING_SEC = 60;
 
 /** Lead window (in seconds) before a guard/quartermaster manually triggered Border Town raid begins. */
@@ -39,21 +41,23 @@ export function isBorderTownRaidImminent(state: OrionState): boolean {
 }
 
 /**
- * Returns `true` when non-Poe Border Town street lamps (`'T'`) are burning with their warm amber flame.
- * Town lamps burn peacefully during calm intervals and extinguish during pre-raid warnings and active raids.
+ * Returns `true` when town torches (`'T'`) are burning with a warm amber flame.
+ * Town torches burn in calm, safe settlement areas and extinguish during pre-raid warnings, active raids, or Æther Fog intrusion.
  */
 export function isTownLampLit(state: OrionState): boolean {
+  if (state.room?.startsWith('fog:')) return false;
+  if (state.flags?.aether_fog_active) return false;
   return !isBorderTownRaidImminent(state);
 }
 
 /**
- * Canonical database definition for `townLampTile` (`Border Town Street Lamp`, id `'town_lamp'`, ASCII token `'T'`).
- * Purely an atmospheric settlement lamp with a warm amber flame — not a Poe Lantern Anchor and never triggers Poe warp/kindle prompts.
+ * Canonical database definition for `townLampTile` (`Town Torch`, id `'town_lamp'`, ASCII token `'T'`).
+ * Purely an atmospheric settlement torch with lighted and extinguished sprite states — not a Poe Lantern Anchor and never triggers Poe warp/kindle prompts.
  */
 export const townLampTile: TileDefinition = {
   id: 'town_lamp',
   char: 'T',
-  name: 'Border Town Street Lamp',
+  name: 'Town Torch',
   type: 'town_lamp',
   solid: true,
   blocksHeight: 1,
@@ -64,68 +68,56 @@ export const townLampTile: TileDefinition = {
     const lit = isTownLampLit(state);
     const t = state.t || 0;
     const baseY = ty * TILE_SIZE + 15;
-    const lampCenterY = ty * TILE_SIZE + 5;
+    const flameY = ty * TILE_SIZE + 5;
 
     // Ground contact shadow
     g.fillStyle = 'rgba(0, 0, 0, 0.36)';
     g.beginPath();
-    g.ellipse(sx, sy + 1, 5.5, 2.2, 0, 0, Math.PI * 2);
+    g.ellipse(sx, sy + 1, 5.2, 2.1, 0, 0, Math.PI * 2);
     g.fill();
 
-    // Stone plinth & wrought-iron streetlamp post
-    g.fillStyle = '#475569';
-    g.fillRect(Math.round(sx - 3), baseY - 3, 6, 3);
-    g.fillStyle = '#1e293b';
-    g.fillRect(Math.round(sx - 1), lampCenterY + 2, 2, baseY - lampCenterY - 4);
-    g.fillStyle = '#334155';
-    g.fillRect(Math.round(sx - 1), lampCenterY + 3, 1, baseY - lampCenterY - 6);
+    // Soft flickering warm halo behind lighted torch
+    if (lit) {
+      const pulse = 0.72 + Math.sin(t * 5.2 + tx * 0.9 + ty * 0.5) * 0.22;
+      g.save();
+      g.fillStyle = `rgba(245, 158, 11, ${(pulse * 0.36).toFixed(2)})`;
+      g.beginPath();
+      g.arc(sx, flameY, 6.2, 0, Math.PI * 2);
+      g.fill();
+      g.restore();
+    }
 
-    // Iron lamp cage hood & base collar
-    g.fillStyle = '#0f172a';
-    g.fillRect(Math.round(sx - 3), lampCenterY - 4, 6, 2);
-    g.fillRect(Math.round(sx - 2), lampCenterY - 5, 4, 1);
-    g.fillRect(Math.round(sx - 3), lampCenterY + 2, 6, 1);
-
-    // Lamp glass housing frame
-    g.fillStyle = lit ? '#451a03' : '#1e293b';
-    g.fillRect(Math.round(sx - 2), lampCenterY - 2, 4, 4);
-    g.fillStyle = '#334155';
-    g.fillRect(Math.round(sx - 3), lampCenterY - 2, 1, 4);
-    g.fillRect(Math.round(sx + 2), lampCenterY - 2, 1, 4);
+    drawBase64Sprite(
+      g,
+      {
+        base64: lit ? TORCH_LIGHTED_BASE64 : TORCH_EXTINGUISHED_BASE64,
+        cellWidth: 16,
+        cellHeight: 16,
+        col: 0,
+        row: 0,
+        renderWidth: 16,
+        renderHeight: 16,
+        anchor: 'bottom-center',
+      },
+      sx,
+      baseY,
+      t
+    );
 
     g.save();
     if (lit) {
-      // Warm flickering amber flame & gentle rising spark
-      const flicker = Math.sin(t * 10.5 + tx * 2.3 + ty * 1.1) * 0.6;
-      const pulse = 0.72 + Math.sin(t * 5.2 + tx * 0.9) * 0.22;
-
-      g.fillStyle = `rgba(245, 158, 11, ${(pulse * 0.44).toFixed(2)})`;
-      g.beginPath();
-      g.arc(sx, lampCenterY, 5.8, 0, Math.PI * 2);
-      g.fill();
-
-      g.fillStyle = '#ea580c';
-      g.fillRect(Math.round(sx - 1.5), Math.round(lampCenterY - 2 + flicker * 0.4), 3, 4);
-      g.fillStyle = '#fbbf24';
-      g.fillRect(Math.round(sx - 1), Math.round(lampCenterY - 2 + flicker * 0.3), 2, 3);
-      g.fillStyle = '#fef08a';
-      g.fillRect(Math.round(sx - 0.5), Math.round(lampCenterY - 1), 1, 2);
-
-      // Subtle rising warm amber ember above the chimney cap
-      const emberPhase = (t * 1.1 + tx * 0.41 + ty * 0.19) % 1;
+      // Subtle rising warm amber ember above the lit torch flame
+      const emberPhase = (t * 1.15 + tx * 0.41 + ty * 0.19) % 1;
       const emberX = sx + Math.sin(t * 3.1 + tx) * 1.8;
-      const emberY = lampCenterY - 5 - emberPhase * 5;
-      g.fillStyle = `rgba(251, 191, 36, ${((1 - emberPhase) * 0.75).toFixed(2)})`;
+      const emberY = flameY - 3 - emberPhase * 5;
+      g.fillStyle = `rgba(251, 191, 36, ${((1 - emberPhase) * 0.78).toFixed(2)})`;
       g.fillRect(Math.round(emberX), Math.round(emberY), 1, 1);
     } else {
-      // Extinguished dark glass & faint rising smoke wisps during the 60s pre-raid warning and active raid
-      g.fillStyle = '#0f172a';
-      g.fillRect(Math.round(sx - 1), Math.round(lampCenterY - 1), 2, 2);
-
+      // Faint rising smoke wisps during pre-raid warnings, raids, or Æther Fog
       for (let i = 0; i < 2; i++) {
         const smokePhase = (t * 0.55 + i * 0.5 + tx * 0.29 + ty * 0.17) % 1;
-        const smokeX = sx + Math.sin(t * 2.1 + i * 2.4 + tx) * (1.2 + smokePhase * 2.2);
-        const smokeY = lampCenterY - 5 - smokePhase * 9;
+        const smokeX = sx + Math.sin(t * 2.1 + i * 2.4 + tx) * (1.1 + smokePhase * 2.1);
+        const smokeY = flameY - 2 - smokePhase * 8;
         const alpha = Math.max(0, (1 - smokePhase) * 0.42);
         g.fillStyle = `rgba(148, 163, 184, ${alpha.toFixed(2)})`;
         g.fillRect(Math.round(smokeX - 0.5), Math.round(smokeY), 2, 2);

@@ -282,11 +282,11 @@ function resolveEnemyMountGeometry(
     case 'camelot_knight':
       return { halfW: 6.2, bodyH: 17, handY: 9.8, auxY: 12.2, scaleMult: 1.05, isCreature: false };
     case 'percival_knight':
-      return { halfW: 7.2, bodyH: 18, handY: 10.4, auxY: 13.6, scaleMult: 1.14, isCreature: false };
+      return { halfW: 8.8, bodyH: 31, handY: 16.5, auxY: 25.0, scaleMult: 1.22, isCreature: false };
     case 'tristan_knight':
-      return { halfW: 6.2, bodyH: 18, handY: 10.4, auxY: 12.6, scaleMult: 1.1, isCreature: false };
+      return { halfW: 7.4, bodyH: 31, handY: 16.0, auxY: 24.5, scaleMult: 1.18, isCreature: false };
     case 'bors_knight':
-      return { halfW: 7.8, bodyH: 20, handY: 11.4, auxY: 14.2, scaleMult: 1.18, isCreature: false };
+      return { halfW: 9.5, bodyH: 31, handY: 16.0, auxY: 25.0, scaleMult: 1.24, isCreature: false };
     case 'lady_of_the_lake':
       return { halfW: 6.8, bodyH: 20, handY: 11.6, auxY: 15.2, scaleMult: 1.12, isCreature: false };
     case 'bog_crawler':

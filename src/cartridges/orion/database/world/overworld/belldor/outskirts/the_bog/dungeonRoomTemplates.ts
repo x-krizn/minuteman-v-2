@@ -199,11 +199,13 @@ export function buildBufferRoomGrid16x12(opts: BufferRoomTemplateOptions): strin
   paintRect(m, 2, 2, cols - 3, rows - 3, p.trim);
   paintRect(m, 4, 3, cols - 5, rows - 4, p.floor);
 
-  // Subtle corner sanctuary pillars
+  // Subtle corner sanctuary pillars & flanking Small Dungeon Lanterns
   setCell(m, 3, 2, 'P');
   setCell(m, cols - 4, 2, 'P');
   setCell(m, 3, rows - 3, 'P');
   setCell(m, cols - 4, rows - 3, 'P');
+  setCell(m, 4, 2, 'l');
+  setCell(m, cols - 5, 2, 'l');
 
   // Open only connected cardinal doorways and clear safe cross corridors
   carveDoorwaysAndWalkways(m, opts.openDirs, opts.gatedDirs);
@@ -254,6 +256,9 @@ export function buildCombatRoomGrid24x18(opts: CombatRoomTemplateOptions): strin
   for (const [px, py] of pillarCoords) {
     setCell(m, px, py, 'P');
   }
+  // Atmospheric Small Dungeon Lanterns flanking the diagonal gallery pillars
+  setCell(m, 7, 5, 'l');
+  setCell(m, 16, 12, 'l');
 
   // Variant-specific architectural features
   if (opts.variant === 'vault') {
@@ -369,6 +374,11 @@ export function buildBossArenaGrid28x24(opts: BossArenaTemplateOptions): string[
   for (const [px, py] of pillars) {
     setCell(m, px, py, 'P');
   }
+  // Four Small Dungeon Lanterns framing the outer arena pillar corners
+  setCell(m, 7, 5, 'l');
+  setCell(m, 20, 5, 'l');
+  setCell(m, 7, 18, 'l');
+  setCell(m, 20, 18, 'l');
 
   // Boss centerpiece & escorts
   const bossChar = opts.bossChar ?? 'K';

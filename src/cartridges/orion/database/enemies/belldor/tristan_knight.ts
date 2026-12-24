@@ -22,6 +22,7 @@ import {
 import { resolveEnemyEquipmentPalette } from '../../../systems/render/enemyEquipmentRenderer';
 import { addOrionInventoryItem, notifyOrionStateChange } from '../../../systems/stateStore';
 import { EnemyEntity, EnemyWikiDefinition, OrionCombatContext, OrionState } from '../../../types';
+import { TRISTAN_SPRITE_CONFIG } from './tristanSpriteSheet';
 
 function handleGrailKnightDefeat(
   state: OrionState,
@@ -68,6 +69,7 @@ export const tristanKnightEnemy: EnemyWikiDefinition = {
   name: 'Sir Tristan (Dawnblade Duelist)',
   faction: 'camelot',
   emissiveColor: '#fbbf24',
+  sprite: TRISTAN_SPRITE_CONFIG,
   tellRadius: 36,
   visionRadiusTiles: 7,
   description:

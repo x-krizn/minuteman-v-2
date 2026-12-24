@@ -220,7 +220,7 @@ export const roomBogOrcDng1: RoomDefinition = {
   chunkPlacement: { rx: 14, ry: 0, startCx: 44, startCy: 36, chunksW: 2, chunksH: 2 },
   grid: [
     '################',
-    '#,,,P..::..P,,,#',
+    '#,,,l..::..l,,,#',
     '#,,..::::::..o,#',
     '####~::P:::~~,,#',
     '::LG:.::::::..:#',
@@ -361,7 +361,7 @@ export const roomBogOrcDng4: RoomDefinition = {
   chunkPlacement: { rx: 15, ry: 1, startCx: 47, startCy: 39, chunksW: 2, chunksH: 2 },
   grid: [
     '######::::######',
-    '#,,P..::::..P,,#',
+    '#,,l..::::..l,,#',
     '#,....::::....,#',
     '#,..::P::P::..,#',
     '#,..:H::::::..,#',
@@ -458,7 +458,7 @@ export const roomBogOrcDng6: RoomDefinition = {
   chunkPlacement: { rx: 15, ry: 2, startCx: 47, startCy: 42, chunksW: 2, chunksH: 2 },
   grid: [
     '######::::######',
-    '#,,P..::::..P,,#',
+    '#,,l..::::..l,,#',
     '#,..o::::::...,#',
     '#,..::P::P::..,#',
     '#,..::::::::..,#',
@@ -601,7 +601,7 @@ export const roomBogPercDng3: RoomDefinition = {
   chunkPlacement: { rx: -11, ry: 2, startCx: 51, startCy: 22, chunksW: 2, chunksH: 2 },
   grid: [
     '######::::######',
-    '#,,P..::::..P,,#',
+    '#,,l..::::..l,,#',
     '#,~~~.::::.~~~,#',
     '#,~~.s::::.~W~,#',
     '#,..::P::P::..,#',
@@ -698,7 +698,7 @@ export const roomBogPercDng5: RoomDefinition = {
   chunkPlacement: { rx: -13, ry: 2, startCx: 45, startCy: 22, chunksW: 2, chunksH: 2 },
   grid: [
     '######::::######',
-    '#,,P..::::..P,,#',
+    '#,,l..::::..l,,#',
     '#,~~~.::::.~~~,#',
     '#,~~.o::::.~W~,#',
     '#,..::P::P::..,#',
@@ -746,7 +746,7 @@ export const roomBogPercDng6: RoomDefinition = {
   chunkPlacement: { rx: -12, ry: 2, startCx: 48, startCy: 22, chunksW: 2, chunksH: 2 },
   grid: [
     '######::::######',
-    '#,,P..::::..P,,#',
+    '#,,l..::::..l,,#',
     '#,....::::....,#',
     '#,..::P::P::..,#',
     '#,..:H::::::..,#',
@@ -974,7 +974,7 @@ export const roomBogTrisDng2: RoomDefinition = {
   chunkPlacement: { rx: 1, ry: 14, startCx: 11, startCy: 15, chunksW: 2, chunksH: 2 },
   grid: [
     '################',
-    '#,,P,~~~~~~,P,,#',
+    '#,,l,~~~~~~,l,,#',
     '#,..o::::::...,#',
     '#,..::P::P::..,#',
     '#,..::::::::..,#',
@@ -1071,7 +1071,7 @@ export const roomBogTrisDng4: RoomDefinition = {
   chunkPlacement: { rx: 0, ry: 15, startCx: 8, startCy: 18, chunksW: 2, chunksH: 2 },
   grid: [
     '######::::######',
-    '#,,P..::::..P,,#',
+    '#,,l..::::..l,,#',
     '#,~~~.::::.~~~,#',
     '#,~~.s::::.~W~,#',
     '#,..::P::P::..,#',
@@ -1165,7 +1165,7 @@ export const roomBogTrisDng6: RoomDefinition = {
   chunkPlacement: { rx: 2, ry: 15, startCx: 14, startCy: 18, chunksW: 2, chunksH: 2 },
   grid: [
     '######::::######',
-    '#,,P..::::..P,,#',
+    '#,,l..::::..l,,#',
     '#,....::::....,#',
     '#,..::P::P::..,#',
     '#,..:H::::::..,#',
@@ -1398,7 +1398,7 @@ export const roomBogBorsDng1: RoomDefinition = {
   chunkPlacement: { rx: 12, ry: -12, startCx: 26, startCy: 8, chunksW: 2, chunksH: 2 },
   grid: [
     '######::::######',
-    '#,,P..::::..P,,#',
+    '#,,l..::::..l,,#',
     '#,..o::::::s..,#',
     '####~::P:::~~,,#',
     '::LG:.::::::..:#',
@@ -1542,7 +1542,7 @@ export const roomBogBorsDng4: RoomDefinition = {
   chunkPlacement: { rx: 12, ry: -13, startCx: 26, startCy: 5, chunksW: 2, chunksH: 2 },
   grid: [
     '################',
-    '#,,P,~~~~~~,P,,#',
+    '#,,l,~~~~~~,l,,#',
     '#,~~~.::::.~~~,#',
     '#,~~.s::::.~W~,#',
     '#,..::P::P::..,#',
@@ -1636,7 +1636,7 @@ export const roomBogBorsDng6: RoomDefinition = {
   chunkPlacement: { rx: 14, ry: -13, startCx: 32, startCy: 5, chunksW: 2, chunksH: 2 },
   grid: [
     '################',
-    '#,,P..::::..P,,#',
+    '#,,l..::::..l,,#',
     '#,....::::....,#',
     '#,..::P::P::..,#',
     '#,..:H::::::..,#',

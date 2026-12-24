@@ -34,6 +34,11 @@ export const DEFAULT_BIOME_TILE_TYPES: Record<string, string> = {
   M: 'cathedral_door',
   A: 'aether_waystation',
   Q: 'colossal_waygate',
+  l: 'small_lantern',
+  '@': 'aether_event',
+  '=': 'dungeon_ladder',
+  F: 'forge_anvil',
+  '^': 'pressure_plate',
 };
 
 /**

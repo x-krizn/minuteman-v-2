@@ -14,9 +14,21 @@ import {
   Z_SCALE,
 } from '../../constants';
 import { getEnemyDefinition } from '../../database/enemies';
-import { getCoinPickupSpriteBase64, getItemDefinition } from '../../database/items';
+import { getWeaponDefinition } from '../../database/equipment';
+import { getItemDefinition } from '../../database/items';
+import { getCoinPickupSpriteBase64 } from '../../database/items/currency';
 import { getTileDefinition } from '../../database/world';
-import { BiomeDefinition, EnemyEntity, OrionState } from '../../types';
+import {
+  isEquipmentPickup,
+  resolvePickupOrbVisual,
+} from '../../database/world/global/biomes/general/tiles/prop_pack_atlas';
+import {
+  Base64SpriteConfig,
+  BiomeDefinition,
+  EnemyEntity,
+  OrionDir,
+  OrionState,
+} from '../../types';
 import { INERTIA_CONSTANTS } from '../inertiaSystem';
 import { drawCompositePlayerMech } from '../playerSpriteSystem';
 import { getPointVisibilityFactor } from './effectsRenderer';
@@ -30,6 +42,34 @@ import {
 import { getVisibleBossReturnFlames } from '../world/bossFlameQueries';
 
 // ─── ACTOR GROUND-PLANE FOOT FACING INDICATOR ────────────────────────────────
+
+/**
+ * Resolves a smooth 3/4 diagonal facing (`SW`/`SE`/`NW`/`NE`) for enemies with 4-facing
+ * `dirBase64Map` sprites so cardinal movement or attacks never flicker across axes.
+ */
+function resolveEnemySpriteFacingDir(
+  e: EnemyEntity,
+  state: OrionState,
+  spriteCfg: Base64SpriteConfig | undefined,
+  isWindupOrAttack: boolean
+): OrionDir {
+  if (!spriteCfg?.dirBase64Map) return e.dir;
+  if (isWindupOrAttack && e.attackAngle !== undefined) {
+    const ax = Math.cos(e.attackAngle);
+    const ay = Math.sin(e.attackAngle);
+    if (ay < 0) return ax < 0 ? 'NW' : 'NE';
+    return ax < 0 ? 'SW' : 'SE';
+  }
+  if (e.dir === 'SW' || e.dir === 'SE' || e.dir === 'NW' || e.dir === 'NE') {
+    return e.dir;
+  }
+  const refDx = Math.abs(e.vx || 0) > 1 ? e.vx || 0 : state.x - e.x;
+  const refDy = Math.abs(e.vy || 0) > 1 ? e.vy || 0 : state.y - e.y;
+  if (e.dir === 'N') return refDx < 0 ? 'NW' : 'NE';
+  if (e.dir === 'S') return refDx < 0 ? 'SW' : 'SE';
+  if (e.dir === 'W') return refDy < 0 ? 'NW' : 'SW';
+  return refDy < 0 ? 'NE' : 'SE';
+}
 
 /**
  * Draws a crisp, 2.5D-foreshortened directional chevron around an actor's ground shadow
@@ -174,44 +214,123 @@ export function renderDepthSortedEntitiesAndProps(
         const py = p.y - p.z * Z_SCALE;
         const bob = Math.sin(p.t * 5) * 2;
         const itemDef = p.itemId ? getItemDefinition(p.itemId) : undefined;
+        const weaponDef = p.itemId ? getWeaponDefinition(p.itemId) : undefined;
+        const pulse = 0.62 + 0.38 * Math.sin(state.t * 4.5 + p.id * 0.9);
 
-        const coinSpriteConfig =
-          p.kind === 'scrap'
-            ? {
-                base64: getCoinPickupSpriteBase64(p.value || 1),
-                cellWidth: 16,
-                cellHeight: 16,
-                col: 0,
-                row: 0,
-                renderWidth: 10,
-                renderHeight: 10,
-                anchor: 'bottom-center' as const,
-                outlineColor: '#05070a',
-              }
-            : undefined;
-
-        const drewIcon = drawBase64Sprite(
-          g,
-          itemDef?.iconSprite || coinSpriteConfig,
-          p.x,
-          py + bob,
-          state.t,
-          {
-            defaultAnchor: 'bottom-center',
+        // 1. Scrap currency drops restore the native tiered coin / coin-bag sprites
+        if (p.kind === 'scrap' || p.itemId === 'trade_coin') {
+          const coinBase64 = getCoinPickupSpriteBase64(p.value);
+          const drewCoin = drawBase64Sprite(
+            g,
+            {
+              base64: coinBase64,
+              cellWidth: 16,
+              cellHeight: 16,
+              renderWidth: 12,
+              renderHeight: 12,
+              anchor: 'bottom-center',
+            },
+            p.x,
+            py + bob,
+            state.t,
+            { defaultAnchor: 'bottom-center' }
+          );
+          if (!drewCoin) {
+            g.save();
+            g.fillStyle = '#fbbf24';
+            g.beginPath();
+            g.arc(p.x, py - 4 + bob, 3, 0, Math.PI * 2);
+            g.fill();
+            g.restore();
           }
-        );
+          return;
+        }
 
-        if (!drewIcon) {
-          if (p.kind === 'scrap') {
-            g.fillStyle = '#ffd27d';
-            g.fillRect(p.x - 2, py - 4 + bob, 4, 5);
-            g.fillStyle = '#fffbeb';
-            g.fillRect(p.x - 1, py - 3 + bob, 2, 2);
-          } else {
-            g.fillStyle = p.color || '#77c7ff';
-            g.fillRect(p.x - 3, py - 5 + bob, 6, 6);
+        // 2. Equipment drops render with the new tier-color-coded 16x16 orb sprites
+        if (isEquipmentPickup(p, itemDef, weaponDef)) {
+          const orb = resolvePickupOrbVisual(p, itemDef, weaponDef);
+          g.save();
+          g.fillStyle = orb.glowColor;
+          g.globalAlpha = orb.radiant ? 0.24 + pulse * 0.16 : 0.14 + pulse * 0.08;
+          g.beginPath();
+          g.arc(p.x, py - 5 + bob, orb.radiant ? 6.8 : 5.2, 0, Math.PI * 2);
+          g.fill();
+          if (orb.radiant) {
+            g.strokeStyle = orb.glowColor;
+            g.globalAlpha = 0.32 + pulse * 0.25;
+            g.lineWidth = 0.9;
+            g.beginPath();
+            g.arc(p.x, py - 5 + bob, 7.2 + pulse * 1.1, 0, Math.PI * 2);
+            g.stroke();
+          }
+          g.restore();
+
+          const drewOrb = drawBase64Sprite(g, orb.sprite, p.x, py + bob, state.t, {
+            defaultAnchor: 'bottom-center',
+          });
+          if (!drewOrb) {
+            g.save();
+            g.fillStyle = orb.glowColor;
+            g.beginPath();
+            g.arc(p.x, py - 5 + bob, 3.5, 0, Math.PI * 2);
+            g.fill();
+            g.restore();
+          }
+          return;
+        }
+
+        // 3. Non-equipment drops (gemstones, flasks, blueprints, quest relics/keys, repair kits)
+        // preserve their dedicated item sprites with a subtle tinted backdrop.
+        const fallbackColor = itemDef?.iconColor || p.color || '#77c7ff';
+        if (itemDef?.iconSprite) {
+          g.save();
+          g.fillStyle = fallbackColor;
+          g.globalAlpha = 0.12 + pulse * 0.08;
+          g.beginPath();
+          g.arc(p.x, py - 5 + bob, 5.0, 0, Math.PI * 2);
+          g.fill();
+          g.restore();
+
+          const spriteCfg: Base64SpriteConfig = {
+            ...itemDef.iconSprite,
+            renderWidth: itemDef.iconSprite.renderWidth ?? 12,
+            renderHeight: itemDef.iconSprite.renderHeight ?? 12,
+            anchor: itemDef.iconSprite.anchor ?? 'bottom-center',
+          };
+          const drewItem = drawBase64Sprite(g, spriteCfg, p.x, py + bob, state.t, {
+            defaultAnchor: 'bottom-center',
+          });
+          if (drewItem) {
+            return;
           }
         }
+
+        // Clean procedural fallback for generic repair kits, keys, or un-sprited drops
+        g.save();
+        if (p.kind === 'kit') {
+          g.fillStyle = '#064e3b';
+          g.fillRect(Math.round(p.x - 4), Math.round(py - 8 + bob), 8, 7);
+          g.fillStyle = '#4ade80';
+          g.fillRect(Math.round(p.x - 1), Math.round(py - 7 + bob), 2, 5);
+          g.fillRect(Math.round(p.x - 2.5), Math.round(py - 5.5 + bob), 5, 2);
+        } else if (p.kind === 'key') {
+          g.fillStyle = '#fde047';
+          g.beginPath();
+          g.arc(p.x - 2, py - 5 + bob, 2.2, 0, Math.PI * 2);
+          g.fill();
+          g.fillRect(Math.round(p.x), Math.round(py - 6 + bob), 4, 1.5);
+          g.fillRect(Math.round(p.x + 2.5), Math.round(py - 4.5 + bob), 1.5, 1.8);
+        } else {
+          g.fillStyle = fallbackColor;
+          g.beginPath();
+          g.moveTo(p.x, py - 9 + bob);
+          g.lineTo(p.x + 3.5, py - 5 + bob);
+          g.lineTo(p.x, py - 1 + bob);
+          g.lineTo(p.x - 3.5, py - 5 + bob);
+          g.closePath();
+          g.fill();
+        }
+        g.restore();
       },
     });
   }
@@ -370,6 +489,13 @@ export function renderDepthSortedEntitiesAndProps(
           g.restore();
         }
 
+        const spriteH = def?.sprite
+          ? (def.sprite.renderHeight ?? def.sprite.cellHeight ?? 20) * (def.sprite.scale ?? 1)
+          : 20;
+        const isTallSprite = spriteH >= 28;
+        const bodyMidY = isTallSprite ? ey - Math.round(spriteH * 0.5) : ey - 9;
+        const barTopY = isTallSprite ? ey - Math.round(spriteH + 3) : ey - 22;
+
         // Active Physical Shield Frontal Guard Arc (when shield-bearers brace against ranged/charges)
         if ((e.activeGuardTimer || 0) > 0 && !isWindup && e.state !== 'attack') {
           const guardAng = Math.atan2(state.y - e.y, state.x - e.x);
@@ -378,17 +504,84 @@ export function renderDepthSortedEntitiesAndProps(
           g.globalAlpha = 0.78;
           g.lineWidth = 1.6;
           g.beginPath();
-          g.arc(e.x, ey - 9, 10, guardAng - 0.75, guardAng + 0.75);
+          g.arc(e.x, bodyMidY, isTallSprite ? 14 : 10, guardAng - 0.75, guardAng + 0.75);
           g.stroke();
           g.restore();
         }
 
         drawEnemyEquipmentMounts25D(g, state, e, ey, 'behindBody', isHurt);
 
-        const drewEnemySprite = drawBase64Sprite(g, def?.sprite, e.x, ey, state.t, {
-          dir: e.dir,
+        const isCrimsonBossState = Boolean(def?.sprite && e.enraged);
+        const isCyanBossState = Boolean(
+          def?.sprite &&
+            !isCrimsonBossState &&
+            (e.shields?.energyPhase === 'heat_charging' ||
+              (e.type === 'percival_knight' && (e.bossPhase || 1) >= 2))
+        );
+        const isGoldBossState = Boolean(
+          def?.sprite &&
+            !isCrimsonBossState &&
+            !isCyanBossState &&
+            e.type === 'tristan_knight' &&
+            (e.bossPhase || 1) >= 2
+        );
+
+        // Phase 2 overdrive & shield-charging aura halo behind sprite bosses
+        if (isCrimsonBossState || isCyanBossState || isGoldBossState) {
+          const pulse = 0.5 + 0.5 * Math.sin(state.t * 8);
+          g.save();
+          g.fillStyle = isCrimsonBossState
+            ? '#ef4444'
+            : isCyanBossState
+              ? '#38bdf8'
+              : '#fbbf24';
+          g.globalAlpha = (isCrimsonBossState ? 0.14 : 0.16) + pulse * 0.12;
+          g.beginPath();
+          g.ellipse(
+            e.x,
+            bodyMidY + 1,
+            isTallSprite ? 12.5 + pulse * 1.5 : 9 + pulse,
+            isTallSprite ? 15 + pulse * 1.5 : 10 + pulse,
+            0,
+            0,
+            Math.PI * 2
+          );
+          g.fill();
+          g.restore();
+        }
+
+        const spriteWindupPct = isWindup
+          ? Math.max(0, Math.min(1, 1 - e.stateTimer / Math.max(0.05, e.stateMaxTimer || 0.72)))
+          : 0;
+        const spriteCrouchY =
+          def?.sprite && isWindup
+            ? Math.round(spriteWindupPct * (e.enraged || (e.bossPhase || 1) >= 2 ? 2 : 1))
+            : 0;
+        const spriteDir = resolveEnemySpriteFacingDir(
+          e,
+          state,
+          def?.sprite,
+          isWindup || e.state === 'attack'
+        );
+        const bossOutlineOverride = isCrimsonBossState
+          ? Math.sin(state.t * 10) > 0
+            ? '#ef4444'
+            : '#f87171'
+          : isCyanBossState
+            ? Math.sin(state.t * 10) > 0
+              ? '#38bdf8'
+              : '#7dd3fc'
+            : isGoldBossState
+              ? Math.sin(state.t * 10) > 0
+                ? '#fbbf24'
+                : '#fde047'
+              : undefined;
+
+        const drewEnemySprite = drawBase64Sprite(g, def?.sprite, e.x, ey + spriteCrouchY, state.t, {
+          dir: spriteDir,
           stateName: e.state,
           isHurt,
+          overrideOutlineColor: bossOutlineOverride,
           defaultAnchor: 'bottom-center',
         });
 
@@ -415,21 +608,25 @@ export function renderDepthSortedEntitiesAndProps(
 
           g.save();
           g.globalAlpha = Math.min(0.88, 0.4 + flashRatio * 0.5);
-          g.fillStyle = isStrobeWhite ? '#ffffff' : flashColor;
-          g.fillRect(e.x - 5, ey - 15, 10, 13);
+          if (!drewEnemySprite || flashKind !== 'hit') {
+            g.fillStyle = isStrobeWhite ? '#ffffff' : flashColor;
+            if (!drewEnemySprite) {
+              g.fillRect(e.x - 5, ey - 15, 10, 13);
+            }
+          }
 
           // Sweet-spot critical cross-flare or shield-break burst
           if (flashKind === 'sweet') {
             g.fillStyle = '#ffffff';
-            g.fillRect(e.x - 9, ey - 9, 18, 2);
-            g.fillRect(e.x - 1, ey - 17, 2, 16);
+            g.fillRect(e.x - 9, bodyMidY, 18, 2);
+            g.fillRect(e.x - 1, bodyMidY - 8, 2, 16);
             g.fillStyle = '#fde047';
-            g.fillRect(e.x - 6, ey - 12, 12, 6);
+            g.fillRect(e.x - 6, bodyMidY - 3, 12, 6);
           } else if (flashKind === 'shield' || flashKind === 'shield_break') {
             g.strokeStyle = flashColor;
             g.lineWidth = 1.4;
             g.beginPath();
-            g.arc(e.x, ey - 8, 9, 0, Math.PI * 2);
+            g.arc(e.x, bodyMidY, isTallSprite ? 13 : 9, 0, Math.PI * 2);
             g.stroke();
           }
           g.restore();
@@ -438,10 +635,10 @@ export function renderDepthSortedEntitiesAndProps(
         if (visFactor >= 0.45 || isHurt || state.lockedTargetId === e.id) {
           const barW = 16;
           g.fillStyle = '#000000';
-          g.fillRect(e.x - barW / 2, ey - 22, barW, 3);
+          g.fillRect(e.x - barW / 2, barTopY, barW, 3);
           const framePct = Math.max(0, e.frame.integrity / e.frame.maxIntegrity);
           g.fillStyle = e.npcDisposition === 'calm' ? '#7dd3fc' : '#8dd7ad';
-          g.fillRect(e.x - barW / 2, ey - 22, barW * framePct, 3);
+          g.fillRect(e.x - barW / 2, barTopY, barW * framePct, 3);
 
           // Thin Class II Energy Shield indicator bar above HP (cyan active/charging, muted slate in standby, red on break)
           if (
@@ -451,7 +648,7 @@ export function renderDepthSortedEntitiesAndProps(
           ) {
             const sPct = Math.max(0, Math.min(1, e.shields.capacity / e.shields.maxCapacity));
             g.fillStyle = '#020617';
-            g.fillRect(e.x - barW / 2, ey - 25, barW, 2);
+            g.fillRect(e.x - barW / 2, barTopY - 3, barW, 2);
             const sColor =
               e.shields.overloaded || e.shields.energyPhase === 'cooldown'
                 ? '#ef4444'
@@ -461,23 +658,23 @@ export function renderDepthSortedEntitiesAndProps(
                     ? '#0ea5e9'
                     : '#38bdf8';
             g.fillStyle = sColor;
-            g.fillRect(e.x - barW / 2, ey - 25, barW * sPct, 2);
+            g.fillRect(e.x - barW / 2, barTopY - 3, barW * sPct, 2);
           }
         }
 
         if (state.lockedTargetId === e.id) {
-          const pulse = 9 + Math.sin(state.t * 8) * 1.5;
+          const pulse = (isTallSprite ? 13 : 9) + Math.sin(state.t * 8) * 1.5;
           g.strokeStyle = '#38bdf8';
           g.lineWidth = 1.2;
           g.beginPath();
-          g.arc(e.x, ey - 9, pulse, 0, Math.PI * 2);
+          g.arc(e.x, bodyMidY, pulse, 0, Math.PI * 2);
           g.stroke();
 
           g.fillStyle = '#fbbf24';
-          g.fillRect(e.x - pulse - 1, ey - 9 - pulse, 3, 1);
-          g.fillRect(e.x + pulse - 2, ey - 9 - pulse, 3, 1);
-          g.fillRect(e.x - pulse - 1, ey - 9 + pulse, 3, 1);
-          g.fillRect(e.x + pulse - 2, ey - 9 + pulse, 3, 1);
+          g.fillRect(e.x - pulse - 1, bodyMidY - pulse, 3, 1);
+          g.fillRect(e.x + pulse - 2, bodyMidY - pulse, 3, 1);
+          g.fillRect(e.x - pulse - 1, bodyMidY + pulse, 3, 1);
+          g.fillRect(e.x + pulse - 2, bodyMidY + pulse, 3, 1);
         }
 
         // §8 Player Legibility: Visible Charge State (forward momentum μ >= 0.55) on Enemy
@@ -510,7 +707,12 @@ export function renderDepthSortedEntitiesAndProps(
           g.ellipse(e.x, ey + 1, 10, 4.5, 0, 0, Math.PI * 2);
           g.stroke();
           g.fillStyle = '#f5d0fe';
-          g.fillRect(e.x - 6, ey - 26, Math.max(2, 12 * Math.min(1, (e.knockdownTimer || 0) / 1.1)), 2);
+          g.fillRect(
+            e.x - 6,
+            barTopY - 4,
+            Math.max(2, 12 * Math.min(1, (e.knockdownTimer || 0) / 1.1)),
+            2
+          );
           g.restore();
         } else if ((e.lastInertiaOutcomeTimer || 0) > 0 && e.lastInertiaOutcome) {
           g.save();
@@ -1027,17 +1229,20 @@ export function drawEnemyModelPreview(
         flags: {},
       } as unknown as OrionState);
 
+  const previewSpriteH = def.sprite
+    ? (def.sprite.renderHeight ?? def.sprite.cellHeight ?? 20) * (def.sprite.scale ?? 1)
+    : 20;
   g.save();
   // Ground shadow directly beneath the enemy feet
   g.fillStyle = 'rgba(2, 6, 23, 0.58)';
   g.beginPath();
-  g.ellipse(cx, cy + 1, 8, 3.6, 0, 0, Math.PI * 2);
+  g.ellipse(cx, cy + 1, previewSpriteH >= 28 ? 10 : 8, 3.6, 0, 0, Math.PI * 2);
   g.fill();
 
   drawEnemyEquipmentMounts25D(g, previewState, syntheticEnemy, cy, 'behindBody', false);
 
   const drewSprite = drawBase64Sprite(g, def.sprite, cx, cy, t, {
-    dir: 'S',
+    dir: def.sprite?.dirBase64Map ? 'SE' : 'S',
     stateName: 'idle',
     isHurt: false,
     defaultAnchor: 'bottom-center',

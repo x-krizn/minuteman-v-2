@@ -80,14 +80,23 @@ import {
   WEAPON_CATEGORIES,
   WeaponCategory,
 } from '../../types';
+import { ANVIL_BASE64 } from '../../database/world/global/biomes/general/tiles/prop_pack_atlas';
 import { SpriteCanvasIcon } from '../satchel/SatchelCanvases';
 
+const ANVIL_FORGE_TABS: ReadonlyArray<OrionVendorModalId> = [
+  'cyclopse_vendor_custom',
+  'cyclopse_vendor_crafting',
+  'cyclopse_vendor_magitech',
+  'cyclopse_vendor_legendary',
+];
+
 /**
- * Props for `OrionVendorModal`, supplying live `OrionState`, the interacted `OrionVendorModalId`, and modal close callback. Supports the React overlay HUD.
+ * Props for `OrionVendorModal`, supplying live `OrionState`, the interacted `OrionVendorModalId`, optional Anvil Forge tabbed mode, and modal close callback. Supports the React overlay HUD.
  */
 export interface OrionVendorModalProps {
   state: OrionState;
   initialVendorId: OrionVendorModalId;
+  isAnvilForgeMode?: boolean;
   onClose: () => void;
 }
 
@@ -168,6 +177,7 @@ const VendorHeaderPortrait: React.FC<{
 export const OrionVendorModal: React.FC<OrionVendorModalProps> = ({
   state,
   initialVendorId,
+  isAnvilForgeMode = false,
   onClose,
 }) => {
   const devMode = getOrionGraphicsSettings().devModeEnabled;
@@ -240,7 +250,49 @@ export const OrionVendorModal: React.FC<OrionVendorModalProps> = ({
 
   const meta = ORION_VENDOR_PROFILES[activeVendor] || ORION_VENDOR_PROFILES.cyclopse_vendor_custom;
   const canSwitchAllVendorsInHub =
-    meta.isForgeSpecialist && (state.room === '6,-1' || state.room === '-4,0' || devMode);
+    Boolean(isAnvilForgeMode) ||
+    (meta.isForgeSpecialist &&
+      (state.room === '4,0' || state.room === '6,-1' || state.room === '-4,0' || devMode));
+
+  const switchForgeTab = (nextId: OrionVendorModalId): void => {
+    soundSystem.playSelect();
+    setActiveVendor(nextId);
+    state.activeVendorModal = nextId;
+    setStatusBanner(null);
+  };
+
+  useEffect(() => {
+    if (!canSwitchAllVendorsInHub) return;
+    const onKeyDown = (ev: KeyboardEvent): void => {
+      const target = ev.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT')
+      ) {
+        return;
+      }
+      if (ev.key === 'q' || ev.key === 'Q' || ev.key === '[') {
+        const idx = ANVIL_FORGE_TABS.indexOf(activeVendor);
+        if (idx >= 0) {
+          ev.preventDefault();
+          const prev =
+            ANVIL_FORGE_TABS[(idx - 1 + ANVIL_FORGE_TABS.length) % ANVIL_FORGE_TABS.length];
+          switchForgeTab(prev);
+        }
+      } else if (ev.key === 'e' || ev.key === 'E' || ev.key === ']') {
+        const idx = ANVIL_FORGE_TABS.indexOf(activeVendor);
+        if (idx >= 0) {
+          ev.preventDefault();
+          const next = ANVIL_FORGE_TABS[(idx + 1) % ANVIL_FORGE_TABS.length];
+          switchForgeTab(next);
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [canSwitchAllVendorsInHub, activeVendor]);
 
   const equippedSlot1 = canonicalizeWeaponId(
     state.equipmentSlots?.slot1 || state.equippedWeapons[0]
@@ -745,29 +797,46 @@ export const OrionVendorModal: React.FC<OrionVendorModalProps> = ({
       aria-label={meta.fullTitle}
       className="absolute inset-0 z-40 pointer-events-auto bg-[#05070a]/96 backdrop-blur-xs flex flex-col p-2.5 sm:p-3 overflow-hidden select-none font-mono text-[#e2e8f0]"
     >
-      {/* Top Vendor Header & Animated 64x16 Portrait / Merchant Emblem */}
+      {/* Top Vendor Header & Animated 64x16 Portrait / Anvil Emblem */}
       <div
-        className={`flex flex-wrap items-center justify-between gap-2 p-2 mb-2 rounded-xs bg-[#090d16] border ${meta.borderClass} shrink-0`}
+        className={`flex flex-wrap items-center justify-between gap-2 p-2 ${canSwitchAllVendorsInHub ? 'mb-1.5' : 'mb-2'} rounded-xs bg-[#090d16] border ${meta.borderClass} shrink-0`}
       >
         <div className="flex items-center gap-2.5 min-w-0">
-          <VendorHeaderPortrait
-            vendorId={activeVendor}
-            accentColor={meta.accentColor}
-            timeSec={state.t || 0}
-          />
+          {isAnvilForgeMode ? (
+            <div className="w-10 h-10 rounded-xs bg-[#05070a] border border-[#f59e0b]/70 shrink-0 flex items-center justify-center">
+              <img
+                src={ANVIL_BASE64}
+                alt="Forge Anvil"
+                className="w-7 h-7 object-contain"
+                style={{ imageRendering: 'pixelated' }}
+              />
+            </div>
+          ) : (
+            <VendorHeaderPortrait
+              vendorId={activeVendor}
+              accentColor={meta.accentColor}
+              timeSec={state.t || 0}
+            />
+          )}
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 text-[11px] sm:text-[12px]">
               <span
-                className="text-[12px] sm:text-[13px] font-black tracking-wider truncate"
+                className="font-black tracking-wider truncate"
                 style={{ color: meta.accentColor }}
               >
-                {meta.fullTitle}
+                {isAnvilForgeMode ? `FORGE ANVIL · ${meta.fullTitle}` : meta.fullTitle}
               </span>
-              <span className="px-1.5 py-0.5 rounded-xs bg-[#1e293b] text-[#ffd27d] text-[9px] font-bold">
-                SCRAP: {isCheatMode ? '∞' : state.salvageScrap}
+              <span className="text-[#475569]" aria-hidden="true">
+                ·
               </span>
-              <span className="px-1.5 py-0.5 rounded-xs bg-[#1e1b4b] text-[#e9d5ff] text-[9px] font-bold">
-                GEMS: {isCheatMode ? '∞' : totalOwnedGems}
+              <span className="text-[#ffd27d] text-[10px] font-bold tabular-nums whitespace-nowrap">
+                Scrap {isCheatMode ? '∞' : state.salvageScrap}
+              </span>
+              <span className="text-[#475569]" aria-hidden="true">
+                ·
+              </span>
+              <span className="text-[#e9d5ff] text-[10px] font-bold tabular-nums whitespace-nowrap">
+                Gems {isCheatMode ? '∞' : totalOwnedGems}
               </span>
             </div>
             <div className="text-[9px] text-[#94a3b8] truncate">{meta.subtitle}</div>
@@ -775,35 +844,6 @@ export const OrionVendorModal: React.FC<OrionVendorModalProps> = ({
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
-          {canSwitchAllVendorsInHub && (
-            <div className="hidden lg:flex items-center gap-1 mr-1">
-              {(
-                [
-                  'cyclopse_vendor_custom',
-                  'cyclopse_vendor_crafting',
-                  'cyclopse_vendor_magitech',
-                  'cyclopse_vendor_legendary',
-                ] as const
-              ).map((vId) => (
-                <button
-                  key={vId}
-                  type="button"
-                  onClick={() => {
-                    soundSystem.playSelect();
-                    setActiveVendor(vId);
-                    setStatusBanner(null);
-                  }}
-                  className={`px-2 py-0.5 rounded-xs text-[9px] font-bold border cursor-pointer ${
-                    activeVendor === vId
-                      ? 'bg-[#fde047] text-[#05070a] border-[#ffd27d]'
-                      : 'bg-[#05070a] text-[#94a3b8] border-[#334155] hover:border-[#fde047]'
-                  }`}
-                >
-                  {ORION_VENDOR_PROFILES[vId].shortTitle}
-                </button>
-              ))}
-            </div>
-          )}
           <button
             type="button"
             data-menu-back="true"
@@ -811,41 +851,45 @@ export const OrionVendorModal: React.FC<OrionVendorModalProps> = ({
               soundSystem.playMenuBeep();
               onClose();
             }}
-            className="px-2.5 py-1 bg-[#1e293b] hover:bg-[#334155] text-[#facc15] border border-[#475569] rounded-xs text-[10px] font-bold cursor-pointer whitespace-nowrap"
+            className="px-2.5 py-1 bg-[#1e293b] hover:bg-[#334155] text-[#facc15] border border-[#475569] rounded-xs text-[10px] font-bold cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#facc15]"
           >
             ✕ CLOSE [B]
           </button>
         </div>
       </div>
 
-      {/* Compact Foundry Specialist Switcher Bar (Visible on smaller viewports when in Artisan Bailey 6,-1 or Dev Mode) */}
+      {/* Unified 4-Tab Cyclopean Forge Anvil Switcher Bar */}
       {canSwitchAllVendorsInHub && (
-        <div className="flex lg:hidden flex-wrap items-center gap-1 mb-1.5 shrink-0">
-          {(
-            [
-              'cyclopse_vendor_custom',
-              'cyclopse_vendor_crafting',
-              'cyclopse_vendor_magitech',
-              'cyclopse_vendor_legendary',
-            ] as const
-          ).map((vId) => (
-            <button
-              key={`mob-switch-${vId}`}
-              type="button"
-              onClick={() => {
-                soundSystem.playSelect();
-                setActiveVendor(vId);
-                setStatusBanner(null);
-              }}
-              className={`px-2 py-0.5 rounded-xs text-[9px] font-bold border cursor-pointer ${
-                activeVendor === vId
-                  ? 'bg-[#fde047] text-[#05070a] border-[#ffd27d]'
-                  : 'bg-[#05070a] text-[#94a3b8] border-[#334155]'
-              }`}
-            >
-              {ORION_VENDOR_PROFILES[vId].shortTitle}
-            </button>
-          ))}
+        <div
+          role="tablist"
+          aria-label="Cyclopean Forge Disciplines"
+          className="flex items-center justify-between gap-2 p-1 mb-2 rounded-xs bg-[#090d16] border border-[#1e293b] shrink-0 overflow-x-auto"
+        >
+          <div className="flex items-center gap-1 min-w-0">
+            {ANVIL_FORGE_TABS.map((vId) => {
+              const isSelected = activeVendor === vId;
+              const tabProfile = ORION_VENDOR_PROFILES[vId];
+              return (
+                <button
+                  key={`forge-tab-${vId}`}
+                  type="button"
+                  role="tab"
+                  aria-selected={isSelected}
+                  onClick={() => switchForgeTab(vId)}
+                  className={`px-2.5 py-1.5 rounded-xs text-[10px] font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#f59e0b] ${
+                    isSelected
+                      ? 'bg-[#f59e0b] text-[#05070a]'
+                      : 'bg-transparent text-[#94a3b8] hover:text-[#f8fafc] hover:bg-[#1e293b]/70'
+                  }`}
+                >
+                  {tabProfile.shortTitle}
+                </button>
+              );
+            })}
+          </div>
+          <span className="hidden md:inline text-[9px] text-[#64748b] whitespace-nowrap shrink-0 pr-1.5">
+            Q / E Switch Tab
+          </span>
         </div>
       )}
 

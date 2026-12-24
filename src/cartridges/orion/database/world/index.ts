@@ -23,6 +23,7 @@ import {
 } from '../../types';
 import { registerBogTilesetAtlases } from './global/biomes/general/tiles/bog_tileset_atlas';
 import { DOODADS_01_ATLAS_ID, DOODADS_01_BASE64 } from './global/biomes/general/tiles/doodads_atlas';
+import { registerPropPackAtlases } from './global/biomes/general/tiles/prop_pack_atlas';
 import { dirt01, groundTile } from './global/biomes/general/tiles/floor';
 import { grass01 } from './global/biomes/general/tiles/grass';
 import { mire01 } from './global/biomes/general/tiles/mire_floor';
@@ -281,6 +282,7 @@ for (const [path, mod] of Object.entries(modules)) {
 // Bake all 20 3x3 biome clusters directly from the 4 embedded 16x16 base tiles
 bakeBiomeClusterTileset(embeddedBaseTiles, embeddedModes);
 registerBogTilesetAtlases();
+registerPropPackAtlases();
 registerBase64Atlas(DOODADS_01_ATLAS_ID, DOODADS_01_BASE64, 16, 16);
 
 /**

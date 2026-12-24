@@ -22,6 +22,7 @@ import {
 import { resolveEnemyEquipmentPalette } from '../../../systems/render/enemyEquipmentRenderer';
 import { addOrionInventoryItem, notifyOrionStateChange } from '../../../systems/stateStore';
 import { EnemyEntity, EnemyWikiDefinition, OrionCombatContext, OrionState } from '../../../types';
+import { BORS_SPRITE_CONFIG } from './borsSpriteSheet';
 
 function handleGrailKnightDefeat(
   state: OrionState,
@@ -67,6 +68,7 @@ export const borsKnightEnemy: EnemyWikiDefinition = {
   type: 'bors_knight',
   name: 'Sir Bors (Berserk Striker)',
   faction: 'camelot',
+  sprite: BORS_SPRITE_CONFIG,
   emissiveColor: '#b8a4ff',
   tellRadius: 36,
   visionRadiusTiles: 7,

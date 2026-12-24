@@ -427,6 +427,8 @@ export interface OrionState {
   campfireGemExchangeOpen?: boolean;
   /** Active in-world Vendor & Forge modal ID (supports all 4 Cyclopean Forge specialists and town/field merchants) */
   activeVendorModal?: OrionVendorModalId | null;
+  /** Session scope for the active vendor modal: 'anvil_forge' opens the combined 4-tab Forge Anvil workbench */
+  activeVendorModalScope?: 'single' | 'anvil_forge' | null;
   /** Monotonic restock generation counter incremented on Waystation rest or map/area change */
   vendorStockEpoch?: number;
   /** Persistent limited randomized equipment stocks per vendor keyed by `${vendorId}@${epoch}` */

@@ -6,7 +6,13 @@
 import { TILE_SIZE } from '../../../../../../constants';
 import { drawBase64Sprite } from '../../../../../../systems/render/spriteAtlasCache';
 import { TileDefinition } from '../../../../../../types';
+import {
+  isAetherEventTileInRoom,
+  isDungeonLadderConduitInRoom,
+  renderAetherEventSprite25D,
+} from './aether_event';
 import { DOODAD_CELLS, DOODADS_01_BASE64 } from './doodads_atlas';
+import { renderDungeonLadderSprite25D } from './dungeon_ladder';
 
 /**
  * Canonical database definition for `colossalWaygateTile` (`Colossal Waygate (Inter-World Signature Archway)`, id `'colossal_waygate'`, ASCII token `'Q'`).
@@ -21,6 +27,16 @@ export const colossalWaygateTile: TileDefinition = {
   bakedTopColor: '#67e8f9',
   bakedFrontColor: '#164e63',
   renderProp25D(g, tx, ty, sx, sy, state) {
+    const effRoom = state.room || `${state.rx},${state.ry}`;
+    if (isAetherEventTileInRoom('Q', effRoom)) {
+      renderAetherEventSprite25D(g, tx, ty, sx, sy, state, 1.08);
+      return;
+    }
+    if (isDungeonLadderConduitInRoom('Q', effRoom)) {
+      renderDungeonLadderSprite25D(g, tx, ty, sx, sy, state);
+      return;
+    }
+
     const tileBottomY = ty * TILE_SIZE + 16;
     const bobOffset = Math.sin(state.t * 3.2 + tx * 0.7) * 2.2;
     const pulse = 0.65 + Math.sin(state.t * 4.0) * 0.3;

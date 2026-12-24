@@ -205,7 +205,19 @@ export function isTileWalkableForEnemyPath(
   const row = roomGrid[ty];
   if (!row || tx < 0 || tx >= row.length) return false;
   const ch = row[tx];
-  if (!ch || ch === ' ' || ch === '#' || ch === 'P' || ch === 'T' || ch === '~' || ch === 'C') {
+  if (
+    !ch ||
+    ch === ' ' ||
+    ch === '#' ||
+    ch === 'P' ||
+    ch === 'T' ||
+    ch === 'l' ||
+    ch === 'F' ||
+    ch === '@' ||
+    ch === '=' ||
+    ch === '~' ||
+    ch === 'C'
+  ) {
     return false;
   }
   if (ch === '%') {

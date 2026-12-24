@@ -219,6 +219,8 @@ export interface Base64SpriteConfig {
   fps?: number;
   /** Optional directional row mapping for 4-dir or 8-dir spritesheets */
   dirRowMap?: Partial<Record<OrionDir, number>>;
+  /** Optional per-direction standalone Base64 PNG mapping (e.g. 4-facing `SW`/`SE`/`NW`/`NE` boss sprites) */
+  dirBase64Map?: Partial<Record<OrionDir, string>>;
   /** Optional state row mapping for enemies (e.g. idle, patrol, windup, attack, recovery, stagger) */
   stateRowMap?: Record<string, number>;
   /** Destination render width in canvas pixels (defaults to cellWidth or image width) */

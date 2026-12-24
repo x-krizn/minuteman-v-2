@@ -1399,6 +1399,8 @@ export function updateEnemies(
           orc_scout: 0.22,
           orc_warrior: 0.28,
           camelot_knight: 0.45,
+          camelot_duelist_knight: 0.45,
+          camelot_siege_knight: 0.45,
           bog_wurm: 0.38,
           bog_wurm_queen: 0.9,
           bog_wurm_hivelord: 1.0,

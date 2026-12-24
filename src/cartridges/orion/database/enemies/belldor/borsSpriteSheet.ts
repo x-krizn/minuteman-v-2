@@ -52,3 +52,13 @@ export const BORS_SPRITE_CONFIG: Base64SpriteConfig = {
     E: BORS_SPRITE_SE_BASE64,
   },
 };
+
+/**
+ * Four-facing `24x24` scaled elite sprite configuration for `Camelot Siege Knight` (`camelot_siege_knight`),
+ * downscaled cleanly from Sir Bors's `32x32` sheet with crisp bottom-center anchoring.
+ */
+export const BORS_ELITE_24_SPRITE_CONFIG: Base64SpriteConfig = {
+  ...BORS_SPRITE_CONFIG,
+  renderWidth: 24,
+  renderHeight: 24,
+};

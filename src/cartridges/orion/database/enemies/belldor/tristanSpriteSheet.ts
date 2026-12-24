@@ -52,3 +52,13 @@ export const TRISTAN_SPRITE_CONFIG: Base64SpriteConfig = {
     E: TRISTAN_SPRITE_SE_BASE64,
   },
 };
+
+/**
+ * Four-facing `24x24` scaled elite sprite configuration for `Camelot Duelist Knight` (`camelot_duelist_knight`),
+ * downscaled cleanly from Sir Tristan's `32x32` sheet with crisp bottom-center anchoring.
+ */
+export const TRISTAN_ELITE_24_SPRITE_CONFIG: Base64SpriteConfig = {
+  ...TRISTAN_SPRITE_CONFIG,
+  renderWidth: 24,
+  renderHeight: 24,
+};

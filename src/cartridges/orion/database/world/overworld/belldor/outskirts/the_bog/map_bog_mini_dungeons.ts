@@ -640,6 +640,10 @@ export const roomBogPercDng4: RoomDefinition = {
     playerVisionRadiusPx: 84,
     ambientTintColor: '#38bdf8',
   },
+  enemySpawnTypes: {
+    K: 'camelot_knight',
+    s: 'bog_crawler',
+  },
   routes: {
     E: { targetKeyCoord: '-2,1', routeTotal: 0 },
     S: { targetKeyCoord: 'bog_perc_d5', routeTotal: 0 },
@@ -648,7 +652,7 @@ export const roomBogPercDng4: RoomDefinition = {
   grid: [
     '################',
     '#,,P,~~~~~~,P,,#',
-    '#,C..::::::o..,#',
+    '#,C..::::::K..,#',
     '#,###::P:::###,#',
     '#,..::::::::..,#',
     '#,..::::::::::::',
@@ -691,6 +695,11 @@ export const roomBogPercDng5: RoomDefinition = {
     playerVisionRadiusPx: 84,
     ambientTintColor: '#38bdf8',
   },
+  enemySpawnTypes: {
+    K: 'camelot_knight',
+    o: 'orc_warrior',
+    W: 'bog_wurm',
+  },
   routes: {
     N: { targetKeyCoord: 'bog_perc_d4', routeTotal: 0 },
     E: { targetKeyCoord: 'bog_perc_d6', routeTotal: 0 },
@@ -700,7 +709,7 @@ export const roomBogPercDng5: RoomDefinition = {
     '######::::######',
     '#,,l..::::..l,,#',
     '#,~~~.::::.~~~,#',
-    '#,~~.o::::.~W~,#',
+    '#,~~.K::::.~W~,#',
     '#,..::P::P::..,#',
     '#,..::::::::::::',
     '#,..::::::::::::',
@@ -966,6 +975,10 @@ export const roomBogTrisDng2: RoomDefinition = {
     playerVisionRadiusPx: 84,
     ambientTintColor: '#38bdf8',
   },
+  enemySpawnTypes: {
+    K: 'camelot_duelist_knight',
+    s: 'bog_crawler',
+  },
   routes: {
     W: { targetKeyCoord: '0,2', routeTotal: 0 },
     E: { targetKeyCoord: 'bog_tris_d3', routeTotal: 0 },
@@ -975,7 +988,7 @@ export const roomBogTrisDng2: RoomDefinition = {
   grid: [
     '################',
     '#,,l,~~~~~~,l,,#',
-    '#,..o::::::...,#',
+    '#,..K::::::...,#',
     '#,..::P::P::..,#',
     '#,..::::::::..,#',
     '::::::::::::::::',
@@ -1110,6 +1123,11 @@ export const roomBogTrisDng5: RoomDefinition = {
     playerVisionRadiusPx: 84,
     ambientTintColor: '#38bdf8',
   },
+  enemySpawnTypes: {
+    K: 'camelot_duelist_knight',
+    o: 'orc_warrior',
+    s: 'bog_crawler',
+  },
   routes: {
     N: { targetKeyCoord: 'bog_tris_d2', routeTotal: 0 },
     W: { targetKeyCoord: 'bog_tris_d4', routeTotal: 0 },
@@ -1119,7 +1137,7 @@ export const roomBogTrisDng5: RoomDefinition = {
   grid: [
     '######::::######',
     '#,,P..::::..P,,#',
-    '#,..o::::::o..,#',
+    '#,..K::::::o..,#',
     '#,..::P::P::..,#',
     '#,..::::::::..,#',
     '::::::::::::::::',
@@ -1437,6 +1455,11 @@ export const roomBogBorsDng2: RoomDefinition = {
     playerVisionRadiusPx: 84,
     ambientTintColor: '#a855f7',
   },
+  enemySpawnTypes: {
+    K: 'camelot_siege_knight',
+    s: 'bog_crawler',
+    W: 'bog_wurm',
+  },
   routes: {
     W: { targetKeyCoord: 'bog_bors_d1', routeTotal: 0 },
     E: { targetKeyCoord: 'bog_bors_d3', routeTotal: 0 },
@@ -1446,7 +1469,7 @@ export const roomBogBorsDng2: RoomDefinition = {
   grid: [
     '######::::######',
     '#,,P..::::..P,,#',
-    '#,..o::::::...,#',
+    '#,..K::::::...,#',
     '#,..::P::P::..,#',
     '#,..::::::::..,#',
     '::::::::::::::::',
@@ -1581,6 +1604,11 @@ export const roomBogBorsDng5: RoomDefinition = {
     playerVisionRadiusPx: 84,
     ambientTintColor: '#a855f7',
   },
+  enemySpawnTypes: {
+    K: 'camelot_siege_knight',
+    o: 'orc_warrior',
+    s: 'bog_crawler',
+  },
   routes: {
     S: { targetKeyCoord: 'bog_bors_d2', routeTotal: 0 },
     W: { targetKeyCoord: 'bog_bors_d4', routeTotal: 0 },
@@ -1590,7 +1618,7 @@ export const roomBogBorsDng5: RoomDefinition = {
   grid: [
     '################',
     '#,,P,~~~~~~,P,,#',
-    '#,..o::::::o..,#',
+    '#,..K::::::o..,#',
     '#,..::P::P::..,#',
     '#,..::::::::..,#',
     '::::::::::::::::',

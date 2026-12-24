@@ -22,7 +22,7 @@ export const mapBorderTownCathedral: MapDefinition = {
   description:
     'Cathedral Main Floor (5,0) connecting East to the Flooded Cathedral Courtyard & Bog Dropsite (2,2), West into the 4-Floor Cathedral Undercroft (und_f1_r1..2,1), and South into the Cathedral Graveyard (4,2) which borders Border Town (4,0) and houses the entrance to the 6-Floor Cathedral Crypts.',
   enemySpawnTypes: {
-    K: 'camelot_knight',
+    K: ['camelot_duelist_knight', 'camelot_knight', 'camelot_siege_knight'],
   },
   localRoomCoords: ['5,0', '4,2'],
   globalRoomSlots: [],
@@ -85,7 +85,7 @@ export const room50BorderTownCathedral: RoomDefinition = {
     equipmentDropChance: 0.55,
   },
   enemySpawnTypes: {
-    K: 'camelot_knight',
+    K: ['camelot_duelist_knight', 'camelot_knight', 'camelot_siege_knight'],
   },
   routes: {
     E: { targetKeyCoord: '2,2', routeTotal: 0 },
@@ -156,7 +156,7 @@ export const room42SouthCathedralGraveyard: RoomDefinition = {
     equipmentDropChance: 0.85,
   },
   enemySpawnTypes: {
-    K: 'camelot_knight',
+    K: ['camelot_knight', 'camelot_siege_knight', 'camelot_duelist_knight'],
   },
   routes: {
     N: { targetKeyCoord: '5,0', routeTotal: 0 },

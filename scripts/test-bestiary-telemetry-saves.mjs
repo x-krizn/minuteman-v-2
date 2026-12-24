@@ -53,7 +53,7 @@ describe('Project Orion Bestiary Variant Catalog', () => {
     const variantCount = enemiesDb.BESTIARY_VARIANT_SPECS.length;
     const catalog = enemiesDb.getBestiaryCatalog();
 
-    assert.equal(baseCount, 13);
+    assert.equal(baseCount, 15);
     assert.equal(variantCount, 47);
     assert.equal(catalog.length, baseCount + variantCount);
 

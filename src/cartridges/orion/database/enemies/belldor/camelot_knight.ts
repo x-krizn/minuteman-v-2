@@ -19,83 +19,71 @@ import {
 } from '../../../systems/enemyTacticalAI';
 import { resolveEnemyEquipmentPalette } from '../../../systems/render/enemyEquipmentRenderer';
 import { EnemyEntity, EnemyWikiDefinition, OrionState } from '../../../types';
+import { PERCIVAL_ELITE_24_SPRITE_CONFIG } from './percivalSpriteSheet';
 
 /**
- * Canonical database definition for `camelotKnightEnemy` (`Camelot Knight-Errant`, id `'camelot_knight'`, spawnChar `'K'`) —
- * Generic armored Camelot vanguard patrolling Belldor garrisons and desynchronized ruins with a warded heater shield and broadsword cleave.
- *
- * Wiring: Auto-discovered by the enemy module scanner in `src/cartridges/orion/database/enemies/index.ts`
- * and resolved as the global fallback for `'K'` in `resolveRoomEnemyTypeAtChar` (`src/cartridges/orion/database/world/index.ts`).
- * Removal: Delete `src/cartridges/orion/database/enemies/belldor/camelot_knight.ts` and restore `spawnChar: 'K'` on `percivalKnightEnemy`.
+ * Canonical database definition for `camelotKnightEnemy` (`Camelot Phalanx Knight`, id `'camelot_knight'`, spawnChar `'K'`) —
+ * `24x24` Percival-line Camelot phalanx guardian wielding the customizable Pike, Scutum, and Corona variants.
  */
 export const camelotKnightEnemy: EnemyWikiDefinition = {
   type: 'camelot_knight',
-  name: 'Camelot Knight-Errant',
+  name: 'Camelot Phalanx Knight',
   spawnChar: 'K',
   faction: 'camelot',
-  emissiveColor: '#93c5fd',
-  tellRadius: 30,
+  sprite: PERCIVAL_ELITE_24_SPRITE_CONFIG,
+  emissiveColor: '#60a5fa',
+  tellRadius: 31,
   visionRadiusTiles: 5,
   description:
-    'An armored Camelot garrison knight wielding a warded heater shield and broadsword cleave.',
+    'A 24x24 Percival-line Camelot phalanx knight wielding customizable Pike, Scutum, and Corona gear with shield charges and corona shockwaves.',
   lore:
-    'Standard line-knights of Camelot who still hold their patrol posts across Belldor while named Grail Knights command the inner sanctums.',
-  shields: { type: 'physical', capacity: 65 },
-  armor: { type: 'Hardened', threshold: 7, rating: 4, durability: 65 },
-  frameIntegrity: 115,
-  speed: 20,
-  damage: 24,
+    'Trained in Sir Percival’s Cataphract & Phalanx doctrine, these line knights anchor Camelot garrisons and Sir Percival’s sunken ruins using custom-forged equivalents of his Magitech kit.',
+  shields: { type: 'physical', capacity: 75 },
+  armor: { type: 'Hardened', threshold: 8, rating: 4, durability: 72 },
+  frameIntegrity: 120,
+  speed: 22,
+  damage: 25,
   damageType: 'Impact',
   tellDurationSec: 0.8,
-  attackCooldownSec: 2.5,
+  attackCooldownSec: 2.45,
   weightClass: 'heavy',
-  baseWeight: 155,
-  baseStability: 64,
-  attackWeight: 52,
-  attackSpeed: 142,
-  commitment: 0.9,
+  baseWeight: 162,
+  baseStability: 66,
+  attackWeight: 54,
+  attackSpeed: 146,
+  commitment: 0.92,
   lootTable: [
     { itemId: 'trade_coin', chance: 1.0, count: 16 },
     { itemId: 'demantoid_flask', chance: 0.4, count: 1 },
   ],
-  render25D(g, e, _state, ey, isHurt, isWindup) {
+  render25D(g, e, state, ey, isHurt, isWindup) {
     const pal = resolveEnemyEquipmentPalette(e);
     const maxT = Math.max(0.05, e.stateMaxTimer || this.tellDurationSec);
     const windupPct = isWindup ? Math.max(0, Math.min(1, 1 - e.stateTimer / maxT)) : 0;
+    const isChargingShield = e.shields.energyPhase === 'heat_charging';
     const crouchY = isWindup ? Math.round(windupPct * 2) : 0;
     const x = Math.round(e.x);
     const topY = Math.round(ey - 17 + crouchY);
     const bodyH = 17 - crouchY;
 
-    // 1px dark contrast silhouette outline
     g.fillStyle = '#05070a';
     g.fillRect(x - 7, topY - 1, 14, bodyH + 2);
-
-    // Deep bronze greaves (Set 2 Aegis Solis Bulwark)
     g.fillStyle = isHurt ? '#ffffff' : pal.legs;
     g.fillRect(x - 6, topY + bodyH - 5, 12, 5);
-
-    // Bronze-gold cuirass & pauldrons
     g.fillStyle = isHurt ? '#ffffff' : pal.baseArmor;
     g.fillRect(x - 6, topY + 3, 12, Math.max(5, bodyH - 8));
-
-    // Aegis Halo Dome helm & amber crest
     g.fillStyle = isHurt ? '#ffffff' : pal.helm;
     g.fillRect(x - 4, topY, 8, 4);
     g.fillStyle = isHurt ? '#ffffff' : pal.trim;
     g.fillRect(x - 3, topY - 1, 6, 2);
-    g.fillRect(x - 6, topY + 4, 2, 5);
-    g.fillRect(x + 4, topY + 4, 2, 5);
-    g.fillRect(x - 4, topY + 6, 8, 2);
-
-    // Visor slit + sapphire reactor & Moonstone heraldic chest jewel
-    g.fillStyle = isHurt ? '#ffffff' : '#05070a';
-    g.fillRect(x - 3, topY + 2, 6, 2);
     g.fillStyle = isHurt ? '#ffffff' : pal.visorGlow;
     g.fillRect(x - 2, topY + 2, 4, 1);
-    g.fillRect(x - 2, topY + 9, 4, 2);
-    g.fillStyle = isHurt ? '#ffffff' : pal.gemPrimary;
-    g.fillRect(x - 1, topY + 9, 2, 1);
+
+    if (isChargingShield && Math.floor(state.t * 6) % 2 === 0) {
+      g.strokeStyle = pal.visorGlow;
+      g.lineWidth = 1;
+      g.strokeRect(x - 8, topY - 2, 16, bodyH + 3);
+    }
   },
   update(rooms, state: OrionState, e: EnemyEntity, dt: number) {
     tickEnemyTacticalTimers(e, dt);
@@ -112,52 +100,66 @@ export const camelotKnightEnemy: EnemyWikiDefinition = {
       e.stateTimer -= dt;
       if (e.stateTimer <= 0) {
         e.state = 'attack';
-        e.stateTimer = 0.25;
-        e.stateMaxTimer = 0.25;
+        e.stateTimer = 0.26;
+        e.stateMaxTimer = 0.26;
         e.hasStruckThisAttack = false;
         const ang = e.attackAngle ?? Math.atan2(dy, dx);
         const mId = e.activeManeuverId;
         state.bladeTrails = state.bladeTrails || [];
 
-        if (mId === 'aux_volley') {
-          // Dorsal Plumbata darts fired behind Heater Shield against kiting pilots
+        if (mId === 'corona_pulse') {
+          // Customizable Corona defensive shockwave pulse against close rushes
           state.bladeTrails.push({
             x: e.x,
             y: e.y,
             z: e.z,
             angle: ang,
-            arcSpan: Math.PI * 0.45,
-            radius: 16,
-            style: 'volley',
-            color: '#93c5fd',
-            coreColor: '#e0f2fe',
-            life: 0.18,
-            maxLife: 0.18,
+            arcSpan: Math.PI * 2,
+            radius: 28,
+            style: 'shockwave',
+            color: '#38bdf8',
+            coreColor: '#fef08a',
+            life: 0.24,
+            maxLife: 0.24,
             isEnemy: true,
           });
-          for (const offset of [-0.1, 0.1]) {
-            const pa = ang + offset;
-            state.projectiles.push({
-              x: e.x + Math.cos(pa) * 9,
-              y: e.y + Math.sin(pa) * 9,
-              z: 7,
-              vx: Math.cos(pa) * 96,
-              vy: Math.sin(pa) * 96,
-              vz: 0,
-              damage: Math.max(6, Math.round(e.damage * 0.72)),
-              damageType: 'Pierce',
-              isPlayer: false,
-              life: 1.25,
-              radius: 2.5,
-              color: '#93c5fd',
-              trailColor: '#2563eb',
-              lightRadius: 14,
-              visualShape: 'arrow',
-            });
-          }
+        } else if (mId === 'radiant_cleave') {
+          // Pike radiant wave arc against kiting pilots
+          state.bladeTrails.push({
+            x: e.x,
+            y: e.y,
+            z: e.z,
+            angle: ang,
+            arcSpan: Math.PI * 0.68,
+            radius: 24,
+            style: 'slash',
+            color: '#60a5fa',
+            coreColor: '#e0f2fe',
+            life: 0.22,
+            maxLife: 0.22,
+            isEnemy: true,
+          });
+          state.projectiles.push({
+            x: e.x + Math.cos(ang) * 9,
+            y: e.y + Math.sin(ang) * 9,
+            z: 6,
+            vx: Math.cos(ang) * 96,
+            vy: Math.sin(ang) * 96,
+            vz: 0,
+            damage: Math.max(7, Math.round(e.damage * 0.8)),
+            damageType: 'Beam',
+            isPlayer: false,
+            life: 0.82,
+            radius: 3.6,
+            color: '#93c5fd',
+            trailColor: '#38bdf8',
+            lightRadius: 16,
+            visualShape: 'wave',
+            waveSpanPx: 12,
+            initialLife: 0.82,
+          });
         } else {
-          const lungeDist =
-            mId === 'shield_charge' ? 26 : mId === 'counter_lunge' ? 22 : 18;
+          const lungeDist = mId === 'shield_charge' ? 24 : 18;
           stepEnemyWithCollision(
             rooms,
             state,
@@ -170,23 +172,11 @@ export const camelotKnightEnemy: EnemyWikiDefinition = {
             y: e.y,
             z: e.z,
             angle: ang,
-            arcSpan:
-              mId === 'shield_charge'
-                ? Math.PI * 0.65
-                : mId === 'counter_lunge'
-                  ? Math.PI * 0.42
-                  : Math.PI * 0.75,
-            radius:
-              mId === 'shield_charge' ? 27 : mId === 'counter_lunge' ? 29 : 24,
-            width:
-              mId === 'shield_charge' ? 18 : mId === 'counter_lunge' ? 10 : 15,
-            style:
-              mId === 'shield_charge'
-                ? 'bash'
-                : mId === 'counter_lunge'
-                  ? 'thrust'
-                  : 'chop',
-            color: mId === 'counter_lunge' ? '#93c5fd' : '#60a5fa',
+            arcSpan: mId === 'shield_charge' ? Math.PI * 0.68 : Math.PI * 0.52,
+            radius: mId === 'shield_charge' ? 26 : 27,
+            width: mId === 'shield_charge' ? 16 : 11,
+            style: mId === 'shield_charge' ? 'bash' : 'thrust',
+            color: '#60a5fa',
             coreColor: '#e0f2fe',
             life: 0.25,
             maxLife: 0.25,
@@ -203,12 +193,12 @@ export const camelotKnightEnemy: EnemyWikiDefinition = {
         e.state = 'recovery';
         e.stateTimer =
           e.activeManeuverId === 'shield_charge'
-            ? 0.82
-            : e.activeManeuverId === 'counter_lunge'
-              ? 0.78
-              : e.activeManeuverId === 'aux_volley'
-                ? 0.62
-                : 0.72;
+            ? 0.78
+            : e.activeManeuverId === 'corona_pulse'
+              ? 0.72
+              : e.activeManeuverId === 'radiant_cleave'
+                ? 0.64
+                : 0.68;
         e.stateMaxTimer = e.stateTimer;
       }
       return;
@@ -224,7 +214,7 @@ export const camelotKnightEnemy: EnemyWikiDefinition = {
       return;
     }
 
-    if (!canEnemyDetectPlayer(rooms, state, e, 104)) {
+    if (!canEnemyDetectPlayer(rooms, state, e, 112)) {
       idlePatrolEnemy(rooms, state, e, dt, 6);
       return;
     }
@@ -235,7 +225,7 @@ export const camelotKnightEnemy: EnemyWikiDefinition = {
     const decision = evaluateEnemyTacticalDecision(tCtx, playerSnap);
 
     if (decision.raisePhysicalGuard) {
-      e.activeGuardTimer = Math.max(e.activeGuardTimer || 0, 0.35);
+      e.activeGuardTimer = Math.max(e.activeGuardTimer || 0, 0.38);
     }
 
     if (decision.maneuver) {

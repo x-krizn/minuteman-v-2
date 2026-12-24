@@ -381,13 +381,18 @@ const BOSS_ENEMY_TYPES = new Set<string>([
   'bog_wurm_hivelord',
 ]);
 
-const ELITE_ENEMY_TYPES = new Set<string>(['camelot_knight', 'orc_warrior']);
+const ELITE_ENEMY_TYPES = new Set<string>([
+  'camelot_knight',
+  'camelot_duelist_knight',
+  'camelot_siege_knight',
+  'orc_warrior',
+]);
 
 /**
  * Computes the single-hit Frame Integrity damage cap for an enemy to prevent endgame boss and elite one-shots
  * while keeping normal trash enemies responsive:
  * - Bosses (`isBoss`, named boss types, or `maxIntegrity >= 180`): `35%` of `maxIntegrity` per hit.
- * - Elites (`camelot_knight`, `orc_warrior`, or `maxIntegrity >= 90`): `50%` of `maxIntegrity` per hit.
+ * - Elites (`camelot_knight`, `camelot_duelist_knight`, `camelot_siege_knight`, `orc_warrior`, or `maxIntegrity >= 90`): `50%` of `maxIntegrity` per hit.
  * - Standard enemies: uncapped (`undefined`).
  */
 export function resolveEnemyPerHitIntegrityCap(
@@ -992,19 +997,35 @@ export function resolveEnemyMeleeAttacks(
         isHit = isTargetInThrustCorridor(e.x, e.y, ang, 34, 14, state.x, state.y);
       } else if (mId === 'avalanche_surge' || mId === 'guard_break_slam') {
         isHit = isTargetInImpactZone(e.x, e.y, ang, 14, 24, state.x, state.y);
-      } else if (e.type === 'bors_knight') {
+      } else if (e.type === 'bors_knight' || e.type === 'camelot_siege_knight') {
         if (e.enraged) {
           // Enraged Sir Bors: Long linear piercing execution lunge corridor
           isHit = isTargetInThrustCorridor(e.x, e.y, ang, 34, 13, state.x, state.y);
         } else {
-          // Normal Sir Bors: Heavy frontal mace/maul slam impact zone
-          isHit = isTargetInImpactZone(e.x, e.y, ang, 12, 20, state.x, state.y);
+          // Sir Bors / Camelot Siege Knight: Heavy frontal slam impact zone
+          isHit = isTargetInImpactZone(
+            e.x,
+            e.y,
+            ang,
+            12,
+            e.type === 'bors_knight' ? 20 : 18,
+            state.x,
+            state.y
+          );
         }
-      } else if (e.type === 'tristan_knight') {
-        // Sir Tristan (Dawnblade Duelist): HL-110 Dawnblade radiant cleave lunge arc
-        isHit = isTargetInDirectionalArc(e.x, e.y, ang, 27, Math.PI * 0.82, state.x, state.y);
+      } else if (e.type === 'tristan_knight' || e.type === 'camelot_duelist_knight') {
+        // Sir Tristan / Camelot Duelist Knight: Radiant bastard-sword cleave lunge arc
+        isHit = isTargetInDirectionalArc(
+          e.x,
+          e.y,
+          ang,
+          e.type === 'tristan_knight' ? 27 : 24,
+          Math.PI * 0.8,
+          state.x,
+          state.y
+        );
       } else if (e.type === 'percival_knight' || e.type === 'camelot_knight') {
-        // Sir Percival / Camelot Knight-Errant: Wide directional shield-wall charge bash / broadsword cleave
+        // Sir Percival / Camelot Phalanx Knight: Directional pike sweep / scutum bash
         isHit = isTargetInDirectionalArc(e.x, e.y, ang, 26, Math.PI * 0.8, state.x, state.y);
       } else if (e.type === 'orc_warrior') {
         // Orc Warrior: Heavy frontal boarding-axe chop & shield brawl sector

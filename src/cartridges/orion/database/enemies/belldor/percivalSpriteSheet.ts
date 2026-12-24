@@ -52,3 +52,13 @@ export const PERCIVAL_SPRITE_CONFIG: Base64SpriteConfig = {
     E: PERCIVAL_SPRITE_SE_BASE64,
   },
 };
+
+/**
+ * Four-facing `24x24` scaled elite sprite configuration for `Camelot Phalanx Knight` (`camelot_knight`),
+ * downscaled cleanly from Sir Percival's `32x32` sheet with crisp bottom-center anchoring.
+ */
+export const PERCIVAL_ELITE_24_SPRITE_CONFIG: Base64SpriteConfig = {
+  ...PERCIVAL_SPRITE_CONFIG,
+  renderWidth: 24,
+  renderHeight: 24,
+};

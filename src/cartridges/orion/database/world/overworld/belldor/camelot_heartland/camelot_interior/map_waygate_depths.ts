@@ -195,7 +195,7 @@ export const room61TournamentLists: RoomDefinition = {
     ambientTintColor: '#38bdf8',
   },
   enemySpawnTypes: {
-    K: 'camelot_knight',
+    K: ['camelot_duelist_knight', 'camelot_knight'],
   },
   routes: {
     N: { targetKeyCoord: '6,0', routeTotal: 1 },
@@ -351,7 +351,7 @@ export const room100HighKeepPendragon: RoomDefinition = {
     ambientTintColor: '#f59e0b',
   },
   enemySpawnTypes: {
-    K: 'camelot_knight',
+    K: ['camelot_siege_knight', 'camelot_duelist_knight'],
   },
   miniDungeonSpec: {
     miniDungeonId: 'mini_dng_high_keep_pendragon_arthur',

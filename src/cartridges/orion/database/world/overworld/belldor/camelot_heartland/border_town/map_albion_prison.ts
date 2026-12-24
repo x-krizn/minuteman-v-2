@@ -8,6 +8,7 @@ import {
   DungeonFloorDefinition,
   DungeonMapSpec,
   DungeonRoomCellSpec,
+  EnemySpawnMap,
   KeyNodeRouteDescriptor,
   MapDefinition,
   RoomDefinition,
@@ -31,7 +32,7 @@ interface PrisonRoomArgs {
   grid: string[];
   ambientTintColor: string;
   safetyTier?: 'sanctuary' | 'hazard' | 'abyss';
-  enemySpawnTypes?: Record<string, string>;
+  enemySpawnTypes?: EnemySpawnMap;
   equipmentIds: string[];
   gemIds: string[];
   equipmentDropChance: number;
@@ -199,7 +200,7 @@ const prisonEntries = [
       ],
     }),
     ambientTintColor: '#f59e0b',
-    enemySpawnTypes: { K: 'camelot_knight', s: 'orc_scout' },
+    enemySpawnTypes: { K: 'camelot_duelist_knight', s: 'orc_scout' },
     equipmentIds: ['rs450_radiant_projector', 'hl220_lightburst_lance', 's6_phantom_edge'],
     gemIds: ['moonstone', 'titanite', 'rubellite'],
     equipmentDropChance: 0.72,
@@ -249,7 +250,7 @@ const prisonEntries = [
       ],
     }),
     ambientTintColor: '#f59e0b',
-    enemySpawnTypes: { K: 'camelot_knight', o: 'orc_warrior', s: 'orc_scout' },
+    enemySpawnTypes: { K: 'camelot_siege_knight', o: 'orc_warrior', s: 'orc_scout' },
     equipmentIds: ['siegebreaker', 'rs450_radiant_projector', 'hallowed_scepter'],
     gemIds: ['moonstone', 'titanite', 'carnelian'],
     equipmentDropChance: 0.8,

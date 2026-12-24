@@ -484,6 +484,8 @@ export function evaluateEnemyTacticalDecision(
     : ctx.hasMainRanged
       ? { band: 'ranged' as WeaponReachBand, minReachPx: 46, idealReachPx: 78, maxReachPx: 108, isRanged: true }
       : ctx.enemyType === 'camelot_knight' ||
+          ctx.enemyType === 'camelot_duelist_knight' ||
+          ctx.enemyType === 'camelot_siege_knight' ||
           ctx.enemyType === 'percival_knight' ||
           ctx.enemyType === 'tristan_knight' ||
           ctx.enemyType === 'bors_knight'
@@ -1492,15 +1494,14 @@ export function evaluateEnemyTacticalDecision(
     };
   }
 
-  // ─── 5. CAMELOT KNIGHT-ERRANT (Mana Phalanx · Shield Charge + Counter Lunge + Plumbata)
+  // ─── 5A. CAMELOT PHALANX KNIGHT (24x24 Percival Line · Scutum Charge + Corona Pulse + Pike Wave)
   if (ctx.enemyType === 'camelot_knight') {
     if (canMeleeAttack) {
-      // Disciplined counter-lunge when the pilot overcommits in close quarters
+      // Customizable Corona shockwave pulse when rushed up close
       if (
-        dist <= 40 &&
-        !ctx.targetIsNpc &&
-        player.isAttackingOrRecovering &&
-        isManeuverReady(ctx.cooldowns, 'counter_lunge')
+        dist <= 34 &&
+        (playerRushingUs || player.isAttackingOrRecovering || ctx.shieldRatio < 0.4) &&
+        isManeuverReady(ctx.cooldowns, 'corona_pulse')
       ) {
         return {
           intent: 'attack',
@@ -1509,26 +1510,25 @@ export function evaluateEnemyTacticalDecision(
           moveSpeedMult: 0,
           raisePhysicalGuard: true,
           maneuver: {
-            id: 'counter_lunge',
-            tellDurationSec: 0.68,
-            attackDurationSec: 0.22,
-            recoveryDurationSec: 0.78,
-            maneuverCooldownSec: 5.2,
-            attackCooldownSec: 2.4,
-            damageMult: 1.15,
-            impulseMult: 1.25,
-            tellColor: '#93c5fd',
+            id: 'corona_pulse',
+            tellDurationSec: 0.72,
+            attackDurationSec: 0.24,
+            recoveryDurationSec: 0.72,
+            maneuverCooldownSec: 6.2,
+            attackCooldownSec: 2.45,
+            damageMult: 1.05,
+            impulseMult: 1.35,
+            tellColor: '#38bdf8',
             angle,
-            tellLabel: 'RIPOSTE',
+            tellLabel: 'CORONA PULSE',
           },
         };
       }
 
-      // Shield Charge feat to punish passive blocking, bow draws, or out-ranging players
+      // Scutum Shield Charge to punish passive blocking, ranged draws, or kiting
       if (
-        feats.has('md_1_2_shield_bash') &&
-        dist >= 30 &&
-        dist <= 76 &&
+        dist >= 32 &&
+        dist <= 78 &&
         (player.isBlocking ||
           player.isDrawingBowOrRanged ||
           enemyOutRangedByPlayer ||
@@ -1543,21 +1543,21 @@ export function evaluateEnemyTacticalDecision(
           raisePhysicalGuard: true,
           maneuver: {
             id: 'shield_charge',
-            tellDurationSec: 0.8,
+            tellDurationSec: 0.78,
             attackDurationSec: 0.26,
-            recoveryDurationSec: 0.82,
+            recoveryDurationSec: 0.78,
             maneuverCooldownSec: 5.8,
-            attackCooldownSec: 2.5,
+            attackCooldownSec: 2.45,
             damageMult: 1.12,
             impulseMult: 1.48,
             tellColor: '#60a5fa',
             angle,
-            tellLabel: 'SHIELD CHARGE',
+            tellLabel: 'SCUTUM CHARGE',
           },
         };
       }
 
-      if (dist <= Math.max(34, ownMaxReach)) {
+      if (dist <= Math.max(36, ownMaxReach)) {
         return {
           intent: 'attack',
           moveDirX: 0,
@@ -1568,11 +1568,11 @@ export function evaluateEnemyTacticalDecision(
             id: 'primary_strike',
             tellDurationSec: 0.78,
             attackDurationSec: 0.24,
-            recoveryDurationSec: 0.72,
+            recoveryDurationSec: 0.68,
             maneuverCooldownSec: 0,
-            attackCooldownSec: 2.5,
+            attackCooldownSec: 2.45,
             damageMult: 1.0,
-            impulseMult: 1.1,
+            impulseMult: 1.12,
             tellColor: '#60a5fa',
             angle,
           },
@@ -1580,13 +1580,12 @@ export function evaluateEnemyTacticalDecision(
       }
     }
 
-    // Dorsal Plumbata darts when player kites beyond spear reach (obeys ranged stagger token)
+    // Pike radiant wave when player kites beyond spear reach
     if (
       canRangedAttack &&
-      ctx.hasAuxRangedCarrier &&
       dist >= 50 &&
-      dist <= 110 &&
-      isManeuverReady(ctx.cooldowns, 'aux_volley')
+      dist <= 108 &&
+      isManeuverReady(ctx.cooldowns, 'radiant_cleave')
     ) {
       return {
         intent: 'attack',
@@ -1595,21 +1594,21 @@ export function evaluateEnemyTacticalDecision(
         moveSpeedMult: 0,
         raisePhysicalGuard: true,
         maneuver: {
-          id: 'aux_volley',
-          tellDurationSec: 0.7,
-          attackDurationSec: 0.2,
-          recoveryDurationSec: 0.62,
-          maneuverCooldownSec: 5.4,
+          id: 'radiant_cleave',
+          tellDurationSec: 0.72,
+          attackDurationSec: 0.22,
+          recoveryDurationSec: 0.64,
+          maneuverCooldownSec: 5.6,
           attackCooldownSec: 2.4,
-          damageMult: 0.76,
-          impulseMult: 0.8,
+          damageMult: 0.85,
+          impulseMult: 0.9,
           tellColor: '#93c5fd',
           angle,
+          tellLabel: 'PIKE WAVE',
         },
       };
     }
 
-    // Waiting for melee token: hold shield wall and circle outside player's active reach
     if (!hasMeleeAttackToken && dist < Math.max(56, playerMaxReach + 16)) {
       const wallVec = normalizeVec(
         perpX * 0.88 + (dist < playerMaxReach + 8 ? -dirX * 0.45 : 0),
@@ -1624,19 +1623,17 @@ export function evaluateEnemyTacticalDecision(
       };
     }
 
-    // Pressure out-ranged player: tighten shield advance on an intercept angle
     if (enemyOutRangedByPlayer && dist > ownIdealReach) {
       const closeVec = normalizeVec(dirX * 0.92 + perpX * 0.3, dirY * 0.92 + perpY * 0.3);
       return {
         intent: raisePhysicalGuard ? 'hold_guard' : 'engage',
         moveDirX: closeVec.nx,
         moveDirY: closeVec.ny,
-        moveSpeedMult: raisePhysicalGuard ? 0.92 : 1.16,
+        moveSpeedMult: raisePhysicalGuard ? 0.92 : 1.15,
         raisePhysicalGuard,
       };
     }
 
-    // Hold spear/sword sweet-spot band when out-reaching a shorter-blade player
     if (enemyOutReachesPlayer && dist < desiredMeleeSpacingPx - 6) {
       const footsiesVec = normalizeVec(-dirX * 0.68 + perpX * 0.72, -dirY * 0.68 + perpY * 0.72);
       return {
@@ -1654,6 +1651,252 @@ export function evaluateEnemyTacticalDecision(
       moveDirY: dist > desiredMeleeSpacingPx - 3 ? dirY : perpY * 0.6,
       moveSpeedMult: raisePhysicalGuard ? 0.78 : 1.0,
       raisePhysicalGuard,
+    };
+  }
+
+  // ─── 5B. CAMELOT DUELIST KNIGHT (24x24 Tristan Line · Buckler Riposte + Radiant Cleave)
+  if (ctx.enemyType === 'camelot_duelist_knight') {
+    if (canMeleeAttack) {
+      // Buckler-backed Counter-Lunge punishing player attacks, bow draws, or vulnerability
+      if (
+        dist <= 46 &&
+        !ctx.targetIsNpc &&
+        (player.isAttackingOrRecovering || playerVulnerable || playerRushingUs) &&
+        isManeuverReady(ctx.cooldowns, 'counter_lunge')
+      ) {
+        return {
+          intent: 'attack',
+          moveDirX: 0,
+          moveDirY: 0,
+          moveSpeedMult: 0,
+          raisePhysicalGuard: true,
+          maneuver: {
+            id: 'counter_lunge',
+            tellDurationSec: 0.6,
+            attackDurationSec: 0.22,
+            recoveryDurationSec: 0.52,
+            maneuverCooldownSec: 4.8,
+            attackCooldownSec: 1.85,
+            damageMult: 1.12,
+            impulseMult: 1.2,
+            tellColor: '#fde047',
+            angle,
+            tellLabel: 'RIPOSTE LUNGE',
+          },
+        };
+      }
+
+      if (dist <= Math.max(33, ownMaxReach)) {
+        return {
+          intent: 'attack',
+          moveDirX: 0,
+          moveDirY: 0,
+          moveSpeedMult: 0,
+          raisePhysicalGuard,
+          maneuver: {
+            id: 'primary_strike',
+            tellDurationSec: 0.66,
+            attackDurationSec: 0.22,
+            recoveryDurationSec: 0.56,
+            maneuverCooldownSec: 0,
+            attackCooldownSec: 2.1,
+            damageMult: 1.0,
+            impulseMult: 1.05,
+            tellColor: '#fbbf24',
+            angle,
+          },
+        };
+      }
+    }
+
+    // Conduit-Vented Crossguard beam wave to punish kiting or defensive turtling
+    if (
+      canRangedAttack &&
+      dist >= 46 &&
+      dist <= 108 &&
+      (player.isBlocking || enemyOutRangedByPlayer || !hasMeleeAttackToken) &&
+      isManeuverReady(ctx.cooldowns, 'radiant_cleave')
+    ) {
+      return {
+        intent: 'attack',
+        moveDirX: 0,
+        moveDirY: 0,
+        moveSpeedMult: 0,
+        raisePhysicalGuard: false,
+        maneuver: {
+          id: 'radiant_cleave',
+          tellDurationSec: 0.66,
+          attackDurationSec: 0.22,
+          recoveryDurationSec: 0.58,
+          maneuverCooldownSec: 5.0,
+          attackCooldownSec: 2.1,
+          damageMult: 0.9,
+          impulseMult: 0.95,
+          tellColor: '#fbbf24',
+          angle,
+          tellLabel: 'RADIANT CLEAVE',
+        },
+      };
+    }
+
+    // Agile duelist strafe when waiting on melee token or angling around shields
+    if (!hasMeleeAttackToken || player.isBlocking) {
+      const flankVec = normalizeVec(
+        perpX * 0.92 + (dist > 54 ? dirX * 0.42 : dist < 32 ? -dirX * 0.35 : 0),
+        perpY * 0.92 + (dist > 54 ? dirY * 0.42 : dist < 32 ? -dirY * 0.35 : 0)
+      );
+      return {
+        intent: 'flank',
+        moveDirX: flankVec.nx,
+        moveDirY: flankVec.ny,
+        moveSpeedMult: 1.05,
+        raisePhysicalGuard: playerIsRanged,
+      };
+    }
+
+    const pressVec = normalizeVec(dirX * 0.88 + perpX * 0.45, dirY * 0.88 + perpY * 0.45);
+    return {
+      intent: 'engage',
+      moveDirX: dist > desiredMeleeSpacingPx - 4 ? pressVec.nx : perpX * 0.72,
+      moveDirY: dist > desiredMeleeSpacingPx - 4 ? pressVec.ny : perpY * 0.72,
+      moveSpeedMult: playerVulnerable ? 1.18 : 1.04,
+      raisePhysicalGuard: raisePhysicalGuard && dist > 38,
+    };
+  }
+
+  // ─── 5C. CAMELOT SIEGE KNIGHT (24x24 Bors Line · Guard-Break Slam + Tower Charge + Lunge)
+  if (ctx.enemyType === 'camelot_siege_knight') {
+    if (canMeleeAttack) {
+      // Piercing Execution Lunge against staggered, shield-broken, or recovering pilots (no Phase 2)
+      if (
+        dist >= 24 &&
+        dist <= 58 &&
+        !ctx.targetIsNpc &&
+        (playerVulnerable || player.isAttackingOrRecovering) &&
+        isManeuverReady(ctx.cooldowns, 'execution_lunge')
+      ) {
+        return {
+          intent: 'attack',
+          moveDirX: 0,
+          moveDirY: 0,
+          moveSpeedMult: 0,
+          raisePhysicalGuard: false,
+          maneuver: {
+            id: 'execution_lunge',
+            tellDurationSec: 0.76,
+            attackDurationSec: 0.25,
+            recoveryDurationSec: 0.76,
+            maneuverCooldownSec: 6.2,
+            attackCooldownSec: 2.4,
+            damageMult: 1.18,
+            impulseMult: 1.45,
+            tellColor: '#c084fc',
+            angle,
+            tellLabel: 'SIEGE LUNGE',
+          },
+        };
+      }
+
+      // Tower Shield Charge against ranged or distant pilots
+      if (
+        dist >= 32 &&
+        dist <= 76 &&
+        (player.isDrawingBowOrRanged || enemyOutRangedByPlayer || player.isBlocking) &&
+        isManeuverReady(ctx.cooldowns, 'shield_charge')
+      ) {
+        return {
+          intent: 'attack',
+          moveDirX: 0,
+          moveDirY: 0,
+          moveSpeedMult: 0,
+          raisePhysicalGuard: true,
+          maneuver: {
+            id: 'shield_charge',
+            tellDurationSec: 0.8,
+            attackDurationSec: 0.25,
+            recoveryDurationSec: 0.78,
+            maneuverCooldownSec: 5.8,
+            attackCooldownSec: 2.4,
+            damageMult: 1.12,
+            impulseMult: 1.52,
+            tellColor: '#b8a4ff',
+            angle,
+            tellLabel: 'TOWER CHARGE',
+          },
+        };
+      }
+
+      // Guard-Break Slam when pilot holds shield or presses close
+      if (
+        dist <= 34 &&
+        (player.isBlocking || dist <= 26) &&
+        isManeuverReady(ctx.cooldowns, 'guard_break_slam')
+      ) {
+        return {
+          intent: 'attack',
+          moveDirX: 0,
+          moveDirY: 0,
+          moveSpeedMult: 0,
+          raisePhysicalGuard: false,
+          maneuver: {
+            id: 'guard_break_slam',
+            tellDurationSec: 0.84,
+            attackDurationSec: 0.25,
+            recoveryDurationSec: 0.74,
+            maneuverCooldownSec: 5.4,
+            attackCooldownSec: 2.4,
+            damageMult: 1.15,
+            impulseMult: 1.55,
+            tellColor: '#c084fc',
+            angle,
+            tellLabel: 'GUARD SLAM',
+          },
+        };
+      }
+
+      if (dist <= Math.max(32, ownMaxReach)) {
+        return {
+          intent: 'attack',
+          moveDirX: 0,
+          moveDirY: 0,
+          moveSpeedMult: 0,
+          raisePhysicalGuard,
+          maneuver: {
+            id: 'primary_strike',
+            tellDurationSec: 0.8,
+            attackDurationSec: 0.25,
+            recoveryDurationSec: 0.7,
+            maneuverCooldownSec: 0,
+            attackCooldownSec: 2.4,
+            damageMult: 1.0,
+            impulseMult: 1.25,
+            tellColor: '#b8a4ff',
+            angle,
+          },
+        };
+      }
+    }
+
+    if (!hasMeleeAttackToken && dist < Math.max(54, playerMaxReach + 14)) {
+      const holdVec = normalizeVec(
+        perpX * 0.82 + (dist < playerMaxReach + 8 ? -dirX * 0.42 : 0),
+        perpY * 0.82 + (dist < playerMaxReach + 8 ? -dirY * 0.42 : 0)
+      );
+      return {
+        intent: 'hold_guard',
+        moveDirX: holdVec.nx,
+        moveDirY: holdVec.ny,
+        moveSpeedMult: 0.72,
+        raisePhysicalGuard: true,
+      };
+    }
+
+    return {
+      intent: raisePhysicalGuard ? 'hold_guard' : 'engage',
+      moveDirX: dist > desiredMeleeSpacingPx - 4 ? dirX : perpX * 0.55,
+      moveDirY: dist > desiredMeleeSpacingPx - 4 ? dirY : perpY * 0.55,
+      moveSpeedMult: raisePhysicalGuard ? 0.76 : playerVulnerable ? 1.12 : 0.98,
+      raisePhysicalGuard: raisePhysicalGuard || playerIsRanged,
     };
   }
 
@@ -2582,7 +2825,8 @@ export function buildEnemyTacticalContext(
     if (
       (other.type === 'orc_warrior' ||
         other.type === 'percival_knight' ||
-        other.type === 'camelot_knight') &&
+        other.type === 'camelot_knight' ||
+        other.type === 'camelot_siege_knight') &&
       hpRatio >= 0.35 &&
       (!vanguardAlly || d < vanguardAlly.dist)
     ) {
@@ -2595,6 +2839,8 @@ export function buildEnemyTacticalContext(
     : mainArch.isMeleeOrShield
       ? resolveWeaponSpacingProfile(
           e.type === 'camelot_knight' ||
+            e.type === 'camelot_duelist_knight' ||
+            e.type === 'camelot_siege_knight' ||
             e.type === 'percival_knight' ||
             e.type === 'tristan_knight' ||
             e.type === 'bors_knight'

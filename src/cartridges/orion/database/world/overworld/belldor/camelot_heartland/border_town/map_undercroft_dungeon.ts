@@ -8,6 +8,7 @@ import {
   DungeonFloorDefinition,
   DungeonMapSpec,
   DungeonRoomCellSpec,
+  EnemySpawnMap,
   KeyNodeRouteDescriptor,
   MapDefinition,
   RoomDefinition,
@@ -31,7 +32,7 @@ interface UndercroftRoomArgs {
   grid: string[];
   ambientTintColor: string;
   safetyTier?: 'sanctuary' | 'hazard' | 'abyss';
-  enemySpawnTypes?: Record<string, string>;
+  enemySpawnTypes?: EnemySpawnMap;
   equipmentIds: string[];
   gemIds: string[];
   equipmentDropChance: number;
@@ -224,7 +225,7 @@ const undercroftEntries = [
       ],
     }),
     ambientTintColor: '#22d3ee',
-    enemySpawnTypes: { s: 'bog_crawler', W: 'bog_wurm', K: 'camelot_knight' },
+    enemySpawnTypes: { s: 'bog_crawler', W: 'bog_wurm', K: 'camelot_duelist_knight' },
     equipmentIds: ['wz650_prism_lance', 'hl220_lightburst_lance', 'hallowed_scepter'],
     gemIds: ['moonstone', 'kyanite', 'demantoid'],
     equipmentDropChance: 0.68,
@@ -280,7 +281,7 @@ const undercroftEntries = [
       ],
     }),
     ambientTintColor: '#38bdf8',
-    enemySpawnTypes: { s: 'bog_crawler', W: 'bog_wurm', K: 'camelot_knight' },
+    enemySpawnTypes: { s: 'bog_crawler', W: 'bog_wurm', K: 'camelot_siege_knight' },
     equipmentIds: ['wz200_manacore_staff', 'hallowed_scepter', 'grace_edge'],
     gemIds: ['moonstone', 'kyanite', 'demantoid'],
     equipmentDropChance: 0.7,
@@ -388,7 +389,11 @@ const undercroftEntries = [
     }),
     ambientTintColor: '#06b6d4',
     safetyTier: 'abyss',
-    enemySpawnTypes: { s: 'bog_crawler', W: 'bog_wurm', K: 'camelot_knight' },
+    enemySpawnTypes: {
+      s: 'bog_crawler',
+      W: 'bog_wurm',
+      K: ['camelot_duelist_knight', 'camelot_siege_knight'],
+    },
     equipmentIds: ['wz650_prism_lance', 'wz200_manacore_staff', 'grace_edge'],
     gemIds: ['moonstone', 'kyanite', 'rubellite', 'demantoid'],
     equipmentDropChance: 0.76,
@@ -440,7 +445,7 @@ const undercroftEntries = [
     }),
     ambientTintColor: '#06b6d4',
     safetyTier: 'abyss',
-    enemySpawnTypes: { s: 'bog_crawler', W: 'bog_wurm_queen', K: 'camelot_knight' },
+    enemySpawnTypes: { s: 'bog_crawler', W: 'bog_wurm_queen', K: 'camelot_siege_knight' },
     equipmentIds: ['wz650_prism_lance', 'wz200_manacore_staff', 'hallowed_scepter', 'siegebreaker'],
     gemIds: ['moonstone', 'kyanite', 'rubellite', 'demantoid'],
     equipmentDropChance: 0.85,
@@ -497,7 +502,7 @@ const undercroftEntries = [
     }),
     ambientTintColor: '#22d3ee',
     safetyTier: 'abyss',
-    enemySpawnTypes: { s: 'bog_crawler', W: 'bog_wurm', K: 'camelot_knight' },
+    enemySpawnTypes: { s: 'bog_crawler', W: 'bog_wurm', K: 'camelot_duelist_knight' },
     equipmentIds: ['wz650_prism_lance', 'hl220_lightburst_lance', 'hallowed_scepter'],
     gemIds: ['moonstone', 'rubellite', 'kyanite'],
     equipmentDropChance: 0.85,

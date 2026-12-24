@@ -747,10 +747,23 @@ export function resolveEnemyInertiaProfile(e: EnemyEntity): EnemyInertiaProfile 
       defaultCommitment = 1.0;
       break;
     case 'camelot_knight':
-      defaultWeight = 155;
-      defaultAttackWeight = 52;
-      defaultAttackSpeed = 142;
-      defaultCommitment = 0.9;
+      defaultWeight = 162;
+      defaultAttackWeight = 54;
+      defaultAttackSpeed = 146;
+      defaultCommitment = 0.92;
+      break;
+    case 'camelot_duelist_knight':
+      defaultWeight = 138;
+      defaultAttackWeight = 48;
+      defaultAttackSpeed = 162;
+      defaultCommitment = 0.85;
+      defaultProjWeight = 26;
+      break;
+    case 'camelot_siege_knight':
+      defaultWeight = 168;
+      defaultAttackWeight = 60;
+      defaultAttackSpeed = 148;
+      defaultCommitment = 0.95;
       break;
     case 'percival_knight':
       // Sir Percival: Heavy Guardian Shield Bash & Charging Ram

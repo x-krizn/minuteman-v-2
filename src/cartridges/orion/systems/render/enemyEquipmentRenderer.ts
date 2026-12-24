@@ -280,7 +280,11 @@ function resolveEnemyMountGeometry(
         ? { halfW: 8.2, bodyH: 18, handY: 10.5, auxY: 13.5, scaleMult: 1.18, isCreature: false }
         : { halfW: 6.8, bodyH: 16, handY: 9.2, auxY: 11.8, scaleMult: 1.08, isCreature: false };
     case 'camelot_knight':
-      return { halfW: 6.2, bodyH: 17, handY: 9.8, auxY: 12.2, scaleMult: 1.05, isCreature: false };
+      return { halfW: 6.8, bodyH: 23, handY: 12.4, auxY: 18.8, scaleMult: 0.95, isCreature: false };
+    case 'camelot_duelist_knight':
+      return { halfW: 5.8, bodyH: 23, handY: 12.0, auxY: 18.4, scaleMult: 0.92, isCreature: false };
+    case 'camelot_siege_knight':
+      return { halfW: 7.2, bodyH: 23, handY: 12.0, auxY: 18.8, scaleMult: 0.96, isCreature: false };
     case 'percival_knight':
       return { halfW: 8.8, bodyH: 31, handY: 16.5, auxY: 25.0, scaleMult: 1.22, isCreature: false };
     case 'tristan_knight':

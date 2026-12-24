@@ -146,7 +146,7 @@ export const room81CaerUskChapelPerilous: RoomDefinition = {
     ambientTintColor: '#38bdf8',
   },
   enemySpawnTypes: {
-    K: 'camelot_knight',
+    K: 'camelot_siege_knight',
     W: 'bog_wurm_queen',
   },
   miniDungeonSpec: {
@@ -213,7 +213,7 @@ export const room82TintagaelRedLaunds: RoomDefinition = {
     ambientTintColor: '#fb7185',
   },
   enemySpawnTypes: {
-    K: 'camelot_knight',
+    K: 'camelot_duelist_knight',
   },
   miniDungeonSpec: {
     miniDungeonId: 'mini_dng_tintagael_gareth',
@@ -277,7 +277,7 @@ export const room9Neg1JoyousGardDolorousTower: RoomDefinition = {
     ambientTintColor: '#e2e8f0',
   },
   enemySpawnTypes: {
-    K: 'camelot_knight',
+    K: 'camelot_duelist_knight',
   },
   miniDungeonSpec: {
     miniDungeonId: 'mini_dng_joyous_gard_lancelot',

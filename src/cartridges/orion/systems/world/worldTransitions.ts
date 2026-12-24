@@ -851,14 +851,16 @@ function spawnDynamicNodeFeatures(
   if (node.nodeType === 'end' && node.endFeature === 'mini_boss') {
     const isBogBiome =
       node.biomeId === 'belldor_bog' || node.biomeId === 'global_toxic_wetlands';
+    const fogKnightOrder = ['camelot_knight', 'camelot_duelist_knight', 'camelot_siege_knight'] as const;
+    const fogMiniBossKnight = fogKnightOrder[node.id.length % fogKnightOrder.length];
     const bossPool = isBogBiome
       ? [
           { type: 'bog_wurm_queen', title: 'Bog Wurm Queen (Mini-Boss)' },
           { type: 'orc_warrior', title: 'Fog-Stalker Warbringer (Mini-Boss)' },
-          { type: 'camelot_knight', title: 'Æther-Bound Camelot Captain (Mini-Boss)' },
+          { type: fogMiniBossKnight, title: 'Æther-Bound Camelot Captain (Mini-Boss)' },
         ]
       : [
-          { type: 'camelot_knight', title: 'Æther-Bound Camelot Captain (Mini-Boss)' },
+          { type: fogMiniBossKnight, title: 'Æther-Bound Camelot Captain (Mini-Boss)' },
           { type: 'orc_warrior', title: 'Fog-Stalker Warbringer (Mini-Boss)' },
         ];
     const pick = bossPool[node.id.length % bossPool.length];
@@ -984,15 +986,19 @@ function spawnDynamicNodeFeatures(
       }
     };
 
+    const loopKnightOrder = ['camelot_knight', 'camelot_duelist_knight', 'camelot_siege_knight'] as const;
+    const pickLoopKnight = (offset: number): string =>
+      loopKnightOrder[(node.id.length + depth + offset) % loopKnightOrder.length];
+
     if (depth >= maxDepth && node.hasFogBoss) {
       const fogBossPool = isBogBiome
         ? [
             { type: 'bog_wurm_queen', title: `Bog Wurm Matriarch (Depth ${depth} Boss)` },
             { type: 'orc_warrior', title: `Fog-Bound Warlord (Depth ${depth} Boss)` },
-            { type: 'camelot_knight', title: `Sunken Vanguard (Depth ${depth} Boss)` },
+            { type: pickLoopKnight(0), title: `Sunken Vanguard (Depth ${depth} Boss)` },
           ]
         : [
-            { type: 'camelot_knight', title: `Drifting Camelot Captain (Depth ${depth} Boss)` },
+            { type: pickLoopKnight(0), title: `Drifting Camelot Captain (Depth ${depth} Boss)` },
             { type: 'orc_warrior', title: `Desynchronized Warlord (Depth ${depth} Boss)` },
           ];
       const pick = fogBossPool[node.id.length % fogBossPool.length];
@@ -1013,7 +1019,7 @@ function spawnDynamicNodeFeatures(
         isBogBiome ? 'Hive Flanker' : 'Warlord Vanguard'
       );
       spawnScaledLoopEnemy(
-        isBogBiome ? 'bog_wurm' : 'camelot_knight',
+        isBogBiome ? 'bog_wurm' : pickLoopKnight(1),
         Math.round(widthPx * 0.72),
         Math.round(heightPx * 0.62),
         2,
@@ -1040,13 +1046,20 @@ function spawnDynamicNodeFeatures(
         false,
         'Mist Sniper'
       );
+      const deepKnightType = pickLoopKnight(2);
       spawnScaledLoopEnemy(
-        isBogBiome ? 'bog_wurm' : 'camelot_knight',
+        isBogBiome ? 'bog_wurm' : deepKnightType,
         Math.round(widthPx * 0.50),
         Math.round(heightPx * 0.64),
         2,
         false,
-        isBogBiome ? 'Bog Wurm' : 'Camelot Knight'
+        isBogBiome
+          ? 'Bog Wurm'
+          : deepKnightType === 'camelot_duelist_knight'
+            ? 'Camelot Duelist Knight'
+            : deepKnightType === 'camelot_siege_knight'
+              ? 'Camelot Siege Knight'
+              : 'Camelot Phalanx Knight'
       );
       return;
     }
@@ -1078,7 +1091,7 @@ function spawnDynamicNodeFeatures(
         1
       );
       spawnScaledLoopEnemy(
-        isBogBiome ? 'bog_wurm' : 'camelot_knight',
+        isBogBiome ? 'bog_wurm' : pickLoopKnight(0),
         Math.round(widthPx * 0.5),
         Math.round(heightPx * 0.50),
         2
@@ -1097,7 +1110,7 @@ function spawnDynamicNodeFeatures(
         1
       );
       spawnScaledLoopEnemy(
-        isBogBiome ? 'bog_wurm' : 'camelot_knight',
+        isBogBiome ? 'bog_wurm' : pickLoopKnight(1),
         Math.round(widthPx * 0.5),
         Math.round(heightPx * 0.65),
         2

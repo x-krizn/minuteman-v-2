@@ -650,7 +650,7 @@ export const AUTHORED_LANDMARK_CHUNKS: Record<string, ChunkBlueprint> = {
     ],
     spawns: [
       {
-        type: 'camelot_knight',
+        type: 'camelot_siege_knight',
         localTileX: 5,
         localTileY: 4,
         name: 'Camelot Depot Warden',
@@ -974,11 +974,14 @@ export function resolveChunkBlueprint(
       true,
       false
     );
+    const knightArchetypes = ['camelot_knight', 'camelot_duelist_knight', 'camelot_siege_knight'] as const;
+    const pickedCaptainType = knightArchetypes[(chunkHash >>> 2) % knightArchetypes.length];
+    const pickedGuardType = knightArchetypes[((chunkHash >>> 2) + 1) % knightArchetypes.length];
     const wardenPool = [
       {
-        type: 'camelot_knight',
+        type: pickedCaptainType,
         title: 'Abyssal Camelot Captain (Elite)',
-        escortType: 'camelot_knight',
+        escortType: pickedGuardType,
         escortTitle: 'Camelot Vault Guard',
         onWater: false,
       },
@@ -1144,11 +1147,14 @@ export function resolveChunkBlueprint(
           }
         }
       } else if (hasStoneChoke && effectiveTierScore >= 4 && ((chunkHash >>> 3) % 3 === 0)) {
-        // 2. Ruined Causeway Camelot Knight Patrol (NEVER named knights! max 2)
+        // 2. Ruined Causeway Camelot Knight Patrol (Mixed 24x24 boss-variant knights; NEVER named bosses! max 2)
+        const knightOrder = ['camelot_knight', 'camelot_duelist_knight', 'camelot_siege_knight'] as const;
+        const leadKnight = knightOrder[(chunkHash >>> 4) % knightOrder.length];
+        const wingKnight = knightOrder[((chunkHash >>> 4) + 1) % knightOrder.length];
         const t1 = pickTile(chokeTiles, dryFallback, 2);
         if (t1) {
           spawns.push({
-            type: 'camelot_knight',
+            type: leadKnight,
             localTileX: t1.x,
             localTileY: t1.y,
             name: isDeepAbyss ? 'Fog-Bound Camelot Knight' : 'Camelot Causeway Sentinel',
@@ -1159,7 +1165,7 @@ export function resolveChunkBlueprint(
           const t2 = pickTile(chokeTiles, coverTiles, 7);
           if (t2) {
             spawns.push({
-              type: 'camelot_knight',
+              type: wingKnight,
               localTileX: t2.x,
               localTileY: t2.y,
               name: 'Camelot Phalanx Sentry',

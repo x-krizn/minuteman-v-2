@@ -8,6 +8,7 @@ import {
   DungeonFloorDefinition,
   DungeonMapSpec,
   DungeonRoomCellSpec,
+  EnemySpawnMap,
   KeyNodeRouteDescriptor,
   MapDefinition,
   RoomDefinition,
@@ -44,7 +45,7 @@ interface BuildDungeonRoomArgs {
   grid: string[];
   ambientTintColor: string;
   safetyTier?: 'sanctuary' | 'hazard' | 'abyss';
-  enemySpawnTypes?: Record<string, string>;
+  enemySpawnTypes?: EnemySpawnMap;
   equipmentIds: string[];
   gemIds: string[];
   equipmentDropChance: number;
@@ -809,7 +810,7 @@ const loopingEntries = [
     }),
     ambientTintColor: '#a855f7',
     safetyTier: 'abyss',
-    enemySpawnTypes: { K: 'camelot_knight', o: 'orc_warrior', W: 'bog_wurm', s: 'bog_crawler' },
+    enemySpawnTypes: { K: 'camelot_duelist_knight', o: 'orc_warrior', W: 'bog_wurm', s: 'bog_crawler' },
     equipmentIds: ['wz650_prism_lance', 'wz200_manacore_staff', 'hallowed_scepter', 'siegebreaker'],
     gemIds: ['moonstone', 'rubellite', 'demantoid', 'kyanite', 'titanite'],
     equipmentDropChance: 0.88,
@@ -839,7 +840,7 @@ const loopingEntries = [
     }),
     ambientTintColor: '#a855f7',
     safetyTier: 'abyss',
-    enemySpawnTypes: { K: 'camelot_knight', o: 'orc_warrior', W: 'bog_wurm' },
+    enemySpawnTypes: { K: 'camelot_siege_knight', o: 'orc_warrior', W: 'bog_wurm' },
     equipmentIds: ['wz800_arclight_cannon', 'cl700_sanctifier', 'wz650_prism_lance', 'siegebreaker'],
     gemIds: ['moonstone', 'rubellite', 'demantoid', 'kyanite', 'titanite'],
     equipmentDropChance: 0.9,
@@ -890,7 +891,7 @@ const loopingEntries = [
     }),
     ambientTintColor: '#a855f7',
     safetyTier: 'abyss',
-    enemySpawnTypes: { K: 'camelot_knight', o: 'orc_warrior', W: 'bog_wurm_queen' },
+    enemySpawnTypes: { K: 'camelot_siege_knight', o: 'orc_warrior', W: 'bog_wurm_queen' },
     equipmentIds: ['wz800_arclight_cannon', 'cl700_sanctifier', 'wz200_manacore_staff', 'siegebreaker'],
     gemIds: ['moonstone', 'rubellite', 'demantoid', 'kyanite', 'titanite', 'carnelian'],
     equipmentDropChance: 0.95,
@@ -952,7 +953,11 @@ const loopingEntries = [
     }),
     ambientTintColor: '#f43f5e',
     safetyTier: 'abyss',
-    enemySpawnTypes: { K: 'camelot_knight', o: 'orc_warrior', W: 'bog_wurm' },
+    enemySpawnTypes: {
+      K: ['camelot_duelist_knight', 'camelot_siege_knight'],
+      o: 'orc_warrior',
+      W: 'bog_wurm',
+    },
     equipmentIds: ['wz800_arclight_cannon', 'cl700_sanctifier', 'wz200_manacore_staff', 'siegebreaker'],
     gemIds: ['moonstone', 'rubellite', 'demantoid', 'kyanite', 'titanite', 'carnelian'],
     equipmentDropChance: 0.92,
@@ -1206,7 +1211,16 @@ function buildLinearFloorEntries(cfg: {
       }),
       ambientTintColor: cfg.tint,
       safetyTier: cfg.safetyTier || 'abyss',
-      enemySpawnTypes: { K: 'camelot_knight', o: 'orc_warrior', W: 'bog_wurm_queen' },
+      enemySpawnTypes: {
+        K:
+          f === 2
+            ? 'camelot_duelist_knight'
+            : f === 3
+              ? 'camelot_siege_knight'
+              : 'camelot_knight',
+        o: 'orc_warrior',
+        W: 'bog_wurm_queen',
+      },
       equipmentIds: cfg.equipmentIds,
       gemIds: cfg.gemIds,
       equipmentDropChance: cfg.bossDropChance,
@@ -1400,7 +1414,7 @@ const roundhouseEntries = [
       ambientTintColor: '#38bdf8',
       safetyTier: s.kind === 'entry' || s.kind === 'preboss' ? 'sanctuary' : s.kind === 'boss' ? 'abyss' : 'hazard',
       ...(s.kind === 'boss'
-        ? { enemySpawnTypes: { K: 'camelot_knight', o: 'orc_warrior', W: 'bog_wurm_queen' } }
+        ? { enemySpawnTypes: { K: 'camelot_duelist_knight', o: 'orc_warrior', W: 'bog_wurm_queen' } }
         : {}),
       equipmentIds: ['m300_hasta', 'ls900_swordspear', 'b25_brushcutter', 'm350_mauler'],
       gemIds: ['spinel', 'hematite', 'moonstone', 'charoite'],
@@ -1458,7 +1472,7 @@ const roundhouseEntries = [
       ambientTintColor: '#c084fc',
       safetyTier: s.kind === 'entry' || s.kind === 'preboss' ? 'sanctuary' : s.kind === 'boss' ? 'abyss' : 'hazard',
       ...(s.kind === 'boss'
-        ? { enemySpawnTypes: { K: 'camelot_knight', o: 'orc_warrior', W: 'bog_wurm_queen' } }
+        ? { enemySpawnTypes: { K: 'camelot_siege_knight', o: 'orc_warrior', W: 'bog_wurm_queen' } }
         : {}),
       equipmentIds: ['wz650_prism_lance', 'rs450_radiant_projector', 'hallowed_scepter', 'grace_edge', 'siegebreaker'],
       gemIds: ['kyanite', 'rubellite', 'demantoid', 'titanite', 'moonstone'],

@@ -493,8 +493,11 @@ export function renderDepthSortedEntitiesAndProps(
           ? (def.sprite.renderHeight ?? def.sprite.cellHeight ?? 20) * (def.sprite.scale ?? 1)
           : 20;
         const isTallSprite = spriteH >= 28;
-        const bodyMidY = isTallSprite ? ey - Math.round(spriteH * 0.5) : ey - 9;
-        const barTopY = isTallSprite ? ey - Math.round(spriteH + 3) : ey - 22;
+        const isMidSprite = !isTallSprite && spriteH >= 22;
+        const bodyMidY =
+          isTallSprite || isMidSprite ? ey - Math.round(spriteH * 0.5) : ey - 9;
+        const barTopY =
+          isTallSprite || isMidSprite ? ey - Math.round(spriteH + 3) : ey - 22;
 
         // Active Physical Shield Frontal Guard Arc (when shield-bearers brace against ranged/charges)
         if ((e.activeGuardTimer || 0) > 0 && !isWindup && e.state !== 'attack') {
@@ -504,7 +507,13 @@ export function renderDepthSortedEntitiesAndProps(
           g.globalAlpha = 0.78;
           g.lineWidth = 1.6;
           g.beginPath();
-          g.arc(e.x, bodyMidY, isTallSprite ? 14 : 10, guardAng - 0.75, guardAng + 0.75);
+          g.arc(
+            e.x,
+            bodyMidY,
+            isTallSprite ? 14 : isMidSprite ? 12 : 10,
+            guardAng - 0.75,
+            guardAng + 0.75
+          );
           g.stroke();
           g.restore();
         }

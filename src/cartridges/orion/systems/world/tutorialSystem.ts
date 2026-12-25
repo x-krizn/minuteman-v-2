@@ -101,6 +101,7 @@ import {
   ensureDungeonProgress,
   getDungeonCurrentDepth,
   markDungeonCompletionOnBossDefeat,
+  recordLitCampfirePin,
   recordLitLanternPin,
   resetSingleDungeonProgress,
   resolveCanonicalDungeonSurfaceCoord,
@@ -1347,7 +1348,7 @@ export function performDirectWorldInteraction(
       const lcy = Math.floor(ly / 9);
       state.litChunkLanterns[`${lcx},${lcy}`] = true;
     }
-    recordLitLanternPin(state, state.room, effectiveRoom, lx, ly);
+    recordLitLanternPin(state, state.room, effectiveRoom, lx, ly, rooms);
     if (isChunkedExpanseRoom(state.room)) {
       stitchLitLanternLocationsIntoExpanseGrid(rooms, state);
     }
@@ -2675,6 +2676,11 @@ export function executeWorldInteraction(
     state.flags.first_campfire_found = true;
     syncStateGates(state);
     const isLit = Boolean(state.flags.first_campfire_lit);
+    const isThisHearthLit = effectiveRoom !== '0,0' || isLit;
+    if (isThisHearthLit) {
+      recordLitCampfirePin(state, state.room, effectiveRoom, cx, cy);
+      stitchLitLanternLocationsIntoExpanseGrid(rooms, state);
+    }
     const options = [
       {
         id: 'primary',
@@ -3094,7 +3100,11 @@ export function executeContextMenuOption(
   }
 
   if (chosen.id === 'lantern_return_campfire') {
-    return returnToLastCampfireViaLantern(rooms, state, ctx);
+    const ok = returnToLastCampfireViaLantern(rooms, state, ctx);
+    if (ok) {
+      saveOrionGame(state);
+    }
+    return ok;
   }
 
   if (chosen.id.startsWith('boss_flame_return:')) {
@@ -3419,6 +3429,11 @@ export function executeContextMenuOption(
     }
     state.flags.campfire_unlocked = true;
     state.flags.first_campfire_lit = true;
+    if (menu.tx !== undefined && menu.ty !== undefined) {
+      const effectiveRoom = getEffectiveRoomCoord(state);
+      recordLitCampfirePin(state, state.room, effectiveRoom, menu.tx, menu.ty);
+      stitchLitLanternLocationsIntoExpanseGrid(rooms, state);
+    }
     syncRoomHierarchyState(state);
     const areaDef = getAreaDefinition(state.areaId);
     const currentWsId = areaDef.waystation?.id;
@@ -3869,6 +3884,13 @@ export function startCampfireRestSequence(
   state.flags.campfire_unlocked = true;
   state.flags.first_campfire_found = true;
   state.flags.first_campfire_lit = true;
+  recordLitCampfirePin(
+    state,
+    state.room,
+    effectiveRoom,
+    Math.floor(campfireX / TILE_SIZE),
+    Math.floor(campfireY / TILE_SIZE)
+  );
   syncStateGates(state);
 
   state.vx = 0;
@@ -3978,6 +4000,14 @@ export function updateCampfireRestSequence(
     state.pickups = [];
     advanceVendorRestockEpoch(state);
     resetAetherFogGraph(rooms, state);
+    recordLitCampfirePin(
+      state,
+      state.room,
+      seq.effectiveRoom,
+      Math.floor(seq.campfireX / TILE_SIZE),
+      Math.floor(seq.campfireY / TILE_SIZE)
+    );
+    stitchLitLanternLocationsIntoExpanseGrid(rooms, state);
     state.spawnGraceTimer = 3.0;
     if (isChunkedExpanseRoom(state.room)) {
       updateChunkedRoomStreaming(rooms, state, true);

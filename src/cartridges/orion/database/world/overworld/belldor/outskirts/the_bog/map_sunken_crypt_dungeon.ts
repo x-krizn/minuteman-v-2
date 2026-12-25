@@ -12,6 +12,7 @@ import {
   KeyNodeRouteDescriptor,
   MapDefinition,
   RoomDefinition,
+  VolumetricStairPrefabId,
 } from '../../../../../../types';
 import {
   ALBION_PRISON_DUNGEON_CELLS,
@@ -197,7 +198,8 @@ const loopingEntries = [
     routes: { W: 'dng_f1_r1', E: 'dng_f1_r3' },
     grid: buildCombatRoomGrid24x18({
       theme: 'crypt',
-      variant: 'cloister',
+      variant: 'volumetric_stair',
+      stairPrefab: 't2_b',
       openDirs: ['W', 'E'],
     }),
     ambientTintColor: '#38bdf8',
@@ -1130,7 +1132,10 @@ function buildLinearFloorEntries(cfg: {
       routes: { [cfg.backDir]: c1, [cfg.forwardDir]: c3 },
       grid: buildCombatRoomGrid24x18({
         theme: f >= 4 ? 'ossuary' : 'crypt',
-        variant: 'cloister',
+        variant: 'volumetric_stair',
+        stairPrefab: (
+          ['t1_b', 't2_b', 't3_b', 't5_a', 't5_b', 't5_e'] as VolumetricStairPrefabId[]
+        )[(f - 1) % 6],
         openDirs: [cfg.backDir, cfg.forwardDir],
       }),
       ambientTintColor: cfg.tint,
@@ -1378,7 +1383,15 @@ const roundhouseEntries = [
             ? buildBossArenaGrid28x24({ theme: 'crypt', openDirs, bossChar: 'K', hasConduit: true, hasVault: true })
             : buildCombatRoomGrid24x18({
                 theme: 'crypt',
-                variant: s.kind === 'vault' ? 'vault' : 'cloister',
+                variant:
+                  s.kind === 'vault'
+                    ? 'vault'
+                    : idx % 2 === 1
+                      ? 'volumetric_stair'
+                      : 'cloister',
+                stairPrefab: (
+                  ['t1_c', 't2_b', 't3_b', 't4_b', 't4_c'] as VolumetricStairPrefabId[]
+                )[idx % 5],
                 openDirs,
               });
     return createDungeonRoomAndCell({
@@ -1436,7 +1449,15 @@ const roundhouseEntries = [
             ? buildBossArenaGrid28x24({ theme: 'ossuary', openDirs, bossChar: 'K', hasConduit: true, hasVault: true })
             : buildCombatRoomGrid24x18({
                 theme: 'ossuary',
-                variant: s.kind === 'vault' ? 'vault' : 'cloister',
+                variant:
+                  s.kind === 'vault'
+                    ? 'vault'
+                    : idx % 2 === 0
+                      ? 'volumetric_stair'
+                      : 'cloister',
+                stairPrefab: (
+                  ['t5_a', 't5_c', 't5_d', 't5_f', 't1_d'] as VolumetricStairPrefabId[]
+                )[idx % 5],
                 openDirs,
               });
     return createDungeonRoomAndCell({

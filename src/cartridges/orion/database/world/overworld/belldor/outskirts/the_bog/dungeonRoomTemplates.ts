@@ -3,7 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { AetherCardinalDir } from '../../../../../../types';
+import { AetherCardinalDir, VolumetricStairPrefabId } from '../../../../../../types';
+import { assembleRoomFromStairPrefab } from '../../../../global/volumetricStairPrefabs';
 
 /**
  * Supported architectural surface themes for procedural multi-floor dungeon templates.
@@ -30,7 +31,8 @@ export type CombatRoomVariant =
   | 'switch_vault'
   | 'conduit_nexus'
   | 'key_locked_vault'
-  | 'tri_puzzle';
+  | 'tri_puzzle'
+  | 'volumetric_stair';
 
 /**
  * Options for generating an expanded `24x18` dungeon combat or puzzle chamber.
@@ -42,6 +44,10 @@ export interface CombatRoomTemplateOptions {
   gatedDirs?: AetherCardinalDir[];
   hasConduit?: boolean;
   hasCache?: boolean;
+  /** Optional Volumetric Stair Prefab ID (`T1–T5` or `Ex. 1–3`) when `variant === 'volumetric_stair'` */
+  stairPrefab?: VolumetricStairPrefabId;
+  /** Optional horizontal mirror flag when `variant === 'volumetric_stair'` */
+  stairMirrorX?: boolean;
   enemies?: Array<{ char: 's' | 'o' | 'W' | 'K'; x: number; y: number }>;
 }
 
@@ -224,9 +230,42 @@ export function buildBufferRoomGrid16x12(opts: BufferRoomTemplateOptions): strin
 }
 
 /**
- * Generates an expanded `24x18` dungeon combat, vault, switch, conduit, or puzzle chamber.
+ * Generates an expanded `24x18` Volumetric Stair chamber built from any `T1–T5` or `Ex. 1–3` prefab,
+ * guaranteeing seam-aligned doorways, corner lanterns, and safe floor placements for enemies and caches.
+ */
+export function buildVolumetricStairRoomGrid24x18(opts: CombatRoomTemplateOptions): string[] {
+  const prefabId: VolumetricStairPrefabId = opts.stairPrefab ?? 't2_b';
+  const floorChar: ';' | ':' = opts.theme === 'flooded' ? ':' : ';';
+  const defaultEnemies: Array<{ char: 's' | 'o' | 'W' | 'K'; x: number; y: number }> = [
+    { char: 's', x: 6, y: 4 },
+    { char: 'o', x: 17, y: 8 },
+    { char: 'W', x: 9, y: 13 },
+  ];
+  const placements: Array<{ char: string; x: number; y: number }> = [
+    ...(opts.hasConduit ? [{ char: 'Q', x: 12, y: 8 }] : []),
+    ...(opts.hasCache ? [{ char: 'C', x: 5, y: 3 }] : []),
+    ...(opts.enemies ?? defaultEnemies),
+  ];
+
+  return assembleRoomFromStairPrefab(prefabId, {
+    cols: 24,
+    rows: 18,
+    floorChar,
+    mirrorX: opts.stairMirrorX,
+    openDirs: opts.openDirs,
+    gatedDirs: opts.gatedDirs,
+    addCornerLanterns: true,
+    placements,
+  });
+}
+
+/**
+ * Generates an expanded `24x18` dungeon combat, vault, switch, conduit, puzzle, or volumetric stair chamber.
  */
 export function buildCombatRoomGrid24x18(opts: CombatRoomTemplateOptions): string[] {
+  if (opts.variant === 'volumetric_stair') {
+    return buildVolumetricStairRoomGrid24x18(opts);
+  }
   const cols = 24;
   const rows = 18;
   const p = getThemePalette(opts.theme);

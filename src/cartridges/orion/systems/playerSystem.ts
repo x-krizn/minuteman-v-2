@@ -88,7 +88,12 @@ import {
   updateTargetLock,
 } from './combatSystem';
 import { spawnRoomEnemies, updateParticles } from './entitySystem';
-import { stampLanternLocationExplored } from './world/dungeonProgressSystem';
+import {
+  hydrateLitCampfirePinsFromState,
+  isValidWayfarerLanternTile,
+  pruneStaleLanternPins,
+  stampLanternLocationExplored,
+} from './world/dungeonProgressSystem';
 import {
   computePlayerWeightRecoveryProfile,
   stepPlayerGlideAnimation,
@@ -353,6 +358,7 @@ function serializeOrionSaveData(state: OrionState, savedAtOverride?: number) {
     lastSafeChunkCoord: state.lastSafeChunkCoord,
     litChunkLanterns: state.litChunkLanterns || {},
     litLanternPins: state.litLanternPins || {},
+    litCampfirePins: state.litCampfirePins || {},
     lanternAnchor: null,
     activeShrineAnchor: state.activeShrineAnchor ?? null,
     dungeonProgress: state.dungeonProgress || {},
@@ -549,13 +555,16 @@ function applySerializedSaveDataToState(
       : undefined;
   state.litChunkLanterns =
     data.litChunkLanterns && typeof data.litChunkLanterns === 'object'
-      ? data.litChunkLanterns
+      ? { ...data.litChunkLanterns }
       : {};
   state.litLanternPins =
     data.litLanternPins && typeof data.litLanternPins === 'object'
       ? { ...data.litLanternPins }
       : {};
-  // Hydrate missing litLanternPins from legacy litChunkLanterns entries (`room:L:tx,ty`)
+  // Auto-prune stale legacy pins & chunk-lantern entries that no longer sit on an actual 'L' Wayfarer Lantern tile
+  // (e.g. old Border Town 4,0 torch coords or removed duplicate inner mini-dungeon lanterns)
+  pruneStaleLanternPins(state);
+  // Hydrate missing litLanternPins from remaining verified legacy litChunkLanterns entries (`room:L:tx,ty`)
   for (const [litKey, isLit] of Object.entries(state.litChunkLanterns)) {
     if (!isLit) continue;
     const match = /^([^:]+):L:(-?\d+),(-?\d+)$/.exec(litKey);
@@ -564,6 +573,7 @@ function applySerializedSaveDataToState(
     const txNum = Number(match[2]);
     const tyNum = Number(match[3]);
     if (!Number.isFinite(txNum) || !Number.isFinite(tyNum)) continue;
+    if (!isValidWayfarerLanternTile(roomStr, roomStr, txNum, tyNum)) continue;
     const pinKey = `${roomStr}:L:${txNum},${tyNum}`;
     const legacyPinKey = `${roomStr}:${txNum},${tyNum}`;
     const expanseCanonicalKey = `${SUNKEN_BOG_EXPANSE_ROOM_ID}:L:${txNum},${tyNum}`;
@@ -587,6 +597,11 @@ function applySerializedSaveDataToState(
   for (const pin of Object.values(state.litLanternPins)) {
     stampLanternLocationExplored(state, pin.room, pin.effectiveRoom, pin.tx, pin.ty);
   }
+  state.litCampfirePins =
+    data.litCampfirePins && typeof data.litCampfirePins === 'object'
+      ? { ...data.litCampfirePins }
+      : {};
+  hydrateLitCampfirePinsFromState(state);
   state.lanternAnchor = null;
   state.activeShrineAnchor =
     data.activeShrineAnchor && typeof data.activeShrineAnchor === 'object'
@@ -1531,6 +1546,7 @@ export function createInitialOrionState(
     exploredTiles: {},
     litChunkLanterns: {},
     litLanternPins: {},
+    litCampfirePins: {},
     lanternAnchor: null,
     activeShrineAnchor: null,
     dungeonProgress: {},
@@ -1594,6 +1610,11 @@ export function createInitialOrionState(
     flickerTimer: 0,
     useStandardResolutionHud: true,
     isFallingIntoPit: false,
+    lastSafeLandingPos: {
+      room: SUNKEN_BOG_EXPANSE_ROOM_ID,
+      x: startPos.x,
+      y: startPos.y,
+    },
     dismissedPromptKey: null,
     atTitleMenu: true,
   };
@@ -3346,6 +3367,8 @@ export function isSolidAt(
 
 const NON_PROJECTILE_BLOCKING_CHARS = new Set([
   'L', // Poe Lantern
+  'T', // Town Torch (atmospheric settlement torch)
+  'l', // Small Dungeon Lantern
   'H', // Local Respawn Shrine
   '1', // Counterweight Switch 1
   '2', // Counterweight Switch 2
@@ -3360,6 +3383,8 @@ const NON_PROJECTILE_BLOCKING_CHARS = new Set([
 
 const NON_PROJECTILE_BLOCKING_TYPES = new Set([
   'lantern',
+  'town_torch',
+  'small_lantern',
   'shrine',
   'switch',
   'cache',
@@ -3478,6 +3503,197 @@ export function moveEntityY(
 }
 
 /**
+ * Checks whether tile `(tx, ty)` in the active room is a safe dry landing tile
+ * (in-bounds, walkable, non-chasm, and non-corrosive/non-water).
+ */
+export function isSafeLandingTile(
+  rooms: Record<string, string[]>,
+  state: OrionState,
+  tx: number,
+  ty: number
+): boolean {
+  const currentRoom = rooms[state.room];
+  if (!currentRoom) return false;
+  const { cols, rows } = getRoomDimensions(currentRoom);
+  if (tx < 0 || tx >= cols || ty < 0 || ty >= rows) return false;
+  const char = currentRoom[ty]?.[tx];
+  if (!char) return false;
+  const tile = getTileDefinition(char, state.biomeId);
+  if (tile.isChasm || tile.isWater || tile.isMud || tile.isCorrosive) return false;
+  return !isSolidAt(rooms, state, tx, ty, 0);
+}
+
+/**
+ * Resolves the nearest dry floor or volumetric stair landing in pixel coordinates
+ * for non-lethal pitfall recovery. Prefers the pilot's last recorded safe landing
+ * when still valid in the active room, falling back to a bounded BFS outward from the fall point.
+ */
+export function findNearestSafeLandingPx(
+  rooms: Record<string, string[]>,
+  state: OrionState,
+  originX: number,
+  originY: number
+): { x: number; y: number } {
+  const saved = state.lastSafeLandingPos;
+  if (saved && saved.room === state.room) {
+    const stx = Math.floor(saved.x / TILE_SIZE);
+    const sty = Math.floor(saved.y / TILE_SIZE);
+    if (isSafeLandingTile(rooms, state, stx, sty)) {
+      return { x: saved.x, y: saved.y };
+    }
+  }
+
+  const currentRoom = rooms[state.room];
+  const { cols, rows } = getRoomDimensions(currentRoom);
+  const startTx = Math.max(0, Math.min(cols - 1, Math.floor(originX / TILE_SIZE)));
+  const startTy = Math.max(0, Math.min(rows - 1, Math.floor(originY / TILE_SIZE)));
+
+  const visited = new Set<string>([`${startTx},${startTy}`]);
+  const queue: Array<{ tx: number; ty: number; dist: number }> = [
+    { tx: startTx, ty: startTy, dist: 0 },
+  ];
+  const dirs: Array<[number, number]> = [
+    [0, -1],
+    [0, 1],
+    [-1, 0],
+    [1, 0],
+    [-1, -1],
+    [1, -1],
+    [-1, 1],
+    [1, 1],
+  ];
+
+  while (queue.length > 0) {
+    const cur = queue.shift()!;
+    if (cur.dist > 0 && isSafeLandingTile(rooms, state, cur.tx, cur.ty)) {
+      return {
+        x: cur.tx * TILE_SIZE + TILE_SIZE * 0.5,
+        y: cur.ty * TILE_SIZE + TILE_SIZE * 0.5,
+      };
+    }
+    if (cur.dist >= 12) continue;
+    for (const [dx, dy] of dirs) {
+      const nx = cur.tx + dx;
+      const ny = cur.ty + dy;
+      if (nx < 0 || nx >= cols || ny < 0 || ny >= rows) continue;
+      const key = `${nx},${ny}`;
+      if (visited.has(key)) continue;
+      visited.add(key);
+      queue.push({ tx: nx, ty: ny, dist: cur.dist + 1 });
+    }
+  }
+
+  if (state.spawnAnchor && state.spawnAnchor.room === state.room) {
+    return {
+      x: state.spawnAnchor.x,
+      y: state.spawnAnchor.y,
+    };
+  }
+  return { x: originX, y: originY };
+}
+
+/**
+ * Moves an entity by `(dx, dy)` with forgiving diagonal corner-sliding on `'/'` volumetric stairs.
+ * When moving across sawtooth `#` edges bordering `'/'` stairs, gently guides the entity along the
+ * open perpendicular axis toward the adjacent stair lane so diagonal climbs never snag.
+ */
+export function moveEntityWithStairSlide(
+  rooms: Record<string, string[]>,
+  state: OrionState,
+  x: number,
+  y: number,
+  z: number,
+  dx: number,
+  dy: number,
+  radius: number = 4
+): { x: number; y: number } {
+  let nextX = moveEntityX(rooms, state, x, y, z, dx, radius);
+  let nextY = moveEntityY(rooms, state, nextX, y, z, dy, radius);
+
+  const currentRoom = rooms[state.room];
+  if (!currentRoom) return { x: nextX, y: nextY };
+  const { cols, rows } = getRoomDimensions(currentRoom);
+
+  const curTx = Math.max(0, Math.min(cols - 1, Math.floor(nextX / TILE_SIZE)));
+  const curTy = Math.max(0, Math.min(rows - 1, Math.floor(nextY / TILE_SIZE)));
+  const curChar = currentRoom[curTy]?.[curTx];
+  const isNearStair =
+    curChar === '/' ||
+    currentRoom[curTy - 1]?.[curTx] === '/' ||
+    currentRoom[curTy + 1]?.[curTx] === '/' ||
+    currentRoom[curTy]?.[curTx - 1] === '/' ||
+    currentRoom[curTy]?.[curTx + 1] === '/';
+
+  if (!isNearStair) {
+    return { x: nextX, y: nextY };
+  }
+
+  // Vertical move snagged on sawtooth wall corner -> nudge horizontally toward diagonal '/' lane
+  const remY = y + dy - nextY;
+  if (Math.abs(dy) > 0.01 && Math.abs(remY) > 0.05) {
+    const signY = Math.sign(dy);
+    const aheadTy = Math.floor((y + dy + signY * radius * 0.5) / TILE_SIZE);
+    if (aheadTy >= 0 && aheadTy < rows) {
+      const txLeft = Math.max(0, Math.min(cols - 1, Math.floor((nextX - radius) / TILE_SIZE)));
+      const txRight = Math.max(0, Math.min(cols - 1, Math.floor((nextX + radius) / TILE_SIZE)));
+      const leftCornerBlocked = isSolidAt(rooms, state, txLeft, aheadTy, z);
+      const rightCornerBlocked = isSolidAt(rooms, state, txRight, aheadTy, z);
+
+      const leftTileOpen =
+        curTx - 1 >= 0 &&
+        !isSolidAt(rooms, state, curTx - 1, aheadTy, z) &&
+        (currentRoom[aheadTy]?.[curTx - 1] === '/' || curChar === '/');
+      const rightTileOpen =
+        curTx + 1 < cols &&
+        !isSolidAt(rooms, state, curTx + 1, aheadTy, z) &&
+        (currentRoom[aheadTy]?.[curTx + 1] === '/' || curChar === '/');
+
+      const slideMag = Math.min(Math.abs(dy) * 1.15, 3.2);
+      if ((rightCornerBlocked && !leftCornerBlocked) || (leftTileOpen && !rightTileOpen)) {
+        nextX = moveEntityX(rooms, state, nextX, nextY, z, -slideMag, radius);
+        nextY = moveEntityY(rooms, state, nextX, nextY, z, remY * 0.9, radius);
+      } else if ((leftCornerBlocked && !rightCornerBlocked) || (rightTileOpen && !leftTileOpen)) {
+        nextX = moveEntityX(rooms, state, nextX, nextY, z, slideMag, radius);
+        nextY = moveEntityY(rooms, state, nextX, nextY, z, remY * 0.9, radius);
+      }
+    }
+  }
+
+  // Horizontal move snagged on sawtooth wall corner -> nudge vertically toward diagonal '/' lane
+  const remX = x + dx - nextX;
+  if (Math.abs(dx) > 0.01 && Math.abs(remX) > 0.05) {
+    const signX = Math.sign(dx);
+    const aheadTx = Math.floor((x + dx + signX * radius) / TILE_SIZE);
+    if (aheadTx >= 0 && aheadTx < cols) {
+      const tyTop = Math.max(0, Math.min(rows - 1, Math.floor((nextY - radius * 0.5) / TILE_SIZE)));
+      const tyBottom = Math.max(0, Math.min(rows - 1, Math.floor((nextY + radius * 0.5) / TILE_SIZE)));
+      const topCornerBlocked = isSolidAt(rooms, state, aheadTx, tyTop, z);
+      const bottomCornerBlocked = isSolidAt(rooms, state, aheadTx, tyBottom, z);
+
+      const upTileOpen =
+        curTy - 1 >= 0 &&
+        !isSolidAt(rooms, state, aheadTx, curTy - 1, z) &&
+        (currentRoom[curTy - 1]?.[aheadTx] === '/' || curChar === '/');
+      const downTileOpen =
+        curTy + 1 < rows &&
+        !isSolidAt(rooms, state, aheadTx, curTy + 1, z) &&
+        (currentRoom[curTy + 1]?.[aheadTx] === '/' || curChar === '/');
+
+      const slideMag = Math.min(Math.abs(dx) * 1.15, 3.2);
+      if ((bottomCornerBlocked && !topCornerBlocked) || (upTileOpen && !downTileOpen)) {
+        nextY = moveEntityY(rooms, state, nextX, nextY, z, -slideMag, radius);
+        nextX = moveEntityX(rooms, state, nextX, nextY, z, remX * 0.9, radius);
+      } else if ((topCornerBlocked && !bottomCornerBlocked) || (downTileOpen && !upTileOpen)) {
+        nextY = moveEntityY(rooms, state, nextX, nextY, z, slideMag, radius);
+        nextX = moveEntityX(rooms, state, nextX, nextY, z, remX * 0.9, radius);
+      }
+    }
+  }
+
+  return { x: nextX, y: nextY };
+}
+
+/**
  * Executes `updateElevationPhysics` (update elevation physics) in `playerSystem.ts`. Mutates `state: OrionState`.
  */
 export function updateElevationPhysics(
@@ -3540,6 +3756,24 @@ export function updateElevationPhysics(
       state.z = 0;
       state.vz = 0;
       state.onGround = true;
+    }
+  }
+
+  // Record last safe dry landing whenever grounded safely away from chasm overhangs
+  if (state.onGround && state.z === 0 && !state.isFallingIntoPit) {
+    const safeCenter = isSafeLandingTile(rooms, state, tx, ty);
+    const safeFootprint =
+      safeCenter &&
+      isSafeLandingTile(rooms, state, Math.floor((state.x - 3) / TILE_SIZE), ty) &&
+      isSafeLandingTile(rooms, state, Math.floor((state.x + 3) / TILE_SIZE), ty) &&
+      isSafeLandingTile(rooms, state, tx, Math.floor((state.y - 2) / TILE_SIZE)) &&
+      isSafeLandingTile(rooms, state, tx, Math.floor((state.y + 2) / TILE_SIZE));
+    if (safeFootprint) {
+      state.lastSafeLandingPos = {
+        room: state.room,
+        x: state.x,
+        y: state.y,
+      };
     }
   }
 }
@@ -3893,7 +4127,39 @@ export function updatePlayerSystem(
 
     if (state.z <= -35) {
       state.isFallingIntoPit = false;
-      state.frame.integrity = 0;
+      state.z = 0;
+      state.vz = 0;
+      state.onGround = true;
+      state.vx = 0;
+      state.vy = 0;
+      state.glideInertiaVx = 0;
+      state.glideInertiaVy = 0;
+      state.knockbackVx = 0;
+      state.knockbackVy = 0;
+
+      const pitDamage = Math.max(1, Math.round((state.frame.maxIntegrity || 100) * 0.2));
+      state.frame.integrity = Math.max(0, state.frame.integrity - pitDamage);
+      soundSystem.playHit();
+      state.flickerTimer = Math.max(state.flickerTimer || 0, 0.45);
+      state.dashIFrameTimer = Math.max(state.dashIFrameTimer || 0, 1.1);
+
+      if (state.frame.integrity > 0) {
+        const landing = findNearestSafeLandingPx(rooms, state, state.x, state.y);
+        state.x = landing.x;
+        state.y = landing.y;
+        combatCtx.spawnParticles(
+          landing.x,
+          landing.y,
+          8,
+          10,
+          '#f59e0b',
+          `PITFALL -${pitDamage}`
+        );
+        state.toastText = `PITFALL RECOVERY: -${pitDamage} FRAME INTEGRITY`;
+        state.toastTimer = 2.4;
+        updateParticles(state, dt);
+        return false;
+      }
     } else {
       updateParticles(state, dt);
       return false;
@@ -3968,7 +4234,7 @@ export function updatePlayerSystem(
       state,
       combatCtx,
       fellDuringBorderTownRaid
-        ? 'FRAME DESTROYED · RAID ENDED — EARNED LOOT KEPT & TOWN LAMPS RELIT'
+        ? 'FRAME DESTROYED · RAID ENDED — EARNED LOOT KEPT & TOWN TORCHES RELIT'
         : 'FRAME DESTROYED · PILOT REBOOTED AT LAST CAMPFIRE WAYSTATION'
     );
     return false;
@@ -4987,8 +5253,17 @@ export function updatePlayerSystem(
       stanceBoostMult *
       totalMobilityMult;
     const step = boostSpeed * dt;
-    state.x = moveEntityX(rooms, state, state.x, state.y, state.z, state.boosterDirX * step);
-    state.y = moveEntityY(rooms, state, state.x, state.y, state.z, state.boosterDirY * step);
+    const boostedPos = moveEntityWithStairSlide(
+      rooms,
+      state,
+      state.x,
+      state.y,
+      state.z,
+      state.boosterDirX * step,
+      state.boosterDirY * step
+    );
+    state.x = boostedPos.x;
+    state.y = boostedPos.y;
     const stepMovedPx = Math.hypot(state.x - prevX, state.y - prevY);
     // I. Wake Stabilizer: 'Dash' regenerates shields based on distance traveled when target-locked
     if (
@@ -5051,8 +5326,17 @@ export function updatePlayerSystem(
     const stepX = normMoveX * speed * dt;
     const stepY = normMoveY * speed * dt;
 
-    state.x = moveEntityX(rooms, state, state.x, state.y, state.z, stepX);
-    state.y = moveEntityY(rooms, state, state.x, state.y, state.z, stepY);
+    const walkedPos = moveEntityWithStairSlide(
+      rooms,
+      state,
+      state.x,
+      state.y,
+      state.z,
+      stepX,
+      stepY
+    );
+    state.x = walkedPos.x;
+    state.y = walkedPos.y;
     state.vx = normMoveX * speed;
     state.vy = normMoveY * speed;
     state.glideInertiaVx = state.vx * weightProfile.inertiaCarryMult;
@@ -5077,8 +5361,17 @@ export function updatePlayerSystem(
       const decay = Math.exp(-weightProfile.inertiaDecayRate * dt);
       const nextIvx = ivx * decay;
       const nextIvy = ivy * decay;
-      state.x = moveEntityX(rooms, state, state.x, state.y, state.z, nextIvx * dt);
-      state.y = moveEntityY(rooms, state, state.x, state.y, state.z, nextIvy * dt);
+      const glidePos = moveEntityWithStairSlide(
+        rooms,
+        state,
+        state.x,
+        state.y,
+        state.z,
+        nextIvx * dt,
+        nextIvy * dt
+      );
+      state.x = glidePos.x;
+      state.y = glidePos.y;
       state.glideInertiaVx = nextIvx;
       state.glideInertiaVy = nextIvy;
       state.vx = nextIvx;

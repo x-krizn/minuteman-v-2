@@ -29,12 +29,13 @@ export type OrionTileType =
   | 'dungeon_door'
   | 'waystation'
   | 'waygate'
-  | 'town_lamp'
+  | 'town_torch'
   | 'small_lantern'
   | 'aether_event'
   | 'forge_anvil'
   | 'dungeon_ladder'
-  | 'pressure_plate';
+  | 'pressure_plate'
+  | 'volumetric_stair';
 
 /**
  * Type contract for `BiomeWeatherType` (biome weather type) in `world.ts`.
@@ -145,6 +146,7 @@ export interface TileDefinition {
   isChasm?: boolean;
   isCorrosive?: boolean;
   isDesync?: boolean;
+  isStair?: boolean;
   blocksHeight: number;
   /** True only for strictly environmental geometry that blocks ranged projectiles; false for interactable props (lanterns, switches, caches, reliquaries, hearths, remains) */
   blocksProjectiles?: boolean;
@@ -328,6 +330,32 @@ export interface RoomChunkPlacementSpec {
 }
 
 /**
+ * Canonical identifier for a modular Volumetric Stair Prefab (`Ex. 1–3` overworld diagonal runs & `T1–T5` mini-dungeon connectors).
+ */
+export type VolumetricStairPrefabId =
+  | 'ex1_diagonal'
+  | 'ex2_mid_landing'
+  | 'ex3_fall_hazard'
+  | 't1_a'
+  | 't1_b'
+  | 't1_c'
+  | 't1_d'
+  | 't1_e'
+  | 't1_f'
+  | 't2_a'
+  | 't2_b'
+  | 't2_c'
+  | 't3_b'
+  | 't4_b'
+  | 't4_c'
+  | 't5_a'
+  | 't5_b'
+  | 't5_c'
+  | 't5_d'
+  | 't5_e'
+  | 't5_f';
+
+/**
  * Type contract for `SetPathCorridorSpec` (set path corridor spec) in `world.ts`.
  * Specification for a Set Path corridor chunk (`cx`, `cy`, `title`, `orientation`) connecting room nodes on a chunked expanse grid.
  */
@@ -340,6 +368,21 @@ export interface SetPathCorridorSpec {
   walledSides?: Array<'N' | 'S' | 'E' | 'W'>;
   /** Optional flag marking a corrosive bog-water mire channel instead of a dry stone causeway */
   isCorrosiveChannel?: boolean;
+  /** Optional Volumetric Stair Prefab stamped into this corridor chunk (e.g., `ex1_diagonal`, `ex2_mid_landing`, `ex3_fall_hazard`) */
+  stairPrefab?: VolumetricStairPrefabId;
+  /** Optional floor token override (`'.'`, `';'`, or `':'`) when stamping a Volumetric Stair Prefab */
+  stairFloorChar?: '.' | ';' | ':';
+  /** Optional horizontal mirror flag for alternating diagonal stair slopes */
+  stairMirrorX?: boolean;
+  /** Optional logical corridor set identifier grouping multi-chunk corridor spans for stair-budget validation */
+  corridorSetId?: string;
+  /** Optional guaranteed enemy encounter hosted on an extra Volumetric Stair chunk landing */
+  stairEnemySpawn?: {
+    type: string;
+    name: string;
+  };
+  /** Optional hidden loot container (`'C'` cache or `'V'` chest) placed on a verified dry landing of an extra Volumetric Stair chunk */
+  stairHiddenLoot?: 'C' | 'V';
 }
 
 /**

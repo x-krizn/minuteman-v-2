@@ -2466,13 +2466,18 @@ export const CodexEntryArtCanvas: React.FC<{
         const roomCoord = chronicleEntryId.slice(5);
         const rm = LOCAL_ROOM_REGISTRY[roomCoord];
         const mapStr = rm ? (rm.grid || []).join('') : '';
-        if (mapStr.includes('W')) {
+        if (mapStr.includes('Q')) {
           doodadCell = DOODAD_CELLS.WAYGATE_BASE;
-        } else if (mapStr.includes('C') || mapStr.includes('S')) {
+        } else if (mapStr.includes('A')) {
           doodadCell = DOODAD_CELLS.CAMPFIRE_UNLIT;
-        } else if (mapStr.includes('P')) {
-          doodadCell = DOODAD_CELLS.POE_LANTERN_UNLIT;
         } else if (mapStr.includes('L')) {
+          doodadCell = DOODAD_CELLS.POE_LANTERN_UNLIT;
+        } else if (
+          mapStr.includes('!') ||
+          mapStr.includes('1') ||
+          mapStr.includes('2') ||
+          mapStr.includes('3')
+        ) {
           doodadCell = DOODAD_CELLS.LEVER_POS_2_NEUTRAL;
         } else {
           doodadCell = DOODAD_CELLS.CHEST_CLOSED;

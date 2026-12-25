@@ -364,8 +364,10 @@ export interface OrionState {
   };
   /** Permanent place-marker Lanterns ignited by the pilot (`${roomId}:L:${tx},${ty}` -> true) */
   litChunkLanterns?: Record<string, boolean>;
-  /** Persistent mini-map pins for every lit Wayfarer Lantern (`${room}:${tx},${ty}` -> OrionLitLanternPin) */
+  /** Persistent mini-map pins for every lit Wayfarer Lantern (`${room}:L:${tx},${ty}` -> OrionLitLanternPin) */
   litLanternPins?: Record<string, OrionLitLanternPin>;
+  /** Persistent mini-map pins for every lighted Campfire Waystation (`${room}:A:${tx},${ty}` -> OrionLitCampfirePin) */
+  litCampfirePins?: Record<string, OrionLitCampfirePin>;
   /** Legacy field retained for backward-compatible save parsing; cleared on load/transition */
   lanternAnchor?: (OrionSpawnAnchor & { label?: string; effectiveRoom?: string }) | null;
   /** Temporary local-area respawn Shrine automatically kindled by the Poe companion; cleared on leaving the local area */
@@ -415,6 +417,8 @@ export interface OrionState {
   flickerTimer: number; // Desynchronization visual flicker
   useStandardResolutionHud?: boolean;
   isFallingIntoPit?: boolean; // Falling into abyssal sinkhole / pit
+  /** Last grounded non-chasm, non-hazard landing coordinate used to respawn the pilot after a pitfall drop */
+  lastSafeLandingPos?: { room: string; x: number; y: number } | null;
   dismissedPromptKey?: string | null; // Currently dismissed interactive prompt tile
   atTitleMenu?: boolean; // True on cartridge boot until New Game / Load Game / Continue is chosen
   titleMenuCursor?: number; // Selected index on the main title menu (0: New, 1: Continue, 2: Load, 3: Training, 4: Options, 5: Patch Notes)
@@ -575,6 +579,12 @@ export interface OrionLitLanternPin {
   ty: number;
   label: string;
 }
+
+/**
+ * Persistent cartographic pin for a lighted Campfire Waystation (`'A'`), preserved on the Local Mini-Map
+ * across Campfire rests, death reboots, and Æther Fog chunk resets.
+ */
+export type OrionLitCampfirePin = OrionLitLanternPin;
 
 /**
  * Isolated per-dungeon / per-descent progress entry keyed by `dungeonId` in `OrionState.dungeonProgress`.

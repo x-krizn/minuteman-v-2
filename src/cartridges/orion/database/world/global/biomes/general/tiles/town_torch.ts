@@ -44,28 +44,28 @@ export function isBorderTownRaidImminent(state: OrionState): boolean {
  * Returns `true` when town torches (`'T'`) are burning with a warm amber flame.
  * Town torches burn in calm, safe settlement areas and extinguish during pre-raid warnings, active raids, or Æther Fog intrusion.
  */
-export function isTownLampLit(state: OrionState): boolean {
+export function isTownTorchLit(state: OrionState): boolean {
   if (state.room?.startsWith('fog:')) return false;
   if (state.flags?.aether_fog_active) return false;
   return !isBorderTownRaidImminent(state);
 }
 
 /**
- * Canonical database definition for `townLampTile` (`Town Torch`, id `'town_lamp'`, ASCII token `'T'`).
- * Purely an atmospheric settlement torch with lighted and extinguished sprite states — not a Poe Lantern Anchor and never triggers Poe warp/kindle prompts.
+ * Canonical database definition for `townTorchTile` (`Town Torch`, id `'town_torch'`, ASCII token `'T'`).
+ * Purely an atmospheric settlement torch with lighted and extinguished sprite states — never a Wayfarer Lantern and never triggers lantern warp/kindle prompts.
  */
-export const townLampTile: TileDefinition = {
-  id: 'town_lamp',
+export const townTorchTile: TileDefinition = {
+  id: 'town_torch',
   char: 'T',
   name: 'Town Torch',
-  type: 'town_lamp',
+  type: 'town_torch',
   solid: true,
   blocksHeight: 1,
   blocksProjectiles: false,
   bakedTopColor: '#f59e0b',
   bakedFrontColor: '#78350f',
   renderProp25D(g, tx, ty, sx, sy, state) {
-    const lit = isTownLampLit(state);
+    const lit = isTownTorchLit(state);
     const t = state.t || 0;
     const baseY = ty * TILE_SIZE + 15;
     const flameY = ty * TILE_SIZE + 5;

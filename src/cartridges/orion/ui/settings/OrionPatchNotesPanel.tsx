@@ -50,9 +50,9 @@ const V224_PATCH_ITEMS: PatchBullet[] = [
   },
   {
     title: 'Border Town Raid Progression Control & Repeatable Guard Triggers',
-    metricTag: '5s LAMP-SNUFF · GUARD TRIGGERS · GORGATH STOP',
+    metricTag: '5s TORCH-SNUFF · GUARD TRIGGERS · GORGATH STOP',
     summary:
-      'After surviving your first Border Town raid, speaking with Town Guards or Quartermaster Garrick lets you manually trigger repeatable raids on demand (launching a 5-second lamp-snuff warning before Wave 1). Defeating Mire Chieftain Gorgath stops Border Town raids from auto-triggering while keeping guard-initiated raids repeatable whenever you want combat or salvage.',
+      'After surviving your first Border Town raid, speaking with Town Guards or Quartermaster Garrick lets you manually trigger repeatable raids on demand (launching a 5-second torch-snuff warning before Wave 1). Defeating Mire Chieftain Gorgath stops Border Town raids from auto-triggering while keeping guard-initiated raids repeatable whenever you want combat or salvage.',
   },
   {
     title: 'Orc Raider Combat Priority & Corner-Safe Grid Pathfinding',

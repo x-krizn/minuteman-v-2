@@ -15,8 +15,8 @@ import { isLanternTileLit } from '../../database/world/global/biomes/general/til
 import { isShrineTileActive } from '../../database/world/global/biomes/general/tiles/poe_shrine';
 import {
   isBorderTownRaidImminent,
-  isTownLampLit,
-} from '../../database/world/global/biomes/general/tiles/town_lamp';
+  isTownTorchLit,
+} from '../../database/world/global/biomes/general/tiles/town_torch';
 import { BiomeDefinition, ClusterTerrainType, OrionState } from '../../types';
 import {
   getPointVisibilityFactor,
@@ -1046,6 +1046,78 @@ function hashGeneralTileOffset(tx: number, ty: number): { localCol: number; loca
   };
 }
 
+/**
+ * Resolves the cardinal stair orientation (`'N' | 'S' | 'E' | 'W'`) for a `'/'` volumetric stair cell
+ * from its surrounding room walls, adjacent stair tiles, and perimeter doorway edges.
+ */
+export function resolveVolumetricStairDirection(
+  room: string[],
+  tx: number,
+  ty: number
+): 'N' | 'S' | 'E' | 'W' {
+  const { cols, rows } = getRoomDimensions(room);
+  if (ty === 0) return 'N';
+  if (ty === rows - 1) return 'S';
+  if (tx === 0) return 'W';
+  if (tx === cols - 1) return 'E';
+
+  const nChar = room[ty - 1]?.[tx];
+  const sChar = room[ty + 1]?.[tx];
+  const wChar = room[ty]?.[tx - 1];
+  const eChar = room[ty]?.[tx + 1];
+
+  const nIsWall = isClusterSolidWallChar(nChar);
+  const sIsWall = isClusterSolidWallChar(sChar);
+  const wIsWall = isClusterSolidWallChar(wChar);
+  const eIsWall = isClusterSolidWallChar(eChar);
+
+  const nIsStair = nChar === '/';
+  const sIsStair = sChar === '/';
+  const wIsStair = wChar === '/';
+  const eIsStair = eChar === '/';
+
+  // Pure horizontal corridor flight (walled North & South, open or stair East/West)
+  if (nIsWall && sIsWall && !nIsStair && !sIsStair) {
+    if (!wIsWall && !wIsStair && (eIsStair || eIsWall)) return 'W';
+    if (!eIsWall && !eIsStair && (wIsStair || wIsWall)) return 'E';
+    return 'E';
+  }
+
+  // Pure vertical stair column or diagonal volumetric flight:
+  // use North treads ('N') by default and South treads ('S') when opening downward from a wall cap.
+  if (nIsWall && !sIsWall && !sIsStair && !wIsStair && !eIsStair) {
+    return 'S';
+  }
+  return 'N';
+}
+
+/**
+ * Resolves a `'/'` volumetric stair cell directly to the matching 16×16 stair sprite slice
+ * already present in `bog_tileset` (stone stairs `14_11/15_10/15_11/15_12` for ruins/mire interiors
+ * or overworld stairs `14_14/15_13/15_14/15_15` for dirt/grass trails).
+ */
+export function resolveVolumetricStairTileSlice(
+  room: string[],
+  tx: number,
+  ty: number,
+  biome: BiomeDefinition
+): ResolvedClusterTileSlice {
+  const terrain = resolveRoomBaseTerrain(room, tx, ty, biome);
+  const useStoneStairs = terrain === 'ruins' || terrain === 'mire';
+  const dir = resolveVolumetricStairDirection(room, tx, ty);
+
+  if (dir === 'S') {
+    return useStoneStairs ? makeBogTileSlice(15, 11) : makeBogTileSlice(15, 14);
+  }
+  if (dir === 'W') {
+    return useStoneStairs ? makeBogTileSlice(15, 10) : makeBogTileSlice(15, 13);
+  }
+  if (dir === 'E') {
+    return useStoneStairs ? makeBogTileSlice(15, 12) : makeBogTileSlice(15, 15);
+  }
+  return useStoneStairs ? makeBogTileSlice(14, 11) : makeBogTileSlice(14, 14);
+}
+
 function resolveBogClusterLayer0Coord(
   room: string[],
   tx: number,
@@ -1054,6 +1126,10 @@ function resolveBogClusterLayer0Coord(
 ): ResolvedClusterTileSlice | null {
   const char = room[ty]?.[tx] || '.';
   const { cols, rows } = getRoomDimensions(room);
+
+  if (char === '/') {
+    return resolveVolumetricStairTileSlice(room, tx, ty, biome);
+  }
 
   if (char === '_') {
     const northChar = ty > 0 ? room[ty - 1]?.[tx] : undefined;
@@ -1302,6 +1378,9 @@ export function resolveClusterLayer0Coord(
   }
 
   const char = room[ty]?.[tx] || '.';
+  if (char === '/') {
+    return resolveVolumetricStairTileSlice(room, tx, ty, biome);
+  }
   if (char === '_') return null;
 
   const fromTerrain = resolveRoomBaseTerrain(room, tx, ty, biome);
@@ -1632,7 +1711,7 @@ export function drawPlanarWaterReflections(
         g.fillRect(sx + 3 + rippleShift, sy, 10, 8);
         g.fillStyle = 'rgba(255, 255, 255, 0.12)';
         g.fillRect(sx + 4 - rippleShift, sy + 3, 8, 1);
-      } else if (northChar === 'T' && isTownLampLit(state)) {
+      } else if (northChar === 'T' && isTownTorchLit(state)) {
         g.fillStyle = 'rgba(245, 158, 11, 0.38)';
         g.beginPath();
         g.ellipse(sx + 8 + rippleShift, sy + 5, 4, 6, 0, 0, Math.PI * 2);
@@ -1999,7 +2078,7 @@ export function renderWorldLayer0And1(
         g.fillRect(rx0, ry0, rw, rh);
       } else if (isBorderTownPreRaid) {
         g.globalCompositeOperation = 'source-over';
-        g.fillStyle = 'rgba(15, 23, 42, 0.36)'; // dim pre-raid twilight dusk after lamps snuff out
+        g.fillStyle = 'rgba(15, 23, 42, 0.36)'; // dim pre-raid twilight dusk after torches snuff out
         g.globalAlpha = 1.0;
         g.fillRect(rx0, ry0, rw, rh);
       } else {

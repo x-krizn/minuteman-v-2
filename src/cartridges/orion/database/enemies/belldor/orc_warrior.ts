@@ -271,7 +271,7 @@ export const orcWarriorEnemy: EnemyWikiDefinition = {
       return;
     }
 
-    // If a building wall, pillar, or town lamp blocks the path to the target, navigate around it instead of getting stuck or slamming walls
+    // If a building wall, pillar, or town torch blocks the path to the target, navigate around it instead of getting stuck or slamming walls
     const hasClearPath = hasClearGroundRay(rooms, state, e.x, e.y, target.x, target.y);
     if (!hasClearPath) {
       const prevX = e.x;

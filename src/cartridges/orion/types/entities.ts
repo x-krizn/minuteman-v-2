@@ -212,7 +212,7 @@ export interface EnemyEntity {
   lastTrackedDefenseTotal?: number;
   /** Remaining seconds an Orc raider stays locked onto the player after taking damage or entering close range */
   raidPlayerAggroTimer?: number;
-  /** Cached tile-grid BFS waypoints for navigating around buildings, lamps, and doorways */
+  /** Cached tile-grid BFS waypoints for navigating around buildings, torches, and doorways */
   cachedPathWaypoints?: Array<{ tx: number; ty: number }>;
   /** Target room+tile cache key for invalidating cachedPathWaypoints */
   cachedPathTargetKey?: string;

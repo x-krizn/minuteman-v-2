@@ -26,7 +26,7 @@ import {
   BORDER_TOWN_RAID_INTERVAL_SEC,
   BORDER_TOWN_RAID_WARNING_SEC,
   isBorderTownAutoRaidDisabled,
-} from '../database/world/global/biomes/general/tiles/town_lamp';
+} from '../database/world/global/biomes/general/tiles/town_torch';
 import { parseBogDungeonRoomCoord } from '../database/world/overworld/topology';
 import {
   BESPOKE_WEAPON_COMPONENT_BY_ID,
@@ -924,7 +924,7 @@ export function continueBorderTownRaidNextSet(
 }
 
 /**
- * Concludes an active Border Town raid in victory, restores town calm, resets the peaceful countdown, and relights the amber Town Lamps.
+ * Concludes an active Border Town raid in victory, restores town calm, resets the peaceful countdown, and relights the amber Town Torches.
  */
 export function concludeBorderTownRaidVictory(
   state: OrionState,
@@ -967,7 +967,7 @@ export function concludeBorderTownRaidVictory(
   syncStateGates(state);
   soundSystem.playPowerup();
   ctx.say(
-    `ORC SIEGE REPELLED (${completedSets} SET${completedSets > 1 ? 'S' : ''} CLEARED)! BORDER TOWN LAMPS RELIGHT IN WARM AMBER!`
+    `ORC SIEGE REPELLED (${completedSets} SET${completedSets > 1 ? 'S' : ''} CLEARED)! BORDER TOWN TORCHES RELIGHT IN WARM AMBER!`
   );
   notifyOrionStateChange();
   return true;
@@ -976,7 +976,7 @@ export function concludeBorderTownRaidVictory(
 /**
  * Cleanly aborts an active Border Town raid when the pilot falls in combat:
  * preserves all already-earned wave loot, clears remaining raiders, calms town NPCs,
- * resets the peaceful countdown, and automatically relights Border Town's amber Town Lamps.
+ * resets the peaceful countdown, and automatically relights Border Town's amber Town Torches.
  */
 export function abortBorderTownRaidOnDefeat(state: OrionState): boolean {
   state.flags = state.flags || {};
@@ -1022,7 +1022,7 @@ export function canTriggerManualBorderTownRaid(state: OrionState): boolean {
 
 /**
  * Manually triggers a Border Town Orc Raid via Quartermaster Garrick, Border Town Guard, or Wounded Scout Hale.
- * Immediately extinguishes the amber Town Lamps with a 5-second warning countdown before Set 1, Wave 1 breaches.
+ * Immediately extinguishes the amber Town Torches with a 5-second warning countdown before Set 1, Wave 1 breaches.
  */
 export function triggerManualBorderTownRaid(
   state: OrionState,
@@ -1050,7 +1050,7 @@ export function triggerManualBorderTownRaid(
 
   soundSystem.playMenuBeep();
   ctx.say(
-    `WATCH HORN SOUNDED — TOWN LAMPS SNUFF OUT! ORC RAIDERS BREACH IN ${BORDER_TOWN_MANUAL_RAID_WARNING_SEC} SECONDS!`
+    `WATCH HORN SOUNDED — TOWN TORCHES SNUFF OUT! ORC RAIDERS BREACH IN ${BORDER_TOWN_MANUAL_RAID_WARNING_SEC} SECONDS!`
   );
   notifyOrionStateChange();
   return true;
@@ -1126,7 +1126,7 @@ export function updateBorderTownRaidCycle(
   const next = Math.max(0, prev - dt);
   state.flags.border_town_raid_countdown_sec = next;
 
-  // Trigger the 60-second automatic pre-raid lamp extinguish warning once per auto cycle
+  // Trigger the 60-second automatic pre-raid torch extinguish warning once per auto cycle
   if (
     !isManualPending &&
     next <= BORDER_TOWN_RAID_WARNING_SEC &&
@@ -1135,7 +1135,7 @@ export function updateBorderTownRaidCycle(
   ) {
     state.flags.border_town_raid_warning_notified = true;
     soundSystem.playMenuBeep();
-    ctx.say('THE TOWN LAMPS SNUFF OUT — AN ORC RAIDING PARTY APPROACHES BORDER TOWN!');
+    ctx.say('THE TOWN TORCHES SNUFF OUT — AN ORC RAIDING PARTY APPROACHES BORDER TOWN!');
     notifyOrionStateChange();
     return;
   }

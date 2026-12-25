@@ -80,6 +80,8 @@ import {
 import {
   ensureDungeonProgress,
   getDungeonCurrentDepth,
+  isValidWayfarerLanternTile,
+  recordLitCampfirePin,
   resetAllMultiFloorDungeonsIndividually,
   resolveCanonicalDungeonSurfaceCoord,
 } from './dungeonProgressSystem';
@@ -1411,9 +1413,11 @@ export function resetAllDungeonsOnDeath(
   delete state.flags.__active_fog_dungeon_cy;
   const savedLitLanterns = state.litChunkLanterns ? { ...state.litChunkLanterns } : {};
   const savedLitLanternPins = state.litLanternPins ? { ...state.litLanternPins } : {};
+  const savedLitCampfirePins = state.litCampfirePins ? { ...state.litCampfirePins } : {};
   regenerateWorldEnemiesAndOffPathTiles(rooms, state, false);
   state.litChunkLanterns = savedLitLanterns;
   state.litLanternPins = savedLitLanternPins;
+  state.litCampfirePins = savedLitCampfirePins;
   resetAetherFogGraph(rooms, state);
 }
 
@@ -2023,6 +2027,13 @@ export function fastTravelToWaystation(
   } else {
     spawnRoomEnemies(rooms, state);
   }
+  recordLitCampfirePin(
+    state,
+    state.room,
+    bogPlacement ? bogPlacement.roomCoord : state.room,
+    Math.floor(state.x / TILE_SIZE),
+    Math.floor(state.y / TILE_SIZE)
+  );
   soundSystem.playPowerup();
   const msg = `ÆTHER WAYSTATION TRANSIT -> ${ws.name.toUpperCase()} · FRAME REPAIRED`;
   if (ctx) ctx.say(msg);
@@ -2159,7 +2170,7 @@ export function rebootAtSpawnAnchor(
   resetNonPermanentSwitchesOnDeath(state, rooms);
   resetAllDungeonsOnDeath(state, rooms);
   if (wasBorderTownRaid) {
-    reasonToast = `${reasonToast} · RAID ENDED — EARNED LOOT KEPT & TOWN LAMPS RELIT`;
+    reasonToast = `${reasonToast} · RAID ENDED — EARNED LOOT KEPT & TOWN TORCHES RELIT`;
   }
 
   const defaultPos = getBogStartingClearingSpawnPx();
@@ -2220,10 +2231,164 @@ export function rebootAtSpawnAnchor(
   notifyOrionStateChange();
 }
 
+function findSafeLandingNearTilePx(
+  grid: string[] | undefined,
+  tx: number,
+  ty: number
+): { x: number; y: number } {
+  if (!grid || grid.length === 0) {
+    return { x: tx * TILE_SIZE + 8, y: (ty + 1) * TILE_SIZE + 8 };
+  }
+  const rows = grid.length;
+  const cols = grid[0]?.length || 0;
+  const isWalkable = (c: number, r: number): boolean => {
+    if (c < 0 || c >= cols || r < 0 || r >= rows) return false;
+    const ch = grid[r]?.[c];
+    return (
+      ch === '.' ||
+      ch === ',' ||
+      ch === ':' ||
+      ch === ';' ||
+      ch === '/' ||
+      ch === '^'
+    );
+  };
+  const offsets: Array<[number, number]> = [
+    [0, 1],
+    [0, -1],
+    [-1, 0],
+    [1, 0],
+    [-1, 1],
+    [1, 1],
+    [-1, -1],
+    [1, -1],
+    [0, 2],
+    [0, -2],
+    [-2, 0],
+    [2, 0],
+  ];
+  for (const [dx, dy] of offsets) {
+    const nx = tx + dx;
+    const ny = ty + dy;
+    if (isWalkable(nx, ny)) {
+      return { x: nx * TILE_SIZE + 8, y: ny * TILE_SIZE + 8 };
+    }
+  }
+  return {
+    x: Math.max(8, Math.min((cols - 1) * TILE_SIZE + 8, tx * TILE_SIZE + 8)),
+    y: Math.max(8, Math.min((rows - 1) * TILE_SIZE + 8, (ty + 1) * TILE_SIZE + 8)),
+  };
+}
+
 /**
- * One-way return warp triggered from any lit Wayfarer Lantern (`'L'`), returning the pilot cleanly to
- * the last Campfire Waystation visited (`state.spawnAnchor`). Lanterns can never be traveled TO, and
- * returning to a Campfire immediately clears any active local Shrine anchor.
+ * Non-resting beacon transit triggered from any Campfire Waystation (`'A'`) context menu,
+ * warping the pilot directly beside any permanently lit Wayfarer Lantern (`state.litLanternPins[pinKey]`)
+ * without healing, venting heat, or resetting world enemies.
+ */
+export function travelToLitLanternFromCampfire(
+  rooms: Record<string, string[]>,
+  state: OrionState,
+  pinKey: string,
+  ctx?: OrionCombatContext
+): boolean {
+  if (state.flags?.orc_raid_active) {
+    const msg = 'LANTERN TRANSIT LOCKED: DEAL WITH THE ACTIVE ORC RAID FIRST!';
+    if (ctx) ctx.say(msg);
+    else {
+      state.toastText = msg;
+      state.toastTimer = 2.6;
+    }
+    soundSystem.playMenuBeep();
+    return false;
+  }
+
+  const pin = state.litLanternPins?.[pinKey];
+  if (!pin) return false;
+  if (!isValidWayfarerLanternTile(pin.room, pin.effectiveRoom || pin.room, pin.tx, pin.ty, rooms)) {
+    delete state.litLanternPins?.[pinKey];
+    return false;
+  }
+
+  // Preserve the departed Campfire as the active last-Campfire return anchor
+  state.spawnAnchor = {
+    areaId: state.areaId,
+    room: state.room,
+    x: Math.round(state.x),
+    y: Math.round(state.y),
+  };
+
+  const prevRoom = state.room;
+  if (isChunkedExpanseRoom(prevRoom)) {
+    hibernateAllActiveExpanseEnemies(state);
+  }
+
+  if (isChunkedExpanseRoom(pin.room)) {
+    const bogPlacement = getUnifiedBogRoomPlacement(pin.effectiveRoom);
+    const parsed = parseCoordPair(pin.effectiveRoom);
+    state.room = SUNKEN_BOG_EXPANSE_ROOM_ID;
+    state.rx = bogPlacement?.rx ?? parsed.rx;
+    state.ry = bogPlacement?.ry ?? parsed.ry;
+    state.x = pin.tx * TILE_SIZE + 8;
+    state.y = pin.ty * TILE_SIZE + 8;
+    // Stream chunks around the target lantern first so terrain tiles are populated for safe landing placement
+    updateChunkedRoomStreaming(rooms, state, true);
+    const landing = findSafeLandingNearTilePx(rooms[state.room], pin.tx, pin.ty);
+    state.x = landing.x;
+    state.y = landing.y;
+  } else {
+    if (!rooms[pin.room] && ORION_TUTORIAL_ROOMS[pin.room]) {
+      rooms[pin.room] = [...ORION_TUTORIAL_ROOMS[pin.room]];
+    }
+    const parsed = parseCoordPair(pin.room);
+    state.room = pin.room;
+    state.rx = parsed.rx;
+    state.ry = parsed.ry;
+    const landing = findSafeLandingNearTilePx(rooms[pin.room], pin.tx, pin.ty);
+    state.x = landing.x;
+    state.y = landing.y;
+  }
+
+  state.z = 0;
+  state.vz = 0;
+  state.vx = 0;
+  state.vy = 0;
+  state.glidePhase = 'idle';
+  state.glideFrame = 0;
+  state.glideStepIndex = 0;
+  state.glideStepTimer = 0;
+  state.glideInertiaVx = 0;
+  state.glideInertiaVy = 0;
+  state.projectiles = [];
+  state.contextMenu = null;
+  state.flickerTimer = 0.45;
+  state.spawnGraceTimer = 2.0;
+  if (state.poeCompanion) {
+    state.poeCompanion.x = state.x - 10;
+    state.poeCompanion.y = state.y - 10;
+    state.poeCompanion.hoveringObjective = false;
+  }
+
+  syncRoomHierarchyState(state);
+  if (isChunkedExpanseRoom(state.room)) {
+    updateChunkedRoomStreaming(rooms, state, true);
+  } else if (prevRoom !== state.room) {
+    spawnRoomEnemies(rooms, state);
+  }
+  syncLocalAreaShrineOnMove(rooms, state, ctx);
+  soundSystem.playPowerup();
+  const msg = `LANTERN BEACON TRANSIT -> ${pin.label.toUpperCase()}`;
+  if (ctx) ctx.say(msg);
+  else {
+    state.toastText = msg;
+    state.toastTimer = 2.8;
+  }
+  notifyOrionStateChange();
+  return true;
+}
+
+/**
+ * Non-resting return warp triggered from any lit Wayfarer Lantern (`'L'`), returning the pilot cleanly to
+ * the last Campfire Waystation visited (`state.spawnAnchor`) without healing, venting heat, or resetting world enemies.
  */
 export function returnToLastCampfireViaLantern(
   rooms: Record<string, string[]>,
@@ -2241,12 +2406,11 @@ export function returnToLastCampfireViaLantern(
     return false;
   }
 
-  if (isChunkedExpanseRoom(state.room)) {
+  const prevRoom = state.room;
+  if (isChunkedExpanseRoom(prevRoom)) {
     hibernateAllActiveExpanseEnemies(state);
   }
   clearActiveShrineAnchor(state);
-  resetUnclearedMiniDungeons(state, rooms);
-  resetAetherFogGraph(rooms, state);
 
   const defaultPos = getBogStartingClearingSpawnPx();
   const anchor = state.spawnAnchor || {
@@ -2299,10 +2463,9 @@ export function returnToLastCampfireViaLantern(
   state.glideInertiaVx = 0;
   state.glideInertiaVy = 0;
   state.projectiles = [];
-  state.pickups = [];
   state.contextMenu = null;
   state.flickerTimer = 0.45;
-  state.spawnGraceTimer = 3.0;
+  state.spawnGraceTimer = 2.0;
   if (state.poeCompanion) {
     state.poeCompanion.x = state.x - 10;
     state.poeCompanion.y = state.y - 10;
@@ -2312,7 +2475,7 @@ export function returnToLastCampfireViaLantern(
   syncRoomHierarchyState(state);
   if (isChunkedExpanseRoom(state.room)) {
     updateChunkedRoomStreaming(rooms, state, true);
-  } else {
+  } else if (prevRoom !== state.room) {
     spawnRoomEnemies(rooms, state);
   }
   syncLocalAreaShrineOnMove(rooms, state, ctx);

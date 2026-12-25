@@ -41,11 +41,15 @@ import { getEnemyDefinition } from '../../database/enemies';
 import { getWeaponDefinition } from '../../database/equipment/weapons';
 import { unlockEquipmentItem } from '../../database/progression';
 import { resolveRoomEnemyTypeAtChar } from '../../database/world';
+import { buildCorridorChunkFromStairPrefab } from '../../database/world/global/volumetricStairPrefabs';
 import { EnemyEntity, OrionCombatContext, OrionState } from '../../types';
 import { spawnEnemyByType } from '../entitySystem';
 import { addOrionInventoryItem, notifyOrionStateChange } from '../playerSystem';
 import { ORION_ROOM_METADATA, ORION_TUTORIAL_ROOMS, ROOM_REGISTRY } from './roomLoader';
-import { stampLanternLocationExplored } from './dungeonProgressSystem';
+import {
+  getAllPreservedLocationPins,
+  stampLanternLocationExplored,
+} from './dungeonProgressSystem';
 import {
   getCanonicalRoomPersistenceKey,
   resolveContextualEquipmentDrop,
@@ -476,62 +480,143 @@ function buildSetPathCorridorChunk10x9(
   const { cx, cy, orientation, title: label } = corridor;
   const isCorrosiveMireChannel = Boolean(corridor.isCorrosiveChannel);
 
-  const grid10x9 = isCorrosiveMireChannel
-    ? orientation === 'H'
-      ? [
-          ',,,~~~~,,,',
-          ',,P~~~~P,,',
-          ',,~~~~~~,,',
-          '~~~~~~~~~~',
-          '~~.~~~~.~~',
-          '~~~~~~~~~~',
-          ',,~~~~~~,,',
-          ',,P~~~~P,,',
-          ',,,~~~~,,,',
-        ]
-      : [
-          ',,,~~~~,,,',
-          ',,P~~~~P,,',
-          ',,~~.~~~,,',
-          ',,~~~~~~,,',
-          '~~~~.~~~~~',
-          ',,~~~~~~,,',
-          ',,~~~.~~,,',
-          ',,P~~~~P,,',
-          ',,,~~~~,,,',
-        ]
-    : orientation === 'H'
-      ? [
-          ',,,::::,,,',
-          ',,P::::P,,',
-          ',,~~::~~,,',
-          '::::::::::',
-          '::::::::::',
-          '::::::::::',
-          ',,~~::~~,,',
-          ',,P::::P,,',
-          ',,,::::,,,',
-        ]
-      : [
-          ',,,::::,,,',
-          ',,P::::P,,',
-          ',,~~::~~,,',
-          ',,.::::.,,',
-          '::::::::::',
-          ',,.::::.,,',
-          ',,~~::~~,,',
-          ',,P::::P,,',
-          ',,,::::,,,',
-        ];
+  let grid10x9: string[];
+  if (corridor.stairPrefab) {
+    const isWestHalf =
+      corridor.walledSides?.includes('W') || label.endsWith('(West)');
+    const isEastHalf =
+      corridor.walledSides?.includes('E') || label.endsWith('(East)');
+    const openTerraceSide: 'E' | 'W' | 'BOTH' =
+      isWestHalf && !isEastHalf ? 'E' : isEastHalf && !isWestHalf ? 'W' : 'BOTH';
+    const floorChar =
+      corridor.stairFloorChar ?? (corridor.walledSides?.length ? ';' : '.');
+    grid10x9 = buildCorridorChunkFromStairPrefab(corridor.stairPrefab, {
+      floorChar,
+      mirrorX: corridor.stairMirrorX,
+      openTerraceSide,
+    });
+  } else {
+    grid10x9 = isCorrosiveMireChannel
+      ? orientation === 'H'
+        ? [
+            ',,,~~~~,,,',
+            ',,P~~~~P,,',
+            ',,~~~~~~,,',
+            '~~~~~~~~~~',
+            '~~.~~~~.~~',
+            '~~~~~~~~~~',
+            ',,~~~~~~,,',
+            ',,P~~~~P,,',
+            ',,,~~~~,,,',
+          ]
+        : [
+            ',,,~~~~,,,',
+            ',,P~~~~P,,',
+            ',,~~.~~~,,',
+            ',,~~~~~~,,',
+            '~~~~.~~~~~',
+            ',,~~~~~~,,',
+            ',,~~~.~~,,',
+            ',,P~~~~P,,',
+            ',,,~~~~,,,',
+          ]
+      : orientation === 'H'
+        ? [
+            ',,,::::,,,',
+            ',,P::::P,,',
+            ',,~~::~~,,',
+            '::::::::::',
+            '::::::::::',
+            '::::::::::',
+            ',,~~::~~,,',
+            ',,P::::P,,',
+            ',,,::::,,,',
+          ]
+        : [
+            ',,,::::,,,',
+            ',,P::::P,,',
+            ',,~~::~~,,',
+            ',,.::::.,,',
+            '::::::::::',
+            ',,.::::.,,',
+            ',,~~::~~,,',
+            ',,P::::P,,',
+            ',,,::::,,,',
+          ];
+  }
 
   const isSanctuaryBuffer = isNearSanctuaryRoom(cx, cy);
-  const shouldSpawnEnemy = !isSanctuaryBuffer && (chunkHash & 1) === 0;
-  const spawnType = (chunkHash >>> 1) % 2 === 0 ? 'bog_crawler' : 'orc_scout';
+  const guaranteedEnemy = !isSanctuaryBuffer ? corridor.stairEnemySpawn : undefined;
+  const shouldSpawnEnemy = Boolean(guaranteedEnemy) || (!isSanctuaryBuffer && (chunkHash & 1) === 0);
+  const spawnType =
+    guaranteedEnemy?.type || ((chunkHash >>> 1) % 2 === 0 ? 'bog_crawler' : 'orc_scout');
+  const spawnName =
+    guaranteedEnemy?.name ||
+    (spawnType === 'bog_crawler' ? 'Causeway Skitterer' : 'Causeway Scout');
+
+  // Optional hidden loot cache/chest ('C' / 'V') tucked onto a verified dry landing of a stair chunk
+  let lootTile: [number, number] | null = null;
+  if (corridor.stairPrefab && corridor.stairHiddenLoot) {
+    const lootCandidates: Array<[number, number]> = [
+      // Prefer Ex. 2 mid-landing dry pockets (interior rows 1..6) away from seam edges
+      [2, 2],
+      [7, 2],
+      [3, 2],
+      [6, 2],
+      [2, 3],
+      [7, 3],
+      [1, 2],
+      [8, 2],
+      [1, 0],
+      [8, 0],
+      [1, 8],
+      [8, 8],
+    ];
+    for (const [lx, ly] of lootCandidates) {
+      const ch = grid10x9[ly]?.[lx];
+      if (ch === '.' || ch === ';' || ch === ':') {
+        const rowChars = grid10x9[ly].split('');
+        rowChars[lx] = corridor.stairHiddenLoot;
+        grid10x9[ly] = rowChars.join('');
+        lootTile = [lx, ly];
+        break;
+      }
+    }
+  }
+
+  // Pick a guaranteed safe walkable tile (never inside '#', '_', 'P', or the hidden loot tile) for stair corridors
+  let spawnX = 5;
+  let spawnY = 4;
+  if (corridor.stairPrefab) {
+    const candidates: Array<[number, number]> = [
+      [3, 2],
+      [6, 2],
+      [2, 2],
+      [7, 2],
+      [5, 0],
+      [4, 8],
+      [5, 8],
+      [4, 0],
+      [5, 4],
+      [4, 4],
+    ];
+    for (const [tx, ty] of candidates) {
+      if (lootTile && lootTile[0] === tx && lootTile[1] === ty) continue;
+      const ch = grid10x9[ty]?.[tx];
+      if (ch === '.' || ch === ';' || ch === ':' || ch === '/') {
+        spawnX = tx;
+        spawnY = ty;
+        break;
+      }
+    }
+  }
 
   return {
-    title: isCorrosiveMireChannel
-      ? `Corrosive Mire Channel (${label})`
-      : `Set-Path Causeway (${label})`,
+    title: corridor.stairPrefab
+      ? `Volumetric Stairway (${label})`
+      : isCorrosiveMireChannel
+        ? `Corrosive Mire Channel (${label})`
+        : `Set-Path Causeway (${label})`,
     isLandmark: true,
     isSetPath: true,
     hasDeepDungeon: false,
@@ -540,9 +625,9 @@ function buildSetPathCorridorChunk10x9(
       ? [
           {
             type: spawnType,
-            localTileX: 5,
-            localTileY: 4,
-            name: spawnType === 'bog_crawler' ? 'Causeway Skitterer' : 'Causeway Scout',
+            localTileX: spawnX,
+            localTileY: spawnY,
+            name: spawnName,
           },
         ]
       : [],
@@ -1313,18 +1398,19 @@ export function regenerateWorldEnemiesAndOffPathTiles(
   state.generatedChunks = {};
   state.litChunkLanterns = state.litChunkLanterns || {};
   state.litLanternPins = state.litLanternPins || {};
+  state.litCampfirePins = state.litCampfirePins || {};
   state.clearedDeepFogDungeons = {};
   state.bossReturnFlames = {};
   state.activeChunkX = undefined;
   state.activeChunkY = undefined;
 
-  // Re-stamp and stitch every permanently lit Wayfarer Lantern's full location onto the mini-map & expanse grid
+  // Re-stamp and stitch every permanently lit Wayfarer Lantern & lighted Campfire location onto the mini-map & expanse grid
   stitchLitLanternLocationsIntoExpanseGrid(rooms, state);
 }
 
 /**
- * Stamps every permanently lit Wayfarer Lantern's entire location into `state.exploredTiles`
- * and stitches any ungenerated Unified Bog Expanse chunks belonging to those lamp locations
+ * Stamps every permanently lit Wayfarer Lantern and lighted Campfire location into `state.exploredTiles`
+ * and stitches any ungenerated Unified Bog Expanse chunks belonging to those locations
  * into `rooms[SUNKEN_BOG_EXPANSE_ROOM_ID]` so their full terrain renders on the Local Mini-Map
  * without prematurely marking them as enemy-spawned (`state.generatedChunks`).
  */
@@ -1332,7 +1418,7 @@ export function stitchLitLanternLocationsIntoExpanseGrid(
   rooms: Record<string, string[]>,
   state: OrionState
 ): void {
-  const pins = Object.values(state.litLanternPins || {});
+  const pins = getAllPreservedLocationPins(state, rooms);
   if (pins.length === 0) return;
 
   const seed = state.fogGraph?.seed || 104729;
@@ -1922,9 +2008,9 @@ export function syncActiveMiniDungeonGateLockdown(
             }
           }
         }
-        // Stamp the local entry Shrine ('H') just inside the gate and keep the inner threshold clear
+        // Keep the inner threshold clear behind the vestibule gate (Shrines live strictly in pre-boss buffers)
         if (roomGrid[spec.shrineGy]) {
-          setExpanseGridTileAt(roomGrid, spec.shrineGx, spec.shrineGy, 'H');
+          setExpanseGridTileAt(roomGrid, spec.shrineGx, spec.shrineGy, ':');
         }
         if (roomGrid[spec.shrineGy + 1]) {
           setExpanseGridTileAt(roomGrid, spec.shrineGx, spec.shrineGy + 1, ':');
@@ -1955,9 +2041,9 @@ export function syncActiveMiniDungeonGateLockdown(
             }
           }
         }
-        // Stamp the local entry Shrine ('H') just inside the gate and keep the inner threshold clear
+        // Keep the inner threshold clear behind the vestibule gate (Shrines live strictly in pre-boss buffers)
         if (roomGrid[spec.shrineGy]) {
-          setExpanseGridTileAt(roomGrid, spec.shrineGx, spec.shrineGy, 'H');
+          setExpanseGridTileAt(roomGrid, spec.shrineGx, spec.shrineGy, ':');
           setExpanseGridTileAt(roomGrid, spec.shrineGx + 1, spec.shrineGy, ':');
         }
         for (let gy = spec.gateSpanStart; gy <= spec.gateSpanEnd; gy++) {

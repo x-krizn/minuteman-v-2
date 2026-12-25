@@ -7,11 +7,14 @@ import { soundSystem } from '../../../../engine/core/soundSystem';
 import {
   CHUNK_COLS,
   CHUNK_ROWS,
+  convertBogRoomPosToUnifiedPx,
   getRoomDimensions,
   getUnifiedBogRoomAtPx,
   isChunkedExpanseRoom,
+  SUNKEN_BOG_EXPANSE_ROOM_ID,
   TILE_SIZE,
 } from '../../constants';
+import { WAYSTATION_REGISTRY } from '../../database/world';
 import {
   ALL_DUNGEON_MAP_SPECS,
   getDungeonMapSpec,
@@ -22,6 +25,7 @@ import {
 import {
   OrionCombatContext,
   OrionDungeonProgressEntry,
+  OrionLitLanternPin,
   OrionState,
 } from '../../types';
 import { notifyOrionStateChange } from '../stateStore';
@@ -391,16 +395,192 @@ export function stampLanternLocationExplored(
 }
 
 /**
+ * Canonical entry-room coordinates and doorway orientations for the 4 walled M00 Bog Mini-Dungeon Complexes
+ * whose exterior vestibules each hold a single Wayfarer Lantern (`'L'`).
+ */
+export const BOG_MINI_DUNGEON_VESTIBULE_ENTRIES: ReadonlyArray<{
+  entryRoomCoord: string;
+  entryDir: 'N' | 'W';
+}> = [
+  { entryRoomCoord: '-1,1', entryDir: 'N' },
+  { entryRoomCoord: '0,2', entryDir: 'N' },
+  { entryRoomCoord: 'bog_bors_d1', entryDir: 'W' },
+  { entryRoomCoord: 'bog_orc_d1', entryDir: 'W' },
+];
+
+/**
+ * Computes the canonical Unified Bog Expanse tile coordinates `(lanternGx, lanternGy)` for each of the
+ * 4 walled M00 Bog Mini-Dungeon exterior vestibule Wayfarer Lanterns (`'L'`).
+ */
+export function getBogMiniDungeonVestibuleLanternCoords(): Array<{
+  entryRoomCoord: string;
+  lanternGx: number;
+  lanternGy: number;
+}> {
+  const result: Array<{ entryRoomCoord: string; lanternGx: number; lanternGy: number }> = [];
+  for (const spec of BOG_MINI_DUNGEON_VESTIBULE_ENTRIES) {
+    const entry = getUnifiedBogRoomPlacement(spec.entryRoomCoord);
+    if (!entry) continue;
+    const baseGx = entry.startCx * CHUNK_COLS;
+    const baseGy = entry.startCy * CHUNK_ROWS;
+    if (spec.entryDir === 'N') {
+      result.push({
+        entryRoomCoord: spec.entryRoomCoord,
+        lanternGx: baseGx + 8,
+        lanternGy: baseGy + 2,
+      });
+    } else {
+      result.push({
+        entryRoomCoord: spec.entryRoomCoord,
+        lanternGx: baseGx + 2,
+        lanternGy: baseGy + 7,
+      });
+    }
+  }
+  return result;
+}
+
+/**
+ * Validates whether a saved or candidate Wayfarer Lantern coordinate `(roomKey, effectiveRoom, tx, ty)`
+ * actually sits on a Wayfarer Lantern (`'L'`) tile in the canonical or live room grid.
+ * Rejects Border Town (`4,0`) Town Torches (`'T'`), Campfires (`'A'`), removed duplicate inner mini-dungeon
+ * lanterns, and any stale coordinate that is no longer an `'L'` tile.
+ */
+export function isValidWayfarerLanternTile(
+  roomKey: string,
+  effectiveRoom: string,
+  tx: number,
+  ty: number,
+  liveRooms?: Record<string, string[]>
+): boolean {
+  if (!roomKey || !Number.isFinite(tx) || !Number.isFinite(ty) || tx < 0 || ty < 0) {
+    return false;
+  }
+
+  const checkExpanseCoord = (): boolean => {
+    // 1. Canonical exterior vestibule Wayfarer Lanterns on the 4 Bog Mini-Dungeon entrances
+    for (const vest of getBogMiniDungeonVestibuleLanternCoords()) {
+      if (vest.lanternGx === tx && vest.lanternGy === ty) {
+        return true;
+      }
+    }
+
+    // 2. Authored Bog room placement mapped onto Unified Bog Expanse coordinates
+    const placementByPx = getUnifiedBogRoomAtPx(tx * TILE_SIZE + 8, ty * TILE_SIZE + 8);
+    const placementById = getUnifiedBogRoomPlacement(effectiveRoom);
+    const placement =
+      placementByPx ||
+      (placementById &&
+      tx >= placementById.startCx * CHUNK_COLS &&
+      tx < (placementById.startCx + placementById.chunksW) * CHUNK_COLS &&
+      ty >= placementById.startCy * CHUNK_ROWS &&
+      ty < (placementById.startCy + placementById.chunksH) * CHUNK_ROWS
+        ? placementById
+        : undefined);
+
+    if (placement) {
+      const rawGrid = ORION_TUTORIAL_ROOMS[placement.roomCoord];
+      if (!rawGrid || rawGrid.length === 0) return false;
+      const blockCols = placement.chunksW * CHUNK_COLS;
+      const blockRows = placement.chunksH * CHUNK_ROWS;
+      const rawRows = rawGrid.length;
+      const rawCols = Math.max(1, ...rawGrid.map((r) => (r ? r.length : 0)));
+      const offsetCol = Math.max(0, Math.floor((blockCols - rawCols) / 2));
+      const offsetRow = Math.max(0, Math.floor((blockRows - rawRows) / 2));
+      const localTx = tx - (placement.startCx * CHUNK_COLS + offsetCol);
+      const localTy = ty - (placement.startCy * CHUNK_ROWS + offsetRow);
+      if (localTy < 0 || localTy >= rawRows || localTx < 0 || localTx >= rawCols) {
+        return false;
+      }
+      return rawGrid[localTy]?.[localTx] === 'L';
+    }
+
+    // 3. Fallback to materialized live expanse grid if populated
+    const liveChar = liveRooms?.[SUNKEN_BOG_EXPANSE_ROOM_ID]?.[ty]?.[tx];
+    return liveChar === 'L';
+  };
+
+  if (isChunkedExpanseRoom(roomKey)) {
+    return checkExpanseCoord();
+  }
+
+  // Legacy `litChunkLanterns` keys sometimes recorded Unified Bog Expanse tile coords under the Bog room coord
+  const bogPlacement = getUnifiedBogRoomPlacement(roomKey);
+  if (bogPlacement) {
+    const discreteGrid = ORION_TUTORIAL_ROOMS[roomKey];
+    const dims = getRoomDimensions(discreteGrid);
+    if (tx >= dims.cols || ty >= dims.rows) {
+      return checkExpanseCoord();
+    }
+    return Boolean(discreteGrid && discreteGrid[ty]?.[tx] === 'L');
+  }
+
+  const grid =
+    liveRooms?.[roomKey] || ORION_TUTORIAL_ROOMS[roomKey] || ORION_TUTORIAL_ROOMS[effectiveRoom];
+  if (!grid || grid.length === 0) {
+    return false;
+  }
+  return grid[ty]?.[tx] === 'L';
+}
+
+/**
+ * Automatically prunes stale or legacy Wayfarer Lantern records from `state.litLanternPins` and
+ * `state.litChunkLanterns` whose coordinates do not correspond to an actual Wayfarer Lantern (`'L'`) tile
+ * (such as old Border Town `4,0` pins or removed duplicate inner mini-dungeon lanterns).
+ * Returns the total number of stale entries removed.
+ */
+export function pruneStaleLanternPins(
+  state: OrionState,
+  liveRooms?: Record<string, string[]>
+): number {
+  let pruned = 0;
+
+  if (state.litLanternPins && typeof state.litLanternPins === 'object') {
+    for (const [pinKey, pin] of Object.entries(state.litLanternPins)) {
+      if (
+        !pin ||
+        !isValidWayfarerLanternTile(pin.room, pin.effectiveRoom || pin.room, pin.tx, pin.ty, liveRooms)
+      ) {
+        delete state.litLanternPins[pinKey];
+        pruned++;
+      }
+    }
+  }
+
+  if (state.litChunkLanterns && typeof state.litChunkLanterns === 'object') {
+    for (const [litKey, isLit] of Object.entries(state.litChunkLanterns)) {
+      if (!isLit) continue;
+      const match = /^([^:]+):L:(-?\d+),(-?\d+)$/.exec(litKey);
+      if (!match) continue;
+      const roomStr = match[1];
+      const txNum = Number(match[2]);
+      const tyNum = Number(match[3]);
+      if (!isValidWayfarerLanternTile(roomStr, roomStr, txNum, tyNum, liveRooms)) {
+        delete state.litChunkLanterns[litKey];
+        pruned++;
+      }
+    }
+  }
+
+  return pruned;
+}
+
+/**
  * Permanently pins a lit Wayfarer Lantern (`'L'`) into `state.litLanternPins` and stamps its entire location
- * into `state.exploredTiles` so the full lamp location persists on the Local Mini-Map forever.
+ * into `state.exploredTiles` so the full lantern location persists on the Local Mini-Map forever.
+ * Non-`'L'` coordinates (such as Border Town `'T'` Town Torches) are ignored.
  */
 export function recordLitLanternPin(
   state: OrionState,
   roomKey: string,
   effectiveRoom: string,
   tx: number,
-  ty: number
+  ty: number,
+  liveRooms?: Record<string, string[]>
 ): void {
+  if (!isValidWayfarerLanternTile(roomKey, effectiveRoom, tx, ty, liveRooms)) {
+    return;
+  }
   state.litLanternPins = state.litLanternPins || {};
   const pinKey = `${roomKey}:L:${tx},${ty}`;
   const roomTitle =
@@ -415,4 +595,125 @@ export function recordLitLanternPin(
     label: `Wayfarer Lantern · ${roomTitle}`,
   };
   stampLanternLocationExplored(state, roomKey, effectiveRoom, tx, ty);
+}
+
+/**
+ * Permanently pins a lighted Campfire Waystation (`'A'`) into `state.litCampfirePins` and stamps its entire location
+ * (full Bog Expanse room placement or full discrete room) into `state.exploredTiles` so it persists on the Local Mini-Map
+ * across Campfire rests, death resets, and Æther Fog regeneration.
+ */
+export function recordLitCampfirePin(
+  state: OrionState,
+  roomKey: string,
+  effectiveRoom: string,
+  tx: number,
+  ty: number
+): void {
+  state.litCampfirePins = state.litCampfirePins || {};
+  const pinKey = `${roomKey}:A:${tx},${ty}`;
+  const roomTitle =
+    ORION_ROOM_METADATA[effectiveRoom]?.title ||
+    ORION_ROOM_METADATA[roomKey]?.title ||
+    `Waystation Hearth [${effectiveRoom}]`;
+  state.litCampfirePins[pinKey] = {
+    room: roomKey,
+    effectiveRoom,
+    tx,
+    ty,
+    label: `Campfire · ${roomTitle}`,
+  };
+  stampLanternLocationExplored(state, roomKey, effectiveRoom, tx, ty);
+}
+
+/**
+ * Hydrates `state.litCampfirePins` for saves that already kindled the Bog Campfire (`first_campfire_lit`)
+ * or discovered Waystation hearths (`discoveredWaystations`), stamping every lighted Campfire location into `exploredTiles`.
+ */
+export function hydrateLitCampfirePinsFromState(state: OrionState): void {
+  state.litCampfirePins = state.litCampfirePins || {};
+  const waystationIds = new Set<string>(state.discoveredWaystations || []);
+  if (state.flags?.first_campfire_lit) {
+    waystationIds.add('ws_bog_first_campfire');
+  }
+
+  for (const wsId of waystationIds) {
+    if (wsId === 'ws_bog_drop_pod') continue;
+    const ws =
+      WAYSTATION_REGISTRY[wsId] ||
+      Object.values(WAYSTATION_REGISTRY).find((candidate) => candidate.room === wsId);
+    if (!ws || !ws.room) continue;
+    const bogPlacement = getUnifiedBogRoomPlacement(ws.room);
+    if (bogPlacement) {
+      const authoredGrid = ORION_TUTORIAL_ROOMS[bogPlacement.roomCoord];
+      const dims = getRoomDimensions(authoredGrid);
+      let localTx = Math.floor(ws.x / TILE_SIZE);
+      let localTy = Math.floor(ws.y / TILE_SIZE);
+      if (authoredGrid) {
+        outer: for (let r = 0; r < authoredGrid.length; r++) {
+          const c = authoredGrid[r].indexOf('A');
+          if (c !== -1) {
+            localTx = c;
+            localTy = r;
+            break outer;
+          }
+        }
+      }
+      const unifiedPx = convertBogRoomPosToUnifiedPx(
+        bogPlacement.roomCoord,
+        localTx * TILE_SIZE + 8,
+        localTy * TILE_SIZE + 8,
+        dims.cols,
+        dims.rows
+      );
+      const tx = Math.floor(unifiedPx.x / TILE_SIZE);
+      const ty = Math.floor(unifiedPx.y / TILE_SIZE);
+      const pinKey = `${SUNKEN_BOG_EXPANSE_ROOM_ID}:A:${tx},${ty}`;
+      if (!state.litCampfirePins[pinKey]) {
+        recordLitCampfirePin(
+          state,
+          SUNKEN_BOG_EXPANSE_ROOM_ID,
+          bogPlacement.roomCoord,
+          tx,
+          ty
+        );
+      }
+    } else {
+      const grid = ORION_TUTORIAL_ROOMS[ws.room];
+      let tx = Math.floor(ws.x / TILE_SIZE);
+      let ty = Math.floor(ws.y / TILE_SIZE);
+      if (grid) {
+        outer: for (let r = 0; r < grid.length; r++) {
+          const c = grid[r].indexOf('A');
+          if (c !== -1) {
+            tx = c;
+            ty = r;
+            break outer;
+          }
+        }
+      }
+      const pinKey = `${ws.room}:A:${tx},${ty}`;
+      if (!state.litCampfirePins[pinKey]) {
+        recordLitCampfirePin(state, ws.room, ws.room, tx, ty);
+      }
+    }
+  }
+
+  for (const pin of Object.values(state.litCampfirePins)) {
+    stampLanternLocationExplored(state, pin.room, pin.effectiveRoom, pin.tx, pin.ty);
+  }
+}
+
+/**
+ * Returns every permanently preserved mini-map location pin (both verified lit Wayfarer Lanterns and lighted Campfires).
+ */
+export function getAllPreservedLocationPins(
+  state: OrionState,
+  liveRooms?: Record<string, string[]>
+): OrionLitLanternPin[] {
+  const validLanternPins = Object.values(state.litLanternPins || {}).filter(
+    (pin) =>
+      Boolean(pin) &&
+      isValidWayfarerLanternTile(pin.room, pin.effectiveRoom || pin.room, pin.tx, pin.ty, liveRooms)
+  );
+  return [...validLanternPins, ...Object.values(state.litCampfirePins || {})];
 }

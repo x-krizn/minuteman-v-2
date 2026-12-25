@@ -192,7 +192,7 @@ export function stepEnemyWithCollision(
 
 /**
  * Checks whether grid cell `(tx, ty)` in the active room is walkable for ground-bound enemies
- * (treats `#` walls, `P` pillars/trees, `T` Town Lamps, `~` water/pits, `C` caches, and sealed gates/barriers as impassable).
+ * (treats `#` walls, `P` pillars/trees, `T` Town Torches, `~` water/pits, `C` caches, and sealed gates/barriers as impassable).
  */
 export function isTileWalkableForEnemyPath(
   rooms: Record<string, string[]>,
@@ -241,7 +241,7 @@ export function isTileWalkableForEnemyPath(
 
 /**
  * Ray-marches from `(x0, y0)` to `(x1, y1)` and returns `true` only when every traversed tile
- * is walkable for ground enemies (checks walls, pillars, Town Lamps, water, and sealed gates).
+ * is walkable for ground enemies (checks walls, pillars, Town Torches, water, and sealed gates).
  */
 export function hasClearGroundRay(
   rooms: Record<string, string[]>,
@@ -388,7 +388,7 @@ export function computeGridPathWaypoints(
 
 /**
  * Resolves a smooth normalized steering vector from enemy `e` toward `(targetX, targetY)`,
- * switching automatically to cached corner-safe BFS grid waypoints whenever a wall, building, or Town Lamp blocks direct movement.
+ * switching automatically to cached corner-safe BFS grid waypoints whenever a wall, building, or Town Torch blocks direct movement.
  */
 export function getEnemyPathSteerDirection(
   rooms: Record<string, string[]>,

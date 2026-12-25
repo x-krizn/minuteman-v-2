@@ -11,12 +11,14 @@ let viteServer;
 let marketMod;
 let townNpcMod;
 let rustedGateMod;
-let townLampMod;
+let townTorchMod;
 let worldDbMod;
 let entitySysMod;
 let effectsMod;
 let playerSys;
 let tutorialSys;
+let dungeonProgressMod;
+let worldTransitionsMod;
 let enemyHelpersMod;
 let orcWarriorMod;
 let orcScoutMod;
@@ -81,8 +83,8 @@ before(async () => {
   rustedGateMod = await viteServer.ssrLoadModule(
     '/src/cartridges/orion/database/world/global/biomes/general/tiles/rusted_gate.ts'
   );
-  townLampMod = await viteServer.ssrLoadModule(
-    '/src/cartridges/orion/database/world/global/biomes/general/tiles/town_lamp.ts'
+  townTorchMod = await viteServer.ssrLoadModule(
+    '/src/cartridges/orion/database/world/global/biomes/general/tiles/town_torch.ts'
   );
   worldDbMod = await viteServer.ssrLoadModule(
     '/src/cartridges/orion/database/world/index.ts'
@@ -98,6 +100,12 @@ before(async () => {
   );
   tutorialSys = await viteServer.ssrLoadModule(
     '/src/cartridges/orion/systems/world/tutorialSystem.ts'
+  );
+  dungeonProgressMod = await viteServer.ssrLoadModule(
+    '/src/cartridges/orion/systems/world/dungeonProgressSystem.ts'
+  );
+  worldTransitionsMod = await viteServer.ssrLoadModule(
+    '/src/cartridges/orion/systems/world/worldTransitions.ts'
   );
   enemyHelpersMod = await viteServer.ssrLoadModule(
     '/src/cartridges/orion/systems/enemyHelpers.ts'
@@ -297,21 +305,23 @@ describe('Camelot Border Town (4,0) Overhaul', () => {
     assert.equal(safeState.y, 10 * 16 + 8);
   });
 
-  it('uses non-Poe amber Town Lamps (T) instead of Poe Lanterns (L) across Border Town without ASCII collisions', () => {
+  it('uses non-Poe amber Town Torches (T) instead of Poe Lanterns (L) across Border Town without ASCII collisions', () => {
     const grid = marketMod.room40BorderTownMarket.grid;
-    let townLampCount = 0;
+    let townTorchCount = 0;
     let poeLanternCount = 0;
     for (const row of grid) {
       for (const ch of row) {
-        if (ch === 'T') townLampCount++;
+        if (ch === 'T') townTorchCount++;
         if (ch === 'L') poeLanternCount++;
       }
     }
 
     assert.equal(poeLanternCount, 0, 'Border Town must not contain Poe Lanterns (L)');
-    assert.ok(townLampCount >= 16, `Expected Border Town street lamps (T), found ${townLampCount}`);
-    assert.equal(worldDbMod.TILE_REGISTRY['T']?.id, 'town_lamp');
-    assert.equal(worldDbMod.TILE_REGISTRY['T']?.type, 'town_lamp');
+    assert.ok(townTorchCount >= 16, `Expected Border Town torches (T), found ${townTorchCount}`);
+    assert.equal(worldDbMod.TILE_REGISTRY['T']?.id, 'town_torch');
+    assert.equal(worldDbMod.TILE_REGISTRY['T']?.type, 'town_torch');
+    assert.equal(worldDbMod.TILE_REGISTRY['T']?.name, 'Town Torch');
+    assert.equal(worldDbMod.TILE_REGISTRY['T']?.blocksProjectiles, false);
     assert.equal(
       worldDbMod.TILE_CHAR_COLLISIONS.length,
       0,
@@ -319,7 +329,7 @@ describe('Camelot Border Town (4,0) Overhaul', () => {
     );
   });
 
-  it('extinguishes Town Lamps and dims town lighting 60s before a raid, then relights automatically on victory', () => {
+  it('extinguishes Town Torches and dims town lighting 60s before a raid, then relights automatically on victory', () => {
     const grid = marketMod.room40BorderTownMarket.grid;
     const rooms = { '4,0': grid };
     const notices = [];
@@ -329,23 +339,23 @@ describe('Camelot Border Town (4,0) Overhaul', () => {
       },
     };
 
-    // 1. Peaceful phase (> 60s remaining): lamps lit with amber pools
+    // 1. Peaceful phase (> 60s remaining): torches lit with amber pools
     const state = createMinimalBorderTownState({
       flags: { border_town_raid_countdown_sec: 65 },
     });
-    assert.equal(townLampMod.isTownLampLit(state), true);
+    assert.equal(townTorchMod.isTownTorchLit(state), true);
     const peacefulLighting = effectsMod.resolveRoomLightingProfile(state, grid);
-    const peacefulLampPools = peacefulLighting.staticLightAnchors.filter(
+    const peacefulTorchPools = peacefulLighting.staticLightAnchors.filter(
       (a) => a.color === '#f59e0b' && a.radius === 62
     );
-    assert.ok(peacefulLampPools.length > 0, 'Peaceful Town Lamps should emit warm amber light pools');
+    assert.ok(peacefulTorchPools.length > 0, 'Peaceful Town Torches should emit warm amber light pools');
 
-    // 2. Cross the 60-second pre-raid threshold: lamps snuff out + lighting dims to twilight dusk
+    // 2. Cross the 60-second pre-raid threshold: torches snuff out + lighting dims to twilight dusk
     entitySysMod.updateBorderTownRaidCycle(rooms, state, ctx, 10);
     assert.equal(state.flags.border_town_raid_countdown_sec, 55);
-    assert.equal(townLampMod.isTownLampLit(state), false);
+    assert.equal(townTorchMod.isTownTorchLit(state), false);
     assert.equal(notices.length, 1);
-    assert.ok(notices[0].includes('TOWN LAMPS SNUFF OUT'));
+    assert.ok(notices[0].includes('TOWN TORCHES SNUFF OUT'));
 
     const preRaidLighting = effectsMod.resolveRoomLightingProfile(state, grid);
     assert.ok(
@@ -353,15 +363,15 @@ describe('Camelot Border Town (4,0) Overhaul', () => {
       `Pre-raid lighting should dim into dusk (got ${preRaidLighting.ambientDarkness})`
     );
     assert.equal(preRaidLighting.ambientTintColor, undefined);
-    const preRaidLampPools = preRaidLighting.staticLightAnchors.filter(
+    const preRaidTorchPools = preRaidLighting.staticLightAnchors.filter(
       (a) => a.color === '#f59e0b' && a.radius === 62
     );
-    assert.equal(preRaidLampPools.length, 0, 'Extinguished Town Lamps must emit zero light pools');
+    assert.equal(preRaidTorchPools.length, 0, 'Extinguished Town Torches must emit zero light pools');
 
     // 3. Countdown hits 0: raid begins & Orc raiders spawn on open avenues
     entitySysMod.updateBorderTownRaidCycle(rooms, state, ctx, 55);
     assert.equal(state.flags.orc_raid_active, true);
-    assert.equal(townLampMod.isTownLampLit(state), false);
+    assert.equal(townTorchMod.isTownTorchLit(state), false);
     const raiders = state.enemies.filter((e) => e.faction === 'orc');
     assert.ok(raiders.length >= 4, `Expected Orc raiders to spawn on raid start, got ${raiders.length}`);
     for (const r of raiders) {
@@ -370,15 +380,15 @@ describe('Camelot Border Town (4,0) Overhaul', () => {
       assert.notEqual(grid[ry]?.[rx], '#', `Raider spawned inside solid wall at (${rx},${ry})`);
     }
 
-    // 4. Raid repelled: countdown resets to next peaceful interval and Town Lamps relight in warm amber
+    // 4. Raid repelled: countdown resets to next peaceful interval and Town Torches relight in warm amber
     state.flags.orc_raid_active = false;
-    state.flags.border_town_raid_countdown_sec = townLampMod.BORDER_TOWN_RAID_INTERVAL_SEC;
-    assert.equal(townLampMod.isTownLampLit(state), true);
+    state.flags.border_town_raid_countdown_sec = townTorchMod.BORDER_TOWN_RAID_INTERVAL_SEC;
+    assert.equal(townTorchMod.isTownTorchLit(state), true);
     const postRaidLighting = effectsMod.resolveRoomLightingProfile(state, grid);
     assert.ok(postRaidLighting.ambientDarkness < 0.5);
     assert.ok(
       postRaidLighting.staticLightAnchors.some((a) => a.color === '#f59e0b' && a.radius === 62),
-      'Town Lamps should automatically relight with warm amber pools after raid victory'
+      'Town Torches should automatically relight with warm amber pools after raid victory'
     );
   });
 
@@ -515,16 +525,16 @@ describe('Camelot Border Town (4,0) Overhaul', () => {
     const set2Raiders = state.enemies.filter((e) => e.faction === 'orc');
     assert.equal(set2Raiders.length, set2Wave1.spawns.length);
 
-    // Verify choosing End Raid from a Set 2 Wave 5 prompt relights lamps and ends raid cleanly
+    // Verify choosing End Raid from a Set 2 Wave 5 prompt relights torches and ends raid cleanly
     entitySysMod.openBorderTownRaidDecisionModal(state, 2);
     tutorialSys.executeContextMenuOption(rooms, state, ctx, 1);
     assert.equal(state.flags.orc_raid_active, false);
     assert.equal(state.flags.border_town_raid_victory, true);
-    assert.equal(state.flags.border_town_raid_countdown_sec, townLampMod.BORDER_TOWN_RAID_INTERVAL_SEC);
-    assert.equal(townLampMod.isTownLampLit(state), true);
+    assert.equal(state.flags.border_town_raid_countdown_sec, townTorchMod.BORDER_TOWN_RAID_INTERVAL_SEC);
+    assert.equal(townTorchMod.isTownTorchLit(state), true);
   });
 
-  it('aborts an active raid cleanly on pilot defeat while keeping earned loot and relighting Town Lamps', () => {
+  it('aborts an active raid cleanly on pilot defeat while keeping earned loot and relighting Town Torches', () => {
     const grid = marketMod.room40BorderTownMarket.grid;
     const rooms = { '4,0': grid };
     const ctx = { say() {} };
@@ -542,12 +552,12 @@ describe('Camelot Border Town (4,0) Overhaul', () => {
     const flaskSlot = state.inventorySlots.find((s) => s.itemId === 'demantoid_flask');
     assert.ok(flaskSlot && flaskSlot.count >= 1, 'Pilot should have banked Wave 1 supply flask');
 
-    // Advance into Wave 2 combat so raiders are active and lamps are extinguished
+    // Advance into Wave 2 combat so raiders are active and torches are extinguished
     entitySysMod.updateBorderTownRaidCycle(rooms, state, ctx, 15);
-    assert.equal(townLampMod.isTownLampLit(state), false);
+    assert.equal(townTorchMod.isTownTorchLit(state), false);
     assert.ok(state.enemies.filter((e) => e.faction === 'orc').length > 0);
 
-    // Pilot falls during Wave 2 -> raid aborts cleanly, keeps earned loot, clears raiders, relights lamps
+    // Pilot falls during Wave 2 -> raid aborts cleanly, keeps earned loot, clears raiders, relights torches
     const aborted = entitySysMod.abortBorderTownRaidOnDefeat(state);
     assert.equal(aborted, true);
     assert.equal(state.flags.orc_raid_active, false);
@@ -558,8 +568,8 @@ describe('Camelot Border Town (4,0) Overhaul', () => {
       state.inventorySlots.find((s) => s.itemId === 'demantoid_flask')?.count >= 1,
       'All already-earned wave flasks must be preserved'
     );
-    assert.equal(state.flags.border_town_raid_countdown_sec, townLampMod.BORDER_TOWN_RAID_INTERVAL_SEC);
-    assert.equal(townLampMod.isTownLampLit(state), true, 'Border Town amber Town Lamps must relight on raid end');
+    assert.equal(state.flags.border_town_raid_countdown_sec, townTorchMod.BORDER_TOWN_RAID_INTERVAL_SEC);
+    assert.equal(townTorchMod.isTownTorchLit(state), true, 'Border Town amber Town Torches must relight on raid end');
   });
 
   it('unlocks manual 5s-warning raid triggers on guards/quartermaster after one raid victory and stops auto-raids once Mire Chieftain Gorgath is defeated', () => {
@@ -637,14 +647,14 @@ describe('Camelot Border Town (4,0) Overhaul', () => {
         `Expected ${roleId} to offer Start Orc Raid option after first raid victory`
       );
 
-      // Selecting the manual trigger immediately snuffs lamps for a 5-second warning, then starts Wave 1
+      // Selecting the manual trigger immediately snuffs torches for a 5-second warning, then starts Wave 1
       tutorialSys.executeContextMenuOption(rooms, watchState, ctx, raidOptIdx);
       assert.equal(watchState.flags.border_town_raid_manual_pending, true);
       assert.equal(
         watchState.flags.border_town_raid_countdown_sec,
-        townLampMod.BORDER_TOWN_MANUAL_RAID_WARNING_SEC
+        townTorchMod.BORDER_TOWN_MANUAL_RAID_WARNING_SEC
       );
-      assert.equal(townLampMod.isTownLampLit(watchState), false, 'Town lamps must snuff out immediately on manual trigger');
+      assert.equal(townTorchMod.isTownTorchLit(watchState), false, 'Town torches must snuff out immediately on manual trigger');
       assert.equal(Boolean(watchState.flags.orc_raid_active), false);
 
       // After 3 seconds: still in 5s manual lead-in with 2s left
@@ -662,7 +672,7 @@ describe('Camelot Border Town (4,0) Overhaul', () => {
       assert.ok(watchState.enemies.filter((e) => e.faction === 'orc').length >= 4);
     }
 
-    // 3. Once Mire Chieftain Gorgath (bog_relic_boss_3) is defeated: auto-raids stop permanently, lamps stay lit
+    // 3. Once Mire Chieftain Gorgath (bog_relic_boss_3) is defeated: auto-raids stop permanently, torches stay lit
     const postGorgathState = createMinimalBorderTownState({
       x: 200,
       y: 200,
@@ -672,14 +682,14 @@ describe('Camelot Border Town (4,0) Overhaul', () => {
       },
       enemies: [makeWatchNpc('npc_garrick', 'Quartermaster Garrick (Militant Guard)', 208, 200)],
     });
-    assert.equal(townLampMod.isBorderTownAutoRaidDisabled(postGorgathState), true);
-    assert.equal(townLampMod.isTownLampLit(postGorgathState), true);
+    assert.equal(townTorchMod.isBorderTownAutoRaidDisabled(postGorgathState), true);
+    assert.equal(townTorchMod.isTownTorchLit(postGorgathState), true);
 
     entitySysMod.updateBorderTownRaidCycle(rooms, postGorgathState, ctx, 300);
     assert.equal(Boolean(postGorgathState.flags.orc_raid_active), false, 'Auto-raids must not trigger after Gorgath is defeated');
-    assert.equal(townLampMod.isTownLampLit(postGorgathState), true, 'Town lamps must stay warmly lit when auto-raids are stopped');
+    assert.equal(townTorchMod.isTownTorchLit(postGorgathState), true, 'Town torches must stay warmly lit when auto-raids are stopped');
 
-    // 4. Even after Gorgath is defeated, guards can still manually trigger raids with the 5-second lamp-snuff warning
+    // 4. Even after Gorgath is defeated, guards can still manually trigger raids with the 5-second torch-snuff warning
     assert.equal(entitySysMod.canTriggerManualBorderTownRaid(postGorgathState), true);
     tutorialSys.executeWorldInteraction(rooms, postGorgathState, ctx);
     const manualIdx = postGorgathState.contextMenu?.options?.findIndex(
@@ -688,16 +698,16 @@ describe('Camelot Border Town (4,0) Overhaul', () => {
     assert.ok(manualIdx !== undefined && manualIdx >= 0, 'Manual raid trigger must remain available after Gorgath is defeated');
     tutorialSys.executeContextMenuOption(rooms, postGorgathState, ctx, manualIdx);
     assert.equal(postGorgathState.flags.border_town_raid_manual_pending, true);
-    assert.equal(townLampMod.isTownLampLit(postGorgathState), false);
+    assert.equal(townTorchMod.isTownTorchLit(postGorgathState), false);
 
     entitySysMod.updateBorderTownRaidCycle(rooms, postGorgathState, ctx, 5);
     assert.equal(postGorgathState.flags.orc_raid_active, true);
     assert.equal(postGorgathState.flags.border_town_raid_manual_pending, false);
 
-    // Concluding the manual raid returns Border Town to peaceful auto-raid-disabled state with lit lamps
+    // Concluding the manual raid returns Border Town to peaceful auto-raid-disabled state with lit torches
     entitySysMod.concludeBorderTownRaidVictory(postGorgathState, ctx);
     assert.equal(postGorgathState.flags.orc_raid_active, false);
-    assert.equal(townLampMod.isTownLampLit(postGorgathState), true);
+    assert.equal(townTorchMod.isTownTorchLit(postGorgathState), true);
     entitySysMod.updateBorderTownRaidCycle(rooms, postGorgathState, ctx, 300);
     assert.equal(postGorgathState.flags.orc_raid_active, false);
   });
@@ -974,6 +984,110 @@ describe('Camelot Border Town (4,0) Overhaul', () => {
     assert.ok(
       guardMinDist <= 24,
       `Expected Militant Guard to path around the Forge wall to intercept the Orc (<= 24px), got ${guardMinDist.toFixed(1)}px`
+    );
+  });
+
+  it('auto-prunes stale Border Town (4,0) and non-L lantern pins on save load while preserving valid Wayfarer Lanterns', () => {
+    const rooms = { '4,0': marketMod.room40BorderTownMarket.grid };
+
+    // 1. Border Town 'T' torch coords must never validate or record as Wayfarer Lantern pins
+    assert.equal(
+      dungeonProgressMod.isValidWayfarerLanternTile('4,0', '4,0', 17, 2, rooms),
+      false,
+      'Border Town torch (T) at (17,2) must not validate as a Wayfarer Lantern'
+    );
+    assert.equal(
+      dungeonProgressMod.isValidWayfarerLanternTile('5,0', '5,0', 3, 5),
+      true,
+      'Cathedral Main Floor (5,0) Wayfarer Lantern (L) at (3,5) must validate'
+    );
+    assert.equal(
+      dungeonProgressMod.isValidWayfarerLanternTile('4,2', '4,2', 3, 5),
+      true,
+      'Cathedral Graveyard (4,2) Wayfarer Lantern (L) at (3,5) must validate'
+    );
+
+    const vestCoords = dungeonProgressMod.getBogMiniDungeonVestibuleLanternCoords();
+    assert.equal(vestCoords.length, 4, 'Expected all 4 Bog Mini-Dungeon exterior vestibule lanterns');
+    const firstVest = vestCoords[0];
+    assert.equal(
+      dungeonProgressMod.isValidWayfarerLanternTile(
+        '-3,-1',
+        firstVest.entryRoomCoord,
+        firstVest.lanternGx,
+        firstVest.lanternGy
+      ),
+      true,
+      'Exterior Bog Mini-Dungeon vestibule Wayfarer Lantern must validate'
+    );
+
+    // 2. Simulate a legacy save containing stale Border Town 4,0 pins + valid Cathedral/vestibule pins
+    const saveState = createMinimalBorderTownState({
+      litLanternPins: {
+        '4,0:L:17,2': {
+          room: '4,0',
+          effectiveRoom: '4,0',
+          tx: 17,
+          ty: 2,
+          label: 'Wayfarer Lantern · Border Town Plaza & Open-Front Dwarf Forge',
+        },
+        '5,0:L:3,5': {
+          room: '5,0',
+          effectiveRoom: '5,0',
+          tx: 3,
+          ty: 5,
+          label: 'Wayfarer Lantern · Cathedral Main Floor',
+        },
+        [`-3,-1:L:${firstVest.lanternGx},${firstVest.lanternGy}`]: {
+          room: '-3,-1',
+          effectiveRoom: firstVest.entryRoomCoord,
+          tx: firstVest.lanternGx,
+          ty: firstVest.lanternGy,
+          label: 'Wayfarer Lantern · Sunken Reliquary Entry',
+        },
+      },
+      litChunkLanterns: {
+        '4,0:L:17,2': true,
+        '4,0:L:22,2': true,
+        '5,0:L:3,5': true,
+        [`-3,-1:L:${firstVest.lanternGx},${firstVest.lanternGy}`]: true,
+      },
+    });
+
+    // Guard against pinning a Border Town torch directly
+    dungeonProgressMod.recordLitLanternPin(saveState, '4,0', '4,0', 22, 2, rooms);
+    assert.equal(saveState.litLanternPins['4,0:L:22,2'], undefined);
+
+    // Reject & prune stale Border Town pin on attempted campfire-to-lantern warp
+    const warpedToStale = worldTransitionsMod.travelToLitLanternFromCampfire(
+      rooms,
+      saveState,
+      '4,0:L:17,2'
+    );
+    assert.equal(warpedToStale, false);
+    assert.equal(saveState.litLanternPins['4,0:L:17,2'], undefined);
+
+    // Save with stale Border Town entries restored, then reload via loadOrionGame to confirm auto-pruning
+    saveState.litLanternPins['4,0:L:17,2'] = {
+      room: '4,0',
+      effectiveRoom: '4,0',
+      tx: 17,
+      ty: 2,
+      label: 'Wayfarer Lantern · Border Town Plaza & Open-Front Dwarf Forge',
+    };
+    playerSys.saveOrionGame(saveState);
+
+    const reloaded = playerSys.createInitialOrionState();
+    const loadedOk = playerSys.loadOrionGame(reloaded);
+    assert.equal(loadedOk, true);
+    assert.equal(reloaded.litLanternPins['4,0:L:17,2'], undefined, 'Stale Border Town pin must be auto-pruned on load');
+    assert.equal(reloaded.litLanternPins['4,0:L:22,2'], undefined, 'Legacy Border Town chunk lantern must not hydrate into a pin');
+    assert.equal(reloaded.litChunkLanterns['4,0:L:17,2'], undefined, 'Stale Border Town litChunkLanterns key must be pruned');
+    assert.equal(reloaded.litChunkLanterns['4,0:L:22,2'], undefined, 'Stale Border Town litChunkLanterns key must be pruned');
+    assert.ok(reloaded.litLanternPins['5,0:L:3,5'], 'Valid Cathedral Wayfarer Lantern pin must survive load');
+    assert.ok(
+      reloaded.litLanternPins[`-3,-1:L:${firstVest.lanternGx},${firstVest.lanternGy}`],
+      'Valid Bog Mini-Dungeon exterior vestibule Wayfarer Lantern pin must survive load'
     );
   });
 });

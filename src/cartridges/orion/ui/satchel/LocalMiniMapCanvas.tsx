@@ -29,7 +29,11 @@ import {
   isRoomCacheLooted,
 } from '../../systems';
 import { isBossArenaLootHidden } from '../../systems/world/bossFlameQueries';
-import { resolveLanternLocationBounds } from '../../systems/world/dungeonProgressSystem';
+import {
+  getAllPreservedLocationPins,
+  isValidWayfarerLanternTile,
+  resolveLanternLocationBounds,
+} from '../../systems/world/dungeonProgressSystem';
 import { ORION_TUTORIAL_ROOMS } from '../../systems/world/roomLoader';
 import { OrionDir, OrionState } from '../../types';
 
@@ -480,10 +484,10 @@ export const LocalMiniMapCanvas: React.FC<LocalMiniMapCanvasProps> = ({ state })
         };
         const { baseTx, baseTy, cellCols, cellRows } = rect;
         const cellExplored = state.exploredTiles?.[cell.coord] || {};
-        const cellHasLitLanternPin = Object.values(state.litLanternPins || {}).some(
+        const cellHasPreservedPin = getAllPreservedLocationPins(state).some(
           (pin) => pin.room === cell.coord || pin.effectiveRoom === cell.coord
         );
-        let cellHasExplored = cell.coord === state.room || cellHasLitLanternPin;
+        let cellHasExplored = cell.coord === state.room || cellHasPreservedPin;
 
         if (cellGrid) {
           for (let ly = 0; ly < cellRows; ly++) {
@@ -494,7 +498,7 @@ export const LocalMiniMapCanvas: React.FC<LocalMiniMapCanvasProps> = ({ state })
               if (fty < rows && ftx < cols) {
                 rowChars[fty][ftx] = line[lx] || '.';
               }
-              if (cellExplored[`${lx},${ly}`] || borderTownFloorDef || cellHasLitLanternPin) {
+              if (cellExplored[`${lx},${ly}`] || borderTownFloorDef || cellHasPreservedPin) {
                 merged[`${ftx},${fty}`] = true;
                 cellHasExplored = true;
               }
@@ -592,8 +596,8 @@ export const LocalMiniMapCanvas: React.FC<LocalMiniMapCanvasProps> = ({ state })
         }
       }
     }
-    // Permanently reveal the entire location for every lit Wayfarer Lantern pinned in this room
-    const roomLitPins = Object.values(state.litLanternPins || {}).filter(
+    // Permanently reveal the entire location for every verified lit Wayfarer Lantern and lighted Campfire pinned in this room
+    const roomLitPins = getAllPreservedLocationPins(state, rooms || undefined).filter(
       (pin) => pin.room === state.room
     );
     for (const pin of roomLitPins) {
@@ -631,6 +635,7 @@ export const LocalMiniMapCanvas: React.FC<LocalMiniMapCanvasProps> = ({ state })
     const landmarks: DiscoveredLandmarkMarker[] = [];
     const seenGateCategories = new Set<string>();
     const seenLanternCoords = new Set<string>();
+    const seenCampfireCoords = new Set<string>();
     let exploredCount = 0;
 
     if (roomGrid) {
@@ -658,13 +663,28 @@ export const LocalMiniMapCanvas: React.FC<LocalMiniMapCanvasProps> = ({ state })
           if (lm.category === 'lantern') {
             seenLanternCoords.add(`${tx},${ty}`);
           }
+          if (lm.category === 'campfire') {
+            seenCampfireCoords.add(`${tx},${ty}`);
+          }
           landmarks.push(lm);
         }
       }
     }
 
-    // Guarantee every permanently lit Wayfarer Lantern pin renders on the mini-map even if its chunk was refreshed
-    for (const pin of roomLitPins) {
+    // Guarantee every verified permanently lit Wayfarer Lantern pin renders strictly as a cyan Lantern marker
+    const roomLitLanternPins = Object.values(state.litLanternPins || {}).filter(
+      (pin) =>
+        Boolean(pin) &&
+        pin.room === state.room &&
+        isValidWayfarerLanternTile(
+          pin.room,
+          pin.effectiveRoom || pin.room,
+          pin.tx,
+          pin.ty,
+          rooms || undefined
+        )
+    );
+    for (const pin of roomLitLanternPins) {
       if (pin.tx < 0 || pin.tx >= cols || pin.ty < 0 || pin.ty >= rows) continue;
       const coordKey = `${pin.tx},${pin.ty}`;
       if (seenLanternCoords.has(coordKey)) continue;
@@ -678,6 +698,27 @@ export const LocalMiniMapCanvas: React.FC<LocalMiniMapCanvasProps> = ({ state })
         category: 'lantern',
         statusLabel: 'Visited Marker (Lit)',
         color: '#22d3ee',
+      });
+    }
+
+    // Guarantee every permanently lighted Campfire pin renders strictly as an amber Campfire marker (never as a Lantern)
+    const roomLitCampfirePins = Object.values(state.litCampfirePins || {}).filter(
+      (pin) => pin.room === state.room
+    );
+    for (const pin of roomLitCampfirePins) {
+      if (pin.tx < 0 || pin.tx >= cols || pin.ty < 0 || pin.ty >= rows) continue;
+      const coordKey = `${pin.tx},${pin.ty}`;
+      if (seenCampfireCoords.has(coordKey)) continue;
+      seenCampfireCoords.add(coordKey);
+      landmarks.push({
+        id: `lm:A:${pin.effectiveRoom}:${pin.tx},${pin.ty}`,
+        char: 'A',
+        tx: pin.tx,
+        ty: pin.ty,
+        label: formatOrionLoreLabel(pin.label || 'Waystation Hearth', devMode),
+        category: 'campfire',
+        statusLabel: 'Hearth Kindled',
+        color: '#f59e0b',
       });
     }
 
@@ -857,6 +898,7 @@ export const LocalMiniMapCanvas: React.FC<LocalMiniMapCanvasProps> = ({ state })
     state.unlockedGates,
     state.litChunkLanterns,
     state.litLanternPins,
+    state.litCampfirePins,
     state.activeShrineAnchor,
     roomGrid,
     cols,

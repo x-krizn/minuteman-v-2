@@ -32,8 +32,8 @@ import { isLanternTileLit } from '../../database/world/global/biomes/general/til
 import { isShrineTileActive } from '../../database/world/global/biomes/general/tiles/poe_shrine';
 import {
   isBorderTownRaidImminent,
-  isTownLampLit,
-} from '../../database/world/global/biomes/general/tiles/town_lamp';
+  isTownTorchLit,
+} from '../../database/world/global/biomes/general/tiles/town_torch';
 import {
   AetherCardinalDir,
   BiomeDefinition,
@@ -1857,7 +1857,7 @@ export function resolveRoomLightingProfile(
           }
         } else if (ch === 'T') {
           // Non-Poe Town Torches cast a warm amber pool when lit and go dark during raids, pre-raid warnings, or Æther Fog
-          if (isTownLampLit(state)) {
+          if (isTownTorchLit(state)) {
             staticLightAnchors.push({
               x: cx,
               y: cy,
@@ -2770,7 +2770,7 @@ export function drawDynamicLightingAndBloomPass(
         const cy = ty * TILE_SIZE + 8;
 
         if (ch === 'T') {
-          if (isTownLampLit(state)) {
+          if (isTownTorchLit(state)) {
             lights.push({
               x: cx,
               y: cy - 6,

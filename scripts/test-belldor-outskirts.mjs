@@ -14,6 +14,12 @@ let roomLoaderMod;
 let dungeonProgressMod;
 let playerSysMod;
 let chunkStreamMod;
+let worldDbMod;
+let worldRendererMod;
+let stairPrefabsMod;
+let bogMiniDungeonsMod;
+let worldTransitionsMod;
+let tutorialSysMod;
 
 before(async () => {
   viteServer = await createServer({
@@ -34,6 +40,22 @@ before(async () => {
   playerSysMod = await viteServer.ssrLoadModule('/src/cartridges/orion/systems/playerSystem.ts');
   chunkStreamMod = await viteServer.ssrLoadModule(
     '/src/cartridges/orion/systems/world/chunkStreamingSystem.ts'
+  );
+  worldDbMod = await viteServer.ssrLoadModule('/src/cartridges/orion/database/world/index.ts');
+  worldRendererMod = await viteServer.ssrLoadModule(
+    '/src/cartridges/orion/systems/render/worldRenderer.ts'
+  );
+  stairPrefabsMod = await viteServer.ssrLoadModule(
+    '/src/cartridges/orion/database/world/global/volumetricStairPrefabs.ts'
+  );
+  bogMiniDungeonsMod = await viteServer.ssrLoadModule(
+    '/src/cartridges/orion/database/world/overworld/belldor/outskirts/the_bog/map_bog_mini_dungeons.ts'
+  );
+  worldTransitionsMod = await viteServer.ssrLoadModule(
+    '/src/cartridges/orion/systems/world/worldTransitions.ts'
+  );
+  tutorialSysMod = await viteServer.ssrLoadModule(
+    '/src/cartridges/orion/systems/world/tutorialSystem.ts'
   );
 });
 
@@ -351,3 +373,639 @@ describe('Gated Rooms, Dungeon Descents & Legacy Save Safety', () => {
     assert.equal(relocatedAgain, false, 'Central Spawn (-3,0) must be dry, walkable ground');
   });
 });
+
+describe('Volumetric Stair Prefabs, Tileset Mapping, Diagonal Slide & Pitfall Recovery', () => {
+  it('registers "/" (volumetric_stair) in the Master ASCII Registry with zero tile collisions', () => {
+    assert.equal(
+      worldDbMod.TILE_CHAR_COLLISIONS.length,
+      0,
+      `Expected zero ASCII tile collisions, found: ${worldDbMod.TILE_CHAR_COLLISIONS.join('; ')}`
+    );
+    const master = worldDbMod.getMasterAsciiCharacterRegistry();
+    const stairCollisions = master.collisions.filter(
+      (msg) => msg.includes("'/'") || msg.includes('volumetric_stair')
+    );
+    assert.equal(stairCollisions.length, 0);
+    const stairTile = worldDbMod.getTileDefinition('/', 'belldor_bog');
+    assert.equal(stairTile.id, 'volumetric_stair');
+    assert.equal(stairTile.solid, false);
+    assert.equal(stairTile.isStair, true);
+  });
+
+  it('maps "/" directly to existing Bog tileset stone & overworld stair slices', () => {
+    const bogBiome = worldDbMod.getBiomeDefinition('belldor_bog');
+    const stoneNorthRoom = [
+      ';;;;;',
+      ';#/#;',
+      ';#/#;',
+      ';;;;;',
+    ];
+    const stoneSlice = worldRendererMod.resolveVolumetricStairTileSlice(
+      stoneNorthRoom,
+      2,
+      1,
+      bogBiome
+    );
+    assert.equal(stoneSlice.clusterAtlasId, 'bogTiles_14_11');
+
+    const overworldNorthRoom = [
+      '.....',
+      '.#/#.',
+      '.#/#.',
+      '.....',
+    ];
+    const overworldSlice = worldRendererMod.resolveVolumetricStairTileSlice(
+      overworldNorthRoom,
+      2,
+      1,
+      bogBiome
+    );
+    assert.equal(overworldSlice.clusterAtlasId, 'bogTiles_14_14');
+
+    const stoneHorizontalRoom = [
+      ';####;',
+      ';;//;;',
+      ';####;',
+    ];
+    const westFacing = worldRendererMod.resolveVolumetricStairTileSlice(
+      stoneHorizontalRoom,
+      2,
+      1,
+      bogBiome
+    );
+    const eastFacing = worldRendererMod.resolveVolumetricStairTileSlice(
+      stoneHorizontalRoom,
+      3,
+      1,
+      bogBiome
+    );
+    assert.equal(westFacing.clusterAtlasId, 'bogTiles_15_10');
+    assert.equal(eastFacing.clusterAtlasId, 'bogTiles_15_12');
+
+    const overworldHorizontalRoom = [
+      '.####.',
+      '..//..',
+      '.####.',
+    ];
+    assert.equal(
+      worldRendererMod.resolveVolumetricStairTileSlice(overworldHorizontalRoom, 2, 1, bogBiome)
+        .clusterAtlasId,
+      'bogTiles_15_13'
+    );
+    assert.equal(
+      worldRendererMod.resolveVolumetricStairTileSlice(overworldHorizontalRoom, 3, 1, bogBiome)
+        .clusterAtlasId,
+      'bogTiles_15_15'
+    );
+  });
+
+  it('includes all 21 canonical Volumetric Stair Prefabs and passes doorway connectivity at 16x12 and 24x18', () => {
+    const ids = Object.keys(stairPrefabsMod.VOLUMETRIC_STAIR_PREFAB_CATALOG);
+    assert.equal(ids.length, 21, `Expected 21 volumetric stair prefabs, found ${ids.length}`);
+
+    for (const prefabId of ids) {
+      const grid16 = stairPrefabsMod.assembleRoomFromStairPrefab(prefabId, {
+        cols: 16,
+        rows: 12,
+        openDirs: ['N', 'S'],
+        floorChar: ';',
+      });
+      assert.equal(grid16.length, 12);
+      assert.equal(grid16[0].length, 16);
+      assert.ok(
+        grid16.some((row) => row.includes('/')),
+        `Assembled 16x12 room for ${prefabId} must contain '/' volumetric stairs`
+      );
+      assert.equal(
+        stairPrefabsMod.verifyPrefabRoomDoorConnectivity(grid16, ['N', 'S']),
+        true,
+        `16x12 room for ${prefabId} failed N-S doorway connectivity`
+      );
+
+      const grid24 = stairPrefabsMod.assembleRoomFromStairPrefab(prefabId, {
+        cols: 24,
+        rows: 18,
+        openDirs: ['N', 'S', 'E', 'W'],
+        floorChar: ':',
+      });
+      assert.equal(grid24.length, 18);
+      assert.equal(grid24[0].length, 24);
+      assert.equal(
+        stairPrefabsMod.verifyPrefabRoomDoorConnectivity(grid24, ['N', 'S', 'E', 'W']),
+        true,
+        `24x18 room for ${prefabId} failed 4-way doorway connectivity`
+      );
+    }
+  });
+
+  it('upgrades Bog overworld corridors and mini-dungeon rooms with connected volumetric stair geometry', () => {
+    const stairCorridors = constantsMod.SET_PATH_CORRIDOR_CHUNKS.filter((c) => Boolean(c.stairPrefab));
+    assert.ok(
+      stairCorridors.length >= 12,
+      `Expected >= 12 Bog corridor chunks using Ex. 1–3 stair prefabs, got ${stairCorridors.length}`
+    );
+
+    const upgradedMiniDungeonIds = [
+      'bog_orc_d2',
+      'bog_orc_d3',
+      'bog_orc_d5',
+      'bog_orc_d6',
+      'bog_perc_d3',
+      'bog_perc_d4',
+      'bog_perc_d5',
+      'bog_tris_d2',
+      'bog_tris_d3',
+      'bog_tris_d4',
+      'bog_tris_d5',
+      'bog_bors_d2',
+      'bog_bors_d3',
+      'bog_bors_d4',
+      'bog_bors_d5',
+    ];
+    for (const coord of upgradedMiniDungeonIds) {
+      const room = bogMiniDungeonsMod.BOG_MINI_DUNGEON_EXTENSION_ROOMS.find(
+        (r) => r.coord === coord
+      );
+      assert.ok(room, `Missing Bog mini-dungeon room ${coord}`);
+      assert.ok(
+        room.grid.some((row) => row.includes('/')),
+        `Mini-dungeon room ${coord} must contain '/' volumetric stairs`
+      );
+      const doors = Object.keys(room.routes || {}).filter((d) =>
+        ['N', 'S', 'E', 'W'].includes(d)
+      );
+      assert.equal(
+        stairPrefabsMod.verifyPrefabRoomDoorConnectivity(room.grid, doors),
+        true,
+        `Mini-dungeon room ${coord} failed doorway connectivity for [${doors.join(',')}]`
+      );
+    }
+  });
+
+  it('slides cleanly up an Ex. 1 diagonal volumetric stair without snagging on sawtooth "#" edges', () => {
+    const roomGrid = stairPrefabsMod.buildCorridorChunkFromStairPrefab('ex1_diagonal', {
+      floorChar: '.',
+    });
+    const state = playerSysMod.createInitialOrionState();
+    state.room = 'test_ex1';
+    state.biomeId = 'belldor_bog';
+    const rooms = { test_ex1: roomGrid };
+
+    // Locate the bottom-most '/' stair cell to start climbing upward with pure North input
+    let startTx = 4;
+    let startTy = roomGrid.length - 2;
+    for (let y = roomGrid.length - 1; y >= 0; y--) {
+      const idx = roomGrid[y].indexOf('/');
+      if (idx !== -1) {
+        startTx = idx;
+        startTy = y;
+        break;
+      }
+    }
+
+    let px = startTx * constantsMod.TILE_SIZE + constantsMod.TILE_SIZE * 0.5;
+    let py = startTy * constantsMod.TILE_SIZE + constantsMod.TILE_SIZE * 0.5;
+    const initialY = py;
+    const initialX = px;
+
+    for (let step = 0; step < 64; step++) {
+      const next = playerSysMod.moveEntityWithStairSlide(rooms, state, px, py, 0, 0, -2.0, 4);
+      px = next.x;
+      py = next.y;
+    }
+
+    assert.ok(
+      initialY - py >= constantsMod.TILE_SIZE * 4.0,
+      `Expected player to climb >= 4.0 tiles up Ex. 1 stair under pure vertical input, climbed ${((initialY - py) / constantsMod.TILE_SIZE).toFixed(2)} tiles`
+    );
+    assert.ok(
+      Math.abs(px - initialX) >= 4,
+      'Expected diagonal corner-slide to guide player laterally along the sawtooth stair lane'
+    );
+  });
+
+  it('recovers from an Ex. 3 fall-hazard chasm pitfall at the nearest dry landing with 20% integrity damage', () => {
+    const ex3Grid = stairPrefabsMod.buildCorridorChunkFromStairPrefab('ex3_fall_hazard', {
+      floorChar: ';',
+    });
+    const state = playerSysMod.createInitialOrionState();
+    state.room = 'test_ex3';
+    state.biomeId = 'belldor_bog';
+    state.frame.maxIntegrity = 200;
+    state.frame.integrity = 200;
+    state.isFallingIntoPit = true;
+    state.z = -36;
+    state.vz = -120;
+
+    // Locate a safe '/' stair cell and an adjacent '_' chasm cell
+    let safeTx = 4;
+    let safeTy = 4;
+    let chasmTx = 5;
+    let chasmTy = 4;
+    for (let y = 0; y < ex3Grid.length; y++) {
+      for (let x = 0; x < ex3Grid[y].length; x++) {
+        if (ex3Grid[y][x] === '/') {
+          safeTx = x;
+          safeTy = y;
+        }
+        if (ex3Grid[y][x] === '_') {
+          chasmTx = x;
+          chasmTy = y;
+        }
+      }
+    }
+
+    const landingX = safeTx * constantsMod.TILE_SIZE + constantsMod.TILE_SIZE * 0.5;
+    const landingY = safeTy * constantsMod.TILE_SIZE + constantsMod.TILE_SIZE * 0.5;
+    state.lastSafeLandingPos = { room: 'test_ex3', x: landingX, y: landingY };
+    state.x = chasmTx * constantsMod.TILE_SIZE + constantsMod.TILE_SIZE * 0.5;
+    state.y = chasmTy * constantsMod.TILE_SIZE + constantsMod.TILE_SIZE * 0.5;
+
+    const rooms = { test_ex3: ex3Grid };
+    const combatCtx = {
+      spawnParticles: () => {},
+      spawnFloatingText: () => {},
+    };
+
+    playerSysMod.updatePlayerSystem(
+      { up: false, down: false, left: false, right: false, a: false, b: false, x: false, y: false, l: false, r: false },
+      rooms,
+      state,
+      combatCtx,
+      0.016
+    );
+
+    assert.equal(state.isFallingIntoPit, false, 'Pitfall flag should clear after landing recovery');
+    assert.equal(state.z, 0, 'Pilot Z should reset to ground level');
+    assert.equal(
+      state.frame.integrity,
+      160,
+      'Expected exactly 20% Max Integrity (40) pitfall damage on 200 Max Integrity frame'
+    );
+    assert.equal(state.x, landingX, 'Pilot should respawn at recorded safe landing X');
+    assert.equal(state.y, landingY, 'Pilot should respawn at recorded safe landing Y');
+    assert.ok(state.dashIFrameTimer >= 1.0, 'Pilot should gain brief recovery invulnerability frames');
+  });
+});
+
+describe('Campfire <-> Lantern Non-Resting Travel, Lighted Campfire Map Preservation & Bog Stair Budget', () => {
+  const createMutableRooms = () =>
+    Object.fromEntries(
+      Object.entries(roomLoaderMod.ORION_TUTORIAL_ROOMS).map(([k, grid]) => [k, [...grid]])
+    );
+
+  it('supports two-way Campfire <-> Lantern travel via Planet Map without healing or resetting enemies', () => {
+    const rooms = createMutableRooms();
+    const state = playerSysMod.createInitialOrionState();
+    state.room = constantsMod.SUNKEN_BOG_EXPANSE_ROOM_ID;
+    state.flags.first_campfire_found = true;
+    state.flags.first_campfire_lit = true;
+    state.flags.campfire_unlocked = true;
+
+    // Position the pilot beside the Bog Campfire (0,0) in unified Bog Expanse coordinates
+    const bogCampPlacement = constantsMod.UNIFIED_BOG_ROOM_PLACEMENTS.find(
+      (p) => p.roomCoord === '0,0'
+    );
+    assert.ok(bogCampPlacement, 'Expected Bog Campfire placement for 0,0');
+    const campGrid = rooms['0,0'];
+    let campLocalTx = 5;
+    let campLocalTy = 4;
+    for (let y = 0; y < campGrid.length; y++) {
+      const idx = campGrid[y].indexOf('A');
+      if (idx !== -1) {
+        campLocalTx = idx;
+        campLocalTy = y;
+        break;
+      }
+    }
+    const campUnifiedPx = constantsMod.convertBogRoomPosToUnifiedPx(
+      '0,0',
+      campLocalTx * constantsMod.TILE_SIZE + 8,
+      campLocalTy * constantsMod.TILE_SIZE + 8,
+      campGrid[0].length,
+      campGrid.length
+    );
+    const campUnifiedTx = Math.floor(campUnifiedPx.x / constantsMod.TILE_SIZE);
+    const campUnifiedTy = Math.floor(campUnifiedPx.y / constantsMod.TILE_SIZE);
+    state.x = (campUnifiedTx - 1) * constantsMod.TILE_SIZE + 8;
+    state.y = campUnifiedTy * constantsMod.TILE_SIZE + 8;
+    state.dir = 'E';
+    chunkStreamMod.updateChunkedRoomStreaming(rooms, state);
+
+    // Light the real Wayfarer Lantern in Bog Path Lantern Clearing (0,-2) inside the Bog Expanse
+    const lanternClearingPlacement = constantsMod.UNIFIED_BOG_ROOM_PLACEMENTS.find(
+      (p) => p.roomCoord === '0,-2'
+    );
+    assert.ok(lanternClearingPlacement, 'Expected Bog Path Lantern Clearing placement for 0,-2');
+    const lanternClearingGrid = rooms['0,-2'];
+    let lanternLocalTx = -1;
+    let lanternLocalTy = -1;
+    for (let y = 0; y < lanternClearingGrid.length; y++) {
+      const idx = lanternClearingGrid[y].indexOf('L');
+      if (idx !== -1) {
+        lanternLocalTx = idx;
+        lanternLocalTy = y;
+        break;
+      }
+    }
+    assert.ok(
+      lanternLocalTx >= 0 && lanternLocalTy >= 0,
+      'Expected Bog Path Lantern Clearing (0,-2) to contain a canonical L tile'
+    );
+    const lanternUnifiedPx = constantsMod.convertBogRoomPosToUnifiedPx(
+      '0,-2',
+      lanternLocalTx * constantsMod.TILE_SIZE + 8,
+      lanternLocalTy * constantsMod.TILE_SIZE + 8,
+      lanternClearingGrid[0].length,
+      lanternClearingGrid.length
+    );
+    const lanternUnifiedTx = Math.floor(lanternUnifiedPx.x / constantsMod.TILE_SIZE);
+    const lanternUnifiedTy = Math.floor(lanternUnifiedPx.y / constantsMod.TILE_SIZE);
+
+    dungeonProgressMod.recordLitLanternPin(
+      state,
+      constantsMod.SUNKEN_BOG_EXPANSE_ROOM_ID,
+      '0,-2',
+      lanternUnifiedTx,
+      lanternUnifiedTy,
+      rooms
+    );
+    const pinKey = `${constantsMod.SUNKEN_BOG_EXPANSE_ROOM_ID}:L:${lanternUnifiedTx},${lanternUnifiedTy}`;
+    assert.ok(state.litLanternPins?.[pinKey], 'Expected lit lantern pin to be recorded');
+
+    // Damage the pilot, add heat, and seed an active injured enemy + hibernated chunk record
+    state.frame.maxIntegrity = 200;
+    state.frame.integrity = 112;
+    state.frame.armor = 25;
+    state.heat = 63;
+    const sentinelEnemyId = 'test_persistent_crawler';
+    state.enemies = [
+      {
+        id: sentinelEnemyId,
+        type: 'bog_crawler',
+        name: 'Bog Crawler',
+        faction: 'hostile',
+        x: state.x + 24,
+        y: state.y,
+        vx: 0,
+        vy: 0,
+        hp: 17,
+        maxHp: 50,
+        state: 'idle',
+        facing: 'left',
+      },
+    ];
+    state.hibernatedChunkEnemies = {
+      '20,20': [
+        {
+          id: 'hibernated_guard',
+          type: 'orc_warrior',
+          name: 'Orc Raider',
+          faction: 'orc',
+          x: 20 * 160 + 40,
+          y: 20 * 144 + 40,
+          vx: 0,
+          vy: 0,
+          hp: 21,
+          maxHp: 80,
+          state: 'idle',
+          facing: 'down',
+        },
+      ],
+    };
+
+    const messages = [];
+    const ctx = {
+      say: (m) => messages.push(m),
+      spawnParticles: () => {},
+      spawnFloatingText: () => {},
+    };
+
+    // Open the Campfire context menu -> verify lantern travel moved to Planet Map (no redundant submenu)
+    const openedCampfireMenu = tutorialSysMod.executeWorldInteraction(rooms, state, ctx);
+    assert.equal(openedCampfireMenu, true, 'Expected Campfire context menu to open');
+    assert.equal(
+      state.contextMenu?.options.some((o) => o.id === 'campfire_open_lantern_list'),
+      false,
+      'Campfire context menu must NOT expose a redundant lantern submenu once integrated into Planet Map'
+    );
+    const planetMapIdx = state.contextMenu?.options.findIndex(
+      (o) => o.id === 'world_map_campfire'
+    );
+    assert.ok(planetMapIdx >= 0, 'Expected Open Planet Map (Travel) option in Campfire menu');
+    tutorialSysMod.executeContextMenuOption(rooms, state, ctx, planetMapIdx);
+    assert.equal(state.worldMapModalMode, 'campfire', 'Expected Planet Map modal to open');
+
+    // Trigger non-resting Lantern travel from the Planet Map modal
+    const warpedToLantern = worldTransitionsMod.travelToLitLanternFromCampfire(
+      rooms,
+      state,
+      pinKey,
+      ctx
+    );
+    assert.equal(warpedToLantern, true, 'Expected Campfire Planet Map -> Lantern warp to succeed');
+
+    // Pilot must arrive near the target lantern with HP, armor, heat, and hibernated enemies preserved
+    const lanternPxX = lanternUnifiedTx * constantsMod.TILE_SIZE + 8;
+    const lanternPxY = lanternUnifiedTy * constantsMod.TILE_SIZE + 8;
+    const distToLantern = Math.hypot(state.x - lanternPxX, state.y - lanternPxY);
+    assert.ok(
+      distToLantern <= constantsMod.TILE_SIZE * 3,
+      `Expected pilot within 3 tiles of target lantern, got ${(distToLantern / constantsMod.TILE_SIZE).toFixed(2)} tiles`
+    );
+    assert.equal(state.frame.integrity, 112, 'Campfire -> Lantern warp must NOT heal frame integrity');
+    assert.equal(state.frame.armor, 25, 'Campfire -> Lantern warp must NOT restore armor');
+    assert.equal(state.heat, 63, 'Campfire -> Lantern warp must NOT vent heat');
+    assert.ok(
+      state.hibernatedChunkEnemies?.['20,20']?.[0]?.hp === 21,
+      'Campfire -> Lantern warp must NOT reset hibernated world enemies'
+    );
+    assert.equal(
+      state.spawnAnchor?.room,
+      constantsMod.SUNKEN_BOG_EXPANSE_ROOM_ID,
+      'Departed Campfire should be saved as spawnAnchor for Lantern return'
+    );
+    assert.ok(
+      Object.keys(state.litCampfirePins || {}).length >= 1,
+      'Departed Campfire should be pinned in litCampfirePins'
+    );
+
+    // Return to last Campfire from the Lantern — must also NOT heal or reset enemies
+    const returnedToCampfire = worldTransitionsMod.returnToLastCampfireViaLantern(rooms, state, ctx);
+    assert.equal(returnedToCampfire, true, 'Expected Lantern -> Last Campfire return to succeed');
+    const distToCamp = Math.hypot(
+      state.x - (campUnifiedTx * constantsMod.TILE_SIZE + 8),
+      state.y - (campUnifiedTy * constantsMod.TILE_SIZE + 8)
+    );
+    assert.ok(
+      distToCamp <= constantsMod.TILE_SIZE * 4,
+      `Expected pilot to return near last Campfire, got ${(distToCamp / constantsMod.TILE_SIZE).toFixed(2)} tiles`
+    );
+    assert.equal(state.frame.integrity, 112, 'Lantern -> Campfire return must NOT heal frame integrity');
+    assert.equal(state.frame.armor, 25, 'Lantern -> Campfire return must NOT restore armor');
+    assert.equal(state.heat, 63, 'Lantern -> Campfire return must NOT vent heat');
+    assert.ok(
+      state.hibernatedChunkEnemies?.['20,20']?.[0]?.hp === 21,
+      'Lantern -> Campfire return must NOT reset hibernated world enemies'
+    );
+  });
+
+  it('permanently preserves lighted Campfire locations on the Local Mini-Map across resets and legacy saves', () => {
+    const rooms = createMutableRooms();
+    const state = playerSysMod.createInitialOrionState();
+    state.room = constantsMod.SUNKEN_BOG_EXPANSE_ROOM_ID;
+    state.flags.first_campfire_lit = true;
+    state.discoveredWaystations = ['ws_bog_first_campfire', 'ws_border_town_market'];
+
+    // Retroactive hydration from legacy save flags/discoveredWaystations
+    dungeonProgressMod.hydrateLitCampfirePinsFromState(state);
+    const campPins = Object.values(state.litCampfirePins || {});
+    assert.ok(
+      campPins.some((p) => p.effectiveRoom === '0,0'),
+      'Expected hydration to pin Bog Campfire (0,0) when first_campfire_lit is set'
+    );
+    assert.ok(
+      campPins.some((p) => p.effectiveRoom === '4,0'),
+      'Expected hydration to pin Border Town Campfire (4,0) from discoveredWaystations'
+    );
+
+    // Verify full Bog Campfire room placement tiles are explored & survive world regeneration + death reset
+    const bogCampPlacement = constantsMod.UNIFIED_BOG_ROOM_PLACEMENTS.find(
+      (p) => p.roomCoord === '0,0'
+    );
+    const campSampleKey = `${bogCampPlacement.startCx * constantsMod.CHUNK_COLS + 2},${bogCampPlacement.startCy * constantsMod.CHUNK_ROWS + 2}`;
+    assert.ok(
+      state.exploredTiles?.[constantsMod.SUNKEN_BOG_EXPANSE_ROOM_ID]?.[campSampleKey],
+      'Expected entire Bog Campfire sector to be marked explored upon pinning'
+    );
+
+    chunkStreamMod.regenerateWorldEnemiesAndOffPathTiles(rooms, state);
+    assert.ok(
+      Object.values(state.litCampfirePins || {}).some((p) => p.effectiveRoom === '0,0'),
+      'litCampfirePins must survive regenerateWorldEnemiesAndOffPathTiles'
+    );
+    assert.ok(
+      state.exploredTiles?.[constantsMod.SUNKEN_BOG_EXPANSE_ROOM_ID]?.[campSampleKey],
+      'Lighted Campfire explored sector must survive world regeneration'
+    );
+
+    worldTransitionsMod.resetAllDungeonsOnDeath(rooms, state);
+    assert.ok(
+      Object.values(state.litCampfirePins || {}).some((p) => p.effectiveRoom === '0,0'),
+      'litCampfirePins must survive resetAllDungeonsOnDeath'
+    );
+    assert.ok(
+      dungeonProgressMod.getAllPreservedLocationPins(state).some((p) => p.effectiveRoom === '0,0'),
+      'getAllPreservedLocationPins must include lighted Campfire pins'
+    );
+  });
+
+  it('caps plain volumetric stair chunks to 1 per Bog corridor set, allowing extras only with enemy spawns or hidden loot', () => {
+    const setsById = new Map();
+    for (const c of constantsMod.SET_PATH_CORRIDOR_CHUNKS) {
+      const setId = c.corridorSetId || c.title;
+      if (!setsById.has(setId)) setsById.set(setId, []);
+      setsById.get(setId).push(c);
+    }
+
+    let setsWithExtraEncounterOrLootStairs = 0;
+    for (const [setId, chunks] of setsById.entries()) {
+      const stairChunks = chunks.filter((c) => Boolean(c.stairPrefab));
+      if (stairChunks.length === 0) continue;
+
+      const plainStairChunks = stairChunks.filter(
+        (c) => !c.stairEnemySpawn && !c.stairHiddenLoot
+      );
+      assert.ok(
+        plainStairChunks.length <= 1,
+        `Corridor set "${setId}" has ${plainStairChunks.length} plain stair chunks (max 1 allowed without enemy spawn or hidden loot)`
+      );
+      if (stairChunks.length > 1) {
+        setsWithExtraEncounterOrLootStairs++;
+      }
+    }
+
+    assert.ok(
+      setsWithExtraEncounterOrLootStairs >= 2,
+      `Expected curated multi-stair encounter/loot corridor sets (>= 2), found ${setsWithExtraEncounterOrLootStairs}`
+    );
+
+    // Verify a hidden-loot stair chunk stamps 'C' onto the streamed chunk grid
+    const lootStairChunk = constantsMod.SET_PATH_CORRIDOR_CHUNKS.find(
+      (c) => Boolean(c.stairPrefab) && c.stairHiddenLoot === 'C'
+    );
+    assert.ok(lootStairChunk, 'Expected at least one Bog stair chunk with stairHiddenLoot === "C"');
+
+    const rooms = createMutableRooms();
+    const state = playerSysMod.createInitialOrionState();
+    state.room = constantsMod.SUNKEN_BOG_EXPANSE_ROOM_ID;
+    state.x = (lootStairChunk.cx * constantsMod.CHUNK_COLS + 5) * constantsMod.TILE_SIZE;
+    state.y = (lootStairChunk.cy * constantsMod.CHUNK_ROWS + 4) * constantsMod.TILE_SIZE;
+    chunkStreamMod.updateChunkedRoomStreaming(rooms, state);
+
+    const expanseGrid = rooms[constantsMod.SUNKEN_BOG_EXPANSE_ROOM_ID];
+    const baseTx = lootStairChunk.cx * constantsMod.CHUNK_COLS;
+    const baseTy = lootStairChunk.cy * constantsMod.CHUNK_ROWS;
+    let foundLootTile = false;
+    let foundStairTile = false;
+    for (let dy = 0; dy < constantsMod.CHUNK_ROWS; dy++) {
+      const row = expanseGrid[baseTy + dy] || '';
+      for (let dx = 0; dx < constantsMod.CHUNK_COLS; dx++) {
+        const ch = row[baseTx + dx];
+        if (ch === 'C') foundLootTile = true;
+        if (ch === '/') foundStairTile = true;
+      }
+    }
+    assert.ok(foundStairTile, 'Expected streamed hidden-loot stair chunk to contain "/" stair tiles');
+    assert.ok(foundLootTile, 'Expected streamed hidden-loot stair chunk to stamp a "C" supply cache');
+  });
+
+  it('places strictly 1 Wayfarer Lantern (exterior vestibule) and 0 rogue Shrines in each Bog Mini-Dungeon entry room', () => {
+    const rooms = createMutableRooms();
+    const state = playerSysMod.createInitialOrionState();
+    state.room = constantsMod.SUNKEN_BOG_EXPANSE_ROOM_ID;
+
+    const specs = chunkStreamMod.getBogMiniDungeonComplexSpecs();
+    assert.equal(specs.length, 4, 'Expected 4 Bog Mini-Dungeon complex specs');
+
+    for (const spec of specs) {
+      const entryPlacement = constantsMod.getUnifiedBogRoomPlacement(spec.entryRoomCoord);
+      assert.ok(entryPlacement, `Missing placement for ${spec.entryRoomCoord}`);
+
+      // Stream all chunks covering the entry room and vestibule
+      state.x = (spec.lanternGx + 1) * constantsMod.TILE_SIZE;
+      state.y = (spec.lanternGy + 1) * constantsMod.TILE_SIZE;
+      chunkStreamMod.updateChunkedRoomStreaming(rooms, state, true);
+
+      const expanseGrid = rooms[constantsMod.SUNKEN_BOG_EXPANSE_ROOM_ID];
+      const minGx = entryPlacement.startCx * constantsMod.CHUNK_COLS;
+      const maxGx = (entryPlacement.startCx + entryPlacement.chunksW) * constantsMod.CHUNK_COLS - 1;
+      const minGy = entryPlacement.startCy * constantsMod.CHUNK_ROWS;
+      const maxGy = (entryPlacement.startCy + entryPlacement.chunksH) * constantsMod.CHUNK_ROWS - 1;
+
+      const lanterns = [];
+      const shrines = [];
+      for (let gy = minGy; gy <= maxGy; gy++) {
+        for (let gx = minGx; gx <= maxGx; gx++) {
+          const ch = expanseGrid[gy]?.[gx];
+          if (ch === 'L') lanterns.push(`${gx},${gy}`);
+          if (ch === 'H') shrines.push(`${gx},${gy}`);
+        }
+      }
+
+      assert.deepEqual(
+        lanterns,
+        [`${spec.lanternGx},${spec.lanternGy}`],
+        `${spec.complexId} (${spec.entryRoomCoord}) must have strictly 1 exterior vestibule Wayfarer Lantern, found [${lanterns.join(', ')}]`
+      );
+      assert.equal(
+        shrines.length,
+        0,
+        `${spec.complexId} (${spec.entryRoomCoord}) hostile gatehouse must not contain a Shrine (H)`
+      );
+    }
+  });
+});
+
+
+

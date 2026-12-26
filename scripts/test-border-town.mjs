@@ -1008,7 +1008,16 @@ describe('Camelot Border Town (4,0) Overhaul', () => {
     );
 
     const vestCoords = dungeonProgressMod.getBogMiniDungeonVestibuleLanternCoords();
-    assert.equal(vestCoords.length, 4, 'Expected all 4 Bog Mini-Dungeon exterior vestibule lanterns');
+    assert.equal(
+      vestCoords.length,
+      3,
+      'Expected 3 Bog Mini-Dungeon exterior vestibule lanterns (East Ravine lantern lives inside bog_orc_p2 Stone Mire)'
+    );
+    assert.equal(
+      vestCoords.some((v) => v.entryRoomCoord === 'bog_orc_d1'),
+      false,
+      'Orc Ravine vestibule duplicate lantern must be removed in favor of Stone Mire (bog_orc_p2)'
+    );
     const firstVest = vestCoords[0];
     assert.equal(
       dungeonProgressMod.isValidWayfarerLanternTile(

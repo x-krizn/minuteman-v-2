@@ -23,7 +23,7 @@ export const m00TheBogArea: AreaWikiDefinition = {
   description:
     'Starting zone of Belldor featuring a maze of downed trees, temple/monastery ruins, corrosive bog water zones, Sir Bedivere’s corpse, The Poe, and the secret Lady of the Lake arena.',
   lore:
-    'Following orbital drop-pod impact, the pilot mechs reinitialize in the toxic boglands outside Camelot. Rescuing The Poe triggers Level 2 and unlocks the eastern exit toward Camelot Border Town.',
+    'Following orbital drop-pod impact, the pilot mechs reinitialize in the toxic boglands outside Camelot. Rescuing The Poe and exploring the Bog unlocks the southern exit toward Camelot Border Town.',
   localMapIds: [
     'map_bog_drop_zone',
     'map_deep_bog_maze',
@@ -33,7 +33,7 @@ export const m00TheBogArea: AreaWikiDefinition = {
   ],
   globalMapIds: ['global_wetland_expanse_map'],
   connectedAreaIds: ['camelot_border_town', 'global_shattered_wilds_area'],
-  spawnAnchor: { room: '-3,0', x: 272, y: 184 },
+  spawnAnchor: { room: '-3,0', x: 200, y: 200 },
   exitAnchor: { room: '3,0', x: 128, y: 176 },
   waystation: {
     id: 'ws_bog_first_campfire',
@@ -44,7 +44,7 @@ export const m00TheBogArea: AreaWikiDefinition = {
     room: '0,0',
     x: 128,
     y: 88,
-    lore: 'First sheltered campfire clearing directly North of the Dropsite; resting here a second time draws The Poe into the firelight.',
+    lore: 'First sheltered campfire clearing directly East of the Dropsite; resting here a second time draws The Poe into the firelight.',
   },
   lootPool: {
     equipmentIds: [
@@ -62,22 +62,22 @@ export const m00TheBogArea: AreaWikiDefinition = {
     equipmentDropChance: 0.45,
   },
   zoneFeatures: [
-    { name: 'Dropsite (Central 3x3 Dry Sanctuary Pad)', status: 'LOCKED', coord: '-3,0' },
+    { name: 'Dropsite (Central 3x3 Clearing · 24x24 Shoreline Spawn)', status: 'LOCKED', coord: '-3,0' },
     { name: 'Sunken Bog Expanse (62x50 Seamless Chunks)', status: 'LOCKED', coord: '-3,-1' },
     {
-      name: 'Bog Campfire (North of Dropsite · 2nd Rest Spawns Poe)',
+      name: 'Bog Campfire (East of Dropsite · 2nd Rest Spawns Poe)',
       status: 'LOCKED',
       coord: '0,0',
     },
     {
       name: 'East Ravine Orc Outpost (Unseals Albion Prison)',
-      detail: 'Directly East of Dropsite; led by the Orc War Chief',
+      detail: 'Southeast via East Ravine & Mire Clearing; led by the Orc War Chief',
       status: 'LOCKED',
       coord: '1,0',
     },
     {
       name: "Bedivere's Camp (North Bog Path Spine)",
-      detail: 'Between Sunken Watchtower (NW) and Sunken Reliquary (E); holds Bedivere’s List & Ring',
+      detail: 'Between Upper Corridor (W) and Sunken Reliquary / Campfire spine (S); holds Bedivere’s List & Ring',
       status: 'LOCKED',
       coord: '1,-1',
     },

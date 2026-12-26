@@ -364,16 +364,16 @@ export function resolveChronicleFieldNotes(
   switch (coord) {
     case '-3,0': {
       const deeds = [
-        'You first stood upon these dry southeastern flagstones where the ancient road fractures into the mire.',
+        'You first stood upon this dry dirt shoreline clearing where your drop-pod cut through the drowned canopy.',
       ];
       const clues = [
-        'To the north and west, stagnant green-black water bubbles against the sunken curb, stripping unprotected armor plating with every step.',
+        'To the north, corrosive water laps around ruined pillars leading toward an old supply camp; west opens toward the flooded cathedral courtyard.',
         campfireLit
-          ? 'The dry causeway to the east leads straight to the warm glow of your kindled campfire, while the cobbled road to the south runs down toward the Border Town Gate.'
-          : 'An unbroken ribbon of dry flagstones stretches east above the waterline, while a mossy cobbled road leads south toward a barred iron gate.',
+          ? 'The dry causeway to the east leads straight to the warm glow of your kindled campfire, while the walled stone gate to the south opens onto the Bog Lane toward Border Town.'
+          : 'Dry ground stretches east toward a sheltered hearth clearing, while a stone-walled gate to the south opens onto the Bog Lane toward Border Town.',
       ];
       return {
-        statusNote: 'Dry Causeway Head',
+        statusNote: 'Shoreline Dropsite',
         recordedDeeds: deeds,
         atmosphericClues: clues,
       };
@@ -385,15 +385,15 @@ export function resolveChronicleFieldNotes(
             'You struck sparks into the cold stone ring at the center of this clearing, waking a steady hearth that mends battered frames and anchors your bearings.',
           ]
         : [
-            'You passed through the sheltered stone ring east of the starting pad, though its hearth-bowl still lies cold and unlit.',
+            'You passed through the sheltered stone ring east of the dropsite, though its hearth-bowl still lies cold and unlit.',
           ];
       const clues = [
         orcPartyCleared
-          ? 'East of the hearth, the stones where the Orc scouts once camped now lie quiet, opening the trail north toward the ridge.'
-          : 'Just east of the clearing, heavy boots and harsh voices echo along the causeway where an Orc scouting party has thrown up a crude barricade.',
+          ? 'South beyond the escarpment overlook, the East Ravine and Mire Clearing approaches leading to the Orc Outpost have been breached.'
+          : 'South from this clearing, a ridge path climbs toward Mire Escarpment Overlook and the Orc-held ravine approaches below.',
         flags.poe_state
-          ? 'To the north, the elevated bridge crosses over the mire toward the hollow where you met the lantern-bearing Poe.'
-          : 'A narrow timber-and-stone bridge leads north from the clearing toward a faint, drifting blue light among the roots.',
+          ? 'To the north, the Wayfarer Lantern crossing links this hearth to the Sunken Reliquary and the North Bog Spine.'
+          : 'A raised causeway leads north from the hearth toward a Wayfarer Lantern crossing and the upper bog ruins.',
       ];
       return {
         statusNote: campfireLit ? 'Embers Kindled' : 'Cold Hearth',
@@ -405,18 +405,18 @@ export function resolveChronicleFieldNotes(
     case '1,0': {
       const deeds = orcPartyCleared
         ? [
-            'You drove back the first Orc scouting party here and forced open the barred northern gate.',
+            'You fought past East Ravine, Mire Clearing, and the ravine gatehouse to break the Orc War Chief’s hold over this pit and unbar the southern marsh trail.',
           ]
         : [
-            'You scouted the ruined causeway where an Orc vanguard holds a crude gate across the northern trail.',
+            'Beyond East Ravine and Mire Clearing, the Orc War Chief’s war-band holds this fortified war-pit at the end of the ravine gauntlet.',
           ];
       const clues = [
-        hasBedivereKey
-          ? 'The northern trail above this barricade leads to the quiet ridge where Sir Bedivere’s frame rests.'
-          : 'The raiders seemed more intent on guarding the narrow path climbing north than advancing west—as though someone of rank fell just up that ridge.',
+        orcPartyCleared
+          ? 'With the war-band broken, the southern exit opens onto the Corrosive Marsh Trail and the seal on Albion Prison south of Border Town has lifted.'
+          : 'Breaking the War Chief’s garrison here unbars the southern marsh exit and lifts the iron seal on Albion Prison south of Border Town.',
       ];
       return {
-        statusNote: orcPartyCleared ? 'Barricade Cleared' : 'Raider Picket',
+        statusNote: orcPartyCleared ? 'War-Pit Cleared' : 'Orc War-Pit',
         recordedDeeds: deeds,
         atmosphericClues: clues,
       };
@@ -425,10 +425,10 @@ export function resolveChronicleFieldNotes(
     case '1,-1': {
       const deeds = hasBedivereKey
         ? [
-            'Beside a dead fire on this quiet ridge, you found the motionless frame of Sir Bedivere and took up the rusted iron key and knightly register from his side.',
+            'Beside a dead fire along the North Bog Spine, you found the motionless frame of Sir Bedivere and took up the rusted iron key and knightly register from his side.',
           ]
         : [
-            'You reached the ridge camp above the raider picket, where a lone knight’s slumped silhouette sits beside cold ashes.',
+            'You reached the quiet camp on the North Bog Spine, where a lone knight’s slumped silhouette sits beside cold ashes.',
           ];
       const clues = [
         gateUnlocked

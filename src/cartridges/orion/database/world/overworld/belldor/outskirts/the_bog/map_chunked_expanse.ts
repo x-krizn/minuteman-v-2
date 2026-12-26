@@ -127,7 +127,7 @@ function vSpan(
 
 /**
  * Canonical database definition for `mapBogChunkedExpanse` (`Unified Bog Grid (62x50 Seamless Room-Node & Fog Sector)`, id `'map_bog_chunked_expanse'`, scope `'local'`) —
- * Unified `620 x 450` tile (`62 x 50` screen chunks, `9920 x 7200` `px`) seamless Bog sector where all authored M00 The Bog `RoomDefinition` nodes, refined 4-room approach paths, and 6-room mini-dungeons with large `3x3` boss arenas are placed directly onto the grid and surrounded by dynamic off-path Aether Fog wilds.
+ * Unified `620 x 450` tile (`62 x 50` screen chunks, `9920 x 7200` `px`) seamless Bog sector where all `65` authored M00 The Bog `RoomDefinition` nodes, handcrafted approach paths (including East Ravine and Mire Clearing), and 6-room mini-dungeons with large `3x3` boss arenas are placed directly onto the grid with Open Interior Wilds and an outer Aether Fog perimeter.
  */
 export const mapBogChunkedExpanse: MapDefinition = {
   id: 'map_bog_chunked_expanse',
@@ -139,7 +139,7 @@ export const mapBogChunkedExpanse: MapDefinition = {
   specStatus: 'LOCKED',
   docRef: 'bog-v2.md',
   description:
-    'Unified 620x450 tile (62x50 screen chunks, 9,920x7,200 px) seamless Bog sector featuring an expanded dry Starting Clearing (-3,0), refined 4-room approach paths to all four campaign mini-dungeons, 6-room walled mini-dungeon complexes with large 3x3 boss arenas, and vast off-path Aether Fog wilds.',
+    'Unified 620x450 tile (62x50 screen chunks, 9,920x7,200 px) seamless Bog sector featuring the 24x24 Starting Clearing (-3,0), handcrafted approach paths (including the 4-room East Ravine L-shape and 3-room Mire Clearing), four 6-room walled mini-dungeon complexes with large 3x3 boss arenas, Open Interior Wilds, and an outer Aether Fog perimeter.',
   localRoomCoords: ['-3,-1'],
   globalRoomSlots: [],
   connectedMapIds: [
@@ -230,8 +230,8 @@ export const mapBogChunkedExpanse: MapDefinition = {
       stairPrefab: 'ex2_mid_landing',
       stairFloorChar: '.',
     }),
-    // Overlook [bog_overlook at 38..39, 30..31] South -> Ravine Approach [bog_orc_p3 at 38..39, 36..37]
-    ...vSpan(38, 32, 35, 'Overlook Ravine Descent', {
+    // Overlook [bog_overlook at 38..39, 30..31] South -> East Ravine Overlook North Rim [bog_orc_p1 at 32..35, 35..36]
+    ...vSpan(38, 32, 34, 'Overlook Ravine Descent', {
       stairPrefab: 'ex2_mid_landing',
       stairFloorChar: '.',
       stairCy: 33,
@@ -247,6 +247,7 @@ export const mapBogChunkedExpanse: MapDefinition = {
         },
       ],
     }),
+    ...hSpan(34, 37, 33, 'Overlook Rim Approach'),
 
     // ─── UPPER CORRIDOR & NORTHERN KEEP (SIR BORS): BELL TOWER ↔ UPPER CORRIDOR ↔ BEDIVERE ─
     // Bell Tower [bog_bell_tower at 20..21, 12..13] East -> bog_bors_p3 [23..24, 12..13]
@@ -376,49 +377,37 @@ export const mapBogChunkedExpanse: MapDefinition = {
     ...hSpan(50, 50, 22, 'Ossuary-to-Culvert Passage', { walled: true }),
     ...vSpan(48, 24, 24, 'Sunken Reliquary Boss Culvert', { walled: true }),
 
-    // ─── SOUTHEAST RAVINE (ORC OUTPOST · GORGATH): SOUTH OF RAID CAMP & OVERLOOK ─
-    // Raid Camp [32..33, 33..34] South -> bog_orc_p1 [32..33, 36..37]
-    ...vSpan(32, 35, 35, 'Raid Camp Ravine Trail', {
-      stairPrefab: 'ex2_mid_landing',
-      stairFloorChar: '.',
-    }),
-    // bog_orc_p1 [32..33, 36..37] South -> Submerged Causeway Pocket [1,1 at 32..33, 40..41]
-    ...vSpan(32, 38, 39, 'South Wilds Ravine Flank', {
-      stairPrefab: 'ex1_diagonal',
-      stairFloorChar: '.',
-    }),
-    // Ravine 4-Room Approach: p1 [32..33] -> p2 [35..36] -> p3 [38..39] -> p4 [41..42] -> d1 [44..45]
-    ...hSpan(34, 34, 36, 'Ravine Approach I'),
-    ...hSpan(37, 37, 36, 'Ravine Approach II'),
-    ...hSpan(40, 40, 36, 'Ravine Approach III'),
-    // Ravine Walled 6-Room Mini-Dungeon + 3x3 Boss Arena [1,0 at 50..52, 38..40]
-    ...hSpan(43, 43, 36, 'Orc Ravine Vestibule Approach', { walled: true }),
-    ...hSpan(46, 46, 36, 'Palisade Stockade Passage', { walled: true }),
-    ...vSpan(44, 38, 38, 'Forager Kennel Descent', {
+    // ─── SOUTHEAST RAVINE (ORC OUTPOST · GORGATH): L-SHAPE APPROACH, MIRE CLEARING & GATEHOUSE ─
+    // Border Town North Road Gate [3,0 at 27..28, 40..41] East -> Submerged Causeway Pocket [1,1 at 32..33, 40..41]
+    ...hSpan(29, 31, 40, 'South Wilds Causeway Spur'),
+    // East Ravine L-shape sits flush: p1 [32..35, 35..36] -> p2 [32..35, 37..38] -> p3 [36..38, 37..39] -> p4 [39..41, 37..39]
+    // Mire Clearing sits flush: mc1 [42..43, 36..39] -> North to mc2 [42..43, 32..35] -> East to mc3 [44..46, 32..35] -> East to bog_orc_d1 [47..48, 32..33]
+    ...hSpan(49, 49, 32, 'Palisade Stockade Passage', { walled: true }),
+    ...vSpan(47, 34, 34, 'Forager Kennel Descent', {
       walled: true,
       stairPrefab: 'ex1_diagonal',
       stairFloorChar: ';',
     }),
-    ...vSpan(47, 38, 38, 'Garrison Pit Descent', {
+    ...vSpan(50, 34, 34, 'Garrison Pit Descent', {
       walled: true,
       stairPrefab: 'ex2_mid_landing',
       stairFloorChar: ';',
     }),
-    ...hSpan(46, 46, 39, 'War-Drum Crossing Passage', { walled: true }),
-    ...vSpan(44, 41, 41, 'Supply Dugout Descent', {
+    ...hSpan(49, 49, 35, 'War-Drum Crossing Passage', { walled: true }),
+    ...vSpan(47, 37, 37, 'Supply Dugout Descent', {
       walled: true,
       stairPrefab: 'ex2_mid_landing',
       stairFloorChar: ';',
     }),
-    ...vSpan(47, 41, 41, 'Blood-Bridge Descent', {
+    ...vSpan(50, 37, 37, 'Blood-Bridge Descent', {
       walled: true,
       stairPrefab: 'ex3_fall_hazard',
       stairFloorChar: ';',
     }),
-    ...hSpan(46, 46, 42, 'Southern Flank Trench', { walled: true }),
-    ...hSpan(49, 49, 39, 'Ravine Boss Arena Gate', { walled: true }),
-    // Boss Arena [1,0 at 50..52, 38..40] East -> Corrosive Marsh Trail [2,0 at 54..55, 38..39] -> Outer Bog Hollow [3,-1 at 54..55, 41..42]
-    ...hSpan(53, 53, 38, 'Corrosive Marsh Basin Span'),
+    ...hSpan(49, 49, 38, 'Southern Flank Trench', { walled: true }),
+    ...hSpan(52, 52, 35, 'Ravine Boss Arena Gate', { walled: true }),
+    // Boss Arena [1,0 at 53..55, 34..36] South -> Corrosive Marsh Trail [2,0 at 54..55, 38..39] -> Outer Bog Hollow [3,-1 at 54..55, 41..42]
+    ...vSpan(54, 37, 37, 'Corrosive Marsh Basin Span'),
     ...vSpan(54, 40, 40, 'Outer Mist Fen Crossing', {
       stairPrefab: 'ex1_diagonal',
       stairFloorChar: '.',
@@ -432,7 +421,7 @@ export const mapBogChunkedExpanse: MapDefinition = {
     { name: 'Northwest Chapel & Bell Tower (Sir Tristan · 6-Room Complex + Boss Arena 1,2)', status: 'LOCKED', coord: '-3,-1' },
     { name: "Supply Camp & Bedivere's Camp (Upper Corridor · North-Center & North-Right)", status: 'LOCKED', coord: '-3,-1' },
     { name: 'Far-East Sunken Reliquary (Sir Percival · 6-Room Complex + Boss Arena -1,2)', status: 'LOCKED', coord: '-3,-1' },
-    { name: 'Vertical Bog Lane, Raid Camp & Overlook -> Southeast Ravine (Boss Arena 1,0)', status: 'LOCKED', coord: '-3,-1' },
+    { name: 'Vertical Bog Lane, Raid Camp & Overlook -> East Ravine & Mire Clearing -> Orc Outpost (1,0)', status: 'LOCKED', coord: '-3,-1' },
     { name: 'Border Town North Gate (3,0 -> Border Town 4,0)', status: 'LOCKED', coord: '-3,-1' },
   ],
 };

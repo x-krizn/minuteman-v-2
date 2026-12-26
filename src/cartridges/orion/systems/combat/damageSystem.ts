@@ -170,13 +170,24 @@ export function applyHardCrowdControl(
     target.state = 'stagger';
     target.stateTimer = Math.max(target.stateTimer || 0, effDur);
     target.stateMaxTimer = Math.max(target.stateMaxTimer || 0, effDur);
+    target.comboChainPending = null;
+    target.activeGuardTimer = 0;
+    target.activeManeuverId = undefined;
   } else if (kind === 'knockdown') {
     target.knockdownTimer = Math.max(target.knockdownTimer || 0, effDur);
+    if ('comboChainPending' in target) {
+      target.comboChainPending = null;
+      target.activeGuardTimer = 0;
+      target.activeManeuverId = undefined;
+    }
   } else if ('stun' in target) {
     target.stun = Math.max(target.stun || 0, effDur);
     target.state = 'stagger';
     target.stateTimer = Math.max(target.stateTimer || 0, effDur);
     target.stateMaxTimer = Math.max(target.stateMaxTimer || 0, effDur);
+    target.comboChainPending = null;
+    target.activeGuardTimer = 0;
+    target.activeManeuverId = undefined;
   } else if ('staggerRecoveryTimer' in target) {
     target.staggerRecoveryTimer = Math.max(target.staggerRecoveryTimer || 0, effDur);
   }

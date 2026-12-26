@@ -42,13 +42,14 @@ function handleGrailKnightDefeat(
     addOrionInventoryItem(state, 'grail_fragment', 1);
   }
 
-  const remainingKnights = state.enemies.filter((rem) => rem.faction === 'camelot');
+  const remainingKnights = (state.enemies || []).filter((rem) => rem && rem.faction === 'camelot');
   if (
     remainingKnights.length === 0 &&
     state.flags.knights_pulled_together &&
     !state.flags.knights_oath_earned
   ) {
     state.flags.knights_oath_earned = true;
+    state.equippedFeats = state.equippedFeats || [];
     if (!state.equippedFeats.includes('knights_oath')) {
       state.equippedFeats.push('knights_oath');
       addOrionInventoryItem(state, 'knights_oath', 1);
@@ -94,7 +95,7 @@ export const percivalKnightEnemy: EnemyWikiDefinition = {
     const pal = resolveEnemyEquipmentPalette(e);
     const maxT = Math.max(0.05, e.stateMaxTimer || this.tellDurationSec);
     const windupPct = isWindup ? Math.max(0, Math.min(1, 1 - e.stateTimer / maxT)) : 0;
-    const isChargingShield = e.shields.energyPhase === 'heat_charging';
+    const isChargingShield = e.shields?.energyPhase === 'heat_charging';
     const crouchY = isWindup ? Math.round(windupPct * 2) : 0;
     const x = Math.round(e.x);
     const topY = Math.round(ey - 18 + crouchY);
@@ -141,6 +142,8 @@ export const percivalKnightEnemy: EnemyWikiDefinition = {
     tickEnemyTacticalTimers(e, dt);
     if (e.stun > 0) {
       e.stun -= dt;
+      e.comboChainPending = null;
+      e.activeGuardTimer = 0;
       return;
     }
     if (e.attackCd > 0) e.attackCd -= dt;
@@ -159,9 +162,14 @@ export const percivalKnightEnemy: EnemyWikiDefinition = {
         e.stateTimer = 0.28;
         e.stateMaxTimer = 0.28;
         e.hasStruckThisAttack = false;
-        const ang = e.attackAngle ?? Math.atan2(dy, dx);
+        const rawAng =
+          typeof e.attackAngle === 'number' && Number.isFinite(e.attackAngle)
+            ? e.attackAngle
+            : Math.atan2(dy, dx);
+        const ang = Number.isFinite(rawAng) ? rawAng : 0;
         const mId = e.activeManeuverId;
         state.bladeTrails = state.bladeTrails || [];
+        state.projectiles = state.projectiles || [];
 
         if (mId === 'corona_pulse') {
           // TI-350 Radiant Corona defensive shockwave pulse against close-range rushes

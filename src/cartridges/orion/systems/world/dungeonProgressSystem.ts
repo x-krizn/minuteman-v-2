@@ -395,8 +395,9 @@ export function stampLanternLocationExplored(
 }
 
 /**
- * Canonical entry-room coordinates and doorway orientations for the 4 walled M00 Bog Mini-Dungeon Complexes
+ * Canonical entry-room coordinates and doorway orientations for the 3 walled M00 Bog Mini-Dungeon Complexes
  * whose exterior vestibules each hold a single Wayfarer Lantern (`'L'`).
+ * (Eastern Orc Ravine's approach Wayfarer Lantern lives inside `bog_orc_p2` East Ravine Stone Mire instead of a duplicate `bog_orc_d1` vestibule lantern.)
  */
 export const BOG_MINI_DUNGEON_VESTIBULE_ENTRIES: ReadonlyArray<{
   entryRoomCoord: string;
@@ -405,12 +406,11 @@ export const BOG_MINI_DUNGEON_VESTIBULE_ENTRIES: ReadonlyArray<{
   { entryRoomCoord: '-1,1', entryDir: 'N' },
   { entryRoomCoord: '0,2', entryDir: 'N' },
   { entryRoomCoord: 'bog_bors_d1', entryDir: 'W' },
-  { entryRoomCoord: 'bog_orc_d1', entryDir: 'W' },
 ];
 
 /**
  * Computes the canonical Unified Bog Expanse tile coordinates `(lanternGx, lanternGy)` for each of the
- * 4 walled M00 Bog Mini-Dungeon exterior vestibule Wayfarer Lanterns (`'L'`).
+ * 3 walled M00 Bog Mini-Dungeon exterior vestibule Wayfarer Lanterns (`'L'`).
  */
 export function getBogMiniDungeonVestibuleLanternCoords(): Array<{
   entryRoomCoord: string;
@@ -458,7 +458,7 @@ export function isValidWayfarerLanternTile(
   }
 
   const checkExpanseCoord = (): boolean => {
-    // 1. Canonical exterior vestibule Wayfarer Lanterns on the 4 Bog Mini-Dungeon entrances
+    // 1. Canonical exterior vestibule Wayfarer Lanterns on the 3 Bog Mini-Dungeon entrances (East Ravine uses Stone Mire bog_orc_p2)
     for (const vest of getBogMiniDungeonVestibuleLanternCoords()) {
       if (vest.lanternGx === tx && vest.lanternGy === ty) {
         return true;

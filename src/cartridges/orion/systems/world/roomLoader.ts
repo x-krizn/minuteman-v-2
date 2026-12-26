@@ -62,6 +62,8 @@ export interface OrionCacheDefinition {
   scrap: number;
   items: Array<{ itemId: string; count: number }>;
   toast: string;
+  /** When true, looting this cache grants only its explicit scrap and items (no bonus gems, gear, or inspect bonuses). */
+  suppressBonusDrops?: boolean;
 }
 
 /**
@@ -547,7 +549,16 @@ function assembleNestedWorld(): void {
             : isSecretEndRoom
               ? ['S']
               : ALL_CARDINAL_DIRS;
-    const borderlessGrid = isChunked
+    const preserveVerbatimGrid =
+      isChunked ||
+      coord === 'bog_orc_p1' ||
+      coord === 'bog_orc_p2' ||
+      coord === 'bog_orc_p3' ||
+      coord === 'bog_orc_p4' ||
+      coord === 'bog_orc_mc1' ||
+      coord === 'bog_orc_mc2' ||
+      coord === 'bog_orc_mc3';
+    const borderlessGrid = preserveVerbatimGrid
       ? [...localRoom.grid]
       : carveRoomCardinalDoors(localRoom.grid, openDirs);
 

@@ -489,6 +489,17 @@ export function drawEnhancedProjectilesAndBladeTrails(
   if (gfx.bladeTrails && state.bladeTrails && state.bladeTrails.length > 0) {
     g.save();
     for (const trail of state.bladeTrails) {
+      if (
+        !trail ||
+        !Number.isFinite(trail.x) ||
+        !Number.isFinite(trail.y) ||
+        !Number.isFinite(trail.z) ||
+        !Number.isFinite(trail.angle) ||
+        !Number.isFinite(trail.life) ||
+        !Number.isFinite(trail.maxLife)
+      ) {
+        continue;
+      }
       const progress = 1 - Math.max(0, trail.life / Math.max(0.01, trail.maxLife));
       // Snappy non-linear high-velocity decay: explosive initial frame that rapidly narrows into a razor cut
       const snapAlpha = Math.pow(Math.max(0, 1 - progress), 1.85);
@@ -943,7 +954,19 @@ export function drawEnhancedProjectilesAndBladeTrails(
   g.save();
   g.lineCap = 'butt';
   g.lineJoin = 'miter';
-  for (const p of state.projectiles) {
+  for (const p of state.projectiles || []) {
+    if (
+      !p ||
+      !Number.isFinite(p.x) ||
+      !Number.isFinite(p.y) ||
+      !Number.isFinite(p.z) ||
+      !Number.isFinite(p.vx) ||
+      !Number.isFinite(p.vy) ||
+      !Number.isFinite(p.radius) ||
+      p.radius <= 0
+    ) {
+      continue;
+    }
     const py = p.y - p.z * Z_SCALE;
     const speed = Math.hypot(p.vx, p.vy) || 1;
     const nx = p.vx / speed;

@@ -756,6 +756,14 @@ export interface EnemyLoadoutCombatProfile {
   hasBarrierNetwork: boolean;
 }
 
+function absAngleDiff(a: number, b: number): number {
+  if (!Number.isFinite(a) || !Number.isFinite(b)) return Math.PI;
+  const twoPi = Math.PI * 2;
+  let diff = Math.abs((a - b) % twoPi);
+  if (diff > Math.PI) diff = twoPi - diff;
+  return diff;
+}
+
 /**
  * Computes the live combat modifiers enacted by `e.equipmentLoadout` during enemy attacks
  * and when resolving player attacks against `e`.
@@ -781,7 +789,7 @@ export function resolveEnemyLoadoutCombatProfile(
       impulseMultiplier: 1.0,
       incomingDamageMult: 1.0,
       activeFrontalPhysicalGuard: false,
-      physicalGuardValue: e.shields.physicalGuardValue || 0,
+      physicalGuardValue: e.shields?.physicalGuardValue || 0,
       hasHyperArmorDuringAttack: false,
       emitsRadiantWaveArc: false,
       inflictsVitalBleed: false,
@@ -792,9 +800,12 @@ export function resolveEnemyLoadoutCombatProfile(
 
   const mainWpn = getWeaponDefinition(loadout.mainWeaponId);
   const sideWpn = loadout.sideWeaponId ? getWeaponDefinition(loadout.sideWeaponId) : undefined;
-  const feats = new Set(loadout.activeFeatIds);
+  const installedComponentIds = Array.isArray(loadout.installedComponentIds)
+    ? loadout.installedComponentIds
+    : [];
+  const feats = new Set(Array.isArray(loadout.activeFeatIds) ? loadout.activeFeatIds : []);
   const codex = loadout.activeCodexId || null;
-  const gems = new Set(loadout.socketedGemIds);
+  const gems = new Set(Array.isArray(loadout.socketedGemIds) ? loadout.socketedGemIds : []);
 
   let effectiveDamageType: DamageType = mainWpn?.primaryDamageType || e.damageType;
   let outgoingDamageMult = 1.0;
@@ -804,7 +815,7 @@ export function resolveEnemyLoadoutCombatProfile(
   let impulseMultiplier = 1.0;
 
   // 1. Installed Bespoke Weapon Components (`wmod_*`)
-  for (const compId of loadout.installedComponentIds) {
+  for (const compId of installedComponentIds) {
     const comp = BESPOKE_WEAPON_COMPONENT_BY_ID[compId];
     if (!comp) continue;
     if (comp.domain === 'CONTACT' && comp.damageTypeOverride) {
@@ -852,8 +863,7 @@ export function resolveEnemyLoadoutCombatProfile(
             ? Math.PI
             : -Math.PI * 0.5;
     const attackDirToPlayer = Math.atan2(state.y - e.y, state.x - e.x);
-    let diff = Math.abs(attackDirToPlayer - playerFacingAng);
-    while (diff > Math.PI) diff = Math.abs(diff - Math.PI * 2);
+    const diff = absAngleDiff(attackDirToPlayer, playerFacingAng);
     // If enemy attacks along the same direction the player faces (striking player's back)
     if (diff < Math.PI * 0.45) {
       outgoingDamageMult *= 1.18;
@@ -908,7 +918,9 @@ export function resolveEnemyLoadoutCombatProfile(
   ) {
     incomingDamageMult *= 0.82;
   }
-  if (e.shields.capacity > 0) {
+  const shieldCapacity = e.shields?.capacity ?? 0;
+  const shieldMaxCapacity = e.shields?.maxCapacity ?? 0;
+  if (shieldCapacity > 0) {
     if (feats.has('hardening_light')) {
       incomingDamageMult *= 0.82;
     } else if (feats.has('empowered_ward')) {
@@ -917,7 +929,7 @@ export function resolveEnemyLoadoutCombatProfile(
   }
   if (
     feats.has('martyrs_resolve') &&
-    e.frame.integrity <= e.frame.maxIntegrity * 0.5
+    (e.frame?.integrity ?? 0) <= (e.frame?.maxIntegrity ?? 0) * 0.5
   ) {
     incomingDamageMult *= 0.82;
   }
@@ -948,8 +960,12 @@ export function resolveEnemyLoadoutCombatProfile(
       const fromX = options?.incomingFromX ?? state.x;
       const fromY = options?.incomingFromY ?? state.y;
       const angleToAttacker = Math.atan2(fromY - e.y, fromX - e.x);
+      const rawAttackAngle =
+        typeof e.attackAngle === 'number' && Number.isFinite(e.attackAngle)
+          ? e.attackAngle
+          : undefined;
       const enemyFacingAngle =
-        e.attackAngle ??
+        rawAttackAngle ??
         (e.dir === 'E'
           ? 0
           : e.dir === 'S'
@@ -957,8 +973,7 @@ export function resolveEnemyLoadoutCombatProfile(
             : e.dir === 'W'
               ? Math.PI
               : -Math.PI * 0.5);
-      let angleDiff = Math.abs(angleToAttacker - enemyFacingAngle);
-      while (angleDiff > Math.PI) angleDiff = Math.abs(angleDiff - Math.PI * 2);
+      const angleDiff = absAngleDiff(angleToAttacker, enemyFacingAngle);
       if (angleDiff <= Math.PI * 0.52) {
         activeFrontalPhysicalGuard = true;
       }
@@ -968,7 +983,7 @@ export function resolveEnemyLoadoutCombatProfile(
   const physicalGuardValue =
     sideWpn?.activeGuardDisruption ||
     mainWpn?.activeGuardDisruption ||
-    e.shields.physicalGuardValue ||
+    e.shields?.physicalGuardValue ||
     (hasPhysShield ? 10 : 0);
 
   const hasHyperArmorDuringAttack =
@@ -976,23 +991,24 @@ export function resolveEnemyLoadoutCombatProfile(
       feats.has('unyielding_bulwark') ||
       feats.has('tree1_superheavy_armor') ||
       codex === 'landsknecht_doppelsoldner_specialist') &&
-    e.armor.durability > 0 &&
+    (e.armor?.durability ?? 0) > 0 &&
     (e.state === 'windup' || e.state === 'attack');
 
   const emitsRadiantWaveArc =
     feats.has('md_6_3a_radiant_cleave') ||
-    loadout.installedComponentIds.includes('wmod_straight_conduit_crossguard');
+    installedComponentIds.includes('wmod_straight_conduit_crossguard');
 
   const inflictsVitalBleed =
     feats.has('md_2_2_half_shaft_anchor') ||
-    loadout.installedComponentIds.includes('wmod_curved_serrated_sawback');
+    installedComponentIds.includes('wmod_curved_serrated_sawback');
 
   const inflictsSuppression =
     feats.has('suppression_link') || feats.has('md_6_4a_cleave_counter_suppression');
 
   const hasBarrierNetwork =
     feats.has('barrier_network') &&
-    e.shields.capacity > e.shields.maxCapacity * 0.5;
+    shieldMaxCapacity > 0 &&
+    shieldCapacity > shieldMaxCapacity * 0.5;
 
   return {
     mainWeaponName: mainWpn?.name || e.name,
@@ -1029,7 +1045,9 @@ export function applyEnemyLoadoutAtSpawn(e: EnemyEntity): void {
   if (mainWpn?.primaryDamageType) {
     e.damageType = mainWpn.primaryDamageType;
   }
-  for (const compId of loadout.installedComponentIds) {
+  for (const compId of Array.isArray(loadout.installedComponentIds)
+    ? loadout.installedComponentIds
+    : []) {
     const comp = BESPOKE_WEAPON_COMPONENT_BY_ID[compId];
     if (comp?.domain === 'CONTACT' && comp.damageTypeOverride) {
       e.damageType = comp.damageTypeOverride;

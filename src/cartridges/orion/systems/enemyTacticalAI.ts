@@ -2936,7 +2936,7 @@ export function beginEnemyManeuverWindup(
   e.state = 'windup';
   e.stateTimer = plan.tellDurationSec;
   e.stateMaxTimer = plan.tellDurationSec;
-  e.attackAngle = plan.angle;
+  e.attackAngle = Number.isFinite(plan.angle) ? plan.angle : 0;
   e.hasStruckThisAttack = false;
   e.activeManeuverId = plan.id;
   e.tacticalTellColor = plan.tellColor;
@@ -2956,6 +2956,7 @@ export function beginEnemyManeuverWindup(
   }
 
   // Emit a crisp, readable tell glint (and optional boss/elite label) at windup onset
+  state.particles = state.particles || [];
   state.particles.push({
     x: e.x,
     y: e.y - 4,
@@ -3014,6 +3015,7 @@ export function triggerBossPhase2Transition(
     maxLife: 0.34,
     isEnemy: true,
   });
+  state.particles = state.particles || [];
   for (let i = 0; i < 12; i++) {
     const a = (i / 12) * Math.PI * 2;
     state.particles.push({

@@ -645,25 +645,26 @@ export function renderDepthSortedEntitiesAndProps(
           const barW = 16;
           g.fillStyle = '#000000';
           g.fillRect(e.x - barW / 2, barTopY, barW, 3);
-          const framePct = Math.max(0, e.frame.integrity / e.frame.maxIntegrity);
+          const maxInt = Math.max(1, e.frame?.maxIntegrity || 1);
+          const framePct = Math.max(0, Math.min(1, (e.frame?.integrity ?? 0) / maxInt));
           g.fillStyle = e.npcDisposition === 'calm' ? '#7dd3fc' : '#8dd7ad';
           g.fillRect(e.x - barW / 2, barTopY, barW * framePct, 3);
 
           // Thin Class II Energy Shield indicator bar above HP (cyan active/charging, muted slate in standby, red on break)
           if (
-            (e.shields.mode === 'advanced_energy' || e.shields.type === 'energy') &&
-            e.shields.maxCapacity > 0 &&
+            (e.shields?.mode === 'advanced_energy' || e.shields?.type === 'energy') &&
+            (e.shields?.maxCapacity ?? 0) > 0 &&
             e.type !== 'bog_poe'
           ) {
-            const sPct = Math.max(0, Math.min(1, e.shields.capacity / e.shields.maxCapacity));
+            const sPct = Math.max(0, Math.min(1, (e.shields?.capacity ?? 0) / e.shields.maxCapacity));
             g.fillStyle = '#020617';
             g.fillRect(e.x - barW / 2, barTopY - 3, barW, 2);
             const sColor =
-              e.shields.overloaded || e.shields.energyPhase === 'cooldown'
+              e.shields?.overloaded || e.shields?.energyPhase === 'cooldown'
                 ? '#ef4444'
-                : e.shields.energyPhase === 'standby'
+                : e.shields?.energyPhase === 'standby'
                   ? '#94a3b8'
-                  : e.shields.energyPhase === 'heat_charging'
+                  : e.shields?.energyPhase === 'heat_charging'
                     ? '#0ea5e9'
                     : '#38bdf8';
             g.fillStyle = sColor;
@@ -672,7 +673,7 @@ export function renderDepthSortedEntitiesAndProps(
         }
 
         if (state.lockedTargetId === e.id) {
-          const pulse = (isTallSprite ? 13 : 9) + Math.sin(state.t * 8) * 1.5;
+          const pulse = Math.max(4, (isTallSprite ? 13 : 9) + Math.sin(state.t * 8) * 1.5);
           g.strokeStyle = '#38bdf8';
           g.lineWidth = 1.2;
           g.beginPath();

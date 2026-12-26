@@ -7,8 +7,8 @@ import { MapDefinition, RoomDefinition } from '../../../../../../types';
 import { BOG_DROP_ZONE_EXTENSION_COORDS } from './map_bog_mini_dungeons';
 
 /**
- * Canonical database definition for `mapBogDropZone` (`Mire Awakening Trail, First Campfire & Poe Branch`, id `'map_bog_drop_zone'`, scope `'local'`) —
- * Multi-screen opening trail of M00 The Bog: expanded Starting Clearing (`-3,0`) -> dry causeway to First Campfire Sanctuary (`0,0`) -> Poe Lantern Shrine (`0,-2`), 4-room trail West to the Sunken Reliquary Mini-Dungeon (`-1,2`), and 4-room trail East to the Eastern Orc Ravine Mini-Dungeon (`1,0`) & Sir Bedivere's Camp (`1,-1`).
+ * Canonical database definition for `mapBogDropZone` (`Starting Clearing, First Campfire & Eastern Orc Ravine`, id `'map_bog_drop_zone'`, scope `'local'`) —
+ * Opening sector of M00 The Bog: `24×24` Starting Clearing (`-3,0`) -> dry causeway East to First Campfire Sanctuary (`0,0`) -> Wayfarer Lantern Crossing (`0,-2`), North to Sir Bedivere's Camp (`1,-1`) & East to the Sunken Reliquary Mini-Dungeon (`-1,2`), and Southeast through the 4-room East Ravine & 3-room Mire Clearing to the 6-room Orc Ravine Mini-Dungeon & Boss Arena (`1,0`).
  */
 export const mapBogDropZone: MapDefinition = {
   id: 'map_bog_drop_zone',
@@ -20,7 +20,7 @@ export const mapBogDropZone: MapDefinition = {
   specStatus: 'LOCKED',
   docRef: 'bog-v2.md · Belldor Regional Atlas §3',
   description:
-    'Act I Outskirts crossing: expanded Starting Clearing (-3,0, spacious dry ground sanctuary with corrosive bog water North/West, dry stone East to First Campfire, South cobbled road to Border Town Gate) -> First Campfire (0,0) -> 4-room Eastern Ravine Trail -> 6-room Eastern Orc Ravine Mini-Dungeon & Large Boss Arena (1,0) -> North to Sir Bedivere’s Corpse & Hidden Cache (1,-1), plus 4-room Western Trail -> 6-room Sunken Reliquary Mini-Dungeon & Large Boss Arena (-1,2).',
+    'Act I Outskirts crossing: revised 24×24 Starting Clearing (-3,0, flooded northern ruins toward Supply Camp, center shoreline spawn, West to Cathedral Courtyard, East to First Campfire, South gate to Bog Lane & Border Town) -> First Campfire (0,0) -> North along the Lantern spine to Sir Bedivere’s Camp (1,-1) and Far-East Sunken Reliquary Mini-Dungeon (-1,2), and Southeast through the 4-room East Ravine & 3-room Mire Clearing into the 6-room Orc Ravine Mini-Dungeon & Boss Arena (1,0).',
   localRoomCoords: [
     '-4,0',
     '-3,0',
@@ -62,7 +62,7 @@ export const mapBogDropZone: MapDefinition = {
     { name: 'Bog Campfire Waystation (East of Spawn · N to Bedivere/Reliquary · S to Overlook)', status: 'LOCKED', coord: '0,0' },
     { name: 'Bog Lantern Crossing (Eastern Corridor between Campfire & Bedivere)', status: 'LOCKED', coord: '0,-2' },
     {
-      name: 'Ravine Orc Outpost (Southeast · 4-Room Trail + 6 Rooms + Boss Arena · Orc War Chief · Gates Albion Prison)',
+      name: 'Ravine Orc Outpost (Southeast · 4-Room East Ravine + 3-Room Mire Clearing + 6 Rooms + Boss Arena · Gates Albion Prison)',
       status: 'LOCKED',
       coord: '1,0',
     },
@@ -122,7 +122,7 @@ export const roomCheatPodBay: RoomDefinition = {
 
 /**
  * Canonical database definition for `roomDropPodCrater` (`Starting Clearing`, id `'room_neg3_0_drop_pod_crater'`, coord `"-3,0"`, scope `'local'`, safety tier `'sanctuary'`).
- * Expanded 3x3 chunk (26x22 authored) starting clearing: pilot spawns squarely on a spacious dry stone & moss clearing with ample dry ground all around, corrosive bog water (`~`) framing the North & West perimeter, an unbroken dry causeway (`:`) leading East toward the First Campfire, and a cobbled road running South toward the Border Town Gate (`3,0`).
+ * Revised 3x3 chunk (24x24 authored) starting clearing: flooded bog water (`~`) and scattered ruin pillars (`P`) fill the northern half (wadeable north to Supply Camp), a continuous dry dirt shoreline (`.`) spans the middle with pilot spawn centered at `(col 12, row 12)`, and a grassy pillar-studded clearing (`,`) funnels down into a symmetrical stone-walled southern gate (`#`) toward Bog Lane and Border Town (`3,0`).
  */
 export const roomDropPodCrater: RoomDefinition = {
   id: 'room_neg3_0_drop_pod_crater',
@@ -135,9 +135,9 @@ export const roomDropPodCrater: RoomDefinition = {
   biomeId: 'belldor_bog',
   title: 'Dropsite Clearing (Dry Sanctuary Pad)',
   bannerTitle: 'DROPSITE · DRY SANCTUARY PAD',
-  landmarkLabel: 'CENTRAL SPAWN (N: WILDS & SUPPLY CAMP · W: COURTYARD/CATHEDRAL · E: CAMPFIRE · S: BOG & TOWN)',
-  cols: 26,
-  rows: 22,
+  landmarkLabel: 'CENTRAL SPAWN (N: FLOODED WILDS & SUPPLY CAMP · W: COURTYARD/CATHEDRAL · E: CAMPFIRE · S: BOG & TOWN)',
+  cols: 24,
+  rows: 24,
   lighting: {
     safetyTier: 'sanctuary',
     ambientDarkness: 0.26,
@@ -158,28 +158,30 @@ export const roomDropPodCrater: RoomDefinition = {
   },
   chunkPlacement: { rx: -3, ry: 0, startCx: 27, startCy: 25, chunksW: 3, chunksH: 3 },
   grid: [
-    '~~~~~~~~~~::::::~~~~~~~~~~',
-    '~~~~~~~~~~::::::~~~~~~~~~~',
-    '~~~~P~~~~~::::::~~~~~P~~~~',
-    '~~~~~~~~..::::::..~~~~~~~~',
-    '~~~~~~....::::::....~~~~~~',
-    '~~~~~....::::::::....~~~~~',
-    '~~~~...::::::::::::...~~~~',
-    '~~~...::::P::::P::::...~~~',
-    '~~~..::::::::::::::::..~~~',
-    '::::::::::::::::::::::::::',
-    '::::::::::::::::::::::::::',
-    '::::::::::::::::::::::::::',
-    '::::::::::::::::::::::::::',
-    '~~~..::::::::::::::::..~~~',
-    '~~~..::::::P::::P::::..~~~',
-    '~~~~...::::::::::::...~~~~',
-    '~~~~~...::::::::::...,,,##',
-    '~~~~~~...::::::::...,,,,##',
-    '~~~~P~~~~..::::..,,,,,,P##',
-    '#,,,,......::::......,,,,#',
-    '#,,,,,,,,..::::..,,,,,,,,#',
-    '########::::::::::########',
+    '~~~~~~~~~~~~~~~~~~~~~~~~',
+    '~~~~~~~~P~~P~~~~~PP~~~~~',
+    '~~~~~PPP~~~~P~~~P~~~~~~~',
+    '~~~~P~~~~~PP~~~PPP~~~~~P',
+    '~~~PP~~~~P~~P~~~P~~~PPPP',
+    '~~~PP~~~~P~~~P~~PP~~~PPP',
+    '~~~~P~~~PP~~~P~~~P~~PP~~',
+    '~P~~~P~~P~~~~~P~~P~~P~~~',
+    '~PP~~~~~P~~~~PP~~P~~P~~~',
+    'PP...~~~PP~~PP~~~P~~~P~~',
+    '......~~~~~PPPP~~~...~~~',
+    '........~~~~~~~.........',
+    '...,,,..................',
+    ',,,,,,,,,,.......,,,,,,,',
+    ',,,,P,,P,,,,,..,,,,,PPP,',
+    ',,,PP,,,P,,,,,,,,,PP,,,,',
+    ',,,,P,,PPP,,,,,P,,P,,PP,',
+    ',,,PP,,,P,,..,,,P..,PPP,',
+    ',,,,PP,,PP...,...P.,,PP#',
+    ',P,,,,,,P,,,...,,,P,,PP#',
+    'PPP,,,,PP,,,..,,,PP,,PP#',
+    '#PPP,,,PPP,....,,,PP,,,#',
+    '#PPPPPPP,,.......,,PP,,#',
+    '########,,....,,########',
   ],
 };
 
@@ -583,7 +585,7 @@ export const room0Neg2PoeLanternSanctuary: RoomDefinition = {
   biomeId: 'belldor_bog',
   title: 'Bog Path Lantern Clearing',
   bannerTitle: 'BOG PATH · WAYFARER LANTERN CROSSING',
-  landmarkLabel: 'WAYFARER LANTERN PLACE-MARKER (NORTH TO CHAPEL & BEDIVERE · SOUTH TO BOG CAMPFIRE)',
+  landmarkLabel: 'WAYFARER LANTERN PLACE-MARKER (NORTH TO OVERGROWN RUIN, RELIQUARY & BEDIVERE · SOUTH TO BOG CAMPFIRE)',
   cols: 16,
   rows: 12,
   lighting: {
@@ -621,7 +623,7 @@ export const room0Neg2PoeLanternSanctuary: RoomDefinition = {
 
 /**
  * Canonical database definition for `room10SunkenPylonTrail` (`Eastern Orc Ravine Boss Arena (First Orc Party)`, id `'room_1_0_sunken_pylon_trail'`, coord `"1,0"`, scope `'local'`, safety tier `'hazard'`).
- * Dedicated 3x3 chunk (28x24 authored) large boss arena for the First Orc Party (Orc War-Chief & Guard). Defeating the war-band unbars the northern ridge (`1,-1`) to Sir Bedivere's Corpse & Camp and the eastern exit (`2,0`).
+ * Dedicated 3x3 chunk (28x24 authored) large boss arena for the First Orc Party (Orc War-Chief & Guard). Defeating the war-band unbars the southern exit (`2,0`) to Corrosive Marsh Trail and unseals Albion Prison south of Border Town.
  */
 export const room10SunkenPylonTrail: RoomDefinition = {
   id: 'room_1_0_sunken_pylon_trail',
@@ -668,20 +670,20 @@ export const room10SunkenPylonTrail: RoomDefinition = {
   },
   routes: {
     W: { targetKeyCoord: 'bog_orc_d4', routeTotal: 0 },
-    E: { targetKeyCoord: '2,0', routeTotal: 0 },
+    S: { targetKeyCoord: '2,0', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 1, ry: 0, startCx: 50, startCy: 38, chunksW: 3, chunksH: 3 },
+  chunkPlacement: { rx: 1, ry: 0, startCx: 53, startCy: 34, chunksW: 3, chunksH: 3 },
   grid: [
-    '###GGGGGGGGGGGG#############',
+    '############################',
     '#,,::::::::::::,,P,,,,,,P,,#',
     '#,~~~:::::::::::::::::::~~~#',
-    '#,~~:::::::::::::::::::::::G',
-    '#,~~::P::::::::::::::P:::::G',
-    '#,:::::::::::::::::::::::::G',
-    '#,:::::::::::::::::::::::::G',
-    '#,:::::::P::::::::P::::::::G',
-    '#,:::::::::::::::::::::::::G',
-    '#,~~:::::::::::::::::::::::G',
+    '#,~~:::::::::::::::::::::::#',
+    '#,~~::P::::::::::::::P:::::#',
+    '#,:::::::::::::::::::::::::#',
+    '#,:::::::::::::::::::::::::#',
+    '#,:::::::P::::::::P::::::::#',
+    '#,:::::::::::::::::::::::::#',
+    '#,~~:::::::::::::::::::::::#',
     '#::~~:::::P::::::P::::::~~~#',
     ':::::::::::::o::::::::::~~~#',
     '::::::::::::::::Vo::::::~~~#',
@@ -693,9 +695,9 @@ export const room10SunkenPylonTrail: RoomDefinition = {
     '#,::::::::::::::::::::::::,#',
     '#,~~::P::::::::::::::P::~~,#',
     '#,~~::::::::::::::::::::~~,#',
-    '#,~~~::::::::::::::::::~~~,#',
-    '#,,P,~~~~::::::::::~~~~,P,,#',
-    '############################',
+    '#,~~~::::::::::::::~~~~~~~,#',
+    '#,,P,~~~~::::GGGGGGGGGG,P,,#',
+    '#############GGGGGGGGGGGG###',
   ],
   cache: {
     scrap: 32,
@@ -709,7 +711,7 @@ export const room10SunkenPylonTrail: RoomDefinition = {
 
 /**
  * Canonical database definition for `room1Neg1BedivereCamp` (`Bedivere's Corpse & Abandoned Camp`, id `'room_1_neg1_bedivere_camp'`, coord `"1,-1"`, scope `'local'`, safety tier `'sanctuary'`).
- * Located directly North of the First Orc Party Boss Arena (`1,0`). Houses Sir Bedivere's corpse (`S`) and his concealed supply cache (`C`) containing `rusted_gate_key`, `bedivere_ring`, and `bedivere_numbered_list`.
+ * Located on the North Bog Spine between the Upper Corridor (West) and the Sunken Reliquary / Bog Campfire spine (South). Houses Sir Bedivere's corpse (`S`) and his concealed supply cache (`C`) containing `rusted_gate_key`, `bedivere_ring`, and `bedivere_numbered_list`.
  */
 export const room1Neg1BedivereCamp: RoomDefinition = {
   id: 'room_1_neg1_bedivere_camp',

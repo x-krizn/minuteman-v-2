@@ -178,14 +178,32 @@ export function getOutlinedSpriteCanvas(
   outlineColor: string
 ): HTMLCanvasElement | null {
   if (typeof document === 'undefined') return null;
+  const srcDims = getSourceDimensions(src);
+  if (
+    !srcDims.ready ||
+    !Number.isFinite(srcX) ||
+    !Number.isFinite(srcY) ||
+    !Number.isFinite(cellW) ||
+    !Number.isFinite(cellH) ||
+    cellW <= 0 ||
+    cellH <= 0
+  ) {
+    return null;
+  }
+  const safeSrcX = Math.max(0, Math.min(Math.max(0, srcDims.width - 1), Math.floor(srcX)));
+  const safeSrcY = Math.max(0, Math.min(Math.max(0, srcDims.height - 1), Math.floor(srcY)));
+  const safeCellW = Math.min(Math.floor(cellW), srcDims.width - safeSrcX);
+  const safeCellH = Math.min(Math.floor(cellH), srcDims.height - safeSrcY);
+  if (safeCellW <= 0 || safeCellH <= 0) return null;
+
   const useOutline = getOrionGraphicsSettings().outlinePass && outlineColor !== 'none';
   const effectiveOutlineKey = useOutline ? outlineColor : 'raw';
-  const cacheKey = `${sourceKey}:${srcX},${srcY},${cellW},${cellH}:${effectiveOutlineKey}`;
+  const cacheKey = `${sourceKey}:${safeSrcX},${safeSrcY},${safeCellW},${safeCellH}:${effectiveOutlineKey}`;
   const existing = OUTLINE_CACHE.get(cacheKey);
   if (existing) return existing;
 
-  const outW = cellW + 2;
-  const outH = cellH + 2;
+  const outW = safeCellW + 2;
+  const outH = safeCellH + 2;
   const canvas = document.createElement('canvas');
   canvas.width = outW;
   canvas.height = outH;
@@ -198,15 +216,15 @@ export function getOutlinedSpriteCanvas(
 
   if (useOutline) {
     const sil = document.createElement('canvas');
-    sil.width = cellW;
-    sil.height = cellH;
+    sil.width = safeCellW;
+    sil.height = safeCellH;
     const sctx = sil.getContext('2d');
     if (sctx) {
       sctx.imageSmoothingEnabled = false;
-      sctx.drawImage(src, srcX, srcY, cellW, cellH, 0, 0, cellW, cellH);
+      sctx.drawImage(src, safeSrcX, safeSrcY, safeCellW, safeCellH, 0, 0, safeCellW, safeCellH);
       sctx.globalCompositeOperation = 'source-in';
       sctx.fillStyle = resolvedOutlineColor;
-      sctx.fillRect(0, 0, cellW, cellH);
+      sctx.fillRect(0, 0, safeCellW, safeCellH);
 
       ctx.drawImage(sil, 0, 1);
       ctx.drawImage(sil, 2, 1);
@@ -229,7 +247,7 @@ export function getOutlinedSpriteCanvas(
   if (isStealthOutline) {
     ctx.globalAlpha = 0.36;
   }
-  ctx.drawImage(src, srcX, srcY, cellW, cellH, 1, 1, cellW, cellH);
+  ctx.drawImage(src, safeSrcX, safeSrcY, safeCellW, safeCellH, 1, 1, safeCellW, safeCellH);
   ctx.globalAlpha = 1.0;
   OUTLINE_CACHE.set(cacheKey, canvas);
   return canvas;
@@ -244,20 +262,38 @@ function getHurtSilhouetteCanvas(
   cellH: number
 ): HTMLCanvasElement | null {
   if (typeof document === 'undefined') return null;
-  const cacheKey = `${sourceKey}:${srcX},${srcY},${cellW},${cellH}`;
+  const srcDims = getSourceDimensions(src);
+  if (
+    !srcDims.ready ||
+    !Number.isFinite(srcX) ||
+    !Number.isFinite(srcY) ||
+    !Number.isFinite(cellW) ||
+    !Number.isFinite(cellH) ||
+    cellW <= 0 ||
+    cellH <= 0
+  ) {
+    return null;
+  }
+  const safeSrcX = Math.max(0, Math.min(Math.max(0, srcDims.width - 1), Math.floor(srcX)));
+  const safeSrcY = Math.max(0, Math.min(Math.max(0, srcDims.height - 1), Math.floor(srcY)));
+  const safeCellW = Math.min(Math.floor(cellW), srcDims.width - safeSrcX);
+  const safeCellH = Math.min(Math.floor(cellH), srcDims.height - safeSrcY);
+  if (safeCellW <= 0 || safeCellH <= 0) return null;
+
+  const cacheKey = `${sourceKey}:${safeSrcX},${safeSrcY},${safeCellW},${safeCellH}`;
   const existing = HURT_SILHOUETTE_CACHE.get(cacheKey);
   if (existing) return existing;
 
   const sil = document.createElement('canvas');
-  sil.width = cellW;
-  sil.height = cellH;
+  sil.width = safeCellW;
+  sil.height = safeCellH;
   const sctx = sil.getContext('2d');
   if (!sctx) return null;
   sctx.imageSmoothingEnabled = false;
-  sctx.drawImage(src, srcX, srcY, cellW, cellH, 0, 0, cellW, cellH);
+  sctx.drawImage(src, safeSrcX, safeSrcY, safeCellW, safeCellH, 0, 0, safeCellW, safeCellH);
   sctx.globalCompositeOperation = 'source-in';
   sctx.fillStyle = '#ffffff';
-  sctx.fillRect(0, 0, cellW, cellH);
+  sctx.fillRect(0, 0, safeCellW, safeCellH);
   HURT_SILHOUETTE_CACHE.set(cacheKey, sil);
   return sil;
 }
@@ -426,6 +462,16 @@ export function drawBase64Sprite(
   const scale = config.scale ?? 1;
   const destW = (config.renderWidth ?? options?.defaultWidth ?? cellW) * scale;
   const destH = (config.renderHeight ?? options?.defaultHeight ?? cellH) * scale;
+  if (
+    !Number.isFinite(sx) ||
+    !Number.isFinite(sy) ||
+    !Number.isFinite(destW) ||
+    !Number.isFinite(destH) ||
+    destW <= 0 ||
+    destH <= 0
+  ) {
+    return false;
+  }
 
   const anchor = config.anchor ?? options?.defaultAnchor ?? 'top-left';
   const pivotX = sx + (config.offsetX ?? 0);
@@ -438,7 +484,8 @@ export function drawBase64Sprite(
     ? // Safe: `useEastTransform` is true only when `options?.dir` is truthy on line 356
       getEastDirectionalTransform(options!.dir!)
     : { scaleX: 1, scaleY: 1, rotationRad: 0 };
-  const totalRotation = eastTransform.rotationRad + (options?.extraRotationRad ?? 0);
+  const rawTotalRotation = eastTransform.rotationRad + (options?.extraRotationRad ?? 0);
+  const totalRotation = Number.isFinite(rawTotalRotation) ? rawTotalRotation : 0;
   const hasTransform =
     eastTransform.scaleX !== 1 || eastTransform.scaleY !== 1 || totalRotation !== 0;
 

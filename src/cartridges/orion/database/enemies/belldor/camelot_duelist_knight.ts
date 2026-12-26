@@ -81,6 +81,7 @@ export const camelotDuelistKnightEnemy: EnemyWikiDefinition = {
     tickEnemyTacticalTimers(e, dt);
     if (e.stun > 0) {
       e.stun -= dt;
+      e.activeGuardTimer = 0;
       return;
     }
     if (e.attackCd > 0) e.attackCd -= dt;
@@ -95,9 +96,14 @@ export const camelotDuelistKnightEnemy: EnemyWikiDefinition = {
         e.stateTimer = 0.22;
         e.stateMaxTimer = 0.22;
         e.hasStruckThisAttack = false;
-        const baseAngle = e.attackAngle ?? Math.atan2(dy, dx);
+        const rawAngle =
+          typeof e.attackAngle === 'number' && Number.isFinite(e.attackAngle)
+            ? e.attackAngle
+            : Math.atan2(dy, dx);
+        const baseAngle = Number.isFinite(rawAngle) ? rawAngle : 0;
         const mId = e.activeManeuverId;
         state.bladeTrails = state.bladeTrails || [];
+        state.projectiles = state.projectiles || [];
 
         if (mId === 'radiant_cleave') {
           // Conduit-Vented Crossguard beam wave against kiting or turtling pilots

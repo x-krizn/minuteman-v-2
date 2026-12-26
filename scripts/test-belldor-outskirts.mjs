@@ -372,6 +372,415 @@ describe('Gated Rooms, Dungeon Descents & Legacy Save Safety', () => {
     const relocatedAgain = playerSysMod.ensureSafeBogExpanseSpawn(state, rooms);
     assert.equal(relocatedAgain, false, 'Central Spawn (-3,0) must be dry, walkable ground');
   });
+
+  it('uses the revised 24x24 Dropsite Clearing (-3,0) with center shoreline spawn (12,12), flooded north, and open W/E/S borders', () => {
+    const dropRoom = roomLoaderMod.ROOM_REGISTRY['-3,0'];
+    assert.ok(dropRoom, 'Expected Dropsite Clearing (-3,0) in ROOM_REGISTRY');
+    assert.equal(dropRoom.cols, 24);
+    assert.equal(dropRoom.rows, 24);
+    assert.equal(dropRoom.grid.length, 24);
+    assert.ok(
+      dropRoom.grid.every((row) => row.length === 24),
+      'Every Dropsite Clearing (-3,0) grid row must be 24 tiles wide'
+    );
+    assert.equal(
+      dropRoom.grid.join(''),
+      '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~P~~P~~~~~PP~~~~~~~~~~PPP~~~~P~~~P~~~~~~~~~~~P~~~~~PP~~~PPP~~~~~P~~~PP~~~~P~~P~~~P~~~PPPP~~~PP~~~~P~~~P~~PP~~~PPP~~~~P~~~PP~~~P~~~P~~PP~~~P~~~P~~P~~~~~P~~P~~P~~~~PP~~~~~P~~~~PP~~P~~P~~~PP...~~~PP~~PP~~~P~~~P~~......~~~~~PPPP~~~...~~~........~~~~~~~............,,,..................,,,,,,,,,,.......,,,,,,,,,,,P,,P,,,,,..,,,,,PPP,,,,PP,,,P,,,,,,,,,PP,,,,,,,,P,,PPP,,,,,P,,P,,PP,,,,PP,,,P,,..,,,P..,PPP,,,,,PP,,PP...,...P.,,PP#,P,,,,,,P,,,...,,,P,,PP#PPP,,,,PP,,,..,,,PP,,PP##PPP,,,PPP,....,,,PP,,,##PPPPPPP,,.......,,PP,,#########,,....,,########',
+      'Dropsite Clearing (-3,0) grid must match the revised 576-character layout verbatim'
+    );
+    assert.equal(dropRoom.grid[0], '~~~~~~~~~~~~~~~~~~~~~~~~', 'North border must stay flooded bog water');
+    assert.equal(dropRoom.grid[12][12], '.', 'Center shoreline spawn tile (col 12, row 12) must be dry floor');
+    assert.equal(dropRoom.grid[23], '########,,....,,########', 'South border must preserve the symmetrical walled gate');
+
+    assert.equal(constantsMod.BOG_SPAWN_LOCAL_COLS, 24);
+    assert.equal(constantsMod.BOG_SPAWN_LOCAL_ROWS, 24);
+    assert.equal(constantsMod.BOG_SPAWN_LOCAL_X, 200);
+    assert.equal(constantsMod.BOG_SPAWN_LOCAL_Y, 200);
+
+    const state = playerSysMod.createInitialOrionState();
+    const safeSpawn = constantsMod.getBogStartingClearingSpawnPx();
+    state.room = constantsMod.SUNKEN_BOG_EXPANSE_ROOM_ID;
+    state.x = safeSpawn.x;
+    state.y = safeSpawn.y;
+    const rooms = {
+      [constantsMod.SUNKEN_BOG_EXPANSE_ROOM_ID]: Array.from(
+        { length: constantsMod.EXPANSE_TOTAL_ROWS },
+        () => '~'.repeat(constantsMod.EXPANSE_TOTAL_COLS)
+      ),
+    };
+    chunkStreamMod.updateChunkedRoomStreaming(rooms, state, true);
+
+    const spawnTx = Math.floor(safeSpawn.x / constantsMod.TILE_SIZE);
+    const spawnTy = Math.floor(safeSpawn.y / constantsMod.TILE_SIZE);
+    const grid = rooms[constantsMod.SUNKEN_BOG_EXPANSE_ROOM_ID];
+    assert.equal(grid[spawnTy]?.[spawnTx], '.', 'Streamed unified spawn tile must be dry floor (.)');
+
+    // Verify 3x3 chunk padding projects N (~), W/E shoreline (.) & grass (,), and S gate (#/,/.)
+    const placement = constantsMod.getUnifiedBogRoomPlacement('-3,0');
+    const baseTx = placement.startCx * constantsMod.CHUNK_COLS;
+    const baseTy = placement.startCy * constantsMod.CHUNK_ROWS;
+    // Row 0 of 30x27 block (north padding) must stay flooded '~'
+    assert.equal(grid[baseTy]?.[baseTx + 15], '~', 'Northern padding row must remain wadeable bog water (~)');
+    // West & East shoreline (authored row 12 -> block row 13) must project '.' through padding
+    assert.equal(grid[baseTy + 13]?.[baseTx], '.', 'West shoreline padding must remain open dirt floor (.)');
+    assert.equal(grid[baseTy + 13]?.[baseTx + 29], '.', 'East shoreline padding must remain open dirt floor (.)');
+    // East grass clearing (authored row 15 -> block row 16) must stay walkable grass ',', NOT '#'
+    assert.equal(grid[baseTy + 16]?.[baseTx + 29], ',', 'East grass clearing padding must remain walkable grass (,)');
+    // South gate center (block row 26, cols 13..16) must project '.' and flanking walls '#'
+    assert.equal(grid[baseTy + 26]?.[baseTx + 14], '.', 'South gate opening must project dry floor (.) to chunk border');
+    assert.equal(grid[baseTy + 26]?.[baseTx + 5], '#', 'South gate flank must project stone wall (#) to chunk border');
+  });
+
+  it('uses the revised 4-room East Ravine L-shape approach with verbatim grids, seamless seams, curated Act I loot, and consolidated Stone Mire lantern', () => {
+    const expectedRooms = [
+      {
+        coord: 'bog_orc_p1',
+        title: 'East Ravine Overlook',
+        cols: 35,
+        rows: 14,
+        startCx: 32,
+        startCy: 35,
+        chunksW: 4,
+        chunksH: 2,
+        flat: '..........................................#.............#.........#..#......#__....._...//_#....__.......#____#____###___#//__####____#######_____________#//_____##_________###..................................#;;;.....;;.....;;;;;......;;......#;;;;;;;#;;;#;#;#;;;#;###;;;;;;#;;#######;;#;;######;;########;#;;#########;;#;;;####;;;;;;#######;;###########;;;########;;;#######;;############;;##########;;;;####;;#############lC############;;;##;;#############################;;;;;#########',
+      },
+      {
+        coord: 'bog_orc_p2',
+        title: 'East Ravine Stone Mire',
+        cols: 35,
+        rows: 16,
+        startCx: 32,
+        startCy: 37,
+        chunksW: 4,
+        chunksH: 2,
+        flat: '##########;;;;#######;;;;;############;;;;;;;;;##;;;;;;;;;;;;;;;;;;;;##;;;....;;;..##;;###;;;;;;;;;;######;;..L...;....##;;##;;;;;;##########;;.....;;;..;##;;l#;;;;;;;;o;;;#;##;;;...;;;;;;;;;;;###s;;;;o;;;#;;;###;;;;;;;....;;;;;##;;;;;#;s;#;;;;;###;;;;...;;;;;;;####;;;#;;;;;;#;;;####;;;;;;;;############;;;;###;;;;#####;;;;#;;;########;;;;;;#####;;;#####;;;;;;;;###########;;;######;;#######;;;;;############;;#################;;;;;;;;;;;;;;;;;;;##################;;;;;;;;;;;;;;;;;;;;#############################l;;V;;l#######################################',
+      },
+      {
+        coord: 'bog_orc_p3',
+        title: 'East Ravine Mire Path',
+        cols: 29,
+        rows: 20,
+        startCx: 36,
+        startCy: 37,
+        chunksW: 3,
+        chunksH: 3,
+        flat: '####################################;;;;;;;;;;;;;;;;;;;;;;#####;;;;,,,,,,,,............####;;;,,,,,.........~~~~~~~~###;;;;;,,,........~~~~~~~~~~##;;;;;;;,,,,....~~~~~~~~#~~~#;;;;;;;;;;;;;....~~~~~~~~~~~;;;;;;;;;;;;;;..;;~~~~~~~~~~~;;;;;;;;;;;;;...;;;~~~~~~~#~~;;;;;;;;;;;;;.#.;;;~~~~~~~~~~;;;;;;;;;;;;;##;;;;;;~~~~~~~~;;;;;;;;;;;;###;;;;#;;;~~~~~~#;;;;;;;;;;;;;,,,,,..;;;;~~~~####..###;;;;##P,,...;;;;;~~~##.....###.....##,,...;;;;;;;#.......####.o...,o..,,,,..;;#.......###....#,o,,P,,P,,.;;#......####.s.##,,,s,,s,,,...##.lC.##########,P,,,,,,,,.###############################',
+      },
+      {
+        coord: 'bog_orc_p4',
+        title: 'East Ravine Mire Pond',
+        cols: 29,
+        rows: 20,
+        startCx: 39,
+        startCy: 37,
+        chunksW: 3,
+        chunksH: 3,
+        flat: '#############################;;;;;;;;;;o;;s;;;;;##########;;;;;;;;;;;;;;;;;;;;;########~~~~~~~~~~~~~~~;;;;;;;;######~~~~~~~~~~~~~~~~~~~~;;;######~~~~~~~~~~~~~~~~~~~~~~~~#####~~~~~~~~~~~~~~~~~~~~~~~######~~~~~~~~~~~#~~~~~~~~~;;;#####~~~~~~~~~~#~~~~~~~~~~~#######~~~~~~~~~##~~~~~~~~##########~~~~~~~.###.~W~~~~~~~~~~;####~~~~~~..,##,.~~~~~~~~~~######~~~~~~~.,C,.~~~~~~~~~~~~~~;;;~~~~~~~~.,..~~~~~~~~~~~~~~~~~;;~~~~~~~..~~~~~~~~~~~~~~~~~;;;;;~~~~~~~~~~~~~~~~~~~~~~~;;...;;;~~~~~~~~~~~~~~~~~~;;;;;....;;;;;;;;;;;;;;;;;;;;;;...#............................#############################',
+      },
+    ];
+
+    for (const spec of expectedRooms) {
+      const room = roomLoaderMod.ROOM_REGISTRY[spec.coord];
+      assert.ok(room, `Expected ${spec.coord} in ROOM_REGISTRY`);
+      assert.equal(room.title, spec.title);
+      assert.equal(room.cols, spec.cols);
+      assert.equal(room.rows, spec.rows);
+      assert.equal(room.grid.length, spec.rows);
+      assert.ok(room.grid.every((r) => r.length === spec.cols));
+      assert.equal(room.grid.join(''), spec.flat, `${spec.coord} grid must match verbatim`);
+
+      const placement = constantsMod.getUnifiedBogRoomPlacement(spec.coord);
+      assert.equal(placement.startCx, spec.startCx);
+      assert.equal(placement.startCy, spec.startCy);
+      assert.equal(placement.chunksW, spec.chunksW);
+      assert.equal(placement.chunksH, spec.chunksH);
+
+      assert.ok(room.cache && room.cache.scrap >= 30, `${spec.coord} should grant curated Act I scrap`);
+      assert.ok(room.cache.items.length >= 2, `${spec.coord} should grant curated Act I items/gems`);
+      assert.ok(room.lootPool?.equipmentIds?.length >= 3, `${spec.coord} should expose Act I gear pool`);
+    }
+
+    // Stream all 4 East Ravine rooms + Orc Ravine Gatehouse onto the expanse grid and verify seams & lanterns
+    const state = playerSysMod.createInitialOrionState();
+    state.room = constantsMod.SUNKEN_BOG_EXPANSE_ROOM_ID;
+    const rooms = {
+      [constantsMod.SUNKEN_BOG_EXPANSE_ROOM_ID]: Array.from(
+        { length: constantsMod.EXPANSE_TOTAL_ROWS },
+        () => '#'.repeat(constantsMod.EXPANSE_TOTAL_COLS)
+      ),
+    };
+    for (const [cx, cy] of [
+      [33, 35],
+      [33, 37],
+      [35, 38],
+      [37, 38],
+      [40, 38],
+      [47, 32],
+    ]) {
+      state.x = cx * constantsMod.CHUNK_COLS * constantsMod.TILE_SIZE + 16;
+      state.y = cy * constantsMod.CHUNK_ROWS * constantsMod.TILE_SIZE + 16;
+      chunkStreamMod.updateChunkedRoomStreaming(rooms, state, true);
+    }
+    const grid = rooms[constantsMod.SUNKEN_BOG_EXPANSE_ROOM_ID];
+
+    // 1. Overlook (cy 35..36) -> Stone Mire (cy 37..38) aligned 5-tile seam at local cols 21..25 (offsetCol=2 => +23..+27)
+    const p1BaseTx = 32 * constantsMod.CHUNK_COLS;
+    const seamBottomTy = 37 * constantsMod.CHUNK_ROWS - 1;
+    const seamTopTy = 37 * constantsMod.CHUNK_ROWS;
+    for (let dx = 23; dx <= 27; dx++) {
+      assert.equal(grid[seamBottomTy]?.[p1BaseTx + dx], ';', `Overlook south seam col ${dx} must be open (;)`);
+      assert.equal(grid[seamTopTy]?.[p1BaseTx + dx], ';', `Stone Mire north seam col ${dx} must be open (;)`);
+    }
+
+    // 2. Stone Mire east funnel (cx 35 right edge) -> Mire Path west doorway (cx 36 left edge)
+    const p2RightTx = 36 * constantsMod.CHUNK_COLS - 1;
+    const p3LeftTx = 36 * constantsMod.CHUNK_COLS;
+    const p2BaseTy = 37 * constantsMod.CHUNK_ROWS;
+    assert.equal(grid[p2BaseTy + 10]?.[p2RightTx], ';', 'Stone Mire east funnel must open at row +10');
+    assert.equal(grid[p2BaseTy + 10]?.[p3LeftTx], ';', 'Mire Path west doorway must open at row +10');
+
+    // 3. Mire Path (cx 36..38) -> Mire Pond (cx 39..41) unbroken water & floor seam
+    const p3RightTx = 39 * constantsMod.CHUNK_COLS - 1;
+    const p4LeftTx = 39 * constantsMod.CHUNK_COLS;
+    assert.equal(grid[p2BaseTy + 3 + 6]?.[p3RightTx], '~', 'Mire Path east water seam must project ~');
+    assert.equal(grid[p2BaseTy + 3 + 6]?.[p4LeftTx], '~', 'Mire Pond west water seam must start with ~');
+    assert.equal(grid[p2BaseTy + 3 + 17]?.[p3RightTx], '.', 'Mire Path south bank seam must project .');
+    assert.equal(grid[p2BaseTy + 3 + 17]?.[p4LeftTx], '.', 'Mire Pond south bank seam must start with .');
+
+    // 4. Consolidated Wayfarer Lantern in Stone Mire (bog_orc_p2, local 5,3) validates; Orc vestibule duplicate is suppressed
+    const stoneMireLanternGx = 32 * constantsMod.CHUNK_COLS + 2 + 5;
+    const stoneMireLanternGy = 37 * constantsMod.CHUNK_ROWS + 1 + 3;
+    assert.equal(grid[stoneMireLanternGy]?.[stoneMireLanternGx], 'L', 'Stone Mire Wayfarer Lantern (L) must be stamped');
+    assert.equal(
+      dungeonProgressMod.isValidWayfarerLanternTile(
+        constantsMod.SUNKEN_BOG_EXPANSE_ROOM_ID,
+        'bog_orc_p2',
+        stoneMireLanternGx,
+        stoneMireLanternGy
+      ),
+      true,
+      'Stone Mire Wayfarer Lantern (L) must validate'
+    );
+
+    const orcSpec = chunkStreamMod
+      .getBogMiniDungeonComplexSpecs()
+      .find((s) => s.complexId === 'orc_ravine_complex');
+    assert.ok(orcSpec, 'Expected orc_ravine_complex spec');
+    assert.equal(orcSpec.suppressVestibuleLantern, true, 'Orc Ravine vestibule duplicate lantern must be suppressed');
+    assert.notEqual(
+      grid[orcSpec.lanternGy]?.[orcSpec.lanternGx],
+      'L',
+      'Orc Ravine Gatehouse (bog_orc_d1) vestibule must not stamp a duplicate L tile'
+    );
+    assert.equal(
+      dungeonProgressMod.isValidWayfarerLanternTile(
+        constantsMod.SUNKEN_BOG_EXPANSE_ROOM_ID,
+        'bog_orc_d1',
+        orcSpec.lanternGx,
+        orcSpec.lanternGy
+      ),
+      false,
+      'Legacy Orc Ravine vestibule lantern coord must be rejected & pruned'
+    );
+  });
+
+  it('stitches the 3-room Mire Clearing seamlessly from Mire Pond to Orc Gatehouse with unified labels, north Wilds breach, and Scrap+flask-only caches', () => {
+    const expectedMireClearing = [
+      {
+        coord: 'bog_orc_mc1',
+        cols: 20,
+        rows: 30,
+        startCx: 42,
+        startCy: 36,
+        chunksW: 2,
+        chunksH: 4,
+        expectedCaches: 2,
+        flat: '#,,,..,,,,,#########,,,,...,,,,,#########,,,,..,,,,,,,########,,,,...,,,,,,,,######,,...,,,,,,,,########,,,..,,,,,,,,,##,,,,,......,,,,,,,,,.................................,P,....,,,,,,,,...,P,,,,,,,#,,,P,,,,..,P,,,,#####,,,PP,,...,P,,,PPP##;;,PP,,o..,,P,s,,P#;;;#P,,,..,P,,,,PPP#;C##;;,,...,P,s,,PP####;;;;....,,PP,,PP##;;;#;;...,,,P,,,,P###;;;#;;...,P,,,.,P#####;#;;..,P,...,,P#####;;#;...,P,,..,P###;;;;##;...,#,...P###########...,...PP;;;;;;C#####......##;;;;;;;;##....######;;;;;..........#####;;;.............####;..................#........................................####################',
+      },
+      {
+        coord: 'bog_orc_mc2',
+        cols: 20,
+        rows: 30,
+        startCx: 42,
+        startCy: 32,
+        chunksW: 2,
+        chunksH: 4,
+        expectedCaches: 1,
+        flat: '#########,,###########,,,,,,,,,,,,,,,,,,#######,,,,,,,,,,,,,##,,,######,,,,,,,,,##,,,,,,####,,,,,,,,#,,#C#,,,##,,,,,,,,,#,,###,#####,,,,....,,,,,,,,s,##,,,,,...##,,,,,,###,,,.#....###,,o,,##,,,.......####,,,,##,,,.##....##,,,,,,##,,,###....#,,,,,,,,##,,,.#....##,,,....,,#,,.##...####,,......,,##,...#l,#######,,,##,....#,,....####,,.......#...s...####,,,.....#.s...s.####,,,.....#...o....####,,.....#.......####,,,.....#.....####,,,......,#...####,,,.......,,#..###,,.........,,,,,,,,,..........,####,,,,.....,,,,###,,,#,,,,,....,####,,,,,#,,,,,,,,,#,,,,,,,,,#,,,,,,.,##,,,,,,,,,#,,,...,,,,,,,######',
+      },
+      {
+        coord: 'bog_orc_mc3',
+        cols: 25,
+        rows: 30,
+        startCx: 44,
+        startCy: 32,
+        chunksW: 3,
+        chunksH: 4,
+        expectedCaches: 2,
+        flat: '#########################,,,,,,,,..............C##..........#PPP..#########........,,,,,P,,,,,,#####......,,,,,,,,,,,,,,,,###......P....,,,,,,,,,:::::..,,,,P,,..,,,:::::::::::.,,,,###,,..,,,,:::::::::..,,,,,#,,,...,,,,,,:::::..,,,,,##,,,..,,o,,,,,###...,,,,####,,...,,,,,,,##....,P,,,###,..,,,,,s,,,#....,,,,,###,,..P,,,,,,,#...,,,,,####,,...,,PP,,,#..,P,,,####,,,....,,P,,,#...,,,,,####,,,,.,..,.,,#..,,P,,####,,,..,,.,,.,,#..,,,,##,,,,.....,s..,,##.,,,,####,,,,.o....,,,###..,,,##,,,,.....,P,.,,###...,,,,,,###,,,....,,,,##,,,,#######,,.....,P,,,##,,#######,,,,....,,,,,###,,,###,,,,,,,o,,,,,######,,#####,,,,,,,,,,,,######,,,###,,,,s,,,s,,,#######,,,,##,,,,,,,,,,,,#######,,,,###,,,,,,,,,#########,,,#####,,lC,,####################################',
+      },
+    ];
+
+    const healingFlaskIds = new Set(['demantoid_flask', 'grail_water']);
+    let totalCaches = 0;
+
+    for (const spec of expectedMireClearing) {
+      const room = roomLoaderMod.ROOM_REGISTRY[spec.coord];
+      assert.ok(room, `Expected ${spec.coord} in ROOM_REGISTRY`);
+      assert.equal(room.title, 'Mire Clearing', `${spec.coord} title must be unified Mire Clearing`);
+      assert.equal(room.bannerTitle, 'MIRE CLEARING', `${spec.coord} bannerTitle must be MIRE CLEARING`);
+      assert.equal(room.landmarkLabel, 'MIRE CLEARING', `${spec.coord} landmarkLabel must be MIRE CLEARING`);
+      assert.equal(room.cols, spec.cols);
+      assert.equal(room.rows, spec.rows);
+      assert.equal(room.grid.length, spec.rows);
+      assert.ok(room.grid.every((row) => row.length === spec.cols));
+      assert.equal(room.grid.join(''), spec.flat, `${spec.coord} grid must match submitted ASCII verbatim`);
+
+      const cacheCount = (spec.flat.match(/C/g) || []).length;
+      assert.equal(cacheCount, spec.expectedCaches, `${spec.coord} cache tile count mismatch`);
+      totalCaches += cacheCount;
+
+      const placement = constantsMod.getUnifiedBogRoomPlacement(spec.coord);
+      assert.ok(placement, `Missing placement for ${spec.coord}`);
+      assert.equal(placement.title, 'Mire Clearing', `${spec.coord} map placement label must be Mire Clearing`);
+      assert.equal(placement.startCx, spec.startCx);
+      assert.equal(placement.startCy, spec.startCy);
+      assert.equal(placement.chunksW, spec.chunksW);
+      assert.equal(placement.chunksH, spec.chunksH);
+
+      assert.ok(room.cache && room.cache.scrap > 0, `${spec.coord} cache must grant Scrap`);
+      assert.equal(room.cache.suppressBonusDrops, true, `${spec.coord} cache must suppress bonus gems and gear`);
+      assert.ok(room.cache.items.length >= 1, `${spec.coord} cache must grant healing flasks`);
+      for (const item of room.cache.items) {
+        assert.ok(
+          healingFlaskIds.has(item.itemId),
+          `${spec.coord} cache item ${item.itemId} must be a healing flask only`
+        );
+      }
+    }
+    assert.equal(totalCaches, 5, 'Mire Clearing must contain exactly 5 hidden caches (C)');
+
+    // Stream Mire Pond, all 3 Mire Clearing rooms, north Bog Wilds, and Orc Ravine Gatehouse
+    const state = playerSysMod.createInitialOrionState();
+    state.room = constantsMod.SUNKEN_BOG_EXPANSE_ROOM_ID;
+    const rooms = {
+      [constantsMod.SUNKEN_BOG_EXPANSE_ROOM_ID]: Array.from(
+        { length: constantsMod.EXPANSE_TOTAL_ROWS },
+        () => '#'.repeat(constantsMod.EXPANSE_TOTAL_COLS)
+      ),
+    };
+    const streamChunks = [
+      [41, 38],
+      [42, 39],
+      [42, 37],
+      [42, 36],
+      [42, 35],
+      [42, 33],
+      [42, 32],
+      [43, 33],
+      [44, 33],
+      [45, 33],
+      [46, 32],
+      [46, 33],
+      [47, 32],
+    ];
+    for (const [cx, cy] of streamChunks) {
+      state.x = cx * constantsMod.CHUNK_COLS * constantsMod.TILE_SIZE + 16;
+      state.y = cy * constantsMod.CHUNK_ROWS * constantsMod.TILE_SIZE + 16;
+      chunkStreamMod.updateChunkedRoomStreaming(rooms, state, true);
+    }
+    const grid = rooms[constantsMod.SUNKEN_BOG_EXPANSE_ROOM_ID];
+
+    // Verify HUD / banner / landmark metadata resolves to Mire Clearing in all 3 rooms
+    for (const [cx, cy] of [
+      [42, 37],
+      [42, 33],
+      [45, 33],
+    ]) {
+      state.x = cx * constantsMod.CHUNK_COLS * constantsMod.TILE_SIZE + 16;
+      state.y = cy * constantsMod.CHUNK_ROWS * constantsMod.TILE_SIZE + 16;
+      chunkStreamMod.updateChunkedRoomStreaming(rooms, state, true);
+      const liveMeta = roomLoaderMod.ORION_ROOM_METADATA[state.room];
+      assert.equal(liveMeta.title, 'Mire Clearing');
+      assert.equal(liveMeta.bannerTitle, 'MIRE CLEARING');
+      assert.equal(liveMeta.landmarkLabel, 'MIRE CLEARING');
+    }
+
+    // 1. Mire Pond (cx 39..41) -> Ravine Exit (cx 42..43): 1:1 aligned seam at global rows 348..355
+    const pondRightTx = 42 * constantsMod.CHUNK_COLS - 1;
+    const mc1LeftTx = 42 * constantsMod.CHUNK_COLS;
+    assert.equal(grid[348]?.[pondRightTx], ';', 'Mire Pond row 12 east exit must be ;');
+    assert.equal(grid[348]?.[mc1LeftTx], ';', 'Ravine Exit row 22 west entry must be ;');
+    assert.equal(grid[353]?.[pondRightTx], '.', 'Mire Pond south dirt bank must project .');
+    assert.equal(grid[353]?.[mc1LeftTx], '.', 'Ravine Exit south dirt bank must match .');
+    assert.equal(grid[355]?.[mc1LeftTx], '#', 'Ravine Exit bottom wall row 29 must seal #');
+
+    // 2. Ravine Exit (cy 36..39) -> Left Clearing (cy 32..35): 10-tile open seam across cy=35/36
+    const mc2BottomTy = 36 * constantsMod.CHUNK_ROWS - 1;
+    const mc1TopTy = 36 * constantsMod.CHUNK_ROWS;
+    for (let dx = 1; dx <= 10; dx++) {
+      assert.notEqual(grid[mc2BottomTy]?.[mc1LeftTx + dx], '#', `Left Clearing south seam col ${dx} must be open`);
+      assert.notEqual(grid[mc1TopTy]?.[mc1LeftTx + dx], '#', `Ravine Exit north seam col ${dx} must be open`);
+    }
+
+    // 3. Left Clearing north 2-tile opening (cols 9..10) opens directly into Bog Wilds at cy=31
+    const mc2TopTy = 32 * constantsMod.CHUNK_ROWS;
+    assert.equal(grid[mc2TopTy]?.[mc1LeftTx + 8], '#', 'North wall west of Wilds gap must stay sealed #');
+    assert.equal(grid[mc2TopTy]?.[mc1LeftTx + 9], ',', 'North Wilds opening col 9 must stay open ,');
+    assert.equal(grid[mc2TopTy]?.[mc1LeftTx + 10], ',', 'North Wilds opening col 10 must stay open ,');
+    assert.equal(grid[mc2TopTy]?.[mc1LeftTx + 11], '#', 'North wall east of Wilds gap must stay sealed #');
+    assert.equal(
+      constantsMod.getUnifiedBogRoomAtChunk(42, 31),
+      undefined,
+      'Chunk north of Mire Clearing opening must be open Bog Wilds'
+    );
+
+    // 4. Left Clearing (cx 42..43) -> Right Clearing (cx 44..46): unbroken open seam across cx=43/44
+    const mc2RightTx = 44 * constantsMod.CHUNK_COLS - 1;
+    const mc3LeftTx = 44 * constantsMod.CHUNK_COLS;
+    assert.equal(grid[32 * constantsMod.CHUNK_ROWS + 2 + 10]?.[mc2RightTx], '.', 'Left Clearing east dirt seam must be open');
+    assert.equal(grid[32 * constantsMod.CHUNK_ROWS + 2 + 10]?.[mc3LeftTx], '.', 'Right Clearing west dirt seam must be open');
+
+    // 5. Right Clearing east stone road (rows 5..8 -> global 295..298) -> Orc Ravine Gatehouse vestibule foyer (294..298)
+    const mc3RightTx = 47 * constantsMod.CHUNK_COLS - 1;
+    const d1LeftTx = 47 * constantsMod.CHUNK_COLS;
+    for (let gy = 295; gy <= 298; gy++) {
+      assert.equal(grid[gy]?.[mc3RightTx], ':', `Right Clearing east road at row ${gy} must project :`);
+      assert.equal(grid[gy]?.[d1LeftTx], ':', `Orc Ravine Gatehouse west approach at row ${gy} must accept :`);
+    }
+
+    // 6. Looting a Mire Clearing cache grants Scrap + healing flask ONLY (zero bonus gems or equipment)
+    const lootState = playerSysMod.createInitialOrionState();
+    lootState.room = constantsMod.SUNKEN_BOG_EXPANSE_ROOM_ID;
+    lootState.inventorySlots = [];
+    lootState.unlockedEquipmentIds = [];
+    lootState.salvageScrap = 0;
+    const cacheGx = 42 * constantsMod.CHUNK_COLS + 4; // bog_orc_mc2 local (4,5) -> block (4,7)
+    const cacheGy = 32 * constantsMod.CHUNK_ROWS + 2 + 5;
+    assert.equal(grid[cacheGy]?.[cacheGx], 'C', 'Expected Mire Clearing cache tile C at bog_orc_mc2 (4,5)');
+    lootState.x = cacheGx * constantsMod.TILE_SIZE + 8;
+    lootState.y = cacheGy * constantsMod.TILE_SIZE + 8;
+    chunkStreamMod.updateChunkedRoomStreaming(rooms, lootState, true);
+
+    const messages = [];
+    const interacted = tutorialSysMod.performDirectWorldInteraction(
+      rooms,
+      lootState,
+      {
+        say: (msg) => messages.push(msg),
+        spawnParticles: () => {},
+        onEnterRoom: () => {},
+      },
+      { tx: cacheGx, ty: cacheGy }
+    );
+    assert.equal(interacted, true, 'Interacting with Mire Clearing cache must succeed');
+    assert.equal(lootState.salvageScrap, 30, 'Expected +30 Scrap from Mire Clearing cache');
+    assert.equal(lootState.unlockedEquipmentIds.length, 0, 'Mire Clearing cache must not unlock equipment');
+    assert.equal(lootState.inventorySlots.length, 1, 'Mire Clearing cache must grant only healing flask (no bonus gems)');
+    assert.equal(lootState.inventorySlots[0].itemId, 'grail_water');
+    assert.equal(lootState.inventorySlots[0].count, 1);
+    assert.ok(messages.some((m) => m.includes('MIRE CLEARING CACHE')));
+  });
 });
 
 describe('Volumetric Stair Prefabs, Tileset Mapping, Diagonal Slide & Pitfall Recovery', () => {
@@ -993,10 +1402,15 @@ describe('Campfire <-> Lantern Non-Resting Travel, Lighted Campfire Map Preserva
         }
       }
 
+      const expectedLanterns = spec.suppressVestibuleLantern
+        ? []
+        : [`${spec.lanternGx},${spec.lanternGy}`];
       assert.deepEqual(
         lanterns,
-        [`${spec.lanternGx},${spec.lanternGy}`],
-        `${spec.complexId} (${spec.entryRoomCoord}) must have strictly 1 exterior vestibule Wayfarer Lantern, found [${lanterns.join(', ')}]`
+        expectedLanterns,
+        spec.suppressVestibuleLantern
+          ? `${spec.complexId} (${spec.entryRoomCoord}) must omit duplicate vestibule Wayfarer Lantern (consolidated into bog_orc_p2 Stone Mire), found [${lanterns.join(', ')}]`
+          : `${spec.complexId} (${spec.entryRoomCoord}) must have strictly 1 exterior vestibule Wayfarer Lantern, found [${lanterns.join(', ')}]`
       );
       assert.equal(
         shrines.length,

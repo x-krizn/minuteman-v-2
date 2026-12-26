@@ -325,6 +325,14 @@ function drawEnemyWeaponSprite(
     auraColor: string;
   }
 ): void {
+  if (
+    !Number.isFinite(mx) ||
+    !Number.isFinite(my) ||
+    !Number.isFinite(scaleMult) ||
+    scaleMult <= 0
+  ) {
+    return;
+  }
   const spriteCfg = slot.weaponDef.hardpointSprite;
   if (!spriteCfg?.base64) return;
   const src = getBase64Image(spriteCfg.base64);
@@ -334,7 +342,7 @@ function drawEnemyWeaponSprite(
   const cellH = spriteCfg.cellHeight || 16;
   const srcW = 'naturalWidth' in src ? src.naturalWidth || src.width : src.width;
   const srcH = 'naturalHeight' in src ? src.naturalHeight || src.height : src.height;
-  if (srcW <= 0 || srcH <= 0) return;
+  if (srcW <= 0 || srcH <= 0 || cellW <= 0 || cellH <= 0) return;
 
   const { srcX, srcY } = resolveSpriteStripSliceCoords(
     srcW,
@@ -355,7 +363,7 @@ function drawEnemyWeaponSprite(
     cellH,
     outlineColor
   );
-  if (!outlined) return;
+  if (!outlined || outlined.width <= 0 || outlined.height <= 0) return;
 
   const { gripCellX, gripCellY, scale: baseScale } = resolveEquipmentCellGripPivot(
     slot.weaponId,
@@ -367,6 +375,20 @@ function drawEnemyWeaponSprite(
   const destH = outlined.height * scale;
   const drawX = -(gripCellX + 1) * scale;
   const drawY = -(gripCellY + 1) * scale;
+  if (
+    !Number.isFinite(destW) ||
+    !Number.isFinite(destH) ||
+    destW <= 0 ||
+    destH <= 0 ||
+    !Number.isFinite(proj.foreshortenScaleX) ||
+    !Number.isFinite(proj.foreshortenScaleY) ||
+    !Number.isFinite(proj.skewX) ||
+    !Number.isFinite(proj.skewY) ||
+    !Number.isFinite(proj.flipX) ||
+    !Number.isFinite(proj.rotationRad)
+  ) {
+    return;
+  }
 
   const prevSmoothing = g.imageSmoothingEnabled;
   g.save();
@@ -469,6 +491,7 @@ export function drawEnemyEquipmentMounts25D(
   if (e.isSubmerged) return;
   if (e.type === 'bog_poe') return;
   if (e.faction === 'npc' && e.npcDisposition !== 'feral') return;
+  if (!Number.isFinite(e.x) || !Number.isFinite(ey)) return;
 
   const spec = resolveEnemyWeaponRenderSpec(e);
   if (spec.slots.length === 0) return;
@@ -495,7 +518,9 @@ export function drawEnemyEquipmentMounts25D(
 
   // Align facing cleanly to active attack angle during windup/attack so weapons point along the strike
   const effectiveDir =
-    (isWindup || isAttack) && e.attackAngle !== undefined
+    (isWindup || isAttack) &&
+    typeof e.attackAngle === 'number' &&
+    Number.isFinite(e.attackAngle)
       ? getDirFromVector(Math.cos(e.attackAngle), Math.sin(e.attackAngle))
       : e.dir;
   const cardinalDir = toCardinalFacing(effectiveDir);

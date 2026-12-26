@@ -1158,13 +1158,40 @@ export function updateEnemies(
   ctx: OrionCombatContext,
   dt: number
 ): void {
+  if (!Array.isArray(state.enemies) || !Number.isFinite(dt) || dt < 0) return;
+
   for (let i = state.enemies.length - 1; i >= 0; i--) {
     const e = state.enemies[i];
+    if (!e || !e.frame || !e.armor || !e.shields) {
+      state.enemies.splice(i, 1);
+      continue;
+    }
+
+    // Defensive finite-coordinate & vector sanitization so an isolated bad value can never poison combat or rendering
+    const fallbackX = Number.isFinite(state.x) ? state.x : 0;
+    const fallbackY = Number.isFinite(state.y) ? state.y : 0;
+    if (!Number.isFinite(e.x)) e.x = fallbackX;
+    if (!Number.isFinite(e.y)) e.y = fallbackY;
+    if (!Number.isFinite(e.z)) e.z = 0;
+    if (!Number.isFinite(e.vx)) e.vx = 0;
+    if (!Number.isFinite(e.vy)) e.vy = 0;
+    if (!Number.isFinite(e.knockbackVx)) e.knockbackVx = 0;
+    if (!Number.isFinite(e.knockbackVy)) e.knockbackVy = 0;
+    if (e.attackAngle !== undefined && !Number.isFinite(e.attackAngle)) {
+      e.attackAngle = Math.atan2(state.y - e.y, state.x - e.x);
+      if (!Number.isFinite(e.attackAngle)) e.attackAngle = 0;
+    }
+
     const def = getEnemyDefinition(e.type);
 
     // Lethal-Tick Safety Gate: if an enemy is already at 0 HP from player damage this frame,
     // skip AI/healing updates completely so no archetype can self-heal out of a killing blow.
     const alreadyDefeated = e.frame.integrity <= 0;
+    if (alreadyDefeated) {
+      e.comboChainPending = null;
+      e.activeGuardTimer = 0;
+      e.activeManeuverId = undefined;
+    }
 
     if (!alreadyDefeated) {
       const currentDefenseTotal =
@@ -1200,6 +1227,8 @@ export function updateEnemies(
         e.stun = Math.max(e.stun, e.petrifiedTimer);
         e.knockbackVx = 0;
         e.knockbackVy = 0;
+        e.comboChainPending = null;
+        e.activeGuardTimer = 0;
         if (prevPet > 0 && e.petrifiedTimer <= 0) {
           // Stone-Hardened immunity for 8.0s after thawing from Gorgon's Gaze
           e.petrifyImmunityTimer = 8.0;
@@ -1213,14 +1242,23 @@ export function updateEnemies(
         e.stun = Math.max(e.stun, e.knockdownTimer);
         e.knockbackVx = (e.knockbackVx || 0) * 0.45;
         e.knockbackVy = (e.knockbackVy || 0) * 0.45;
+        e.comboChainPending = null;
+        e.activeGuardTimer = 0;
+      }
+      if (e.stun > 0 || e.state === 'stagger') {
+        e.comboChainPending = null;
+        e.activeGuardTimer = 0;
+        e.activeManeuverId = undefined;
       }
 
       // Apply physical knockback displacement slide (`Δv = J / m_eff`, `inertia-v0.md`)
       const ekvx = e.knockbackVx || 0;
       const ekvy = e.knockbackVy || 0;
       if (Math.abs(ekvx) > 1.0 || Math.abs(ekvy) > 1.0) {
-        e.x = moveEntityX(rooms, state, e.x, e.y, e.z, ekvx * dt);
-        e.y = moveEntityY(rooms, state, e.x, e.y, e.z, ekvy * dt);
+        const nextX = moveEntityX(rooms, state, e.x, e.y, e.z, ekvx * dt);
+        const nextY = moveEntityY(rooms, state, e.x, e.y, e.z, ekvy * dt);
+        if (Number.isFinite(nextX)) e.x = nextX;
+        if (Number.isFinite(nextY)) e.y = nextY;
         const decay = Math.exp(-10.0 * dt);
         e.knockbackVx = ekvx * decay;
         e.knockbackVy = ekvy * decay;
@@ -1249,6 +1287,15 @@ export function updateEnemies(
           enemyUpdateDt = dt * 0.68;
         }
         def.update(rooms, state, e, enemyUpdateDt);
+        // Post-update finite sanitization so a knight maneuver or custom AI can never emit NaN coords/angles
+        if (!Number.isFinite(e.x)) e.x = beforeX;
+        if (!Number.isFinite(e.y)) e.y = beforeY;
+        if (!Number.isFinite(e.z)) e.z = 0;
+        if (!Number.isFinite(e.vx)) e.vx = 0;
+        if (!Number.isFinite(e.vy)) e.vy = 0;
+        if (e.attackAngle !== undefined && !Number.isFinite(e.attackAngle)) {
+          e.attackAngle = 0;
+        }
         // Glance of the Gatekeeper Blind (-50% tracking accuracy during windup/chase)
         if ((e.blindedTimer || 0) > 0 && typeof e.attackAngle === 'number' && e.state === 'windup') {
           e.attackAngle += Math.sin(e.t * 11 + e.id) * 0.45 * dt;
@@ -1909,8 +1956,14 @@ export function updatePickups(
   ctx: OrionExecutionContext,
   dt: number
 ): void {
+  if (!Array.isArray(state.pickups) || !Number.isFinite(dt) || dt < 0) return;
+
   for (let i = state.pickups.length - 1; i >= 0; i--) {
     const p = state.pickups[i];
+    if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y)) {
+      state.pickups.splice(i, 1);
+      continue;
+    }
     p.t += dt;
 
     if (p.z > 0 || p.vz !== 0) {
@@ -1924,8 +1977,8 @@ export function updatePickups(
 
     const dist = Math.hypot(state.x - p.x, state.y - p.y);
 
-    if (dist < 32) {
-      const pullSpeed = 90 * dt;
+    if (dist > 0.001 && dist < 32) {
+      const pullSpeed = Math.min(dist, 90 * dt);
       p.x += ((state.x - p.x) / dist) * pullSpeed;
       p.y += ((state.y - p.y) / dist) * pullSpeed;
     }

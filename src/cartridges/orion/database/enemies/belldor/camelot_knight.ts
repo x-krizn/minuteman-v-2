@@ -60,7 +60,7 @@ export const camelotKnightEnemy: EnemyWikiDefinition = {
     const pal = resolveEnemyEquipmentPalette(e);
     const maxT = Math.max(0.05, e.stateMaxTimer || this.tellDurationSec);
     const windupPct = isWindup ? Math.max(0, Math.min(1, 1 - e.stateTimer / maxT)) : 0;
-    const isChargingShield = e.shields.energyPhase === 'heat_charging';
+    const isChargingShield = e.shields?.energyPhase === 'heat_charging';
     const crouchY = isWindup ? Math.round(windupPct * 2) : 0;
     const x = Math.round(e.x);
     const topY = Math.round(ey - 17 + crouchY);
@@ -89,6 +89,7 @@ export const camelotKnightEnemy: EnemyWikiDefinition = {
     tickEnemyTacticalTimers(e, dt);
     if (e.stun > 0) {
       e.stun -= dt;
+      e.activeGuardTimer = 0;
       return;
     }
     if (e.attackCd > 0) e.attackCd -= dt;
@@ -103,9 +104,14 @@ export const camelotKnightEnemy: EnemyWikiDefinition = {
         e.stateTimer = 0.26;
         e.stateMaxTimer = 0.26;
         e.hasStruckThisAttack = false;
-        const ang = e.attackAngle ?? Math.atan2(dy, dx);
+        const rawAng =
+          typeof e.attackAngle === 'number' && Number.isFinite(e.attackAngle)
+            ? e.attackAngle
+            : Math.atan2(dy, dx);
+        const ang = Number.isFinite(rawAng) ? rawAng : 0;
         const mId = e.activeManeuverId;
         state.bladeTrails = state.bladeTrails || [];
+        state.projectiles = state.projectiles || [];
 
         if (mId === 'corona_pulse') {
           // Customizable Corona defensive shockwave pulse against close rushes

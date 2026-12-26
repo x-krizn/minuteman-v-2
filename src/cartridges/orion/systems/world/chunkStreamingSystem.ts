@@ -183,7 +183,16 @@ function stampAuthoredRoomToChunk10x9(
   const rawRows = rawGrid.length;
   const rawCols = Math.max(1, ...rawGrid.map((r) => (r ? r.length : 0)));
   const offsetCol = Math.max(0, Math.floor((blockCols - rawCols) / 2));
-  const offsetRow = Math.max(0, Math.floor((blockRows - rawRows) / 2));
+  // Anchor Mire Clearing rooms (bog_orc_mc1..mc3, 30 rows in 4x9=36) at offsetRow=2 so:
+  // - bog_orc_mc1 west exit rows 22..29 align 1:1 with East Ravine Mire Pond east exit rows 12..19 (global 348..355)
+  // - bog_orc_mc2 & bog_orc_mc3 align 1:1 with each other and bog_orc_mc3's 4-row east road (rows 5..8 -> global 295..298)
+  //   enters straight into Orc Ravine Gatehouse (bog_orc_d1) vestibule foyer (global 294..298) with zero wall clipping.
+  const offsetRow =
+    placement.roomCoord === 'bog_orc_mc1' ||
+    placement.roomCoord === 'bog_orc_mc2' ||
+    placement.roomCoord === 'bog_orc_mc3'
+      ? 2
+      : Math.max(0, Math.floor((blockRows - rawRows) / 2));
 
   const isWalledComplexRoom = Boolean(
     roomDef?.isWalledComplex || WALLED_BOG_ROOM_COORDS.has(placement.roomCoord)
@@ -250,12 +259,25 @@ function stampAuthoredRoomToChunk10x9(
   }
 
   if (placement.roomCoord === '-3,0') {
-    // Expanded 3x3 Starting Clearing ('-3,0'): spacious dry stone pad with corrosive bog water ('~')
-    // framing the North & West perimeter, dry stone causeway (':') projected East to First Campfire ('0,0'),
-    // and cobbled road (':') projected South to Border Town Gate ('3,0').
+    // Revised 3x3 Starting Clearing ('-3,0', 24x24 authored centered in 30x27 chunk block):
+    // project each edge tile naturally through chunk padding so the flooded northern bog ('~') stays wadeable
+    // toward Supply Camp, the West/East shoreline ('.') and grass clearings (',') remain seamlessly open,
+    // and the symmetrical southern gate ('#', ',', '.') aligns straight onto the South Bog Lane.
+    const projectBorderTile = (ch: string | undefined, isNorthHalf: boolean, isSouthWall: boolean): string => {
+      if (ch === '~' || ch === '.' || ch === ':' || ch === ',' || ch === '#') {
+        return ch;
+      }
+      if (ch === 'P') {
+        if (isNorthHalf) return '~';
+        if (isSouthWall) return '#';
+        return ',';
+      }
+      return isNorthHalf ? '~' : ',';
+    };
+
+    // North padding & NW/NE corners
     for (let c = offsetCol; c < offsetCol + rawCols && c < blockCols; c++) {
-      const edgeCh = block[offsetRow]?.[c] || '~';
-      const padCh = edgeCh === ':' || edgeCh === '.' ? ':' : '~';
+      const padCh = projectBorderTile(block[offsetRow]?.[c], true, false);
       for (let r = 0; r < offsetRow; r++) {
         block[r][c] = padCh;
       }
@@ -264,33 +286,38 @@ function stampAuthoredRoomToChunk10x9(
       for (let c = 0; c < offsetCol; c++) block[r][c] = '~';
       for (let c = offsetCol + rawCols; c < blockCols; c++) block[r][c] = '~';
     }
+
+    // West padding
     for (let r = offsetRow; r < offsetRow + rawRows && r < blockRows; r++) {
-      const edgeCh = block[r]?.[offsetCol] || '~';
-      const padCh = edgeCh === ':' || edgeCh === '.' ? ':' : '~';
+      const localRow = r - offsetRow;
+      const padCh = projectBorderTile(block[r]?.[offsetCol], localRow < 10, localRow >= 20);
       for (let c = 0; c < offsetCol; c++) {
         block[r][c] = padCh;
       }
     }
-    for (let r = offsetRow + rawRows; r < blockRows; r++) {
-      for (let c = 0; c < offsetCol; c++) block[r][c] = '~';
-    }
+
+    // East padding
     const eastEdgeCol = offsetCol + rawCols - 1;
     for (let r = offsetRow; r < offsetRow + rawRows && r < blockRows; r++) {
-      const edgeCh = block[r]?.[eastEdgeCol] || ',';
-      const padCh = edgeCh === ':' || edgeCh === '.' ? ':' : edgeCh === '~' ? '~' : '#';
+      const localRow = r - offsetRow;
+      const padCh = projectBorderTile(block[r]?.[eastEdgeCol], localRow < 10, localRow >= 18);
       for (let c = offsetCol + rawCols; c < blockCols; c++) {
         block[r][c] = padCh;
       }
     }
+
+    // South padding & SW/SE stone-wall corners
     const southEdgeRow = offsetRow + rawRows - 1;
     for (let c = offsetCol; c < offsetCol + rawCols && c < blockCols; c++) {
-      const edgeCh = block[southEdgeRow]?.[c] || '#';
-      const padCh = edgeCh === ':' || edgeCh === '.' ? ':' : '#';
+      const padCh = projectBorderTile(block[southEdgeRow]?.[c], false, true);
       for (let r = offsetRow + rawRows; r < blockRows; r++) {
         block[r][c] = padCh;
       }
     }
     for (let r = offsetRow + rawRows; r < blockRows; r++) {
+      for (let c = 0; c < offsetCol; c++) {
+        block[r][c] = '#';
+      }
       for (let c = offsetCol + rawCols; c < blockCols; c++) {
         block[r][c] = '#';
       }
@@ -315,6 +342,85 @@ function stampAuthoredRoomToChunk10x9(
       if (isDoorwayOpeningTile(eastCh)) {
         for (let c = offsetCol + rawCols; c < blockCols; c++) {
           block[r][c] = ':';
+        }
+      }
+    }
+  } else if (
+    placement.roomCoord === 'bog_orc_p1' ||
+    placement.roomCoord === 'bog_orc_p2' ||
+    placement.roomCoord === 'bog_orc_p3' ||
+    placement.roomCoord === 'bog_orc_p4' ||
+    placement.roomCoord === 'bog_orc_mc1' ||
+    placement.roomCoord === 'bog_orc_mc2' ||
+    placement.roomCoord === 'bog_orc_mc3'
+  ) {
+    // Revised East Ravine L-shape approach rooms (35x14, 35x16, 29x20, 29x20) and seamless
+    // 3-room Mire Clearing approach (20x30, 20x30, 25x30):
+    // project each authored perimeter tile verbatim ('#', ';', '.', '~', ':', ',') across chunk padding
+    // so cliff walls stay sealed, seams align 1:1 across adjacent rooms, the 2-tile northern clearing
+    // gap opens directly into surrounding Bog Wilds, and the eastern stone road enters bog_orc_d1 cleanly.
+    const projectRavineTile = (ch: string | undefined): string => {
+      if (ch === '#' || ch === ';' || ch === '.' || ch === '~' || ch === ':' || ch === ',') {
+        return ch;
+      }
+      return '#';
+    };
+
+    // North padding & NW/NE corners
+    for (let c = offsetCol; c < offsetCol + rawCols && c < blockCols; c++) {
+      const padCh = projectRavineTile(block[offsetRow]?.[c]);
+      for (let r = 0; r < offsetRow; r++) {
+        block[r][c] = padCh;
+      }
+    }
+    const nwCorner = projectRavineTile(block[offsetRow]?.[offsetCol]);
+    const neCorner = projectRavineTile(block[offsetRow]?.[offsetCol + rawCols - 1]);
+    for (let r = 0; r < offsetRow; r++) {
+      for (let c = 0; c < offsetCol; c++) block[r][c] = nwCorner;
+      for (let c = offsetCol + rawCols; c < blockCols; c++) block[r][c] = neCorner;
+    }
+
+    // South padding & SW/SE corners
+    const southEdgeRow = offsetRow + rawRows - 1;
+    for (let c = offsetCol; c < offsetCol + rawCols && c < blockCols; c++) {
+      const padCh = projectRavineTile(block[southEdgeRow]?.[c]);
+      for (let r = offsetRow + rawRows; r < blockRows; r++) {
+        block[r][c] = padCh;
+      }
+    }
+    const swCorner = projectRavineTile(block[southEdgeRow]?.[offsetCol]);
+    const seCorner = projectRavineTile(block[southEdgeRow]?.[offsetCol + rawCols - 1]);
+    for (let r = offsetRow + rawRows; r < blockRows; r++) {
+      for (let c = 0; c < offsetCol; c++) block[r][c] = swCorner;
+      for (let c = offsetCol + rawCols; c < blockCols; c++) block[r][c] = seCorner;
+    }
+
+    // West padding
+    for (let r = offsetRow; r < offsetRow + rawRows && r < blockRows; r++) {
+      const padCh = projectRavineTile(block[r]?.[offsetCol]);
+      for (let c = 0; c < offsetCol; c++) {
+        block[r][c] = padCh;
+      }
+    }
+
+    // East padding
+    const eastEdgeCol = offsetCol + rawCols - 1;
+    for (let r = offsetRow; r < offsetRow + rawRows && r < blockRows; r++) {
+      const padCh = projectRavineTile(block[r]?.[eastEdgeCol]);
+      for (let c = offsetCol + rawCols; c < blockCols; c++) {
+        block[r][c] = padCh;
+      }
+    }
+
+    // Smooth 3-tile east funnel from Stone Mire (bog_orc_p2, east doorway at block rows 7..11)
+    // into Mire Path (bog_orc_p3, west doorway at block rows 10..14) so traversal is full-width and snag-free.
+    if (placement.roomCoord === 'bog_orc_p2') {
+      for (let step = 0; step < blockCols - (offsetCol + rawCols); step++) {
+        const c = offsetCol + rawCols + step;
+        const startR = 7 + step;
+        const endR = 11 + step;
+        for (let r = 0; r < blockRows; r++) {
+          block[r][c] = r >= startR && r <= endR ? ';' : '#';
         }
       }
     }
@@ -462,8 +568,12 @@ function stampAuthoredRoomToChunk10x9(
   const colTag = placement.chunksW > 2 ? (subCx === 0 ? 'W' : subCx === 1 ? 'C' : 'E') : subCx === 0 ? 'W' : 'E';
   const quadrantTag = `${rowTag}${colTag}`;
   const cleanTitle = (roomDef?.title || placement.title).replace(/^M0\d\s+THE\s+BOG\s*[·—-]\s*/i, '');
+  const isUnifiedMireClearing =
+    placement.roomCoord === 'bog_orc_mc1' ||
+    placement.roomCoord === 'bog_orc_mc2' ||
+    placement.roomCoord === 'bog_orc_mc3';
   return {
-    title: `${cleanTitle} (${quadrantTag})`,
+    title: isUnifiedMireClearing ? cleanTitle : `${cleanTitle} (${quadrantTag})`,
     grid10x9,
   };
 }
@@ -1768,6 +1878,8 @@ export interface BogMiniDungeonComplexSpec {
   sealedPrompt: string;
   enterToast: string;
   sealedToast: string;
+  /** When true, omits stamping a duplicate exterior vestibule Wayfarer Lantern ('L') because an authored approach room already anchors one. */
+  suppressVestibuleLantern?: boolean;
   isCleared: (state: OrionState) => boolean;
 }
 
@@ -1782,6 +1894,7 @@ function buildMiniDungeonComplexSpec(config: {
   sealedPrompt: string;
   enterToast: string;
   sealedToast: string;
+  suppressVestibuleLantern?: boolean;
   isCleared: (state: OrionState) => boolean;
 }): BogMiniDungeonComplexSpec | null {
   const entry = getUnifiedBogRoomPlacement(config.entryRoomCoord);
@@ -1950,6 +2063,7 @@ export function getBogMiniDungeonComplexSpecs(): BogMiniDungeonComplexSpec[] {
         'ENTERED EASTERN ORC RAVINE MINI-DUNGEON — VESTIBULE GATE SEALED BEHIND YOU UNTIL THE ORC PARTY IS DEFEATED!',
       sealedToast:
         'EASTERN ORC RAVINE SEALED BEHIND YOU — DEFEAT THE FIRST ORC PARTY TO UNBAR THE RAVINE GATES!',
+      suppressVestibuleLantern: true,
       isCleared: (state) =>
         Boolean(
           state.flags?.first_orc_party_cleared ||
@@ -2001,7 +2115,7 @@ export function syncActiveMiniDungeonGateLockdown(
               setExpanseGridTileAt(roomGrid, gx, gy, isGateSpan ? (cleared ? ':' : 'G') : '#');
             } else if (isSideWall) {
               setExpanseGridTileAt(roomGrid, gx, gy, '#');
-            } else if (gx === spec.lanternGx && gy === spec.lanternGy) {
+            } else if (!spec.suppressVestibuleLantern && gx === spec.lanternGx && gy === spec.lanternGy) {
               setExpanseGridTileAt(roomGrid, gx, gy, 'L');
             } else {
               setExpanseGridTileAt(roomGrid, gx, gy, ':');
@@ -2034,7 +2148,7 @@ export function syncActiveMiniDungeonGateLockdown(
               setExpanseGridTileAt(roomGrid, gx, gy, isGateSpan ? (cleared ? ':' : 'G') : '#');
             } else if (isSideWall) {
               setExpanseGridTileAt(roomGrid, gx, gy, '#');
-            } else if (gx === spec.lanternGx && gy === spec.lanternGy) {
+            } else if (!spec.suppressVestibuleLantern && gx === spec.lanternGx && gy === spec.lanternGy) {
               setExpanseGridTileAt(roomGrid, gx, gy, 'L');
             } else {
               setExpanseGridTileAt(roomGrid, gx, gy, ':');

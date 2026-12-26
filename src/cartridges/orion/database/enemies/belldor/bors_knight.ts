@@ -42,13 +42,14 @@ function handleGrailKnightDefeat(
     addOrionInventoryItem(state, 'grail_fragment', 1);
   }
 
-  const remainingKnights = state.enemies.filter((rem) => rem.faction === 'camelot');
+  const remainingKnights = (state.enemies || []).filter((rem) => rem && rem.faction === 'camelot');
   if (
     remainingKnights.length === 0 &&
     state.flags.knights_pulled_together &&
     !state.flags.knights_oath_earned
   ) {
     state.flags.knights_oath_earned = true;
+    state.equippedFeats = state.equippedFeats || [];
     if (!state.equippedFeats.includes('knights_oath')) {
       state.equippedFeats.push('knights_oath');
       addOrionInventoryItem(state, 'knights_oath', 1);
@@ -143,6 +144,8 @@ export const borsKnightEnemy: EnemyWikiDefinition = {
     tickEnemyTacticalTimers(e, dt);
     if (e.stun > 0) {
       e.stun -= dt;
+      e.comboChainPending = null;
+      e.activeGuardTimer = 0;
       return;
     }
     if (e.attackCd > 0) e.attackCd -= dt;
@@ -155,6 +158,7 @@ export const borsKnightEnemy: EnemyWikiDefinition = {
 
     // Continuous crimson reactor steam while enraged
     if (e.enraged && Math.random() < 0.22) {
+      state.particles = state.particles || [];
       state.particles.push({
         x: e.x + (Math.random() - 0.5) * 8,
         y: e.y + (Math.random() - 0.5) * 6,
@@ -180,7 +184,11 @@ export const borsKnightEnemy: EnemyWikiDefinition = {
         e.stateTimer = 0.25;
         e.stateMaxTimer = 0.25;
         e.hasStruckThisAttack = false;
-        const ang = e.attackAngle ?? Math.atan2(dy, dx);
+        const rawAng =
+          typeof e.attackAngle === 'number' && Number.isFinite(e.attackAngle)
+            ? e.attackAngle
+            : Math.atan2(dy, dx);
+        const ang = Number.isFinite(rawAng) ? rawAng : 0;
         const mId = e.activeManeuverId;
         const lungeDist =
           mId === 'execution_lunge' || e.enraged

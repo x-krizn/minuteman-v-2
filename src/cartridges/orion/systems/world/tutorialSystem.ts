@@ -1598,19 +1598,22 @@ export function performDirectWorldInteraction(
         { room: '0,-2', localX: 128, localY: 88, label: 'POE LANTERN CLEARING [0,-2]' },
         { room: '3,0', localX: 120, localY: 96, label: 'MAIN BOG EXIT GATE [3,0]' },
         { room: '3,2', localX: 128, localY: 88, label: 'BOG THRESHOLD CAMPFIRE & DUNGEON [3,2]' },
-        { room: '-3,0', localX: 136, localY: 84, label: 'DROP-POD IMPACT CRATER [-3,0]' },
+        { room: '-3,0', localX: 200, localY: 200, label: 'DROPSITE CLEARING [-3,0]' },
       ];
       const nextStopIdx = Number(state.flags.bog_waygate_idx || 0) % bogWaygateStops.length;
       state.flags.bog_waygate_idx = nextStopIdx + 1;
       const stop = bogWaygateStops[nextStopIdx];
       const placement = getUnifiedBogRoomPlacement(stop.room)!;
-      const unifiedPos = convertBogRoomPosToUnifiedPx(
-        stop.room,
-        stop.localX,
-        stop.localY,
-        stop.room === '3,0' ? 20 : stop.room === '3,2' ? 18 : 16,
-        stop.room === '3,0' ? 15 : stop.room === '3,2' ? 13 : 12
-      );
+      const unifiedPos =
+        stop.room === '-3,0'
+          ? getBogStartingClearingSpawnPx()
+          : convertBogRoomPosToUnifiedPx(
+              stop.room,
+              stop.localX,
+              stop.localY,
+              stop.room === '3,0' ? 20 : stop.room === '3,2' ? 18 : 16,
+              stop.room === '3,0' ? 15 : stop.room === '3,2' ? 13 : 12
+            );
 
       resetAetherFogGraph(rooms, state);
       state.frame.integrity = state.frame.maxIntegrity || 200;
@@ -1740,6 +1743,12 @@ export function performDirectWorldInteraction(
           continue;
         }
         addOrionInventoryItem(state, item.itemId, item.count);
+      }
+
+      if (cacheDef.suppressBonusDrops) {
+        ctx.say(cacheDef.toast || `FOUND +${earnedScrap} SCRAP & HEALING FLASKS`);
+        notifyOrionStateChange();
+        return true;
       }
 
       const traitGemByLine: Record<string, [string, string]> = {

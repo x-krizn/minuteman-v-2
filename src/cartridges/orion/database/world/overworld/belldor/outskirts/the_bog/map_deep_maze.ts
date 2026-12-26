@@ -119,7 +119,7 @@ export const room20DeepBogMaze: RoomDefinition = {
     equipmentDropChance: 0.45,
   },
   routes: {
-    W: { targetKeyCoord: '1,0', routeTotal: 0 },
+    N: { targetKeyCoord: '1,0', routeTotal: 0 },
     S: { targetKeyCoord: '3,-1', routeTotal: 0 },
   },
   chunkPlacement: { rx: 2, ry: 0, startCx: 54, startCy: 38, chunksW: 2, chunksH: 2 },
@@ -142,7 +142,7 @@ export const room20DeepBogMaze: RoomDefinition = {
 
 /**
  * Canonical database definition for `room22DrownedLakeCauseway` (`Flooded Cathedral Courtyard`, id `'room_2_2_drowned_lake_causeway'`, coord `"2,2"`, scope `'local'`, safety tier `'hazard'`).
- * Directly North of the Starting Clearing (`-3,0`). Surrounded by an impassable stone-and-iron fence (`#`) with a single Northwest (`NW`) breach, an outer Southeast (`SE`) rim walkway connecting `South ↔ East` outside the fence, an inner Northeast (`NE`) Wurm Nest (`W`), and a low-water path to the West Cathedral Door (`W` route to `2,1`).
+ * Directly West of the Starting Clearing (`-3,0`). Surrounded by an impassable stone-and-iron fence (`#`) with a single Northwest (`NW`) breach, an outer Southeast (`SE`) rim walkway, an inner Northeast (`NE`) Wurm Nest (`W`), and a low-water path to the West Cathedral Door (`W` route to Cathedral `5,0`).
  */
 export const room22DrownedLakeCauseway: RoomDefinition = {
   id: 'room_2_2_drowned_lake_causeway',

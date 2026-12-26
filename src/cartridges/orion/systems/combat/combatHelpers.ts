@@ -234,9 +234,11 @@ export function getCombatAimVector(state: OrionState): { dx: number; dy: number 
  * Executes `normalizeAngleDiff` (normalize angle diff) in `combatHelpers.ts`.
  */
 export function normalizeAngleDiff(a: number, b: number): number {
-  let diff = a - b;
-  while (diff > Math.PI) diff -= Math.PI * 2;
-  while (diff < -Math.PI) diff += Math.PI * 2;
+  if (!Number.isFinite(a) || !Number.isFinite(b)) return 0;
+  const twoPi = Math.PI * 2;
+  let diff = (a - b) % twoPi;
+  if (diff > Math.PI) diff -= twoPi;
+  else if (diff < -Math.PI) diff += twoPi;
   return diff;
 }
 

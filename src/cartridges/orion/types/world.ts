@@ -427,6 +427,8 @@ export interface RoomDefinition {
     scrap: number;
     items: Array<{ itemId: string; count: number }>;
     toast: string;
+    /** When true, looting this cache grants only its explicit scrap and items (no bonus gems, gear, or inspect bonuses). */
+    suppressBonusDrops?: boolean;
   };
 }
 

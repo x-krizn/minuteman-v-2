@@ -604,21 +604,21 @@ export const EXPANSE_TOTAL_COLS = EXPANSE_CHUNKS_X * CHUNK_COLS; // 620
 export const EXPANSE_TOTAL_ROWS = EXPANSE_CHUNKS_Y * CHUNK_ROWS; // 450
 
 /**
- * Authored width in `tiles` (`26` `tiles`) of the Starting Clearing (`-3,0`) dry sanctuary room.
+ * Authored width in `tiles` (`24` `tiles`) of the Starting Clearing (`-3,0`) dry sanctuary room.
  */
-export const BOG_SPAWN_LOCAL_COLS = 26;
+export const BOG_SPAWN_LOCAL_COLS = 24;
 /**
- * Authored height in `tiles` (`22` `tiles`) of the Starting Clearing (`-3,0`) dry sanctuary room.
+ * Authored height in `tiles` (`24` `tiles`) of the Starting Clearing (`-3,0`) dry sanctuary room.
  */
-export const BOG_SPAWN_LOCAL_ROWS = 22;
+export const BOG_SPAWN_LOCAL_ROWS = 24;
 /**
- * Local horizontal spawn coordinate (`272` `px`, tile col `17`) inside the Starting Clearing (`-3,0`) dry stone pad.
+ * Local horizontal spawn coordinate (`200` `px`, center of tile col `12`) inside the Starting Clearing (`-3,0`) center shoreline clearing.
  */
-export const BOG_SPAWN_LOCAL_X = 272;
+export const BOG_SPAWN_LOCAL_X = 200;
 /**
- * Local vertical spawn coordinate (`184` `px`, tile row `11.5`) inside the Starting Clearing (`-3,0`) dry stone pad.
+ * Local vertical spawn coordinate (`200` `px`, center of tile row `12`) inside the Starting Clearing (`-3,0`) center shoreline clearing.
  */
-export const BOG_SPAWN_LOCAL_Y = 184;
+export const BOG_SPAWN_LOCAL_Y = 200;
 
 /**
  * Re-exported Unified Sunken Bog Expanse room placements, Set Path corridor chunks, and chunk lookup helpers sourced from `database/world/overworld/topology.ts`.

@@ -457,7 +457,7 @@ export function executeBasicAttackShot(
   } else if (isMeleeOrShield) {
     const aimAngle = Math.atan2(aim.dy, aim.dx);
     const opticMult = (state.opticMarkTimer || 0) > 0 ? 1.25 : 1.0;
-    const hasKnightsOath = state.equippedFeats.includes('knights_oath');
+    const hasKnightsOath = (state.equippedFeats || []).includes('knights_oath');
     const playerBasicProf = resolvePlayerInertiaProfile(state);
     const basicWeaponSpec = resolveWeaponAttackInertiaSpec(currentWeaponId, 0, state);
     const hwStats = resolveEquippedHardwareStats(state);

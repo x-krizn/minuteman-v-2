@@ -42,13 +42,14 @@ function handleGrailKnightDefeat(
     addOrionInventoryItem(state, 'grail_fragment', 1);
   }
 
-  const remainingKnights = state.enemies.filter((rem) => rem.faction === 'camelot');
+  const remainingKnights = (state.enemies || []).filter((rem) => rem && rem.faction === 'camelot');
   if (
     remainingKnights.length === 0 &&
     state.flags.knights_pulled_together &&
     !state.flags.knights_oath_earned
   ) {
     state.flags.knights_oath_earned = true;
+    state.equippedFeats = state.equippedFeats || [];
     if (!state.equippedFeats.includes('knights_oath')) {
       state.equippedFeats.push('knights_oath');
       addOrionInventoryItem(state, 'knights_oath', 1);
@@ -134,6 +135,8 @@ export const tristanKnightEnemy: EnemyWikiDefinition = {
     tickEnemyTacticalTimers(e, dt);
     if (e.stun > 0) {
       e.stun -= dt;
+      e.comboChainPending = null;
+      e.activeGuardTimer = 0;
       return;
     }
     if (e.attackCd > 0) e.attackCd -= dt;
@@ -152,9 +155,14 @@ export const tristanKnightEnemy: EnemyWikiDefinition = {
         e.stateTimer = 0.24;
         e.stateMaxTimer = 0.24;
         e.hasStruckThisAttack = false;
-        const baseAngle = e.attackAngle ?? Math.atan2(dy, dx);
+        const rawAngle =
+          typeof e.attackAngle === 'number' && Number.isFinite(e.attackAngle)
+            ? e.attackAngle
+            : Math.atan2(dy, dx);
+        const baseAngle = Number.isFinite(rawAngle) ? rawAngle : 0;
         const mId = e.activeManeuverId;
         state.bladeTrails = state.bladeTrails || [];
+        state.projectiles = state.projectiles || [];
 
         if (mId === 'radiant_cleave') {
           // Conduit-Vented Dawnblade ranged beam wave to punish kiting or turtling

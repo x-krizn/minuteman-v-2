@@ -25,6 +25,7 @@ import {
   getWeaponDefinition,
   WEAPON_REGISTRY,
 } from '../../database/equipment/weapons';
+import { applyBedivereTierProfile } from '../../database/enemies';
 import { isCyclopeanVendorRoleId } from '../../database/enemies/belldor/cyclopse_vendor_sprites';
 import { ARMOR_BLUEPRINTS } from '../../database/items/blueprints';
 import {
@@ -114,11 +115,13 @@ import {
 import {
   computeChunkFogMetrics,
   fastTravelFromDeepDungeonToSafeSpot,
+  getBedivereOverworldAnchorTiles,
   getBogMiniDungeonComplexSpecs,
   hibernateAllActiveExpanseEnemies,
   isChunkedExpanseRoom,
   stitchLitLanternLocationsIntoExpanseGrid,
   SUNKEN_BOG_EXPANSE_ROOM_ID,
+  syncBedivereOverworldTiles,
   updateChunkedRoomStreaming,
 } from './chunkStreamingSystem';
 import {
@@ -1014,7 +1017,10 @@ export function checkWorldInteractivePrompt(
     candidateWy = dTy * TILE_SIZE + 8;
     candidateKey = `${state.room}:D`;
     candidateText = '[A] RETURN TO WORLD';
-  } else if (currentTile === 'A' || facingTile === 'A') {
+  } else if (
+    (currentTile === 'A' || facingTile === 'A') &&
+    state.room !== 'bedivere_instance'
+  ) {
     const aTx = isFacingTargetTile('A') ? ax : tx;
     const aTy = isFacingTargetTile('A') ? ay : ty;
     candidateWx = aTx * TILE_SIZE + 8;
@@ -1063,19 +1069,33 @@ export function checkWorldInteractivePrompt(
         candidateText = '[A] ÆTHER EVENT (EXTRACT)';
       }
     } else if (currentTile === '@' || facingTile === '@') {
-      candidateText = '[A] ÆTHER EVENT';
+      if (effectiveRoom === '1,-1') {
+        candidateText = state.flags?.bedivere_overworld_defeated
+          ? '[A] ÆTHER EVENT (BEDIVERE INSTANCE)'
+          : '[A] INVESTIGATE ÆTHER EVENT (BOSS WARNING)';
+      } else if (effectiveRoom === 'bedivere_instance') {
+        candidateText = '[A] INSTANCE CONDUIT (RESTART / EXIT)';
+      } else {
+        candidateText = '[A] ÆTHER EVENT';
+      }
     } else if (currentTile === '=' || facingTile === '=') {
       candidateText = '[A] LADDER';
     } else {
       candidateText = '[A] WAYGATE';
     }
-  } else if (nearScout) {
+  } else if (
+    nearScout &&
+    !(effectiveRoom === '0,0' && !state.flags?.bedivere_campsite_vault_opened)
+  ) {
     const sTx = isFacingTargetTile('S') ? ax : tx;
     const sTy = isFacingTargetTile('S') ? ay : ty;
     candidateWx = sTx * TILE_SIZE + 8;
     candidateWy = sTy * TILE_SIZE + 8;
     candidateKey = `${effectiveRoom}:${scoutKey}:${state.flags.bedivere_ring_choice || 'none'}`;
-    if (!state.lootedCaches[scoutKey]) {
+    if (effectiveRoom === '0,0') {
+      candidateText =
+        state.flags.bedivere_ring_choice === 'taken' ? null : '[A] EXAMINE CORPSE';
+    } else if (!state.lootedCaches[scoutKey]) {
       candidateText = '[A] EXAMINE';
     } else if (
       !state.flags.bedivere_ring_choice ||
@@ -1102,7 +1122,11 @@ export function checkWorldInteractivePrompt(
       const looted = isRoomCacheLooted(state, cx, cy);
       candidateKey = `${state.room}:cache:${cx},${cy}:${looted ? 'empty' : 'full'}`;
       if (!looted) {
-        candidateText = isChest ? '[A] OPEN' : '[A] SEARCH';
+        if (effectiveRoom === '0,0' && isChest && !state.flags?.first_campfire_lit) {
+          candidateText = '[A] SEALED RELIQUARY (KINDLE HEARTH FIRST)';
+        } else {
+          candidateText = isChest ? '[A] OPEN' : '[A] SEARCH';
+        }
       } else {
         candidateText = null;
       }
@@ -1465,7 +1489,7 @@ export function performDirectWorldInteraction(
     }
   }
 
-  if (currentTile === 'A' || facingTile === 'A') {
+  if ((currentTile === 'A' || facingTile === 'A') && state.room !== 'bedivere_instance') {
     if (state.flags?.orc_raid_active) {
       soundSystem.playMenuBeep();
       ctx.say(
@@ -1659,9 +1683,24 @@ export function performDirectWorldInteraction(
   }
 
   if (facingTile === 'S' || currentTile === 'S') {
+    if (effectiveRoom === '0,0' && !state.flags?.bedivere_campsite_vault_opened) {
+      return false;
+    }
     const sx = targetOverride?.tx !== undefined ? targetOverride.tx : facingTile === 'S' ? ax : tx;
     const sy = targetOverride?.ty !== undefined ? targetOverride.ty : facingTile === 'S' ? ay : ty;
     const scoutKey = `scout:${effectiveRoom}`;
+    if (effectiveRoom === '0,0') {
+      if (state.flags.bedivere_ring_choice !== 'taken') {
+        state.flags.bedivere_ring_choice = 'taken';
+        state.lootedCaches[scoutKey] = true;
+        addOrionInventoryItem(state, 'bedivere_ring', 1, 'Sir Bedivere’s Signet Ring');
+        soundSystem.playCoin();
+        ctx.say('YOU PRY SIR BEDIVERE’S SILVER SIGNET RING FROM THE CORRODED REMAINS.');
+        notifyOrionStateChange();
+        return true;
+      }
+      return false;
+    }
     if (!state.lootedCaches[scoutKey]) {
       state.lootedCaches[scoutKey] = true;
       state.hasBoosterKit = true;
@@ -1718,6 +1757,85 @@ export function performDirectWorldInteraction(
     const isChest = targetChar === 'V';
 
     if (!isBossArenaLootHidden(state, cx, cy) && !isRoomCacheLooted(state, cx, cy)) {
+      // 1. Campsite ('0,0') Locked Reliquary V (11,17): requires Campsite Hearth A to be kindled first
+      if (effectiveRoom === '0,0' && isChest) {
+        if (!state.flags?.first_campfire_lit) {
+          soundSystem.playMenuBeep();
+          ctx.say('SEALED BY DORMANT HEARTH — KINDLE THE CAMPSITE WAYSTATION (A) FIRST.');
+          notifyOrionStateChange();
+          return false;
+        }
+        markRoomCacheLooted(state, cx, cy);
+        soundSystem.playPowerup();
+        state.hasBoosterKit = true;
+        unlockLevel2SecondaryWeapon(state);
+        addOrionInventoryItem(state, 'rusted_gate_key', 1, 'Rusted Gate Key');
+        addOrionInventoryItem(state, 'bedivere_list', 1, 'Bedivere’s List');
+        addOrionInventoryItem(state, 'bedivere_numbered_list', 1, 'Numbered Relic List');
+        addOrionInventoryItem(state, 'bedivere_note', 1, 'Bedivere’s Note');
+        setOrionFlag(state, 'scout_salvaged', true);
+        state.flags.bedivere_campsite_vault_opened = true;
+        state.flags.bedivere_list_collected = true;
+        const codex = (state.discoveredCodex = state.discoveredCodex || {});
+        codex.enemies = codex.enemies || {};
+        codex.items = codex.items || {};
+        codex.enemies.bedivere_knight = true;
+        codex.items.bedivere_list = true;
+        codex.items.bedivere_note = true;
+        codex.items.rusted_gate_key = true;
+        syncStateGates(state);
+        ctx.say(
+          'CAMPSITE RELIQUARY OPENED: RECOVERED RUSTED GATE KEY, BEDIVERE’S LIST, BEDIVERE’S NOTE & 3 CODEX ENTRIES — SOMETHING STIRS IN THE SOUTHWEST CORNER.'
+        );
+        notifyOrionStateChange();
+        return true;
+      }
+
+      // 2. Campsite ('0,0') Default Field Kit Cache C (17,8): Bedivere's Sword, Bolt Caster, Bedivere's Heater & 1x Flask
+      if (effectiveRoom === '0,0' && !isChest) {
+        markRoomCacheLooted(state, cx, cy);
+        soundSystem.playPowerup();
+        state.salvageScrap += 20;
+        unlockLevel2SecondaryWeapon(state);
+        unlockEquipmentItem(state, 'bedivere_sword');
+        unlockEquipmentItem(state, 'caster_01_bolt');
+        unlockEquipmentItem(state, 'bedivere_heater');
+        addOrionInventoryItem(state, 'demantoid_flask', 1, 'Demantoid Flask');
+        ctx.say(
+          "RECOVERED BEDIVERE'S FIELD KIT: BEDIVERE'S SWORD, BOLT CASTER, BEDIVERE'S HEATER, +20 SCRAP & 1x DEMANTOID FLASK"
+        );
+        notifyOrionStateChange();
+        return true;
+      }
+
+      // 3. Bedivere Instance ('bedivere_instance') Post-Defeat Reliquary V (17,18): Lv 20 mods, hardware & gemstones
+      if (state.room === 'bedivere_instance' && isChest) {
+        markRoomCacheLooted(state, cx, cy);
+        state.flags = state.flags || {};
+        state.flags['boss_drop_claimed:bedivere_instance'] = true;
+        soundSystem.playPowerup();
+        state.salvageScrap += 55;
+        const bedivereMods = [
+          'wmod_straight_conduit_crossguard',
+          'wmod_straight_thermal_tang',
+          'wmod_caster_cyclic_capacitor',
+          'wmod_shield_hardened_rim',
+          'wmod_shield_reactive_vent_lattice',
+        ];
+        for (const modId of bedivereMods) {
+          unlockEquipmentItem(state, modId);
+          addOrionInventoryItem(state, modId, 1);
+        }
+        addOrionInventoryItem(state, 'moonstone', 1);
+        addOrionInventoryItem(state, 'titanite', 1);
+        addOrionInventoryItem(state, 'demantoid', 1);
+        ctx.say(
+          "BEDIVERE'S RELIQUARY OPENED: LV 20 MAGITECH WEAPON MODS, MOONSTONE, TITANITE, DEMANTOID & +55 SCRAP!"
+        );
+        notifyOrionStateChange();
+        return true;
+      }
+
       markRoomCacheLooted(state, cx, cy);
       soundSystem.playPowerup();
 
@@ -2670,7 +2788,7 @@ export function executeWorldInteraction(
     });
   }
 
-  if (currentTile === 'A' || facingTile === 'A') {
+  if ((currentTile === 'A' || facingTile === 'A') && state.room !== 'bedivere_instance') {
     const cx = facingTile === 'A' ? ax : tx;
     const cy = facingTile === 'A' ? ay : ty;
     if (state.flags?.orc_raid_active) {
@@ -2742,6 +2860,76 @@ export function executeWorldInteraction(
     const qx = isFacingConduit ? ax : tx;
     const qy = isFacingConduit ? ay : ty;
     const dngInfo = parseBogDungeonRoomCoord(effectiveRoom);
+
+    // Overworld Bedivere Clearing ('1,-1') Æther Event conduit (@ at 16,17)
+    if ((currentTile === '@' || facingTile === '@') && effectiveRoom === '1,-1') {
+      if (!state.flags?.bedivere_overworld_defeated) {
+        return openFilteredContextMenu({
+          title: 'ÆTHER EVENT',
+          speakerRole: 'BEDIVERE CLEARING',
+          dialogueText: 'investigate aether event? (Boss Warning).',
+          accentColor: '#38bdf8',
+          targetType: 'dungeon_conduit',
+          targetKey: `1,-1:@:${qx},${qy}`,
+          tx: qx,
+          ty: qy,
+          x: qx * TILE_SIZE + 8,
+          y: qy * TILE_SIZE + 8,
+          selectedIndex: 0,
+          options: [
+            { id: 'bedivere_overworld_trigger', label: 'Investigate' },
+            { id: 'leave', label: 'Step Back' },
+          ],
+        });
+      }
+      return openFilteredContextMenu({
+        title: 'BEDIVERE INSTANCE CONDUIT',
+        speakerRole: 'ÆTHER ECHO ARENA',
+        dialogueText:
+          'An echo of Sir Bedivere resonates inside the basin. Choose a difficulty tier to challenge:',
+        accentColor: '#67e8f9',
+        targetType: 'dungeon_conduit',
+        targetKey: `1,-1:@:${qx},${qy}`,
+        tx: qx,
+        ty: qy,
+        x: qx * TILE_SIZE + 8,
+        y: qy * TILE_SIZE + 8,
+        selectedIndex: 0,
+        options: [
+          { id: 'bedivere_inst_enter:discover', label: 'Discover (1× Lv 15 Sir Bedivere)' },
+          { id: 'bedivere_inst_enter:norm', label: 'Norm (1× Lv 20 Sir Bedivere)' },
+          { id: 'bedivere_inst_enter:hard', label: 'Hard (1× Lv 25 Sir Bedivere)' },
+          { id: 'bedivere_inst_enter:hell', label: 'Hell (2× Lv 20 Sir Bedivere)' },
+          { id: 'leave', label: 'Step Back' },
+        ],
+      });
+    }
+
+    // Isolated Bedivere Instance ('bedivere_instance') Manual Exit / Restart Conduit (@ at 26,7)
+    if ((currentTile === '@' || facingTile === '@') && effectiveRoom === 'bedivere_instance') {
+      return openFilteredContextMenu({
+        title: 'INSTANCE CONDUIT · BEDIVERE',
+        speakerRole: 'MANUAL EXIT / RESTART',
+        dialogueText:
+          'Restart the Sir Bedivere boss arena at any tier, or extract immediately to Bedivere Clearing.',
+        accentColor: '#67e8f9',
+        targetType: 'dungeon_conduit',
+        targetKey: `bedivere_instance:@:${qx},${qy}`,
+        tx: qx,
+        ty: qy,
+        x: qx * TILE_SIZE + 8,
+        y: qy * TILE_SIZE + 8,
+        selectedIndex: 0,
+        options: [
+          { id: 'bedivere_inst_enter:discover', label: 'Restart · Discover (1× Lv 15)' },
+          { id: 'bedivere_inst_enter:norm', label: 'Restart · Norm (1× Lv 20)' },
+          { id: 'bedivere_inst_enter:hard', label: 'Restart · Hard (1× Lv 25)' },
+          { id: 'bedivere_inst_enter:hell', label: 'Restart · Hell (2× Lv 20)' },
+          { id: 'bedivere_inst_exit', label: 'Extract to Bedivere Clearing' },
+          { id: 'leave', label: 'Step Back' },
+        ],
+      });
+    }
 
     if (effectiveRoom === '4,2') {
       const loopEntry = ensureDungeonProgress(state, 'dng_looping');
@@ -2900,6 +3088,31 @@ export function executeWorldInteraction(
     const sx = facingTile === 'S' ? ax : tx;
     const sy = facingTile === 'S' ? ay : ty;
     const scoutKey = `scout:${effectiveRoom}`;
+    if (effectiveRoom === '0,0') {
+      if (!state.flags?.bedivere_campsite_vault_opened) {
+        return false;
+      }
+      if (state.flags.bedivere_ring_choice !== 'taken') {
+        return openFilteredContextMenu({
+          title: 'CORPSE OF BEDIVERE',
+          speakerRole: 'CAMPSITE REMAINS',
+          dialogueText: 'the long-dead corpse of bedivere.',
+          accentColor: '#cbd5e1',
+          targetType: 'scout',
+          targetKey: `${effectiveRoom}:S:${sx},${sy}`,
+          tx: sx,
+          ty: sy,
+          x: sx * TILE_SIZE + 8,
+          y: sy * TILE_SIZE + 8,
+          selectedIndex: 0,
+          options: [
+            { id: 'bedivere_corpse_inspect', label: 'Inspect' },
+            { id: 'leave', label: 'Back away' },
+          ],
+        });
+      }
+      return false;
+    }
     if (
       !state.lootedCaches[scoutKey] ||
       !state.flags.bedivere_ring_choice ||
@@ -2940,6 +3153,23 @@ export function executeWorldInteraction(
     const tileChar = isFacingCache ? facingTile : currentTile;
     const isChest = tileChar === 'V';
     if (!isBossArenaLootHidden(state, cx, cy) && !isRoomCacheLooted(state, cx, cy)) {
+      if (effectiveRoom === '0,0' && isChest && !state.flags?.first_campfire_lit) {
+        return openFilteredContextMenu({
+          title: 'SEALED CAMPSITE RELIQUARY',
+          speakerRole: 'DORMANT WARD',
+          dialogueText:
+            'An iron-bound reliquary locked by cold Æther wards. Kindle the Campsite Waystation Hearth (A) to unseal it.',
+          accentColor: '#94a3b8',
+          targetType: 'chest',
+          targetKey: `${state.room}:cache:${cx},${cy}`,
+          tx: cx,
+          ty: cy,
+          x: cx * TILE_SIZE + 8,
+          y: cy * TILE_SIZE + 8,
+          selectedIndex: 0,
+          options: [{ id: 'leave', label: 'Step Back' }],
+        });
+      }
       return openFilteredContextMenu({
         title: isChest ? 'SUNKEN RELIQUARY' : 'MIRE CACHE',
         targetType: isChest ? 'chest' : 'cache',
@@ -3555,6 +3785,84 @@ export function executeContextMenuOption(
     return extractFromBogSunkenCryptToCampfire(rooms, state, ctx);
   }
 
+  if (chosen.id === 'bedivere_overworld_trigger') {
+    state.flags = state.flags || {};
+    state.flags.bedivere_overworld_active = true;
+    const isExpanse = isChunkedExpanseRoom(state.room);
+    const { boss } = getBedivereOverworldAnchorTiles();
+    const spawnPxX = isExpanse ? boss.gx * TILE_SIZE + 8 : 16 * TILE_SIZE + 8;
+    const spawnPxY = isExpanse ? boss.gy * TILE_SIZE + 8 : 20 * TILE_SIZE + 8;
+    if (!state.enemies.some((e) => e.type === 'bedivere_knight' && e.frame.integrity > 0)) {
+      const spawned = spawnEnemyByType(state, 'bedivere_knight', spawnPxX, spawnPxY, {
+        isDungeonGuardian: true,
+        spawnKey: 'overworld:bedivere_knight',
+      });
+      if (spawned) {
+        applyBedivereTierProfile(
+          spawned,
+          'norm',
+          'Sir Bedivere (Camelot Cataphract · Lv 20)'
+        );
+      }
+    }
+    syncBedivereOverworldTiles(rooms, state);
+    ctx.spawnParticles(spawnPxX, spawnPxY, 10, 16, '#67e8f9', 'SIR BEDIVERE');
+    soundSystem.playPowerup();
+    ctx.say('BOSS WARNING — SIR BEDIVERE, THE SILVER VIGIL, MANIFESTS IN THE BASIN!');
+    notifyOrionStateChange();
+    return true;
+  }
+
+  if (chosen.id.startsWith('bedivere_inst_enter:')) {
+    const rawTier = chosen.id.slice('bedivere_inst_enter:'.length);
+    const tier =
+      rawTier === 'discover' || rawTier === 'norm' || rawTier === 'hard' || rawTier === 'hell'
+        ? rawTier
+        : 'norm';
+    return enterBedivereInstanceRoom(rooms, state, tier, ctx);
+  }
+
+  if (chosen.id === 'bedivere_inst_exit') {
+    return extractFromBedivereInstance(rooms, state, ctx);
+  }
+
+  if (chosen.id === 'bedivere_corpse_inspect') {
+    state.flags = state.flags || {};
+    state.flags.bedivere_corpse_inspected = true;
+    soundSystem.playSelect();
+    state.contextMenu = {
+      title: 'CORPSE OF BEDIVERE',
+      speakerRole: 'INSPECTION',
+      dialogueText:
+        'a shrunken, decaying, corroded pile of remains in the faint shape of a man, the only thing seemingly valuable is a signet ring.',
+      accentColor: '#e2e8f0',
+      targetType: 'scout',
+      targetKey: menu.targetKey,
+      tx: menu.tx,
+      ty: menu.ty,
+      x: menu.x,
+      y: menu.y,
+      selectedIndex: 0,
+      options: [
+        { id: 'bedivere_corpse_loot', label: 'loot corpse?' },
+        { id: 'leave', label: 'Back away' },
+      ],
+    };
+    notifyOrionStateChange();
+    return true;
+  }
+
+  if (chosen.id === 'bedivere_corpse_loot') {
+    state.flags = state.flags || {};
+    state.flags.bedivere_ring_choice = 'taken';
+    state.lootedCaches['scout:0,0'] = true;
+    addOrionInventoryItem(state, 'bedivere_ring', 1, 'Sir Bedivere’s Signet Ring');
+    soundSystem.playCoin();
+    ctx.say('YOU PRY SIR BEDIVERE’S SILVER SIGNET RING FROM THE CORRODED REMAINS.');
+    notifyOrionStateChange();
+    return true;
+  }
+
   if (chosen.id === 'world_map_waygate') {
     syncRoomHierarchyState(state);
     for (const wg of Object.values(WAYGATE_REGISTRY)) {
@@ -3830,20 +4138,27 @@ export const CAMPFIRE_REST_STORY_HOOKS: CampfireRestStoryHook[] = [
     condition: (state, effectiveRoom) =>
       effectiveRoom === '0,0' &&
       Number(state.flags?.bog_campfire_rest_count || 0) >= 2 &&
-      (!state.flags?.poe_state || state.flags.poe_state === 'unmet'),
+      (!state.flags?.poe_state ||
+        state.flags.poe_state === 'unmet' ||
+        state.flags.poe_state === 'declined'),
     execute: (_rooms, state) => {
       state.flags = state.flags || {};
+      const wasDeclined = state.flags.poe_state === 'declined';
       state.flags.story_rest_poe_approached_hearth = true;
       const existingPoe = state.enemies.find((e) => e.type === 'bog_poe');
-      const targetX = Math.round(state.x);
-      const targetY = Math.max(32, Math.round(state.y - 22));
+      const hearthX = state.restSequence?.campfireX ?? state.x;
+      const hearthY = state.restSequence?.campfireY ?? state.y;
+      const targetX = Math.round(hearthX);
+      const targetY = Math.max(32, Math.round(hearthY - TILE_SIZE));
       if (existingPoe) {
         existingPoe.x = targetX;
         existingPoe.y = targetY;
       } else {
         spawnEnemyByType(state, 'bog_poe', targetX, targetY);
       }
-      return 'ON YOUR SECOND REST BY THE BOG EMBERS, A CURIOUS PALE FLAME DRIFTS TO THE EDGE OF THE FIRELIGHT.';
+      return wasDeclined
+        ? 'THE PALE FLAME LINGERS QUIETLY BY THE WARM EMBERS, WAITING IN CASE YOU CHANGE YOUR MIND.'
+        : 'ON YOUR SECOND REST BY THE BOG EMBERS, A CURIOUS PALE FLAME DRIFTS TO THE EDGE OF THE FIRELIGHT.';
     },
   },
   {
@@ -4044,7 +4359,9 @@ export function updateCampfireRestSequence(
 
     const wakeMessage =
       storyMessage ||
-      'YOU REST BESIDE THE CRACKLING EMBERS AS THE HUM IN YOUR CHEST STEADIES.';
+      (seq.wasFirstKindle && seq.effectiveRoom === '0,0'
+        ? 'HEARTH KINDLED — THE SEALED CAMPSITE RELIQUARY TO THE SOUTH CLICKS OPEN.'
+        : 'YOU REST BESIDE THE CRACKLING EMBERS AS THE HUM IN YOUR CHEST STEADIES.');
     seq.caption = wakeMessage;
     soundSystem.playHeal();
     ctx.say(wakeMessage);
@@ -4059,5 +4376,128 @@ export function updateCampfireRestSequence(
 
   return true;
 }
+
+/**
+ * Canonical difficulty tier identifier for the isolated repeatable `bedivere_instance` boss arena.
+ */
+export type BedivereInstanceTier = 'discover' | 'norm' | 'hard' | 'hell';
+
+/**
+ * Transitions the pilot into the isolated, non-chunked `bedivere_instance` (`35×24`) boss arena
+ * at the selected difficulty tier (`discover` Lv 15, `norm` Lv 20, `hard` Lv 25, or `hell` `2×` Lv 20).
+ * Keeps all instance state strictly isolated on `state.dungeonProgress['bedivere_instance']`
+ * without disturbing overworld `1,-1` (`bedivere`) tiles, Wayfarer Lantern `L`, or expanse chunks.
+ */
+export function enterBedivereInstanceRoom(
+  rooms: Record<string, string[]>,
+  state: OrionState,
+  tier: BedivereInstanceTier,
+  ctx: OrionCombatContext
+): boolean {
+  if (isChunkedExpanseRoom(state.room)) {
+    hibernateAllActiveExpanseEnemies(state);
+  }
+  const prog = ensureDungeonProgress(state, 'bedivere_instance');
+  prog.activeTier = tier;
+  if (state.bossReturnFlames?.['bedivere_instance']) {
+    delete state.bossReturnFlames['bedivere_instance'];
+  }
+  if (ORION_TUTORIAL_ROOMS['bedivere_instance']) {
+    rooms['bedivere_instance'] = [...ORION_TUTORIAL_ROOMS['bedivere_instance']];
+  }
+
+  state.room = 'bedivere_instance';
+  state.x = 16 * TILE_SIZE + 8;
+  state.y = 11 * TILE_SIZE + 8;
+  state.z = 0;
+  state.vz = 0;
+  state.vx = 0;
+  state.vy = 0;
+  state.dir = 'S';
+  state.projectiles = [];
+  state.pickups = [];
+  state.enemies = [];
+  state.lockedTargetId = null;
+  state.contextMenu = null;
+  state.promptText = null;
+  state.dismissedPromptKey = null;
+  state.camX = undefined;
+  state.camY = undefined;
+  state.camRoomId = undefined;
+  state.flickerTimer = 0.45;
+  state.spawnGraceTimer = 2.0;
+
+  if (state.poeCompanion) {
+    state.poeCompanion.x = state.x - 10;
+    state.poeCompanion.y = state.y - 10;
+    state.poeCompanion.z = 8;
+  }
+
+  syncRoomHierarchyState(state);
+  spawnRoomEnemies(rooms, state);
+  soundSystem.playPowerup();
+  const tierLabel =
+    tier === 'discover'
+      ? 'DISCOVER (1× LV 15)'
+      : tier === 'hard'
+        ? 'HARD (1× LV 25)'
+        : tier === 'hell'
+          ? 'HELL (2× LV 20)'
+          : 'NORM (1× LV 20)';
+  ctx.say(`ENTERED BEDIVERE INSTANCE — TIER: ${tierLabel}`);
+  notifyOrionStateChange();
+  return true;
+}
+
+/**
+ * Extracts the pilot from `bedivere_instance` back to overworld Bedivere Clearing (`1,-1`)
+ * standing directly north of the `@` conduit without modifying overworld progression or lantern state.
+ */
+export function extractFromBedivereInstance(
+  rooms: Record<string, string[]>,
+  state: OrionState,
+  ctx: OrionCombatContext
+): boolean {
+  const { conduit } = getBedivereOverworldAnchorTiles();
+  if (state.bossReturnFlames?.['bedivere_instance']) {
+    delete state.bossReturnFlames['bedivere_instance'];
+  }
+  state.room = SUNKEN_BOG_EXPANSE_ROOM_ID;
+  state.rx = 1;
+  state.ry = -1;
+  state.x = conduit.gx * TILE_SIZE + 8;
+  state.y = (conduit.gy - 1) * TILE_SIZE + 8;
+  state.z = 0;
+  state.vz = 0;
+  state.vx = 0;
+  state.vy = 0;
+  state.projectiles = [];
+  state.pickups = [];
+  state.enemies = [];
+  state.lockedTargetId = null;
+  state.contextMenu = null;
+  state.promptText = null;
+  state.dismissedPromptKey = null;
+  state.camX = undefined;
+  state.camY = undefined;
+  state.camRoomId = undefined;
+  state.flickerTimer = 0.45;
+  state.spawnGraceTimer = 2.5;
+
+  if (state.poeCompanion) {
+    state.poeCompanion.x = state.x - 10;
+    state.poeCompanion.y = state.y - 10;
+    state.poeCompanion.z = 8;
+  }
+
+  syncRoomHierarchyState(state);
+  updateChunkedRoomStreaming(rooms, state, true);
+  syncBedivereOverworldTiles(rooms, state);
+  soundSystem.playPowerup();
+  ctx.say('EXTRACTED TO BEDIVERE CLEARING (@ CONDUIT).');
+  notifyOrionStateChange();
+  return true;
+}
+
 
 

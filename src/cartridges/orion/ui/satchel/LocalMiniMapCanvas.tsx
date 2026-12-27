@@ -165,6 +165,19 @@ function resolveLandmarkForTile(
         color: '#38bdf8',
       };
     }
+    if (effectiveRoom === 'bedivere_instance') {
+      if (!state.bossReturnFlames?.['bedivere_instance']) return null;
+      return {
+        id: `lm:A:${effectiveRoom}:${tx},${ty}`,
+        char: 'A',
+        tx,
+        ty,
+        label: 'Æther Return Flame',
+        category: 'campfire',
+        statusLabel: 'Extract to Bedivere Clearing',
+        color: '#38bdf8',
+      };
+    }
     const isLit = Boolean(state.flags?.first_campfire_lit || state.flags?.campfire_unlocked);
     return {
       id: `lm:A:${tx},${ty}`,
@@ -293,13 +306,16 @@ function resolveLandmarkForTile(
     };
   }
   if (ch === 'S') {
+    if (effectiveRoom === '0,0' && !state.flags?.bedivere_campsite_vault_opened) {
+      return null;
+    }
     const looted = Boolean(state.lootedCaches?.[`scout:${effectiveRoom}`]);
     return {
       id: `lm:S:${effectiveRoom}:${tx},${ty}`,
       char: 'S',
       tx,
       ty,
-      label: 'Fallen Silver Giant',
+      label: effectiveRoom === '0,0' ? 'Corpse of Bedivere' : 'Fallen Silver Giant',
       category: 'scout',
       statusLabel: looted ? 'Searched' : 'Unsearched',
       color: '#e2e8f0',
@@ -1227,6 +1243,7 @@ export const LocalMiniMapCanvas: React.FC<LocalMiniMapCanvasProps> = ({ state })
         if (ex < -6 || ex > CANVAS_W + 6 || ey < -6 || ey > CANVAS_H + 6) continue;
         const isFriendlyNpc = enemy.faction === 'npc';
         const isKnightBoss =
+          enemy.type === 'bedivere_knight' ||
           enemy.type === 'percival_knight' ||
           enemy.type === 'tristan_knight' ||
           enemy.type === 'bors_knight' ||

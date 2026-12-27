@@ -20,6 +20,7 @@ import { parseBogDungeonRoomCoord } from '../../database/world/overworld/topolog
 import { OrionBossReturnFlame, OrionCombatContext, OrionState } from '../../types';
 import { notifyOrionStateChange } from '../stateStore';
 import {
+  getBedivereOverworldAnchorTiles,
   getBogMiniDungeonComplexSpecs,
   updateChunkedRoomStreaming,
 } from './chunkStreamingSystem';
@@ -197,6 +198,28 @@ export function spawnBossReturnFlame(
 ): OrionBossReturnFlame | null {
   const effectiveRoom = options?.arenaRoomCoord || getEffectiveRoomCoord(state);
   const roomGrid = rooms[state.room] || ORION_TUTORIAL_ROOMS[state.room];
+
+  // 0. Isolated Repeatable Sir Bedivere Instance ('bedivere_instance'):
+  // Ignite blue Return-to-Entrance campfire at exact tile (16, 18) directly beside hidden Reliquary V (17, 18)
+  if (state.room === 'bedivere_instance' || effectiveRoom === 'bedivere_instance') {
+    const { conduit } = getBedivereOverworldAnchorTiles();
+    const flame: OrionBossReturnFlame = {
+      room: 'bedivere_instance',
+      effectiveRoom: 'bedivere_instance',
+      x: 16 * TILE_SIZE + 8,
+      y: 18 * TILE_SIZE + 8,
+      exitRoom: SUNKEN_BOG_EXPANSE_ROOM_ID,
+      exitX: conduit.gx * TILE_SIZE + 8,
+      exitY: (conduit.gy - 1) * TILE_SIZE + 8,
+      exitLabel: 'Bedivere Clearing (@ Conduit)',
+      bossLabel: options?.bossLabel || 'Sir Bedivere',
+      spawnedAt: state.t || 0,
+    };
+    state.bossReturnFlames = state.bossReturnFlames || {};
+    state.bossReturnFlames['bedivere_instance'] = flame;
+    notifyOrionStateChange();
+    return flame;
+  }
 
   // 1. Walled Bog Expanse Mini-Dungeon Complexes (Percival, Tristan, Bors, First Orc Party)
   if (isChunkedExpanseRoom(state.room) && !options?.isDeepFogDungeon) {

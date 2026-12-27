@@ -40,7 +40,12 @@ export type EnemyTacticalManeuverId =
   | 'abyssal_slam'
   | 'brood_call'
   | 'feint_step'
-  | 'flask_mend';
+  | 'flask_mend'
+  | 'vigil_cleave'
+  | 'sarissa_thrust'
+  | 'sarissa_charge'
+  | 'shield_bash_strike'
+  | 'counter_brace';
 
 /**
  * Canonical Equipment, Hardware, Component, Gemstone, and Active Feat Loadout for an enemy combatant.
@@ -194,8 +199,30 @@ export interface EnemyEntity {
   activeManeuverDamageMult?: number;
   /** Inertia & guard-posture impulse multiplier enacted by the active tactical maneuver */
   activeManeuverImpulseMult?: number;
-  /** Current boss encounter phase (`1` standard, `2` escalated Phase-2 overdrive below `55%` HP) */
+  /** Current boss encounter phase (`1` standard, `2` escalated Phase-2 overdrive) */
   bossPhase?: 1 | 2;
+  /** Total health bars for true multi-bar bosses (e.g. `2` for Sir Bedivere `200 + 200 = 400` HP) */
+  bossPhaseMaxBars?: number;
+  /** Remaining health bars before final defeat (`2` -> `1` on Phase 2 transition -> `0` on kill) */
+  bossPhaseBarsRemaining?: number;
+  /** Difficulty tier for multi-tier instance bosses (`discover` Lv 15, `norm` Lv 20, `hard` Lv 25, `hell` 2× Lv 20) */
+  bossTier?: 'discover' | 'norm' | 'hard' | 'hell';
+  /** True once a boss discards their physical shield (e.g. Sir Bedivere Phase 2 2H Sarissa switch) */
+  bossShieldDropped?: boolean;
+  /** Simulated boss Reactor Heat (`0..bossHeatMax`) used by Hard (Lv 25) Over-Torque Heat engine (`3.A1`–`3.A3`) */
+  bossHeat?: number;
+  /** Maximum boss Reactor Heat capacity (`100` standard, `115` with `radiant_overflow`) */
+  bossHeatMax?: number;
+  /** Active `3.A1 Overclock Guard` damage reduction timer in seconds (`+30%` DR on vent) */
+  bossOverclockDrTimer?: number;
+  /** Cooldown in seconds before `3.A1 Overclock Guard` can trigger again */
+  bossHeatVentCd?: number;
+  /** True once Sir Bedivere consumes his `TI Lightwell Recovery System` (`Action 6`) charge */
+  bossLightwellUsed?: boolean;
+  /** Active combo chain step counter for multi-hit boss sequences */
+  bossComboStep?: number;
+  /** True while executing a `0.34s` Timed Parry or `Counter-Brace` guard stance */
+  bossParryWindowTimer?: number;
   /** Optional queued follow-up maneuver ID executed immediately after a Phase-2 opening attack */
   comboChainPending?: EnemyTacticalManeuverId | null;
   /** Remaining cooldown in seconds before a brood-capable boss may summon reinforcements */

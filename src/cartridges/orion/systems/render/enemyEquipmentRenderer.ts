@@ -203,6 +203,27 @@ export function resolveEnemyEquipmentPalette(e: EnemyEntity): EnemyEquipmentPale
   const helm = headTheme?.helmColor || baseArmor;
   const crest = headTheme?.crestColor || trim;
 
+  if (e.type === 'bedivere_knight') {
+    return {
+      baseArmor: '#cbd5e1',
+      trim: '#67e8f9',
+      legs: '#475569',
+      arm: '#e2e8f0',
+      cuff: '#22d3ee',
+      helm: '#f1f5f9',
+      crest: '#22d3ee',
+      visorGlow: '#67e8f9',
+      gemPrimary: '#67e8f9',
+      gemSecondary: '#e2e8f0',
+      gemTertiary: '#22d3ee',
+      gemCore: '#ecfeff',
+      weaponGemColIndex: primaryGem?.colIndex ?? 0,
+      isCreature: false,
+      isGorgath: false,
+      platingId: platingDef?.id || null,
+    };
+  }
+
   return {
     baseArmor,
     trim,
@@ -239,7 +260,7 @@ export function resolveEnemyWeaponRenderSpec(e: EnemyEntity): EnemyEquipmentRend
 
   const candidates: Array<{ role: 'main' | 'side' | 'aux'; id: string | null }> = [
     { role: 'main', id: loadout.mainWeaponId ?? null },
-    { role: 'side', id: loadout.sideWeaponId ?? null },
+    { role: 'side', id: e.bossShieldDropped ? null : (loadout.sideWeaponId ?? null) },
     { role: 'aux', id: loadout.auxWeaponId ?? null },
   ];
 
@@ -291,6 +312,8 @@ function resolveEnemyMountGeometry(
       return { halfW: 7.4, bodyH: 31, handY: 16.0, auxY: 24.5, scaleMult: 1.18, isCreature: false };
     case 'bors_knight':
       return { halfW: 9.5, bodyH: 31, handY: 16.0, auxY: 25.0, scaleMult: 1.24, isCreature: false };
+    case 'bedivere_knight':
+      return { halfW: 8.4, bodyH: 30, handY: 15.5, auxY: 23.5, scaleMult: 1.16, isCreature: false };
     case 'lady_of_the_lake':
       return { halfW: 6.8, bodyH: 20, handY: 11.6, auxY: 15.2, scaleMult: 1.12, isCreature: false };
     case 'bog_crawler':

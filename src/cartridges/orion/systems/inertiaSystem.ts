@@ -787,6 +787,14 @@ export function resolveEnemyInertiaProfile(e: EnemyEntity): EnemyInertiaProfile 
       defaultCommitment = 0.9;
       defaultProjWeight = 32;
       break;
+    case 'bedivere_knight':
+      // Sir Bedivere (Æther Echo): Silver-cyan Camelot Knight plate + Bedivere's Sword, Heater & Bolt Caster
+      defaultWeight = 168;
+      defaultAttackWeight = 60;
+      defaultAttackSpeed = 168;
+      defaultCommitment = 0.92;
+      defaultProjWeight = 30;
+      break;
     case 'bog_wurm':
       // Standard Wetland Bog Wurm mob
       defaultWeight = 145;
@@ -839,7 +847,7 @@ export function resolveEnemyInertiaProfile(e: EnemyEntity): EnemyInertiaProfile 
           ? 14
           : e.type === 'bog_wurm_queen'
             ? 12
-            : e.type === 'tristan_knight'
+            : e.type === 'tristan_knight' || e.type === 'bedivere_knight'
               ? 10
               : e.isFogBoss
                 ? 14

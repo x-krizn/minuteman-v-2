@@ -384,6 +384,7 @@ export function triggerEnergyShieldBreakFlare(
 }
 
 const BOSS_ENEMY_TYPES = new Set<string>([
+  'bedivere_knight',
   'percival_knight',
   'tristan_knight',
   'bors_knight',
@@ -1024,14 +1025,18 @@ export function resolveEnemyMeleeAttacks(
             state.y
           );
         }
-      } else if (e.type === 'tristan_knight' || e.type === 'camelot_duelist_knight') {
-        // Sir Tristan / Camelot Duelist Knight: Radiant bastard-sword cleave lunge arc
+      } else if (
+        e.type === 'tristan_knight' ||
+        e.type === 'bedivere_knight' ||
+        e.type === 'camelot_duelist_knight'
+      ) {
+        // Sir Tristan / Sir Bedivere / Camelot Duelist Knight: Knightly sword cleave lunge arc
         isHit = isTargetInDirectionalArc(
           e.x,
           e.y,
           ang,
-          e.type === 'tristan_knight' ? 27 : 24,
-          Math.PI * 0.8,
+          e.type === 'camelot_duelist_knight' ? 24 : 27,
+          Math.PI * 0.82,
           state.x,
           state.y
         );

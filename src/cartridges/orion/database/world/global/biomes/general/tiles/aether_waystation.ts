@@ -21,7 +21,12 @@ export const aetherWaystationTile: TileDefinition = {
   blocksHeight: 1,
   bakedTopColor: '#f97316',
   bakedFrontColor: '#7c2d12',
+  checkSolid(_state, roomKey) {
+    if (roomKey === 'bedivere_instance') return false;
+    return true;
+  },
   renderProp25D(g, tx, ty, sx, sy, state) {
+    if (state.room === 'bedivere_instance') return;
     const effRoom = getEffectiveRoomCoord(state);
     const areaDef = getAreaDefinition(state.areaId);
     const wsId = areaDef?.waystation?.id;

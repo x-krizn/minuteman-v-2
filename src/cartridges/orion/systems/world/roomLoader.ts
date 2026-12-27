@@ -551,6 +551,9 @@ function assembleNestedWorld(): void {
               : ALL_CARDINAL_DIRS;
     const preserveVerbatimGrid =
       isChunked ||
+      coord === '0,0' ||
+      coord === '1,-1' ||
+      coord === 'bedivere_instance' ||
       coord === 'bog_orc_p1' ||
       coord === 'bog_orc_p2' ||
       coord === 'bog_orc_p3' ||

@@ -149,11 +149,10 @@ export const mapBogChunkedExpanse: MapDefinition = {
     'map_border_town_market',
   ],
   corridorChunks: [
-    // ─── CENTRAL HORIZONTAL AXIS: COURTYARD [2,2] ↔ SPAWN [-3,0] ↔ CAMPFIRE [0,0] ─
-    // Courtyard [16..17, 25..26] East -> Spawn [-3,0 at 27..29, 25..27]
+    // ─── CENTRAL HORIZONTAL AXIS: COURTYARD [2,2] ↔ DROPSITE [-3,0] ↔ BEDIVERE [1,-1] ↔ CAMPSITE [0,0] ─
+    // Courtyard [16..17, 25..26] East -> Dropsite [-3,0 at 27..29, 25..27]
+    // Dropsite [-3,0] sits flush West of Bedivere [1,-1 at 30..33, 25..27], which sits flush West of Campsite [0,0 at 34..36, 25..27]
     ...hSpan(18, 26, 25, 'Cathedral Courtyard Causeway', { corrosive: true }),
-    // Spawn [-3,0 at 27..29, 25..27] East -> Bog Campfire [0,0 at 38..39, 25..26]
-    ...hSpan(30, 37, 25, 'Dry Stone Causeway to Bog Campfire'),
 
     // ─── CENTRAL NORTH-SOUTH WILDS & VERTICAL BOG LANE: SUPPLY CAMP ↔ SPAWN ↔ BOG ↔ TOWN ─
     // Spawn [-3,0] North through Central Wilds -> Supply Camp [bog_supply_camp at 28..29, 16..17]
@@ -207,14 +206,14 @@ export const mapBogChunkedExpanse: MapDefinition = {
     // Bog Lane [3,2] East -> Raid Camp [bog_raid_camp at 32..33, 33..34]
     ...hSpan(29, 31, 33, 'Raid Camp Marsh Crossing'),
 
-    // ─── EASTERN SPINE: BEDIVERE [1,-1] ↔ RELIQUARY BRANCH [0,-1] ↔ CAMPFIRE [0,0] ↔ OVERLOOK ─
-    // Northern Reed Hollow [2,-1 at 38..39, 8..9] South -> Bedivere [1,-1 at 38..39, 12..13]
+    // ─── EASTERN SPINE: UPPER CORRIDOR JUNCTION [bog_upper_junction] ↔ RELIQUARY BRANCH [0,-1] ↔ LANTERN [0,-2] ─
+    // Northern Reed Hollow [2,-1 at 38..39, 8..9] South -> Upper Corridor Junction [bog_upper_junction at 38..39, 12..13]
     ...vSpan(38, 10, 11, 'Northern Reed Hollow Trail', {
       stairPrefab: 'ex1_diagonal',
       stairFloorChar: '.',
     }),
-    // Bedivere [1,-1 at 38..39, 12..13] South -> Overgrown Ruin Approach [0,-1 at 38..39, 16..17]
-    ...vSpan(38, 14, 15, "Bedivere's South Ridge Road", {
+    // Upper Corridor Junction [bog_upper_junction at 38..39, 12..13] South -> Overgrown Ruin Approach [0,-1 at 38..39, 16..17]
+    ...vSpan(38, 14, 15, 'Upper Corridor South Ridge Road', {
       stairPrefab: 'ex2_mid_landing',
       stairFloorChar: '.',
     }),
@@ -223,14 +222,7 @@ export const mapBogChunkedExpanse: MapDefinition = {
       stairPrefab: 'ex1_diagonal',
       stairFloorChar: ':',
     }),
-    // Bog Lantern Clearing [0,-2 at 38..39, 20..21] South -> Bog Campfire [0,0 at 38..39, 25..26]
-    ...vSpan(38, 22, 24, 'Lantern Path Walk'),
-    // Bog Campfire [0,0 at 38..39, 25..26] South -> Overlook [bog_overlook at 38..39, 30..31]
-    ...vSpan(38, 27, 29, 'Mire Overlook Ridge', {
-      stairPrefab: 'ex2_mid_landing',
-      stairFloorChar: '.',
-    }),
-    // Overlook [bog_overlook at 38..39, 30..31] South -> East Ravine Overlook North Rim [bog_orc_p1 at 32..35, 35..36]
+    // Overlook [bog_overlook at 38..39, 30..31] South -> East Ravine Overlook North Rim [bog_orc_p1 at 32..35, 35..36] & West to Raid Camp [32..33, 33..34]
     ...vSpan(38, 32, 34, 'Overlook Ravine Descent', {
       stairPrefab: 'ex2_mid_landing',
       stairFloorChar: '.',
@@ -249,13 +241,13 @@ export const mapBogChunkedExpanse: MapDefinition = {
     }),
     ...hSpan(34, 37, 33, 'Overlook Rim Approach'),
 
-    // ─── UPPER CORRIDOR & NORTHERN KEEP (SIR BORS): BELL TOWER ↔ UPPER CORRIDOR ↔ BEDIVERE ─
+    // ─── UPPER CORRIDOR & NORTHERN KEEP (SIR BORS): BELL TOWER ↔ UPPER CORRIDOR ↔ JUNCTION ─
     // Bell Tower [bog_bell_tower at 20..21, 12..13] East -> bog_bors_p3 [23..24, 12..13]
     ...hSpan(22, 22, 12, 'Bell Tower Upper Corridor Span'),
-    // bog_bors_p3 [23..24, 12..13] East -> bog_bors_p2 [28..29, 12..13] -> bog_bors_p1 [34..35, 12..13] -> Bedivere [38..39, 12..13]
+    // bog_bors_p3 [23..24, 12..13] East -> bog_bors_p2 [28..29, 12..13] -> bog_bors_p1 [34..35, 12..13] -> Upper Corridor Junction [38..39, 12..13]
     ...hSpan(25, 27, 12, 'Upper Corridor West Span'),
     ...hSpan(30, 33, 12, 'Upper Corridor East Span'),
-    ...hSpan(36, 37, 12, "Bedivere's Upper Approach"),
+    ...hSpan(36, 37, 12, 'Upper Corridor Junction Span'),
     // Keep Approach North: bog_bors_p3 [23..24, 12..13] North -> bog_bors_p4 [23..24, 8..9]
     ...vSpan(23, 10, 11, 'Northern Keep Ascent', {
       stairPrefab: 'ex3_fall_hazard',

@@ -27,7 +27,11 @@ import {
   isAetherEventTileInRoom,
   isDungeonLadderConduitInRoom,
 } from '../../database/world/global/biomes/general/tiles/aether_event';
-import { isPhaseBarrierSolid } from '../../database/world/global/biomes/general/tiles/desync_wall';
+import {
+  isBediverePoeVeilActive,
+  isBediverePoeVeilTile,
+  isPhaseBarrierSolid,
+} from '../../database/world/global/biomes/general/tiles/desync_wall';
 import { isLanternTileLit } from '../../database/world/global/biomes/general/tiles/poe_lantern';
 import { isShrineTileActive } from '../../database/world/global/biomes/general/tiles/poe_shrine';
 import {
@@ -1866,6 +1870,7 @@ export function resolveRoomLightingProfile(
         const cx = tx * TILE_SIZE + 8;
         const cy = ty * TILE_SIZE + 8;
         if (ch === 'A') {
+          if (state.room === 'bedivere_instance') continue;
           const isCampfireLit =
             effectiveRoomKey === '0,0'
               ? Boolean(state.flags?.first_campfire_lit)
@@ -1994,6 +1999,9 @@ export function isTileOpaqueToLight(
   const ch = row[tx];
   if (!ch || ch === ' ' || ch === '#' || ch === 'P') return true;
   if (ch === '%') {
+    if (isBediverePoeVeilTile(state, state.room, tx, ty)) {
+      return isBediverePoeVeilActive(state);
+    }
     return isPhaseBarrierSolid(state, state.room, tx, ty);
   }
   if (ch === 'G') {
@@ -2027,7 +2035,12 @@ function isSampleInsideTileOccluder(
 ): boolean {
   if (!isTileOpaqueToLight(room, tx, ty, state)) return false;
   const ch = room[ty]?.[tx];
-  if (ch === 'P') {
+  const isTreeLike =
+    ch === 'P' ||
+    (ch === '%' &&
+      isBediverePoeVeilTile(state, state.room, tx, ty) &&
+      isBediverePoeVeilActive(state));
+  if (isTreeLike) {
     const cx = tx * TILE_SIZE + 8;
     const cy = ty * TILE_SIZE + 8;
     const dx = sx - cx;
@@ -2410,12 +2423,17 @@ function projectSoftOccluderShadowCones(
 
       if (dist < 8 || dist > lightRadiusPx * 0.98) continue;
 
-      const occRadius = ch === 'P' ? 5.1 : 6.7;
+      const isTreeLike =
+        ch === 'P' ||
+        (ch === '%' &&
+          isBediverePoeVeilTile(state, state.room, tx, ty) &&
+          isBediverePoeVeilActive(state));
+      const occRadius = isTreeLike ? 5.1 : 6.7;
       const centerAngle = Math.atan2(dy, dx);
       const baseHalfAngle = Math.min(Math.PI * 0.26, Math.atan2(occRadius, Math.max(8.5, dist)));
 
       // Begin the shadow behind the obstacle so the front face stays readable while umbra swallows the rear
-      const shadowStartDist = Math.max(13, dist + (ch === 'P' ? 3.2 : 4.6));
+      const shadowStartDist = Math.max(13, dist + (isTreeLike ? 3.2 : 4.6));
       const shadowEndDist = Math.max(shadowStartDist + 18, lightRadiusPx + 14);
       const distRatio = Math.max(0, Math.min(1, 1 - dist / lightRadiusPx));
       const coneAlpha = Math.min(
@@ -2838,6 +2856,7 @@ export function drawDynamicLightingAndBloomPass(
             intensity: 0.20,
           });
         } else if (ch === 'A') {
+          if (state.room === 'bedivere_instance') continue;
           const effRoom = getEffectiveRoomCoord(state);
           const isCampfireLit =
             effRoom === '0,0' ? Boolean(state.flags?.first_campfire_lit) : true;

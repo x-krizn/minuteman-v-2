@@ -20,6 +20,11 @@ let stairPrefabsMod;
 let bogMiniDungeonsMod;
 let worldTransitionsMod;
 let tutorialSysMod;
+let desyncWallMod;
+let fallenScoutMod;
+let enemyHelpersMod;
+let entitySysMod;
+let bossFlameQueriesMod;
 
 before(async () => {
   viteServer = await createServer({
@@ -56,6 +61,21 @@ before(async () => {
   );
   tutorialSysMod = await viteServer.ssrLoadModule(
     '/src/cartridges/orion/systems/world/tutorialSystem.ts'
+  );
+  desyncWallMod = await viteServer.ssrLoadModule(
+    '/src/cartridges/orion/database/world/global/biomes/general/tiles/desync_wall.ts'
+  );
+  fallenScoutMod = await viteServer.ssrLoadModule(
+    '/src/cartridges/orion/database/world/global/biomes/general/tiles/fallen_scout.ts'
+  );
+  enemyHelpersMod = await viteServer.ssrLoadModule(
+    '/src/cartridges/orion/systems/enemyHelpers.ts'
+  );
+  entitySysMod = await viteServer.ssrLoadModule(
+    '/src/cartridges/orion/systems/entitySystem.ts'
+  );
+  bossFlameQueriesMod = await viteServer.ssrLoadModule(
+    '/src/cartridges/orion/systems/world/bossFlameQueries.ts'
   );
 });
 
@@ -148,6 +168,7 @@ describe('Belldor Outskirts Unified Bog Grid Layout & Node-Graph Compliance', ()
     const courtyard = getPos('2,2');
     const supplyCamp = getPos('bog_supply_camp');
     const bellTower = getPos('bog_bell_tower');
+    const upperJunction = getPos('bog_upper_junction');
     const raidCamp = getPos('bog_raid_camp');
     const overlook = getPos('bog_overlook');
     const bedivere = getPos('1,-1');
@@ -158,15 +179,17 @@ describe('Belldor Outskirts Unified Bog Grid Layout & Node-Graph Compliance', ()
     const bogLane = getPos('3,2');
     const townGate = getPos('3,0');
 
-    // Central Horizontal Axis: Courtyard (W) -> Spawn (Center) -> Campfire (E)
-    assert.ok(courtyard.cx < spawn.cx && spawn.cx < campfire.cx);
+    // Central Horizontal Axis: Courtyard (W) -> Spawn (-3,0) -> Bedivere (1,-1) -> Campsite (0,0)
+    assert.ok(courtyard.cx < spawn.cx && spawn.cx < bedivere.cx && bedivere.cx < campfire.cx);
+    assert.equal(spawn.p.startCy, bedivere.p.startCy, 'Dropsite and Bedivere must share startCy');
+    assert.equal(bedivere.p.startCy, campfire.p.startCy, 'Bedivere and Campsite must share startCy');
     // Central Vertical Axis: Supply Camp (N) -> Spawn -> Bog Lane (S) -> Town Gate (S)
     assert.ok(supplyCamp.cy < spawn.cy && spawn.cy < bogLane.cy && bogLane.cy < townGate.cy);
-    // Upper Corridor: Bell Tower (NW-Center) -> Supply Camp Spur -> Bedivere (NE-Center)
-    assert.ok(bellTower.cx < supplyCamp.cx && supplyCamp.cx < bedivere.cx);
-    assert.ok(bellTower.cy < spawn.cy && bedivere.cy < campfire.cy);
+    // Upper Corridor: Bell Tower (NW-Center) -> Supply Camp Spur -> Upper Junction (NE-Center)
+    assert.ok(bellTower.cx < supplyCamp.cx && supplyCamp.cx < upperJunction.cx);
+    assert.ok(bellTower.cy < spawn.cy && upperJunction.cy < campfire.cy);
     // 4 Relic Boss Quadrants
-    assert.ok(keepBoss.cy < bedivere.cy, 'Keep (Sir Bors) should be North');
+    assert.ok(keepBoss.cy < upperJunction.cy, 'Keep (Sir Bors) should be North');
     assert.ok(
       chapelBoss.cx < spawn.cx && chapelBoss.cy < spawn.cy,
       'Chapel (Sir Tristan) should be Northwest'
@@ -373,7 +396,7 @@ describe('Gated Rooms, Dungeon Descents & Legacy Save Safety', () => {
     assert.equal(relocatedAgain, false, 'Central Spawn (-3,0) must be dry, walkable ground');
   });
 
-  it('uses the revised 24x24 Dropsite Clearing (-3,0) with center shoreline spawn (12,12), flooded north, and open W/E/S borders', () => {
+  it('uses the revised 24x24 Dropsite Clearing (-3,0) with center shoreline spawn (12,12), flooded north, and flush east seam into Bedivere', () => {
     const dropRoom = roomLoaderMod.ROOM_REGISTRY['-3,0'];
     assert.ok(dropRoom, 'Expected Dropsite Clearing (-3,0) in ROOM_REGISTRY');
     assert.equal(dropRoom.cols, 24);
@@ -385,7 +408,7 @@ describe('Gated Rooms, Dungeon Descents & Legacy Save Safety', () => {
     );
     assert.equal(
       dropRoom.grid.join(''),
-      '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~P~~P~~~~~PP~~~~~~~~~~PPP~~~~P~~~P~~~~~~~~~~~P~~~~~PP~~~PPP~~~~~P~~~PP~~~~P~~P~~~P~~~PPPP~~~PP~~~~P~~~P~~PP~~~PPP~~~~P~~~PP~~~P~~~P~~PP~~~P~~~P~~P~~~~~P~~P~~P~~~~PP~~~~~P~~~~PP~~P~~P~~~PP...~~~PP~~PP~~~P~~~P~~......~~~~~PPPP~~~...~~~........~~~~~~~............,,,..................,,,,,,,,,,.......,,,,,,,,,,,P,,P,,,,,..,,,,,PPP,,,,PP,,,P,,,,,,,,,PP,,,,,,,,P,,PPP,,,,,P,,P,,PP,,,,PP,,,P,,..,,,P..,PPP,,,,,PP,,PP...,...P.,,PP#,P,,,,,,P,,,...,,,P,,PP#PPP,,,,PP,,,..,,,PP,,PP##PPP,,,PPP,....,,,PP,,,##PPPPPPP,,.......,,PP,,#########,,....,,########',
+      '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~P~~P~~~~~PP~~~~~~~~~~PPP~~~~P~~~P~~~~~~~~~~~P~~~~~PP~~~PPP~~~~~P~~~PP~~~~P~~P~~~P~~~PPPP~~~PP~~~~P~~~P~~PP~~~PPP~~~~P~~~PP~~~P~~~P~~PP,,~P~~~P~~P~~~~~P~~P~~Pl,,~PP~~~~~P~~~~PP~~P~~PC,,PP...~~~PP~~PP~~~P~~~P,,P.....~~~~~PPPP~~~...~PPP.......~~~~~~~.........P..,,,..................P,,,,,,,,,.......,,,,,,,P,,,P,,P,,,,,..,,,,,PP,,P,,PP,,,P,,,,,,,,,PP,,,P,,,,P,,PPP,,,,,P,,P,,PP,,,,PP,,,P,,..,,,P..,PlC,,,,,PP,,PP...,...P.,,PP,,P,,,,,,P,,,...,,,P,,PP#PPP,,,,PP,,,..,,,PP,,PP##PPP,,,PPP,....,,,PP,,,##PPPPPPP,,.......,,PP,,#########,,....,,########',
       'Dropsite Clearing (-3,0) grid must match the revised 576-character layout verbatim'
     );
     assert.equal(dropRoom.grid[0], '~~~~~~~~~~~~~~~~~~~~~~~~', 'North border must stay flooded bog water');
@@ -415,17 +438,18 @@ describe('Gated Rooms, Dungeon Descents & Legacy Save Safety', () => {
     const grid = rooms[constantsMod.SUNKEN_BOG_EXPANSE_ROOM_ID];
     assert.equal(grid[spawnTy]?.[spawnTx], '.', 'Streamed unified spawn tile must be dry floor (.)');
 
-    // Verify 3x3 chunk padding projects N (~), W/E shoreline (.) & grass (,), and S gate (#/,/.)
+    // Verify 3x3 chunk padding projects N (~), E shoreline (.)/grass (,)/treeline (P), W grass (,), and S gate (#/,/.)
     const placement = constantsMod.getUnifiedBogRoomPlacement('-3,0');
     const baseTx = placement.startCx * constantsMod.CHUNK_COLS;
     const baseTy = placement.startCy * constantsMod.CHUNK_ROWS;
     // Row 0 of 30x27 block (north padding) must stay flooded '~'
     assert.equal(grid[baseTy]?.[baseTx + 15], '~', 'Northern padding row must remain wadeable bog water (~)');
-    // West & East shoreline (authored row 12 -> block row 13) must project '.' through padding
-    assert.equal(grid[baseTy + 13]?.[baseTx], '.', 'West shoreline padding must remain open dirt floor (.)');
+    // West & East shoreline (authored row 12 -> block row 13)
+    assert.equal(grid[baseTy + 13]?.[baseTx], ',', 'West shoreline padding must remain walkable grass (,)');
     assert.equal(grid[baseTy + 13]?.[baseTx + 29], '.', 'East shoreline padding must remain open dirt floor (.)');
-    // East grass clearing (authored row 15 -> block row 16) must stay walkable grass ',', NOT '#'
-    assert.equal(grid[baseTy + 16]?.[baseTx + 29], ',', 'East grass clearing padding must remain walkable grass (,)');
+    // East grass clearing (authored row 14 -> block row 15) & treeline (authored row 15 -> block row 16)
+    assert.equal(grid[baseTy + 15]?.[baseTx + 29], ',', 'East grass clearing padding must remain walkable grass (,)');
+    assert.equal(grid[baseTy + 16]?.[baseTx + 29], 'P', 'East treeline padding must preserve pillar/tree (P) into Bedivere');
     // South gate center (block row 26, cols 13..16) must project '.' and flanking walls '#'
     assert.equal(grid[baseTy + 26]?.[baseTx + 14], '.', 'South gate opening must project dry floor (.) to chunk border');
     assert.equal(grid[baseTy + 26]?.[baseTx + 5], '#', 'South gate flank must project stone wall (#) to chunk border');
@@ -1420,6 +1444,480 @@ describe('Campfire <-> Lantern Non-Resting Travel, Lighted Campfire Map Preserva
     }
   });
 });
+
+describe('Bog Opening Sequence, Poe % Veil, Campsite Progression, Sir Bedivere Boss & Isolated bedivere_instance', () => {
+  const createMutableRooms = () =>
+    Object.fromEntries(
+      Object.entries(roomLoaderMod.ORION_TUTORIAL_ROOMS).map(([k, grid]) => [k, [...grid]])
+    );
+
+  const createMockCtx = (messages = []) => ({
+    say: (m) => messages.push(m),
+    spawnParticles: () => {},
+    spawnFloatingText: () => {},
+  });
+
+  it('aligns Dropsite (-3,0), Bedivere (1,-1), and Enclosed Campsite (0,0) flush on Row 0 with sealed N/E/S campsite perimeter', () => {
+    const bedivereRoom = roomLoaderMod.ROOM_REGISTRY['1,-1'];
+    const campsiteRoom = roomLoaderMod.ROOM_REGISTRY['0,0'];
+    const instanceRoom = roomLoaderMod.ROOM_REGISTRY['bedivere_instance'];
+    const upperJunction = roomLoaderMod.ROOM_REGISTRY['bog_upper_junction'];
+
+    assert.equal(bedivereRoom.cols, 35);
+    assert.equal(bedivereRoom.rows, 24);
+    assert.equal(campsiteRoom.cols, 24);
+    assert.equal(campsiteRoom.rows, 19);
+    assert.equal(instanceRoom.cols, 35);
+    assert.equal(instanceRoom.rows, 24);
+    assert.ok(upperJunction, 'Expected bog_upper_junction in ROOM_REGISTRY');
+
+    const pDrop = constantsMod.getUnifiedBogRoomPlacement('-3,0');
+    const pBed = constantsMod.getUnifiedBogRoomPlacement('1,-1');
+    const pCamp = constantsMod.getUnifiedBogRoomPlacement('0,0');
+    assert.equal(pDrop.startCx + pDrop.chunksW, pBed.startCx, 'Dropsite East edge must touch Bedivere West edge');
+    assert.equal(pBed.startCx + pBed.chunksW, pCamp.startCx, 'Bedivere East edge must touch Campsite West edge');
+    assert.equal(pDrop.startCy, pBed.startCy);
+    assert.equal(pBed.startCy, pCamp.startCy);
+
+    // Stream all chunks covering Dropsite, Bedivere (4 chunks wide), and Campsite into the Bog Expanse
+    const rooms = createMutableRooms();
+    const state = playerSysMod.createInitialOrionState();
+    state.room = constantsMod.SUNKEN_BOG_EXPANSE_ROOM_ID;
+    for (const p of [pDrop, pBed, pCamp]) {
+      for (let dx = 0; dx < p.chunksW; dx++) {
+        state.x = (p.startCx + dx) * constantsMod.CHUNK_COLS * constantsMod.TILE_SIZE + 16;
+        state.y = (p.startCy + 1) * constantsMod.CHUNK_ROWS * constantsMod.TILE_SIZE + 16;
+        chunkStreamMod.updateChunkedRoomStreaming(rooms, state, true);
+      }
+    }
+
+    const expanse = rooms[constantsMod.SUNKEN_BOG_EXPANSE_ROOM_ID];
+    const baseTy = pDrop.startCy * constantsMod.CHUNK_ROWS;
+    const dropEastBorder = (pDrop.startCx + pDrop.chunksW) * constantsMod.CHUNK_COLS - 1;
+    const bedWestBorder = pBed.startCx * constantsMod.CHUNK_COLS;
+    const bedEastBorder = (pBed.startCx + pBed.chunksW) * constantsMod.CHUNK_COLS - 1;
+    const campWestBorder = pCamp.startCx * constantsMod.CHUNK_COLS;
+
+    // Dropsite <-> Bedivere open grass/shoreline seam (Row 9 -> block row 10: ',' / '.'; Row 12 -> block row 13: '.' / ',')
+    assert.equal(expanse[baseTy + 13]?.[dropEastBorder], '.');
+    assert.equal(expanse[baseTy + 13]?.[bedWestBorder], ',');
+    // Bedivere <-> Campsite upper shelf grass corridor (Rows 3..5 -> block rows 4..6)
+    assert.equal(expanse[baseTy + 4]?.[bedEastBorder], ',');
+    assert.equal(expanse[baseTy + 4]?.[campWestBorder], ',');
+    assert.equal(expanse[baseTy + 5]?.[bedEastBorder], ',');
+    assert.equal(expanse[baseTy + 5]?.[campWestBorder], ',');
+
+    // Enclosed Campsite (0,0) must have solid P/# perimeter on North, East, and South edges of its 3x3 chunk block
+    const campStartTx = pCamp.startCx * constantsMod.CHUNK_COLS;
+    const campEndTx = (pCamp.startCx + pCamp.chunksW) * constantsMod.CHUNK_COLS - 1;
+    const campStartTy = pCamp.startCy * constantsMod.CHUNK_ROWS;
+    const campEndTy = (pCamp.startCy + pCamp.chunksH) * constantsMod.CHUNK_ROWS - 1;
+    for (let tx = campStartTx; tx <= campEndTx; tx++) {
+      assert.ok(
+        expanse[campStartTy]?.[tx] === 'P' || expanse[campStartTy]?.[tx] === '#',
+        `Campsite North border at (${tx},${campStartTy}) must be enclosed (P/#), got "${expanse[campStartTy]?.[tx]}"`
+      );
+      assert.ok(
+        expanse[campEndTy]?.[tx] === 'P' || expanse[campEndTy]?.[tx] === '#',
+        `Campsite South border at (${tx},${campEndTy}) must be enclosed (P/#), got "${expanse[campEndTy]?.[tx]}"`
+      );
+    }
+    for (let ty = campStartTy; ty <= campEndTy; ty++) {
+      assert.ok(
+        expanse[ty]?.[campEndTx] === 'P' || expanse[ty]?.[campEndTx] === '#',
+        `Campsite East border at (${campEndTx},${ty}) must be enclosed (P/#), got "${expanse[ty]?.[campEndTx]}"`
+      );
+    }
+  });
+
+  it('keeps % Poe veil tiles in 1,-1 and bedivere_instance always passable while occluding sight until Poe accompanies the pilot', () => {
+    const state = playerSysMod.createInitialOrionState();
+    state.room = 'bedivere_instance';
+    state.flags = {};
+    state.enemies = [];
+
+    // Locate a '%' tile in bedivere_instance
+    const grid = roomLoaderMod.ORION_TUTORIAL_ROOMS['bedivere_instance'];
+    let veilTx = -1;
+    let veilTy = -1;
+    for (let y = 0; y < grid.length && veilTx < 0; y++) {
+      const idx = grid[y].indexOf('%');
+      if (idx >= 0) {
+        veilTx = idx;
+        veilTy = y;
+      }
+    }
+    assert.ok(veilTx >= 0 && veilTy >= 0, 'Expected % Poe veil tiles in bedivere_instance');
+
+    assert.equal(desyncWallMod.isBediverePoeVeilTile(state, 'bedivere_instance', veilTx, veilTy), true);
+    assert.equal(desyncWallMod.isBediverePoeVeilActive(state), true);
+    assert.equal(
+      desyncWallMod.isPhaseBarrierSolid(state, 'bedivere_instance', veilTx, veilTy),
+      false,
+      'Bedivere % veil must ALWAYS be passable (never solid)'
+    );
+    assert.equal(
+      enemyHelpersMod.isTileBlockingSight('%', state, veilTx, veilTy),
+      true,
+      'Bedivere % veil must block sight/LOS while Poe is absent'
+    );
+
+    // Grant Poe companion -> veil dissolves visually & stops blocking sight
+    state.poeCompanion = true;
+    state.flags.poe_state = 'companion';
+    assert.equal(desyncWallMod.isBediverePoeVeilActive(state), false);
+    assert.equal(desyncWallMod.isPhaseBarrierSolid(state, 'bedivere_instance', veilTx, veilTy), false);
+    assert.equal(
+      enemyHelpersMod.isTileBlockingSight('%', state, veilTx, veilTy),
+      false,
+      'Bedivere % veil must stop blocking sight once Poe accompanies the pilot'
+    );
+  });
+
+  it('enforces Campsite (0,0) C loot, A -> V lock/unlock with 3 Codex entries, and hidden S corpse -> bedivere_ring', () => {
+    const rooms = createMutableRooms();
+    const state = playerSysMod.createInitialOrionState();
+    state.room = constantsMod.SUNKEN_BOG_EXPANSE_ROOM_ID;
+    state.flags = {};
+    state.inventory = [];
+    state.inventorySlots = [];
+
+    const pCamp = constantsMod.getUnifiedBogRoomPlacement('0,0');
+    const campGrid = rooms['0,0'];
+    const findLocalTile = (ch) => {
+      for (let y = 0; y < campGrid.length; y++) {
+        const x = campGrid[y].indexOf(ch);
+        if (x >= 0) return { x, y };
+      }
+      return null;
+    };
+    const posC = findLocalTile('C');
+    const posA = findLocalTile('A');
+    const posV = findLocalTile('V');
+    const posS = findLocalTile('S');
+    assert.ok(posC && posA && posV && posS, 'Campsite (0,0) must contain C, A, V, and S');
+
+    const toUnified = (pt) => {
+      const px = constantsMod.convertBogRoomPosToUnifiedPx(
+        '0,0',
+        pt.x * constantsMod.TILE_SIZE + 8,
+        pt.y * constantsMod.TILE_SIZE + 8,
+        campGrid[0].length,
+        campGrid.length
+      );
+      return {
+        px,
+        tx: Math.floor(px.x / constantsMod.TILE_SIZE),
+        ty: Math.floor(px.y / constantsMod.TILE_SIZE),
+      };
+    };
+    const uC = toUnified(posC);
+    const uA = toUnified(posA);
+    const uV = toUnified(posV);
+    const uS = toUnified(posS);
+
+    state.x = uA.px.x;
+    state.y = uA.px.y;
+    chunkStreamMod.updateChunkedRoomStreaming(rooms, state, true);
+
+    // 1. S corpse must be hidden & non-solid until V is opened
+    assert.equal(
+      fallenScoutMod.isCampsiteCorpseHidden(state, constantsMod.SUNKEN_BOG_EXPANSE_ROOM_ID, uS.tx, uS.ty),
+      true
+    );
+
+    // 2. Interacting with C grants Bedivere's Sword, Bolt Caster, Bedivere's Heater, and Demantoid Flask
+    const messages = [];
+    const ctx = createMockCtx(messages);
+    state.x = (uC.tx - 1) * constantsMod.TILE_SIZE + 8;
+    state.y = uC.ty * constantsMod.TILE_SIZE + 8;
+    state.dir = 'E';
+    assert.equal(tutorialSysMod.executeWorldInteraction(rooms, state, ctx), true);
+    const lootCIdx = state.contextMenu.options.findIndex((o) => o.id === 'primary');
+    assert.ok(lootCIdx >= 0);
+    tutorialSysMod.executeContextMenuOption(rooms, state, ctx, lootCIdx);
+    const unlocked = state.equipmentSlots?.unlockedEquipment || [];
+    assert.ok(unlocked.includes('bedivere_sword'), 'C must grant Bedivere Sword');
+    assert.ok(unlocked.includes('caster_01_bolt'), 'C must grant Bolt Caster');
+    assert.ok(unlocked.includes('bedivere_heater'), 'C must grant Bedivere Heater');
+    assert.ok(
+      state.inventorySlots.some((s) => s.itemId === 'demantoid_flask'),
+      'C must grant Demantoid Flask'
+    );
+
+    // 3. Chest V is locked before lighting campfire A
+    state.x = (uV.tx - 1) * constantsMod.TILE_SIZE + 8;
+    state.y = uV.ty * constantsMod.TILE_SIZE + 8;
+    state.dir = 'E';
+    assert.equal(tutorialSysMod.executeWorldInteraction(rooms, state, ctx), true);
+    assert.equal(state.contextMenu.title, 'SEALED CAMPSITE RELIQUARY');
+    assert.equal(
+      state.contextMenu.options.some((o) => o.id === 'primary'),
+      false,
+      'Locked Campsite chest V must not expose an open option before hearth A is lit'
+    );
+    tutorialSysMod.executeContextMenuOption(rooms, state, ctx, 0);
+    assert.equal(Boolean(state.flags.bedivere_campsite_vault_opened), false, 'Chest V must stay locked before hearth A is lit');
+    assert.equal(
+      fallenScoutMod.isCampsiteCorpseHidden(state, constantsMod.SUNKEN_BOG_EXPANSE_ROOM_ID, uS.tx, uS.ty),
+      true
+    );
+
+    // 4. Light campfire A -> unseals V
+    state.x = (uA.tx - 1) * constantsMod.TILE_SIZE + 8;
+    state.y = uA.ty * constantsMod.TILE_SIZE + 8;
+    state.dir = 'E';
+    assert.equal(tutorialSysMod.executeWorldInteraction(rooms, state, ctx), true);
+    const kindleIdx = state.contextMenu.options.findIndex((o) => o.id === 'primary');
+    if (kindleIdx >= 0) {
+      tutorialSysMod.executeContextMenuOption(rooms, state, ctx, kindleIdx);
+    }
+    assert.equal(Boolean(state.flags.first_campfire_lit), true, 'Interacting with Campsite A must light the hearth');
+    state.contextMenu = null;
+
+    // 5. Open V -> grants Rusted Gate Key, Bedivere's List, Bedivere's Note, 3 Codex flags, and reveals S
+    state.x = (uV.tx - 1) * constantsMod.TILE_SIZE + 8;
+    state.y = uV.ty * constantsMod.TILE_SIZE + 8;
+    state.dir = 'E';
+    assert.equal(tutorialSysMod.executeWorldInteraction(rooms, state, ctx), true);
+    const openVIdx = state.contextMenu.options.findIndex((o) => o.id === 'primary');
+    assert.ok(openVIdx >= 0);
+    tutorialSysMod.executeContextMenuOption(rooms, state, ctx, openVIdx);
+    assert.equal(Boolean(state.flags.bedivere_campsite_vault_opened), true);
+    assert.equal(Boolean(state.discoveredCodex?.enemies?.bedivere_knight), true);
+    assert.equal(Boolean(state.discoveredCodex?.items?.bedivere_list), true);
+    assert.equal(Boolean(state.discoveredCodex?.items?.bedivere_note), true);
+    assert.ok(state.inventorySlots.some((s) => s.itemId === 'rusted_gate_key'));
+    assert.ok(state.inventorySlots.some((s) => s.itemId === 'bedivere_list'));
+    assert.ok(state.inventorySlots.some((s) => s.itemId === 'bedivere_note'));
+    assert.equal(
+      fallenScoutMod.isCampsiteCorpseHidden(state, constantsMod.SUNKEN_BOG_EXPANSE_ROOM_ID, uS.tx, uS.ty),
+      false,
+      'Opening Campsite V must reveal Bedivere corpse S'
+    );
+
+    // 6. Inspect & loot Bedivere corpse S -> exact prompt text -> grants bedivere_ring
+    state.x = (uS.tx - 1) * constantsMod.TILE_SIZE + 8;
+    state.y = uS.ty * constantsMod.TILE_SIZE + 8;
+    state.dir = 'E';
+    assert.equal(tutorialSysMod.executeWorldInteraction(rooms, state, ctx), true);
+    assert.equal(state.contextMenu.dialogueText, 'the long-dead corpse of bedivere.');
+    const inspectSIdx = state.contextMenu.options.findIndex((o) => o.id === 'bedivere_corpse_inspect');
+    assert.ok(inspectSIdx >= 0);
+    tutorialSysMod.executeContextMenuOption(rooms, state, ctx, inspectSIdx);
+    assert.equal(
+      state.contextMenu.dialogueText,
+      'a shrunken, decaying, corroded pile of remains in the faint shape of a man, the only thing seemingly valuable is a signet ring.'
+    );
+    const lootSIdx = state.contextMenu.options.findIndex((o) => o.id === 'bedivere_corpse_loot');
+    assert.ok(lootSIdx >= 0);
+    assert.equal(state.contextMenu.options[lootSIdx].label, 'loot corpse?');
+    tutorialSysMod.executeContextMenuOption(rooms, state, ctx, lootSIdx);
+    assert.ok(
+      state.inventorySlots.some((s) => s.itemId === 'bedivere_ring'),
+      'Looting Bedivere corpse S must grant bedivere_ring'
+    );
+
+    // 7. Resting a 2nd time at Campsite hearth A summons Poe right beside A and Poe stays near the campfire
+    state.x = (uA.tx - 1) * constantsMod.TILE_SIZE + 8;
+    state.y = uA.ty * constantsMod.TILE_SIZE + 8;
+    state.flags.bog_campfire_rest_count = 1;
+    state.flags.poe_state = 'unmet';
+    tutorialSysMod.startCampfireRestSequence(state, '0,0', false, uA.px.x, uA.px.y);
+    tutorialSysMod.updateCampfireRestSequence(rooms, state, ctx, 0.9);
+    const summonedPoe = state.enemies.find((e) => e.type === 'bog_poe');
+    assert.ok(summonedPoe, '2nd rest at Campsite A must summon Bog Poe');
+    assert.ok(
+      Math.hypot(summonedPoe.x - uA.px.x, summonedPoe.y - uA.px.y) <= 24,
+      `Summoned Poe must spawn beside campfire A (${uA.px.x},${uA.px.y}), got (${summonedPoe.x},${summonedPoe.y})`
+    );
+    for (let f = 0; f < 120; f++) {
+      entitySysMod.updateEnemies(rooms, state, ctx, 0.016);
+    }
+    assert.ok(
+      Math.hypot(summonedPoe.x - uA.px.x, summonedPoe.y - uA.px.y) <= 24,
+      `Summoned Poe must stay near campfire A (${uA.px.x},${uA.px.y}) after updates, got (${summonedPoe.x},${summonedPoe.y})`
+    );
+  });
+
+  it('triggers overworld 1,-1 Sir Bedivere via @, converts K -> L on defeat, and runs isolated 4-tier bedivere_instance', () => {
+    const rooms = createMutableRooms();
+    const state = playerSysMod.createInitialOrionState();
+    state.room = constantsMod.SUNKEN_BOG_EXPANSE_ROOM_ID;
+    state.flags = {};
+    state.enemies = [];
+
+    const anchors = chunkStreamMod.getBedivereOverworldAnchorTiles();
+    assert.ok(anchors, 'Expected overworld Bedivere anchor tiles');
+
+    // Stream 1,-1 and verify passive K does not auto-spawn before activating @
+    state.x = (anchors.conduit.gx - 1) * constantsMod.TILE_SIZE + 8;
+    state.y = anchors.conduit.gy * constantsMod.TILE_SIZE + 8;
+    state.dir = 'E';
+    chunkStreamMod.updateChunkedRoomStreaming(rooms, state, true);
+    assert.equal(
+      state.enemies.some((e) => e.type === 'bedivere_knight'),
+      false,
+      'Sir Bedivere must NOT auto-spawn in overworld 1,-1 before @ is activated'
+    );
+    assert.equal(rooms[constantsMod.SUNKEN_BOG_EXPANSE_ROOM_ID][anchors.conduit.gy][anchors.conduit.gx], '@');
+
+    // Interact with overworld @ -> exact prompt -> activate boss -> @ hides & Lv 20 bedivere_knight spawns
+    const messages = [];
+    const ctx = createMockCtx(messages);
+    assert.equal(tutorialSysMod.executeWorldInteraction(rooms, state, ctx), true);
+    assert.equal(state.contextMenu.dialogueText, 'investigate aether event? (Boss Warning).');
+    const triggerIdx = state.contextMenu.options.findIndex((o) => o.id === 'bedivere_overworld_trigger');
+    assert.ok(triggerIdx >= 0);
+    tutorialSysMod.executeContextMenuOption(rooms, state, ctx, triggerIdx);
+
+    const owBoss = state.enemies.find((e) => e.type === 'bedivere_knight');
+    assert.ok(owBoss, 'Activating @ must spawn overworld Sir Bedivere');
+    assert.match(owBoss.name, /Bedivere/i, 'Overworld boss must be Sir Bedivere');
+    assert.equal(owBoss.frame.maxIntegrity, 200, 'Overworld Sir Bedivere must have 200 HP per bar (true 2-bar 400 HP)');
+    assert.equal(owBoss.bossPhaseMaxBars, 2);
+    assert.equal(owBoss.bossPhaseBarsRemaining, 2);
+    assert.equal(owBoss.equipmentLoadout?.mainWeaponId, 'hl310_sarissa_pike');
+    assert.equal(owBoss.equipmentLoadout?.sideWeaponId, 'heater_shield');
+    assert.equal(owBoss.equipmentLoadout?.auxWeaponId, 'ti350_radiant_corona');
+    assert.equal(owBoss.equipmentLoadout?.activeFeatIds.length, 20);
+    const baseDamage = owBoss.damage;
+    assert.ok(baseDamage > 0, 'Overworld Sir Bedivere must have Lv 20 base damage');
+    assert.equal(
+      rooms[constantsMod.SUNKEN_BOG_EXPANSE_ROOM_ID][anchors.conduit.gy][anchors.conduit.gx],
+      '.',
+      '@ must disappear while overworld Sir Bedivere is active'
+    );
+
+    // Exhaust Bar 1 -> MUST transition to Phase 2 (NOT die), refill to 200 HP, drop physical shield
+    owBoss.frame.integrity = 0;
+    entitySysMod.updateEnemies(rooms, state, ctx, 0.016);
+    assert.equal(Boolean(state.flags.bedivere_overworld_defeated), false, 'Bar 1 depletion must NOT defeat Sir Bedivere');
+    assert.equal(owBoss.bossPhase, 2, 'Bar 1 depletion must transition Sir Bedivere to Phase 2');
+    assert.equal(owBoss.bossPhaseBarsRemaining, 1, 'Bar 1 depletion must leave 1 bar remaining');
+    assert.equal(owBoss.frame.integrity, 200, 'Bar 2 must refill to full 200 HP');
+    assert.equal(owBoss.bossShieldDropped, true, 'Phase 2 must cast aside physical shield');
+    assert.equal(owBoss.equipmentLoadout?.sideWeaponId, null, 'Phase 2 loadout must drop sideWeaponId');
+    assert.equal(owBoss.frame.state, 'Operational');
+
+    // Exhaust Bar 2 -> defeats overworld Sir Bedivere, converts K -> L, and restores @
+    owBoss.frame.integrity = 0;
+    entitySysMod.updateEnemies(rooms, state, ctx, 0.016);
+    assert.equal(Boolean(state.flags.bedivere_overworld_defeated), true);
+    assert.equal(
+      rooms[constantsMod.SUNKEN_BOG_EXPANSE_ROOM_ID][anchors.boss.gy][anchors.boss.gx],
+      'L',
+      'Defeating overworld Sir Bedivere must convert K to permanent Wayfarer Lantern L'
+    );
+    assert.equal(
+      rooms[constantsMod.SUNKEN_BOG_EXPANSE_ROOM_ID][anchors.conduit.gy][anchors.conduit.gx],
+      '@',
+      'Defeating overworld Sir Bedivere must restore @ as the 4-tier instance conduit'
+    );
+
+    // Verify all 4 difficulty tiers are immediately selectable from @
+    assert.equal(tutorialSysMod.executeWorldInteraction(rooms, state, ctx), true);
+    const tierIds = state.contextMenu.options.map((o) => o.id);
+    assert.ok(tierIds.includes('bedivere_inst_enter:discover'));
+    assert.ok(tierIds.includes('bedivere_inst_enter:norm'));
+    assert.ok(tierIds.includes('bedivere_inst_enter:hard'));
+    assert.ok(tierIds.includes('bedivere_inst_enter:hell'));
+    state.contextMenu = null;
+
+    // Verify bedivere_instance is strictly isolated (no chunkPlacement, no routes)
+    const instRoomDef = roomLoaderMod.ROOM_REGISTRY['bedivere_instance'];
+    assert.equal(instRoomDef.chunkPlacement, undefined, 'bedivere_instance must NOT be stamped into Bog chunks');
+    assert.equal(instRoomDef.routes, undefined, 'bedivere_instance must NOT have cardinal routes');
+
+    // Test all 4 difficulty tier spawns & specs + isolated dungeonProgress['bedivere_instance']
+    const tierExpectations = [
+      { tier: 'discover', count: 1, labelRe: /Discover · Lv 15/, dmgMult: 0.78, shieldId: 'heater_shield', featCount: 15, armorDur: 225, shieldPool: 115 },
+      { tier: 'norm', count: 1, labelRe: /Norm · Lv 20/, dmgMult: 1.0, shieldId: 'heater_shield', featCount: 20, armorDur: 295, shieldPool: 155 },
+      { tier: 'hard', count: 1, labelRe: /Hard · Lv 25/, dmgMult: 1.28, shieldId: 'ti400_aegis_scutum', featCount: 25, armorDur: 365, shieldPool: 205 },
+      { tier: 'hell', count: 2, labelRe: /Hell · Lv 20/, dmgMult: 1.0, shieldId: 'heater_shield', featCount: 20, armorDur: 295, shieldPool: 155 },
+    ];
+    for (const exp of tierExpectations) {
+      tutorialSysMod.enterBedivereInstanceRoom(rooms, state, exp.tier, ctx);
+      assert.equal(state.room, 'bedivere_instance');
+      assert.ok(
+        state.dungeonProgress?.bedivere_instance,
+        'bedivere_instance must track isolated dungeonProgress'
+      );
+      const bosses = state.enemies.filter((e) => e.type === 'bedivere_knight');
+      assert.equal(bosses.length, exp.count, `Tier ${exp.tier} must spawn ${exp.count} Bedivere boss(es)`);
+      for (const b of bosses) {
+        assert.match(b.name, exp.labelRe, `Tier ${exp.tier} boss label must match ${exp.labelRe}`);
+        assert.equal(b.frame.maxIntegrity, 200, `Tier ${exp.tier} boss must have 200 HP per bar (true 2-bar)`);
+        assert.equal(b.bossPhaseBarsRemaining, 2, `Tier ${exp.tier} boss must start with 2 bars`);
+        assert.equal(b.equipmentLoadout?.sideWeaponId, exp.shieldId, `Tier ${exp.tier} shield mismatch`);
+        assert.equal(b.equipmentLoadout?.activeFeatIds.length, exp.featCount, `Tier ${exp.tier} feat count mismatch`);
+        assert.equal(b.armor.maxDurability, exp.armorDur, `Tier ${exp.tier} armor durability mismatch`);
+        assert.equal(b.shields.maxCapacity, exp.shieldPool, `Tier ${exp.tier} shield pool mismatch`);
+        assert.equal(
+          b.damage,
+          Math.max(12, Math.round(32 * exp.dmgMult)),
+          `Tier ${exp.tier} boss damage scaling mismatch`
+        );
+      }
+      // Reliquary V at (17,18) must remain hidden until boss defeat
+      assert.equal(
+        bossFlameQueriesMod.isBossArenaLootHidden(state, 17, 18),
+        true,
+        'Reliquary V must be hidden during active bedivere_instance combat'
+      );
+    }
+
+    // Exhaust Bar 1 then Bar 2 on both Hell-tier twins -> spawns blue return flame at (16,18) & reveals Reliquary V at (17,18)
+    const hellBosses = state.enemies.filter((e) => e.type === 'bedivere_knight');
+    for (const b of hellBosses) {
+      b.frame.integrity = 0;
+    }
+    entitySysMod.updateEnemies(rooms, state, ctx, 0.016);
+    assert.equal(state.bossReturnFlames?.bedivere_instance, undefined, 'Bar 1 depletion on Hell twins must NOT clear instance');
+    for (const b of hellBosses) {
+      assert.equal(b.bossPhase, 2);
+      assert.equal(b.bossShieldDropped, true);
+      assert.equal(b.frame.integrity, 200);
+      b.frame.integrity = 0;
+    }
+    entitySysMod.updateEnemies(rooms, state, ctx, 0.016);
+    const instFlame = state.bossReturnFlames?.bedivere_instance;
+    assert.ok(instFlame, 'Defeating bedivere_instance must ignite blue return flame');
+    assert.equal(Math.floor(instFlame.x / constantsMod.TILE_SIZE), 16);
+    assert.equal(Math.floor(instFlame.y / constantsMod.TILE_SIZE), 18);
+    assert.equal(
+      bossFlameQueriesMod.isBossArenaLootHidden(state, 17, 18),
+      false,
+      'Defeating bedivere_instance must reveal Reliquary V beside blue return flame'
+    );
+
+    // Open Reliquary V once -> sets boss_drop_claimed:bedivere_instance
+    state.x = 16 * constantsMod.TILE_SIZE + 8;
+    state.y = 18 * constantsMod.TILE_SIZE + 8;
+    state.dir = 'E';
+    assert.equal(tutorialSysMod.executeWorldInteraction(rooms, state, ctx), true);
+    const openRelIdx = state.contextMenu.options.findIndex((o) => o.id === 'primary');
+    assert.ok(openRelIdx >= 0);
+    tutorialSysMod.executeContextMenuOption(rooms, state, ctx, openRelIdx);
+    assert.equal(Boolean(state.flags['boss_drop_claimed:bedivere_instance']), true);
+
+    // Manual @ conduit at (26,7) allows restart/extract without disturbing overworld 1,-1 L
+    state.x = 25 * constantsMod.TILE_SIZE + 8;
+    state.y = 7 * constantsMod.TILE_SIZE + 8;
+    state.dir = 'E';
+    assert.equal(tutorialSysMod.executeWorldInteraction(rooms, state, ctx), true);
+    const exitIdx = state.contextMenu.options.findIndex((o) => o.id === 'bedivere_inst_exit');
+    assert.ok(exitIdx >= 0);
+    tutorialSysMod.executeContextMenuOption(rooms, state, ctx, exitIdx);
+    assert.equal(state.room, constantsMod.SUNKEN_BOG_EXPANSE_ROOM_ID);
+    assert.equal(
+      rooms[constantsMod.SUNKEN_BOG_EXPANSE_ROOM_ID][anchors.boss.gy][anchors.boss.gx],
+      'L',
+      'Extracting from bedivere_instance must preserve overworld 1,-1 Wayfarer Lantern L'
+    );
+  });
+});
+
 
 
 

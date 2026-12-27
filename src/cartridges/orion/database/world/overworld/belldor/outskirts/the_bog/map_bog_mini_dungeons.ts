@@ -1528,7 +1528,7 @@ export const roomBogBorsPath1: RoomDefinition = {
     ambientTintColor: '#a855f7',
   },
   routes: {
-    E: { targetKeyCoord: '1,-1', routeTotal: 0 },
+    E: { targetKeyCoord: 'bog_upper_junction', routeTotal: 0 },
     W: { targetKeyCoord: 'bog_bors_p2', routeTotal: 0 },
   },
   chunkPlacement: { rx: 10, ry: -10, startCx: 34, startCy: 12, chunksW: 2, chunksH: 2 },
@@ -2102,6 +2102,7 @@ export const roomBogRaidCamp: RoomDefinition = {
   enemySpawnTypes: { o: 'orc_warrior', s: 'orc_scout' },
   routes: {
     W: { targetKeyCoord: '3,2', routeTotal: 0 },
+    E: { targetKeyCoord: 'bog_overlook', routeTotal: 0 },
     S: { targetKeyCoord: 'bog_orc_p1', routeTotal: 0 },
   },
   chunkPlacement: { rx: 4, ry: 4, startCx: 32, startCy: 33, chunksW: 2, chunksH: 2 },
@@ -2140,7 +2141,7 @@ export const roomBogOverlook: RoomDefinition = {
   biomeId: 'belldor_bog',
   title: 'Mire Escarpment Overlook',
   bannerTitle: 'MIRE ESCARPMENT OVERLOOK · SOUTHEAST RIDGE',
-  landmarkLabel: 'HIGH BOG OVERLOOK & SCOUT BLIND (NORTH TO CAMPFIRE · SOUTH TO RAVINE)',
+  landmarkLabel: 'HIGH BOG OVERLOOK & SCOUT BLIND (WEST TO RAID CAMP · SOUTH TO RAVINE)',
   cols: 16,
   rows: 12,
   lighting: {
@@ -2151,7 +2152,7 @@ export const roomBogOverlook: RoomDefinition = {
   },
   enemySpawnTypes: { s: 'orc_scout' },
   routes: {
-    N: { targetKeyCoord: '0,0', routeTotal: 0 },
+    W: { targetKeyCoord: 'bog_raid_camp', routeTotal: 0 },
     S: { targetKeyCoord: 'bog_orc_p1', routeTotal: 0 },
   },
   chunkPlacement: { rx: 8, ry: 3, startCx: 38, startCy: 30, chunksW: 2, chunksH: 2 },

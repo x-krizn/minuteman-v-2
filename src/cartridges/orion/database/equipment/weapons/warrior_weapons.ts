@@ -473,3 +473,54 @@ export const longSwordWeapon: WeaponDefinition = {
     },
   ],
 };
+
+/**
+ * Canonical database definition for `bedivereSwordWeapon` (`Bedivere's Sword`, id `'bedivere_sword'`, `11 WT`, `3` Open Slots: `CONTACT`, `DELIVERY`, `REGULATION` + `1G`).
+ * Signature silver-cyan Magitech Longsword of Sir Bedivere, calibrated for disciplined one-handed knightly thrusts alongside an offhand Heater and Bolt Caster.
+ */
+export const bedivereSwordWeapon = buildMagitechWeapon({
+  id: 'bedivere_sword',
+  code: 'BD-20',
+  name: "Bedivere's Sword",
+  category: 'Blades: Straight',
+  weaponClass: 'Longsword',
+  primaryDamageType: 'Pierce',
+  weightClass: 'medium',
+  explicitEquipWeight: 11,
+  gripMode: '1H',
+  architectureTier: 'REFERENCE_PLATFORM',
+  openDomains: ['CONTACT', 'DELIVERY', 'REGULATION'],
+  sealedDomains: {
+    CONTACT: null,
+    DELIVERY: null,
+    REGULATION: null,
+  },
+  action1Signature: '4-step silver-cyan knightly longsword arc with conduit-vented reach.',
+  puristResonance: {
+    triggerType: 'SPECIALIST_STANCE',
+    targetId: 'knightly_bastard_specialist',
+    effectSummary: 'Silver-Cyan Vigil: Clean guard follow-ups emit a focused Æther blade wave.',
+  },
+  flavorText: 'Sir Bedivere’s personal Lv 20 Camelot Magitech Longsword — silver-steel fuller veined with pale cyan Æther.',
+  loadoutSlots: ['Weapon 1', 'Aux 1'],
+  equipmentRole: 'melee',
+  handing: '1-hand',
+  canBlock: true,
+  bladeTrailColor: '#67e8f9',
+  identity: "Bedivere's Magitech Longsword · Silver-Cyan Vanguard Kit (11 WT · 3 Open Mounts + 1G)",
+  lore: 'Balanced double-edged Camelot Magitech Longsword recovered from Sir Bedivere’s bog camp. Its conduit crossguard channels cool cyan Æther along every sweeping arc.',
+  shotsPerChain: 4,
+  damagePerShot: 15,
+  chainDurationSec: 1.05,
+  reloadDurationSec: 0.58,
+  range: 31,
+  isPlaceholderAsset: false,
+  skills: [
+    { name: 'Silver-Cyan Longsword Arc', desc: 'Disciplined 4-strike Magitech longsword chain dealing 15 Pierce damage per slash.' },
+    { name: 'Vigil Lunge Thrust', dmg: 25, cd: 4.0, heat: 11, desc: 'Point-first lunging thrust that pierces enemy armor thresholds.' },
+    { name: 'Cyan Conduit Cleave', dmg: 21, cd: 4.8, heat: 13, dt: 'Beam', desc: 'Sweeping silver-cyan Æther arc that punishes flanking foes.' },
+    { name: 'Block', dmg: 12, cd: 0, heat: 3, isBlock: true, desc: 'Raise Bedivere’s crossguard to deflect incoming blows (0.34s Perfect Block window).' },
+    { name: 'Grail Oath Execution', dmg: 34, cd: 8.2, heat: 23, dt: 'Beam', desc: 'Decisive overhead silver-cyan strike with high stagger impulse.' },
+  ],
+});
+

@@ -183,16 +183,17 @@ function stampAuthoredRoomToChunk10x9(
   const rawRows = rawGrid.length;
   const rawCols = Math.max(1, ...rawGrid.map((r) => (r ? r.length : 0)));
   const offsetCol = Math.max(0, Math.floor((blockCols - rawCols) / 2));
-  // Anchor Mire Clearing rooms (bog_orc_mc1..mc3, 30 rows in 4x9=36) at offsetRow=2 so:
-  // - bog_orc_mc1 west exit rows 22..29 align 1:1 with East Ravine Mire Pond east exit rows 12..19 (global 348..355)
-  // - bog_orc_mc2 & bog_orc_mc3 align 1:1 with each other and bog_orc_mc3's 4-row east road (rows 5..8 -> global 295..298)
-  //   enters straight into Orc Ravine Gatehouse (bog_orc_d1) vestibule foyer (global 294..298) with zero wall clipping.
+  // Anchor Campsite ('0,0', 19 rows in 3x9=27) at offsetRow=1 so its Row 0 aligns 1:1 with
+  // Dropsite ('-3,0', 24 rows) and Bedivere Clearing ('1,-1', 24 rows), stitching East/West rows 3..5 flush.
+  // Anchor Mire Clearing rooms (bog_orc_mc1..mc3, 30 rows in 4x9=36) at offsetRow=2 for flush Ravine/Vestibule seams.
   const offsetRow =
-    placement.roomCoord === 'bog_orc_mc1' ||
-    placement.roomCoord === 'bog_orc_mc2' ||
-    placement.roomCoord === 'bog_orc_mc3'
-      ? 2
-      : Math.max(0, Math.floor((blockRows - rawRows) / 2));
+    placement.roomCoord === '0,0'
+      ? 1
+      : placement.roomCoord === 'bog_orc_mc1' ||
+          placement.roomCoord === 'bog_orc_mc2' ||
+          placement.roomCoord === 'bog_orc_mc3'
+        ? 2
+        : Math.max(0, Math.floor((blockRows - rawRows) / 2));
 
   const isWalledComplexRoom = Boolean(
     roomDef?.isWalledComplex || WALLED_BOG_ROOM_COORDS.has(placement.roomCoord)
@@ -296,11 +297,15 @@ function stampAuthoredRoomToChunk10x9(
       }
     }
 
-    // East padding
+    // East padding (preserve authored P treeline & walkways flush into Bedivere Clearing '1,-1')
     const eastEdgeCol = offsetCol + rawCols - 1;
     for (let r = offsetRow; r < offsetRow + rawRows && r < blockRows; r++) {
       const localRow = r - offsetRow;
-      const padCh = projectBorderTile(block[r]?.[eastEdgeCol], localRow < 10, localRow >= 18);
+      const edgeCh = block[r]?.[eastEdgeCol];
+      const padCh =
+        edgeCh === 'P'
+          ? 'P'
+          : projectBorderTile(edgeCh, localRow < 10, localRow >= 18);
       for (let c = offsetCol + rawCols; c < blockCols; c++) {
         block[r][c] = padCh;
       }
@@ -321,6 +326,58 @@ function stampAuthoredRoomToChunk10x9(
       for (let c = offsetCol + rawCols; c < blockCols; c++) {
         block[r][c] = '#';
       }
+    }
+  } else if (placement.roomCoord === '1,-1' || placement.roomCoord === '0,0') {
+    // Flush Bedivere Clearing ('1,-1', 35x24) & Enclosed Campsite ('0,0', 24x19) anchored on shared Row 0:
+    // project authored perimeter tiles verbatim so Dropsite <-> Bedivere <-> Campsite seams stitch 1:1
+    // while keeping Campsite sealed on North, East, and South.
+    const isCampsite = placement.roomCoord === '0,0';
+    const projectSeqTile = (ch: string | undefined, sealWater: boolean = false): string => {
+      if (ch === 'P' || ch === '#' || ch === ',' || ch === '.' || ch === ':' || ch === ';') {
+        return ch;
+      }
+      if (ch === '~') {
+        return sealWater ? 'P' : '~';
+      }
+      return isCampsite ? 'P' : '#';
+    };
+
+    // North padding & NW/NE corners
+    for (let c = offsetCol; c < offsetCol + rawCols && c < blockCols; c++) {
+      const padCh = projectSeqTile(block[offsetRow]?.[c], isCampsite);
+      for (let r = 0; r < offsetRow; r++) block[r][c] = padCh;
+    }
+    const nwCorner = projectSeqTile(block[offsetRow]?.[offsetCol], isCampsite);
+    const neCorner = projectSeqTile(block[offsetRow]?.[offsetCol + rawCols - 1], isCampsite);
+    for (let r = 0; r < offsetRow; r++) {
+      for (let c = 0; c < offsetCol; c++) block[r][c] = nwCorner;
+      for (let c = offsetCol + rawCols; c < blockCols; c++) block[r][c] = neCorner;
+    }
+
+    // South padding & SW/SE corners
+    const southEdgeRow = offsetRow + rawRows - 1;
+    for (let c = offsetCol; c < offsetCol + rawCols && c < blockCols; c++) {
+      const padCh = projectSeqTile(block[southEdgeRow]?.[c], isCampsite);
+      for (let r = offsetRow + rawRows; r < blockRows; r++) block[r][c] = padCh;
+    }
+    const swCorner = projectSeqTile(block[southEdgeRow]?.[offsetCol], isCampsite);
+    const seCorner = projectSeqTile(block[southEdgeRow]?.[offsetCol + rawCols - 1], isCampsite);
+    for (let r = offsetRow + rawRows; r < blockRows; r++) {
+      for (let c = 0; c < offsetCol; c++) block[r][c] = swCorner;
+      for (let c = offsetCol + rawCols; c < blockCols; c++) block[r][c] = seCorner;
+    }
+
+    // West padding
+    for (let r = offsetRow; r < offsetRow + rawRows && r < blockRows; r++) {
+      const padCh = projectSeqTile(block[r]?.[offsetCol], false);
+      for (let c = 0; c < offsetCol; c++) block[r][c] = padCh;
+    }
+
+    // East padding (seal Campsite eastern cove water so Campsite remains enclosed on N/E/S)
+    const eastEdgeCol = offsetCol + rawCols - 1;
+    for (let r = offsetRow; r < offsetRow + rawRows && r < blockRows; r++) {
+      const padCh = projectSeqTile(block[r]?.[eastEdgeCol], isCampsite);
+      for (let c = offsetCol + rawCols; c < blockCols; c++) block[r][c] = padCh;
     }
   } else if (placement.roomCoord === '2,2') {
     // Flooded Cathedral Courtyard ('2,2'): project actual authored N, W, and E doorways through chunk padding cleanly
@@ -1725,6 +1782,8 @@ function spawnChunkInitialEnemies(
     for (let c = 0; c < CHUNK_COLS; c++) {
       const ch = blueprint.grid10x9[r]?.[c];
       if (!ch) continue;
+      // Overworld Bedivere Clearing ('1,-1') spawns Sir Bedivere strictly on '@' trigger confirmation, never on passive chunk entry
+      if (authoredRoomCoord === '1,-1' && ch === 'K') continue;
       const charOccurrence = chunkCharCounts[ch] || 0;
       const charEnemyType = resolveRoomEnemyTypeAtChar(
         ch,
@@ -2541,9 +2600,10 @@ export function updateChunkedRoomStreaming(
   }
 
   // Check if the player's current chunk is a Deep-Fog Dungeon whose guardians are now all defeated,
-  // and enforce one-way mini-dungeon entrance gate lockdown / clear unbarring
+  // enforce one-way mini-dungeon entrance gate lockdown / clear unbarring, and sync Bedivere Clearing dynamic tiles
   checkAndUnlockClearedDeepFogDungeon(rooms, state, playerCx, playerCy);
   syncActiveMiniDungeonGateLockdown(roomGrid, state);
+  syncBedivereOverworldTiles(rooms, state);
 
   // 2. Hibernate any active enemies whose current position is outside the 3x3 chunk window
   for (let i = state.enemies.length - 1; i >= 0; i--) {
@@ -2590,4 +2650,71 @@ export function hibernateAllActiveExpanseEnemies(state: OrionState): void {
   state.enemies = [];
   state.lockedTargetId = null;
 }
+
+/**
+ * Computes canonical Unified Bog Expanse global tile coordinates `(gx, gy)` for the
+ * overworld Bedivere Clearing (`1,-1`) Æther Event conduit (`@` at local `16,17`)
+ * and Sir Bedivere / post-defeat Wayfarer Lantern anchor (`K`/`L` at local `16,20`).
+ */
+export function getBedivereOverworldAnchorTiles(): {
+  conduit: { gx: number; gy: number };
+  boss: { gx: number; gy: number };
+  origin: { gx: number; gy: number };
+} {
+  const placement = getUnifiedBogRoomPlacement('1,-1');
+  const startCx = placement ? placement.startCx : 30;
+  const startCy = placement ? placement.startCy : 25;
+  const blockCols = (placement ? placement.chunksW : 4) * CHUNK_COLS;
+  const blockRows = (placement ? placement.chunksH : 3) * CHUNK_ROWS;
+  const offsetCol = Math.max(0, Math.floor((blockCols - 35) / 2));
+  const offsetRow = Math.max(0, Math.floor((blockRows - 24) / 2));
+  const originGx = startCx * CHUNK_COLS + offsetCol;
+  const originGy = startCy * CHUNK_ROWS + offsetRow;
+  return {
+    origin: { gx: originGx, gy: originGy },
+    conduit: { gx: originGx + 16, gy: originGy + 17 },
+    boss: { gx: originGx + 16, gy: originGy + 20 },
+  };
+}
+
+/**
+ * Synchronizes overworld Bedivere Clearing (`1,-1`) dynamic tiles on the Unified Bog Grid
+ * (and standalone `rooms['1,-1']` if present):
+ * - Before first defeat & idle: `@` at `(16,17)`, `.` at `(16,20)` (hidden until `@` is confirmed).
+ * - During active overworld boss fight: `.` at `(16,17)` (`@` temporarily consumed), `.` at `(16,20)`.
+ * - After first defeat: `@` restored at `(16,17)` (instance conduit) and `L` (Wayfarer Lantern) at `(16,20)`.
+ */
+export function syncBedivereOverworldTiles(
+  rooms: Record<string, string[]>,
+  state: OrionState
+): void {
+  const defeated = Boolean(state.flags?.bedivere_overworld_defeated);
+  const fightActive =
+    Boolean(state.flags?.bedivere_overworld_active) &&
+    !defeated &&
+    state.enemies.some((e) => e.type === 'bedivere_knight' && e.frame.integrity > 0);
+
+  const desiredConduitChar = fightActive ? '.' : '@';
+  const desiredBossChar = defeated ? 'L' : '.';
+
+  const expanseGrid = rooms[SUNKEN_BOG_EXPANSE_ROOM_ID];
+  if (expanseGrid && expanseGrid.length > 0) {
+    const { conduit, boss } = getBedivereOverworldAnchorTiles();
+    const curConduit = expanseGrid[conduit.gy]?.[conduit.gx];
+    if (curConduit && curConduit !== ' ' && (curConduit === '@' || curConduit === '.')) {
+      setExpanseGridTileAt(expanseGrid, conduit.gx, conduit.gy, desiredConduitChar);
+    }
+    const curBoss = expanseGrid[boss.gy]?.[boss.gx];
+    if (curBoss && curBoss !== ' ' && (curBoss === 'K' || curBoss === '.' || curBoss === 'L')) {
+      setExpanseGridTileAt(expanseGrid, boss.gx, boss.gy, desiredBossChar);
+    }
+  }
+
+  const standaloneGrid = rooms['1,-1'];
+  if (standaloneGrid && standaloneGrid.length >= 21) {
+    setExpanseGridTileAt(standaloneGrid, 16, 17, desiredConduitChar);
+    setExpanseGridTileAt(standaloneGrid, 16, 20, desiredBossChar);
+  }
+}
+
 

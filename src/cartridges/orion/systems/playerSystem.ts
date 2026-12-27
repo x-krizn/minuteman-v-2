@@ -4029,7 +4029,18 @@ export function updateCompanionPoe(
         let isQuestTarget = false;
         if (ch === 'A' && effRoom === '0,0' && !state.flags?.first_campfire_lit) {
           isQuestTarget = true;
-        } else if (ch === 'S' && !state.lootedCaches[`scout:${effRoom}`]) {
+        } else if (
+          ch === 'V' &&
+          effRoom === '0,0' &&
+          state.flags?.first_campfire_lit &&
+          !state.flags?.bedivere_campsite_vault_opened
+        ) {
+          isQuestTarget = true;
+        } else if (
+          ch === 'S' &&
+          !state.lootedCaches[`scout:${effRoom}`] &&
+          !(effRoom === '0,0' && !state.flags?.bedivere_campsite_vault_opened)
+        ) {
           isQuestTarget = true;
         } else if (ch === '!' && canSummonLady) {
           isQuestTarget = true;

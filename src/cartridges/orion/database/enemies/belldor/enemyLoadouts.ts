@@ -603,6 +603,61 @@ export const BELLDOR_ENEMY_EQUIPMENT_LOADOUTS: Record<string, EnemyEquipmentLoad
     dropBaseChance: 1.0,
   },
 
+  bedivere_knight: {
+    mainWeaponId: 'hl310_sarissa_pike',
+    sideWeaponId: 'heater_shield',
+    auxWeaponId: 'ti350_radiant_corona',
+    variantWeaponIds: ['ti400_aegis_scutum'],
+    hardwareIds: [
+      'plating_camelot_knight',
+      'head_camelot_knight',
+      'arms_camelot_knight',
+      'reactor_ti_manaheart_mk4',
+      'rstore_cd_lodestone_bank',
+      'rdisch_ti_aegis_shunt',
+      'rload_sanc_harmonic_cycler',
+      'optics_aegis_radiant',
+      'sensory_a_solbright_flux',
+      'sensory_b_aegis_lightveil',
+      'arms_aegis_radiant_vambraces',
+      'legs_dawnforge_stabilizer',
+    ],
+    installedComponentIds: [
+      'wmod_spear_iron_shod_haft',
+      'wmod_shield_spiked_boss',
+      'wmod_shield_forearm_straps',
+      'wmod_shield_reactive_vent_lattice',
+    ],
+    socketedGemIds: ['moonstone', 'titanite', 'demantoid', 'spinel'],
+    activeFeatIds: [
+      'dynamic_engagement',
+      'momentum_guard',
+      'deft_advance',
+      'dash_strike',
+      'tree1_light_frame',
+      'tree1_medium_frame',
+      'tree1_heavy_frame',
+      'stabilizer_pulse',
+      'md_1_1_vanguard_guard',
+      'md_1_2_shield_bash',
+      'md_2_1_measured_reach',
+      'md_2_2_half_shaft_anchor',
+      'md_2_3_versatile_grip',
+      'md_2_4_single_arm_gyro_torque',
+      'md_4_3_shield_wall_sync',
+      'attrition_guard',
+      'siege_ward',
+      'radiant_overflow',
+      'cataphract_specialist',
+      'gm_clibanarii_cataphract',
+    ],
+    activeCodexId: 'cataphract_specialist',
+    blueprintDropId: 'bp_armor_camelot_knight',
+    doctrineTitle:
+      'Sir Bedivere — Camelot Vanguard & Cataphract (Lv 20 · HL-310 Sarissa Pike, Heater & TI-350 Radiant Corona)',
+    dropBaseChance: 1.0,
+  },
+
   // ─── 4. THE LADY OF THE LAKE (2,1 AVALON SANCTUM SECRET BOSS · ETHER FAMILY) ─
   lady_of_the_lake: {
     mainWeaponId: 'wz200_manacore_staff',
@@ -1104,3 +1159,183 @@ export function applyEnemyLoadoutAtSpawn(e: EnemyEntity): void {
     }
   }
 }
+
+/**
+ * Canonical Sir Bedivere difficulty tier identifiers across overworld `1,-1` and `bedivere_instance`.
+ */
+export type BedivereTierId = 'discover' | 'norm' | 'hard' | 'hell';
+
+const BEDIVERE_BASE_15_FEATS: string[] = [
+  'dynamic_engagement',
+  'momentum_guard',
+  'deft_advance',
+  'dash_strike',
+  'tree1_light_frame',
+  'tree1_medium_frame',
+  'tree1_heavy_frame',
+  'stabilizer_pulse',
+  'md_1_1_vanguard_guard',
+  'md_1_2_shield_bash',
+  'md_2_1_measured_reach',
+  'md_2_2_half_shaft_anchor',
+  'md_2_3_versatile_grip',
+  'md_2_4_single_arm_gyro_torque',
+  'md_4_3_shield_wall_sync',
+];
+
+const BEDIVERE_LV20_FEATS: string[] = [
+  ...BEDIVERE_BASE_15_FEATS,
+  'attrition_guard',
+  'siege_ward',
+  'radiant_overflow',
+  'cataphract_specialist',
+  'gm_clibanarii_cataphract',
+];
+
+const BEDIVERE_LV25_HARD_FEATS: string[] = [
+  ...BEDIVERE_LV20_FEATS.map((id) =>
+    id === 'tree1_heavy_frame' ? 'tree1_superheavy_frame' : id
+  ),
+  'overclock_guard',
+  'reactive_overload',
+  'overclock_barrage',
+  'md_6_3a_radiant_cleave',
+  'unfaltering',
+];
+
+/**
+ * Canonical Sir Bedivere tier configuration table (`discover` Lv 15, `norm` Lv 20, `hard` Lv 25, `hell` 2× Lv 20).
+ * All tiers keep a true two-bar `200 + 200 = 400` Frame HP structure.
+ */
+export const BEDIVERE_TIER_PROFILES: Record<
+  BedivereTierId,
+  {
+    level: number;
+    label: string;
+    sideWeaponId: string;
+    armorDurability: number;
+    armorThreshold: number;
+    shieldPool: number;
+    dmgMult: number;
+    featIds: string[];
+    activeCodexId: string;
+    heatMax: number;
+    dropWeightKg: number;
+  }
+> = {
+  discover: {
+    level: 15,
+    label: 'Sir Bedivere (Discover · Lv 15)',
+    sideWeaponId: 'heater_shield',
+    armorDurability: 225,
+    armorThreshold: 7,
+    shieldPool: 115,
+    dmgMult: 0.78,
+    featIds: BEDIVERE_BASE_15_FEATS,
+    activeCodexId: 'cataphract_specialist',
+    heatMax: 100,
+    dropWeightKg: 10,
+  },
+  norm: {
+    level: 20,
+    label: 'Sir Bedivere (Norm · Lv 20)',
+    sideWeaponId: 'heater_shield',
+    armorDurability: 295,
+    armorThreshold: 9,
+    shieldPool: 155,
+    dmgMult: 1.0,
+    featIds: BEDIVERE_LV20_FEATS,
+    activeCodexId: 'cataphract_specialist',
+    heatMax: 100,
+    dropWeightKg: 10,
+  },
+  hard: {
+    level: 25,
+    label: 'Sir Bedivere (Hard · Lv 25)',
+    sideWeaponId: 'ti400_aegis_scutum',
+    armorDurability: 365,
+    armorThreshold: 12,
+    shieldPool: 205,
+    dmgMult: 1.28,
+    featIds: BEDIVERE_LV25_HARD_FEATS,
+    activeCodexId: 'gm_clibanarii_cataphract',
+    heatMax: 115,
+    dropWeightKg: 18,
+  },
+  hell: {
+    level: 20,
+    label: 'Sir Bedivere — Twin Echo (Hell · Lv 20)',
+    sideWeaponId: 'heater_shield',
+    armorDurability: 295,
+    armorThreshold: 9,
+    shieldPool: 155,
+    dmgMult: 1.0,
+    featIds: BEDIVERE_LV20_FEATS,
+    activeCodexId: 'cataphract_specialist',
+    heatMax: 100,
+    dropWeightKg: 10,
+  },
+};
+
+/**
+ * Applies a Sir Bedivere tier profile (`discover` Lv 15, `norm` Lv 20, `hard` Lv 25, or `hell` 2× Lv 20)
+ * onto a spawned `bedivere_knight` entity while enforcing a true two-bar `200 + 200 = 400` Frame HP fight.
+ */
+export function applyBedivereTierProfile(
+  e: EnemyEntity,
+  tier: BedivereTierId,
+  customLabel?: string
+): void {
+  const spec = BEDIVERE_TIER_PROFILES[tier] || BEDIVERE_TIER_PROFILES.norm;
+  const baseLoadout = BELLDOR_ENEMY_EQUIPMENT_LOADOUTS.bedivere_knight;
+  const tierLoadout: EnemyEquipmentLoadout = {
+    ...baseLoadout,
+    sideWeaponId: spec.sideWeaponId,
+    activeFeatIds: [...spec.featIds],
+    activeCodexId: spec.activeCodexId,
+  };
+
+  e.bossTier = tier;
+  e.bossPhase = 1;
+  e.bossPhaseMaxBars = 2;
+  e.bossPhaseBarsRemaining = 2;
+  e.bossShieldDropped = false;
+  e.bossHeat = 0;
+  e.bossHeatMax = spec.heatMax;
+  e.bossOverclockDrTimer = 0;
+  e.bossHeatVentCd = 0;
+  e.bossLightwellUsed = false;
+  e.bossComboStep = 0;
+  e.bossParryWindowTimer = 0;
+  e.equipmentLoadout = tierLoadout;
+  e.name = customLabel || spec.label;
+
+  // True 2-bar Frame Integrity: 200 HP in Phase 1 + 200 HP in Phase 2 = 400 total
+  e.frame.maxIntegrity = 200;
+  e.frame.integrity = 200;
+
+  // Tier-scaled armor durability and Class II Radiant Corona shield pool
+  e.armor.maxDurability = spec.armorDurability;
+  e.armor.durability = spec.armorDurability;
+  e.armor.threshold = spec.armorThreshold;
+  e.shields.mode = 'advanced_energy';
+  e.shields.type = 'energy';
+  e.shields.maxCapacity = spec.shieldPool;
+  e.shields.capacity = spec.shieldPool;
+  e.shields.maxEnergyPool = spec.shieldPool;
+  e.shields.energyPool = spec.shieldPool;
+  e.shields.chargeRatePerSec = tier === 'hard' ? 16 : 12;
+  e.shields.snapRatio = tier === 'hard' ? 0.5 : 0.35;
+
+  const physShieldWpn = getWeaponDefinition(spec.sideWeaponId);
+  if (physShieldWpn && isPhysicalShieldEquipment(physShieldWpn)) {
+    e.shields.physicalGuardValue = Math.max(
+      e.shields.physicalGuardValue || 0,
+      physShieldWpn.activeGuardDisruption || 10
+    );
+  }
+  e.damage = Math.max(12, Math.round(32 * spec.dmgMult));
+  e.damageType = 'Pierce';
+  e.stability = (tier === 'hard' ? 76 : 62);
+}
+

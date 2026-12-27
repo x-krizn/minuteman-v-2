@@ -315,6 +315,10 @@ export interface DrawBase64SpriteOptions {
   transformFromEast?: boolean;
   /** Additional rotation offset in radians */
   extraRotationRad?: number;
+  /** When true, cycles `dirAnimBase64Map` walk frames instead of holding static `dirBase64Map` neutral */
+  isMoving?: boolean;
+  /** Optional playback speed multiplier applied to `config.fps` when cycling `dirAnimBase64Map` */
+  animSpeedMult?: number;
 }
 
 /**
@@ -420,7 +424,23 @@ export function drawBase64Sprite(
       }
     }
   }
-  const activeBase64 = (options?.dir && config.dirBase64Map?.[options.dir]) || config.base64;
+  if (config.dirAnimBase64Map) {
+    for (const frames of Object.values(config.dirAnimBase64Map)) {
+      if (!frames) continue;
+      for (const frameSrc of frames) {
+        if (frameSrc && !IMAGE_CACHE.has(frameSrc)) {
+          getBase64Image(frameSrc);
+        }
+      }
+    }
+  }
+  const animFrames = options?.dir ? config.dirAnimBase64Map?.[options.dir] : undefined;
+  let activeBase64 = (options?.dir && config.dirBase64Map?.[options.dir]) || config.base64;
+  if (animFrames && animFrames.length > 0 && options?.isMoving) {
+    const fps = Math.max(1, (config.fps ?? 6) * (options.animSpeedMult ?? 1));
+    const idx = Math.floor(Math.max(0, timeSec) * fps) % animFrames.length;
+    activeBase64 = animFrames[idx] || activeBase64;
+  }
   if (!activeBase64) return false;
   const src = getBase64Image(activeBase64);
   if (!src) return false;

@@ -734,6 +734,7 @@ export const BESTIARY_VARIANT_BY_ID: Record<string, BestiaryVariantSpec> = Objec
 const BASE_BOSS_TYPES = new Set<string>([
   'bog_wurm_queen',
   'bog_wurm_hivelord',
+  'bedivere_knight',
   'percival_knight',
   'tristan_knight',
   'bors_knight',

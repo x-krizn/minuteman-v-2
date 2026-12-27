@@ -12,11 +12,37 @@ import {
 import { notifyOrionStateChange } from '../../../systems/stateStore';
 import { EnemyEntity, EnemyWikiDefinition, OrionState } from '../../../types';
 
-function resolveFirstCampfireFirelightPos(state: OrionState): { x: number; y: number } {
-  const localFirelightX = 8 * TILE_SIZE + 8;
-  const localFirelightY = 4 * TILE_SIZE + 8;
+function resolveFirstCampfireFirelightPos(
+  state: OrionState,
+  rooms?: Record<string, string[]>
+): { x: number; y: number } {
+  const campGrid = rooms?.['0,0'];
+  let rawCols = 24;
+  let rawRows = 19;
+  let hearthCol = 11;
+  let hearthRow = 14;
+  if (campGrid && campGrid.length > 0) {
+    rawRows = campGrid.length;
+    rawCols = Math.max(1, ...campGrid.map((r) => (r ? r.length : 0)));
+    for (let r = 0; r < campGrid.length; r++) {
+      const c = campGrid[r]?.indexOf('A') ?? -1;
+      if (c >= 0) {
+        hearthCol = c;
+        hearthRow = r;
+        break;
+      }
+    }
+  }
+  const localFirelightX = hearthCol * TILE_SIZE + 8;
+  const localFirelightY = Math.max(0, hearthRow - 1) * TILE_SIZE + 8;
   if (isChunkedExpanseRoom(state.room)) {
-    const unified = convertBogRoomPosToUnifiedPx('0,0', localFirelightX, localFirelightY, 16, 12);
+    const unified = convertBogRoomPosToUnifiedPx(
+      '0,0',
+      localFirelightX,
+      localFirelightY,
+      rawCols,
+      rawRows
+    );
     return { x: unified.x, y: unified.y };
   }
   return { x: localFirelightX, y: localFirelightY };
@@ -45,7 +71,7 @@ export const bogPoeEntity: EnemyWikiDefinition = {
   visionRadiusTiles: 5,
   description: 'A small floating lantern-spirit that manifests where the æther is thick.',
   lore:
-    'Speaking to the Poe tucked behind the trees near the First Campfire grants the ability to attune and light campfires. Once the First Campfire is lit, the Poe drifts out from the trees to bask in the warm firelight.',
+    'Speaking to the Poe drawn to the First Campfire grants its companionship and ability to attune wayfarer lanterns. Once summoned by the embers, the Poe lingers beside the warm firelight.',
   shields: { type: 'energy', capacity: 10 },
   armor: { type: 'Ablative', threshold: 1, rating: 0, durability: 10 },
   frameIntegrity: 25,
@@ -95,7 +121,7 @@ export const bogPoeEntity: EnemyWikiDefinition = {
     g.fillStyle = '#fef08a';
     g.fillRect(e.x + 4, floatY - 2, 3, 4);
   },
-  update(_rooms, state: OrionState, e: EnemyEntity, dt: number) {
+  update(rooms, state: OrionState, e: EnemyEntity, dt: number) {
     e.t += dt;
     e.z = 8 + Math.sin(e.t * 3.5) * 3;
 
@@ -105,7 +131,7 @@ export const bogPoeEntity: EnemyWikiDefinition = {
     );
 
     if (isFirstCampfireLit && isPoeInFirstCampfireZone(state, e.x, e.y)) {
-      const target = resolveFirstCampfireFirelightPos(state);
+      const target = resolveFirstCampfireFirelightPos(state, rooms);
       const dx = target.x - e.x;
       const dy = target.y - e.y;
       const dist = Math.hypot(dx, dy);

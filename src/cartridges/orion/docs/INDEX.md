@@ -8,7 +8,7 @@
 
 | Document | Scope & Contents |
 | --- | --- |
-| **`docs/INDEX.md`** *(this file)* | Narrative worldbuilding, the Shattered Worlds, Belldor campaign stages (`Belldor → Outskirts`: `M00 The Bog` `62×50`-chunk / `65`-room Belldor Outskirts Expanse & `Camelot Border Town`, `4F Cathedral Undercroft`, `6F Cathedral Crypts`, `2F Albion Prison`, plus `Albion Heartland`), starting loadout kits, `v2.2.1` Feat-Driven Character Level (`Lv 1–20 = socketed Feats`), `v2.2.3` Combat Economy & Thermal Lockout, Equipment Mods & Gemstone Expression Rebalance, multi-floor dungeon `Extract to Surface` returning to the B1F starting shrine, and `v2.2.4` Belldor Outskirts node-graph realignment (4 new landmarks, Open Interior Wilds vs. `Wilds → Fog` outer perimeter), repeatable guard-triggered Border Town raids, Gorgath auto-raid cessation, and Orc BFS raid AI. |
+| **`docs/INDEX.md`** *(this file)* | Narrative worldbuilding, the Shattered Worlds, Belldor campaign stages (`Belldor → Outskirts`: `M00 The Bog` `62×50`-chunk / `66`-room Belldor Outskirts Expanse, isolated `bedivere_instance`, & `Camelot Border Town`, `4F Cathedral Undercroft`, `6F Cathedral Crypts`, `2F Albion Prison`, plus `Albion Heartland`), starting loadout kits, `v2.2.1` Feat-Driven Character Level (`Lv 1–20 = socketed Feats`), `v2.2.3` Combat Economy & Thermal Lockout, Equipment Mods & Gemstone Expression Rebalance, multi-floor dungeon `Extract to Surface` returning to the B1F starting shrine, and `v2.2.4` Belldor Outskirts node-graph realignment (Open Interior Wilds vs. `Wilds → Fog` outer perimeter, flush Dropsite → Bedivere → Campsite opening sequence), repeatable guard-triggered Border Town raids, Gorgath auto-raid cessation, and Orc BFS raid AI. |
 | **`docs/AUTHORING_GUIDE.md`** | Technical architecture, modular domain systems (`types/`, `systems/combat/`, `systems/render/`, `systems/world/`, `ui/hud/`, `ui/satchel/`), `24` verified `[ORION-ANCHOR]` jump tags, 5-tier world hierarchy, `16`-sprite world-prop atlas (`@` Æther Event, `F` Forge Anvil, `=` Dungeon Ladder, `l` Small Lantern, `T` Town Torch, `^` Pressure Plate), `24×24` boss-variant Camelot Knight triad, canonical `ORION_BUILD_VERSION` (`v2.2.4`) wiring, automated `npm test` regression suites, and Base64 asset recipes. |
 | **`docs/EQUIPMENT_AND_FEATS.md`** | Full canonical catalog of `131` registered weapons (`72` Custom across 8 categories + `9` Starting-Kit Field Weapons + `44` Magitech Purist relics + `6` Legendary Folklore Artifacts, plus `3` Lore-Bound Companion Relics), `65` bespoke weapon components (`33` Crafted + `32` Looted), `v2.1.6` Universal Dorsal Launcher Mounting (`slot1`/`slot2`/`slot3`) & 0-Feat Native Equipment Interactions, `v2.1.2` / `v2.1.5` Vendor & Master Crafter In-Place Forge Architecture, `v2.1.1` / `v2.1.4` Three-Class Shield & Dynamic Energy Bus Architecture, `v2.2.3` Equipment Mod & Gemstone Expression Rebalance (9 behavioral weapon gem perks, `[100/65/35/20%]` diminishing returns, Harmonic Diversity, splinter Action Mod per-bolt scaling, `0.70×` global CD floor, `11–13s` Action 6 Tactical Utilities, chassis-wide 4th+ armor gem taper, and live Tier 3 Armor Triad combat payoffs), `99` chassis hardware & internal sub-module items, `4` Cyclopean Dwarf Forge armor blueprints (`12` craftable armor recipes), `13` active tactical utility & assignable trigger modules + built-in `MOBILITY KIT [B]`, `9` gemstones, `10` belt flasks/consumables, `15` campaign quest/key/relic items, `v2.1.4` Belldor Enemy Loadouts & Tactical AI, and the **Master Feats & Martial Codices `v2.2.0` Catalog** (`132` Socketable Nodes + `2` Intrinsic Legendary Overrides + `1` Campaign Reward Feat). |
 | **`docs/INERTIA_SYSTEM.md`** | Working specification (`inertia-v0.md`) for the simplified classical mechanics Inertia & Stability model (`Δv = J / m_eff`, Stability `S`, directional charge `μ`, Physical Shield Guard Posture & Stability-scaled Guard-Break Stun, `v2.1.1` `6.0s` rolling Crowd Control Diminishing Returns, `v2.1.4` enemy tactical guard-breaks & windup tells, rock-paper-scissors triangle, and recoil). |
@@ -121,9 +121,9 @@ Belldor does not hold still. Beyond the places that were built, the land frays i
 
 ## Part IV — The Road Through Belldor
 
-### Stage 1: Belldor Outskirts — The Bog (`M00` `62×50`-Chunk / `65`-Room Expanse & Node-Graph Topology)
+### Stage 1: Belldor Outskirts — The Bog (`M00` `62×50`-Chunk / `66`-Room Expanse & Node-Graph Topology)
 
-You arrive on the central dry dirt shoreline (`col 12, row 12`) inside the `3×3`-chunk (`24×24`) **Dropsite (`-3,0`, Node `a`)**—framed by flooded pillar-dotted bog ruins to the north (wadeable toward Supply Camp), open shoreline and grass clearings East and West, and a stone-walled gate to the south—at the center of the drowned `62×50`-chunk (`620×450`-tile, `65` authored rooms) **Belldor Outskirts Expanse** (`Belldor → Outskirts`). Every outer boundary transitions through a **Wilds → Fog** perimeter buffer (`cx <= 3 || cx >= 58 || cy <= 2 || cy >= 46`)—no authored landmark sits flush against raw Æther Fog—while unassigned interior deadspace between landmarks and roads is **open, traversable Wilds** (trees, ruins, brush, and mire) rather than a fog trap.
+You arrive on the central dry dirt shoreline (`col 12, row 12`) inside the `3×3`-chunk (`24×24`) **Dropsite (`-3,0`, Node `a`)**—framed by flooded pillar-dotted bog ruins to the north (wadeable toward Supply Camp), open shoreline and grass clearings East and West, and a stone-walled gate to the south—at the center of the drowned `62×50`-chunk (`620×450`-tile, `66` authored unified rooms + `1` isolated `bedivere_instance` arena) **Belldor Outskirts Expanse** (`Belldor → Outskirts`). Every outer boundary transitions through a **Wilds → Fog** perimeter buffer (`cx <= 3 || cx >= 58 || cy <= 2 || cy >= 46`)—no authored landmark sits flush against raw Æther Fog—while unassigned interior deadspace between landmarks and roads is **open, traversable Wilds** (trees, ruins, brush, and mire) rather than a fog trap.
 
 ```text
                         [ FOG ]
@@ -131,25 +131,23 @@ You arrive on the central dry dirt shoreline (`col 12, row 12`) inside the `3×3
                    ( Wilds -> Fog )
                         [ KEEP (2,-2) ]
                            |
- [ CHAPEL (1,2) ] --- [ BELL TOWER ] --- ( Upper Corridor ) --- [ BEDIVERE (1,-1) ] --- [ FOG ]
+ [ CHAPEL (1,2) ] --- [ BELL TOWER ] --- ( Upper Corridor ) --- [ UPPER JUNCTION ] --- [ FOG ]
        |                    |                    |                       |
        |                [ WILD ]          [ SUPPLY CAMP ]        [ RELIQUARY (-1,2) ]
        |                    |                    |                       |
-       +---------+----------+                    +-----------+-----------+
-                 |                                           |
- [ FOG ] --- [ CATHEDRAL (5,0 ↓) ] -- [ COURTYARD (2,2) ] --- [ WILD ] --- [ CAMPFIRE (0,0) ] --- [ FOG ]
-                 |                          |                    |                 |
-                 |                          +---- [ SPAWN (-3,0) ]                 |
-                 |                                       |                         |
-         [ GRAVEYARD (4,2 ↓) ]                       [ WILD ]                [ OVERLOOK ]
-                 |                                       |                         |
-                 |                                  [ BOG (3,2) ] --- [ RAID CAMP ]
-                 |                                       |                 |       |
-                 |                                       |            [ WILD ] --- [ RAVINE (1,0) ]
-                 |                                       |
-         [ GRAVEYARD PATH ]                              |
-                 |                                       |
-                 +----(Gate)----> [ TOWN (4,0) ] <----(Gate)----+
+       +---------+----------+                    |               [ LANTERN (0,-2) ]
+                 |                               |
+ [ FOG ] --- [ CATHEDRAL (5,0 ↓) ] -- [ COURTYARD (2,2) ] --- [ SPAWN (-3,0) ] == [ BEDIVERE (1,-1) ] == [ CAMPSITE (0,0) ]
+                 |                                                   |                    | (4-Tier Instance)
+                 |                                                [ WILD ]       [ bedivere_instance ]
+         [ GRAVEYARD (4,2 ↓) ]                                       |
+                 |                                              [ BOG (3,2) ] --- [ RAID CAMP ] --- [ OVERLOOK ]
+                 |                                                   |                 |                 |
+                 |                                                   |            [ WILD ] --- [ RAVINE (1,0) ]
+                 |                                                   |
+         [ GRAVEYARD PATH ]                                          |
+                 |                                                   |
+                 +----(Gate)----> [ TOWN (4,0) ] <----(Gate)---------+
                                         |
                     +-------------------+-------------------+
                     |                   |                   |
@@ -160,10 +158,10 @@ You arrive on the central dry dirt shoreline (`col 12, row 12`) inside the `3×3
 ```
 
 Four cardinal routes radiate from the central **Dropsite (`-3,0`, Node `a`)**:
-- **East (`n` → `c` / `l` / `Overlook`)**: Directly east lies the **Bog Campfire (`0,0`, Node `n`)**, linking north to **Bedivere's Camp (`1,-1`, Node `l`)** with a far-east branch to **Sunken Reliquary (`-1,2`, Node `c`)**, and south to **Mire Escarpment Overlook** leading toward **Southeast Ravine (`1,0`, Node `b`)**.
-- **North (`Supply Camp` → `Upper Corridor` → `Bell Tower` / `e` / `d` / `l`)**: Heading north through **Outskirts Supply Camp** reaches the **Upper Corridor**, anchored by **Ruined Bell Tower** (west to **Northwest Drowned Chapel `1,2`, Node `d`**), **Northern Keep / Sunken Watchtower (`2,-2`, Node `e`)** above the corridor, and **Bedivere's Camp (`1,-1`, Node `l`)** to the east.
+- **East (`1,-1` → `0,0` Campsite)**: Directly east sits the flush `35×24` **Bedivere's Clearing (`1,-1`, Node `l`)**—housing the optional Sir Bedivere Æther Event (`@`) and Poe-veiled (`%`) sightlines—continuing seamlessly east into the enclosed `24×19` **Campsite (`0,0`, Node `n`)** containing Bedivere's Field Cache (`C`), the Bog Campfire (`A`), his locked Relic Chest (`V`, unsealed by kindling `A`), and Bedivere's hidden Corpse (`S`, revealed after opening `V`).
+- **North (`Supply Camp` → `Upper Corridor` → `Bell Tower` / `e` / `d` / `c`)**: Heading north through **Outskirts Supply Camp** reaches the **Upper Corridor**, branching west via **Ruined Bell Tower** to **Northwest Drowned Chapel (`1,2`, Node `d`)**, north to **Northern Keep / Sunken Watchtower (`2,-2`, Node `e`)**, and east through **Upper Corridor Junction (`bog_upper_junction`)** to **Far-East Sunken Reliquary (`-1,2`, Node `c`)** and **Bog Path Lantern Clearing (`0,-2`)**.
 - **West (`2,2` → `f` → `g` / `h`)**: West/north across the **Flooded Cathedral Courtyard (`2,2`)** directly into **Cathedral Main Floor (`5,0`, Node `f`)**, which descends West into the **4-Floor Cathedral Undercroft (`dng_undercroft`, Node `g` → `2,1` Lady of the Lake Arena)** and connects South to **Cathedral Graveyard (`4,2`, Node `h` → `6F` Sunken / Cathedral Crypts `dng_looping` & southwest Graveyard Path to Border Town West Gate)**.
-- **South (`3,2` → `Raid Camp` / `East Ravine` / `Mire Clearing` / `b` / `j`)**: Down the tall vertical **Bog Lane (`3,2 → 3,0`)**—with an eastern spur through **Orc Forward Raid Camp** (joining the southern ridge from **Mire Escarpment Overlook**) onto the handcrafted 4-room L-shape **East Ravine** gauntlet (**East Ravine Overlook** chasm stair descent → **East Ravine Stone Mire** with the sector's consolidated Wayfarer Lantern `L` & vault chest → **East Ravine Mire Path** → **East Ravine Mire Pond** Bog Wurm island) and onward through the seamless 3-room **Mire Clearing** approach (with a 2-tile northern opening into surrounding Bog Wilds and 5 Scrap-and-flask supply caches) into **Southeast Ravine (`1,0`, Node `b`, Orc War-Chief mini-dungeon that unseals Albion Prison `k`)**—and straight south to **Border Town North Gate (`4,0`, Node `j`)**.
+- **South (`3,2` → `Raid Camp` / `Overlook` / `East Ravine` / `Mire Clearing` / `b` / `j`)**: Down the tall vertical **Bog Lane (`3,2 → 3,0`)**—with an eastern spur through **Orc Forward Raid Camp** and **Mire Escarpment Overlook** onto the handcrafted 4-room L-shape **East Ravine** gauntlet (**East Ravine Overlook** chasm stair descent → **East Ravine Stone Mire** with the sector's consolidated Wayfarer Lantern `L` & vault chest → **East Ravine Mire Path** → **East Ravine Mire Pond** Bog Wurm island) and onward through the seamless 3-room **Mire Clearing** approach (with a 2-tile northern opening into surrounding Bog Wilds and 5 Scrap-and-flask supply caches) into **Southeast Ravine (`1,0`, Node `b`, Orc War-Chief mini-dungeon that unseals Albion Prison `k`)**—and straight south to **Border Town North Gate (`4,0`, Node `j`)**.
 
 Many vertical Bog causeways, monastic approaches, and ravine descents traverse **Volumetric Stair Prefabs** (`/` terrain tiles mapped to the Bog tileset's 4-way overworld and stone stair sprites with forgiving diagonal corner-sliding): overworld corridor sets feature **one signature stair chunk per set** by default (with additional stair chunks reserved strictly for curated enemy ambushes or hidden `'C'` supply caches), while all four Bog Mini-Dungeons and the Cathedral/Sunken Crypts weave `T1–T5` tiered stair connectors and chasm flanks (`_`, dealing `20%` Frame Integrity damage and recovering the pilot at the nearest dry landing).
 
@@ -179,7 +177,7 @@ The air is thick with æther. The water is not the æther's doing, but it is dan
 
 **The Poe.** Resting ("sleeping") at the **Bog Campfire (`0,0`, Node `n`) for a 2nd time** spawns **The Poe** (`bog_poe`), a small floating lantern-spirit drawn to the embers. Helping it earns its companionship: it automatically kindles **Local Shrines (`H`)** inside safe dungeon entry buffers and pre-boss Shrine buffers, enables lighting overworld **Wayfarer Lanterns (`L`)**, reveals what hides beneath the corrosive water, and reads the Æther Fog.
 
-**Bedivere.** At **Bedivere's Camp (`1,-1`, Node `l`)**—at the east end of the Upper Corridor above Sunken Reliquary (`c`) and Bog Campfire (`n`)—lies the body of Sir Bedivere, who was heading for Border Town and never made it. His concealed cache holds the **Rusted Gate Key**, a **signet ring**, and a **numbered list** of three offering relics (*Tarnished Grail Chalice*, *Broken Spur of Camlann*, and *Vial of Avalon Dew*). Taking the ring has consequences in Border Town. Leaving it has consequences too.
+**Bedivere & the Enclosed Campsite (`1,-1` → `0,0` & `bedivere_instance`).** Immediately east of the Dropsite lies **Bedivere's Clearing (`1,-1`, Node `l`)**, where a dormant Æther Event (`@`) lets pilots challenge the animated two-bar (`200 + 200` HP) echo of **Sir Bedivere (`bedivere_knight`)**—a Camelot Vanguard & Cataphract wielding `HL-310 Sarissa Pike`, `Knightly Heater Shield` (upgraded to `TI-400 Aegis Scutum` on Hard Lv 25), and `TI-350 Radiant Corona`. Exhausting Bar 1 forces him to cast aside his physical shield and escalate to a two-handed `1.40×` tempo Phase 2; defeating him converts his arena anchor (`K`) into a permanent Wayfarer Lantern (`L`) and unlocks repeatable 4-tier trials (`Discover` Lv 15, `Norm` Lv 20, `Hard` Lv 25 with `25` feats & Over-Torque Heat, `Hell` `2×` Lv 20) inside the isolated **`bedivere_instance`** arena. Beyond Bedivere's Clearing sits the enclosed **Campsite (`0,0`, Node `n`)**: its field supply cache (`C`) retains Bedivere's classic heirloom kit (*Bedivere's Sword*, *Bolt Caster*, *Bedivere's Heater*, and *1× Demantoid Flask*); kindling the Bog Campfire (`A`) unseals the locked Relic Chest (`V`) granting the **Rusted Gate Key**, **Bedivere's List** of three offering relics (*Tarnished Grail Chalice*, *Broken Spur of Camlann*, and *Vial of Avalon Dew*), **Bedivere's Note**, and three Codex Dossiers—and reveals **Bedivere's Corpse (`S`)**, where choosing to loot his **signet ring** carries lasting consequences in Border Town.
 
 ### Stage 2: Belldor Outskirts — Border Town, Cathedral Complex & Albion Prison (Levels 3–6)
 

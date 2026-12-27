@@ -27,20 +27,20 @@ This specification documents the revised **`dropsite → bedivere → campsite`*
 
 ### `bedivere_instance` (`35×24` — Repeatable Boss Arena)
 * **Entry:** Interacting with overworld `bedivere`'s `@` `(16, 17)` **after** the first defeat (`K → L`).
-* **Difficulty Matrix:**
-  * **`discover`:** `1×` Lv 15 Bedivere at `(16, 20)` — `(16, 16)` renders as `.`
-  * **`norm`:** `1×` Lv 20 Bedivere at `(16, 20)` — `(16, 16)` renders as `.`
-  * **`hard`:** `1×` Lv 25 Bedivere at `(16, 20)` — `(16, 16)` renders as `.`
-  * **`hell`:** `2×` Lv 20 Bedivere — primary at `(16, 20)` + secondary at `(16, 16)`
+* **Difficulty Matrix (All tiers: true `2 × 200 = 400` Frame HP two-bar boss with Phase 2 shield drop at `1.40×` tempo & 16-frame 4-facing animated sprites):**
+  * **`discover`:** `1×` Lv 15 Bedivere at `(16, 20)` — `15` feats (`0/2` Apex), `Knightly Heater Shield`, `225` Armor `DUR`, `115` Shield Pool; `(16, 16)` renders as `.`
+  * **`norm`:** `1×` Lv 20 Bedivere at `(16, 20)` — `20` feats (`1/2` Apex: `S-12` + `G-12`), `Knightly Heater Shield`, `295` Armor `DUR`, `155` Shield Pool; `(16, 16)` renders as `.`
+  * **`hard`:** `1×` Lv 25 Bedivere at `(16, 20)` — `25` feats (`2/2` Apex: `G-12` + `2.V1 Unfaltering`), upgraded `TI-400 Aegis Scutum` (`18 WT`) + `4.0 Super-Heavy Frame`, `365` Armor `DUR`, `205` Shield Pool, `3.A1`–`3.A3` Over-Torque Heat engine (`+30%` DR vent), `MD-6.3A Radiant Cleave`; `(16, 16)` renders as `.`
+  * **`hell`:** `2×` Lv 20 Bedivere — primary at `(16, 20)` + secondary at `(16, 16)` (each transitions independently through Bar 1 → Bar 2)
+* **Boss Loadout:** *HL-310 Sarissa Pike* (`hl310_sarissa_pike`), *Knightly Heater Shield* (`heater_shield`, or *TI-400 Aegis Scutum* `ti400_aegis_scutum` on `hard`), and *TI-350 Radiant Corona* (`ti350_radiant_corona`). Phase 1 fights 1H + Shield (`1.25×` tempo, Timed Parry, Shield Bash); depleting Bar 1 casts aside the shield (`-10/-18 WT`), refills Bar 2 to `200`, and switches to 2H Sarissa Pike (`1.40×` tempo, forward `μ > 0` charge knockdowns, Reinforced Counter-Brace).
 * **Manual Exit / Restart Conduit (`@` at `26, 7`):** Replaced overworld `C`; lets the pilot extract back to overworld `bedivere` `(16, 17)` or restart the instance.
 * **Post-Defeat Blue Extract Campfire (`A` at `16, 18`):** Hidden during combat. On defeat of all active Bedivere hostiles (first and repeat kills), `spawnBossReturnFlame` ignites the centered **blue Return-to-Entrance campfire** (`DOODAD_CELLS.CAMPFIRE_UNLIT` + animated blue flame and blue-tinted dynamic lighting) with `[A] RETURN TO ENTRANCE` back outside overworld `bedivere`'s `@`.
 * **Hidden Reliquary (`V` at `17, 18`):** Seated directly beside the blue extract campfire. Concealed during combat (`isBossArenaLootHidden = true`: invisible, walkable, unprompted, omitted from mini-map). Revealed upon boss defeat; if already looted on an earlier run, it appears visibly **opened** beside the blue fire.
-  * **Target Loot Payload:** Weapon/hardware mods and gemstones matched specifically to Bedivere's **Lv 20 gearset** (*Bedivere's Sword* [Longsword, Magitech], *Bolt Caster* [Custom], *Heater* [Magitech]).
+  * **Target Loot Payload:** Weapon/hardware mods and gemstones drawn from Bedivere's canonical loadout in `enemyLoadouts.ts` (`wmod_spear_iron_shod_haft`, `wmod_shield_spiked_boss`, `wmod_shield_forearm_straps`, `wmod_shield_reactive_vent_lattice`, `moonstone`, `titanite`, `demantoid`, `spinel`).
   * **One-Time Claim Gate:** Unique mods/gems are gated behind `boss_drop_claimed:bedivere_instance`; repeat kills award Scrap + XP.
-  * *Unverified IDs:* Slot exact `installedComponentIds`, `hardwareIds`, and `socketedGemIds` from `enemyLoadouts.ts` when authoring the TypeScript loot table.
 
 ### `campsite` (`24×19`)
-* **`C` (Default Cache — no trigger):** Bedivere's Sword (*Longsword, Magitech*), Bolt Caster (*Custom*), Heater (*Magitech*), `1×` Demantoid Flask.
+* **`C` (Default Cache — unchanged classic heirloom kit):** Bedivere's Sword (*Longsword, Magitech*), Bolt Caster (*Custom*), Heater (*Magitech*), `1×` Demantoid Flask.
 * **`A` (Æther Waystation):** Lighting `A` unlocks `V`.
 * **`V` (Chest — unlocks after `A` is lit):** Bedivere codex entry, Bedivere's List codex entry, Bedivere's Note codex entry.
 * **`S` (Fallen Scout / Corpse — hidden until `V` is opened):**

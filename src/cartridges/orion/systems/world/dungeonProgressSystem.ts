@@ -65,9 +65,33 @@ export function ensureDungeonProgress(
   state: OrionState,
   dungeonId: string
 ): OrionDungeonProgressEntry {
+  state.dungeonProgress = state.dungeonProgress || {};
+  if (dungeonId === 'bedivere_instance') {
+    const existing = state.dungeonProgress['bedivere_instance'];
+    if (existing) {
+      existing.clearedRooms = existing.clearedRooms || {};
+      existing.unlockedGates = existing.unlockedGates || {};
+      existing.switchFlags = existing.switchFlags || {};
+      return existing;
+    }
+    const created: OrionDungeonProgressEntry = {
+      dungeonId: 'bedivere_instance',
+      mode: 'dungeon',
+      currentFloor: 1,
+      surfaceReturnRoom: '1,-1',
+      completed: false,
+      clearedRooms: {},
+      unlockedGates: {},
+      switchFlags: {},
+      currentDepth: 1,
+      maxUnlockedDepth: 1,
+      highestCompletedDepth: 0,
+    };
+    state.dungeonProgress['bedivere_instance'] = created;
+    return created;
+  }
   const spec = getDungeonMapSpec(dungeonId);
   const id = spec.dungeonId;
-  state.dungeonProgress = state.dungeonProgress || {};
   const existing = state.dungeonProgress[id];
 
   if (existing) {

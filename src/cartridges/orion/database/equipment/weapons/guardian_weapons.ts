@@ -525,6 +525,58 @@ export const rs450RadiantProjectorWeapon = buildMagitechWeapon({
   ],
 });
 
+/**
+ * Canonical database definition for `bedivereHeaterWeapon` (`Heater (Bedivere Magitech)`, id `'bedivere_heater'`, `10 WT`, `2` Open Slots: `DELIVERY`, `REGULATION` + `1G`).
+ * Sir Bedivere's Lv 20 silver-cyan Magitech Heater Shield pairing hardened frontal guard deflection with reactive vent bracing.
+ */
+export const bedivereHeaterWeapon = buildMagitechWeapon({
+  id: 'bedivere_heater',
+  code: 'TI-210',
+  name: "Bedivere's Heater",
+  category: 'Shields',
+  weaponClass: 'Heater',
+  primaryDamageType: 'Impact',
+  weightClass: 'medium',
+  explicitEquipWeight: 10,
+  gripMode: '1H',
+  architectureTier: 'MODULAR_FRAME_RELIC',
+  openDomains: ['DELIVERY', 'REGULATION'],
+  sealedDomains: {
+    CONTACT: 'Silver-cyan laminated Camelot heraldic heater face',
+    DELIVERY: null,
+    REGULATION: null,
+  },
+  action1Signature: 'Balanced frontal Heater guard (+30 Max Shield, +14 Armor Durability) with braced shield bash.',
+  puristResonance: {
+    triggerType: 'SPECIALIST_STANCE',
+    targetId: 'knightly_bastard_specialist',
+    effectSummary: 'Silver-Cyan Bastion: Blocking with Bedivere’s Heater vents -4 Reactor Heat and steadies posture.',
+  },
+  flavorText: 'Sir Bedivere’s Lv 20 Magitech Heater Shield — silver-trimmed heraldic plate traced with cyan Æther seams.',
+  loadoutSlots: ['Aux 2'],
+  equipmentRole: 'shield',
+  handing: 'off-hand-only',
+  canBlock: true,
+  passiveShieldBonus: 30,
+  passiveArmorBonus: 14,
+  bladeTrailColor: '#67e8f9',
+  identity: "Bedivere's Magitech Heater · Silver-Cyan Vanguard Kit (10 WT · 2 Open Mounts + 1G)",
+  lore: 'Triangular Camelot heraldic Heater Shield engineered with a sealed Magitech laminate face and modular grip/venting ports.',
+  shotsPerChain: 3,
+  damagePerShot: 13,
+  chainDurationSec: 0.95,
+  reloadDurationSec: 0.5,
+  range: 24,
+  isPlaceholderAsset: false,
+  skills: [
+    { name: 'Silver-Cyan Heater Bash', desc: 'Braced triangular shield strike that disrupts advancing enemies (13 Impact damage).' },
+    { name: 'Vigil Shield Charge', dmg: 23, cd: 4.5, heat: 12, desc: 'Forward shield rush that shoves targets off-balance.' },
+    { name: 'Reactive Vent Guard', dmg: 14, cd: 5.5, heat: 10, desc: 'Pulse cyan Æther across the shield face to absorb incoming volleys.' },
+    { name: 'Block', dmg: 12, cd: 0, heat: 2, isBlock: true, desc: 'Raise Bedivere’s Heater for wide frontal protection (0.34s Perfect Block window).' },
+    { name: 'Bastion Shockwave', dmg: 29, cd: 8.0, heat: 20, desc: 'Slam the Heater face down to stagger surrounding foes.' },
+  ],
+});
+
 // ─── BASE CUSTOMIZABLE WEAPONS ──────────────────────────────────────────────
 
 /**

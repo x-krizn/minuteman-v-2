@@ -600,6 +600,8 @@ export interface OrionDungeonProgressEntry {
   clearedRooms: Record<string, boolean>;
   unlockedGates: Record<string, boolean>;
   switchFlags: Record<string, boolean>;
+  /** Optional difficulty tier identifier for isolated multi-tier boss instances (e.g. `bedivere_instance`). */
+  activeTier?: string;
   currentDepth: number;
   maxUnlockedDepth: number;
   highestCompletedDepth: number;

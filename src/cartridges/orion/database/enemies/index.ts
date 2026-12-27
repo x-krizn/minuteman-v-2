@@ -5,7 +5,10 @@
 
 import { EnemySpawnMap, EnemySpawnOverride, EnemyWikiDefinition } from '../../types';
 import {
+  applyBedivereTierProfile,
   applyEnemyLoadoutAtSpawn,
+  BEDIVERE_TIER_PROFILES,
+  type BedivereTierId,
   BELLDOR_ENEMY_EQUIPMENT_LOADOUTS,
   getEnemyEquipmentLoadout,
   getEnemyLoadoutDropPool,
@@ -24,9 +27,12 @@ export type {
   BestiaryVariantSpec,
   BestiaryVariantTier,
 } from './bestiaryCatalog';
+export type { BedivereTierId };
 
 export {
+  applyBedivereTierProfile,
   applyEnemyLoadoutAtSpawn,
+  BEDIVERE_TIER_PROFILES,
   BELLDOR_ENEMY_EQUIPMENT_LOADOUTS,
   BESTIARY_VARIANT_BY_ID,
   BESTIARY_VARIANT_SPECS,

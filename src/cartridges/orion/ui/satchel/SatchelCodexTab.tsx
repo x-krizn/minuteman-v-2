@@ -66,7 +66,7 @@ export interface SatchelCodexTabProps {
 
 interface ChronicleCodexEntry {
   id: string;
-  kind: 'Frame Chassis' | 'Region' | 'Zone' | 'Landmark';
+  kind: 'Frame Chassis' | 'Region' | 'Zone' | 'Landmark' | 'Dossier';
   title: string;
   subtitle: string;
   badgeColor: string;
@@ -114,6 +114,9 @@ export function isEnemyDiscoveredInCodex(state: OrionState, entry: BestiaryEntry
   const flags = state.flags || {};
   if (entry.id === 'bog_poe' && (flags.poe_state || state.room === '0,0')) return true;
   if (entry.id === 'orc_scout' && flags.scout_state) return true;
+  if (entry.id === 'bedivere_knight' && (flags.bedivere_defeated || flags.bedivere_overworld_defeated || flags.bedivere_campsite_vault_opened)) {
+    return true;
+  }
   if (entry.id === 'percival_knight' && flags.percival_defeated) return true;
   if (entry.id === 'tristan_knight' && flags.tristan_defeated) return true;
   if (entry.id === 'bors_knight' && flags.bors_defeated) return true;
@@ -401,8 +404,72 @@ export const SatchelCodexTab: React.FC<SatchelCodexTabProps> = ({ state }) => {
       }
     }
 
+    if (state.flags?.bedivere_campsite_vault_opened) {
+      entries.push(
+        {
+          id: 'chronicle:bedivere',
+          kind: 'Dossier',
+          title: 'Bedivere',
+          subtitle: 'Camelot Knight Errant · Keeper of the Bog Campsite',
+          badgeColor: '#67e8f9',
+          description:
+            'Last sentinel of Camelot’s vanguard who held vigil over the drowned clearing between the Dropsite and the enclosed Campsite sanctuary.',
+          lore:
+            'Bearing a Lv 20 Magitech Arming Sword, Heater Shield, and Bolt Caster, Sir Bedivere left his field kit, gate key, and final records sealed beneath the Campsite hearth before succumbing to the bog’s corrosion.',
+          statusNote: state.flags?.bedivere_overworld_defeated
+            ? 'Echo Defeated'
+            : 'Campsite Record Logged',
+          recordedDeeds: [
+            'You kindled the Campsite hearth and unsealed Sir Bedivere’s iron-bound reliquary.',
+            ...(state.flags?.bedivere_overworld_defeated
+              ? ['You bested Sir Bedivere’s Æther echo in Bedivere Clearing and kindled the basin’s Wayfarer Lantern.']
+              : []),
+          ],
+          atmosphericClues: [
+            'Something weathered and metallic still lingers in the southwest corner of the enclosed Campsite.',
+          ],
+        },
+        {
+          id: 'chronicle:bedivere_list',
+          kind: 'Dossier',
+          title: "Bedivere's List",
+          subtitle: 'Numbered Relic Ledger · Three Missing Knights',
+          badgeColor: '#fbbf24',
+          description:
+            'A water-stained vellum roll recording the last known bearings of Sir Percival, Sir Tristan, and Sir Bors across the deep mire.',
+          lore:
+            'Each knight carried one seal tied to the submerged cathedral sanctum. Bedivere logged their patrols before the Æther fog severed the southern approaches.',
+          statusNote: `${Math.min(3, Number(state.flags?.bedivere_list_items || 0))}/3 Relics Logged`,
+          recordedDeeds: [
+            'Recovered Bedivere’s numbered relic ledger from the Campsite reliquary.',
+          ],
+          atmosphericClues: [
+            'Sir Percival’s vigil lies east beyond the Overgrown Ruin Approach; Sir Tristan guards the northern timber hollows; Sir Bors holds the sunken basin beyond the Upper Corridor.',
+          ],
+        },
+        {
+          id: 'chronicle:bedivere_note',
+          kind: 'Dossier',
+          title: "Bedivere's Note",
+          subtitle: 'Final Field Note · Campsite Reliquary',
+          badgeColor: '#94a3b8',
+          description:
+            'A terse farewell folded beside the Rusted Gate Key: "Keep the hearth fed. Do not wake the echo in the western clearing until your blade is steady, and bring a Poe spirit if you wish to see past the northern trees."',
+          lore:
+            'The ink blurs where bog-damp crept under the wax seal, yet the margin carries a small diagram of the southern Border Town portcullis lock and the western terrace veil.',
+          statusNote: 'Field Warning Logged',
+          recordedDeeds: [
+            'Recovered Bedivere’s final field warning alongside the Rusted Gate Key.',
+          ],
+          atmosphericClues: [
+            'A Poe companion’s living flame strips away the false treeline concealing the northern terrace of Bedivere Clearing.',
+          ],
+        }
+      );
+    }
+
     const totalPossible =
-      1 + allRegions.length + allAreas.length + Math.max(1, allRooms.length - 1);
+      1 + 3 + allRegions.length + allAreas.length + Math.max(1, allRooms.length - 1);
 
     return {
       totalCount: totalPossible,

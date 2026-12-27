@@ -296,8 +296,12 @@ export interface EnemyTacticalContext {
   targetY: number;
   /** True when the target is an NPC rather than the player. */
   targetIsNpc: boolean;
-  /** Active boss combat phase (`1` default, `2` below 55% HP). */
+  /** Active boss combat phase (`1` default, `2` escalated overdrive). */
   bossPhase?: 1 | 2;
+  /** True once boss has cast aside their physical shield (e.g. Sir Bedivere Phase 2). */
+  bossShieldDropped?: boolean;
+  /** Difficulty tier for multi-tier instance bosses (`discover` | `norm` | `hard` | `hell`). */
+  bossTier?: 'discover' | 'norm' | 'hard' | 'hell';
   /** Pending Phase-2 chained follow-up maneuver queued by the previous boss strike. */
   comboChainPending?: EnemyTacticalManeuverId | null;
   /** Remaining cooldown in seconds before a boss may summon additional broodlings. */
@@ -488,7 +492,8 @@ export function evaluateEnemyTacticalDecision(
           ctx.enemyType === 'camelot_siege_knight' ||
           ctx.enemyType === 'percival_knight' ||
           ctx.enemyType === 'tristan_knight' ||
-          ctx.enemyType === 'bors_knight'
+          ctx.enemyType === 'bors_knight' ||
+          ctx.enemyType === 'bedivere_knight'
         ? { band: 'long_melee' as WeaponReachBand, minReachPx: 22, idealReachPx: 33, maxReachPx: 40, isRanged: false }
         : ctx.enemyType === 'bog_crawler'
           ? { band: 'short_melee' as WeaponReachBand, minReachPx: 12, idealReachPx: 21, maxReachPx: 27, isRanged: false }
@@ -2104,6 +2109,264 @@ export function evaluateEnemyTacticalDecision(
     };
   }
 
+  // ─── 6B. SIR BEDIVERE (Camelot Vanguard & Cataphract · Sarissa Pike, Shield & Radiant Corona) ─
+  if (ctx.enemyType === 'bedivere_knight') {
+    const isP2 = (ctx.bossPhase || 1) >= 2;
+    const isHard = ctx.bossTier === 'hard';
+    const hasShield = !ctx.bossShieldDropped && !isP2;
+    const ledThrustAngle = !ctx.targetIsNpc
+      ? computeLedAimAngle(ctx.x, ctx.y, player, isP2 ? 156 : 138, 0.34)
+      : angle;
+    const ledWaveAngle = !ctx.targetIsNpc
+      ? computeLedAimAngle(ctx.x, ctx.y, player, isHard ? 132 : 118, 0.42)
+      : angle;
+
+    if (canAttack) {
+      // Queued combo follow-up steps (Phase 1: 3-5 hit disciplined thrust/bash; Phase 2: 3-7 hit charge/cleave)
+      if (ctx.comboChainPending === 'shield_bash_strike' && hasShield) {
+        return {
+          intent: 'attack',
+          moveDirX: 0,
+          moveDirY: 0,
+          moveSpeedMult: 0,
+          raisePhysicalGuard: true,
+          maneuver: {
+            id: 'shield_bash_strike',
+            tellDurationSec: 0.52,
+            attackDurationSec: 0.22,
+            recoveryDurationSec: 0.32,
+            maneuverCooldownSec: 2.8,
+            attackCooldownSec: 1.2,
+            damageMult: 0.85,
+            impulseMult: 1.25,
+            tellColor: '#fbbf24',
+            angle: ledThrustAngle,
+            tellLabel: 'SHIELD BASH!',
+            consumesComboChain: true,
+          },
+        };
+      }
+
+      if (ctx.comboChainPending === 'sarissa_charge') {
+        return {
+          intent: 'attack',
+          moveDirX: 0,
+          moveDirY: 0,
+          moveSpeedMult: 0,
+          raisePhysicalGuard: false,
+          maneuver: {
+            id: 'sarissa_charge',
+            tellDurationSec: isP2 ? 0.5 : 0.56,
+            attackDurationSec: 0.22,
+            recoveryDurationSec: isP2 ? 0.26 : 0.36,
+            maneuverCooldownSec: isP2 ? 2.1 : 3.2,
+            attackCooldownSec: isP2 ? 0.95 : 1.35,
+            damageMult: isP2 ? 1.12 : 0.85,
+            impulseMult: isP2 ? 1.25 : 1.05,
+            tellColor: '#38bdf8',
+            angle: ledThrustAngle,
+            tellLabel: isP2 ? 'LANCER CHARGE!' : 'PIKE ADVANCE!',
+            consumesComboChain: true,
+          },
+        };
+      }
+
+      if (ctx.comboChainPending === 'radiant_cleave' || ctx.comboChainPending === 'vigil_cleave') {
+        return {
+          intent: 'attack',
+          moveDirX: 0,
+          moveDirY: 0,
+          moveSpeedMult: 0,
+          raisePhysicalGuard: false,
+          maneuver: {
+            id: isHard ? 'radiant_cleave' : 'vigil_cleave',
+            tellDurationSec: 0.52,
+            attackDurationSec: 0.22,
+            recoveryDurationSec: 0.28,
+            maneuverCooldownSec: 2.8,
+            attackCooldownSec: 1.05,
+            damageMult: isHard ? 1.1 : 1.0,
+            impulseMult: 1.15,
+            tellColor: '#38bdf8',
+            angle: ledWaveAngle,
+            tellLabel: 'RADIANT CLEAVE!',
+            consumesComboChain: true,
+          },
+        };
+      }
+
+      if (ctx.comboChainPending === 'sarissa_thrust') {
+        return {
+          intent: 'attack',
+          moveDirX: 0,
+          moveDirY: 0,
+          moveSpeedMult: 0,
+          raisePhysicalGuard: hasShield,
+          maneuver: {
+            id: 'sarissa_thrust',
+            tellDurationSec: isP2 ? 0.5 : 0.58,
+            attackDurationSec: 0.22,
+            recoveryDurationSec: isP2 ? 0.28 : 0.36,
+            maneuverCooldownSec: 1.2,
+            attackCooldownSec: isP2 ? 1.0 : 1.35,
+            damageMult: 1.0,
+            impulseMult: isP2 ? 1.0 : 0.85,
+            tellColor: '#a5f3fc',
+            angle: ledThrustAngle,
+            consumesComboChain: true,
+          },
+        };
+      }
+
+      // Action 4: Phase 1 Timed Parry (0.34s) or Phase 2 Reinforced Counter-Brace against close swings
+      if (
+        dist <= 52 &&
+        player.isAttackingOrRecovering &&
+        isManeuverReady(ctx.cooldowns, 'counter_brace')
+      ) {
+        return {
+          intent: 'attack',
+          moveDirX: 0,
+          moveDirY: 0,
+          moveSpeedMult: 0,
+          raisePhysicalGuard: hasShield,
+          maneuver: {
+            id: 'counter_brace',
+            tellDurationSec: isP2 ? 0.44 : 0.48,
+            attackDurationSec: 0.2,
+            recoveryDurationSec: isP2 ? 0.26 : 0.32,
+            maneuverCooldownSec: isP2 ? 3.2 : 3.8,
+            attackCooldownSec: isP2 ? 1.05 : 1.35,
+            damageMult: isP2 ? 1.1 : 0.9,
+            impulseMult: isP2 ? 1.25 : 1.05,
+            tellColor: isP2 ? '#38bdf8' : '#a5f3fc',
+            angle,
+            tellLabel: isP2 ? 'COUNTER-BRACE!' : 'TIMED PARRY!',
+          },
+        };
+      }
+
+      // Phase 2 aggressive forward charge (or gap-closer against kiting ranged targets)
+      if (
+        dist > (isP2 ? 36 : 56) &&
+        dist <= (isP2 ? 148 : 132) &&
+        isManeuverReady(ctx.cooldowns, 'sarissa_charge')
+      ) {
+        return {
+          intent: 'attack',
+          moveDirX: 0,
+          moveDirY: 0,
+          moveSpeedMult: 0,
+          raisePhysicalGuard: false,
+          maneuver: {
+            id: 'sarissa_charge',
+            tellDurationSec: isP2 ? 0.52 : 0.6,
+            attackDurationSec: 0.24,
+            recoveryDurationSec: isP2 ? 0.28 : 0.38,
+            maneuverCooldownSec: isP2 ? 2.2 : 3.4,
+            attackCooldownSec: isP2 ? 1.0 : 1.45,
+            damageMult: isP2 ? 1.12 : 0.85,
+            impulseMult: isP2 ? 1.25 : 1.05,
+            tellColor: '#38bdf8',
+            angle: ledThrustAngle,
+            tellLabel: isP2 ? 'LANCER CHARGE!' : 'PIKE ADVANCE!',
+          },
+        };
+      }
+
+      // Hard (Lv 25) MD-6.3A Radiant Cleave or sweeping pike cleave at mid range
+      if (
+        dist <= 76 &&
+        (isHard || isP2) &&
+        isManeuverReady(ctx.cooldowns, isHard ? 'radiant_cleave' : 'vigil_cleave')
+      ) {
+        return {
+          intent: 'attack',
+          moveDirX: 0,
+          moveDirY: 0,
+          moveSpeedMult: 0,
+          raisePhysicalGuard: false,
+          maneuver: {
+            id: isHard ? 'radiant_cleave' : 'vigil_cleave',
+            tellDurationSec: isP2 ? 0.52 : 0.6,
+            attackDurationSec: 0.22,
+            recoveryDurationSec: isP2 ? 0.3 : 0.38,
+            maneuverCooldownSec: isHard ? 2.8 : 3.5,
+            attackCooldownSec: isP2 ? 1.05 : 1.4,
+            damageMult: isHard ? 1.1 : 0.96,
+            impulseMult: 1.12,
+            tellColor: '#38bdf8',
+            angle: ledWaveAngle,
+            tellLabel: isHard ? 'RADIANT CLEAVE!' : 'SILVER SWEEP!',
+          },
+        };
+      }
+
+      // Phase 1 Shield Bash when player blocks or crowds inside close guard radius
+      if (
+        hasShield &&
+        dist <= 34 &&
+        (player.isBlocking || playerVulnerable) &&
+        isManeuverReady(ctx.cooldowns, 'shield_bash_strike')
+      ) {
+        return {
+          intent: 'attack',
+          moveDirX: 0,
+          moveDirY: 0,
+          moveSpeedMult: 0,
+          raisePhysicalGuard: true,
+          maneuver: {
+            id: 'shield_bash_strike',
+            tellDurationSec: 0.54,
+            attackDurationSec: 0.22,
+            recoveryDurationSec: 0.34,
+            maneuverCooldownSec: 3.0,
+            attackCooldownSec: 1.35,
+            damageMult: 0.85,
+            impulseMult: 1.25,
+            tellColor: '#fbbf24',
+            angle: ledThrustAngle,
+            tellLabel: 'SHIELD BASH!',
+          },
+        };
+      }
+
+      // Primary measured HL-310 Sarissa Pike Thrust (extended reach sweetspot)
+      if (dist <= 48) {
+        return {
+          intent: 'attack',
+          moveDirX: 0,
+          moveDirY: 0,
+          moveSpeedMult: 0,
+          raisePhysicalGuard: hasShield,
+          maneuver: {
+            id: 'sarissa_thrust',
+            tellDurationSec: isP2 ? 0.52 : 0.62,
+            attackDurationSec: 0.22,
+            recoveryDurationSec: isP2 ? 0.28 : 0.38,
+            maneuverCooldownSec: 1.2,
+            attackCooldownSec: isP2 ? 1.0 : 1.4,
+            damageMult: 1.0,
+            impulseMult: isP2 ? 1.0 : 0.85,
+            tellColor: '#67e8f9',
+            angle: ledThrustAngle,
+          },
+        };
+      }
+    }
+
+    const raisePhysicalGuard =
+      hasShield &&
+      Boolean(player.isAttackingOrRecovering || player.isDrawingBowOrRanged || dist <= 56);
+    return {
+      intent: raisePhysicalGuard ? 'hold_guard' : 'engage',
+      moveDirX: dist > 32 ? dirX : perpX * 0.45,
+      moveDirY: dist > 32 ? dirY : perpY * 0.45,
+      moveSpeedMult: raisePhysicalGuard ? 0.9 : isP2 ? 1.32 : 1.12,
+      raisePhysicalGuard,
+    };
+  }
+
   // ─── 7. SIR TRISTAN (Dawnblade Duelist · Counter-Lunge + Radiant Cleave) ──
   if (ctx.enemyType === 'tristan_knight') {
     const isP2 = (ctx.bossPhase || 1) >= 2;
@@ -2843,7 +3106,8 @@ export function buildEnemyTacticalContext(
             e.type === 'camelot_siege_knight' ||
             e.type === 'percival_knight' ||
             e.type === 'tristan_knight' ||
-            e.type === 'bors_knight'
+            e.type === 'bors_knight' ||
+            e.type === 'bedivere_knight'
             ? 'spear'
             : e.type === 'bog_crawler'
               ? 'dagger'
@@ -2893,6 +3157,8 @@ export function buildEnemyTacticalContext(
     targetY: targetOverride ? targetOverride.y : state.y,
     targetIsNpc: Boolean(targetOverride?.isNpc),
     bossPhase: e.bossPhase || 1,
+    bossShieldDropped: Boolean(e.bossShieldDropped),
+    bossTier: e.bossTier,
     comboChainPending: e.comboChainPending ?? null,
     broodSummonCd: e.broodSummonCd ?? 0,
   };

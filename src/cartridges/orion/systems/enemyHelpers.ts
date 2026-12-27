@@ -4,7 +4,11 @@
  */
 
 import { TILE_SIZE } from '../constants';
-import { isPhaseBarrierSolid } from '../database/world/global/biomes/general/tiles/desync_wall';
+import {
+  isBediverePoeVeilActive,
+  isBediverePoeVeilTile,
+  isPhaseBarrierSolid,
+} from '../database/world/global/biomes/general/tiles/desync_wall';
 import { EnemyEntity, OrionState } from '../types';
 import { moveEntityX, moveEntityY } from './playerSystem';
 
@@ -20,6 +24,9 @@ export function isTileBlockingSight(
 ): boolean {
   if (!char || char === ' ' || char === '#' || char === 'P') return true;
   if (char === '%') {
+    if (isBediverePoeVeilTile(state, state.room, tx, ty)) {
+      return isBediverePoeVeilActive(state);
+    }
     return isPhaseBarrierSolid(state, state.room, tx, ty);
   }
   if (char === 'G') {
@@ -69,7 +76,7 @@ export function hasTileLineOfSight(
 
     if (tx === startTx && ty === startTy) continue;
     const ch = roomGrid[ty]?.[tx];
-    if (isTileBlockingSight(ch, state)) {
+    if (isTileBlockingSight(ch, state, tx, ty)) {
       return false;
     }
   }

@@ -10,7 +10,12 @@ import {
   Z_SCALE,
 } from '../../constants';
 import { getTileDefinition } from '../../database/world';
-import { isPhaseBarrierSolid } from '../../database/world/global/biomes/general/tiles/desync_wall';
+import {
+  isBediverePoeVeilActive,
+  isBediverePoeVeilTile,
+  isPhaseBarrierSolid,
+} from '../../database/world/global/biomes/general/tiles/desync_wall';
+import { isCampsiteCorpseHidden } from '../../database/world/global/biomes/general/tiles/fallen_scout';
 import { isLanternTileLit } from '../../database/world/global/biomes/general/tiles/poe_lantern';
 import { isShrineTileActive } from '../../database/world/global/biomes/general/tiles/poe_shrine';
 import {
@@ -1810,13 +1815,15 @@ export function drawDirectionalCastShadowsAndLandmarks(
         g.ellipse(cx + 6, cy + 4, 22, 14, -0.15, 0, Math.PI * 2);
         g.stroke();
       } else if (ch === 'A') {
-        // Crisp 1x pixel-art charred soot ring & ember bed (no blurry 1x radial gradient wash)
-        const bx = tx * TILE_SIZE;
-        const by = ty * TILE_SIZE;
-        g.fillStyle = 'rgba(2, 6, 23, 0.55)';
-        g.fillRect(bx + 2, by + 3, 12, 11);
-        g.fillStyle = 'rgba(15, 23, 42, 0.45)';
-        g.fillRect(bx + 1, by + 5, 14, 7);
+        if (state.room !== 'bedivere_instance') {
+          // Crisp 1x pixel-art charred soot ring & ember bed (no blurry 1x radial gradient wash)
+          const bx = tx * TILE_SIZE;
+          const by = ty * TILE_SIZE;
+          g.fillStyle = 'rgba(2, 6, 23, 0.55)';
+          g.fillRect(bx + 2, by + 3, 12, 11);
+          g.fillStyle = 'rgba(15, 23, 42, 0.45)';
+          g.fillRect(bx + 1, by + 5, 14, 7);
+        }
       } else if (ch === 'L' || ch === 'H' || ch === 'T' || ch === 'l' || ch === 'F') {
         // Crisp 1x pixel-art lantern / torch / shrine / anvil plinth base shadow (no blurry 1x radial gradient wash)
         const bx = tx * TILE_SIZE;
@@ -1824,11 +1831,13 @@ export function drawDirectionalCastShadowsAndLandmarks(
         g.fillStyle = 'rgba(2, 6, 23, 0.52)';
         g.fillRect(bx + 3, by + 5, 10, 8);
       } else if (ch === 'S') {
-        g.strokeStyle = 'rgba(148, 163, 184, 0.26)';
-        g.lineWidth = 1;
-        g.beginPath();
-        g.ellipse(cx, cy + 2, 18, 11, 0, 0, Math.PI * 2);
-        g.stroke();
+        if (!isCampsiteCorpseHidden(state, state.room, tx, ty)) {
+          g.strokeStyle = 'rgba(148, 163, 184, 0.26)';
+          g.lineWidth = 1;
+          g.beginPath();
+          g.ellipse(cx, cy + 2, 18, 11, 0, 0, Math.PI * 2);
+          g.stroke();
+        }
       } else if (ch === '_') {
         const trapVis = getPointVisibilityFactor(cx, cy, state, room);
         if (trapVis < 0.65) {
@@ -1893,9 +1902,15 @@ export function drawDirectionalCastShadowsAndLandmarks(
     for (let tx = minTx; tx <= maxTx; tx++) {
       const ch = room[ty]?.[tx];
       const isTrainingPod = ch === 'D' && state.room === '-4,0';
+      const isVeiledBedivereTree =
+        ch === '%' &&
+        isBediverePoeVeilTile(state, state.room, tx, ty) &&
+        isBediverePoeVeilActive(state);
       const isSolidWallTile =
         ch === '#' || (ch === '%' && isPhaseBarrierSolid(state, state.room, tx, ty));
-      if (!isSolidWallTile && ch !== 'P' && ch !== 'G' && !isTrainingPod) continue;
+      if (!isSolidWallTile && ch !== 'P' && !isVeiledBedivereTree && ch !== 'G' && !isTrainingPod) {
+        continue;
+      }
       const sx = tx * TILE_SIZE;
       const sy = ty * TILE_SIZE;
 
@@ -1912,7 +1927,7 @@ export function drawDirectionalCastShadowsAndLandmarks(
         seChar === '#' ||
         (seChar === '%' && isPhaseBarrierSolid(state, state.room, tx + 1, ty + 1));
 
-      if (ch === 'P' || isTrainingPod) {
+      if (ch === 'P' || isVeiledBedivereTree || isTrainingPod) {
         g.beginPath();
         g.ellipse(sx + 13, sy + 14, 8, 5, 0.35, 0, Math.PI * 2);
         g.fill();
@@ -2022,6 +2037,10 @@ export function renderWorldLayer0And1(
       const sy = ty * TILE_SIZE;
 
       if (tile.isDesync) {
+        if (char === '%' && isBediverePoeVeilTile(state, state.room, tx, ty)) {
+          // Bedivere Clearing / Instance Poe-gated veil: renders as P tree prop without Poe, or '.' with Poe
+          continue;
+        }
         const isSolidPhase = isPhaseBarrierSolid(state, state.room, tx, ty);
         g.save();
         if (isSolidPhase) {

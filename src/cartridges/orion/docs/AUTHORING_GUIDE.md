@@ -76,7 +76,7 @@ src/cartridges/orion/
 │   │       ├── aether_drift/     # Inter-world Aether Sea Expanse & procedural Aether Fog zones (shattered_wilds, drift_corridor)
 │   │       ├── belldor/          # 1. Belldor (Camelot) — Arthurian, canon (outskirts/the_bog [dungeonRoomTemplates.ts, map_bog_mini_dungeons.ts, 6F/4F/2F map_sunken_crypt_dungeon.ts], camelot_heartland/{border_town [grouped under region_belldor_outskirts: map_cathedral.ts, 4F map_undercroft_dungeon.ts, 2F map_albion_prison.ts], camelot_interior})
 │   │       └── tyrranus/         # 2. Tyrranus (Greek/Roman, non-canon · frontier/marble_gatehead)
-│   ├── enemies/                  # [ORION-ANCHOR: ENEMY-GLOB-REGISTRY] 15 base enemy/boss/NPC archetypes + `bestiaryCatalog.ts` (47 named variants = 62 catalog entries) + `belldor/` (`camelot_knight.ts`, `camelot_duelist_knight.ts`, `camelot_siege_knight.ts`, boss sprite sheets & `enemyLoadouts.ts`)
+│   ├── enemies/                  # [ORION-ANCHOR: ENEMY-GLOB-REGISTRY] 16 base enemy/boss/NPC archetypes (incl. dedicated `bedivere_knight`) + `bestiaryCatalog.ts` + `belldor/` (`bedivere_knight.ts`, `bedivereSpriteSheet.ts` 16-frame `dirAnimBase64Map`, `camelot_knight.ts`, `camelot_duelist_knight.ts`, `camelot_siege_knight.ts`, boss sprite sheets & `enemyLoadouts.ts`)
 │   ├── items/                    # Consumables, 9 Gemstones, Currency & Quest Relics
 │   ├── equipment/                # Slot-organized Weapons, Hardware, Frame Plating, Reactors & Utilities
 │   ├── characters/               # 6 Classless Starting Loadout Kit profiles (Bastion, Fortress, Dawnforge, etc.)
@@ -110,8 +110,8 @@ src/cartridges/orion/
 │   │   └── effectsRenderer.ts    # [ORION-ANCHOR: RENDER-POST-PROCESS] Blade trails, description-matched projectile/beam/arc rendering, weather, Waygate & Æther Event light blooms, blue-tinted boss-flame Campfire lighting & dynamic lighting
 │   ├── world/                    # Modular World Subsystem
 │   │   ├── bossFlameQueries.ts   # Pure, zero-world-import viewport/proximity & boss-loot concealment helpers (`BOSS_ARENA_ROOM_COORDS`, `resolveBossArenaFlameKeyAtTile`, `isBossArenaLootHidden`, `getVisibleBossReturnFlames`, `findNearbyBossReturnFlame`)
-│   │   ├── bossFlameSystem.ts    # Boss-defeat centered blue Return-to-Entrance campfires (`state.bossReturnFlames`) across all 27 boss arenas & Deep-Fog Dungeons (first & repeat kills), warping outside the entrance doorway
-│   │   ├── chunkStreamingSystem.ts # Seamless 62×50-chunk (620×450-tile, 65-room) Belldor Outskirts Bog Expanse streaming, Open Interior Wilds vs. Wilds→Fog outer perimeter, walled mini-dungeon stamping, full lantern-location mini-map stitching & full campfire enemy respawn
+│   │   ├── bossFlameSystem.ts    # Boss-defeat centered blue Return-to-Entrance campfires (`state.bossReturnFlames`) across all 28 boss arenas (incl. `bedivere_instance` at `(16,18)`) & Deep-Fog Dungeons (first & repeat kills), warping outside the entrance doorway
+│   │   ├── chunkStreamingSystem.ts # Seamless 62×50-chunk (620×450-tile, 66-room) Belldor Outskirts Bog Expanse streaming, Open Interior Wilds vs. Wilds→Fog outer perimeter, walled mini-dungeon stamping, flush Row-0 Bog opening sequence (`-3,0`↔`1,-1`↔`0,0`), Bedivere `@`/`K→L` tile sync, full lantern-location mini-map stitching & full campfire enemy respawn
 │   │   ├── dungeonProgressSystem.ts # Isolated per-dungeon state (`state.dungeonProgress`), Fixed-Depth Dungeons vs. Escalating Descents, full-location mini-map Lantern/Campfire reveal (`resolveLanternLocationBounds`, `stampLanternLocationExplored`), and stale-pin auto-pruning (`isValidWayfarerLanternTile`, `pruneStaleLanternPins`)
 │   │   ├── roomLoader.ts         # [ORION-ANCHOR: WORLD-COMPOSER-INIT] & [ORION-ANCHOR: WORLD-KEY-ROUTES]
 │   │   ├── shrineSystem.ts       # Local Shrine ('H') auto-kindling by Poe companion & safe inside-door area-scoped respawn lifecycle
@@ -183,9 +183,9 @@ Every character in an authored Room `grid` (dynamic dimensions ranging from `10�
 | `#` | `pylon_wall` | `global/biomes/general/tiles/pylon_wall.ts` | Layer 1 · **Solid** | Terrain-matched perimeter/interior wall (Tree Canopy on grass/dirt, Ruins Stone on `:`, Dark Stone on `;`). |
 | `P` | `pylon_pillar` | `global/biomes/general/tiles/pylon_pillar.ts` | Layer 2 · **Solid** | 2.5D depth-sorted single pillar / tree trunk (`blocksHeight: 2`). |
 | `_` | `chasm` | `global/biomes/general/tiles/chasm.ts` | Layer 0 · Pitfall | Open pitfall/sinkhole (`isChasm: true`); player must Jump `[A]` or Booster Dash `[B]` across. Falling deals `20%` Max Frame Integrity damage and recovers the pilot at the nearest dry landing (`lastSafeLandingPos` / BFS fallback via `findNearestSafeLandingPx`, triggering defeat only if Integrity reaches `0`). |
-| `%` | `desync_wall` | `global/biomes/general/tiles/desync_wall.ts` | Layer 1 · **Dynamic** | Temporal barrier that phases between solid and passable every `biome.tileRules.desyncPeriodSec`. |
+| `%` | `desync_wall` | `global/biomes/general/tiles/desync_wall.ts` | Layer 1 · **Dynamic** | Temporal barrier that phases between solid and passable every `biome.tileRules.desyncPeriodSec`. **Special Override (`1,-1` & `bedivere_instance`)**: Always passable (`isPhaseBarrierSolid === false`); renders as a Bog tree/pillar (`P`) and occludes vision/LOS (`isTileOpaqueToLight` / `isTileBlockingSight`) until The Poe accompanies the pilot, then dissolves visually into walkable floor (`.`) with clear sightlines (`isBediverePoeVeilTile` / `isBediverePoeVeilActive`). |
 | `D` | `drop_pod` | `global/biomes/general/tiles/drop_pod.ts` | Layer 2 · **Solid** | Drop-Pod Spawn Anchor (Training Sandbox `-4,0` & drop-pod prop) & initial repair/attunement point. |
-| `S` | `fallen_scout` | `global/biomes/general/tiles/fallen_scout.ts` | Layer 2 · **Solid** | Bedivere's Fallen Scout Wreckage (`1,-1`, Node `l`); interactive lore/loot object on `[A]`. |
+| `S` | `fallen_scout` | `global/biomes/general/tiles/fallen_scout.ts` | Layer 2 · **Solid** | Bedivere's Corpse (`0,0`, Campsite); hidden (invisible, non-solid, omitted from mini-map) until Campsite chest `V` is opened (`flags.bedivere_campsite_vault_opened`), then reveals for lore inspect and `"loot corpse?"` → `bedivere_ring`. |
 | `C` | `cache` | `global/biomes/general/tiles/cache.ts` | Layer 2 · **Dynamic** | Lootable Supply Cache (`room.cache` rewards on `[A]`; supports `suppressBonusDrops: true` to award strictly explicit Scrap + items with zero bonus gems, gear, or inspect extras—used across Mire Clearing `bog_orc_mc1..mc3`); inside boss arenas, positioned beside the centered blue return campfire and hidden (invisible, non-solid, unprompted, omitted from mini-map) until the boss falls (`isBossArenaLootHidden`). |
 | `V` | `chest` | `global/biomes/general/tiles/chest.ts` | Layer 2 · **Dynamic** | Interactive Treasure Chest / Reliquary (`doodads_01` sprite; rewards gemstones & equipment on `[A]`); inside boss arenas, positioned beside the centered blue return campfire and hidden until the boss falls, showing opened beside the fire if previously looted. |
 | `G` | `rusted_gate` | `global/biomes/general/tiles/rusted_gate.ts` | Layer 1 · **Dynamic** | Locked perimeter gate; opens with `rusted_gate_key` or switch trigger. |
@@ -207,7 +207,7 @@ Every character in an authored Room `grid` (dynamic dimensions ranging from `10�
 
 > **World-Prop 16-Sprite Atlas & Ground Pickup Visual Split (`prop_pack_atlas.ts`, `entityRenderer.ts`)**: `registerPropPackAtlases()` registers 16 native `16×16` Base64 sprites covering wall switches (`a`/`b`), floor pressure plates (`a`/`b`), lighted & extinguished town torches, dungeon ladders, the Forge Anvil, small dungeon lanterns, the Æther Event conduit, and six color-coded pickup orbs (`red`, `blue`, `yellow`, `orange`, `green`, `purple`). On the ground, **Scrap (`trade_coin`)** always renders with tiered coin sprites (`SMALL_COIN`, `LARGE_COIN`, `COIN_BAG`), **non-equipment drops** (gemstones, flasks, blueprints, kits, quest relics) keep their bespoke item sprites, and **equipment drops** (`isEquipmentPickup` → `resolvePickupOrbVisual`: weapons, shields, carriers, forged components, action mods) render as **tier-coded orbs**: **Green** (Standard customizable weapons/shields/carriers), **Orange** (Mastercrafted/forged hardware components & action mods), **Blue** (Magitech Purist relics, Casters & Advanced Energy Shields), **Purple** *(Radiant)* (Unique-tier equipment & high-tier artifacts), **Yellow** *(Radiant)* (Legendary relics), and **Red** *(Radiant)* (Blood-attuned, Cursed, or Abyss-forged gear such as *Balmung*).
 
-#### Table 2: Conserved Role-Based Enemy & NPC Spawn Characters (`database/enemies/belldor/` — `15` Base Archetypes + `47` Named Bestiary Variants)
+#### Table 2: Conserved Role-Based Enemy & NPC Spawn Characters (`database/enemies/belldor/` — `16` Base Archetypes + Named Bestiary Variants)
 | Char | Default Enemy Type ID | Entry File | Faction | Conserved Role & Contextual Override Rules |
 | :---: | :--- | :--- | :--- | :--- |
 | `E` | `bog_crawler` | `enemies/belldor/bog_crawler.ts` | `hostile` | **Generic Hostile Enemy** (defaults to `bog_crawler`). |
@@ -221,12 +221,13 @@ Every character in an authored Room `grid` (dynamic dimensions ranging from `10�
 | `o` | `orc_warrior` | `enemies/belldor/orc_warrior.ts` | `orc` | **Heavy Raider / Brawler** (frontline Orc boarding-axe & shield raider, including `1,0` East Ravine War Chief and `2,-2` Mire Chieftain Gorgath; pairs with `s`). |
 | `s` | `orc_scout` | `enemies/belldor/orc_scout.ts` | `orc` | **Ranged Scout / Skirmisher** (ranged Orc boltcaster skirmisher; pairs with `o`). |
 | `N` | `town_npc` | `enemies/belldor/town_npc.ts` | `npc` | **Settlement NPC / Citizen & Stationed Cyclopean Dwarf Vendors** (Border Town Survivors and the 4 `64×16` 4-frame `@ 1.5 FPS` stationed Cyclopean Vendors in `cyclopse_vendor_sprites.ts`: `cyclopse_vendor_custom`, `cyclopse_vendor_crafting`, `cyclopse_vendor_magitech`, and `cyclopse_vendor_legendary` co-located inside The Forge at `4,0` & `6,-1` beside the Forge Anvil `F`). |
-| *(Boss Only `K`)* | `percival_knight` | `enemies/belldor/percival_knight.ts` | `camelot` | **Sir Percival (Phalanx Guardian — Boss Only)** — restricted strictly to his authored boss sanctum in Sunken Reliquary (`-1,2`, Node `c`, east of Bedivere's Camp `1,-1`). |
-| *(Boss Only `K`)* | `tristan_knight` | `enemies/belldor/tristan_knight.ts` | `camelot` | **Sir Tristan (Dawnblade Duelist — Boss Only)** — restricted strictly to his authored boss sanctum in Drowned Chapel (`1,2`, Node `d`, west spur off `0,-1`). |
-| *(Boss Only `K`)* | `bors_knight` | `enemies/belldor/bors_knight.ts` | `camelot` | **Sir Bors (Siege Bulwark — Boss Only)** — restricted strictly to his authored boss sanctum in Sunken Watchtower (`2,-2`, Node `e`, NW of Bedivere's Camp `1,-1`). |
+| *(Boss Only `K`)* | `bedivere_knight` | `enemies/belldor/bedivere_knight.ts` | `camelot` | **Sir Bedivere (Camelot Cataphract — Boss Only)** — animated 16-frame (`4` facings × `neutral` + `3` walk frames via `dirAnimBase64Map` in `bedivereSpriteSheet.ts`) silver-cyan two-bar boss (`2 × 200 = 400` Frame HP everywhere) wielding *HL-310 Sarissa Pike* (`hl310_sarissa_pike`), *Knightly Heater Shield* (`heater_shield`, upgraded to *TI-400 Aegis Scutum* `ti400_aegis_scutum` on Hard Lv 25), and *TI-350 Radiant Corona* (`ti350_radiant_corona`). Bar 1 (`1H` + Shield via `MD-2.4`, `1.25×` tempo) transitions immediately into Phase 2 on Bar 1 depletion—casting aside his physical shield (`-10/-18 WT`), switching to `2H` Sarissa Pike at `1.40×` tempo with charge-and-knockdown chains (`μ > 0`), and activating `3.A1`–`3.A3` Over-Torque Heat (`+22%` tempo / `+18%` dmg, `30%` DR vent) + `MD-6.3A Radiant Cleave` + `2.V1 Unfaltering` on Hard Lv 25. Triggered manually via overworld `1,-1` `@` (`"investigate aether event? (Boss Warning)."`)—converting `K` at `(16,20)` to Wayfarer Lantern `L` upon first defeat—and fought repeatably across 4 tiers (`discover` Lv 15 / 15 feats, `norm` Lv 20 / 20 feats, `hard` Lv 25 / 25 feats, `hell` `2×` Lv 20) inside isolated `bedivere_instance`. *(Campsite `0,0` supply cache `C` remains unchanged: Bedivere's Sword, Bolt Caster, Bedivere's Heater, and `1×` Demantoid Flask.)* |
+| *(Boss Only `K`)* | `percival_knight` | `enemies/belldor/percival_knight.ts` | `camelot` | **Sir Percival (Phalanx Guardian — Boss Only)** — restricted strictly to his authored boss sanctum in Sunken Reliquary (`-1,2`, Node `c`, east of Upper Corridor Junction `bog_upper_junction`). |
+| *(Boss Only `K`)* | `tristan_knight` | `enemies/belldor/tristan_knight.ts` | `camelot` | **Sir Tristan (Dawnblade Duelist — Boss Only)** — restricted strictly to his authored boss sanctum in Drowned Chapel (`1,2`, Node `d`, west spur off `bog_bell_tower`). |
+| *(Boss Only `K`)* | `bors_knight` | `enemies/belldor/bors_knight.ts` | `camelot` | **Sir Bors (Siege Bulwark — Boss Only)** — restricted strictly to his authored boss sanctum in Sunken Watchtower (`2,-2`, Node `e`, north of Upper Corridor). |
 | *(Event)*| `lady_of_the_lake`| `enemies/belldor/lady_of_the_lake.ts`| `hostile` | Awakened via `awakenLadyOfTheLake()` at the **Æther Event summoning conduit** (`'!'` in `2,1`, rendered via `aether_event.ts`) in the `40×30` Lady of the Lake Arena (`2,1`, reached South from the B4F pre-boss Shrine buffer `und_f4_buf` of the **4-Floor Cathedral Undercroft** `dng_undercroft`, entered freely West from `5,0` Cathedral Main Floor) when offering Bedivere's 3 branch-boss relics (`bedivere_relic_chalice` from `-1,2`, `bedivere_relic_spur` from `1,2`, `bedivere_relic_dew` from `2,-2`). |
 
-> **Canonical Enemy Equipment, Tactical Combat AI, Knight Combat Hardening & One-Time Boss Drops (`database/enemies/belldor/enemyLoadouts.ts`, `systems/enemyTacticalAI.ts`, `systems/entitySystem.ts`, `systems/combat/energyShieldLogic.ts`, `scripts/test-knight-combat.mjs`)**: Every Belldor enemy archetype and boss above is registered in `BELLDOR_ENEMY_EQUIPMENT_LOADOUTS` with an explicit `EnemyEquipmentLoadout` (`mainWeaponId`, `sideWeaponId`, `auxWeaponId`, `installedComponentIds`, `hardwareIds`, `socketedGemIds`, `activeCodexId`, `activeFeatIds`, and optional `blueprintDropId`). At spawn (`applyEnemyLoadoutAtSpawn`), enemies inherit their loadout's primary weapon damage type, Class III physical shield guard value, and Class II Aux shield pool with unified `noDamageRechargeDelaySec` (`10.0s` base standby rule); in combat (`evaluateEnemyTacticalDecision` in `enemyTacticalAI.ts` and `resolveEnemyLoadoutCombatProfile` in `damageSystem.ts` & `projectileSystem.ts`), they read live player actions (block, parry, charge, dash, bow draw, stealth, shield break, stagger) and execute faction-authentic, telegraphed weapon/feat maneuvers (`guard_break_slam`, `shield_charge`, `aux_volley`, `avalanche_surge`, `corona_pulse`, `counter_lunge`, `radiant_cleave`, `execution_lunge`, `arcane_blink_burst`, `arcane_lance`, `flank_ambush`, `mire_surge`, `corrosive_spit`, `acid_barrage`, `abyssal_slam`, `brood_call`, `feint_step`, `suppression_burst`). All 6 Camelot Knight archetypes (`camelot_knight`, `camelot_duelist_knight`, `camelot_siege_knight`, `percival_knight`, `tristan_knight`, `bors_knight`) and their 7 signature maneuvers are strictly hardened against non-finite/negative Canvas2D geometry, `NaN` physics/aim vectors, and mid-maneuver defeat/respawn transitions (verified under strict canvas assertions in `scripts/test-knight-combat.mjs`). All bosses (`percival_knight`, `tristan_knight`, `bors_knight`, `lady_of_the_lake`, `bog_wurm_queen`, `bog_wurm_hivelord`) scale above normal mobs in stats, speed, vision, velocity-led aim, parry-bait counter-reads, and **Phase-2 combo escalations (`<= 55%` HP)** while preserving readable windup tells (`>= 0.52s`). All bosses respawn on Campfire Rest and player death, while unique **boss drops** (relics, blueprints, guaranteed boss equipment, gemstones, Grail Fragments, Sovereign Seals, keys, and `Knight's Oath`) are gated by permanent one-time claim flags (`boss_drop_claimed:*`, `bog_relic_boss_*`, `lady_of_the_lake_defeated`, `seal_*`) so repeat kills award Scrap + XP only while still unsealing active mini-dungeon exit gates.
+> **Canonical Enemy Equipment, Tactical Combat AI, Knight Combat Hardening & One-Time Boss Drops (`database/enemies/belldor/enemyLoadouts.ts`, `systems/enemyTacticalAI.ts`, `systems/entitySystem.ts`, `systems/combat/energyShieldLogic.ts`, `scripts/test-knight-combat.mjs`)**: Every Belldor enemy archetype and boss above is registered in `BELLDOR_ENEMY_EQUIPMENT_LOADOUTS` with an explicit `EnemyEquipmentLoadout` (`mainWeaponId`, `sideWeaponId`, `auxWeaponId`, `installedComponentIds`, `hardwareIds`, `socketedGemIds`, `activeCodexId`, `activeFeatIds`, and optional `blueprintDropId`). At spawn (`applyEnemyLoadoutAtSpawn`), enemies inherit their loadout's primary weapon damage type, Class III physical shield guard value, and Class II Aux shield pool with unified `noDamageRechargeDelaySec` (`10.0s` base standby rule); in combat (`evaluateEnemyTacticalDecision` in `enemyTacticalAI.ts` and `resolveEnemyLoadoutCombatProfile` in `damageSystem.ts` & `projectileSystem.ts`), they read live player actions (block, parry, charge, dash, bow draw, stealth, shield break, stagger) and execute faction-authentic, telegraphed weapon/feat maneuvers (`guard_break_slam`, `shield_charge`, `aux_volley`, `avalanche_surge`, `corona_pulse`, `counter_lunge`, `radiant_cleave`, `execution_lunge`, `arcane_blink_burst`, `arcane_lance`, `flank_ambush`, `mire_surge`, `corrosive_spit`, `acid_barrage`, `abyssal_slam`, `brood_call`, `feint_step`, `suppression_burst`, `sarissa_thrust`, `sarissa_charge`, `shield_bash_strike`, `counter_brace`, `vigil_cleave`). All 7 Camelot Knight archetypes (`camelot_knight`, `camelot_duelist_knight`, `camelot_siege_knight`, `bedivere_knight`, `percival_knight`, `tristan_knight`, `bors_knight`) and their signature maneuvers are strictly hardened against non-finite/negative Canvas2D geometry, `NaN` physics/aim vectors, and mid-maneuver defeat/respawn transitions (verified under strict canvas assertions in `scripts/test-knight-combat.mjs`). All bosses (`bedivere_knight`, `percival_knight`, `tristan_knight`, `bors_knight`, `lady_of_the_lake`, `bog_wurm_queen`, `bog_wurm_hivelord`) scale above normal mobs in stats, speed, vision, velocity-led aim, parry-bait counter-reads, and Phase-2 escalations (**true 2-bar `200 + 200` HP transition with shield drop** on `bedivere_knight`; **`<= 55%` HP** combo escalations on the remaining bosses) while preserving readable windup tells (`>= 0.50s`–`0.52s`). All bosses respawn on Campfire Rest and player death, while unique **boss drops** (relics, blueprints, guaranteed boss equipment, gemstones, Grail Fragments, Sovereign Seals, keys, and `Knight's Oath`) are gated by permanent one-time claim flags (`boss_drop_claimed:*`, `bog_relic_boss_*`, `lady_of_the_lake_defeated`, `seal_*`) so repeat kills award Scrap + XP only while still unsealing active mini-dungeon exit gates.
 
 ---
 
@@ -238,9 +239,9 @@ Immediately after `database/world/index.ts` finishes scanning `./**/*.ts`, it in
 
 ---
 
-### 2E. Belldor Outskirts Room-Scale Node Graph & Spec Tables (`128` Authored Rooms)
+### 2E. Belldor Outskirts Room-Scale Node Graph & Spec Tables (`130` Authored Rooms)
 
-All of **Belldor → Outskirts** (`M00 The Bog`, `Border Town`, `Cathedral Complex`, and its three fixed-depth multi-floor dungeons) comprises **`128` authored rooms**: **`65` unified rooms** stamped onto the `62×50`-chunk (`620×450`-tile) Bog Expanse (`-3,-1`), **`5` discrete surface/sanctum rooms** (`-4,0`, `4,0`, `5,0`, `4,2`, `2,1`), and **`58` multi-floor dungeon rooms** (`15` interior Undercroft rooms leading into `2,1`, `33` Cathedral Crypts rooms, and `10` Albion Prison rooms).
+All of **Belldor → Outskirts** (`M00 The Bog`, `Border Town`, `Cathedral Complex`, its three fixed-depth multi-floor dungeons, and the isolated `bedivere_instance` arena) comprises **`130` authored rooms**: **`66` unified rooms** stamped onto the `62×50`-chunk (`620×450`-tile) Bog Expanse (`-3,-1`), **`6` discrete surface/sanctum/instance rooms** (`-4,0`, `4,0`, `5,0`, `4,2`, `2,1`, `bedivere_instance`), and **`58` multi-floor dungeon rooms** (`15` interior Undercroft rooms leading into `2,1`, `33` Cathedral Crypts rooms, and `10` Albion Prison rooms).
 
 #### Macro Outskirts Hub & Dungeon Interconnection Graph
 
@@ -250,26 +251,27 @@ All of **Belldor → Outskirts** (`M00 The Bog`, `Border Town`, `Cathedral Compl
                       └───────────────────────▲───────────────────────┘
                                               │ (6-room complex)
   ┌─────────────────────┐    ┌────────────────┴──────────────────┐    ┌──────────────────────┐
-  │ NW DROWNED CHAPEL   │◄──►│  UPPER CORRIDOR [Bell Tower,      │◄──►│ BEDIVERE'S CAMP      │
-  │ [1,2 · Sir Tristan] │    │  bog_bors_p1..p4, Supply Camp]    │    │ [1,-1 · Key & List]  │
-  └──────────▲──────────┘    └────────────────▲──────────────────┘    └──────────▲───────────┘
-             │ (3,-2)                         │ (Supply Trail)                   │ (0,-1 / 0,-2)
-  ┌──────────┴──────────┐    ┌────────────────┴──────────────────┐    ┌──────────┴───────────┐
-  │ CATHEDRAL COURTYARD │◄──►│   DROPSITE CLEARING [-3,0]        │◄──►│  BOG CAMPFIRE [0,0]  │
-  │ [2,2 · W to 5,0]    │    │   (24×24 Shoreline Spawn)         │    │  (A · 2nd Rest Poe)  │
-  └──────────▲──────────┘    └────────────────┬──────────────────┘    └──────────┬───────────┘
-             │                                │ (Bog Lane)                       ├─► Far-East Reliquary
-  ┌──────────┴──────────┐    ┌────────────────▼──────────────────┐               │   [-1,2 · Sir Percival]
-  │ CATHEDRAL MAIN [5,0]│    │ SOUTH BOG WAYMARKER [3,2 · L]     │               │
-  │  ├─ W: 4F Undercroft│    │  ├─ E: Raid Camp ─┐               │    ┌──────────▼───────────┐
-  │  │     └─► Lady[2,1]│    │  │                ▼               │◄───┤ MIRE ESCARPMENT      │
-  │  └─ S: Graveyard    │    │  │         EAST RAVINE [p1..p4]   │    │ OVERLOOK [bog_overlook]
-  │        [4,2 · Q]    │    │  │          └─► MIRE CLEARING     │    └──────────────────────┘
-  │         └─►6F Crypts│    │  │              [mc1..mc3]        │
-  └──────────┬──────────┘    │  │               └─► ORC OUTPOST  │
-             │ (E to 4,0)    │  │                   [d1..d6→1,0] │
-             │               │  │                    └─► S:2,0→3,-1
-             ▼               ▼  │
+  │ NW DROWNED CHAPEL   │◄──►│  UPPER CORRIDOR [Bell Tower,      │◄──►│ UPPER CORRIDOR JCT   │
+  │ [1,2 · Sir Tristan] │    │  bog_bors_p1..p4, Supply Camp]    │    │ [bog_upper_junction] │
+  └──────────▲──────────┘    └────────────────▲──────────────────┘    └──────────┬───────────┘
+             │ (3,-2)                         │ (Supply Trail)                   ├─► N: [2,-1]
+             │                                │                                  └─► S: [0,-1] ─► Far-East Reliquary [-1,2 · Sir Percival]
+  ┌──────────┴──────────┐    ┌────────────────┴──────────────────┐                    └─► S: [0,-2 · L]
+  │ CATHEDRAL COURTYARD │◄──►│   DROPSITE CLEARING [-3,0 · 24×24]│◄══(flush)══►┌──────────────────────────┐◄══(flush)══►┌───────────────────────────┐
+  │ [2,2 · W to 5,0]    │    │   (Shoreline Spawn 12,12)         │             │ BEDIVERE CLEARING [1,-1] │             │ CAMPSITE [0,0 · 24×19]    │
+  └──────────▲──────────┘    └────────────────┬──────────────────┘             │ (35×24 · @ / K→L · %Poe) │             │ (Enclosed N/E/S · A,C,V,S)│
+             │                                │ (Bog Lane)                     └──────────┬───────────────┘             └───────────────────────────┘
+  ┌──────────┴──────────┐    ┌────────────────▼──────────────────┐                        ▼ (@ post-defeat conduit · 4 tiers)
+  │ CATHEDRAL MAIN [5,0]│    │ SOUTH BOG WAYMARKER [3,2 · L]     │             ┌──────────────────────────┐
+  │  ├─ W: 4F Undercroft│    │  ├─ E: Raid Camp ◄──► Overlook    │             │ BEDIVERE INSTANCE        │
+  │  │     └─► Lady[2,1]│    │  │       │                │       │             │ [bedivere_instance·35×24]│
+  │  └─ S: Graveyard    │    │  │       └───────┬────────┘       │             │ (Isolated · @ · A(b) · V)│
+  │        [4,2 · Q]    │    │  │               ▼                │             └──────────────────────────┘
+  │         └─►6F Crypts│    │  │         EAST RAVINE [p1..p4]   │
+  └──────────┬──────────┘    │  │          └─► MIRE CLEARING     │
+             │ (E to 4,0)    │  │              [mc1..mc3]        │
+             │               │  │               └─► ORC OUTPOST  │
+             ▼               ▼  │                   [d1..d6→1,0] │
   ┌─────────────────────────────┴───────────────────────────┐
   │ BORDER TOWN [4,0 · 40×30 · Campfire A · Forge F]        │◄── N: Bog Gate [3,0]
   │  ├─ S (gated by 1,0): 2F Albion Prison [prison_f1..f2]  │
@@ -277,39 +279,43 @@ All of **Belldor → Outskirts** (`M00 The Bog`, `Border Town`, `Cathedral Compl
   └─────────────────────────────────────────────────────────┘
 ```
 
-#### Bog Wing 1: Central Axis, Bog Lane & Upper Corridor Spine (`16` Rooms)
+#### Bog Wing 1: Central Opening Sequence (`-3,0` → `1,-1` → `0,0`), Bog Lane & Upper Corridor Spine (`17` Unified Rooms + `1` Isolated Instance)
 
 ```text
-                                                                    [2,-1] Reed Hollow
-                                                                           │
-  [bog_bell_tower] ◄── [bog_bors_p3] ◄── [bog_bors_p2] ◄── [bog_bors_p1] ◄─┼─► [1,-1] Bedivere (S,C)
+                                                                     [2,-1] Reed Hollow
+                                                                            │
+  [bog_bell_tower] ◄── [bog_bors_p3] ◄── [bog_bors_p2] ◄── [bog_bors_p1] ◄─┼─► [bog_upper_junction]
    (W→Chapel p1)         (N→Keep p4)           │                                      │
                                                ▼                                      ▼
                                      [bog_supply_camp] (L,C)                [0,-1] Overgrown Ruin
                                                │                               (E→Reliquary -2,0)
   [3,-2] Fen Watch-Bridge                      │                                      │
    (W→Chapel p4)                               ▼                                      ▼
-         │                 ┌───────► [-3,0] DROPSITE CLEARING ◄───────┐     [0,-2] Lantern (L)
-         ▼                 │            (24×24 · Spawn 12,12)         │               │
-  [2,2] Courtyard (L) ─────┘                     │                    └────► [0,0] Bog Campfire (A)
-   (W→Cathedral 5,0)                             │                                    │
-                                                 ▼                                    ▼
-                        [0,1] Mud Pocket ◄─ [3,2] Bog Waymarker (L) ─► [bog_raid_camp] [bog_overlook]
-                                                 │                            │               │
-                                                 ▼                            └──────┬────────┘
-                                        [3,0] North Road Gate                        ▼
-                                         ├─ E: [1,1] Wilds Pocket          [bog_orc_p1] (Wing 4)
+         │                 ┌───────► [-3,0] DROPSITE (24×24) ◄══flush══► [1,-1] BEDIVERE (35×24) ◄══flush══► [0,0] CAMPSITE (24×19)
+         ▼                 │            (Spawn 12,12)                     (@ / K→L · % Poe veil)              (Enclosed N/E/S · A,C,V,S)
+  [2,2] Courtyard (L) ─────┘                     │                                 │ (@ 4-tier portal)
+   (W→Cathedral 5,0)                             │                                 ▼
+                                                 ▼                        [bedivere_instance] (35×24 · isolated)
+                        [0,1] Mud Pocket ◄─ [3,2] Bog Waymarker (L) ─► [bog_raid_camp] ◄──► [bog_overlook]
+                                                 │                            │                    │
+                                                 ▼                            └─────────┬──────────┘
+                                        [3,0] North Road Gate                           ▼
+                                         ├─ E: [1,1] Wilds Pocket             [bog_orc_p1] (Wing 4)
                                          └─ S: Border Town [4,0]
+                                                                              [0,-2] Lantern Clearing (L)
+                                                                               (N→0,-1; dead-end S spur)
 ```
 
 | Coord | Title | Size | Chunk Block (`cx,cy · w×h`) | Type | Key Tiles | Cardinal Links |
 | :--- | :--- | :---: | :--- | :---: | :--- | :--- |
-| `-3,0` | Dropsite Clearing | `24×24` | `(27,25) 3×3` | Open | — | `N:bog_supply_camp` `S:3,2` `E:0,0` `W:2,2` |
-| `0,0` | Bog Campfire | `16×12` | `(38,25) 2×2` | Open | `A` | `N:0,-2` `S:bog_overlook` `W:-3,0` |
-| `0,-2` | Bog Path Lantern Clearing | `16×12` | `(38,20) 2×2` | Open | `L` | `N:0,-1` `S:0,0` |
-| `0,-1` | Overgrown Ruin Approach | `16×13` | `(38,16) 2×2` | Open | — | `N:1,-1` `S:0,-2` `E:-2,0` |
-| `1,-1` | Bedivere's Camp | `16×12` | `(38,12) 2×2` | Open | `S, C` | `N:2,-1` `S:0,-1` `W:bog_bors_p1` |
-| `2,-1` | Northern Reed Hollow | `16×12` | `(38,8) 2×2` | Open | — | `S:1,-1` (corridor) |
+| `-3,0` | Dropsite Clearing | `24×24` | `(27,25) 3×3` | Open (Flush E) | — | `N:bog_supply_camp` `S:3,2` `E:1,-1` `W:2,2` |
+| `1,-1` | Bedivere's Clearing | `35×24` | `(30,25) 4×3` | Open (Flush W/E) | `@, K→L, %` | `W:-3,0` `E:0,0` (`@` → `bedivere_instance`) |
+| `0,0` | Campsite (Bog Campfire) | `24×19` | `(34,25) 3×3` | Enclosed N/E/S (Flush W) | `A, C, V, S` | `W:1,-1` *(enclosed N/E/S)* |
+| `bedivere_instance` | Bedivere's Clearing (Aether Echo) | `35×24` | *(Isolated · non-chunked)* | Isolated Instance | `@, K, %, A(blue), V` | *(No routes; entered via `1,-1` `@`, exits via blue flame `A` or `@`)* |
+| `bog_upper_junction` | Upper Corridor Junction | `16×12` | `(38,12) 2×2` | Open | — | `N:2,-1` `S:0,-1` `W:bog_bors_p1` |
+| `0,-2` | Bog Path Lantern Clearing | `16×12` | `(38,20) 2×2` | Open | `L` | `N:0,-1` |
+| `0,-1` | Overgrown Ruin Approach | `16×13` | `(38,16) 2×2` | Open | — | `N:bog_upper_junction` `S:0,-2` `E:-2,0` |
+| `2,-1` | Northern Reed Hollow | `16×12` | `(38,8) 2×2` | Open | — | `S:bog_upper_junction` |
 | `bog_supply_camp` | Outskirts Supply Camp | `16×12` | `(28,16) 2×2` | Open | `L, C` | `N:bog_bors_p2` `S:-3,0` |
 | `bog_bell_tower` | Ruined Bell Tower | `16×12` | `(20,12) 2×2` | Open | `C` | `E:bog_bors_p3` `W:bog_tris_p1` |
 | `2,2` | Cathedral Courtyard | `18×13` | `(16,25) 2×2` | Walled | `L` | `N:3,-2` `E:-3,0` `W:5,0` |
@@ -318,8 +324,8 @@ All of **Belldor → Outskirts** (`M00 The Bog`, `Border Town`, `Cathedral Compl
 | `0,1` | Southern Mud Causeway (West Pocket) | `16×12` | `(23,33) 2×2` | Open | — | `E:3,2` (corridor) |
 | `3,0` | Border Town North Road Gate | `18×13` | `(27,40) 2×2` | Walled | — | `N:3,2` `S:4,0` (`E:1,1` spur) |
 | `1,1` | Submerged Causeway (South Pocket) | `16×11` | `(32,40) 2×2` | Open | — | `W:3,0` (corridor) |
-| `bog_raid_camp` | Orc Forward Raid Camp | `16×12` | `(32,33) 2×2` | Open | `C` | `S:bog_orc_p1` `W:3,2` |
-| `bog_overlook` | Mire Escarpment Overlook | `16×12` | `(38,30) 2×2` | Open | `C` | `N:0,0` `S:bog_orc_p1` |
+| `bog_raid_camp` | Orc Forward Raid Camp | `16×12` | `(32,33) 2×2` | Open | `C` | `S:bog_orc_p1` `E:bog_overlook` `W:3,2` |
+| `bog_overlook` | Mire Escarpment Overlook | `16×12` | `(38,30) 2×2` | Open | `C` | `W:bog_raid_camp` `S:bog_orc_p1` |
 
 #### Bog Wing 2: Northwest Drowned Chapel (`Sir Tristan`) & Northern Keep (`Sir Bors`) (`22` Rooms)
 
@@ -335,7 +341,7 @@ All of **Belldor → Outskirts** (`M00 The Bog`, `Border Town`, `Cathedral Compl
   │ Outer Rampart│   │ Gatehouse    │   │ Barracks     │        ▲
   └──────▲───────┘   │ (Gx3,L vest) │   └──────────────┘        │ (links up to d6)
          │           └──────────────┘
-  [bog_bell_tower] ◄─► [bog_bors_p3] ◄─► [bog_bors_p2] ◄─► [bog_bors_p1] ◄─► [1,-1 Bedivere]
+  [bog_bell_tower] ◄─► [bog_bors_p3] ◄─► [bog_bors_p2] ◄─► [bog_bors_p1] ◄─► [bog_upper_junction]
          │                                     │
          ▼ (W)                                 ▼ (S to Supply Camp)
   NW DROWNED CHAPEL (Sir Tristan · 11 Rooms)
@@ -366,7 +372,7 @@ All of **Belldor → Outskirts** (`M00 The Bog`, `Border Town`, `Cathedral Compl
 | `bog_tris_d5` | Broken Chancel Crossing | `16×12` | `(11,18) 2×2` | Walled | — | `N:bog_tris_d2` `E:bog_tris_d6` `W:bog_tris_d4` |
 | `bog_tris_d6` | Choir-Stall Shrine Antechamber | `16×12` | `(14,18) 2×2` | Walled | `H` | `N:bog_tris_d3` `E:1,2` `W:bog_tris_d5` |
 | `1,2` | Drowned Chapel Boss Arena (Sir Tristan) | `28×24` | `(17,17) 3×3` | Walled | `V` | `W:bog_tris_d6` |
-| `bog_bors_p1` | Lantern Mist-Fen Causeway | `16×12` | `(34,12) 2×2` | Open | — | `E:1,-1` `W:bog_bors_p2` |
+| `bog_bors_p1` | Lantern Mist-Fen Causeway | `16×12` | `(34,12) 2×2` | Open | — | `E:bog_upper_junction` `W:bog_bors_p2` |
 | `bog_bors_p2` | Sunken Signal-Cairn | `16×12` | `(28,12) 2×2` | Open | — | `S:bog_supply_camp` `E:bog_bors_p1` `W:bog_bors_p3` |
 | `bog_bors_p3` | Mist-Bound Garrison Causeway | `16×12` | `(23,12) 2×2` | Open | — | `N:bog_bors_p4` `E:bog_bors_p2` `W:bog_bell_tower` |
 | `bog_bors_p4` | Watchtower Outer Rampart | `16×12` | `(23,8) 2×2` | Open | — | `S:bog_bors_p3` `E:bog_bors_d1` |
@@ -530,8 +536,8 @@ Follow this checklist whenever adding, resizing, or replacing rooms on the `62×
 2. **Wire Topology & Prune Old Corridors**: Export new rooms through `BOG_MINI_DUNGEON_EXTENSION_ROOMS` (or `AUTHORED_OVERWORLD_ROOMS` in `database/world/overworld/topology.ts`). Update `corridorChunks` in `map_chunked_expanse.ts` so no corridor chunk overlaps a new room's chunk rectangle, and verify no chunk bleeds into the outer Æther Fog border (`cx <= 3 || cx >= 58 || cy <= 2 || cy >= 46`).
 3. **Configure Seam Alignment & Perimeter Projection (`systems/world/chunkStreamingSystem.ts`)**:
    - Standard open rooms pad with `,` and walled rooms pad with `#`.
-   - Bespoke flush-stitched gauntlets (`-3,0`, `bog_orc_p1..p4`, `bog_orc_mc1..mc3`) project perimeter tiles verbatim through chunk padding inside `stampAuthoredRoomToChunk10x9` so cliffs stay sealed, multi-room openings align 1:1, and intentional openings (like `bog_orc_mc2`'s 2-tile north gap) flow directly into Open Interior Wilds.
-   - When non-square room heights must line up with an adjacent room's doorway across a chunk seam, override `offsetRow` explicitly (e.g. `offsetRow = 2` on `bog_orc_mc1..mc3`).
+   - Bespoke flush-stitched gauntlets (`-3,0`, `1,-1`, `0,0`, `bog_orc_p1..p4`, `bog_orc_mc1..mc3`) project perimeter tiles verbatim through chunk padding inside `stampAuthoredRoomToChunk10x9` so cliffs stay sealed, multi-room openings align 1:1 (including the shared Row-0 Bog opening sequence `-3,0` ↔ `1,-1` ↔ `0,0` with `offsetRow = 1` on `0,0` and sealed East cove water), and intentional openings (like `bog_orc_mc2`'s 2-tile north gap) flow directly into Open Interior Wilds.
+   - When non-square room heights must line up with an adjacent room's doorway across a chunk seam, override `offsetRow` explicitly (e.g. `offsetRow = 1` on `0,0` Campsite and `offsetRow = 2` on `bog_orc_mc1..mc3`).
 4. **Enforce Lantern, Shrine & Save-Safety Rules**:
    - Keep Wayfarer Lanterns (`L`) deduplicated: if an authored approach room holds the sector's `L` (like `bog_orc_p2`), set `suppressVestibuleLantern: true` on the mini-dungeon spec in `chunkStreamingSystem.ts` and omit that entry room from `BOG_MINI_DUNGEON_VESTIBULE_ENTRIES` in `dungeonProgressSystem.ts`. Legacy saved pins are automatically pruned by `pruneStaleLanternPins` / `isValidWayfarerLanternTile`.
    - Never place a Local Shrine (`H`) inside a hostile gatehouse, `B2F+` landing, or boss arena—only in safe `B1F` entries and enemy-free `16×12` pre-boss Shrine buffers.

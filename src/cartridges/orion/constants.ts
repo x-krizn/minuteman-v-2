@@ -681,7 +681,14 @@ export function convertBogRoomPosToUnifiedPx(
   const blockW = placement.chunksW * CHUNK_COLS;
   const blockH = placement.chunksH * CHUNK_ROWS;
   const padLeft = Math.max(0, Math.floor((blockW - roomCols) / 2));
-  const padTop = Math.max(0, Math.floor((blockH - roomRows) / 2));
+  const padTop =
+    placement.roomCoord === '0,0'
+      ? 1
+      : placement.roomCoord === 'bog_orc_mc1' ||
+          placement.roomCoord === 'bog_orc_mc2' ||
+          placement.roomCoord === 'bog_orc_mc3'
+        ? 2
+        : Math.max(0, Math.floor((blockH - roomRows) / 2));
 
   const roomOriginPxX = (blockStartTileX + padLeft) * TILE_SIZE;
   const roomOriginPxY = (blockStartTileY + padTop) * TILE_SIZE;

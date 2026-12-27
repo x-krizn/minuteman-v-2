@@ -199,6 +199,7 @@ const EXPLICIT_FUNCTIONAL_TYPE_BY_ID: Record<string, string> = {
   aegis_charge_buckler: 'Buckler',
   buckler_shield: 'Buckler',
   heater_shield: 'Heater',
+  bedivere_heater: 'Heater',
   pavise_shield: 'Tower',
   ti400_aegis_scutum: 'Scutum',
   utility_sanctum_font: 'Scutum',
@@ -273,6 +274,7 @@ const EXPLICIT_FUNCTIONAL_TYPE_BY_ID: Record<string, string> = {
   grace_edge: 'Spatha',
   tig_edge: 'Arming Sword',
   long_sword: 'Arming Sword',
+  bedivere_sword: 'Arming Sword',
   hl110_dawnblade: 'Bastard Sword',
   leg_excalibur: 'Bastard Sword',
   excalibur: 'Bastard Sword',
@@ -364,6 +366,7 @@ export function resolveWeaponCategory(
     cleanId === 'aegis_charge_buckler' ||
     cleanId === 'buckler_shield' ||
     cleanId === 'heater_shield' ||
+    cleanId === 'bedivere_heater' ||
     cleanId === 'pavise_shield' ||
     cleanId === 'leg_aegis' ||
     cleanId === 'aegis' ||
@@ -473,6 +476,7 @@ export function resolveWeaponCategory(
     cleanId === 'b80_doppelsoldner_greatsword' ||
     cleanId === 'wz310_aether_spatha' ||
     cleanId === 'long_sword' ||
+    cleanId === 'bedivere_sword' ||
     cleanId === 'tig_edge' ||
     cleanId === 's4_whisper_blade' ||
     cleanId === 's6_phantom_edge' ||

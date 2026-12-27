@@ -3,11 +3,47 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { TILE_SIZE } from '../../../../../../constants';
+import {
+  getUnifiedBogRoomAtPx,
+  isChunkedExpanseRoom,
+  TILE_SIZE,
+} from '../../../../../../constants';
 import { OrionState, TileDefinition } from '../../../../../../types';
 
 /**
+ * Returns `true` when tile `(tx, ty)` in `roomKey` belongs to Bedivere Clearing (`1,-1`)
+ * or the isolated Bedivere Instance (`bedivere_instance`), where `%` tiles behave as a
+ * Poe-gated visual veil (always passable; renders as `P` and blocks vision without Poe,
+ * renders as `.` and clears vision with Poe).
+ */
+export function isBediverePoeVeilTile(
+  state: OrionState,
+  roomKey: string,
+  tx?: number,
+  ty?: number
+): boolean {
+  if (roomKey === '1,-1' || roomKey === 'bedivere_instance') {
+    return true;
+  }
+  if (isChunkedExpanseRoom(roomKey)) {
+    const px = tx !== undefined ? tx * TILE_SIZE + 8 : state.x;
+    const py = ty !== undefined ? ty * TILE_SIZE + 8 : state.y;
+    return getUnifiedBogRoomAtPx(px, py)?.roomCoord === '1,-1';
+  }
+  return false;
+}
+
+/**
+ * Returns `true` when the Bedivere `%` Poe-gated veil is actively concealing the northern terrace
+ * (i.e. the pilot does not yet have Poe traveling as an active companion).
+ */
+export function isBediverePoeVeilActive(state: OrionState): boolean {
+  return !(Boolean(state.poeCompanion) || state.flags?.poe_state === 'companion');
+}
+
+/**
  * Evaluates whether a Phase Barrier (`%`) at `(tx, ty)` in `roomKey` is currently solid or permanently lowered by a local switch (`!`, `1`, `2`, `3`).
+ * Bedivere Clearing (`1,-1`) and Bedivere Instance (`bedivere_instance`) `%` veil tiles are always passable (`false`).
  */
 export function isPhaseBarrierSolid(
   state: OrionState,
@@ -15,6 +51,9 @@ export function isPhaseBarrierSolid(
   tx?: number,
   ty?: number
 ): boolean {
+  if (isBediverePoeVeilTile(state, roomKey, tx, ty)) {
+    return false;
+  }
   const flags = state.flags || {};
   const effRoom = `${state.rx},${state.ry}`;
   if (flags[`desync_lock:${roomKey}`] || flags[`desync_lock:${effRoom}`]) {

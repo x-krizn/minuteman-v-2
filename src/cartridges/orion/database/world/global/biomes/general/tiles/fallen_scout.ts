@@ -3,7 +3,34 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { TileDefinition } from '../../../../../../types';
+import {
+  getEffectiveRoomCoord,
+  getUnifiedBogRoomAtPx,
+  isChunkedExpanseRoom,
+  TILE_SIZE,
+} from '../../../../../../constants';
+import { OrionState, TileDefinition } from '../../../../../../types';
+
+/**
+ * Returns `true` when Bedivere's corpse (`S`) at `(tx, ty)` inside Campsite (`0,0`)
+ * is still concealed because the Campsite Reliquary (`V`) has not yet been opened.
+ */
+export function isCampsiteCorpseHidden(
+  state: OrionState,
+  roomKey: string,
+  tx?: number,
+  ty?: number
+): boolean {
+  const isCampsite =
+    roomKey === '0,0' ||
+    (isChunkedExpanseRoom(roomKey) &&
+      getUnifiedBogRoomAtPx(
+        tx !== undefined ? tx * TILE_SIZE + 8 : state.x,
+        ty !== undefined ? ty * TILE_SIZE + 8 : state.y
+      )?.roomCoord === '0,0');
+  if (!isCampsite) return false;
+  return !Boolean(state.flags?.bedivere_campsite_vault_opened);
+}
 
 /**
  * Canonical database definition for `fallenScoutTile` (`Bedivere / Fallen Knight (Setpiece)`, id `'fallen_scout'`, ASCII token `'S'`).
@@ -17,8 +44,14 @@ export const fallenScoutTile: TileDefinition = {
   blocksHeight: 1,
   bakedTopColor: '#d946ef',
   bakedFrontColor: '#86198f',
-  renderProp25D(g, _tx, _ty, sx, sy, state) {
-    const isLooted = Boolean(state.lootedCaches[`scout:${state.room}`]);
+  checkSolid(state, roomKey, tx, ty) {
+    if (isCampsiteCorpseHidden(state, roomKey, tx, ty)) return false;
+    return true;
+  },
+  renderProp25D(g, tx, ty, sx, sy, state) {
+    if (isCampsiteCorpseHidden(state, state.room, tx, ty)) return;
+    const effRoom = getEffectiveRoomCoord(state);
+    const isLooted = Boolean(state.lootedCaches[`scout:${effRoom}`] || state.lootedCaches[`scout:${state.room}`]);
     g.fillStyle = 'rgba(0, 0, 0, 0.4)';
     g.beginPath();
     g.ellipse(sx, sy, 8, 4, 0, 0, Math.PI * 2);

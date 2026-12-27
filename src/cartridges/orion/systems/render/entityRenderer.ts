@@ -19,6 +19,10 @@ import { getItemDefinition } from '../../database/items';
 import { getCoinPickupSpriteBase64 } from '../../database/items/currency';
 import { getTileDefinition } from '../../database/world';
 import {
+  isBediverePoeVeilActive,
+  isBediverePoeVeilTile,
+} from '../../database/world/global/biomes/general/tiles/desync_wall';
+import {
   isEquipmentPickup,
   resolvePickupOrbVisual,
 } from '../../database/world/global/biomes/general/tiles/prop_pack_atlas';
@@ -160,7 +164,13 @@ export function renderDepthSortedEntitiesAndProps(
     const { minTx, maxTx, minTy, maxTy } = getVisibleTileBounds(room, camX, camY, 3);
     for (let ty = minTy; ty <= maxTy; ty++) {
       for (let tx = minTx; tx <= maxTx; tx++) {
-        const char = room[ty]?.[tx] || '.';
+        const rawChar = room[ty]?.[tx] || '.';
+        const char =
+          rawChar === '%' && isBediverePoeVeilTile(state, state.room, tx, ty)
+            ? isBediverePoeVeilActive(state)
+              ? 'P'
+              : '.'
+            : rawChar;
         const tile = getTileDefinition(char, state.biomeId);
         if (tile.propSprite || tile.renderProp25D || isClusterSingleWallChar(char)) {
           const sx = tx * TILE_SIZE + 8;
@@ -520,12 +530,19 @@ export function renderDepthSortedEntitiesAndProps(
 
         drawEnemyEquipmentMounts25D(g, state, e, ey, 'behindBody', isHurt);
 
-        const isCrimsonBossState = Boolean(def?.sprite && e.enraged);
+        const isBedivereHardHeat =
+          e.type === 'bedivere_knight' &&
+          e.bossTier === 'hard' &&
+          (e.bossHeat || 0) >= (e.bossHeatMax || 115) * 0.5;
+        const isCrimsonBossState = Boolean(
+          def?.sprite && (e.enraged || (isBedivereHardHeat && (e.bossPhase || 1) >= 2))
+        );
         const isCyanBossState = Boolean(
           def?.sprite &&
             !isCrimsonBossState &&
             (e.shields?.energyPhase === 'heat_charging' ||
-              (e.type === 'percival_knight' && (e.bossPhase || 1) >= 2))
+              (e.type === 'percival_knight' && (e.bossPhase || 1) >= 2) ||
+              (e.type === 'bedivere_knight' && (e.bossPhase || 1) >= 2))
         );
         const isGoldBossState = Boolean(
           def?.sprite &&
@@ -586,10 +603,20 @@ export function renderDepthSortedEntitiesAndProps(
                 : '#fde047'
               : undefined;
 
+        const moveDelta = Math.hypot(e.x - (e.prevX ?? e.x), e.y - (e.prevY ?? e.y));
+        const isSpriteMoving =
+          moveDelta > 0.15 ||
+          Math.hypot(e.vx || 0, e.vy || 0) > 6 ||
+          (e.state === 'attack' && e.activeManeuverId === 'sarissa_charge');
+        const animSpeedMult =
+          e.type === 'bedivere_knight' && (e.bossPhase || 1) >= 2 ? 1.4 : 1.0;
+
         const drewEnemySprite = drawBase64Sprite(g, def?.sprite, e.x, ey + spriteCrouchY, state.t, {
           dir: spriteDir,
           stateName: e.state,
           isHurt,
+          isMoving: isSpriteMoving,
+          animSpeedMult,
           overrideOutlineColor: bossOutlineOverride,
           defaultAnchor: 'bottom-center',
         });
@@ -649,6 +676,19 @@ export function renderDepthSortedEntitiesAndProps(
           const framePct = Math.max(0, Math.min(1, (e.frame?.integrity ?? 0) / maxInt));
           g.fillStyle = e.npcDisposition === 'calm' ? '#7dd3fc' : '#8dd7ad';
           g.fillRect(e.x - barW / 2, barTopY, barW * framePct, 3);
+
+          // Multi-bar boss phase pips (e.g. Sir Bedivere 2-bar 200+200 HP)
+          if ((e.bossPhaseMaxBars || 1) > 1) {
+            const totalBars = e.bossPhaseMaxBars || 2;
+            const remainingBars = Math.max(0, Math.min(totalBars, e.bossPhaseBarsRemaining ?? totalBars));
+            for (let b = 0; b < totalBars; b++) {
+              const px = e.x + barW / 2 + 2 + b * 4;
+              g.fillStyle = '#020617';
+              g.fillRect(px - 0.5, barTopY - 0.5, 3.5, 4);
+              g.fillStyle = b < remainingBars ? '#67e8f9' : '#334155';
+              g.fillRect(px, barTopY, 2.5, 3);
+            }
+          }
 
           // Thin Class II Energy Shield indicator bar above HP (cyan active/charging, muted slate in standby, red on break)
           if (

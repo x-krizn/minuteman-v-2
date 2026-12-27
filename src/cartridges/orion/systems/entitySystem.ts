@@ -14,11 +14,15 @@ import {
   TILE_SIZE,
 } from '../constants';
 import {
+  applyBedivereTierProfile,
   applyEnemyLoadoutAtSpawn,
+  BEDIVERE_TIER_PROFILES,
+  type BedivereTierId,
   getEnemyDefinition,
   getEnemyEquipmentLoadout,
   resolveEnemyBestiaryId,
 } from '../database/enemies';
+import { triggerBossPhase2Transition } from './enemyTacticalAI';
 import { getItemDefinition } from '../database/items';
 import { resolveRoomEnemyTypeAtChar } from '../database/world';
 import {
@@ -69,6 +73,7 @@ import {
   resolveContextualGemPool,
   spawnBossReturnFlame,
   syncActiveMiniDungeonGateLockdown,
+  syncBedivereOverworldTiles,
   updateChunkedRoomStreaming,
 } from './worldSystem';
 
@@ -256,8 +261,44 @@ export function spawnEnemyByType(
   return entity;
 }
 
+/**
+ * Transitions a multi-bar boss (e.g. Sir Bedivere) from Bar 1 to Bar 2 upon Bar 1 depletion,
+ * casting aside their physical shield (`-10 WT` Heater / `-18 WT` Aegis Scutum), restoring 2H stance,
+ * and escalating movement/attack tempo to `1.40×`.
+ */
+function clearBossPhaseShieldDrop(e: EnemyEntity, state: OrionState): void {
+  const dropWeightKg =
+    e.type === 'bedivere_knight'
+      ? (BEDIVERE_TIER_PROFILES[e.bossTier || 'norm']?.dropWeightKg ?? 10)
+      : 0;
+  if (e.type === 'bedivere_knight') {
+    e.bossShieldDropped = true;
+    if (e.equipmentLoadout) {
+      e.equipmentLoadout = {
+        ...e.equipmentLoadout,
+        sideWeaponId: null,
+      };
+    }
+    e.shields.physicalGuardValue = 0;
+    if (typeof e.baseWeight === 'number' && dropWeightKg > 0) {
+      e.baseWeight = Math.max(20, e.baseWeight - dropWeightKg);
+      e.effectiveWeight = Math.max(20, (e.effectiveWeight ?? e.baseWeight) - dropWeightKg);
+    }
+    triggerBossPhase2Transition(
+      state,
+      e,
+      e.bossTier === 'hard' ? '#38bdf8' : '#67e8f9',
+      'PHASE II — SHIELD CAST ASIDE!',
+      50
+    );
+    return;
+  }
+  triggerBossPhase2Transition(state, e, '#f87171', 'PHASE II!', Math.max(e.speed, 44));
+}
+
 /** Canonical named & alpha boss enemy types subject to one-time boss-drop rules. */
 const NAMED_BOSS_ENEMY_TYPES = new Set<string>([
+  'bedivere_knight',
   'percival_knight',
   'tristan_knight',
   'bors_knight',
@@ -339,7 +380,15 @@ export function spawnRoomEnemies(
   const room = rooms[state.room];
   if (!room) return;
 
-  const repeatableBogRooms = new Set(['0,-1', '0,-2', '1,0', '2,0', '3,0', '3,-1']);
+  const repeatableBogRooms = new Set([
+    '0,-1',
+    '0,-2',
+    '1,0',
+    '2,0',
+    '3,0',
+    '3,-1',
+    'bedivere_instance',
+  ]);
   const isRepeatableBog = repeatableBogRooms.has(state.room);
   const canonicalRoomKey = getCanonicalRoomPersistenceKey(state, state.room);
   if (
@@ -352,10 +401,20 @@ export function spawnRoomEnemies(
   const meta = ORION_ROOM_METADATA[state.room];
   const spawnCountsByChar: Record<string, number> = {};
   const spawnCountsByType: Record<string, number> = {};
+  const bedivereTier =
+    state.room === 'bedivere_instance'
+      ? String(state.dungeonProgress?.['bedivere_instance']?.activeTier || 'norm')
+      : 'norm';
 
   for (let y = 0; y < room.length; y++) {
     for (let x = 0; x < room[y].length; x++) {
       const char = room[y][x];
+      // Overworld Bedivere Clearing ('1,-1') spawns Sir Bedivere strictly on '@' trigger confirmation
+      if (state.room === '1,-1' && char === 'K') continue;
+      // Bedivere Instance spawns secondary Sir Bedivere at row 17 strictly on Hell tier (2x Lv 20)
+      if (state.room === 'bedivere_instance' && char === 'K' && y === 17 && bedivereTier !== 'hell') {
+        continue;
+      }
       const charOccurrence = spawnCountsByChar[char] || 0;
       const type = resolveRoomEnemyTypeAtChar(
         char,
@@ -433,6 +492,17 @@ export function spawnRoomEnemies(
           : {}),
         spawnKey: enemySpawnKey,
       });
+
+      if (spawned && state.room === 'bedivere_instance' && char === 'K') {
+        const resolvedTier: BedivereTierId =
+          bedivereTier === 'discover' ||
+          bedivereTier === 'hard' ||
+          bedivereTier === 'hell'
+            ? bedivereTier
+            : 'norm';
+        spawned.isDungeonGuardian = true;
+        applyBedivereTierProfile(spawned, resolvedTier);
+      }
 
       if (spawned && relicBossSpec) {
         spawned.shields.maxCapacity = Math.round(
@@ -1332,6 +1402,23 @@ export function updateEnemies(
       state.discoveredCodex.enemies[bestiaryId] = true;
     }
 
+    // True multi-bar boss transition (e.g. Sir Bedivere Bar 1 -> Bar 2, 200+200 HP)
+    if (e.frame.integrity <= 0 && (e.bossPhaseBarsRemaining ?? 1) > 1) {
+      e.bossPhaseBarsRemaining = (e.bossPhaseBarsRemaining ?? 2) - 1;
+      e.frame.integrity = e.frame.maxIntegrity;
+      e.frame.state = 'Operational';
+      e.stun = 0;
+      e.activeGuardTimer = 0;
+      e.bossParryWindowTimer = 0;
+      e.comboChainPending = null;
+      e.bossComboStep = 0;
+      e.state = 'idle';
+      e.stateTimer = 0;
+      e.attackCd = 0.45;
+      clearBossPhaseShieldDrop(e, state);
+      continue;
+    }
+
     if (e.frame.integrity <= 0) {
       state.pilotStats = state.pilotStats || {
         playtimeSeconds: 0,
@@ -1451,6 +1538,7 @@ export function updateEnemies(
           bog_wurm: 0.38,
           bog_wurm_queen: 0.9,
           bog_wurm_hivelord: 1.0,
+          bedivere_knight: 1.0,
           percival_knight: 1.0,
           tristan_knight: 1.0,
           bors_knight: 1.0,
@@ -1701,7 +1789,12 @@ export function updateEnemies(
       const remainingHostiles = state.enemies.filter(
         (rem) => rem.faction !== 'npc' && rem.faction !== 'poe'
       );
-      if (remainingHostiles.length === 0 && defeatedFaction !== 'poe' && !isChunkedExpanseRoom(state.room)) {
+      if (
+        remainingHostiles.length === 0 &&
+        defeatedFaction !== 'poe' &&
+        !isChunkedExpanseRoom(state.room) &&
+        state.room !== 'bedivere_instance'
+      ) {
         state.clearedRooms[state.room] = true;
         state.clearedRooms[getCanonicalRoomPersistenceKey(state, state.room)] = true;
         const clearedDngCell = parseBogDungeonRoomCoord(state.room);
@@ -1748,6 +1841,59 @@ export function updateEnemies(
             : null;
       const miniSpec = miniRoomKey ? ORION_ROOM_METADATA[miniRoomKey]?.miniDungeonSpec : undefined;
       let spawnedFlameThisKill = false;
+
+      // Overworld Bedivere Clearing ('1,-1') first-visit Sir Bedivere defeat:
+      // replace K (16,20) with Wayfarer Lantern L and restore @ (16,17) as the 4-tier bedivere_instance conduit.
+      if (
+        e.type === 'bedivere_knight' &&
+        (state.room === '1,-1' || enemyBogRoomCoord === '1,-1' || effRoomCoord === '1,-1')
+      ) {
+        state.flags.bedivere_overworld_defeated = true;
+        state.flags.bedivere_overworld_active = false;
+        state.flags.bedivere_defeated = true;
+        syncBedivereOverworldTiles(rooms, state);
+        spawnParticles(state, e.x, e.y, 10, 16, '#67e8f9', 'LANTERN KINDLED');
+        soundSystem.playPowerup();
+        ctx.say(
+          'SIR BEDIVERE VANQUISHED! WAYFARER LANTERN KINDLED & ÆTHER CONDUIT ATTUNED TO BEDIVERE INSTANCE.'
+        );
+        notifyOrionStateChange();
+      }
+
+      // Isolated Repeatable Bedivere Instance ('bedivere_instance') arena clear:
+      // ignite blue Return-to-Entrance campfire at (16,18), reveal hidden Reliquary V at (17,18),
+      // and grant repeatable Scrap + XP on subsequent clears after first-clear Reliquary claim.
+      if (state.room === 'bedivere_instance' && remainingHostiles.length === 0) {
+        const instProg = ensureDungeonProgress(state, 'bedivere_instance');
+        instProg.completed = true;
+        const activeTier = String(instProg.activeTier || 'norm');
+        const flame = spawnBossReturnFlame(rooms, state, {
+          arenaRoomCoord: 'bedivere_instance',
+          bossLabel: 'Sir Bedivere',
+        });
+        emitBossFlameRevealBurst(flame);
+        spawnedFlameThisKill = Boolean(flame);
+        soundSystem.playPowerup();
+        if (state.flags['boss_drop_claimed:bedivere_instance']) {
+          const repeatScrap =
+            activeTier === 'discover'
+              ? 35
+              : activeTier === 'hard'
+                ? 95
+                : activeTier === 'hell'
+                  ? 150
+                  : 60;
+          state.salvageScrap = (state.salvageScrap || 0) + repeatScrap;
+          ctx.say(
+            `BEDIVERE INSTANCE (${activeTier.toUpperCase()}) CLEARED! +${repeatScrap} SCRAP · BLUE EXTRACT FLAME LIT.`
+          );
+        } else {
+          ctx.say(
+            `BEDIVERE INSTANCE (${activeTier.toUpperCase()}) CLEARED! BLUE RETURN FLAME & RELIQUARY REVEALED AT BASIN CENTER.`
+          );
+        }
+        notifyOrionStateChange();
+      }
 
       if (miniRoomKey && miniSpec && defeatedFaction !== 'poe') {
         const arenaPlacement = isChunkedExpanseRoom(state.room)

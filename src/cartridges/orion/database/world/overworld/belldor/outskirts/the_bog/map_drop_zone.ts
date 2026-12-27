@@ -34,6 +34,8 @@ export const mapBogDropZone: MapDefinition = {
     '0,-2',
     '1,0',
     '1,-1',
+    'bog_upper_junction',
+    'bedivere_instance',
     ...BOG_DROP_ZONE_EXTENSION_COORDS,
   ],
   globalRoomSlots: [
@@ -49,27 +51,37 @@ export const mapBogDropZone: MapDefinition = {
   connectedMapIds: ['map_deep_bog_maze', 'map_bog_chunked_expanse', 'global_wetland_expanse_map'],
   zoneFeatures: [
     {
-      name: 'Dropsite Clearing (Central Spawn · W to Courtyard/Cathedral · E to Campfire · S to Bog & Town)',
+      name: 'Dropsite Clearing (Central Spawn · W to Courtyard/Cathedral · E to Bedivere & Campsite · N to Supply Camp · S to Bog & Town)',
       status: 'LOCKED',
       coord: '-3,0',
     },
-    { name: 'Sunken Reliquary Trail (East of Bedivere-Campfire Corridor · 4 rooms)', status: 'LOCKED', coord: '-2,0' },
+    {
+      name: 'Bedivere Clearing (35×24 Boss Pass-Through · Poe-Gated Veil % · Æther Event @ → Sir Bedivere → Lantern L)',
+      status: 'LOCKED',
+      coord: '1,-1',
+    },
+    {
+      name: 'Campsite Waystation (24×19 Enclosed Sanctuary · First Hearth A → Chest V → Bedivere Corpse S)',
+      status: 'LOCKED',
+      coord: '0,0',
+    },
+    {
+      name: 'Bedivere Instance (35×24 Isolated Repeatable Boss Arena · 4 Tiers: Discover / Norm / Hard / Hell)',
+      status: 'LOCKED',
+      coord: 'bedivere_instance',
+    },
+    { name: 'Upper Corridor East Junction (Connects Upper Corridor, North Reed Hollow, Reliquary & Lantern)', status: 'LOCKED', coord: 'bog_upper_junction' },
+    { name: 'Sunken Reliquary Trail (East of Overgrown Ruin Approach · 4 rooms)', status: 'LOCKED', coord: '-2,0' },
     {
       name: 'Sunken Reliquary Mini-Dungeon (Far East · 6 Rooms + Boss Arena · Sir Percival · Knight Relic I)',
       status: 'LOCKED',
       coord: '-1,2',
     },
-    { name: 'Bog Campfire Waystation (East of Spawn · N to Bedivere/Reliquary · S to Overlook)', status: 'LOCKED', coord: '0,0' },
-    { name: 'Bog Lantern Crossing (Eastern Corridor between Campfire & Bedivere)', status: 'LOCKED', coord: '0,-2' },
+    { name: 'Bog Lantern Clearing (Southern Spur off Overgrown Ruin Approach)', status: 'LOCKED', coord: '0,-2' },
     {
       name: 'Ravine Orc Outpost (Southeast · 4-Room East Ravine + 3-Room Mire Clearing + 6 Rooms + Boss Arena · Gates Albion Prison)',
       status: 'LOCKED',
       coord: '1,0',
-    },
-    {
-      name: "Bedivere's Camp (North-Right · West to Upper Corridor · South to Reliquary & Campfire)",
-      status: 'LOCKED',
-      coord: '1,-1',
     },
   ],
 };
@@ -135,7 +147,7 @@ export const roomDropPodCrater: RoomDefinition = {
   biomeId: 'belldor_bog',
   title: 'Dropsite Clearing (Dry Sanctuary Pad)',
   bannerTitle: 'DROPSITE · DRY SANCTUARY PAD',
-  landmarkLabel: 'CENTRAL SPAWN (N: FLOODED WILDS & SUPPLY CAMP · W: COURTYARD/CATHEDRAL · E: CAMPFIRE · S: BOG & TOWN)',
+  landmarkLabel: 'CENTRAL SPAWN (N: FLOODED WILDS & SUPPLY CAMP · W: COURTYARD/CATHEDRAL · E: BEDIVERE & CAMPSITE · S: BOG & TOWN)',
   cols: 24,
   rows: 24,
   lighting: {
@@ -152,7 +164,7 @@ export const roomDropPodCrater: RoomDefinition = {
   },
   routes: {
     N: { targetKeyCoord: 'bog_supply_camp', routeTotal: 0 },
-    E: { targetKeyCoord: '0,0', routeTotal: 0 },
+    E: { targetKeyCoord: '1,-1', routeTotal: 0 },
     W: { targetKeyCoord: '2,2', routeTotal: 0 },
     S: { targetKeyCoord: '3,2', routeTotal: 0 },
   },
@@ -164,25 +176,30 @@ export const roomDropPodCrater: RoomDefinition = {
     '~~~~P~~~~~PP~~~PPP~~~~~P',
     '~~~PP~~~~P~~P~~~P~~~PPPP',
     '~~~PP~~~~P~~~P~~PP~~~PPP',
-    '~~~~P~~~PP~~~P~~~P~~PP~~',
-    '~P~~~P~~P~~~~~P~~P~~P~~~',
-    '~PP~~~~~P~~~~PP~~P~~P~~~',
-    'PP...~~~PP~~PP~~~P~~~P~~',
-    '......~~~~~PPPP~~~...~~~',
-    '........~~~~~~~.........',
-    '...,,,..................',
-    ',,,,,,,,,,.......,,,,,,,',
-    ',,,,P,,P,,,,,..,,,,,PPP,',
-    ',,,PP,,,P,,,,,,,,,PP,,,,',
+    '~~~~P~~~PP~~~P~~~P~~PP,,',
+    '~P~~~P~~P~~~~~P~~P~~Pl,,',
+    '~PP~~~~~P~~~~PP~~P~~PC,,',
+    'PP...~~~PP~~PP~~~P~~~P,,',
+    'P.....~~~~~PPPP~~~...~PP',
+    'P.......~~~~~~~.........',
+    'P..,,,..................',
+    'P,,,,,,,,,.......,,,,,,,',
+    'P,,,P,,P,,,,,..,,,,,PP,,',
+    'P,,PP,,,P,,,,,,,,,PP,,,P',
     ',,,,P,,PPP,,,,,P,,P,,PP,',
-    ',,,PP,,,P,,..,,,P..,PPP,',
-    ',,,,PP,,PP...,...P.,,PP#',
+    ',,,PP,,,P,,..,,,P..,PlC,',
+    ',,,,PP,,PP...,...P.,,PP,',
     ',P,,,,,,P,,,...,,,P,,PP#',
     'PPP,,,,PP,,,..,,,PP,,PP#',
     '#PPP,,,PPP,....,,,PP,,,#',
     '#PPPPPPP,,.......,,PP,,#',
     '########,,....,,########',
   ],
+  cache: {
+    scrap: 18,
+    items: [{ itemId: 'demantoid_flask', count: 1 }],
+    toast: 'LOOTED DROPSITE PACK: +18 SCRAP & DEMANTOID FLASK',
+  },
 };
 
 /**
@@ -475,7 +492,12 @@ export const roomNeg12TimberGoliathLair: RoomDefinition = {
 };
 
 /**
- * Canonical database definition for `room00DropPodCrater` (`Bog Outskirts Campfire`, id `'room_0_0_first_campfire'`, coord `"0,0"`, scope `'local'`, safety tier `'sanctuary'`).
+ * Canonical database definition for `room00DropPodCrater` (`Campsite (First Æther Waystation)`, id `'room_0_0_first_campfire'`, coord `"0,0"`, scope `'local'`, safety tier `'sanctuary'`).
+ * Enclosed `24×19` sanctuary east of Bedivere (`1,-1`), aligned on shared Row 0 (West entry rows `3–5`):
+ * - `C` at `(17, 8)`: Bedivere's Sword (Longsword, Magitech), Bolt Caster (Custom), Bedivere's Heater (Magitech), `1×` Demantoid Flask.
+ * - `A` at `(11, 14)`: First Æther Waystation (lighting `A` unlocks `V`).
+ * - `V` at `(11, 17)`: Reliquary chest (unlocks after `A` is lit; grants Rusted Gate Key, Bedivere's List, Bedivere's Note & 3 Codex entries).
+ * - `S` at `(3, 16)`: Bedivere's corpse (hidden until `V` is opened; inspect -> loot corpse -> Signet Ring).
  */
 export const room00DropPodCrater: RoomDefinition = {
   id: 'room_0_0_first_campfire',
@@ -486,43 +508,53 @@ export const room00DropPodCrater: RoomDefinition = {
   areaId: 'm00_the_bog',
   regionId: 'region_belldor_outskirts',
   biomeId: 'belldor_bog',
-  title: 'Bog Campfire',
-  bannerTitle: 'BOG CAMPFIRE · WAYSTATION SANCTUARY',
-  landmarkLabel: 'EAST-CENTER WAYSTATION (WEST: SPAWN · NORTH: BEDIVERE & RELIQUARY · SOUTH: OVERLOOK)',
-  cols: 16,
-  rows: 12,
+  title: 'Bog Campsite',
+  bannerTitle: 'BOG CAMPSITE · FIRST ÆTHER WAYSTATION',
+  landmarkLabel: 'ENCLOSED SANCTUARY CAMPSITE (WEST TO BEDIVERE CLEARING · KINDLE HEARTH TO UNLOCK VAULT)',
+  cols: 24,
+  rows: 19,
   lighting: {
     safetyTier: 'sanctuary',
-    ambientDarkness: 0.72,
-    cornerShadowIntensity: 0.76,
-    playerVisionRadiusPx: 80,
+    ambientDarkness: 0.62,
+    cornerShadowIntensity: 0.72,
+    playerVisionRadiusPx: 88,
     ambientTintColor: '#f59e0b',
   },
   lootPool: {
-    equipmentIds: ['aegis_charge_buckler', 'm300_hasta', 'ls900_swordspear'],
-    gemIds: ['moonstone', 'titanite', 'spinel'],
+    equipmentIds: ['bedivere_sword', 'caster_01_bolt', 'bedivere_heater'],
+    gemIds: ['moonstone', 'titanite', 'demantoid'],
     equipmentDropChance: 0.5,
   },
   routes: {
-    W: { targetKeyCoord: '-3,0', routeTotal: 0 },
-    N: { targetKeyCoord: '0,-2', routeTotal: 0 },
-    S: { targetKeyCoord: 'bog_overlook', routeTotal: 0 },
+    W: { targetKeyCoord: '1,-1', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 0, ry: 0, startCx: 38, startCy: 25, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 0, ry: 0, startCx: 34, startCy: 25, chunksW: 3, chunksH: 3 },
   grid: [
-    ',,,,,..::::..,,,',
-    ',,,,P..::::..P,,',
-    ',,,P,::::::,P.,,',
-    ',,,..::::::..,,,',
-    ',,..:::A::::..,,',
-    ':::::::::::::::,',
-    ':::::::::::::::,',
-    ',,..::::::::..,,',
-    ',,,..::::::..,P,',
-    ',,,P,::::::,P,,,',
-    ',,,,,..::::..,,,',
-    ',,,,,..::::..,,,',
+    'PPPPPPPPPPPPPPPPPPPPPPPP',
+    'PPPPPPP~~~~~~~~~~~~~~~~~',
+    'PPPPP~~~~~~~~~~~~~~~~~~~',
+    ',,,,;;;;,P##############',
+    ',,,,,;;;,,P#############',
+    ',,,,,,,;;,,P############',
+    'P,,,,,,,,,,,,P##########',
+    'PP,,,,..,,,,,,,PP#######',
+    'PPP,,.....,,,,,,PCl#####',
+    'PPP,,,......,,,,P,,,P###',
+    'PPPP,,.......,,,,,,,P###',
+    'PPP,,..........,,,,,,P##',
+    'PP,..............,,,,P##',
+    'P,..............,,,,,P##',
+    'P,,,,......A......,,,,P#',
+    'P,,,,..............,,,,P',
+    'P,,S,,,...........,,,,,P',
+    'P,,,,,,,,l,V,l,,,,,,,,,P',
+    'PPPPPPPPPPPPPPPPPPPPPPPP',
   ],
+  cache: {
+    scrap: 20,
+    items: [{ itemId: 'demantoid_flask', count: 1 }],
+    toast: "RECOVERED BEDIVERE'S FIELD KIT: BEDIVERE'S SWORD, BOLT CASTER, BEDIVERE'S HEATER & 1x DEMANTOID FLASK",
+  },
 };
 
 /**
@@ -550,7 +582,7 @@ export const room0Neg1RuinBranch: RoomDefinition = {
   },
   routes: {
     S: { targetKeyCoord: '0,-2', routeTotal: 0 },
-    N: { targetKeyCoord: '1,-1', routeTotal: 0 },
+    N: { targetKeyCoord: 'bog_upper_junction', routeTotal: 0 },
     E: { targetKeyCoord: '-2,0', routeTotal: 0 },
   },
   chunkPlacement: { rx: 0, ry: -1, startCx: 38, startCy: 16, chunksW: 2, chunksH: 2 },
@@ -585,7 +617,7 @@ export const room0Neg2PoeLanternSanctuary: RoomDefinition = {
   biomeId: 'belldor_bog',
   title: 'Bog Path Lantern Clearing',
   bannerTitle: 'BOG PATH · WAYFARER LANTERN CROSSING',
-  landmarkLabel: 'WAYFARER LANTERN PLACE-MARKER (NORTH TO OVERGROWN RUIN, RELIQUARY & BEDIVERE · SOUTH TO BOG CAMPFIRE)',
+  landmarkLabel: 'WAYFARER LANTERN PLACE-MARKER (NORTH TO OVERGROWN RUIN, RELIQUARY & UPPER CORRIDOR)',
   cols: 16,
   rows: 12,
   lighting: {
@@ -601,7 +633,6 @@ export const room0Neg2PoeLanternSanctuary: RoomDefinition = {
     equipmentDropChance: 0.65,
   },
   routes: {
-    S: { targetKeyCoord: '0,0', routeTotal: 0 },
     N: { targetKeyCoord: '0,-1', routeTotal: 0 },
   },
   chunkPlacement: { rx: 0, ry: -2, startCx: 38, startCy: 20, chunksW: 2, chunksH: 2 },
@@ -710,8 +741,12 @@ export const room10SunkenPylonTrail: RoomDefinition = {
 };
 
 /**
- * Canonical database definition for `room1Neg1BedivereCamp` (`Bedivere's Corpse & Abandoned Camp`, id `'room_1_neg1_bedivere_camp'`, coord `"1,-1"`, scope `'local'`, safety tier `'sanctuary'`).
- * Located on the North Bog Spine between the Upper Corridor (West) and the Sunken Reliquary / Bog Campfire spine (South). Houses Sir Bedivere's corpse (`S`) and his concealed supply cache (`C`) containing `rusted_gate_key`, `bedivere_ring`, and `bedivere_numbered_list`.
+ * Canonical database definition for `room1Neg1BedivereCamp` (`Bedivere Clearing`, id `'room_1_neg1_bedivere_camp'`, coord `"1,-1"`, scope `'local'`, safety tier `'hazard'`).
+ * Revised `35×24` boss pass-through chamber flush between Dropsite (`-3,0`) and Campsite (`0,0`) on shared Row 0:
+ * - Upper shelf (`Rows 2–5`) funnels the pilot directly east into Campsite (`0,0`).
+ * - Poe-gated `%` Desync Veil along the northern terrace: passable; renders as `P` and blocks vision without Poe, `.` and clear vision with Poe.
+ * - `@` at `(16, 17)`: First visit triggers `"investigate aether event? (Boss Warning)."` -> replaces `@` with `.` and spawns Sir Bedivere at `K` `(16, 20)`.
+ * - On defeat: replaces `K` `(16, 20)` with Wayfarer Lantern `L`, and `@` `(16, 17)` switches to launching `bedivere_instance` across all 4 tiers.
  */
 export const room1Neg1BedivereCamp: RoomDefinition = {
   id: 'room_1_neg1_bedivere_camp',
@@ -722,34 +757,108 @@ export const room1Neg1BedivereCamp: RoomDefinition = {
   areaId: 'm00_the_bog',
   regionId: 'region_belldor_outskirts',
   biomeId: 'belldor_bog',
-  title: "Bedivere's Camp",
-  bannerTitle: "BEDIVERE'S CAMP · NORTH BOG SPINE",
-  landmarkLabel: "BEDIVERE'S CAMP (WEST: UPPER CORRIDOR & KEEP · SOUTH: RELIQUARY & CAMPFIRE)",
+  title: 'Bedivere Clearing',
+  bannerTitle: 'BEDIVERE CLEARING · ÆTHER ANOMALY BASIN',
+  landmarkLabel: 'WEST TO DROPSITE · EAST TO CAMPSITE · ÆTHER EVENT AT BASIN FLOOR',
+  cols: 35,
+  rows: 24,
+  lighting: {
+    safetyTier: 'hazard',
+    ambientDarkness: 0.42,
+    cornerShadowIntensity: 0.62,
+    playerVisionRadiusPx: 94,
+    ambientTintColor: '#38bdf8',
+  },
+  enemySpawnTypes: {
+    K: 'bedivere_knight',
+  },
+  lootPool: {
+    equipmentIds: ['bedivere_sword', 'caster_01_bolt', 'bedivere_heater'],
+    gemIds: ['moonstone', 'titanite', 'demantoid'],
+    equipmentDropChance: 0.65,
+  },
+  routes: {
+    W: { targetKeyCoord: '-3,0', routeTotal: 0 },
+    E: { targetKeyCoord: '0,0', routeTotal: 0 },
+  },
+  chunkPlacement: { rx: 1, ry: -1, startCx: 30, startCy: 25, chunksW: 4, chunksH: 3 },
+  grid: [
+    '~~,PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP',
+    '~~,PPPPPPP,,,,,,,PPPPPP,,,,PPP,,,PP',
+    ',PPP,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,P',
+    'P,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,',
+    ',,,,,,,,,,,,,,,,,,,,%%PPPPPPPPP,,,,',
+    ',,,,,,,,.....l%%%%%%l,,,,,,PPPPP,,,',
+    ',,,,PP,,,,,PPPP////PPPPP,,,,,,,PPPP',
+    ',,,PP,,,.PPPPPPP//PPPP,,,,C,l,,,PPP',
+    'PPPP,,,,PP,,,,,,,,,,PPP,,,,,,,,PPPP',
+    '...,,,PP,,.........,,,PPPPPPPPPPPPP',
+    '.,,,PPP,,.............,,,,PPPPPPPPP',
+    ',,PPP,...............,,,,,,,,,,,,,P',
+    ',,P,,...........................,,P',
+    ',,PPP,........................,,,##',
+    '##P,,........................,,,###',
+    '#P,,........................,,,,###',
+    '#,,.........................,,,####',
+    '#,,.............@..........,,,#####',
+    '##,,,,,..................,,,,######',
+    '#####,,,,............,,,,,,,#######',
+    '#######,,,......K...,,,,,##########',
+    '#########,,,,,....,,,,,,###########',
+    '############,,,,,,,,###############',
+    '###################################',
+  ],
+  cache: {
+    scrap: 28,
+    items: [
+      { itemId: 'demantoid_flask', count: 1 },
+      { itemId: 'moonstone', count: 1 },
+    ],
+    toast: 'LOOTED TERRACE CACHE: +28 SCRAP, DEMANTOID FLASK & MOONSTONE',
+  },
+};
+
+/**
+ * Canonical database definition for `roomBogUpperJunction` (`Upper Corridor East Junction`, id `'room_bog_upper_junction'`, coord `"bog_upper_junction"`, scope `'local'`, safety tier `'trail'`).
+ * Connects the Upper Corridor (`bog_bors_p1` West), Northern Reed Hollow (`2,-1` North), and Overgrown Ruin Approach (`0,-1` South -> Reliquary & Lantern Clearing).
+ */
+export const roomBogUpperJunction: RoomDefinition = {
+  id: 'room_bog_upper_junction',
+  scope: 'local',
+  nodeType: 'key',
+  coord: 'bog_upper_junction',
+  mapId: 'map_bog_drop_zone',
+  areaId: 'm00_the_bog',
+  regionId: 'region_belldor_outskirts',
+  biomeId: 'belldor_bog',
+  title: 'Upper Corridor Junction',
+  bannerTitle: 'UPPER CORRIDOR JUNCTION · NORTH BOG CROSSROADS',
+  landmarkLabel: 'WEST TO UPPER CORRIDOR & KEEP · NORTH TO REED HOLLOW · SOUTH TO RELIQUARY & LANTERN',
   cols: 16,
   rows: 12,
   lighting: {
-    safetyTier: 'sanctuary',
-    ambientDarkness: 0.36,
-    cornerShadowIntensity: 0.58,
-    playerVisionRadiusPx: 92,
-    ambientTintColor: '#f59e0b',
+    safetyTier: 'trail',
+    ambientDarkness: 0.42,
+    cornerShadowIntensity: 0.62,
+    playerVisionRadiusPx: 90,
+    ambientTintColor: '#38bdf8',
   },
   lootPool: {
     equipmentIds: ['aegis_charge_buckler', 'm300_hasta', 's2_turbine_khopesh'],
     gemIds: ['moonstone', 'titanite', 'spinel'],
-    equipmentDropChance: 0.65,
+    equipmentDropChance: 0.5,
   },
   routes: {
     S: { targetKeyCoord: '0,-1', routeTotal: 0 },
     W: { targetKeyCoord: 'bog_bors_p1', routeTotal: 0 },
     N: { targetKeyCoord: '2,-1', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 1, ry: -1, startCx: 38, startCy: 12, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 9, ry: -9, startCx: 38, startCy: 12, chunksW: 2, chunksH: 2 },
   grid: [
     ',,,,,..::::..,,,',
     ',,,P,::::::,P,,,',
     ',,..::::::::..,,',
-    ',,..:::S::::C.,,',
+    ',,..::::l:::..,,',
     ',,..::::::::..,,',
     '::::::::::::::::',
     '::::::::::::::::',
@@ -759,15 +868,80 @@ export const room1Neg1BedivereCamp: RoomDefinition = {
     ',,,,,.::::.,,,,,',
     ',,,,,.::::.,,,,,',
   ],
+};
+
+/**
+ * Canonical database definition for `roomBedivereInstance` (`Bedivere Instance`, id `'room_bedivere_instance'`, coord `"bedivere_instance"`, scope `'local'`, safety tier `'hazard'`).
+ * Isolated, non-chunked `35×24` repeatable boss arena entered solely via overworld `bedivere` (`1,-1`) `@` `(16, 17)` after the first defeat:
+ * - No `chunkPlacement` and no cardinal `routes` (completely isolated from the `62×50` Unified Bog Expanse).
+ * - Supports 4 immediately selectable difficulty tiers (`discover` Lv 15, `norm` Lv 20, `hard` Lv 25, `hell` 2× Lv 20 at `(16,20)` + `(16,17)`).
+ * - Manual Exit / Restart conduit `@` at `(26, 7)`.
+ * - Post-defeat blue Return-to-Entrance campfire `A` at `(16, 18)` and hidden Reliquary `V` at `(17, 18)`.
+ */
+export const roomBedivereInstance: RoomDefinition = {
+  id: 'room_bedivere_instance',
+  scope: 'local',
+  nodeType: 'end',
+  coord: 'bedivere_instance',
+  mapId: 'map_bog_drop_zone',
+  areaId: 'm00_the_bog',
+  regionId: 'region_belldor_outskirts',
+  biomeId: 'belldor_bog',
+  title: 'Bedivere Instance (Æther Echo Arena)',
+  bannerTitle: 'BEDIVERE INSTANCE · REPEATABLE ÆTHER BOSS ARENA',
+  landmarkLabel: 'ISOLATED BOSS ARENA (CONDUIT @ TO RESTART/EXIT · DEFEAT SIR BEDIVERE FOR BLUE EXTRACT & RELIQUARY)',
+  cols: 35,
+  rows: 24,
+  lighting: {
+    safetyTier: 'hazard',
+    ambientDarkness: 0.44,
+    cornerShadowIntensity: 0.66,
+    playerVisionRadiusPx: 98,
+    ambientTintColor: '#38bdf8',
+  },
+  enemySpawnTypes: {
+    K: 'bedivere_knight',
+  },
+  lootPool: {
+    equipmentIds: ['bedivere_sword', 'caster_01_bolt', 'bedivere_heater'],
+    gemIds: ['moonstone', 'titanite', 'demantoid'],
+    equipmentDropChance: 1.0,
+  },
+  grid: [
+    '~~,PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP',
+    '~~,PPPPPPP,,,,,,,PPPPPP,,,,PPP,,,PP',
+    ',PPP,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,P',
+    'P,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,',
+    ',,,,,,,,,,,,,,,,,,,,%%PPPPPPPPP,,,,',
+    ',,,,,,,,.....l%%%%%%l,,,,,,PPPPP,,,',
+    ',,,,PP,,,,,PPPP////PPPPP,,,,,,,PPPP',
+    ',,,PP,,,.PPPPPPP//PPPP,,,,@,l,,,PPP',
+    'PPPP,,,,PP,,,,,,,,,,PPP,,,,,,,,PPPP',
+    '...,,,PP,,.........,,,PPPPPPPPPPPPP',
+    '.,,,PPP,,.............,,,,PPPPPPPPP',
+    ',,PPP,...............,,,,,,,,,,,,,P',
+    ',,P,,...........................,,P',
+    ',,PPP,........................,,,##',
+    '##P,,........................,,,###',
+    '#P,,........................,,,,###',
+    '#,,.........................,,,####',
+    '#,,.............K..........,,,#####',
+    '##,,,,,.........AV.......,,,,######',
+    '#####,,,,............,,,,,,,#######',
+    '#######,,,......K...,,,,,##########',
+    '#########,,,,,....,,,,,,###########',
+    '############,,,,,,,,###############',
+    '###################################',
+  ],
   cache: {
-    scrap: 35,
+    scrap: 55,
     items: [
-      { itemId: 'rusted_gate_key', count: 1 },
-      { itemId: 'bedivere_ring', count: 1 },
-      { itemId: 'bedivere_numbered_list', count: 1 },
+      { itemId: 'moonstone', count: 1 },
+      { itemId: 'titanite', count: 1 },
+      { itemId: 'demantoid', count: 1 },
     ],
-    toast:
-      "BEDIVERE'S CAMP CACHE: BEDIVERE'S LIST, BEDIVERE'S RING & RUSTED GATE KEY",
+    toast: "LOOTED BEDIVERE'S RELIQUARY: LV 20 MODS, HARDWARE & GEMSTONES (+55 SCRAP)",
   },
 };
+
 

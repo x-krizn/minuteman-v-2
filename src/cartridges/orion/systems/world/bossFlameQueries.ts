@@ -56,6 +56,8 @@ export const BOSS_ARENA_ROOM_COORDS: ReadonlySet<string> = new Set([
   // Roundhouse Catacombs Boss Arenas (2)
   'dng_rnd_f1_e',
   'dng_rnd_f2_h',
+  // Repeatable Sir Bedivere Instance Boss Arena (1)
+  'bedivere_instance',
 ]);
 
 /**

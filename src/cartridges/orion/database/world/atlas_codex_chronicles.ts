@@ -367,10 +367,10 @@ export function resolveChronicleFieldNotes(
         'You first stood upon this dry dirt shoreline clearing where your drop-pod cut through the drowned canopy.',
       ];
       const clues = [
-        'To the north, corrosive water laps around ruined pillars leading toward an old supply camp; west opens toward the flooded cathedral courtyard.',
+        'To the north, corrosive water laps around ruined pillars leading toward Supply Camp and the Upper Corridor; west opens toward the flooded cathedral courtyard.',
         campfireLit
-          ? 'The dry causeway to the east leads straight to the warm glow of your kindled campfire, while the walled stone gate to the south opens onto the Bog Lane toward Border Town.'
-          : 'Dry ground stretches east toward a sheltered hearth clearing, while a stone-walled gate to the south opens onto the Bog Lane toward Border Town.',
+          ? 'The dry trail east leads straight through Bedivere Clearing to your kindled Campsite hearth, while the walled stone gate south opens toward Bog Overlook, the Ravine, and Border Town.'
+          : 'Dry ground stretches east into Bedivere Clearing and a sheltered Campsite beyond, while a stone-walled gate south opens toward Bog Overlook and Border Town.',
       ];
       return {
         statusNote: 'Shoreline Dropsite',
@@ -380,23 +380,33 @@ export function resolveChronicleFieldNotes(
     }
 
     case '0,0': {
+      const vaultOpened = Boolean(flags.bedivere_campsite_vault_opened);
       const deeds = campfireLit
         ? [
-            'You struck sparks into the cold stone ring at the center of this clearing, waking a steady hearth that mends battered frames and anchors your bearings.',
+            'You struck sparks into the cold stone ring of the enclosed Campsite, waking a steady hearth and unsealing the iron reliquary to the south.',
+            ...(vaultOpened
+              ? [
+                  'Inside the unsealed Campsite reliquary you recovered the Rusted Gate Key, Bedivere’s List, and Bedivere’s Note.',
+                ]
+              : []),
           ]
         : [
-            'You passed through the sheltered stone ring east of the dropsite, though its hearth-bowl still lies cold and unlit.',
+            'You entered the enclosed Campsite sanctuary east of Bedivere Clearing; its hearth-bowl lies cold and its southern reliquary remains warded shut.',
           ];
       const clues = [
-        orcPartyCleared
-          ? 'South beyond the escarpment overlook, the East Ravine and Mire Clearing approaches leading to the Orc Outpost have been breached.'
-          : 'South from this clearing, a ridge path climbs toward Mire Escarpment Overlook and the Orc-held ravine approaches below.',
-        flags.poe_state
-          ? 'To the north, the Wayfarer Lantern crossing links this hearth to the Sunken Reliquary and the North Bog Spine.'
-          : 'A raised causeway leads north from the hearth toward a Wayfarer Lantern crossing and the upper bog ruins.',
+        vaultOpened
+          ? 'With the reliquary opened, the weathered remains of Sir Bedivere lie revealed in the southwest corner of the glade.'
+          : campfireLit
+            ? 'The iron-bound reliquary south of the warm hearth has clicked free of its Æther ward.'
+            : 'Kindling the central hearth stones may release the dormant ward sealing the southern reliquary.',
+        'Tall pines and cliff rock seal the Campsite on three sides; only the western shelf leads back out through Bedivere Clearing.',
       ];
       return {
-        statusNote: campfireLit ? 'Embers Kindled' : 'Cold Hearth',
+        statusNote: vaultOpened
+          ? 'Reliquary Unsealed'
+          : campfireLit
+            ? 'Embers Kindled'
+            : 'Cold Hearth',
         recordedDeeds: deeds,
         atmosphericClues: clues,
       };
@@ -423,23 +433,53 @@ export function resolveChronicleFieldNotes(
     }
 
     case '1,-1': {
-      const deeds = hasBedivereKey
+      const bedivereBeaten = Boolean(flags.bedivere_overworld_defeated || flags.bedivere_defeated);
+      const deeds = bedivereBeaten
         ? [
-            'Beside a dead fire along the North Bog Spine, you found the motionless frame of Sir Bedivere and took up the rusted iron key and knightly register from his side.',
+            'You investigated the Æther event in Bedivere Clearing, vanquished Sir Bedivere, and kindled a permanent Wayfarer Lantern on the basin floor.',
           ]
         : [
-            'You reached the quiet camp on the North Bog Spine, where a lone knight’s slumped silhouette sits beside cold ashes.',
+            'You crossed the terraced clearing bridging the Dropsite and the enclosed Campsite, where a pulsing Æther anomaly hums down in the stone basin.',
           ];
       const clues = [
-        gateUnlocked
-          ? 'The rusted iron key found beside Bedivere has already turned the lock on the southern Border Town Gate.'
-          : 'The heavy iron key resting with Bedivere is stamped with the portcullis mark of the southern road leading out of the bog.',
-        'His final ledger names three brother-knights—Percival, Tristan, and Bors—who swore to hold three separate vigils in the deep mire so none could disturb the cathedral’s lady.',
+        bedivereBeaten
+          ? 'The restored Æther conduit in the basin now opens direct entry into the repeatable Bedivere Instance across all four difficulty tiers.'
+          : 'An upper terrace shelf skirts north along the clearing straight east into the Campsite; investigating the basin’s Æther event wakes a formidable guardian.',
+        'False pines along the northern terrace mask a concealed path that only clears completely under a Poe spirit’s light.',
       ];
       return {
-        statusNote: hasBedivereKey ? 'Key & Ledger Claimed' : 'Silent Bivouac',
+        statusNote: bedivereBeaten ? 'Conduit Attuned' : 'Æther Anomaly',
         recordedDeeds: deeds,
         atmosphericClues: clues,
+      };
+    }
+
+    case 'bog_upper_junction': {
+      return {
+        statusNote: 'North Bog Crossroads',
+        recordedDeeds: [
+          'You reached the Upper Corridor East Junction linking the northern bog trails to the Reliquary and Lantern Crossing.',
+        ],
+        atmosphericClues: [
+          'West returns along the Upper Corridor toward Supply Camp and Sir Bors’s Keep; north climbs into Reed Hollow, and south descends to the Overgrown Ruin Approach.',
+        ],
+      };
+    }
+
+    case 'bedivere_instance': {
+      const instCompleted = Boolean(state.dungeonProgress?.['bedivere_instance']?.completed);
+      return {
+        statusNote: instCompleted ? 'Echo Vanquished' : 'Repeatable Boss Arena',
+        recordedDeeds: instCompleted
+          ? [
+              'You defeated Sir Bedivere’s Æther echo inside the isolated basin, igniting the blue return flame and revealing his Magitech reliquary.',
+            ]
+          : [
+              'You stepped through the attuned Æther conduit into an isolated echo of Bedivere Clearing.',
+            ],
+        atmosphericClues: [
+          'The terrace conduit lets you restart at any tier (Discover, Norm, Hard, or Hell) or extract back to the Bog at will.',
+        ],
       };
     }
 

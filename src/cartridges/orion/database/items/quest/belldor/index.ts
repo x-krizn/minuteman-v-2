@@ -5,6 +5,7 @@
 
 export * from './atlas_relics_and_seals';
 export * from './bedivere_list';
+export * from './bedivere_note';
 export * from './bedivere_relic';
 export * from './bedivere_ring';
 export * from './corrupted_shard';

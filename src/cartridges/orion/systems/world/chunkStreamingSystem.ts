@@ -163,7 +163,6 @@ const WALLED_BOG_ROOM_COORDS = new Set<string>([
   '1,2',
   '2,-2',
   '2,2',
-  '3,0',
 ]);
 
 function stampAuthoredRoomToChunk10x9(
@@ -182,18 +181,27 @@ function stampAuthoredRoomToChunk10x9(
 
   const rawRows = rawGrid.length;
   const rawCols = Math.max(1, ...rawGrid.map((r) => (r ? r.length : 0)));
-  const offsetCol = Math.max(0, Math.floor((blockCols - rawCols) / 2));
+  const offsetCol =
+    placement.roomCoord === '3,0'
+      ? 3
+      : Math.max(0, Math.floor((blockCols - rawCols) / 2));
   // Anchor Campsite ('0,0', 19 rows in 3x9=27) at offsetRow=1 so its Row 0 aligns 1:1 with
   // Dropsite ('-3,0', 24 rows) and Bedivere Clearing ('1,-1', 24 rows), stitching East/West rows 3..5 flush.
+  // Anchor Path to Border Town rooms ('3,2', '3,0', 'bog_raid_camp') at offsetRow=0 so vertical road seams
+  // and East/West clearing rows 9..12 between Gate Approach ('3,0') and Forward Raid Camp align 1:1.
   // Anchor Mire Clearing rooms (bog_orc_mc1..mc3, 30 rows in 4x9=36) at offsetRow=2 for flush Ravine/Vestibule seams.
   const offsetRow =
     placement.roomCoord === '0,0'
       ? 1
-      : placement.roomCoord === 'bog_orc_mc1' ||
-          placement.roomCoord === 'bog_orc_mc2' ||
-          placement.roomCoord === 'bog_orc_mc3'
-        ? 2
-        : Math.max(0, Math.floor((blockRows - rawRows) / 2));
+      : placement.roomCoord === '3,2' ||
+          placement.roomCoord === '3,0' ||
+          placement.roomCoord === 'bog_raid_camp'
+        ? 0
+        : placement.roomCoord === 'bog_orc_mc1' ||
+            placement.roomCoord === 'bog_orc_mc2' ||
+            placement.roomCoord === 'bog_orc_mc3'
+          ? 2
+          : Math.max(0, Math.floor((blockRows - rawRows) / 2));
 
   const isWalledComplexRoom = Boolean(
     roomDef?.isWalledComplex || WALLED_BOG_ROOM_COORDS.has(placement.roomCoord)
@@ -377,6 +385,61 @@ function stampAuthoredRoomToChunk10x9(
     const eastEdgeCol = offsetCol + rawCols - 1;
     for (let r = offsetRow; r < offsetRow + rawRows && r < blockRows; r++) {
       const padCh = projectSeqTile(block[r]?.[eastEdgeCol], isCampsite);
+      for (let c = offsetCol + rawCols; c < blockCols; c++) block[r][c] = padCh;
+    }
+  } else if (
+    placement.roomCoord === '3,2' ||
+    placement.roomCoord === '3,0' ||
+    placement.roomCoord === 'bog_raid_camp'
+  ) {
+    // Path to Border Town flush-stitched rooms ('3,2' 24x20, '3,0' 35x27, 'bog_raid_camp' 35x23):
+    // project authored perimeter tiles verbatim so roads, forest edges, and open side clearings align 1:1.
+    const projectPathTile = (ch: string | undefined): string => {
+      if (
+        ch === 'P' ||
+        ch === '#' ||
+        ch === ',' ||
+        ch === '.' ||
+        ch === ':' ||
+        ch === ';' ||
+        ch === '~'
+      ) {
+        return ch;
+      }
+      return '#';
+    };
+
+    for (let c = offsetCol; c < offsetCol + rawCols && c < blockCols; c++) {
+      const padCh = projectPathTile(block[offsetRow]?.[c]);
+      for (let r = 0; r < offsetRow; r++) block[r][c] = padCh;
+    }
+    const nwCorner = projectPathTile(block[offsetRow]?.[offsetCol]);
+    const neCorner = projectPathTile(block[offsetRow]?.[offsetCol + rawCols - 1]);
+    for (let r = 0; r < offsetRow; r++) {
+      for (let c = 0; c < offsetCol; c++) block[r][c] = nwCorner;
+      for (let c = offsetCol + rawCols; c < blockCols; c++) block[r][c] = neCorner;
+    }
+
+    const southEdgeRow = offsetRow + rawRows - 1;
+    for (let c = offsetCol; c < offsetCol + rawCols && c < blockCols; c++) {
+      const padCh = projectPathTile(block[southEdgeRow]?.[c]);
+      for (let r = offsetRow + rawRows; r < blockRows; r++) block[r][c] = padCh;
+    }
+    const swCorner = projectPathTile(block[southEdgeRow]?.[offsetCol]);
+    const seCorner = projectPathTile(block[southEdgeRow]?.[offsetCol + rawCols - 1]);
+    for (let r = offsetRow + rawRows; r < blockRows; r++) {
+      for (let c = 0; c < offsetCol; c++) block[r][c] = swCorner;
+      for (let c = offsetCol + rawCols; c < blockCols; c++) block[r][c] = seCorner;
+    }
+
+    for (let r = offsetRow; r < offsetRow + rawRows && r < blockRows; r++) {
+      const padCh = projectPathTile(block[r]?.[offsetCol]);
+      for (let c = 0; c < offsetCol; c++) block[r][c] = padCh;
+    }
+
+    const eastEdgeCol = offsetCol + rawCols - 1;
+    for (let r = offsetRow; r < offsetRow + rawRows && r < blockRows; r++) {
+      const padCh = projectPathTile(block[r]?.[eastEdgeCol]);
       for (let c = offsetCol + rawCols; c < blockCols; c++) block[r][c] = padCh;
     }
   } else if (placement.roomCoord === '2,2') {
@@ -607,9 +670,10 @@ function stampAuthoredRoomToChunk10x9(
     }
   }
 
-  // For '3,0' (Border Town North Road Gate), ensure Rusted Gate ('G') seals the South exit border into Border Town until unlocked
+  // For '3,0' (Border Town Gate Approach), seal the 4-tile south road exit (authored cols 10..13 -> block cols 13..16)
+  // with the Rusted Gate ('G') into Border Town (4,0) until unlocked.
   if (placement.roomCoord === '3,0') {
-    for (let c = 4; c <= 15; c++) {
+    for (let c = offsetCol + 10; c <= offsetCol + 13 && c < blockCols; c++) {
       block[blockRows - 1][c] = 'G';
     }
   }

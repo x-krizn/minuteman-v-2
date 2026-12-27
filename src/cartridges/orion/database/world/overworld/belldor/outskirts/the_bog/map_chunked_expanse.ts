@@ -183,28 +183,11 @@ export const mapBogChunkedExpanse: MapDefinition = {
       stairPrefab: 'ex1_diagonal',
       stairFloorChar: '.',
     }),
-    // Spawn [-3,0 at 27..29, 25..27] South -> Vertical Bog Lane [3,2 at 27..28, 33..34]
-    ...vSpan(27, 28, 32, 'South Bog Lane Causeway'),
-    // Bog Lane [3,2] South -> Border Town North Road Gate [3,0 at 27..28, 40..41]
-    ...vSpan(27, 35, 39, 'Border Town North Approach Road', {
-      stairPrefab: 'ex2_mid_landing',
-      stairFloorChar: ':',
-      stairCy: 37,
-      stairSide: 'W',
-      extraStairs: [
-        {
-          cy: 36,
-          side: 'E',
-          prefab: 'ex1_diagonal',
-          mirrorX: true,
-          enemySpawn: { type: 'orc_warrior', name: 'Roadside Raider' },
-        },
-      ],
-    }),
-    // Bog Lane [3,2] West -> Southern Mud Causeway Pocket [0,1 at 23..24, 33..34]
-    ...hSpan(25, 26, 33, 'Southern Mud Causeway Span'),
-    // Bog Lane [3,2] East -> Raid Camp [bog_raid_camp at 32..33, 33..34]
-    ...hSpan(29, 31, 33, 'Raid Camp Marsh Crossing'),
+    // Spawn [-3,0 at 27..29, 25..27] sits flush North of Old Cathedral Path [3,2 at 27..29, 28..30],
+    // which sits flush North of Border Town Gate Approach [3,0 at 27..30, 31..33] -> Border Town [4,0].
+    // Gate Approach [3,0] West (rows 14..17) -> Southern Mud Causeway Pocket [0,1 at 23..24, 32..33] -> Submerged Causeway [1,1 at 23..24, 36..37]
+    ...hSpan(25, 26, 32, 'Southern Mud Causeway Span'),
+    ...vSpan(23, 34, 35, 'Submerged Causeway Spur'),
 
     // ─── EASTERN SPINE: UPPER CORRIDOR JUNCTION [bog_upper_junction] ↔ RELIQUARY BRANCH [0,-1] ↔ LANTERN [0,-2] ─
     // Northern Reed Hollow [2,-1 at 38..39, 8..9] South -> Upper Corridor Junction [bog_upper_junction at 38..39, 12..13]
@@ -239,7 +222,9 @@ export const mapBogChunkedExpanse: MapDefinition = {
         },
       ],
     }),
-    ...hSpan(34, 37, 33, 'Overlook Rim Approach'),
+    ...hSpan(35, 37, 31, 'Overlook Rim Approach'),
+    // Forward Raid Camp [31..34, 31..33] South exit (;;;; cols 3..6) -> East Ravine Overlook [32..35, 35..36]
+    ...vSpan(31, 34, 34, 'Raid Camp Ravine Descent'),
 
     // ─── UPPER CORRIDOR & NORTHERN KEEP (SIR BORS): BELL TOWER ↔ UPPER CORRIDOR ↔ JUNCTION ─
     // Bell Tower [bog_bell_tower at 20..21, 12..13] East -> bog_bors_p3 [23..24, 12..13]
@@ -370,8 +355,6 @@ export const mapBogChunkedExpanse: MapDefinition = {
     ...vSpan(48, 24, 24, 'Sunken Reliquary Boss Culvert', { walled: true }),
 
     // ─── SOUTHEAST RAVINE (ORC OUTPOST · GORGATH): L-SHAPE APPROACH, MIRE CLEARING & GATEHOUSE ─
-    // Border Town North Road Gate [3,0 at 27..28, 40..41] East -> Submerged Causeway Pocket [1,1 at 32..33, 40..41]
-    ...hSpan(29, 31, 40, 'South Wilds Causeway Spur'),
     // East Ravine L-shape sits flush: p1 [32..35, 35..36] -> p2 [32..35, 37..38] -> p3 [36..38, 37..39] -> p4 [39..41, 37..39]
     // Mire Clearing sits flush: mc1 [42..43, 36..39] -> North to mc2 [42..43, 32..35] -> East to mc3 [44..46, 32..35] -> East to bog_orc_d1 [47..48, 32..33]
     ...hSpan(49, 49, 32, 'Palisade Stockade Passage', { walled: true }),

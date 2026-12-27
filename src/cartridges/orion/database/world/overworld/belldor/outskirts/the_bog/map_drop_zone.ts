@@ -45,7 +45,7 @@ export const mapBogDropZone: MapDefinition = {
       biomeId: 'belldor_bog',
       title: 'Southern Mud Causeway (West Pocket)',
       bannerTitle: 'SOUTHERN MUD CAUSEWAY · WESTERN MIRE POCKET',
-      chunkPlacement: { rx: 0, ry: 1, startCx: 23, startCy: 33, chunksW: 2, chunksH: 2 },
+      chunkPlacement: { rx: 0, ry: 1, startCx: 23, startCy: 32, chunksW: 2, chunksH: 2 },
     },
   ],
   connectedMapIds: ['map_deep_bog_maze', 'map_bog_chunked_expanse', 'global_wetland_expanse_map'],

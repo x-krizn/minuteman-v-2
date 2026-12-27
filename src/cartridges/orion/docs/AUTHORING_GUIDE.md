@@ -262,18 +262,19 @@ All of **Belldor → Outskirts** (`M00 The Bog`, `Border Town`, `Cathedral Compl
   └──────────▲──────────┘    └────────────────┬──────────────────┘             │ (35×24 · @ / K→L · %Poe) │             │ (Enclosed N/E/S · A,C,V,S)│
              │                                │ (Bog Lane)                     └──────────┬───────────────┘             └───────────────────────────┘
   ┌──────────┴──────────┐    ┌────────────────▼──────────────────┐                        ▼ (@ post-defeat conduit · 4 tiers)
-  │ CATHEDRAL MAIN [5,0]│    │ SOUTH BOG WAYMARKER [3,2 · L]     │             ┌──────────────────────────┐
-  │  ├─ W: 4F Undercroft│    │  ├─ E: Raid Camp ◄──► Overlook    │             │ BEDIVERE INSTANCE        │
-  │  │     └─► Lady[2,1]│    │  │       │                │       │             │ [bedivere_instance·35×24]│
-  │  └─ S: Graveyard    │    │  │       └───────┬────────┘       │             │ (Isolated · @ · A(b) · V)│
-  │        [4,2 · Q]    │    │  │               ▼                │             └──────────────────────────┘
-  │         └─►6F Crypts│    │  │         EAST RAVINE [p1..p4]   │
-  └──────────┬──────────┘    │  │          └─► MIRE CLEARING     │
-             │ (E to 4,0)    │  │              [mc1..mc3]        │
-             │               │  │               └─► ORC OUTPOST  │
-             ▼               ▼  │                   [d1..d6→1,0] │
+  │ CATHEDRAL MAIN [5,0]│    │ OLD CATHEDRAL PATH [3,2 · L]     │             ┌──────────────────────────┐
+  │  ├─ W: 4F Undercroft│    │  (24×20 · flush S · lCl cache)    │             │ BEDIVERE INSTANCE        │
+  │  │     └─► Lady[2,1]│    └────────────────┬──────────────────┘             │ [bedivere_instance·35×24]│
+  │  └─ S: Graveyard    │    ┌────────────────▼──────────────────┐             │ (Isolated · @ · A(b) · V)│
+  │        [4,2 · Q]    │    │ GATE APPROACH [3,0 · 35×27]       │             └──────────────────────────┘
+  │         └─►6F Crypts│    │  ├─ E: Forward Raid Camp [35×23]  │
+  └──────────┬──────────┘    │  │       │                │       │
+             │ (E to 4,0)    │  │   Overlook ◄───────────┘       │
+             │               │  │       ▼                        │
+             │               │  │ EAST RAVINE [p1..p4] → MC →1,0 │
+             ▼               ▼  │                                │
   ┌─────────────────────────────┴───────────────────────────┐
-  │ BORDER TOWN [4,0 · 40×30 · Campfire A · Forge F]        │◄── N: Bog Gate [3,0]
+  │ BORDER TOWN [4,0 · 40×30 · Campfire A · Forge F]        │◄── S (Rusted Gate G)
   │  ├─ S (gated by 1,0): 2F Albion Prison [prison_f1..f2]  │
   │  └─ E (gated): Waygate Sanctum [6,0 · Albion Heartland] │
   └─────────────────────────────────────────────────────────┘
@@ -296,12 +297,16 @@ All of **Belldor → Outskirts** (`M00 The Bog`, `Border Town`, `Cathedral Compl
   [2,2] Courtyard (L) ─────┘                     │                                 │ (@ 4-tier portal)
    (W→Cathedral 5,0)                             │                                 ▼
                                                  ▼                        [bedivere_instance] (35×24 · isolated)
-                        [0,1] Mud Pocket ◄─ [3,2] Bog Waymarker (L) ─► [bog_raid_camp] ◄──► [bog_overlook]
-                                                 │                            │                    │
-                                                 ▼                            └─────────┬──────────┘
-                                        [3,0] North Road Gate                           ▼
-                                         ├─ E: [1,1] Wilds Pocket             [bog_orc_p1] (Wing 4)
-                                         └─ S: Border Town [4,0]
+                                        [3,2] Old Cathedral Path
+                                         (24×20 · L, lCl)
+                                                 │
+                                                 ▼
+      [0,1] Mud Pocket ◄─ [3,0] Gate Approach (35×27) ◄══flush══► [bog_raid_camp] (35×23) ◄──► [bog_overlook]
+       └─S─► [1,1]         (C×2, o, s×2, ___, G)                   (o×7, s×9, l×2, C, ___)       │
+                                 │                                           │                   │
+                                 ▼                                           └─────────┬─────────┘
+                        Border Town [4,0]                                              ▼
+                                                                              [bog_orc_p1] (Wing 4)
                                                                               [0,-2] Lantern Clearing (L)
                                                                                (N→0,-1; dead-end S spur)
 ```
@@ -320,11 +325,11 @@ All of **Belldor → Outskirts** (`M00 The Bog`, `Border Town`, `Cathedral Compl
 | `bog_bell_tower` | Ruined Bell Tower | `16×12` | `(20,12) 2×2` | Open | `C` | `E:bog_bors_p3` `W:bog_tris_p1` |
 | `2,2` | Cathedral Courtyard | `18×13` | `(16,25) 2×2` | Walled | `L` | `N:3,-2` `E:-3,0` `W:5,0` |
 | `3,-2` | Fen Watch-Bridge | `16×12` | `(16,21) 2×2` | Open | — | `S:2,2` `W:bog_tris_p4` |
-| `3,2` | South Bog Path Waymarker | `18×13` | `(27,33) 2×2` | Open | `L` | `N:-3,0` `S:3,0` `E:bog_raid_camp` `W:0,1` |
-| `0,1` | Southern Mud Causeway (West Pocket) | `16×12` | `(23,33) 2×2` | Open | — | `E:3,2` (corridor) |
-| `3,0` | Border Town North Road Gate | `18×13` | `(27,40) 2×2` | Walled | — | `N:3,2` `S:4,0` (`E:1,1` spur) |
-| `1,1` | Submerged Causeway (South Pocket) | `16×11` | `(32,40) 2×2` | Open | — | `W:3,0` (corridor) |
-| `bog_raid_camp` | Orc Forward Raid Camp | `16×12` | `(32,33) 2×2` | Open | `C` | `S:bog_orc_p1` `E:bog_overlook` `W:3,2` |
+| `3,2` | Old Cathedral Path | `24×20` | `(27,28) 3×3` | Open (Flush N/S) | `L, l, C` | `N:-3,0` `S:3,0` |
+| `0,1` | Southern Mud Causeway (West Pocket) | `16×12` | `(23,32) 2×2` | Open | — | `E:3,0` `S:1,1` (corridor) |
+| `3,0` | Border Town Gate Approach | `35×27` | `(27,31) 4×3` | Open (Flush N/E) | `Cx2, o, sx2, _, G` | `N:3,2` `S:4,0` `E:bog_raid_camp` `W:0,1` |
+| `1,1` | Submerged Causeway (South Pocket) | `16×11` | `(23,36) 2×2` | Open | — | `N:0,1` (corridor) |
+| `bog_raid_camp` | Forward Raid Camp | `35×23` | `(31,31) 4×3` | Open (Flush W) | `ox7, sx9, lx2, C, _` | `W:3,0` `E:bog_overlook` `S:bog_orc_p1` |
 | `bog_overlook` | Mire Escarpment Overlook | `16×12` | `(38,30) 2×2` | Open | `C` | `W:bog_raid_camp` `S:bog_orc_p1` |
 
 #### Bog Wing 2: Northwest Drowned Chapel (`Sir Tristan`) & Northern Keep (`Sir Bors`) (`22` Rooms)

@@ -41,7 +41,7 @@ export const mapDeepBogMaze: MapDefinition = {
       biomeId: 'belldor_bog',
       title: 'Submerged Causeway (South Wilds Pocket)',
       bannerTitle: 'SUBMERGED CAUSEWAY · SOUTH WILDS POCKET',
-      chunkPlacement: { rx: 1, ry: 1, startCx: 32, startCy: 40, chunksW: 2, chunksH: 2 },
+      chunkPlacement: { rx: 1, ry: 1, startCx: 23, startCy: 36, chunksW: 2, chunksH: 2 },
     },
     {
       coord: '2,-1',
@@ -624,8 +624,9 @@ export const room3Neg1BogLoopHollow: RoomDefinition = {
 };
 
 /**
- * Canonical database definition for `room30BogExitPerimeter` (`Border Town South Gate & Bog Exit`, id `'room_3_0_bog_exit_perimeter'`, coord `"3,0"`, scope `'local'`, safety tier `'hazard'`).
- * Reached directly South from the Starting Clearing (`-3,0`). Locked by the Rusted Gate Key (`rusted_gate_key`) found on Bedivere's corpse (`1,-1`).
+ * Canonical database definition for `room30BogExitPerimeter` (`Border Town Gate Approach`, id `'room_3_0_bog_exit_perimeter'`, coord `"3,0"`, scope `'local'`, safety tier `'hazard'`).
+ * Flush `35×27` (`4×3` chunk) southern approach between Old Cathedral Path (`3,2`, North) and Border Town (`4,0`, South), opening East into Forward Raid Camp (`bog_raid_camp`) and West into the Southern Mud Causeway (`0,1`).
+ * Main road `::::` aligns 1:1 on authored cols `10–13` (`offsetCol = 3`, world cols `283–286`); South exit row `26` seals with the Rusted Gate (`G`) until unlocked with `rusted_gate_key`.
  */
 export const room30BogExitPerimeter: RoomDefinition = {
   id: 'room_3_0_bog_exit_perimeter',
@@ -636,18 +637,21 @@ export const room30BogExitPerimeter: RoomDefinition = {
   areaId: 'm00_the_bog',
   regionId: 'region_belldor_outskirts',
   biomeId: 'belldor_bog',
-  title: 'Border Town North Road Gate',
-  bannerTitle: 'BOG PATH SOUTH · BORDER TOWN GATEHOUSE',
-  landmarkLabel: 'SOUTH BOG SPINE GATEHOUSE (SOUTH TO BORDER TOWN · NORTH TO BOG PATH)',
-  isWalledComplex: true,
-  cols: 18,
-  rows: 13,
+  title: 'Border Town Gate Approach',
+  bannerTitle: 'BORDER TOWN GATE APPROACH · PATH TO BORDER TOWN',
+  landmarkLabel: 'N: OLD CATHEDRAL PATH · E: FORWARD RAID CAMP · W: MUD CAUSEWAY · S: BORDER TOWN GATE',
+  cols: 35,
+  rows: 27,
   lighting: {
     safetyTier: 'hazard',
-    ambientDarkness: 0.4,
-    cornerShadowIntensity: 0.6,
+    ambientDarkness: 0.42,
+    cornerShadowIntensity: 0.62,
     playerVisionRadiusPx: 98,
     ambientTintColor: '#f59e0b',
+  },
+  enemySpawnTypes: {
+    o: 'orc_warrior',
+    s: 'orc_scout',
   },
   lootPool: {
     equipmentIds: [
@@ -658,32 +662,58 @@ export const room30BogExitPerimeter: RoomDefinition = {
       'rs450_radiant_projector',
     ],
     gemIds: ['carnelian', 'titanite', 'spinel'],
-    equipmentDropChance: 0.65,
+    equipmentDropChance: 0.75,
   },
   routes: {
     N: { targetKeyCoord: '3,2', routeTotal: 0 },
     S: { targetKeyCoord: '4,0', routeTotal: 0 },
+    E: { targetKeyCoord: 'bog_raid_camp', routeTotal: 0 },
+    W: { targetKeyCoord: '0,1', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 3, ry: 0, startCx: 27, startCy: 40, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 3, ry: 0, startCx: 27, startCy: 31, chunksW: 4, chunksH: 3 },
   grid: [
-    '#######::::#######',
-    '#,,,..::::::..:::#',
-    '#,,P,::::::::,::P#',
-    '#,,,.~~~~~~..::::#',
-    '#,;;.~~~~~~.s#:::#',
-    '#:::..o......::::#',
-    '#:::.........::::#',
-    '#............#:::#',
-    '#,;;.~~~~~~..::::#',
-    '#,,P,~~W~~~.,P:::#',
-    '#,,,.#::::::#::::#',
-    '#,,,,#::::::#::::#',
-    '#######::::#######',
+    'PPPPPP,,,.::::.,PPPPPPPPPPPPPPPPPPP',
+    'PPP,,,....::::.,,,,PPP,,,,,,,,,,PPP',
+    'P,,,......::::...,,,PPPP,,,,C,,,PPP',
+    'P,,.......::::...,,,,,PP,,,,,,,,,PP',
+    'P,.....;;;::::...,,,,,PPPP,,,,,,,,P',
+    'P,...;;;~~~:::...,,,,,,,PPP,,,,,,,P',
+    'P,..;;~~~~~~::.....,,,,,,PPP,,,,,,P',
+    'P,.;;~~~~~~~::.........,,,PP,,,,,,P',
+    'P,.;;~~~~~~~::..........,,PPP,,,,,P',
+    'P,..;;~~~~~:::...........,,,,,,,,,,',
+    'P,...;;;~~~:::.....................',
+    'P,,...;;;~~:::.....................',
+    'P,,,...;;;;:::........,,,,,,,,,,,,,',
+    'P,,,,....;;:::..,,,,,,,,,,,,,,,,PPP',
+    '..........::::.,,::::,,,,:#:::,,,PP',
+    '..........::::.,,:#####,,::##:,,,PP',
+    '..........::::.,,:#:::::::::#:,,PPP',
+    '..........::::.,,:#:::::::::#:,,,PP',
+    '##;;......::::.,,:#:::::::::#:,,,PP',
+    '###;;.....::::.,,:#:::::::::#:,,PPP',
+    '####;;....:::::::::::::o::::#:,,PPP',
+    '#####;;...::::::::::::::::::#:,,,PP',
+    '######;;..::::.,,:#:::::::::#:,,PPP',
+    '#######;,.::::.,,:#::::::######PPPP',
+    '#######;,.::::.,,:#::::s::___:lC:PP',
+    '#######;,.::::.,,:#:::s::::::::,,PP',
+    '#######;,.::::.,,:#################',
   ],
+  cache: {
+    scrap: 32,
+    items: [
+      { itemId: 'grail_water', count: 1 },
+      { itemId: 'rusted_gate_key', count: 1 },
+    ],
+    toast: 'LOOTED GATE APPROACH CACHE: +32 SCRAP, GRAIL WATER & RUSTED GATE KEY',
+  },
 };
 
 /**
- * Canonical database definition for `room32BogDungeonCampfire` (`South Bog Path Waymarker`, id `'room_3_2_bog_dungeon_campfire'`, coord `"3,2"`, scope `'local'`, safety tier `'sanctuary'`).
+ * Canonical database definition for `room32BogDungeonCampfire` (`Old Cathedral Path`, id `'room_3_2_bog_dungeon_campfire'`, coord `"3,2"`, scope `'local'`, safety tier `'sanctuary'`).
+ * Flush `24×20` (`3×3` chunk) road directly South of Dropsite (`-3,0`) and North of Border Town Gate Approach (`3,0`).
+ * Houses a Wayfarer Lantern (`L` at `9,11`) and a hidden southeast ruined shrine cache (`lCl` at `19,17`).
  */
 export const room32BogDungeonCampfire: RoomDefinition = {
   id: 'room_3_2_bog_dungeon_campfire',
@@ -694,16 +724,16 @@ export const room32BogDungeonCampfire: RoomDefinition = {
   areaId: 'm00_the_bog',
   regionId: 'region_belldor_outskirts',
   biomeId: 'belldor_bog',
-  title: 'South Bog Path Waymarker',
-  bannerTitle: 'SOUTH BOG PATH · BORDER TOWN APPROACH',
-  landmarkLabel: 'SOUTH BOG LANE · NORTH: SPAWN · EAST: RAID CAMP · SOUTH: BORDER TOWN NORTH GATE',
-  cols: 18,
-  rows: 13,
+  title: 'Old Cathedral Path',
+  bannerTitle: 'OLD CATHEDRAL PATH · WAYFARER LANTERN CROSSING',
+  landmarkLabel: 'N: DROPSITE · S: BORDER TOWN GATE APPROACH · LANTERN CROSSROAD & RUINED ALCOVE',
+  cols: 24,
+  rows: 20,
   lighting: {
     safetyTier: 'sanctuary',
-    ambientDarkness: 0.42,
-    cornerShadowIntensity: 0.64,
-    playerVisionRadiusPx: 96,
+    ambientDarkness: 0.4,
+    cornerShadowIntensity: 0.6,
+    playerVisionRadiusPx: 98,
     ambientTintColor: '#f59e0b',
   },
   lootPool: {
@@ -720,23 +750,33 @@ export const room32BogDungeonCampfire: RoomDefinition = {
   routes: {
     N: { targetKeyCoord: '-3,0', routeTotal: 0 },
     S: { targetKeyCoord: '3,0', routeTotal: 0 },
-    E: { targetKeyCoord: 'bog_raid_camp', routeTotal: 0 },
-    W: { targetKeyCoord: '0,1', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 3, ry: 2, startCx: 27, startCy: 33, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 3, ry: 2, startCx: 27, startCy: 28, chunksW: 3, chunksH: 3 },
   grid: [
-    ',,,,,,..::::..,,,,',
-    ',,,P,::::::::,P,,,',
-    ',,..::::::::::..,,',
-    ',,..::::::P:::..,,',
-    ',,..:::L::::::..,,',
-    '::::::::::::::::::',
-    '::::::::::::::::::',
-    ',,..::::::::::..,,',
-    ',,..:::P::::::..,,',
-    ',,,P,::::::::,P,,,',
-    ',,,,..::::::..,,,,',
-    ',,,,,..::::..,,,,,',
-    ',,,,,,..::::..,,,,',
+    '########,,.::.,,########',
+    '######,,,.::::.,,#######',
+    '#####,,,,.::::.,,,######',
+    '####,,,,,.::::.,,,,#####',
+    '###,,,,,,.::::.,,,,PPPPP',
+    'PP,,,,,,,.::::.,,,,,PPPP',
+    'P,,,,,,,,.::::.,,,,,,PPP',
+    ',,,,,,,,,.::::.,,,,,,,,,',
+    '..........::::..,,,.....',
+    '..::..::::::::::,,..::..',
+    '....::::::::::::::...::.',
+    '.........L::::..........',
+    ',,,,,,,,,.::::.,,,,,,,,,',
+    'PPP,,PP,,.::::.,,PPPP,,P',
+    'PP,,,,PP,.::::.,PPP,,,,P',
+    'P,,,,,PP,.::::.,PP,,,,,P',
+    'P,,,,,PP,.::::.,PP,,,,,P',
+    'P,,,,,PP,.::::.,PPPlClPP',
+    'P,,,,PPP,.::::.,PPPPPPPP',
+    'PPPPPPPP,.::::.,PPPPPPPP',
   ],
+  cache: {
+    scrap: 28,
+    items: [{ itemId: 'demantoid_flask', count: 1 }],
+    toast: 'LOOTED CATHEDRAL PATH ALCOVE: +28 SCRAP & DEMANTOID FLASK',
+  },
 };

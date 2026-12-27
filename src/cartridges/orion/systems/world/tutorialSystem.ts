@@ -1635,8 +1635,8 @@ export function performDirectWorldInteraction(
               stop.room,
               stop.localX,
               stop.localY,
-              stop.room === '3,0' ? 20 : stop.room === '3,2' ? 18 : 16,
-              stop.room === '3,0' ? 15 : stop.room === '3,2' ? 13 : 12
+              stop.room === '3,0' ? 35 : stop.room === '3,2' ? 24 : 16,
+              stop.room === '3,0' ? 27 : stop.room === '3,2' ? 20 : 12
             );
 
       resetAetherFogGraph(rooms, state);
@@ -2081,8 +2081,8 @@ export function performDirectWorldInteraction(
         { room: '0,0', x: 128, y: 88, label: 'FIRST CAMPFIRE SANCTUARY' },
         { room: '0,-2', x: 128, y: 88, label: 'POE LANTERN CLEARING' },
         { room: '2,1', x: 320, y: 248, label: 'LADY OF THE LAKE ARENA (40x30)' },
-        { room: '3,0', x: 120, y: 96, label: 'MAIN BOG GATEHOUSE' },
-        { room: '3,2', x: 128, y: 88, label: 'BOG THRESHOLD CAMPFIRE & DUNGEON' },
+        { room: '3,0', x: 184, y: 200, label: 'BORDER TOWN GATE APPROACH' },
+        { room: '3,2', x: 184, y: 176, label: 'OLD CATHEDRAL PATH & LANTERN' },
         { room: '4,0', x: 312, y: 264, label: 'CAMELOT BORDER TOWN' },
       ];
       const nextIdx = Number(state.flags.cheat_warp_idx || 0) % warpTargets.length;
@@ -2094,8 +2094,8 @@ export function performDirectWorldInteraction(
           dest.room,
           dest.x,
           dest.y,
-          dest.room === '3,0' ? 20 : dest.room === '3,2' ? 18 : 16,
-          dest.room === '3,0' ? 15 : dest.room === '3,2' ? 13 : 12
+          dest.room === '3,0' ? 35 : dest.room === '3,2' ? 24 : 16,
+          dest.room === '3,0' ? 27 : dest.room === '3,2' ? 20 : 12
         );
         state.room = SUNKEN_BOG_EXPANSE_ROOM_ID;
         state.rx = bogPlacement.rx;

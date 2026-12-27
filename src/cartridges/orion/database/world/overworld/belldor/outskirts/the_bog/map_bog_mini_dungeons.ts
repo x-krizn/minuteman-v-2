@@ -2077,7 +2077,9 @@ export const roomBogSupplyCamp: RoomDefinition = {
 };
 
 /**
- * Canonical database definition for `roomBogRaidCamp` (`Orc Forward Raid Camp`, coord `"bog_raid_camp"`).
+ * Canonical database definition for `roomBogRaidCamp` (`Forward Raid Camp`, coord `"bog_raid_camp"`).
+ * Flush `35×23` (`4×3` chunk) fortified orc raid camp directly East of Border Town Gate Approach (`3,0`) on shared top row `offsetRow = 0`.
+ * Links West (rows `9–12`) to `3,0`, East (rows `9–11`) to Mire Escarpment Overlook (`bog_overlook`), and South (`;;;;` rows `22`, cols `3–6`) to East Ravine Overlook (`bog_orc_p1`).
  */
 export const roomBogRaidCamp: RoomDefinition = {
   id: 'room_bog_raid_camp',
@@ -2088,42 +2090,62 @@ export const roomBogRaidCamp: RoomDefinition = {
   areaId: 'm00_the_bog',
   regionId: 'region_belldor_outskirts',
   biomeId: 'belldor_bog',
-  title: 'Orc Forward Raid Camp',
-  bannerTitle: 'ORC FORWARD RAID CAMP · SOUTH BOG STAGING GROUND',
-  landmarkLabel: 'STAGING PALISADE & PLUNDER PILE (WEST TO BOG LANE · SOUTH TO RAVINE)',
-  cols: 16,
-  rows: 12,
+  title: 'Forward Raid Camp',
+  bannerTitle: 'FORWARD RAID CAMP · ORC STRONGHOLD',
+  landmarkLabel: 'W: BORDER TOWN GATE APPROACH · E: OVERLOOK · S: EAST RAVINE OVERLOOK',
+  cols: 35,
+  rows: 23,
   lighting: {
     safetyTier: 'hazard',
-    ambientDarkness: 0.48,
-    cornerShadowIntensity: 0.68,
+    ambientDarkness: 0.5,
+    cornerShadowIntensity: 0.72,
     playerVisionRadiusPx: 84,
   },
   enemySpawnTypes: { o: 'orc_warrior', s: 'orc_scout' },
+  lootPool: {
+    equipmentIds: ['m350_mauler', 's2_turbine_khopesh', 'aegis_charge_buckler', 'sv12_viper'],
+    gemIds: ['hematite', 'spinel', 'titanite'],
+    equipmentDropChance: 0.8,
+  },
   routes: {
-    W: { targetKeyCoord: '3,2', routeTotal: 0 },
+    W: { targetKeyCoord: '3,0', routeTotal: 0 },
     E: { targetKeyCoord: 'bog_overlook', routeTotal: 0 },
     S: { targetKeyCoord: 'bog_orc_p1', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 4, ry: 4, startCx: 32, startCy: 33, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 4, ry: 4, startCx: 31, startCy: 31, chunksW: 4, chunksH: 3 },
   grid: [
-    ',,,,~~~~~~~~,,,,',
-    ',,P,~~~##~~~,P,,',
-    ',,~~..o::C..~~,,',
-    ',,~~..::::..~~,,',
-    ',,..::P::P::..,,',
-    '::::::::::::..,,',
-    '::::::::::::..,,',
-    ',,..::P::P::..,,',
-    ',,~~.s::::..~~,,',
-    ',,,P..::::..P,,,',
-    ',,,,,.::::.,,,,,',
-    ',,,,,.::::.,,,,,',
+    '######################;;;;~~~;;;;##',
+    '#;;;;;;;;;s;;;;;;;o;;;;;;~~~~~;;;##',
+    '#;;;PPPPPPPPP;;;s;;;;;~~~~~~;;;;;##',
+    '#;;s;;;;;;lPP;;;;;;;~~~~~~;;;;;;;##',
+    '#;;;;;;;;;;PP;;;;;;#~~~~~#;;;;;;;##',
+    '#;;;PP;;;;;;P;;;;;;;#___#;;;;;;;;##',
+    '#;o;PP;;;;;;P;;;;;;;;###;;;;;;;;;##',
+    '#;;;P;;;o;;;;;;;;s;;;;;;;;;;;;;,,##',
+    '#;;;PP;;;;;;PPP;;;;;;;;;;;;;;,,,,##',
+    '..;,_P;;;;;;PP;;;;;;;;;;;;;;;......',
+    '.;;,_P;;;;;;P;;;;;;;;;;;;;.........',
+    '..,,PP;;;o;;;;;;s;;;;;;;;;;;;,,,,##',
+    ',,;,P;;;;;;;;;;;;;;;;;#;;;;;;;,,,##',
+    '#,..PP;;;;;PPP;;;;;;;;;;;;;#;,,,,##',
+    '#.;;PP;;;;;;lP;;;;;;;;;;;;;,,,,,,##',
+    '#;;;P;;;;;;;PP;;;;;#;;,,s,,,P,,,,##',
+    '#;o;PP;;;;;PP;;;;;;;;;,,,,,,,,,,,##',
+    '#;;;;;;;;;;PP;;;;;;;;,,,,,,s,,P,,##',
+    '#;;s;;;;;;PPC;;;,,,,,,,P,,,,,,,,,##',
+    '#;;;PPPPPPPPP;;;;,,s,,,,,,,,,,,,,##',
+    '#;;;;;;o;;;;;;;,,,,,P,,,,,,,P,,,,##',
+    '#;;;;;;;;o;;;,,,,,,,,,,,,,,,,,,####',
+    '###;;;;############################',
   ],
   cache: {
-    scrap: 26,
-    items: [{ itemId: 'demantoid_flask', count: 1 }],
-    toast: 'LOOTED ORC RAID CAMP: +26 SCRAP & DEMANTOID FLASK',
+    scrap: 38,
+    items: [
+      { itemId: 'demantoid_flask', count: 1 },
+      { itemId: 'dungeon_key', count: 1 },
+      { itemId: 'orc_war_paint', count: 1 },
+    ],
+    toast: 'LOOTED FORWARD RAID CAMP: +38 SCRAP, DEMANTOID FLASK, CAMP KEY & ORC WAR PAINT',
   },
 };
 

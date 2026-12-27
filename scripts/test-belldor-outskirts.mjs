@@ -1918,6 +1918,135 @@ describe('Bog Opening Sequence, Poe % Veil, Campsite Progression, Sir Bedivere B
   });
 });
 
+describe('Path to Border Town (Old Cathedral Path 3,2 · Gate Approach 3,0 · Forward Raid Camp)', () => {
+  it('verifies verbatim grids, flush road/clearing seams, Rusted Gate alignment, orc garrisons, and chest rewards', () => {
+    const pathRoom = roomLoaderMod.ROOM_REGISTRY['3,2'];
+    const gateRoom = roomLoaderMod.ROOM_REGISTRY['3,0'];
+    const campRoom = roomLoaderMod.ROOM_REGISTRY['bog_raid_camp'];
+
+    assert.ok(pathRoom && gateRoom && campRoom, 'All 3 Path to Border Town rooms must exist');
+    assert.equal(pathRoom.cols, 24);
+    assert.equal(pathRoom.rows, 20);
+    assert.equal(gateRoom.cols, 35);
+    assert.equal(gateRoom.rows, 27);
+    assert.equal(campRoom.cols, 35);
+    assert.equal(campRoom.rows, 23);
+
+    for (const [label, r] of [
+      ['3,2', pathRoom],
+      ['3,0', gateRoom],
+      ['bog_raid_camp', campRoom],
+    ]) {
+      assert.equal(r.grid.length, r.rows, `${label} row count mismatch`);
+      for (let y = 0; y < r.rows; y++) {
+        assert.equal(r.grid[y].length, r.cols, `${label} row ${y} width mismatch`);
+      }
+    }
+
+    // Verify exact enemy & prop counts
+    const countChar = (grid, ch) =>
+      grid.reduce((sum, row) => sum + row.split('').filter((c) => c === ch).length, 0);
+    assert.equal(countChar(pathRoom.grid, 'L'), 1, '3,2 must have 1 Wayfarer Lantern L');
+    assert.equal(countChar(pathRoom.grid, 'l'), 2, '3,2 must have 2 small lanterns flanking cache');
+    assert.equal(countChar(pathRoom.grid, 'C'), 1, '3,2 must have 1 supply cache');
+    assert.equal(countChar(gateRoom.grid, 'C'), 2, '3,0 must have 2 supply caches');
+    assert.equal(countChar(gateRoom.grid, 'o'), 1, '3,0 must have 1 Orc Warrior');
+    assert.equal(countChar(gateRoom.grid, 's'), 2, '3,0 must have 2 Orc Scouts');
+    assert.equal(countChar(gateRoom.grid, '_'), 3, '3,0 must have 3-tile chasm gap');
+    assert.equal(countChar(campRoom.grid, 'o'), 7, 'bog_raid_camp must have 7 Orc Warriors');
+    assert.equal(countChar(campRoom.grid, 's'), 9, 'bog_raid_camp must have 9 Orc Scouts');
+    assert.equal(countChar(campRoom.grid, 'l'), 2, 'bog_raid_camp must have 2 small lanterns');
+    assert.equal(countChar(campRoom.grid, 'C'), 1, 'bog_raid_camp must have 1 supply cache');
+    assert.equal(countChar(campRoom.grid, '_'), 5, 'bog_raid_camp must have 5 pitfall tiles');
+
+    // Verify orc spawn mappings & key chest rewards
+    assert.equal(gateRoom.enemySpawnTypes?.o, 'orc_warrior');
+    assert.equal(gateRoom.enemySpawnTypes?.s, 'orc_scout');
+    assert.equal(campRoom.enemySpawnTypes?.o, 'orc_warrior');
+    assert.equal(campRoom.enemySpawnTypes?.s, 'orc_scout');
+    assert.ok(
+      gateRoom.cache?.items?.some((it) => it.itemId === 'rusted_gate_key'),
+      '3,0 cache must grant a backup rusted_gate_key'
+    );
+    assert.ok(
+      campRoom.cache?.items?.some((it) => it.itemId === 'dungeon_key'),
+      'bog_raid_camp cache must grant a camp/dungeon key'
+    );
+
+    // Stream the full south spine + raid camp onto the Unified Bog grid and verify seams & Rusted Gate
+    const state = playerSysMod.createInitialOrionState();
+    state.room = constantsMod.SUNKEN_BOG_EXPANSE_ROOM_ID;
+    const rooms = {
+      [constantsMod.SUNKEN_BOG_EXPANSE_ROOM_ID]: [...roomLoaderMod.ROOM_REGISTRY[constantsMod.SUNKEN_BOG_EXPANSE_ROOM_ID].grid],
+    };
+    const pDrop = constantsMod.getUnifiedBogRoomPlacement('-3,0');
+    const pPath = constantsMod.getUnifiedBogRoomPlacement('3,2');
+    const pGate = constantsMod.getUnifiedBogRoomPlacement('3,0');
+    const pCamp = constantsMod.getUnifiedBogRoomPlacement('bog_raid_camp');
+    assert.equal(pDrop.startCx, 27);
+    assert.equal(pPath.startCx, 27);
+    assert.equal(pPath.startCy, 28);
+    assert.equal(pGate.startCx, 27);
+    assert.equal(pGate.startCy, 31);
+    assert.equal(pCamp.startCx, 31);
+    assert.equal(pCamp.startCy, 31);
+
+    for (let cy = 25; cy <= 33; cy++) {
+      for (let cx = 27; cx <= 34; cx++) {
+        state.x = cx * constantsMod.CHUNK_W_PX + 48;
+        state.y = cy * constantsMod.CHUNK_H_PX + 48;
+        chunkStreamMod.updateChunkedRoomStreaming(rooms, state, true);
+      }
+    }
+    const grid = rooms[constantsMod.SUNKEN_BOG_EXPANSE_ROOM_ID];
+
+    // Main vertical road spine must align on world cols 283..286 from Dropsite south edge through Gate Approach south gate
+    const pathNorthExpected = ['.', ':', ':', '.'];
+    for (let i = 0; i < 4; i++) {
+      const c = 283 + i;
+      assert.equal(grid[27 * 9 + 8][c], '.', `Dropsite south edge col ${c} must be '.'`);
+      assert.equal(
+        grid[28 * 9][c],
+        pathNorthExpected[i],
+        `Old Cathedral Path north seam col ${c} must match verbatim '.::.'`
+      );
+      assert.equal(grid[30 * 9 + 8][c], ':', `Old Cathedral Path south seam col ${c} must be ':'`);
+      assert.equal(grid[31 * 9][c], ':', `Gate Approach north seam col ${c} must be ':'`);
+      assert.equal(grid[33 * 9 + 8][c], 'G', `Gate Approach south exit col ${c} must be Rusted Gate 'G'`);
+    }
+
+    // East/West open clearing seam between Gate Approach (3,0) and Forward Raid Camp on rows 9..12 (world rows 31*9 + 9..12)
+    for (let r = 9; r <= 12; r++) {
+      const gy = 31 * 9 + r;
+      const westSide = grid[gy][31 * 10 - 1];
+      const eastSide = grid[gy][31 * 10];
+      assert.ok(
+        (westSide === '.' || westSide === ',') && (eastSide === '.' || eastSide === ','),
+        `Row ${r} seam between 3,0 and bog_raid_camp must be walkable (got '${westSide}' | '${eastSide}')`
+      );
+    }
+
+    // Verify ZERO chunk overlaps across all Unified Bog room placements
+    const all = constantsMod.UNIFIED_BOG_ROOM_PLACEMENTS;
+    for (let i = 0; i < all.length; i++) {
+      for (let j = i + 1; j < all.length; j++) {
+        const a = all[i];
+        const b = all[j];
+        const overlaps =
+          a.startCx < b.startCx + b.chunksW &&
+          a.startCx + a.chunksW > b.startCx &&
+          a.startCy < b.startCy + b.chunksH &&
+          a.startCy + a.chunksH > b.startCy;
+        assert.equal(
+          overlaps,
+          false,
+          `Chunk overlap detected between ${a.roomCoord} and ${b.roomCoord}`
+        );
+      }
+    }
+  });
+});
+
 
 
 

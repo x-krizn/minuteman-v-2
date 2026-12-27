@@ -648,13 +648,13 @@ export function resolveChronicleFieldNotes(
 
     case '3,2': {
       const deeds = [
-        'You crossed the South Bog Path Waymarker along the southern causeway linking the Crash Dropsite to the Border Town approach.',
+        'You crossed the Old Cathedral Path leading south from the Crash Dropsite toward the Border Town Gate Approach.',
       ];
       const clues = [
-        'Kindling the Wayfarer Lantern here illuminates the entire waymarker clearing on your local mini-map across rests and fog shifts.',
+        'Kindling the Wayfarer Lantern beside the crossroads illuminates the entire path on your local mini-map, while a pair of small lanterns mark a hidden ruined alcove to the southeast.',
       ];
       return {
-        statusNote: 'South Bog Waymarker',
+        statusNote: 'Old Cathedral Path',
         recordedDeeds: deeds,
         atmosphericClues: clues,
       };

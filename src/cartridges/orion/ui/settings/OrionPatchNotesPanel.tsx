@@ -15,6 +15,7 @@ export interface OrionPatchNotesPanelProps {
 }
 
 type PatchNotesSectionId =
+  | 'v225'
   | 'v224'
   | 'v223'
   | 'v222'
@@ -34,6 +35,27 @@ interface PatchBullet {
   summary: string;
   metricTag: string;
 }
+
+const V225_PATCH_ITEMS: PatchBullet[] = [
+  {
+    title: 'Path to Border Town Overhaul (3-Zone South Spine)',
+    metricTag: '66 UNIFIED ROOMS · OLD CATHEDRAL PATH · RAID CAMP',
+    summary:
+      'Replaced the southern Dropsite spine with three new seamless areas: Old Cathedral Path (3,2 · 24×20) featuring a crossroads Wayfarer Lantern and ruined alcove cache, Border Town Gate Approach (3,0 · 35×27) carrying orc patrols, a fortified chasm house, and a backup Rusted Gate Key leading to the locked Border Town gate (4,0), and Forward Raid Camp (bog_raid_camp · 35×23) with a northern corrosive moat, 16 orc raiders, and a palisaded supply cache (dungeon_key) linking east to Mire Escarpment Overlook and south into East Ravine.',
+  },
+  {
+    title: 'Sir Bedivere Cataphract Overhaul & 16-Frame Animated Sprites',
+    metricTag: '2×200 HP · 1.40× PHASE 2 · 4-TIER INSTANCE',
+    summary:
+      'Rebuilt Sir Bedivere across overworld Bedivere’s Clearing (1,-1) and the isolated bedivere_instance trial arena as a true two-bar (200+200 HP) Camelot Cataphract wielding HL-310 Sarissa Pike, Knightly Heater Shield (upgraded to TI-400 Aegis Scutum on Hard Lv 25), and TI-350 Radiant Corona with 16-frame 4-facing walk/neutral animations. Exhausting Bar 1 drops his physical shield and escalates to a 1.40× tempo two-handed Phase 2; Hard Lv 25 adds full 25 feats, Over-Torque Heat (+30% DR vent), and 2.V1 Unfaltering. Campsite (0,0) supply cache C keeps its classic heirloom kit.',
+  },
+  {
+    title: 'Dead-Code Pruning, Doc Consolidation & GitHub Release Parity',
+    metricTag: 'SAVE-SAFE PRUNE · SINGLE SPEC · v2.2.5 READY',
+    summary:
+      'Pruned confirmed unused non-glob exports and stale symbols across Project Orion while preserving every backward-compatible save migration, legacy alias resolver, and import.meta.glob entity. Folded the standalone Bog Sequence & Bedivere spec into Orion’s canonical documentation (removing the duplicate), synchronized README, Field Manual, wiki index, and codebase audit baselines to v2.2.5, and passed full type-check, production build, wiki indexing, and automated test suites.',
+  },
+];
 
 const V224_PATCH_ITEMS: PatchBullet[] = [
   {
@@ -414,12 +436,14 @@ const TESTER_GUIDE_ITEMS: PatchBullet[] = [
  * Renders the player-facing Patch Notes & Tester Briefing panel inside the Title Menu and Pause Menu. Supports the React overlay HUD.
  */
 export const OrionPatchNotesPanel: React.FC<OrionPatchNotesPanelProps> = ({ onBack }) => {
-  const [activeTab, setActiveTab] = useState<PatchNotesSectionId>('v224');
+  const [activeTab, setActiveTab] = useState<PatchNotesSectionId>('v225');
 
   const items =
-    activeTab === 'v224'
-      ? V224_PATCH_ITEMS
-      : activeTab === 'v223'
+    activeTab === 'v225'
+      ? V225_PATCH_ITEMS
+      : activeTab === 'v224'
+        ? V224_PATCH_ITEMS
+        : activeTab === 'v223'
         ? V223_PATCH_ITEMS
         : activeTab === 'v222'
           ? V222_PATCH_ITEMS
@@ -452,11 +476,25 @@ export const OrionPatchNotesPanel: React.FC<OrionPatchNotesPanelProps> = ({ onBa
             PROJECT ORION — PATCH NOTES &amp; TESTER BRIEFING
           </div>
           <div className="text-[9px] text-[#94a3b8]">
-            Build {ORION_BUILD_LABEL} Belldor Outskirts Realignment, Guard Raids &amp; Orc BFS AI · Player-Facing Overview
+            Build {ORION_BUILD_LABEL} Path to Border Town, Sir Bedivere Overhaul &amp; Release Grooming · Player-Facing Overview
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-1">
+          <button
+            type="button"
+            onClick={() => {
+              soundSystem.playSelect();
+              setActiveTab('v225');
+            }}
+            className={`px-2 py-1 rounded-xs text-[9px] font-bold border cursor-pointer transition-colors whitespace-nowrap ${
+              activeTab === 'v225'
+                ? 'bg-[#78350f] text-[#fde68a] border-[#f59e0b]'
+                : 'bg-[#090d16] text-[#94a3b8] border-[#1e293b] hover:border-[#475569]'
+            }`}
+          >
+            v2.2.5 Path &amp; Bedivere
+          </button>
           <button
             type="button"
             onClick={() => {

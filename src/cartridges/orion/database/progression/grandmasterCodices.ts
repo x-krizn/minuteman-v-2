@@ -1289,18 +1289,6 @@ export const GRANDMASTER_CAPSTONE_LIST: GrandmasterCapstoneDefinition[] = [
 ];
 
 /**
- * Lookup dictionary of Grandmaster Capstones (`G-01`..`G-18`) keyed by Grandmaster `featId` and node code (`'G-01'`..`'G-18'`).
- */
-export const GRANDMASTER_CAPSTONE_BY_ID: Record<string, GrandmasterCapstoneDefinition> = (() => {
-  const map: Record<string, GrandmasterCapstoneDefinition> = {};
-  for (const gm of GRANDMASTER_CAPSTONE_LIST) {
-    map[gm.featId] = gm;
-    map[gm.nodeCode] = gm;
-  }
-  return map;
-})();
-
-/**
  * Lookup dictionary of Grandmaster Capstones keyed by their paired Tier IV Specialist `featId`.
  */
 export const GRANDMASTER_BY_SPECIALIST_FEAT_ID: Record<

@@ -74,9 +74,6 @@ export interface FramePlatingDefinition {
   };
 }
 
-/** Backward-compatible type alias */
-export type CoreplateDefinition = FramePlatingDefinition;
-
 /**
  * Canonical 10 Core Frame Platings (`slot: 'plating'` · `3G` Each — Exterior Armor & Gem Socketing Spec §3.1).
  * Note: The 6 deprecated core-only variant IDs (`hw_plating_reactive`, `hw_plating_hardened`, `hw_plating_layered`,

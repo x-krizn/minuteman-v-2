@@ -327,4 +327,4 @@ Known interactions with existing documentation [P1]:
 ---
 
 *INERTIA_SYSTEM.md (`inertia-v0.md`) | Project Orion internal documentation*
-*Version 0.2 — Synced with live `v2.2.4` `systems/inertiaSystem.ts` constants (`INERTIA_CONSTANTS`), 5-band grounded Knockdown model, Shield/Ranged displacement damping, Stability derivation, complete `resolveEnemyInertiaProfile()` matrix (including all three `24×24` boss-variant Camelot Knight archetypes), and active weapon/enemy schema fields.*
+*Version 0.2 — Synced with live `v2.2.5` `systems/inertiaSystem.ts` constants (`INERTIA_CONSTANTS`), 5-band grounded Knockdown model, Shield/Ranged displacement damping, Stability derivation, complete `resolveEnemyInertiaProfile()` matrix (including all three `24×24` boss-variant Camelot Knight archetypes), and active weapon/enemy schema fields.*

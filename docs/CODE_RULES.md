@@ -146,12 +146,12 @@ Code is code. **Sections 1 to 8 apply identically to all three areas.** Orion-on
 
 ## 9. BASELINE
 
-*Measured 2026-12-23 (re-measured for `v2.2.4` / `CODE_RULES v0.7` audit). Re-measure after major refactors.*
+*Measured 2026-12-27 (Orion column re-measured for `v2.2.5` release audit; Minuteman/Knight unchanged from 2026-12-23). Re-measure after major refactors.*
 
 | Check | Minuteman | Knight | Orion |
 |---|---|---|---|
-| `.ts` / `.tsx` files | 28 | 88 | 219 |
-| License header present | 28 of 28 | 88 of 88 | 219 of 219 |
+| `.ts` / `.tsx` files | 28 | 88 | 235 |
+| License header present | 28 of 28 | 88 of 88 | 235 of 235 |
 | `any`, `@ts-ignore`, `@ts-expect-error`, `TODO`, `FIXME` | 0 | 0 | 0 |
 | Network calls (`fetch`, XHR, WebSocket, `http(s)://`) | 0 | 0 | 0 |
 | Exports with no JSDoc block immediately above | 0 of 95 | 3 of 219 | 0 of 2,009 |
@@ -159,7 +159,7 @@ Code is code. **Sections 1 to 8 apply identically to all three areas.** Orion-on
 | `setTimeout` / `clearTimeout` | 1 / 1 | 3 / 6 | 7 / 10 |
 | `requestAnimationFrame` / `cancelAnimationFrame` (call sites) | 6 / 2 (two self-rescheduling loops, one cancel each) | 0 / 0 | 3 / 3 |
 | Files over 1,000 lines | 0 | 0 | 39 |
-| `import.meta.glob` uses | 0 | 15 | 17 |
+| `import.meta.glob` uses | 0 | 15 | 18 |
 | Import statements leaving the area | 3 into cartridges (below) | 12 into Minuteman | 54 into Minuteman |
 | Imports of another cartridge | n/a | 0 | 0 |
 | `[ORION-ANCHOR: …]` comments in code | 0 | 0 | 24 |

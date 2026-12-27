@@ -85,8 +85,8 @@ const BOG_LOCAL_WAYGATE_STOPS = [
     id: 'wg_bog_first_campfire',
     name: 'First Campfire Sanctuary Conduit',
     room: '0,0',
-    localX: 128,
-    localY: 88,
+    localX: 184,
+    localY: 248,
     areaName: 'M00 The Bog (Central Clearing)',
   },
   {
@@ -165,12 +165,28 @@ export const SatchelWorldTab: React.FC<SatchelWorldTabProps> = ({
     }
     const placement = getUnifiedBogRoomPlacement(stop.room);
     if (!placement) return;
+    const stopCols =
+      stop.room === '3,0'
+        ? 35
+        : stop.room === '0,0' || stop.room === '3,2' || stop.room === '-3,0'
+          ? 24
+          : 16;
+    const stopRows =
+      stop.room === '3,0'
+        ? 27
+        : stop.room === '-3,0'
+          ? 24
+          : stop.room === '3,2'
+            ? 20
+            : stop.room === '0,0'
+              ? 19
+              : 12;
     const unifiedPos = convertBogRoomPosToUnifiedPx(
       stop.room,
       stop.localX,
       stop.localY,
-      stop.room === '3,0' ? 20 : 16,
-      stop.room === '3,0' ? 15 : 12
+      stopCols,
+      stopRows
     );
 
     resetAetherFogGraph(rooms, state);

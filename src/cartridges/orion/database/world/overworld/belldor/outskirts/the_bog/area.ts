@@ -42,8 +42,8 @@ export const m00TheBogArea: AreaWikiDefinition = {
     areaId: 'm00_the_bog',
     mapId: 'map_bog_drop_zone',
     room: '0,0',
-    x: 128,
-    y: 88,
+    x: 184,
+    y: 248,
     lore: 'First sheltered campfire clearing directly East of the Dropsite; resting here a second time draws The Poe into the firelight.',
   },
   lootPool: {

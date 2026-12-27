@@ -2027,12 +2027,37 @@ export function fastTravelToWaystation(
   } else {
     spawnRoomEnemies(rooms, state);
   }
+  let pinTx = Math.floor(state.x / TILE_SIZE);
+  let pinTy = Math.floor(state.y / TILE_SIZE);
+  if (bogPlacement) {
+    const authoredGrid =
+      ROOM_REGISTRY[bogPlacement.roomCoord]?.grid ||
+      ORION_TUTORIAL_ROOMS[bogPlacement.roomCoord];
+    if (authoredGrid) {
+      const dim = getRoomDimensions(authoredGrid);
+      outer: for (let r = 0; r < authoredGrid.length; r++) {
+        const c = authoredGrid[r].indexOf('A');
+        if (c !== -1) {
+          const hearthPx = convertBogRoomPosToUnifiedPx(
+            bogPlacement.roomCoord,
+            c * TILE_SIZE + 8,
+            r * TILE_SIZE + 8,
+            dim.cols,
+            dim.rows
+          );
+          pinTx = Math.floor(hearthPx.x / TILE_SIZE);
+          pinTy = Math.floor(hearthPx.y / TILE_SIZE);
+          break outer;
+        }
+      }
+    }
+  }
   recordLitCampfirePin(
     state,
     state.room,
     bogPlacement ? bogPlacement.roomCoord : state.room,
-    Math.floor(state.x / TILE_SIZE),
-    Math.floor(state.y / TILE_SIZE)
+    pinTx,
+    pinTy
   );
   soundSystem.playPowerup();
   const msg = `ÆTHER WAYSTATION TRANSIT -> ${ws.name.toUpperCase()} · FRAME REPAIRED`;

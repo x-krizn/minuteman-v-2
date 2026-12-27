@@ -1618,16 +1618,20 @@ export function performDirectWorldInteraction(
       }
 
       const bogWaygateStops = [
-        { room: '0,0', localX: 128, localY: 88, label: 'FIRST CAMPFIRE SANCTUARY [0,0]' },
+        { room: '0,0', localX: 184, localY: 248, label: 'FIRST CAMPFIRE SANCTUARY [0,0]' },
         { room: '0,-2', localX: 128, localY: 88, label: 'POE LANTERN CLEARING [0,-2]' },
-        { room: '3,0', localX: 120, localY: 96, label: 'MAIN BOG EXIT GATE [3,0]' },
-        { room: '3,2', localX: 128, localY: 88, label: 'BOG THRESHOLD CAMPFIRE & DUNGEON [3,2]' },
+        { room: '3,0', localX: 184, localY: 200, label: 'BORDER TOWN GATE APPROACH [3,0]' },
+        { room: '3,2', localX: 184, localY: 176, label: 'OLD CATHEDRAL PATH [3,2]' },
         { room: '-3,0', localX: 200, localY: 200, label: 'DROPSITE CLEARING [-3,0]' },
       ];
       const nextStopIdx = Number(state.flags.bog_waygate_idx || 0) % bogWaygateStops.length;
       state.flags.bog_waygate_idx = nextStopIdx + 1;
       const stop = bogWaygateStops[nextStopIdx];
       const placement = getUnifiedBogRoomPlacement(stop.room)!;
+      const stopCols =
+        stop.room === '3,0' ? 35 : stop.room === '3,2' || stop.room === '0,0' ? 24 : 16;
+      const stopRows =
+        stop.room === '3,0' ? 27 : stop.room === '3,2' ? 20 : stop.room === '0,0' ? 19 : 12;
       const unifiedPos =
         stop.room === '-3,0'
           ? getBogStartingClearingSpawnPx()
@@ -1635,8 +1639,8 @@ export function performDirectWorldInteraction(
               stop.room,
               stop.localX,
               stop.localY,
-              stop.room === '3,0' ? 35 : stop.room === '3,2' ? 24 : 16,
-              stop.room === '3,0' ? 27 : stop.room === '3,2' ? 20 : 12
+              stopCols,
+              stopRows
             );
 
       resetAetherFogGraph(rooms, state);
@@ -2078,7 +2082,7 @@ export function performDirectWorldInteraction(
   if (facingTile === '!' || currentTile === '!') {
     if (state.room === '-4,0') {
       const warpTargets = [
-        { room: '0,0', x: 128, y: 88, label: 'FIRST CAMPFIRE SANCTUARY' },
+        { room: '0,0', x: 184, y: 248, label: 'FIRST CAMPFIRE SANCTUARY' },
         { room: '0,-2', x: 128, y: 88, label: 'POE LANTERN CLEARING' },
         { room: '2,1', x: 320, y: 248, label: 'LADY OF THE LAKE ARENA (40x30)' },
         { room: '3,0', x: 184, y: 200, label: 'BORDER TOWN GATE APPROACH' },
@@ -2090,12 +2094,16 @@ export function performDirectWorldInteraction(
       const dest = warpTargets[nextIdx];
       const bogPlacement = getUnifiedBogRoomPlacement(dest.room);
       if (bogPlacement) {
+        const destCols =
+          dest.room === '3,0' ? 35 : dest.room === '3,2' || dest.room === '0,0' ? 24 : 16;
+        const destRows =
+          dest.room === '3,0' ? 27 : dest.room === '3,2' ? 20 : dest.room === '0,0' ? 19 : 12;
         const unifiedPos = convertBogRoomPosToUnifiedPx(
           dest.room,
           dest.x,
           dest.y,
-          dest.room === '3,0' ? 35 : dest.room === '3,2' ? 24 : 16,
-          dest.room === '3,0' ? 27 : dest.room === '3,2' ? 20 : 12
+          destCols,
+          destRows
         );
         state.room = SUNKEN_BOG_EXPANSE_ROOM_ID;
         state.rx = bogPlacement.rx;

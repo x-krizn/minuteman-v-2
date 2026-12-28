@@ -1,6 +1,6 @@
 # PROJECT ORION — EQUIPMENT & FEATS
 
-## 1. WEAPONS (`131 REGISTERED WEAPONS` = `72 CUSTOMIZABLE` + `9 FIELD LEGACY` + `44 UNIQUE MAGITECH PURIST RELICS` + `6 LEGENDARY FOLKLORE ARTIFACTS`)
+## 1. WEAPONS (`133 REGISTERED WEAPONS` = `72 CUSTOMIZABLE` + `9 FIELD LEGACY` + `44 MAGITECH PURIST` + `2 BEDIVERE HEIRLOOM UNIQUES` + `6 LEGENDARY FOLKLORE ARTIFACTS`)
 
 ### 1A. Eight Broad Weapon Classes, Nine Shared Functional Types & Three Subtypes (`LOCKED`)
 All weapons in Project Orion are classified into **8 broad Weapon Classes** (`WeaponCategory`), each containing **9 shared Functional Weapon Types** (`WEAPON_FUNCTIONAL_TYPES_BY_CATEGORY`). **Custom**, **Magitech**, and **Legendary** weapons all share the same functional weapon classes (for example, `S-2 Turbine Khopesh` is a `Magitech` subtype and `Knives of the Lake of Fire` is a `Legendary` subtype of `Khopesh` under `Blades: Curved`, alongside the `Custom` `Khopesh`):
@@ -14,7 +14,7 @@ All weapons in Project Orion are classified into **8 broad Weapon Classes** (`We
 8. **`Carriers & Munitions`** (`Bandolier` .. `Pangao` + `N-20 Rotary Bandolier`, `N-12 Plumbata Pod`, `M-10 Bodkin Quiver`, `VX-15 Ghost Yebira`, `LN-1200 Avalanche`, `LG-950 Tomahawk`)
 
 - **`Custom` Subtype (`weaponTier: 'customizable'` — `72` Archetypes + `9` Starting-Kit Field Legacy Weapons = `81` Total)**: Requisitioned at the **Cyclopean Custom Outfitter (`cyclopse_vendor_custom`)**—or via the unified 4-tab **Cyclopean Forge Anvil (`F`)**—inside **The Forge** in Camelot Border Town (`4,0`) or The Artisan Bailey (`6,-1`) for `25` (`Light`), `35` (`Medium`), or `45` (`Heavy`) Scrap (`+25%` surcharge in `4,0` if carrying Bedivere's stolen Signet Ring without raid victory). Feature **3 Non-Sequential Component Slots** (`CONTACT`, `DELIVERY`, `REGULATION`) in the portable Satchel Armory Field Maintenance Rig, with nested gem sockets on each installed component (`1G` on Crafted components synthesized at the **Cyclopean Master Crafter `cyclopse_vendor_crafting`**, `1–3G` on Looted field salvage) across the **`65` Bespoke Weapon Components (`33 Crafted` + `32 Looted`)**.
-- **`Magitech` Subtype (`weaponTier: 'unique'` — `44` Unique Magitech Purist Relics)**: Requisitioned at the **Cyclopean Magitech Artificer (`cyclopse_vendor_magitech`)**—or via the unified 4-tab **Cyclopean Forge Anvil (`F`)**—inside **The Forge** in Camelot Border Town (`4,0`) or The Artisan Bailey (`6,-1`) (which also hosts the **`10:1` Gemstone Transmutation Crucible** and the `47` `mech_unique_tech` internal sub-systems). Dissolved into the 8 Weapon Classes and their shared Functional Weapon Types while keeping their canonical manufacturer designations and preserved legacy epithets (*"the Siegebreaker"*, *"this hallowed scepter"*, *"Grace Edge"*, *"the Aegis Charge Buckler"*); governed by **Four Hardware Architecture Tiers (`0–3` Open Physical Component Mounts + `1G` Dedicated Factory Resonance Gem Socket)** and **Purist Resonance Passives** paired with the **`18` Tier IV Specialist Codices (`S-01..S-18`)** and **5 Core-Chain Apex Relics (`C-03`, `C-04`, `C-10`, `C-14`, `C-18`)**.
+- **`Magitech` & Heirloom Unique Subtype (`weaponTier: 'unique'` — `44` Unique Magitech Purist Relics + `2` Bedivere Heirloom Uniques = `46` Total)**: Requisitioned at the **Cyclopean Magitech Artificer (`cyclopse_vendor_magitech`)**—or via the unified 4-tab **Cyclopean Forge Anvil (`F`)**—inside **The Forge** in Camelot Border Town (`4,0`) or The Artisan Bailey (`6,-1`) (which also hosts the **`10:1` Gemstone Transmutation Crucible** and the `47` `mech_unique_tech` internal sub-systems). Dissolved into the 8 Weapon Classes and their shared Functional Weapon Types while keeping their canonical manufacturer designations and preserved legacy epithets (*"the Siegebreaker"*, *"this hallowed scepter"*, *"Grace Edge"*, *"the Aegis Charge Buckler"*); governed by **Four Hardware Architecture Tiers (`0–3` Open Physical Component Mounts + `1G` Dedicated Factory Resonance Gem Socket)** and **Purist Resonance Passives** paired with the **`18` Tier IV Specialist Codices (`S-01..S-18`)** and **5 Core-Chain Apex Relics (`C-03`, `C-04`, `C-10`, `C-14`, `C-18`)**. Also includes Sir Bedivere's two Campsite (`0,0`) heirloom uniques: **`BD-20 Bedivere's Sword`** and **`TI-210 Bedivere's Heater`**.
 - **`Legendary` Subtype (`weaponTier: 'legendary'` — `6` Playable Folklore Artifacts across 5 World Entries)**: Reject all 65 standard physical components (`allowStandardMods: false`) and all 9 canonical gemstones (`maxGemSlots: 0`). Each carries a permanent rule-breaking **Engine Hook** (`LegendaryEngineHook`) tied to its origin world's folklore and area hazard, and 3 of the 5 world entries expose **1 Lore-Bound Companion Mount** (*The Scabbard of Avalon* on *Excalibur*, *Juuchi Yosamu* on *Yawarakai-Te*, and *Medusa's Head* on *Aegis*) bound at the **Cyclopean Relic Forgemaster (`cyclopse_vendor_legendary`)**—or via the unified 4-tab **Cyclopean Forge Anvil (`F`)**—inside **The Forge** in Camelot Border Town (`4,0`) or The Artisan Bailey (`6,-1`) for `50` Scrap + `2` Gemstones.
 - **Weapon Combat Function Laws, Global `BCU = 54` Balance Parity & Anatomical Layering (`LOCKED`)**:
   - **Bows (`Bows` Class — Single-Shot Hold-to-Charge)**: All Bows (`Self Bow` .. `Great Bow`, `M-300 Cantabrian Recurve`, `M-450 Arbalest Greatbow`) are single-shot (`shotsPerChain: 1`, `isChargeable: true`) hold-to-charge weapons on `[X]`. Holding `[X]` draws the bow (`0% → 100%` over `maxChargeSec`), scaling Damage (`1.0× → 1.85×`), Projectile Velocity & Critical Sweet-Spot Range (`1.0× → 1.45×`), and Heat/Energy cost (`1.0× → 1.65×`). Releasing `[X]` fires the arrow and enters the single-arrow nock/reload cycle.
@@ -83,7 +83,7 @@ All weapons in Project Orion are classified into **8 broad Weapon Classes** (`We
 | **Blades: Straight** | Cinquedea | Spatha | Falchion | Arming Sword | Bastard Sword | Messer | Zweihander | Flamberge | Executioner Sword |
 | **Carriers & Munitions** | Bandolier | Quiver | Yebira | Battery | Sheaf | Rack | Plumbata | Kaad | Pangao |
 
-### 1C. The 44 Unique Magitech Purist Relics (`18` Specialist Codices + `5` Core-Chain Apex Relics)
+### 1C. The 46 Unique Weapons (`44` Magitech Purist Relics + `2` Bedivere Heirloom Uniques)
 
 | Code | Name & Preserved Epithet | Umbrella / Sector | Weapon Class (`Functional Type`) | Architecture Tier (`Open Mounts + 1G`) | Open Domains | Damage / WT | Paired Doctrine & Purist Resonance Passive |
 |---|---|---|---|---|---|---|---|
@@ -131,6 +131,8 @@ All weapons in Project Orion are classified into **8 broad Weapon Classes** (`We
 | `B-25` | B-25 Brushcutter | Rogue (`Marauder`) | Casters (`Bolt Caster`) | `SEMI_SEALED_ASSEMBLY` (`1S + 1G`) | `REGULATION` | Pierce · `18 WT` | Core Chain `C-10` (*Suppression Chainfire → Mauler's Rhythm*) — *Twin-Rotor Intercept Curtain* |
 | `RS-450` | RS-450 Radiant Projector | Fighter (`Guardian`) | Casters (`Beam Caster`) | `SEMI_SEALED_ASSEMBLY` (`1S + 1G`) | `REGULATION` | Beam · `11 WT` | Core Chain `C-14` (*Stabilizer Pulse → Bulwark Projection*) — *Aegis Tether Beam* |
 | `CL-500` | CL-500 Absolution (*"Grace Edge"*) | Scholar (`Cleric`) | Casters (`Wave Caster`) | `SEMI_SEALED_ASSEMBLY` (`1S + 1G`) | `REGULATION` | Wave · `11 WT` | Core Chain `C-18` (*Radiant Overflow → Divine Conduit*) — *Sanctified Wavefront* |
+| `BD-20` | Bedivere's Sword (`bedivere_sword`) | Fighter (`Guardian`) | Blades: Straight (`Arming Sword`) | `REFERENCE_PLATFORM` (`3S + 1G`) | `CONTACT`, `DELIVERY`, `REGULATION` | Pierce · `11 WT` | Silver-Cyan Vanguard Kit heirloom recovered from Campsite `0,0` supply cache `C` |
+| `TI-210` | Bedivere's Heater (`bedivere_heater`) | Fighter (`Guardian`) | Shields (`Heater`) | `MODULAR_FRAME_RELIC` (`2S + 1G`) | `DELIVERY`, `REGULATION` | Impact · `10 WT` | Silver-Cyan Vanguard Kit heirloom heater shield recovered from Campsite `0,0` supply cache `C` |
 
 ### 1D. The 5 Canonical Legendary World Entries (`6` Playable Folklore Artifacts + `3` Lore-Bound Companion Mounts)
 
@@ -500,7 +502,7 @@ The 6 deprecated core-only variant IDs (`hw_plating_reactive`, `hw_plating_harde
 | `legs_crafted_carnelian_outriggers` | **Synthesized Siege Load-Bearing Striders** | Marauder | `material_crafted` (`45 Scrap + 2 Carnelian + 1 Titanite`) | `16 WT` (`+32 WT` Cap) | `0G` | `+32` Load Capacity, `+16` Stability / `+16 WT` & `-5%` Stride Speed |
 | `legs_crafted_charoite_featherstep` | **Synthesized Phantom Featherstep Striders** | Rogue | `material_crafted` (`30 Scrap + 1 Charoite + 1 Rubellite`) | `5 WT` (`+12 WT` Cap) | `0G` | `+8%` Stride Speed at `5 WT` / Lower `+12 WT` Cap & `-4` Stability |
 
-## 6C. GEMSTONES, BELT FLASKS, CONSUMABLES, CURRENCIES & QUEST / RELIC ITEMS (`40 Items`)
+## 6C. GEMSTONES, BELT FLASKS, CONSUMABLES, CURRENCIES & QUEST / RELIC ITEMS (`42` `ITEM_REGISTRY` Entries)
 
 ### 6C.1 The 9 Canonical Gemstones (`Per-Slot Exterior Armor Harmonics, v2.2.3 Weapon Behavioral Matrix & 3-Tier Combos`)
 
@@ -533,44 +535,48 @@ Only **`reactor`** (`2G` on Mech-Unique Reactors with `[1.0, 0.7]` duplicate sca
 | `kyanite` | **Kyanite** (`Ether / Wizard`) | `+6` Shield Capacity, `-4%` Skill CD / `-2` Stability | `+0.5` Light, `+6%` Lock Accuracy / `-2` Stability |
 | `charoite` | **Charoite** (`Ether / Rogue`) | `+4` Load Cap, `-3%` Skill CD / `-3` Stability | `+0.35` Light, `+6%` Stagger Damage / `-2` Stability |
 
-### 6C.2 Belt Flasks, Gem-Infused Elixirs & Field Consumables (`11 Items`)
+### 6C.2 Belt Flasks, Gem-Infused Elixirs & Field Consumables (`10` Consumables + `1` Equipment Kit)
 
-| Item ID | Name | Category | Charges / Cooldown | Effect & Tactical Use |
-|---|---|---|---|---|
-| `moonstone_grail_flask` | **Moonstone Grail Flask** | Primary Belt Flask (`[C]` / `[RB]`) | `3` Charges (refills at Waystations) | Restores **`+45` Frame Structure**, **`+35` Layer 1 Shield**, and vents **`-20` Reactor Heat** |
-| `flask_ruby` | **Ruby Ignition Draught** | Gem-Infused Belt Flask | `2` Charges · `18s` duration | Grants **`+18%` melee & physical damage** and **`+2.5` Attack Mass** for `18.0s` |
-| `flask_sapphire` | **Sapphire Coolant Phial** | Gem-Infused Belt Flask | `2` Charges · Instant + `15s` | Immediately vents **`-45` Reactor Heat** and grants **`+30%` Heat Dissipation** for `15.0s` |
-| `flask_emerald` | **Emerald Quicksilver Tonic** | Gem-Infused Belt Flask | `2` Charges · `18s` duration | Grants **`+15%` Move Speed**, **`-15%` Booster Dash Cooldown**, and **`+10%` Accuracy** for `18.0s` |
-| `flask_topaz` | **Topaz Luminary Elixir** | Gem-Infused Belt Flask | `2` Charges · `20s` duration | Restores **`+50` Layer 1 Overshield**, expands **Light Radius (`+2.5`)**, and boosts **Beam/Caster damage by `+15%`** |
-| `flask_amethyst` | **Amethyst Veil Tincture** | Gem-Infused Belt Flask | `2` Charges · `16s` duration | Grants **`2.5s` Optical Camouflage** on drink and **`+12%` Critical Hit Chance** for `16.0s` |
-| `flask_citrine` | **Citrine Siege-Breaker Brew** | Gem-Infused Belt Flask | `2` Charges · `18s` duration | Grants **`+25%` Stagger & Guard-Break Impulse** and **`+10` Stability** for `18.0s` |
-| `flask_garnet` | **Garnet Ironclad Decoction** | Gem-Infused Belt Flask | `2` Charges · `20s` duration | Repairs **`+40` Layer 2 Armor Durability** and grants **`+3` Armor Rating** & **`+14` Stability** for `20.0s` |
-| `flask_aquamarine` | **Aquamarine Clarity Draught** | Gem-Infused Belt Flask | `2` Charges · `20s` duration | Cleanses all corrosive/DoT effects, prevents bog corrosion for `20.0s`, and extends **Enemy Tell Windows by `+20%`** |
-| `orc_war_paint` | **Orcish Blood-Ochre War Paint** | Field Consumable | Single-Use (`Stackable`) | Grants **`+15%` melee damage**, **`+8` Stability**, and **`-10%` heat generation** for `30.0s` |
-| `basic_booster_kit` | **Field Patch & Booster Cell** | Field Consumable | Single-Use (`Stackable`) | Field maintenance charge restoring **`+25` Structure**, **`+25` Armor Durability**, and **`+25` Shield** |
+| Item ID | Name | Category | Live Runtime Effect (`ITEM_REGISTRY`) |
+|---|---|---|---|
+| `grail_water` | **Moonstone Grail Flask** | `consumable` | Basic Aether Field: immediately restores broken field and grants `3.0s` overload-break immunity. Advanced Energy Shield: restores `+45` Energy Shield Pool and ends active break cooldown. |
+| `spinel_flask` | **Spinel Fury Flask** | `consumable` | Grants `+30%` Weapon Damage Overdrive for `6s` and vents `-30` Reactor Heat. |
+| `carnelian_flask` | **Carnelian Siege Draught** | `consumable` | Restores `+45` Armor Durability and boosts Presence priority. |
+| `titanite_flask` | **Titanite Bastion Phial** | `consumable` | Basic Aether Field: restores broken field, refills Physical Shield Guard Posture to `100%`, and restores `+30` Armor DUR. Advanced Energy Shield: restores `+40` Energy Shield Pool and `+30` Armor DUR. |
+| `demantoid_flask` | **Demantoid Repair Flask** | `consumable` | Restores `+50` Layer 2 Armor Durability, vents `-45` Reactor Heat immediately, and boosts Reactor Thermal Efficiency to `0.95` for `8.0s`. |
+| `kyanite_flask` | **Kyanite Arc Condensate** | `consumable` | Restores `+60` Reactor Energy, clears any `0-Energy` power-trip lockout, resets weapon cooldowns, and grants `+20%` Reactor Cadence for `8.0s`. |
+| `charoite_flask` | **Charoite Phantom Vial** | `consumable` | Marks all targets (`+25%` Vulnerability for `6s`) and resets Booster & Swap cooldowns. |
+| `rubellite_flask` | **Rubellite Ether Tonic** | `consumable` | Instantly reloads active weapon chain to full and grants `5s` Overdrive (`+30%` DMG). |
+| `hematite_flask` | **Hematite Thermal Quench** | `consumable` | Purges `-80` Reactor Heat immediately and reinforces `+25` Armor Durability. |
+| `orc_war_paint` | **Orc War Paint** | `consumable` | Applies ceremonial ochre pigment: `+15%` Weapon Damage Overdrive & `+10%` Stagger Impact for `8.0s` (`+10` Presence Threat Draw). |
+| `booster_kit` | **Basic Booster Kit** | `equipment` | `0 WT` passive thruster rig enabling `[B]` Evasive Dash (`0.18s` Vector Burst, `1.4s` CD, `+8` Heat Draw). |
 
-### 6C.3 Scrap & Coin Pickups (`3 Tiers`), Ground Drop Visual Contract & Campaign Quest / Key / Relic Items (`13 Items`)
+### 6C.3 Scrap & Coin Pickups (`3` Visual Tiers), `corrupted_shard`, `knights_oath` & Campaign Quest / Key / Relic Items (`16` `key` Entries in `ITEM_REGISTRY`)
 
-> **Ground Pickup Visual Contract (`prop_pack_atlas.ts` & `entityRenderer.ts`):** **Scrap (`trade_coin`)** renders with tiered coin sprites (`SMALL_COIN`, `LARGE_COIN`, `COIN_BAG`); **non-equipment drops** (gemstones, belt flasks, consumables, armor blueprints, kits, and quest/relic items below) render with their bespoke item sprites; and **equipment drops** (`isEquipmentPickup` → `resolvePickupOrbVisual`: weapons, shields, carriers, forged components, action mods) render as six tier-coded `16×16` orbs (**Green** = Standard customizable weapons/shields/carriers, **Orange** = Mastercrafted/forged components & action mods, **Blue** = Magitech Purist relics, Casters & Advanced Energy Shields, **Purple** *(Radiant)* = Unique-tier equipment & high-tier artifacts, **Yellow** *(Radiant)* = Legendary relics, **Red** *(Radiant)* = Blood-attuned/Cursed/Abyss-forged gear).
+> **Ground Pickup Visual Contract (`prop_pack_atlas.ts` & `entityRenderer.ts`):** **Scrap (`trade_coin`)** renders with tiered coin sprites (`SMALL_COIN_BASE64`, `LARGE_COIN_BASE64`, `COIN_BAG_BASE64`); **non-equipment drops** (gemstones, belt flasks, consumables, armor blueprints, kits, and quest/relic items below) render with their bespoke item sprites; and **equipment drops** (`isEquipmentPickup` → `resolvePickupOrbVisual`: weapons, shields, carriers, forged components, action mods) render as six tier-coded `16×16` orbs (**Green** = Standard customizable weapons/shields/carriers, **Orange** = Mastercrafted/forged components & action mods, **Blue** = Magitech Purist relics, Casters & Advanced Energy Shields, **Purple** *(Radiant)* = Unique-tier equipment & high-tier artifacts, **Yellow** *(Radiant)* = Legendary relics, **Red** *(Radiant)* = Blood-attuned/Cursed/Abyss-forged gear).
 
-| Item ID | Name | Category | Zone / Source | Purpose & Campaign Interaction |
-|---|---|---|---|---|
-| `coin_copper` | **Copper Bog-Scrip (`+5 Scrap`)** | Currency Pickup | Standard enemy & crate drop | Adds **`+5` Scrap** for Armory Workbench crafting and merchant trade |
-| `coin_silver` | **Silver Camelot Denier (`+15 Scrap`)** | Currency Pickup | Elite knight, patrol & chest drop | Adds **`+15` Scrap** for Armory Workbench crafting and merchant trade |
-| `coin_gold` | **Gold Waygate Sovereign (`+50 Scrap`)** | Currency Pickup | Boss & deep reliquary cache drop | Adds **`+50` Scrap** for Armory Workbench crafting and merchant trade |
-| `poe_lantern_fragment` | **Poe's Fractured Lantern Core** | Quest Item (`M00 The Bog`) | Drowned monastery ruin in The Bog | Returned to the Poe spirit to rekindle its lantern and receive **Poe's Bog-Lantern Array** |
-| `bedivere_signet_ring` | **Sir Bedivere's Signet Ring** | Quest / Consequence Relic (`M00 → M01`) | Sir Bedivere's fallen chassis in The Bog (`1,-1`) | Taking it marks you as a grave robber to Camelot loyalists in Border Town, but unlocks the **Cathedral Crypt & Lady of the Lake** subplot |
-| `bedivere_numbered_list` | **Bedivere's Numbered Vellum List** | Quest Cipher (`M00`) | Sir Bedivere's camp in The Bog (`1,-1`, Node `l`) | Lists the **3 Arthurian Offering Relics** (*Tarnished Chalice*, *Broken Spur of Camlann*, *Vial of Avalon Dew*) guarded by the 3 branch bosses off the Bog Loop |
-| `bedivere_relic_chalice` | **Tarnished Grail Chalice (`List #1`)** | Secret Offering Relic (`M00`) | Dropped by **Sir Percival & the Bog Wurm Queen** in `-1,2` (*Far-East Sunken Reliquary*, Node `c`) | First of Bedivere's three listed relics for the **Lady of the Lake** ritual |
-| `bedivere_relic_spur` | **Broken Spur of Camlann (`List #2`)** | Secret Offering Relic (`M00`) | Dropped by **Sir Tristan** in `1,2` (*Northwest Drowned Chapel*, Node `d`) | Second of Bedivere's three listed relics for the **Lady of the Lake** ritual |
-| `bedivere_relic_dew` | **Vial of Avalon Dew (`List #3`)** | Secret Offering Relic (`M00`) | Dropped by **Sir Bors & Mire Chieftain Gorgath** in `2,-2` (*Northern Keep / Sunken Watchtower*, Node `e`) | Third of Bedivere's three listed relics; offering all 3 at the **Æther Event summoning conduit** (`!` in `2,1`, rendered via `aether_event.ts`) in `2,1` (*Lady of the Lake Arena*) summons **The Lady of the Lake** |
-| `grail_fragment_percival` | **Percival's Grail Fragment** | Boss Key (`Camelot Border Town`) | Dropped by **Sir Percival, Grail Knight** | One of three Grail Fragments needed to unseal the **Cathedral Dungeon Door** by force |
-| `grail_fragment_tristan` | **Tristan's Grail Fragment** | Boss Key (`Camelot Border Town`) | Dropped by **Sir Tristan, Dawnblade Duelist** | Second of three Grail Fragments needed to unseal the **Cathedral Dungeon Door** by force |
-| `grail_fragment_bors` | **Bors's Grail Fragment** | Boss Key (`Camelot Border Town`) | Dropped by **Sir Bors, Berserk Striker** | Third of three Grail Fragments; defeating Percival, Tristan, and Bors together also awards **Knight's Oath** |
-| `camelot_waygate_tuning_fork` | **Camelot Waygate Tuning Crystal** | Major Campaign Key | Deep Dungeon sanctum beneath Cathedral District | Stabilizes the **Belldor Waygate** aperture for interworld transit |
-| `scabbard_of_avalon` | **The Scabbard of Avalon** | Lore-Bound Legendary Relic (`Belldor`) | Dropped by **The Lady of the Lake** (`lady_of_the_lake_defeated`) | Mounts exclusively into **Excalibur** (`leg_excalibur`) at the Armory Workbench, transforming it into **Excalibur, Sheathed in Avalon** (`PREVENT_LETHAL_DOT`) |
-| `medusas_head` | **Medusa's Head** | Lore-Bound Legendary Relic (`Tyrranus`) | Dropped by **The Gorgon Medusa** (`medusa_defeated`) | Mounts exclusively into **Aegis** (`leg_aegis`) at the Armory Workbench, transforming it into **Aegis of the Gorgon** (*Gorgon's Gaze* boss-piercing petrification) |
-| `leg_juuchi_yosamu` | **Juuchi Yosamu (Muramasa Companion Blade)** | Playable Legendary Katana & Lore-Bound Relic (`Novarin`) | Recovered after **The Demon Blade Trial** (`juuchi_yosamu_claimed`) | Wielded standalone (`DR_DURING_ACTIVE_HIT_FRAMES`) or mounted into **Yawarakai-Te** (`leg_yawarakai_te`) to fuse into **Yawarakai-Te & Juuchi Yosamu** (`TWIN_BLADE_DUAL_EXECUTION`) |
+| Item ID | Name | Category | Source / Purpose & Campaign Interaction |
+|---|---|---|---|
+| `bedivere_list` | **Bedivere's Numbered List** | `key` | Campsite `0,0` Relic Chest `V`; lists the 3 Arthurian offering relics (`#1`–`#3`). |
+| `bedivere_note` | **Bedivere's Note** | `key` | Campsite `0,0` Relic Chest `V`; lore note recovered alongside Bedivere's List. |
+| `bedivere_ring` | **Bedivere's Signet Ring** | `key` | Bedivere's Corpse `S` (`0,0`, revealed after opening `V`); marks pilot as grave robber to Camelot loyalists (`+25%` Border Town `4,0` Custom Outfitter surcharge without raid victory). |
+| `bedivere_relic` | **Grail Amulet (Bedivere List Relic)** | `key` | Legacy/quest Grail amulet key item in `ITEM_REGISTRY`. |
+| `bedivere_relic_chalice` | **Tarnished Grail Chalice (Knight Relic I)** | `key` | Dropped once by Sir Percival & Bog Wurm Queen in Sunken Reliquary (`-1,2`, Node `c`). |
+| `bedivere_relic_spur` | **Broken Spur of Camlann (Knight Relic II)** | `key` | Dropped once by Sir Tristan in Drowned Chapel (`1,2`, Node `d`). |
+| `bedivere_relic_dew` | **Vial of Avalon Dew (Knight Relic III)** | `key` | Dropped once by Sir Bors & Mire Chieftain Gorgath in Sunken Watchtower (`2,-2`, Node `e`). |
+| `rusted_gate_key` | **Rusted Gate Key** | `key` | Campsite `0,0` Relic Chest `V` (plus backup clearing cache in `3,0`); unlocks Rusted Gate `G` into Border Town (`4,0`). |
+| `sanctum_lock` | **Sanctum Padlock Seal** | `key` | Border Town / sanctum ward seal. |
+| `grail_fragment` | **Grail Fragment** | `key` | Grail shard dropped by Bog Relic Knights; unlocks Cathedral Dungeon Door `M` when collecting all `3`. |
+| `dungeon_key` | **Camelot Waygate Key** | `key` | Forward Raid Camp (`bog_raid_camp`) / Cathedral sanctum key. |
+| `scabbard_of_avalon` | **The Scabbard of Avalon** | `key` | Dropped once by The Lady of the Lake (`2,1`); lore-bound companion mount for `Excalibur` (`leg_excalibur`). |
+| `seal_legion` | **Seal of the Legion (West Spoke · Caer-Usk)** | `key` | Sovereign Seal from Caer-Usk (`8,1`). |
+| `seal_tide` | **Seal of the Tide (Southwest Spoke · Tintagael)** | `key` | Sovereign Seal from Tintagael (`8,2`). |
+| `seal_north_march` | **Seal of the North-March (North Spoke · Carduel)** | `key` | Sovereign Seal from Carduel (`8,-1`). |
+| `seal_white_tower` | **Seal of the White Tower (East Spoke · Joyous Gard)** | `key` | Sovereign Seal from Joyous Gard (`9,-1`). |
+| `corrupted_shard` | **Corrupted Shard** | `valuable` | `0 WT` desynchronized chrono-crystal (`25g` sell / `50g` buy); emits `-1` Light distortion field. |
+| `knights_oath` | **Feat: Knight's Oath** | `equipment` | Reward item granting `knights_oath` feat (see `OD-EQ-01` in §13 for text vs. modifier mismatch). |
+
+> *Note:* Planned off-world lore-bound relic `medusas_head` (Tyrranus) and obsolete aliases (`coin_copper`/`coin_silver`/`coin_gold`, `poe_lantern_fragment`, `grail_fragment_*`, `camelot_waygate_tuning_fork`) are not entries in `ITEM_REGISTRY` — see **§13 Design Gaps (`TODO`)**.
 
 ## 7. MASTER FEATS & MARTIAL CODICES REFERENCE (`v2.2.0 Architecture` · `132 Socketable Nodes + 2 Intrinsic Legendary Overrides + 1 Campaign Reward`)
 
@@ -849,3 +855,15 @@ Canonical equipment & feat blueprints reserved for late-Belldor sovereign encoun
 | **Inner Citadel Champions (`Sir Lancelot`, `Sir Galahad`) & `King Arthur`** (`9,0`–`10,0`) | **Camelot (`Mana L2`)** · **Set 12: Camelot Knight Errant** (`Sanctuary of Mana` Triad) · `Synthesized Harmonic Mana Condenser` / `TI Manaheart Mk.IV`, `Synthesized Moonstone Buffer Tank`, `TI Aegis Shunt`, `SANC Harmonic Cycler`, `SANC Radiant Ward Projector` | **Main:** `Excalibur, Sheathed in Avalon` (`leg_excalibur` + `scabbard_of_avalon`) *or* `HL-220 Lightburst Lance` · **Side:** `Aegis Pavise Tower Shield` (`Hardened Rim Band`, `Spiked Impact Boss`, `Reactive Vent Lattice`) · **Aux:** `TI-350 Radiant Corona` | **Lv 18 · `S-04 Knightly Bastard` (`G-04 Armizare Master of Defense`)** · `0.2`, `0.6`, `0.9`, `0.15`, `2.0..2.V2 Hardening Light`, `MD-1.2 Shield Bash`, `MD-6.3A Radiant Cleave`, `MD-6.4A Cleave Counter & Suppression` |
 | **The Questing Beast** (`8,1` Caer-Usk — Chapel Perilous) | **Æther/Bog (`Ether L1`)** · **Set 3: Shadowcraft Recon** + `SANC Providence Command Helm` Hybrid · `Synthesized Ether Phase-Well Core`, `Synthesized Kyanite Condenser Stack`, `PNSY Overcurrent Relay`, `VX Phase-Slip Siphon`, `Synthesized Phantom Nightglass`, `Shadowcraft Ghost Striders`, `VX Smoke Dispersal` | **Main:** `WZ-310 Æther Spatha` (`Conduit-Vented Crossguard`, `Thermal-Vented Tang`) · **Side:** `Wave Caster` (`Wide Scatter Diffuser`, `Overclocked Induction Coil`, `Finned Heat-Sink Shroud`) · **Aux:** `Mote` (`Collimated Focusing Lens`, `Quick-Snap Recovery Capacitor`, `Thermal-Siphon Induction Coil`) | **Lv 14 · `S-18 Scepter & Spellblade`** · `0.1`, `0.4 Shadow Step`, `0.8 Backstep`, `4.0..4.B2 Void Strike`, **`MD-6.5C Quantum Assassin`**, **`4.V1 Angel of Death`** |
 
+---
+
+## 13. DESIGN GAPS & `TODO` LEDGER (`OD-EQ-*`)
+
+*Tracks discrepancies where design prose and live `v2.2.5` code diverge (`TODO` recorded in docs per `CODE_RULES.md §1`).*
+
+| ID | Status | Live Code Truth vs. Design Spec | Follow-Up (`TODO`) |
+| --- | --- | --- | --- |
+| `OD-EQ-01` | `TODO` | **`Knight's Oath` multiplier mismatch**: item description (`items/quest/belldor/knights_oath.ts`) states **`+25%` vs. Camelot**, feat `gainDescription` (`canonical_feats.ts`) states **`+10%` vs. Camelot**, and runtime `modifiers` apply flat **`{ damageMult: 1.06, heatVentMult: 1.08 }`** with no Camelot faction filter. | Reconcile copy and runtime bonus (either add Camelot faction check matching chosen `%` or update item/feat copy to `+6%` DMG / `+8%` venting). |
+| `OD-EQ-02` | `TODO` | **`medusas_head` not in `ITEM_REGISTRY`**: `leg_aegis` reserves its lore-bound companion slot, and docs describe the Tyrranus drop, but no `medusas_head` item file exists yet. | Add `medusas_head` item definition when the Tyrranus Gorgon encounter is built. |
+| `OD-EQ-03` | `TODO` | **`ACTION_MODIFICATION_CATALOG` has `15` entries** (`3 crafted + 2 looted` in each of `structure`, `integration`, `mobility`) — distinct from the `13` Action 6 Tactical Utilities / Trigger Modules in §4. | Add a dedicated catalog table covering all `15` Action Modifications in `EQUIPMENT_AND_FEATS.md` if players need full stat sheets outside the Master Crafter UI. |
+| `OD-EQ-04` | `TODO` | **Obsolete item IDs** (`coin_copper`/`coin_silver`/`coin_gold`, `poe_lantern_fragment`, `flask_ruby`..`flask_aquamarine`, `grail_fragment_percival/tristan/bors`, `camelot_waygate_tuning_fork`) replaced by live `ITEM_REGISTRY` IDs in §6C.2–§6C.3 above. | Verify no external design sheets or save fixtures still reference the retired IDs. |

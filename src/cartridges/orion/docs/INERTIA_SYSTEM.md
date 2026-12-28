@@ -277,6 +277,7 @@ Known interactions with existing documentation [P1]:
 | `camelot_knight` | `24×24` Phalanx Knight (Percival Line) | `162` | `4` | *(def override)* | `66` | `54` | `146` | `0.92` | `18` |
 | `camelot_duelist_knight` | `24×24` Duelist Knight (Tristan Line) | `138` | `4` | *(def override)* | `58` | `48` | `162` | `0.85` | `26` |
 | `camelot_siege_knight` | `24×24` Siege Knight (Bors Line) | `168` | `5` | *(def override)* | `68` | `60` | `148` | `0.95` | `18` |
+| `bedivere_knight` | Grail Boss (Camelot Cataphract · `1,-1` / `bedivere_instance`) | `168` | `6` | `+10` | `74` | `60` | `168` | `0.92` | `30` |
 | `percival_knight` | Grail Boss (Phalanx Guardian) | `195` | `6` | `+14` | `87` | `66` | `160` | `1.00` | `18` |
 | `tristan_knight` | Grail Boss (Dawnblade Duelist) | `160` | `5` | `+10` | `70` | `58` | `172` | `0.90` | `32` |
 | `bors_knight` | Grail Boss (Siege Bulwark · Base / Enraged) | `185` | `6` | `+14` | `84` | `72` / `84` | `164` / `182` | `1.00` | `18` |
@@ -305,9 +306,10 @@ Known interactions with existing documentation [P1]:
 | OD-INR-05 | Single stability value `S` | **LOCKED:** Single `S` drives deadband, recovery, and Physical Shield Guard Posture / Guard-Break Stun. |
 | OD-INR-06 | Derivation of `S` | **IMPLEMENTED:** `max(5, round((frameWeight × 0.35 + armorRating × 0.85 + flat) × mult))`. |
 | OD-INR-07 | Melee commitment factor | **IMPLEMENTED:** `COMMITMENT_BY_CLASS = { poke: 0.35, slash: 0.65, heavy: 1.0 }`. |
-| OD-INR-08 | Per-attack restitution (bounce) | **OPEN (LOW PRIORITY):** Folded into tuning by default; per-attack bounce deferred unless needed. |
+| OD-INR-08 | Per-attack restitution (bounce) | **`TODO` / OPEN (LOW PRIORITY):** Folded into tuning by default; per-attack bounce deferred unless needed. |
 | OD-INR-09 | Continuous vs. snapped recovery | **IMPLEMENTED:** Continuous `Δv_eff / (k2·S)` clamped within per-band Law 2 windows. |
 | OD-INR-10 | Constants `k1`, `k2` | **IMPLEMENTED:** `K1_DEADBAND = 0.45`, `K2_RECOVERY = 1.25`. |
+| OD-INR-11 | Header comment drift in `inertiaSystem.ts` | **`TODO` (NON-RUNTIME):** Line 21 JSDoc/file comment lists `none \| flinch \| stagger \| knockback` and omits `knockdown` (runtime `classifyInertiaOutcomeBand` implements all 5 bands). |
 
 ---
 
@@ -327,4 +329,4 @@ Known interactions with existing documentation [P1]:
 ---
 
 *INERTIA_SYSTEM.md (`inertia-v0.md`) | Project Orion internal documentation*
-*Version 0.2 — Synced with live `v2.2.5` `systems/inertiaSystem.ts` constants (`INERTIA_CONSTANTS`), 5-band grounded Knockdown model, Shield/Ranged displacement damping, Stability derivation, complete `resolveEnemyInertiaProfile()` matrix (including all three `24×24` boss-variant Camelot Knight archetypes), and active weapon/enemy schema fields.*
+*Version 0.3 — Synced with live `v2.2.5` `systems/inertiaSystem.ts` constants (`INERTIA_CONSTANTS`), 5-band grounded Knockdown model, Shield/Ranged displacement damping, Stability derivation, complete 16-archetype `resolveEnemyInertiaProfile()` matrix (including `bedivere_knight` and all three `24×24` boss-variant Camelot Knight archetypes), and active weapon/enemy schema fields.*

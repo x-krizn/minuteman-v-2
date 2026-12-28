@@ -34,7 +34,7 @@
    - [6.3 Stage 3: Fixed-Depth Dungeons, Escalating Descents, Lady of the Lake & Boss Return Flames](#63-stage-3-fixed-depth-dungeons-escalating-descents-lady-of-the-lake--boss-return-flames)
    - [6.4 Stage 4: Albion Heartland Hub, Four Open Spoke Capitals & The Inner Citadel (Levels 6–10)](#64-stage-4-albion-heartland-hub-four-open-spoke-capitals--the-inner-citadel-levels-610)
 7. **[Complete Equipment, Weapons, Hardware & Items Reference](#7-complete-equipment-weapons-hardware--items-reference)**
-   - [7.1 All 131 Registered Weapons Across the 8 Weapon Classes (`72 Custom` + `9 Field Legacy` + `44 Magitech` + `6 Legendary` + `3 Lore-Bound Relics`)](#71-all-131-registered-weapons-across-the-8-weapon-classes-72-custom--9-field-legacy--44-magitech--6-legendary--3-lore-bound-relics)
+   - [7.1 All 133 Registered Weapons Across the 8 Weapon Classes (`72 Custom` + `9 Field Legacy` + `44 Magitech` + `2 Bedivere Heirloom Uniques` + `6 Legendary` + `3 Lore-Bound Relics`)](#71-all-133-registered-weapons-across-the-8-weapon-classes-72-custom--9-field-legacy--44-magitech--2-bedivere-heirloom-uniques--6-legendary--3-lore-bound-relics)
    - [7.2 All 65 Bespoke Weapon Modification Components (`33 Crafted` + `32 Looted`)](#72-all-65-bespoke-weapon-modification-components-33-crafted--32-looted)
    - [7.3 Core Frame Platings (`10 Coreplates`) & Cyclopean Dwarf Forge Armor Blueprints (`4 Blueprints` · `12 Recipes`)](#73-core-frame-platings-10-coreplates--cyclopean-dwarf-forge-armor-blueprints-4-blueprints--12-recipes)
    - [7.4 Core Systems, Reactors (`11 Modules`) & Parallel `0G` Reactor Sub-Systems (`15 Modules`)](#74-core-systems-reactors-11-modules--parallel-0g-reactor-sub-systems-15-modules)
@@ -248,14 +248,14 @@ You never need to read equations to master inertia—just remember the **Dynamic
 
 **Project Orion has no player-facing classes.** When you start a New Game, you choose one of six pre-configured **Starting Loadout Kits** so you enter the Bog with a coherent frame, reactor, weapon set, and two pre-socketed Tier I feats. None of these kits locks you in—any pilot can equip any weapon, coreplate, module, or feat as soon as they meet its hardware and gemstone requirements.
 
-| Starting Kit | Frame Model | Reactor | Starting Load Bracket | Tactical Utility (`Action 6`) | Starting Pre-Socketed Feats (`Tier I`) & Combat Identity |
+| Starting Kit | Frame Model | Reactor | Starting Load Bracket (Live `v2.2.5`) | Tactical Utility (`Action 6`) | Starting Pre-Socketed Feats (`Tier I`) & Combat Identity |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Bastion Striker** | `PNSY W416` | Ichor | Medium (`55%`, `76/138 WT`) | PNSY D-0g Repair Drone | `0.1 Dynamic Engagement` + `4.0 Surgical Precision` · Aggressive frontline striker; runs hot. |
-| **Fortress Siege** | `RAD HAU` | Ichor | Heavy (`81%`, `150/186 WT`) | RAD R463 Fathomless System | `0.2 Momentum Guard` + `3.0 Radiant Overflow` · Heavy siege artillery; extreme stability. |
-| **Dawnforge Guardian** | `Trinity DE-14` | Mana | Medium (`59%`, `83/140 WT`) | TI Lightwell Recovery System | `0.2 Momentum Guard` + `MD-1.1 Vanguard Guard` · Defensive vanguard; shields & radiant cleave. |
-| **Phantom Recon** | `VX Phantom` | Ether | Light (`29%`, `39/136 WT`) | VX Smoke Dispersal System | `0.1 Dynamic Engagement` + `4.0 Surgical Precision` · Ultralight stealth striker; ambush & burst. |
-| **Arclight Artillery** | `ARC Arclight` | Ether | Medium (`54%`, `75/140 WT`) | ARC Rift Anchor | `0.3 Radiant Dash` + `5.0 Anchored Focus` · Long-range energy artillery; stationary focus & sustained beams. |
-| **Sanctum Support** | `SANC Sanctum` | Mana | Medium (`54%`, `76/140 WT`) | SANC Radiant Ward Projector | `0.3 Radiant Dash` + `2.0 Stabilizer Pulse` · Support anchor; barrier & ally triage. |
+| **Bastion Striker** | `PNSY W416` | Ichor | Medium (`57%`, `78/138 WT`) | PNSY D-0g Repair Drone | `0.1 Dynamic Engagement` + `4.0 Surgical Precision` · Aggressive frontline striker; runs hot. |
+| **Fortress Siege** | `RAD HAU` | Ichor | Heavy (`95%`, `155/164 WT`) | RAD R463 Fathomless System | `0.2 Momentum Guard` + `3.0 Radiant Overflow` · Heavy siege artillery; extreme stability. |
+| **Dawnforge Guardian** | `Trinity DE-14` | Mana | Medium (`62%`, `101/162 WT`) | TI Lightwell Recovery System | `0.2 Momentum Guard` + `MD-1.1 Vanguard Guard` · Defensive vanguard; shields & radiant cleave. |
+| **Phantom Recon** | `VX Phantom` | Ether | Medium (`32%`, `44/136 WT`) | VX Smoke Dispersal System | `0.1 Dynamic Engagement` + `4.0 Surgical Precision` · Agile stealth striker; ambush & burst *(see `OD-KIT-01`)*. |
+| **Arclight Artillery** | `ARC Arclight` | Ether | Medium (`54%`, `72/134 WT`) | ARC Rift Anchor | `0.3 Radiant Dash` + `5.0 Anchored Focus` · Long-range energy artillery; stationary focus & sustained beams. |
+| **Sanctum Support** | `SANC Sanctum` | Mana | Medium (`57%`, `80/140 WT`) | SANC Radiant Ward Projector | `0.3 Radiant Dash` + `2.0 Stabilizer Pulse` · Support anchor; barrier & ally triage. |
 
 ---
 
@@ -303,9 +303,9 @@ You never need to read equations to master inertia—just remember the **Dynamic
     2. **Cyclopean Master Crafter (`cyclopse_vendor_crafting` — Border Town Forge `4,0` & Artisan Bailey Forge `6,-1` · `v2.1.5`)**: Lets you select **any owned modifiable weapon** across `MAIN`, `SIDE`, `AUX`, and `INV` (excluding Legendaries and `0/0` sealed monoliths) to forge any of the `33` Crafted Weapon Components (`20–35` Scrap + `1` Gem) into inventory (`+ FORGE TO INV`) or mount directly (`⚒ FORGE & MOUNT` / `MOUNT OWNED` / `SWAP OWNED`) **in place** without minting duplicate weapon items—returning any stripped or replaced component (`CRAFTED` or `LOOTED`) and refunded gemstones to inventory for reuse. Also synthesizes all `17` Material-Crafted Internal Sub-Systems (`25–45` Scrap + `1–3` Gems, including the `6` crafted `0G` parallel reactor sub-systems), `12` Cyclopean Dwarf Forge Armor Blueprint pieces (`Sets 12–15`, once their Reliquary Blueprint is recovered), and **Action Modifications** (`+ SYNTH TO INV`, `⚒ SYNTH & MOUNT`, `MOUNT ON SLOT`, and `UNEQUIP` across `Arm Mod 2 · Melee`, `Arm Mod 3 · Ranged`, and `Frame Mod 3 · Mobility`).
     3. **Cyclopean Magitech Artificer (`cyclopse_vendor_magitech` — Border Town Forge `4,0` & Artisan Bailey Forge `6,-1`)**: Operates the **`10:1` Gemstone Transmutation Crucible** (transmuting any `10` gemstones into `1` chosen gemstone with `0` Scrap fee), requisitions the `44` Unique Magitech Purist Relics (`55–95` Scrap + `2` Gems), and supplies the `47` Proprietary Manufacturer Internal Sub-Systems (`mech_unique_tech`).
     4. **Cyclopean Relic Forgemaster (`cyclopse_vendor_legendary` — Border Town Forge `4,0` & Artisan Bailey Forge `6,-1`)**: Performs the `3` Lore-Bound Companion Relic Fusions (*The Scabbard of Avalon* onto *Excalibur*, *Juuchi Yosamu* onto *Yawarakai-Te*, and *Medusa's Head* onto *Aegis* for `50` Scrap + `2` Gems), replicates additional copies of *Knives of the Lake of Fire* (`maxObtainableCopies: 4`), and attunes *Balmung*.
-  - **131 Registered Weapons Across 3 Subtype Tiers (`72 Custom` + `9 Field Legacy` + `44 Magitech` + `6 Legendary`)**:
+  - **133 Registered Weapons Across 3 Subtype Tiers (`72 Custom` + `9 Field Legacy` + `44 Magitech` + `2 Bedivere Heirloom Uniques` + `6 Legendary`)**:
     - **`Custom` Subtype (`72` Archetypes across 8 Weapon Classes × 9 Functional Types + `9` Field Legacy Weapons = `81` Total)**: Feature **3 Non-Sequential Component Slots** (`CONTACT`, `DELIVERY`, `REGULATION`), allowing you to install any of the **65 Bespoke Weapon Components** (`33 Crafted` + `32 Looted`) and socket Gemstones into each component (`1G` on Crafted components, `1–3G` on Looted field salvage).
-    - **`Magitech` Subtype (`44` Unique Purist Relics)**: Share the same 8 Weapon Classes and 9 Functional Weapon Types per class while defining named manufacturer relics governed by **Four Hardware Architecture Tiers** (`0–3` open physical component mounts + `1G` dedicated Factory Resonance Gem Socket) and **Purist Resonance Passives** paired with the **`18` Tier IV Specialist Codices (`S-01..S-18`)** and **5 Core Feat Chains (`C-03`, `C-04`, `C-10`, `C-14`, `C-18`)**.
+    - **`Magitech` & Heirloom Unique Subtype (`44` Unique Purist Relics + `2` Bedivere Heirloom Uniques = `46` Total)**: Share the same 8 Weapon Classes and 9 Functional Weapon Types per class while defining named manufacturer relics governed by **Four Hardware Architecture Tiers** (`0–3` open physical component mounts + `1G` dedicated Factory Resonance Gem Socket) and **Purist Resonance Passives** paired with the **`18` Tier IV Specialist Codices (`S-01..S-18`)** and **5 Core Feat Chains (`C-03`, `C-04`, `C-10`, `C-14`, `C-18`)**, plus Sir Bedivere's Campsite (`0,0`) heirloom uniques (`BD-20 Bedivere's Sword`, `TI-210 Bedivere's Heater`).
     - **`Legendary` Subtype (`6` Playable Folklore Artifacts across 5 World Entries + `3` Lore-Bound Companion Mounts)**: Reject standard physical components (`allowStandardMods: false`) and elemental gemstones (`maxGemSlots: 0`). Each carries a permanent rule-breaking **Engine Hook** (`LegendaryEngineHook`) tied to its origin world's folklore, and 3 of the 5 entries expose **1 Lore-Bound Companion Mount** (*The Scabbard of Avalon* on *Excalibur*, *Juuchi Yosamu* on *Yawarakai-Te*, and *Medusa's Head* on *Aegis*).
   - **Non-Sequential Slot Order & `CONTACT`-Only Damage Conversion**: Install, replace, or strip modifications in **any slot order** (`Slot 1`, `Slot 2`, or `Slot 3`). Only **`CONTACT`** domain components can convert a weapon's Action 1 `DamageType`.
   - **Physical Domain Separation (`30` Exterior Armor Pieces + `69` Internal Chassis Sub-Systems = `99` Total Chassis Hardware Items)**: Only exterior armor (**`10` Core Frame Platings**, **`10` Head Dome Plates**, **`10` Arm Aperture Plates**) and **Class III Physical Shields** grant Layer 2 Armor (`Durability`, `Rating`, `Threshold`). Internal sub-modules (**`11` Core Reactors & Primary Reservoirs**, **`15` Parallel `0G` Reactor Sub-Systems** across `Storage`/`Discharge`/`Active Loading`, **`9` Optics Suites**, **`16` Sensory A/B Arrays**, **`9` Arm Actuators**, **`9` Leg Striders**) and non-`Shields` weapon components strictly grant **`0` Armor** (`durability: 0, rating: 0, threshold: 0`) and instead tune energy bus parameters, vision radius, accuracy, tell duration, attack mass, stability, heat venting, cooldowns, mobility, and weight capacity.
@@ -584,11 +584,11 @@ Beyond Border Town's **East Albion Gate (`4,0` → `6,0`)** lies the **Albion He
 
 ## 7. Complete Equipment, Weapons, Hardware & Items Reference
 
-### 7.1 All 131 Registered Weapons Across the 8 Weapon Classes (`72 Custom` + `9 Field Legacy` + `44 Magitech` + `6 Legendary` + `3 Lore-Bound Relics`)
+### 7.1 All 133 Registered Weapons Across the 8 Weapon Classes (`72 Custom` + `9 Field Legacy` + `44 Magitech` + `2 Bedivere Heirloom Uniques` + `6 Legendary` + `3 Lore-Bound Relics`)
 
-Project Orion features **131 registered weapons** organized into **8 Weapon Classes**, each containing **9 shared Functional Weapon Types**, plus **3 Lore-Bound Legendary Companion Relics**:
+Project Orion features **133 registered weapons** organized into **8 Weapon Classes**, each containing **9 shared Functional Weapon Types**, plus **3 Lore-Bound Legendary Companion Relics**:
 - **`Custom` Subtype (`weaponTier: 'customizable'` · `72` Archetypes + `9` Starting-Kit Field Legacy = `81` Total)**: Feature **3 Non-Sequential Component Slots** (`3S`: `CONTACT`, `DELIVERY`, `REGULATION`) in the Armory Workbench for installing any of the **65 Bespoke Weapon Components** (`33 Crafted` with `1G` socket, `32 Looted` with `1–3G` sockets).
-- **`Magitech` Subtype (`weaponTier: 'unique'` · `44` Unique Purist Relics)**: Named manufacturer relics that share a functional weapon class with their customizable counterparts while preserving legacy epithets (*"the Siegebreaker"*, *"this hallowed scepter"*, *"Grace Edge"*, *"the Aegis Charge Buckler"*). Governed by **Four Hardware Architecture Tiers** (`0S + 1G` `SEALED_MONOLITH`, `1S + 1G` `SEMI_SEALED_ASSEMBLY`, `2S + 1G` `MODULAR_FRAME_RELIC`, and `3S + 1G` `REFERENCE_PLATFORM` on `N-55 Gladius`) plus **Purist Resonance Passives** paired with the **`18` Tier IV Specialist Codices (`S-01..S-18`)** and **5 Core Feat Chains (`C-03`, `C-04`, `C-10`, `C-14`, `C-18`)**.
+- **`Magitech` & Heirloom Unique Subtype (`weaponTier: 'unique'` · `44` Unique Purist Relics + `2` Bedivere Heirloom Uniques = `46` Total)**: Named manufacturer relics that share a functional weapon class with their customizable counterparts while preserving legacy epithets (*"the Siegebreaker"*, *"this hallowed scepter"*, *"Grace Edge"*, *"the Aegis Charge Buckler"*). Governed by **Four Hardware Architecture Tiers** (`0S + 1G` `SEALED_MONOLITH`, `1S + 1G` `SEMI_SEALED_ASSEMBLY`, `2S + 1G` `MODULAR_FRAME_RELIC`, and `3S + 1G` `REFERENCE_PLATFORM` on `N-55 Gladius` and `BD-20 Bedivere's Sword`) plus **Purist Resonance Passives** paired with the **`18` Tier IV Specialist Codices (`S-01..S-18`)** and **5 Core Feat Chains (`C-03`, `C-04`, `C-10`, `C-14`, `C-18`)**. Also includes Sir Bedivere's two Campsite (`0,0`) heirloom uniques (`BD-20 Bedivere's Sword`, `TI-210 Bedivere's Heater`).
 - **`Legendary` Subtype (`weaponTier: 'legendary'` · `6` Playable Folklore Artifacts across `5` World Entries + `3` Lore-Bound Companion Mounts)**: Reject all 65 standard components (`allowStandardMods: false`) and elemental gemstones (`maxGemSlots: 0`). Each carries permanent rule-breaking **Engine Hooks** (`LegendaryEngineHook`) tied to its origin world's folklore, and 3 of the 5 entries expose **1 Lore-Bound Companion Mount** (*The Scabbard of Avalon* on *Excalibur*, *Juuchi Yosamu* on *Yawarakai-Te*, and *Medusa's Head* on *Aegis*).
 
 #### 1. Shields (`9 Custom` + `5 Magitech` + `1 Legendary` = `15`)
@@ -754,7 +754,7 @@ Project Orion features **131 registered weapons** organized into **8 Weapon Clas
 | **Golem** (`golem`) | `leg_lake_of_fire_knife` — **Knives of the Lake of Fire** *(up to `4` copies)* | *Dual-Wield Pair (`slot1 + slot2`)* | *None (`0` Slots)* | Recover up to `4` bronze flame-sickles from the gatekeeper wardens of Golem's subterranean Lake of Fire (`golem_lake_of_fire_cleared`). | **`PERMANENT_KILL_PREVENT_RESURRECT`**: Slain targets are soul-severed (`preventResurrection = true`) and cannot self-reassemble, spawn death-splits, or revive. Action 3 *Glance of the Gatekeeper* projects a frontal stun/blind flash (`1.2s` Stun + `2.5s` Blind; widened to `1.55 rad` and `1.6s` Stun + `3.2s` Blind when dual-wielded). |
 | **Orion** (`orion`) | `leg_balmung` — **Balmung** | *Strict Two-Handed (`slot2` locked)* | *None (`0` Slots; dorsal `slot3` allowed)* | Forged in the deep-crust dragon crucibles of Orion (`orion_dragon_crucible_cleared`). | **`ALWAYS_HYPER_ARMOR` + `ZERO_HIT_STOP` + `PERFECT_BLOCK_MELEE_AUTO_COUNTER`**: Uninterruptible hyper-armor during all swings, zero hit-stop frame pause through heavy armor, and an automatic `1.35×` *Gram Counter-Slash* (`Wave`) on any melee Perfect Block. |
 
-#### 10. Starting-Kit & Field Legacy Weapons (`9 Items`)
+#### 10. Starting-Kit, Field Legacy & Bedivere Heirloom Weapons (`9` Custom + `2` Unique = `11` Items)
 | Weapon ID | Display Name | Weapon Class (`Functional Type`) | Damage / WT | Source & Role |
 | :--- | :--- | :--- | :---: | :--- |
 | `long_sword` | **Camelot Longsword** | Blades: Straight (`Arming Sword`) | Pierce · `10 WT` | Belldor knightly starting & field longsword (`3S` customizable) |
@@ -763,6 +763,8 @@ Project Orion features **131 registered weapons** organized into **8 Weapon Clas
 | `heater_shield` | **Knightly Heater Shield** | Shields (`Heater`) | Impact · `10 WT` | Belldor vanguard starting & field heater shield (`3S` customizable) |
 | `pavise_shield` | **Aegis Pavise Tower Shield** | Shields (`Tower`) | Impact · `22 WT` | Heavy siege pavise tower shield (`3S` customizable) |
 | `short_spear` | **Camelot Short Spear** | Spears (`Short Spear`) | Pierce · `7 WT` | Garrison starting & field thrusting spear (`3S` customizable) |
+| `bedivere_sword` | **Bedivere's Sword (`BD-20`)** | Blades: Straight (`Arming Sword`) | Pierce · `11 WT` | Campsite `0,0` heirloom (`weaponTier: 'unique'`, `3S + 1G` `REFERENCE_PLATFORM`) |
+| `bedivere_heater` | **Bedivere's Heater (`TI-210`)** | Shields (`Heater`) | Impact · `10 WT` | Campsite `0,0` heirloom (`weaponTier: 'unique'`, `2S + 1G` `MODULAR_FRAME_RELIC`) |
 | `great_bow` | **Arclight Great Bow** | Bows (`Great Bow`) | Pierce · `18 WT` | Frontier long-range war bow (`3S` customizable) |
 | `quiver` | **Fletcher Munitions Quiver** | Carriers & Munitions (`Quiver`) | Pierce · `5 WT` | Field munitions quiver carrier (`3S` customizable) |
 | `aether_catalyst` | **Sanctum Æther Catalyst** | Carriers & Munitions (`Battery`) | Wave · `11 WT` | Harmonic æther battery carrier (`3S` customizable) |
@@ -1125,17 +1127,17 @@ Only **`reactor`** (`2G` on Mech-Unique Reactors with `[1.0, 0.7]` duplicate dim
 #### 3. Gem-Infused Belt Flasks, Tactical Consumables & Field Kits (`11 Items`)
 | Item ID | Item Name | Category | Buy / Sell | Tactical Effect on Activation / Equip |
 | :--- | :--- | :---: | :---: | :--- |
-| `grail_water` | **Moonstone Grail Flask** | `consumable` | `35g / 15g` | Restores **`+45` Layer 1 Shield Capacity** and clears Shield Overload. |
+| `grail_water` | **Moonstone Grail Flask** | `consumable` | `35g / 15g` | Basic Aether Field: immediately restores broken field and grants `3.0s` overload-break immunity. Advanced Energy Shield: restores `+45` Energy Shield Pool and ends active break cooldown. |
 | `spinel_flask` | **Spinel Fury Flask** | `consumable` | `28g / 12g` | Grants **`+30%` Weapon Damage Overdrive** for `6.0s` and vents **`-30` Reactor Heat**. |
-| `carnelian_flask` | **Carnelian Siege Draught** | `consumable` | `28g / 12g` | Restores **`+45` Layer 2 Armor Durability** and boosts Presence priority (`+25`). |
-| `titanite_flask` | **Titanite Bastion Phial** | `consumable` | `28g / 12g` | Clears Shield Overload and restores **`+40` Shield Capacity** and **`+30` Armor Durability**. |
-| `demantoid_flask` | **Demantoid Repair Flask** | `consumable` | `20g / 8g` | Restores **`+50` Layer 2 Armor Durability** *(Layer 3 Frame HP requires a Campfire or Waygate)*. |
-| `kyanite_flask` | **Kyanite Arc Condensate** | `consumable` | `30g / 14g` | Restores **`+60` Reactor Energy** and resets all active Weapon & Trigger skill cooldowns. |
+| `carnelian_flask` | **Carnelian Siege Draught** | `consumable` | `28g / 12g` | Restores **`+45` Layer 2 Armor Durability** and boosts Presence priority. |
+| `titanite_flask` | **Titanite Bastion Phial** | `consumable` | `28g / 12g` | Basic Aether Field: restores broken field, refills Physical Shield Guard Posture to `100%`, and restores `+30` Armor DUR. Advanced Energy Shield: restores `+40` Energy Shield Pool and `+30` Armor DUR. |
+| `demantoid_flask` | **Demantoid Repair Flask** | `consumable` | `20g / 8g` | Restores **`+50` Layer 2 Armor Durability**, vents **`-45` Reactor Heat**, and boosts Reactor Thermal Efficiency to `0.95` for `8.0s`. |
+| `kyanite_flask` | **Kyanite Arc Condensate** | `consumable` | `30g / 14g` | Restores **`+60` Reactor Energy**, clears any `0-Energy` power-trip lockout, resets weapon cooldowns, and grants **`+20%` Reactor Cadence** for `8.0s`. |
 | `charoite_flask` | **Charoite Phantom Vial** | `consumable` | `30g / 14g` | Marks all targets (**`+25%` Vulnerability** for `6.0s`) and resets Booster Dash & Weapon Swap cooldowns. |
 | `rubellite_flask` | **Rubellite Ether Tonic** | `consumable` | `32g / 15g` | Instantly reloads active weapon chain to full and grants **`5.0s` Overdrive (`+30%` Damage)**. |
 | `hematite_flask` | **Hematite Thermal Quench** | `consumable` | `26g / 12g` | Immediately purges **`-80` Reactor Heat** and reinforces **`+25` Armor Durability**. |
 | `orc_war_paint` | **Orc War Paint** | `consumable` | `25g / 10g` | Applies ceremonial ochre pigment: **`+15%` Weapon Damage Overdrive** & **`+10%` Stagger Impact** for `8.0s` (`+10` Presence). |
-| `booster_kit` | **Basic Booster Kit** | `equipment` | `100g / 45g` | `0 WT` passive thruster rig found on the fallen scout in M00 The Bog; enables **`[B]` Evasive Dash** (`0.18s` vector burst, `1.4s` CD, `+8` Heat). |
+| `booster_kit` | **Basic Booster Kit** | `equipment` | `100g / 45g` | `0 WT` passive thruster rig; enables **`[B]` Evasive Dash** (`0.18s` vector burst, `1.4s` CD, `+8` Heat). |
 
 #### 4. Scrap & Coin Pickups (`3 Tiers`)
 | Currency Tier | Value Range | Sprite Asset | Usage |
@@ -1144,24 +1146,28 @@ Only **`reactor`** (`2G` on Mech-Unique Reactors with `[1.0, 0.7]` duplicate dim
 | **Large Coin** | `5 – 14 Scrap` | `LARGE_COIN_BASE64` (`16×16`) | Mid-tier salvage currency dropped by elite enemies and supply containers. |
 | **Coin Bag** | `15+ Scrap` | `COIN_BAG_BASE64` (`16×16`) | High-value salvage pouch recovered from boss sanctums, hidden caches, and raid rewards. |
 
-#### 5. Campaign Quest Items, Keys, Relics & Lore-Bound Attachments (`15 Items`)
+#### 5. Campaign Quest Items, Keys & Relics (`16` `key` Entries in `ITEM_REGISTRY`, plus `corrupted_shard`, `knights_oath` & Planned `medusas_head`)
 | Item ID | Item Name | Category | Origin / World | Passive / Narrative Function |
 | :--- | :--- | :---: | :--- | :--- |
-| `bedivere_ring` | **Bedivere's Signet Ring** | `key` | Belldor (`M00 The Bog · 1,-1`) | `0 WT` signet artifact (`+2` Light Resonance). Unlocks Camelot Vanguard dialogue gates; causes loyalist merchants in Border Town to treat you as a grave robber if taken. |
-| `bedivere_numbered_list` | **Bedivere's Numbered List** *(aliases `bedivere_list`)* | `key` | Belldor (`M00 The Bog · 1,-1`) | Numbered parchment scroll listing the 3 sacred offerings guarded by Sir Percival (`-1,2`), Sir Tristan (`1,2`), and Sir Bors (`2,-2`). Required to awaken **The Lady of the Lake** at the **Sunken Avalon Pedestal (`^`)** in room `2,1`. |
-| `bedivere_relic_chalice` | **Tarnished Grail Chalice** *(Offering #1)* | `key` | Belldor (`Sunken Reliquary · -1,2`) | Dropped by **Sir Percival & the Bog Wurm Queen** in the Sunken Reliquary (`-1,2`); `0 WT` (`+1` Light Resonance). |
-| `bedivere_relic_spur` | **Broken Spur of Camlann** *(Offering #2)* | `key` | Belldor (`Drowned Chapel · 1,2`) | Dropped by **Sir Tristan** in the Drowned Chapel (`1,2`); `0 WT` (`+1` Light Resonance). |
-| `bedivere_relic_dew` | **Vial of Avalon Dew** *(Offering #3)* | `key` | Belldor (`Sunken Watchtower · 2,-2`) | Dropped by **Sir Bors & Mire Chieftain Gorgath** in the Sunken Watchtower (`2,-2`); `0 WT` (`+1` Light Resonance). |
-| `rusted_gate_key` | **Rusted Gate Key** | `key` | Belldor (`M00 The Bog`) | Heavy iron key stamped with the Camelot border insignia; unlocks the perimeter gate connecting The Bog to Border Town. |
-| `sanctum_lock` | **Sanctum Padlock Seal** | `key` | Belldor (`Border Town`) | Heavy iron warden padlock sealing high-hazard desynchronization chambers and garrison vaults (`10g` sell value). |
+| `bedivere_ring` | **Bedivere's Signet Ring** | `key` | Belldor (`M00 The Bog · 0,0`) | `0 WT` signet artifact (`+2` Light Resonance). Causes loyalist merchants in Border Town (`4,0`) to apply a `+25%` Scrap surcharge without raid victory. |
+| `bedivere_list` | **Bedivere's Numbered List** | `key` | Belldor (`M00 The Bog · 0,0`) | Numbered parchment scroll listing the 3 sacred offerings guarded by Sir Percival (`-1,2`), Sir Tristan (`1,2`), and Sir Bors (`2,-2`). |
+| `bedivere_note` | **Bedivere's Note** | `key` | Belldor (`M00 The Bog · 0,0`) | Lore note recovered from Campsite `0,0` Relic Chest `V` alongside Bedivere's List. |
+| `bedivere_relic` | **Grail Amulet (Bedivere List Relic)** | `key` | Belldor (`ITEM_REGISTRY`) | Legacy Grail amulet key item. |
+| `bedivere_relic_chalice` | **Tarnished Grail Chalice** *(Offering #1)* | `key` | Belldor (`Sunken Reliquary · -1,2`) | Dropped by **Sir Percival & the Bog Wurm Queen** in the Sunken Reliquary (`-1,2`). |
+| `bedivere_relic_spur` | **Broken Spur of Camlann** *(Offering #2)* | `key` | Belldor (`Drowned Chapel · 1,2`) | Dropped by **Sir Tristan** in the Drowned Chapel (`1,2`). |
+| `bedivere_relic_dew` | **Vial of Avalon Dew** *(Offering #3)* | `key` | Belldor (`Sunken Watchtower · 2,-2`) | Dropped by **Sir Bors & Mire Chieftain Gorgath** in the Sunken Watchtower (`2,-2`). |
+| `rusted_gate_key` | **Rusted Gate Key** | `key` | Belldor (`M00 The Bog · 0,0 / 3,0`) | Heavy iron key unlocking the perimeter Rusted Gate (`G`) into Border Town (`4,0`). |
+| `sanctum_lock` | **Sanctum Padlock Seal** | `key` | Belldor (`Border Town`) | Heavy iron warden padlock sealing sanctum chambers. |
 | `grail_fragment` | **Grail Fragment** | `key` | Belldor (`Percival, Tristan, Bors`) | Resonant Grail shard carried by each of the Three Knights; collecting all `3` forces open the Cathedral Dungeon Door. |
-| `dungeon_key` | **Camelot Waygate Key** | `key` | Belldor (`Cathedral Crypts`) | Ancient Grail-stamped sanctum key that unlocks the Deep Dungeon and attunes to the colossal Camelot Waygate. |
+| `dungeon_key` | **Camelot Waygate Key** | `key` | Belldor (`Forward Raid Camp / Crypts`) | Ancient Grail-stamped sanctum key unlocking the Deep Dungeon and Camelot Waygate. |
+| `scabbard_of_avalon` | **The Scabbard of Avalon** | `key` | Belldor (`Lady of the Lake · 2,1`) | Mounts exclusively into **Excalibur** (`leg_excalibur`), transforming it into **Excalibur, Sheathed in Avalon** (`PREVENT_LETHAL_DOT`). |
+| `seal_legion` | **Seal of the Legion** | `key` | Belldor (`Caer-Usk · 8,1`) | West Spoke Sovereign Seal. |
+| `seal_tide` | **Seal of the Tide** | `key` | Belldor (`Tintagael · 8,2`) | Southwest Spoke Sovereign Seal. |
+| `seal_north_march` | **Seal of the North-March** | `key` | Belldor (`Carduel · 8,-1`) | North Spoke Sovereign Seal. |
+| `seal_white_tower` | **Seal of the White Tower** | `key` | Belldor (`Joyous Gard · 9,-1`) | East Spoke Sovereign Seal. |
 | `corrupted_shard` | **Corrupted Shard** | `valuable` | Belldor (`Corrupted Knights`) | `0 WT` desynchronized chrono-crystal (`50g` buy / `25g` sell); emits a `-1` Light distortion field. |
-| `knights_oath` | **Feat: Knight's Oath** | `equipment` | Belldor (`Three Bog Grail Knights`) | Earned by overcoming Sir Percival, Sir Tristan, and Sir Bors; unlocks the permanent **Knight's Oath** reward feat (`+10%` to `+25%` damage vs. Camelot enemies). |
-| `poe_lantern` | **Poe's Æther Lantern** *(Flag / Relic)* | `key` | Belldor (`2nd Bog Campfire Rest · 0,0`) | Earned by spawning and helping the lantern-spirit Poe after resting at the Bog Campfire (`0,0`) a second time (`poe_helped`); reveals submerged Bog Wurms, guides through Æther Fog, and auto-kindles interior Poe Shrines (`H`). |
-| `scabbard_of_avalon` | **The Scabbard of Avalon** | `lore-bound` | Belldor (`Lady of the Lake · 2,1`) | Mounts exclusively into **Excalibur** (`leg_excalibur`), transforming it into **Excalibur, Sheathed in Avalon** and granting **`PREVENT_LETHAL_DOT`**. |
-| `leg_juuchi_yosamu` | **Juuchi Yosamu** | `legendary / lore-bound` | Novarin (`Muramasa War-Forge`) | Wielded standalone as a Legendary Katana (`DR_DURING_ACTIVE_HIT_FRAMES`) or mounted into **Yawarakai-Te** to fuse into **Yawarakai-Te & Juuchi Yosamu** (`TWIN_BLADE_DUAL_EXECUTION`). |
-| `medusas_head` | **Medusa's Head** (*Gorgoneion*) | `lore-bound` | Tyrranus (`Sunken Labyrinth`) | Mounts exclusively into **Aegis** (`leg_aegis`), transforming it into **Aegis of the Gorgon** and granting **`BYPASS_BOSS_CC_IMMUNITY_PETRIFY`** (*Gorgon's Gaze*). |
+| `knights_oath` | **Feat: Knight's Oath** | `equipment` | Belldor (`Three Bog Grail Knights`) | Unlocks the **Knight's Oath** reward feat *(see `OD-EQ-01` in `src/cartridges/orion/docs/EQUIPMENT_AND_FEATS.md §13` for text vs. runtime modifier mismatch)*. |
+| `medusas_head` *(planned)* | **Medusa's Head** (*Gorgoneion*) | *Not yet in `ITEM_REGISTRY`* | Tyrranus (`OD-EQ-02`) | Planned companion mount for **Aegis** (`leg_aegis`); no item definition exists yet. |
 
 [↑ Back to Master Index](#-master-index-table-of-contents)
 

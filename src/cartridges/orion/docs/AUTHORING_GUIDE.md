@@ -49,7 +49,7 @@ src/cartridges/orion/
 ├── docs/                         # Consolidated Canonical Design & Authoring Docs
 │   ├── INDEX.md                  # Narrative worldbuilding, Belldor stages & doc index
 │   ├── AUTHORING_GUIDE.md        # Technical architecture & content authoring manual
-│   ├── EQUIPMENT_AND_FEATS.md    # 131 registered weapons (72 Custom + 9 Field Legacy + 44 Magitech + 6 Legendary across 8 Classes), 65 bespoke weapon components (33 Crafted + 32 Looted), 99 hardware items (including 11 Core Reactors + 15 parallel 0G Reactor Sub-Systems) & v2.2.0 Master Feats & Martial Codices (132 socketable nodes + S-19/S-19B + Knight's Oath)
+│   ├── EQUIPMENT_AND_FEATS.md    # 133 registered weapons (72 Custom + 9 Field Legacy + 44 Magitech + 2 Bedivere Heirloom Uniques + 6 Legendary across 8 Classes), 65 bespoke weapon components (33 Crafted + 32 Looted), 99 hardware items (including 11 Core Reactors + 15 parallel 0G Reactor Sub-Systems), 15 Action Mods, 42 ITEM_REGISTRY items & v2.2.0 Master Feats & Martial Codices (132 socketable nodes + S-19/S-19B + Knight's Oath)
 │   └── INERTIA_SYSTEM.md         # Inertia v0.2 physics, stability & live enemy inertia profile specification
 │
 ├── types/                        # Domain-Organized TypeScript Schemas
@@ -239,9 +239,9 @@ Immediately after `database/world/index.ts` finishes scanning `./**/*.ts`, it in
 
 ---
 
-### 2E. Belldor Outskirts Room-Scale Node Graph & Spec Tables (`130` Authored Rooms)
+### 2E. Belldor Outskirts Room-Scale Node Graph & Spec Tables (`128` Outskirts Authored Rooms · `181` Total Repo Rooms)
 
-All of **Belldor → Outskirts** (`M00 The Bog`, `Border Town`, `Cathedral Complex`, its three fixed-depth multi-floor dungeons, and the isolated `bedivere_instance` arena) comprises **`130` authored rooms**: **`66` unified rooms** stamped onto the `62×50`-chunk (`620×450`-tile) Bog Expanse (`-3,-1`), **`6` discrete surface/sanctum/instance rooms** (`-4,0`, `4,0`, `5,0`, `4,2`, `2,1`, `bedivere_instance`), and **`58` multi-floor dungeon rooms** (`15` interior Undercroft rooms leading into `2,1`, `33` Cathedral Crypts rooms, and `10` Albion Prison rooms).
+All of **Belldor → Outskirts** (`M00 The Bog`, `Border Town`, `Cathedral Complex`, its three fixed-depth multi-floor dungeons, and the isolated `bedivere_instance` arena) comprises **`128` authored rooms** (`LOCAL_ROOM_BY_ID_REGISTRY`): **`66` rooms** across the three Bog maps (`map_bog_drop_zone`: `36` incl. `-4,0` & `bedivere_instance`, `map_deep_bog_maze`: `29`, `map_bog_chunked_expanse`: `1`), **`3` surface rooms** (`map_border_town_market`: `1` at `4,0`; `map_border_town_cathedral`: `2` at `5,0` & `4,2`), and **`59` multi-floor dungeon/sanctum rooms** (`map_cathedral_undercroft`: `16` = `15` interior rooms + `2,1` Arena, `map_bog_sunken_crypts`: `33`, and `map_albion_prison`: `10`). Across the full repository (`13` maps total), there are **`181` authored rooms** including `map_belldor_spoke_capitals` (`4`), `map_camelot_waygate_depths` (`6`), `map_bog_linear_spire` (`20`), `map_bog_roundhouse_catacombs` (`22`), and `map_tyrranus_gatehead` (`1`).
 
 #### Macro Outskirts Hub & Dungeon Interconnection Graph
 

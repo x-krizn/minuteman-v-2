@@ -227,12 +227,25 @@ export function computeCappedPlayerNonGuardDamageMultiplier(
     product *= 0.82;
   }
 
-  // 0.2 Momentum Guard while dashing or continuous boosting: -18%
+  // 0.b Momentum Guard while dashing, continuous boosting, or 1.0s post-dash: -18%
   if (
-    (state.isBoosterDashing || state.isContinuousBoosting) &&
+    (state.isBoosterDashing ||
+      state.isContinuousBoosting ||
+      (state.momentumGuardPostDashTimer || 0) > 0) &&
     equipped.includes('momentum_guard')
   ) {
     product *= 0.82;
+  }
+
+  // 0.c1 Siege Shielding: >= 0.75s stationary root while Siege stance active grants -25% DR (capped at 35%)
+  if (
+    state.siegeShieldingActive ||
+    (equipped.includes('siege_shielding') &&
+      (state.activeMobilityStance === 'shock_dampening' ||
+        state.activeMobilityStance === 'artillery_assist') &&
+      (state.stationaryAnchorTimer || 0) >= 0.75)
+  ) {
+    product *= 0.75;
   }
 
   // 2.V2 Hardening Light (-20%) or 2.B2 Empowered Ward (-12%) while Shields active

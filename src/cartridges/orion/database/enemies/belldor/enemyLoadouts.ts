@@ -315,7 +315,7 @@ export const BELLDOR_ENEMY_EQUIPMENT_LOADOUTS: Record<string, EnemyEquipmentLoad
     activeFeatIds: [
       'momentum_guard',
       'wake_stabilizer',
-      'inertia_management',
+      'wake_modulator',
       'suppression_chainfire',
       'reactive_overload',
       'overclock_guard',
@@ -687,7 +687,7 @@ export const BELLDOR_ENEMY_EQUIPMENT_LOADOUTS: Record<string, EnemyEquipmentLoad
     ],
     socketedGemIds: ['rubellite', 'kyanite', 'charoite', 'moonstone', 'demantoid'],
     activeFeatIds: [
-      'radiant_dash',
+      'dynamic_engagement',
       'deft_advance',
       'backstep',
       'radiant_overflow',

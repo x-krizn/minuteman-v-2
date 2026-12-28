@@ -558,9 +558,12 @@ export function breakDarkMatterConcealmentOnAction(
     }
     // Preserve a 0.65s stealth ambush proc window so the attack's hit frame receives full stealth bonuses
     state.stealthDrTimer = wasConcealed ? Math.max(state.stealthDrTimer || 0, 0.65) : 0;
+    if (wasConcealed && activeFeats.includes('ambush')) {
+      state.postStealthAmbushTimer = 0.5;
+    }
     // 4.A2 Healing Shadow reduces the Revealed lockout from 0.75s to 0.35s
     state.revealedTimer = activeFeats.includes('healing_shadow') ? 0.35 : 0.75;
-    // 0.4 Shadow Step: breaking stealth with an attack restores +15 Energy Shield Pool or re-ignites a broken Basic Aether Field
+    // 0.d Shadow Step: breaking stealth with an attack restores +15 Energy Shield Pool or re-ignites a broken Basic Aether Field
     if (wasConcealed && activeFeats.includes('shadow_step')) {
       restorePlayerLayer1Shield(state, 15, { canReigniteBrokenBasicField: true });
     }

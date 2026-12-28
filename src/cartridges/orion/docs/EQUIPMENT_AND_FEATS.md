@@ -625,25 +625,44 @@ Only **`reactor`** (`2G` on Mech-Unique Reactors with `[1.0, 0.7]` duplicate sca
 
 ## 8. SHARED SYSTEM TREES (`Trees 0–5` · `71 Nodes`)
 
-### 8.1 Tree 0 — Mobility & Thrusters (`MOBILITY KIT [B]` Spell-Focus · `15 Nodes`)
+### 8.1 Tree 0 — Mobility & Thrusters (`MOBILITY KIT [B]` Spell-Focus · `32 Nodes`)
 
-| Code | Feat Name (`ID`) | Tier / Gems | Prerequisite | Hardware Gate | Literal Mechanical Behavior | Physical Trade-Off |
-|---|---|---|---|---|---|---|
-| **`0.1`** | **Dynamic Engagement** (`dynamic_engagement`) | Tier I (`1G`) | None | `MOBILITY KIT [B]` | Grants brief invulnerability frames (`0.28s` `i-frames`) during Booster Dash (`[B]`). | `+2` Reactor Heat per dash. |
-| **`0.2`** | **Momentum Guard** (`momentum_guard`) | Tier I (`1G`) | None | `MOBILITY KIT [B]` | Grants `-15%` stagger/hit-inertia resistance during and `1.0s` after Booster Dash (`[B]`). | `-10%` directional turn rate during boost. |
-| **`0.3`** | **Radiant Dash** (`radiant_dash`) | Tier I (`1G`) | None | `MOBILITY KIT [B]` + `Mana` Reactor | Booster Dash leaves a hard-light wake trail (`+12` Shield buffer) and blinds adjacent enemies (`1.0s`). | `+4` Reactor Heat per dash. |
-| **`0.4`** | **Shadow Step** (`shadow_step`) | Tier I (`1G`) | None | `MOBILITY KIT [B]` + `Cloak / Stealth` | Booster Dash triggers brief optical concealment and `+15%` post-dash ambush precision. | Breaks immediately if an attack input is triggered. |
-| **`0.5`** | **Artillery Assist** (`artillery_assist`) | Tier II (`1G`) | None *(Mutually Exclusive w/ `0.6`)* | `MOBILITY KIT [B]` | `'Toggleable'` stance on Tap `[B]`. Pulses micro-thrusters during ranged firing to counter recoil, reduce wind-up (`-15%`), and allow **`[B]+[X]` Ranged Overlap**. | `-18%` max boost speed while active. |
-| **`0.6`** | **Shock Dampening** (`shock_dampening`) | Tier II (`1G`) | None *(Mutually Exclusive w/ `0.5`)* | `MOBILITY KIT [B]` | `'Toggleable'` stance on Tap `[B]`. Thruster counter-fire reduces incoming hit inertia (`-35%`), pushes back attackers on `[Y]`, and allows **`[B]+[Y]` Block/Parry Overlap**. | `+12%` guard/parry reactor heat. |
-| **`0.7`** | **Deft Advance** (`deft_advance`) | Tier II (`1G`) | `0.1` **OR** `0.2` | `MOBILITY KIT [B]` | Target-seeking forward dash (`μ > 0`) preserves directional charge mass into melee and allows **`[B]+[X]` Melee Overlap**. | `-25%` backward/retreat dash distance while locked. |
-| **`0.8`** | **Backstep** (`backstep`) | Tier II (`1G`) | `0.1` **OR** `0.4` *(Excl. w/ `0.10`)* | `MOBILITY KIT [B]` | Replaces `'dash'` with a `50%` distance reverse hop when target-locked (away/neutral stick) and allows **`[B]+[X]` Ranged Overlap**. | Shorter `i-frames` (`0.14s`) on backstep. |
-| **`0.9`** | **Wake Stabilizer** (`wake_stabilizer`) | Tier II (`1G`) | `0.3` | `MOBILITY KIT [B]` | `'Dash'` regenerates Layer 1 Shields based on distance traveled while target-locked and eliminates post-dash drift. | `-15%` dash distance. |
-| **`0.10`** | **Phase Step** (`phase_step`) | Tier III (`2G`) | `0.1` **OR** `0.4` *(Excl. w/ `0.8`)* | `MOBILITY KIT [B]` | Replaces `'dash'` with short-range `'blink'` passing through enemies and zeroing arrival momentum (`μ = 0`). | `+25%` dash cooldown. |
-| **`0.11`** | **Phase Traversal** (`phase_traversal`) | Tier III (`2G`) | `0.10` | `MOBILITY KIT [B]` | `'Blink'` passes cleanly through thin terrain cover and enemy projectiles; **Ranged/Caster `[B]+[X]` Overlap** on arrival. | `+12%` blink reactor heat. |
-| **`0.12`** | **Dash Strike** (`dash_strike`) | Tier III (`2G`) | `0.7` | `MOBILITY KIT [B]` + Melee weapon | `Deft Advance` automatically executes a `50%` range, `50%` damage lunging melee strike at dash end (`[B]+[X]` Melee Overlap). | `+18%` dash reactor heat. |
-| **`0.13`** | **Guardian's Dash** (`guardians_dash`) | Tier III (`2G`) | `0.6` **AND** `0.9` | `MOBILITY KIT [B]` | Forward boost (`μ > 0`) projects a directional shock-cone that grants `+25` Shield and staggers minor enemies on contact (`[B]+[Y]` Guard Overlap). | `+20%` boost heat drain. |
-| **`0.14`** | **Siege Outrigger** (`siege_outrigger`) | Tier III (`2G`) | `0.5` | `MOBILITY KIT [B]` (`μ = 0` for `0.75s`) | Remaining stationary (`μ = 0` for `0.75s`) while `Artillery Assist` is active deploys Siege Outriggers: eliminates recoil, prevents knockback, and improves ranged critical accuracy. | `0.25s` movement delay when retracting outriggers. |
-| **`0.15`** | **Inertia Management / Slipstream Capstones** (`inertia_management`) | Tier IV (`2G`) | `0.11` **OR** `0.12` **OR** `0.13` **OR** `0.14` | `MOBILITY KIT [B]` | Unlocks Tier IV Thruster Capstones: `Consecrated Slipstream` (wake purges `1` status & reduces incoming damage), `Phase Echo` (press `[B]` within `1.5s` after `Phase Step` to return to blink origin with `μ = 0`), and `+35%` effective thruster mass in `Shock Dampening`. *(Does not trigger stealth.)* | `+25%` boost reactor heat. |
+> **v2.2.5 Revision:** Expanded from 15 nodes to **32 distinct nodes** across 6 independent lineages (`A`–`F`). Retired legacy nodes (`radiant_dash`, `phase_step`, `phase_traversal`, `guardians_dash`, `inertia_management`) are auto-migrated with **100% gemstone refund** via `tree0MobilityMigration.ts`. Pilots may socket multiple lineages simultaneously and choose their **Active `[B]` Mode** directly in the Loadout `MOBILITY KIT [B]` panel.
+
+| Code | Feat Name (`ID`) | Tier / Gems | Prerequisite | Literal Mechanical Behavior | Physical Trade-Off |
+|---|---|---|---|---|---|
+| **`0.a`** | **Dynamic Engagement** (`dynamic_engagement`) | Tier I (`1G`) | None | `0.28s` dash i-frames (`0.36s` Light load) & `-25%` dash energy cost. | `+2` Reactor Heat per dash. |
+| **`0.a1`** | **Dash Strike** (`dash_strike`) | Tier II (`1G`) | `0.a` | Melee hit (`50%` range/DMG, `1×`/target) at end of dash. | `+4` Reactor Heat per dash. |
+| **`0.a2`** | **Deft Advance** (`deft_advance`) | Tier II (`1G`) | `0.a` | Target-seeking forward dash with **`[B]+[X]` Melee Overlap**. | `-25%` retreat distance while locked. |
+| **`0.a3`** | **Fade** (`fade`) | Tier II (`1G`) | `0.a` | `24px` initial phase hop before dash. | `+10%` CD, `+4H`. |
+| **`0.a1+`** | **Forward Assault** (`forward_assault`) | Tier III (`2G`) | `0.a1` | `0s`-windup mimic attack window on dash. | `2×` Heat & Energy cost. |
+| **`0.a3+`** | **Blink** (`blink`) | Tier III (`2G`) | `0.a3` | `3–6` tiles (`48–96px` by weight) instant blink (`μ=0`, blocked by obstacles). | `+25%` CD, `+6H`. |
+| **`0.a3++`** | **Teleport** (`teleport`) | Tier IV (`2G`) | `0.a3+` | `3–6` tiles (`48–96px` by weight) blink passing non-wall obstacles (stops at `#` walls). | `+12%` blink heat. |
+| **`0.b`** | **Momentum Guard** (`momentum_guard`) | Tier I (`1G`) | None | Block frames & `-15%` stagger during and `1.0s` after dash. | `-10%` boost turn rate. |
+| **`0.b+`** | **Shield Bash** (`shield_bash`) | Tier II (`1G`) | `0.b` | Guard dash Impact = shield block value (`1×`/target). | `+6H`, consumes posture. |
+| **`0.b1`** | **Shield Charge** (`shield_charge`) | Tier III (`2G`) | `0.b+` | Tap = perfect block window; hold = `90°` front cone `0.5×` block. | `+4H` per blocked hit. |
+| **`0.b2`** | **Shield Crash** (`shield_crash`) | Tier III (`2G`) | `0.b+` | Target-seeking stun `1.2s` (`6s` CD, respects boss CC DR). | `+10H`. |
+| **`0.b1+`** | **Cavalry Charge** (`cavalry_charge`) | Tier IV (`2G`) | `0.b1` | `+25%` Impulse overrun & light projectile deflect during boost. | `+15%` boost heat. |
+| **`0.c`** | **Shock Dampening** (`shock_dampening`) | Tier I (`1G`) | None | Toggle stance: `-20%` recoil/recovery/hit-stop, `-25%` stagger. | Disables dash. |
+| **`0.c+`** | **Artillery Assist** (`artillery_assist`) | Tier II (`1G`) | `0.c` | `-100%` ranged recoil & **`[B]+[X]` Ranged Overlap**. | `-15%` glide spd while firing. |
+| **`0.c++`** | **Siege Outrigger** (`siege_outrigger`) | Tier III (`2G`) | `0.c+` | `0.5s` stationary root: `-15%` windup/CD/heat (`Rule P-08`). | `0.25s` retract delay. |
+| **`0.c1`** | **Siege Shielding** (`siege_shielding`) | Tier IV (`2G`) | `0.c++` | `>= 0.75s` root: `-25%` incoming DR (capped at `35%`). | Rooted while active. |
+| **`0.c2`** | **Siege Dampening** (`siege_dampening`) | Tier IV (`2G`) | `0.c++` | `>= 0.75s` root: `96px` `-30%` enemy/projectile slow field. | `+4.0 E/s` upkeep. |
+| **`0.d`** | **Shadow Step** (`shadow_step`) | Tier I (`1G`) | None | `0.5s` optical stealth replacing dash (breaks on attack). | `+4H`. |
+| **`0.d1`** | **Ambush** (`ambush`) | Tier II (`1G`) | `0.d` | `+20%` BCU, ignores `25%` Armor `THR`, `0.5s` post-stealth grace. | Stealth breaks on attack. |
+| **`0.d2`** | **Shadow Walk** (`shadow_walk`) | Tier II (`1G`) | `0.d` | `+1.0s` stealth; **`+8E/s` Class II / `+8 Shield/s` Class I** (skips Break CD). | `-10%` move spd while recovering. |
+| **`0.d1+`** | **Sneak Attack** (`sneak_attack`) | Tier III (`2G`) | `0.d1` | `+1` hit @ `0.45×` BCU (`Rule P-08` `1.95×` cap). | `+5H`. |
+| **`0.d2+`** | **Shadow Stride** (`shadow_stride`) | Tier III (`2G`) | `0.d2` | `+1.5s` stealth; `+6 DUR/s` armor repair (cap `30 DUR`/cycle). | `+6H` on exit. |
+| **`0.d1++`** | **Sneak Attack +** (`sneak_attack_plus`) | Tier IV (`2G`) | `0.d1+` | `+1` hit @ `0.35×` BCU (3 hits total, `Rule P-08` cap). | `+8H`. |
+| **`0.e`** | **Wake Stabilizer** (`wake_stabilizer`) | Tier I (`1G`) | None | Toggle `84px` aura: `-15%` enemy atk momentum & spd, `-20%` proj spd. | Disables dash. |
+| **`0.e+`** | **Wake Modulator** (`wake_modulator`) | Tier II (`1G`) | `0.e` | `+15%` enemy windup/recovery, `+20%` eff weight in aura. | `+2.5 E/s` upkeep. |
+| **`0.e++`** | **Wake Preloading** (`wake_preloading`) | Tier III (`2G`) | `0.e+` | `+15%` ally tempo clamped to `[0.70×, 1.30×]`. | Upkeep active. |
+| **`0.e+++`** | **Wake Field System** (`wake_field_system`) | Tier IV (`2G`) | `0.e++` | `0.75 → 1.00` windup hyper armor, `+25%` momentum. | `+4.0 E/s` upkeep. |
+| **`0.f`** | **Backstep** (`backstep`) | Tier I (`1G`) | None | `0.18s` i-frames, dist = `3–6` tiles (`48–96px` by weight). | `+2H`. |
+| **`0.f+`** | **Fade Away** (`fade_away`) | Tier II (`1G`) | `0.f` | Attack mid-hop (`[B]+[X]` overlap). | `+3H`. |
+| **`0.f1`** | **Juke** (`juke`) | Tier III (`2G`) | `0.f+` | Instant tracking-breaking blink (`3–6` tiles by weight). | `+15%` CD. |
+| **`0.f2`** | **Juxtaposition** (`juxtaposition`) | Tier III (`2G`) | `0.f+` | Leaves `10s` stationary aggro decoy (max `1`). | `+6H`. |
+| **`0.f2+`** | **Juxtaposed** (`juxtaposed`) | Tier IV (`2G`) | `0.f2` | Up to `3` decoys (`7s`, take DMG, `0.5×` Main Hand attacks). | `100%` gear upkeep/decoy (`4×` @ 3) + `100%` scaled Main Hand action E & Heat/strike (skips if low E or locked out); despawn on `0E` trip. |
 
 ### 8.2 Tree 1 — Frame Loading & Equipment Clearance (`Passive Structural Mods · 12 Nodes`)
 

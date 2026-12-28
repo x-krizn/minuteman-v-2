@@ -269,22 +269,67 @@ export interface OrionState {
   boosterCooldown: number;
   boosterDirX: number;
   boosterDirY: number;
-  /** Currently toggled `'Toggleable'` Mobility Stance (`'artillery_assist' | 'shock_dampening' | null`) */
-  activeMobilityStance?: 'artillery_assist' | 'shock_dampening' | null;
-  /** Elapsed stationary time (`μ = 0`) in seconds for `Recoil Anchor` (`0.5s`) and `Siege Outrigger` (`0.75s`) */
+  /** Target burst speed (`px/s`) computed at dash/backstep launch so burst dashes cover 3–6 weight-scaled tiles cleanly */
+  boosterBurstSpeed?: number;
+  /** Currently toggled `'Toggleable'` Mobility Stance (`'shock_dampening' | 'wake_stabilizer' | 'artillery_assist' | null`) */
+  activeMobilityStance?: 'artillery_assist' | 'shock_dampening' | 'wake_stabilizer' | null;
+  /** Player-selected active `[B]` root lineage mode when multiple Tree 0 lineages are socketed */
+  activeMobilityMode?:
+    | 'aggressive'
+    | 'guard'
+    | 'siege'
+    | 'stealth'
+    | 'wake'
+    | 'backstep'
+    | null;
+  /** Elapsed stationary time (`μ = 0`) in seconds for `Siege Outrigger` (`0.5s`) and T4 Siege nodes (`0.75s`) */
   stationaryAnchorTimer?: number;
   /** Remaining `0.25s` movement lockout timer when breaking deployed `Siege Outrigger` braces */
   outriggerMoveDelayTimer?: number;
-  /** Stored origin point and remaining `1.5s` return window for `Phase Echo` (`IV. Phase Echo`) */
+  /** Stored origin point and remaining `1.5s` return window for `Phase Echo` (legacy / compatibility) */
   phaseEchoOrigin?: { x: number; y: number; z: number; timer: number; room?: string } | null;
-  /** Remaining duration in seconds of `Sanctified Wake` / `Consecrated Slipstream` slow aura (`up to 6.0s`) */
+  /** Remaining duration in seconds of `Sanctified Wake` / slow aura (`up to 6.0s`) */
   sanctifiedWakeTimer?: number;
-  /** Remaining duration in seconds of `Dynamic Engagement` / `Backstep` dash invulnerability frames */
+  /** Remaining duration in seconds of dash / backstep invulnerability frames */
   dashIFrameTimer?: number;
-  /** Remaining duration in seconds of `Dark Matter Shift` stacking thermal/aether concealment (`up to 6.0s`) */
+  /** Remaining duration in seconds of `Shadow Step` optical stealth (`0.5s` base, up to `3.0s`+ with `Shadow Walk`/`Shadow Stride`) */
   darkMatterConcealmentTimer?: number;
-  /** Remaining window in seconds after `Phase Traversal` blink arrival for immediate ranged/caster overlap */
+  /** Remaining `0.5s` post-stealth grace window for `Ambush` / `Sneak Attack` */
+  postStealthAmbushTimer?: number;
+  /** Armor DUR repaired during the current stealth cycle (capped at `30 DUR` by `Shadow Stride`) */
+  shadowStrideArmorRepaired?: number;
+  /** Tracks whether `Shadow Stride` exit heat spike is armed for the current stealth cycle */
+  shadowStrideExitHeatPending?: boolean;
+  /** Remaining window in seconds after `Blink`/`Teleport` arrival for ranged/caster overlap */
   pendingPhaseArrivalOverlapTimer?: number;
+  /** Remaining `6.0s` internal cooldown for `Shield Crash` (`b2`, T3) */
+  shieldCrashCooldownTimer?: number;
+  /** Enemy IDs already struck during the active dash (`1×` per target per dash for `Dash Strike`/`Shield Bash`) */
+  dashHitTargetIds?: number[];
+  /** Active `Juxtaposition` / `Juxtaposed` decoys spawned by `Backstep` (`f2`, T3/T4) */
+  mobilityDecoys?: Array<{
+    id: number;
+    x: number;
+    y: number;
+    z: number;
+    hp: number;
+    maxHp: number;
+    remainingSec: number;
+    maxDurationSec: number;
+    canAttack: boolean;
+    attackCd: number;
+    facingAngle: number;
+  }>;
+  /** Monotonic counter for assigning unique `mobilityDecoys` IDs */
+  nextMobilityDecoyId?: number;
+  /** True when `Siege Shielding` (`c1`, T4) is actively mitigating incoming damage */
+  siegeShieldingActive?: boolean;
+  /** True when `Siege Dampening` (`c2`, T4) `96px` `-30%` slow field is active */
+  siegeDampeningActive?: boolean;
+  /** True when `Wake Stabilizer` (`e`, T1–T4) `84px` aura is active */
+  wakeAuraActive?: boolean;
+  /** Remaining seconds of `Momentum Guard` (`b`, T1) post-dash stagger resistance */
+  momentumGuardPostDashTimer?: number;
 
   // Inventory, Currencies & 3-Layer Build State (Pilot Skills, Frame Feats, 13-Slot Equipment)
   salvageScrap: number; // Currency

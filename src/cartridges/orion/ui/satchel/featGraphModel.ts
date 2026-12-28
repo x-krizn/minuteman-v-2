@@ -122,9 +122,9 @@ export const FEAT_CATALOG_GROUPS: FeatCatalogGroupMeta[] = [
   {
     id: 'tree_0',
     shortTitle: 'Tree 0 · Mobility',
-    title: 'Tree 0: Mobility & Thrusters (Mobility Kit [B])',
+    title: 'Tree 0: Mobility & Thrusters (Mobility Kit [B] · 32 Nodes)',
     subtitle:
-      'Dash i-frames, Blink, Toggleable Stances (Artillery Assist / Shock Dampening), and [B]+[X]/[Y] Overlaps.',
+      'Six lineages (A Dash · B Guard · C Siege · D Stealth · E Wake · F Backstep/Decoys). Socket multiple; pick active [B] mode in Loadout.',
     accentColor: '#4ade80',
     borderClass: 'border-emerald-500/35',
     headerBgClass: 'bg-[#091b20] hover:bg-[#0e262d]',
@@ -443,10 +443,45 @@ export function groupNodesIntoLanes(
     );
   }
 
-  // Tree 0 & Martial Pillars: compact unified Tier I–V flow lane
+  if (groupId === 'tree_0') {
+    const laneDefs: Array<{ id: string; prefix: string; label: string }> = [
+      { id: 'mob_a', prefix: '0.a', label: 'A · Aggressive Dash' },
+      { id: 'mob_b', prefix: '0.b', label: 'B · Guard & Shield' },
+      { id: 'mob_c', prefix: '0.c', label: 'C · Siege & Anchor' },
+      { id: 'mob_d', prefix: '0.d', label: 'D · Stealth & Ambush' },
+      { id: 'mob_e', prefix: '0.e', label: 'E · Wake Aura' },
+      { id: 'mob_f', prefix: '0.f', label: 'F · Backstep & Decoys' },
+    ];
+    const lanes: FeatTreeLane[] = laneDefs.map((d) => ({
+      id: d.id,
+      label: d.label,
+      nodesByTier: createEmptyTierRecord(),
+    }));
+    const otherLane: FeatTreeLane = {
+      id: 'mob_other',
+      label: 'Mobility Kit [B] Progression',
+      nodesByTier: createEmptyTierRecord(),
+    };
+
+    for (const n of nodes) {
+      const code = (n.feat.nodeCode || '').toLowerCase();
+      const idx = laneDefs.findIndex((d) => code.startsWith(d.prefix));
+      if (idx >= 0) {
+        lanes[idx].nodesByTier[n.tier].push(n);
+      } else {
+        otherLane.nodesByTier[n.tier].push(n);
+      }
+    }
+
+    return [...lanes, otherLane].filter((lane) =>
+      FEAT_TIER_ORDER.some((t) => lane.nodesByTier[t].length > 0)
+    );
+  }
+
+  // Martial Pillars: compact unified Tier I–V flow lane
   const mainLane: FeatTreeLane = {
     id: 'primary',
-    label: groupId === 'tree_0' ? 'Mobility Kit [B] Progression' : 'Discipline Progression',
+    label: 'Discipline Progression',
     nodesByTier: createEmptyTierRecord(),
   };
 

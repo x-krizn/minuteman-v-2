@@ -412,28 +412,32 @@ export const PREREQUISITE_HANDLING_FEAT_MAP: Record<
   { summary: string; classes: string[] }
 > = {
   artillery_assist: {
-    summary: 'Toggleable Mobility Stance [0.5]: Active Recoil/Wind-Up Stabilization & Ranged+Boost Overlap',
+    summary: 'Mobility Kit [B] [0.c+]: -100% Ranged Recoil & [B]+[X] Ranged Overlap (-15% Glide Spd)',
     classes: ['Carriers & Munitions', 'Casters', 'Bows', 'Mobility Kit [B]'],
   },
   dynamic_engagement: {
-    summary: 'Mobility Kit [B] Root [0.1]: Grants Dash I-Frames (0.22s) & Unlocks Agility Branch',
+    summary: 'Mobility Kit [B] Root [0.a]: Dash I-Frames (0.28s base / 0.36s Light) & Unlocks Aggressive Dash Branch',
     classes: ['Blades: Straight', 'Blades: Curved', 'Bows', 'Mobility Kit [B]'],
   },
   momentum_guard: {
-    summary: 'Mobility Kit [B] Root [0.2]: 30% Directional Mitigation & +15 Stability During Boost/Dash',
+    summary: 'Mobility Kit [B] Root [0.b]: Block Frames & -15% Stagger During & 1.0s After Dash',
     classes: ['Shields', 'Spears', 'Impact & Axes', 'Mobility Kit [B]'],
   },
-  radiant_dash: {
-    summary: 'Mobility Kit [B] Root [0.3]: Consecrated Thruster Wake (Pulse DMG + 20% Slow)',
-    classes: ['Casters', 'Shields', 'Mobility Kit [B]'],
+  shadow_step: {
+    summary: 'Mobility Kit [B] Root [0.d]: 0.5s Optical Stealth Replacing Dash (+4H)',
+    classes: ['Blades: Straight', 'Blades: Curved', 'Bows', 'Mobility Kit [B]'],
   },
   shock_dampening: {
-    summary: 'Toggleable Mobility Stance [0.6]: Counter-Acts Hit Inertia, Block/Parry Pushback & Overlap',
+    summary: 'Toggleable Mobility Stance [0.c]: -20% Recoil/Recovery/Hit-Stop, -25% Stagger (Disables Dash)',
     classes: ['Shields', 'Spears', 'Impact & Axes', 'Mobility Kit [B]'],
   },
   wake_stabilizer: {
-    summary: 'Mobility Kit [B] [0.9]: Target-Locked Dash Regenerates Shields (-15% Dash Distance)',
+    summary: 'Toggleable Mobility Stance [0.e]: 84px Aura Slowing Enemies/Projectiles (Disables Dash)',
     classes: ['Casters', 'Shields', 'Mobility Kit [B]'],
+  },
+  backstep: {
+    summary: 'Mobility Kit [B] Root [0.f]: 0.18s I-Frame Retreat Scaled to 3–6 Tiles by Weight (+2H)',
+    classes: ['Bows', 'Casters', 'Spears', 'Mobility Kit [B]'],
   },
   tree1_light_frame: {
     summary: 'Tree 1 Root [1.0]: +12 WT Load Capacity & +6% Light Load Move Speed',
@@ -496,12 +500,8 @@ export const PREREQUISITE_HANDLING_FEAT_MAP: Record<
     classes: ['Spears', 'Blades: Straight', 'Blades: Curved', 'Impact & Axes'],
   },
   siege_outrigger: {
-    summary: 'Tree 0 [0.14]: Stationary 0.75s Outriggers Eliminate Recoil & Prevent Knockback',
+    summary: 'Tree 0 [0.c++]: 0.5s Stationary Root Grants -15% Windup/CD/Heat (0.25s Retract Delay)',
     classes: ['Carriers & Munitions', 'Casters', 'Heavy Legs'],
-  },
-  shadow_step: {
-    summary: 'Tree 0 [0.4]: Dash Suppresses Thermal/Optical Signature for 1.5s & Breaks Target Locks',
-    classes: ['Blades: Curved', 'Blades: Straight', 'Bows', 'Mobility Kit [B]'],
   },
   phantom_strike: {
     summary: 'Tree 4 [4.A1]: -25% Detection Radius & Stealth Attacks Ignore 30% THR',
@@ -782,8 +782,8 @@ export const EMERGENT_META_CLASS_CATALOG: EmergentMetaClassDefinition[] = [
     signatureFeatIds: [
       'scepter_orb_specialist',
       'wake_stabilizer',
-      'guardians_dash',
-      'inertia_management',
+      'wake_modulator',
+      'wake_field_system',
       'md_6_3a_radiant_cleave',
       'md_6_4b_judgment_battery',
       'convergence_field',
@@ -831,7 +831,7 @@ export const EMERGENT_META_CLASS_CATALOG: EmergentMetaClassDefinition[] = [
       'md_1_2_shield_bash',
       'md_2_4_single_arm_gyro_torque',
       'shock_dampening',
-      'inertia_management',
+      'siege_shielding',
       'overclock_guard',
       'salvo_link',
       'core_overclock',
@@ -916,9 +916,9 @@ export const EMERGENT_META_CLASS_CATALOG: EmergentMetaClassDefinition[] = [
       'dynamic_engagement',
       'shadow_step',
       'shadow_sanctuary',
-      'phase_step',
-      'phase_traversal',
-      'inertia_management',
+      'shadow_walk',
+      'shadow_stride',
+      'blink',
       'phantom_strike',
       'phase_beam',
       'void_strike',
@@ -981,8 +981,8 @@ export const EMERGENT_META_CLASS_CATALOG: EmergentMetaClassDefinition[] = [
       'battlemage_specialist',
       'md_4_4_hybrid_steel_salvo',
       'md_6_3b_radiant_barrage',
-      'phase_step',
-      'phase_traversal',
+      'fade',
+      'blink',
       'anchored_focus',
       'overcharge',
       'arcane_mastery',
@@ -1383,13 +1383,13 @@ function getRelevantFeatIdsForHardware(hw: CanonicalHardwareItemDefinition): str
   if (hw.reactorFamily === 'Mana') {
     ids.push(
       'wake_stabilizer',
-      'guardians_dash',
+      'wake_modulator',
       'barrier_network',
       'convergence_field',
       'radiant_overflow'
     );
   } else if (hw.reactorFamily === 'Ether') {
-    ids.push('phase_step', 'shadow_step', 'anchored_focus', 'overcharge', 'phantom_strike');
+    ids.push('blink', 'shadow_step', 'anchored_focus', 'overcharge', 'phantom_strike');
   } else if (hw.reactorFamily === 'Ichor') {
     ids.push('dynamic_engagement', 'artillery_assist', 'overclock_guard', 'core_overclock');
   }
@@ -1529,9 +1529,22 @@ export function evaluateEquipmentFeatHandling(
   };
 }
 
-/**
- * Live evaluation profile of the mech's built-in `MOBILITY KIT [B]` Spell-Focus socket and all socketed `# Mobility Feats`.
- */
+export type MobilityLineageMode =
+  | 'aggressive'
+  | 'guard'
+  | 'siege'
+  | 'stealth'
+  | 'wake'
+  | 'backstep';
+
+export interface MobilityModeOption {
+  id: MobilityLineageMode;
+  label: string;
+  shortLabel: string;
+  rootFeatId: string;
+  isToggle: boolean;
+}
+
 export interface MobilityKitSpellFocusProfile {
   /** Installed Mobility Kit hardware title (e.g., `'Orion Mk-I Mobility Spell-Focus'`) */
   installedKitTitle: string;
@@ -1539,20 +1552,30 @@ export interface MobilityKitSpellFocusProfile {
   installedKitId: string;
   /** All currently socketed `# Mobility Feats` (`isMobilityFeat === true`) */
   socketedMobilityFeats: FrameFeatDefinition[];
-  /** Primary Tap `[B]` behavior label (`'DASH'`, `'BLINK'`, `'PHASE ECHO RETURN'`, `'BACKSTEP (LOCKED)'`, `'TOGGLE ARTILLERY ASSIST'`, `'TOGGLE SHOCK DAMPENING'`) */
+  /** Currently active `[B]` lineage mode */
+  activeMobilityMode: MobilityLineageMode | null;
+  /** All unlocked `[B]` lineage modes that can be toggled in Loadout */
+  availableMobilityModes: MobilityModeOption[];
+  /** Primary Tap `[B]` behavior label */
   tapModeLabel: string;
-  /** Primary Hold `[B]` behavior label (`'CONTINUOUS BOOST'`, `'STABILIZED GLIDE (-18% SPD)'`, `'DAMPENED RAM GLIDE'`) */
+  /** Primary Hold `[B]` behavior label */
   holdModeLabel: string;
-  /** Whether a `'Toggleable'` Mobility Stance feat (`Artillery Assist` or `Shock Dampening`) is socketed */
+  /** Whether a `'Toggleable'` Mobility Stance feat (`Shock Dampening`, `Artillery Assist`, or `Wake Stabilizer`) is socketed */
   hasToggleableStanceFeat: boolean;
-  /** Which `'Toggleable'` Mobility Stance feat is socketed (`'artillery_assist' | 'shock_dampening' | null`) */
-  socketedToggleStance: 'artillery_assist' | 'shock_dampening' | null;
+  /** Which `'Toggleable'` Mobility Stance feat is active/available */
+  socketedToggleStance: 'artillery_assist' | 'shock_dampening' | 'wake_stabilizer' | null;
   /** Whether the socketed `'Toggleable'` Mobility Stance is currently toggled ON in combat */
   isStanceActive: boolean;
-  /** Whether `Recoil Anchor` is currently deployed (`Artillery Assist` active + stationary `μ = 0` for `>= 0.5s`) */
+  /** Whether `Siege Outrigger` is currently deployed (`stationary >= 0.5s`) */
   isRecoilAnchorDeployed: boolean;
-  /** Whether `Siege Outrigger` is currently deployed (`Recoil Anchor` + stationary `μ = 0` for `>= 0.75s`) */
+  /** Whether `Siege Shielding` / `Siege Dampening` anchor is deployed (`stationary >= 0.75s`) */
   isSiegeOutriggerDeployed: boolean;
+  /** Whether `Siege Shielding` DR is active */
+  isSiegeShieldingActive: boolean;
+  /** Whether `Siege Dampening` slow field is active */
+  isSiegeDampeningActive: boolean;
+  /** Whether `Wake Stabilizer` aura is active */
+  isWakeAuraActive: boolean;
   /** Concurrent `[B]` + `[X]` Ranged/Caster overlap permission */
   canOverlapRanged: boolean;
   /** Concurrent `[B]` + `[X]` Melee overlap permission */
@@ -1570,7 +1593,7 @@ export interface MobilityKitSpellFocusProfile {
   /** Alias for `hasToggleableStanceFeat` */
   isToggleStance: boolean;
   /** Alias for `socketedToggleStance` */
-  toggleStanceId: 'artillery_assist' | 'shock_dampening' | null;
+  toggleStanceId: 'artillery_assist' | 'shock_dampening' | 'wake_stabilizer' | null;
   /** Structured `[B]` + `[X]` / `[Y]` overlap permission flags */
   overlaps: {
     ranged: boolean;
@@ -1581,9 +1604,8 @@ export interface MobilityKitSpellFocusProfile {
 
 /**
  * Resolves the live `MOBILITY KIT [B]` Spell-Focus profile from `state: OrionState`,
- * including active stance modes (`Artillery Assist` / `Shock Dampening`), `Dash` mutations
- * (`Deft Advance`, `Backstep`, `Dark Matter Shift`, `Phase Step`, `Phase Traversal`, `Phase Echo`),
- * and concurrent `[B]` + `[X]` / `[Y]` overlap permissions.
+ * covering all 6 Tree 0 lineages (`A` Aggressive Dash, `B` Guard, `C` Siege, `D` Stealth,
+ * `E` Wake Aura, `F` Backstep & Decoys) and concurrent `[B]` + `[X]` / `[Y]` overlaps.
  */
 export function resolveMobilityKitProfile(state: OrionState): MobilityKitSpellFocusProfile {
   const equippedIds = (state.equippedFeats || []).map(normalizeCanonicalFeatId);
@@ -1608,109 +1630,258 @@ export function resolveMobilityKitProfile(state: OrionState): MobilityKitSpellFo
       .replace(/_/g, ' ')
       .replace(/\b\w/g, (c) => c.toUpperCase()) + ' Spell-Focus';
 
-  const hasArtilleryAssist = hasFeat('artillery_assist');
+  const hasDynamic = hasFeat('dynamic_engagement');
+  const hasDashStrike = hasFeat('dash_strike');
+  const hasDeftAdvance = hasFeat('deft_advance');
+  const hasForwardAssault = hasFeat('forward_assault');
+  const hasFade = hasFeat('fade');
+  const hasBlink = hasFeat('blink');
+  const hasTeleport = hasFeat('teleport');
+
+  const hasMomentumGuard = hasFeat('momentum_guard');
+  const hasShieldBash = hasFeat('shield_bash');
+  const hasShieldCharge = hasFeat('shield_charge');
+  const hasShieldCrash = hasFeat('shield_crash');
+  const hasCavalryCharge = hasFeat('cavalry_charge');
+
   const hasShockDampening = hasFeat('shock_dampening');
-  const socketedToggleStance: 'artillery_assist' | 'shock_dampening' | null = hasArtilleryAssist
-    ? 'artillery_assist'
-    : hasShockDampening
-      ? 'shock_dampening'
-      : null;
+  const hasArtilleryAssist = hasFeat('artillery_assist');
+  const hasSiegeOutrigger = hasFeat('siege_outrigger');
+  const hasSiegeShielding = hasFeat('siege_shielding');
+  const hasSiegeDampening = hasFeat('siege_dampening');
+
+  const hasShadowStep = hasFeat('shadow_step');
+  const hasAmbush = hasFeat('ambush');
+  const hasShadowWalk = hasFeat('shadow_walk');
+  const hasSneakAttack = hasFeat('sneak_attack');
+  const hasShadowStride = hasFeat('shadow_stride');
+  const hasSneakAttackPlus = hasFeat('sneak_attack_plus');
+
+  const hasWakeStabilizer = hasFeat('wake_stabilizer');
+  const hasWakeModulator = hasFeat('wake_modulator');
+  const hasWakePreloading = hasFeat('wake_preloading');
+  const hasWakeFieldSystem = hasFeat('wake_field_system');
+
+  const hasBackstep = hasFeat('backstep');
+  const hasFadeAway = hasFeat('fade_away');
+  const hasJuke = hasFeat('juke');
+  const hasJuxtaposition = hasFeat('juxtaposition');
+  const hasJuxtaposed = hasFeat('juxtaposed');
+
+  const availableMobilityModes: MobilityModeOption[] = [];
+  if (hasDynamic) {
+    availableMobilityModes.push({
+      id: 'aggressive',
+      label: hasTeleport ? 'Teleport [0.a3++]' : hasBlink ? 'Blink [0.a3+]' : 'Dynamic Dash [0.a]',
+      shortLabel: hasTeleport ? 'TELEPORT' : hasBlink ? 'BLINK' : 'DASH',
+      rootFeatId: 'dynamic_engagement',
+      isToggle: false,
+    });
+  }
+  if (hasMomentumGuard) {
+    availableMobilityModes.push({
+      id: 'guard',
+      label: hasCavalryCharge
+        ? 'Cavalry Charge [0.b1+]'
+        : hasShieldCrash
+          ? 'Shield Crash [0.b2]'
+          : hasShieldCharge
+            ? 'Shield Charge [0.b1]'
+            : 'Momentum Guard [0.b]',
+      shortLabel: hasShieldCharge ? 'SHD CHG' : 'GUARD',
+      rootFeatId: 'momentum_guard',
+      isToggle: false,
+    });
+  }
+  if (hasShockDampening) {
+    availableMobilityModes.push({
+      id: 'siege',
+      label: hasArtilleryAssist ? 'Artillery Assist [0.c+]' : 'Shock Dampening [0.c]',
+      shortLabel: hasArtilleryAssist ? 'ARTY' : 'SIEGE',
+      rootFeatId: hasArtilleryAssist ? 'artillery_assist' : 'shock_dampening',
+      isToggle: true,
+    });
+  }
+  if (hasShadowStep) {
+    availableMobilityModes.push({
+      id: 'stealth',
+      label: hasShadowStride ? 'Shadow Stride [0.d2+]' : 'Shadow Step [0.d]',
+      shortLabel: 'STEALTH',
+      rootFeatId: 'shadow_step',
+      isToggle: false,
+    });
+  }
+  if (hasWakeStabilizer) {
+    availableMobilityModes.push({
+      id: 'wake',
+      label: hasWakeFieldSystem ? 'Wake Field [0.e+++]' : 'Wake Stabilizer [0.e]',
+      shortLabel: 'WAKE',
+      rootFeatId: 'wake_stabilizer',
+      isToggle: true,
+    });
+  }
+  if (hasBackstep) {
+    availableMobilityModes.push({
+      id: 'backstep',
+      label: hasJuxtaposed ? 'Juxtaposed [0.f2+]' : hasJuke ? 'Juke [0.f1]' : 'Backstep [0.f]',
+      shortLabel: hasJuxtaposition ? 'DECOY' : hasJuke ? 'JUKE' : 'BACKSTEP',
+      rootFeatId: 'backstep',
+      isToggle: false,
+    });
+  }
+
+  let activeMobilityMode: MobilityLineageMode | null = null;
+  if (
+    state.activeMobilityMode &&
+    availableMobilityModes.some((m) => m.id === state.activeMobilityMode)
+  ) {
+    activeMobilityMode = state.activeMobilityMode;
+  } else if (state.activeMobilityStance === 'artillery_assist' && hasShockDampening) {
+    activeMobilityMode = 'siege';
+  } else if (state.activeMobilityStance === 'shock_dampening' && hasShockDampening) {
+    activeMobilityMode = 'siege';
+  } else if (state.activeMobilityStance === 'wake_stabilizer' && hasWakeStabilizer) {
+    activeMobilityMode = 'wake';
+  } else if (availableMobilityModes.length > 0) {
+    activeMobilityMode = availableMobilityModes[0].id;
+  }
+
+  const socketedToggleStance: 'artillery_assist' | 'shock_dampening' | 'wake_stabilizer' | null =
+    activeMobilityMode === 'wake' && hasWakeStabilizer
+      ? 'wake_stabilizer'
+      : activeMobilityMode === 'siege' && hasShockDampening
+        ? hasArtilleryAssist
+          ? 'artillery_assist'
+          : 'shock_dampening'
+        : hasArtilleryAssist
+          ? 'artillery_assist'
+          : hasShockDampening
+            ? 'shock_dampening'
+            : hasWakeStabilizer
+              ? 'wake_stabilizer'
+              : null;
 
   const isStanceActive =
-    socketedToggleStance !== null && state.activeMobilityStance === socketedToggleStance;
+    (activeMobilityMode === 'siege' &&
+      (state.activeMobilityStance === 'artillery_assist' ||
+        state.activeMobilityStance === 'shock_dampening')) ||
+    (activeMobilityMode === 'wake' && state.activeMobilityStance === 'wake_stabilizer');
 
   const stationarySec = state.stationaryAnchorTimer || 0;
   const isRecoilAnchorDeployed =
-    hasArtilleryAssist && isStanceActive && hasFeat('siege_outrigger') && stationarySec >= 0.5;
+    activeMobilityMode === 'siege' &&
+    isStanceActive &&
+    hasSiegeOutrigger &&
+    stationarySec >= 0.5;
   const isSiegeOutriggerDeployed =
-    hasArtilleryAssist && isStanceActive && hasFeat('siege_outrigger') && stationarySec >= 0.75;
-
-  const hasPhaseStep = hasFeat('phase_step');
-  const hasPhaseTraversal = hasFeat('phase_traversal');
-  const hasDeftAdvance = hasFeat('deft_advance');
-  const hasBackstep = hasFeat('backstep');
-  const hasShadowStep = hasFeat('shadow_step');
-  const hasRadiantDash = hasFeat('radiant_dash');
-  const hasMomentumGuard = hasFeat('momentum_guard');
-  const hasWakeStabilizer = hasFeat('wake_stabilizer');
-  const hasGuardiansDash = hasFeat('guardians_dash');
-  const hasInertiaManagement = hasFeat('inertia_management');
+    activeMobilityMode === 'siege' &&
+    isStanceActive &&
+    (hasSiegeShielding || hasSiegeDampening) &&
+    stationarySec >= 0.75;
+  const isSiegeShieldingActive =
+    Boolean(state.siegeShieldingActive) || (isSiegeOutriggerDeployed && hasSiegeShielding);
+  const isSiegeDampeningActive =
+    Boolean(state.siegeDampeningActive) || (isSiegeOutriggerDeployed && hasSiegeDampening);
+  const isWakeAuraActive =
+    Boolean(state.wakeAuraActive) || (hasWakeStabilizer && state.activeMobilityStance === 'wake_stabilizer');
 
   let tapModeLabel = 'DASH (EVASIVE BURST)';
   let holdModeLabel = 'CONTINUOUS BOOST';
 
-  if (socketedToggleStance === 'artillery_assist') {
+  if (activeMobilityMode === 'siege') {
+    const labelBase = hasArtilleryAssist ? 'ARTILLERY ASSIST' : 'SHOCK DAMPENING';
     tapModeLabel = isStanceActive
       ? isSiegeOutriggerDeployed
-        ? 'TAP [B]: ARTILLERY ASSIST + SIEGE OUTRIGGER [DEPLOYED]'
-        : 'TAP [B]: ARTILLERY ASSIST [ACTIVE]'
-      : 'TAP [B]: TOGGLE ARTILLERY ASSIST [OFF]';
-    holdModeLabel = hasInertiaManagement
-      ? 'HOLD [B]: SLIPSTREAM GLIDE (-18% MAX BOOST SPD · AETHER WAKE)'
-      : 'HOLD [B]: STABILIZED GLIDE (-18% MAX BOOST SPD)';
-  } else if (socketedToggleStance === 'shock_dampening') {
+        ? `TAP [B]: ${labelBase} + ${hasSiegeDampening ? 'SIEGE FIELD' : 'SIEGE SHIELD'} [DEPLOYED]`
+        : isRecoilAnchorDeployed
+          ? `TAP [B]: ${labelBase} + OUTRIGGER [LOCKED]`
+          : `TAP [B]: ${labelBase} [ACTIVE]`
+      : `TAP [B]: TOGGLE ${labelBase} [OFF]`;
+    holdModeLabel = hasArtilleryAssist
+      ? 'HOLD [B]: STABILIZED GLIDE (-15% SPD · NO RECOIL)'
+      : 'HOLD [B]: DAMPENED STANCE (-25% STAGGER · NO DASH)';
+  } else if (activeMobilityMode === 'wake') {
     tapModeLabel = isStanceActive
-      ? 'TAP [B]: SHOCK DAMPENING [ACTIVE]'
-      : 'TAP [B]: TOGGLE SHOCK DAMPENING [OFF]';
-    holdModeLabel = hasInertiaManagement
-      ? 'HOLD [B]: INERTIA RAM GLIDE (DEFLECT & STAGGER)'
-      : 'HOLD [B]: DAMPENED GLIDE (-35% HIT INERTIA)';
-  } else if (hasPhaseStep) {
-    if (hasPhaseTraversal) {
-      tapModeLabel = 'TAP [B]: PHASE TRAVERSAL BLINK (COVER/PROJ PIERCE)';
+      ? hasWakeFieldSystem
+        ? 'TAP [B]: WAKE FIELD SYSTEM [ACTIVE]'
+        : hasWakeModulator
+          ? 'TAP [B]: WAKE MODULATOR [ACTIVE]'
+          : 'TAP [B]: WAKE STABILIZER [ACTIVE]'
+      : 'TAP [B]: TOGGLE WAKE STABILIZER [OFF]';
+    holdModeLabel = hasWakePreloading
+      ? 'HOLD [B]: TEMPO FIELD (+15% ALLY / -15% ENEMY)'
+      : 'HOLD [B]: 84px SLOW AURA (-20% PROJ SPD · NO DASH)';
+  } else if (activeMobilityMode === 'stealth') {
+    const dur = 0.5 + (hasShadowWalk ? 1.0 : 0) + (hasShadowStride ? 1.5 : 0);
+    const perks = [
+      hasAmbush ? 'AMBUSH' : '',
+      hasSneakAttackPlus ? '3×HIT' : hasSneakAttack ? '2×HIT' : '',
+      hasShadowWalk ? '+8/s' : '',
+      hasShadowStride ? '+DUR' : '',
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    tapModeLabel = `TAP [B]: SHADOW STEP (${dur.toFixed(1)}s STEALTH${perks ? ` · ${perks}` : ''})`;
+    holdModeLabel = hasShadowWalk ? 'HOLD [B]: STEALTH RECOVERY (-10% SPD)' : 'HOLD [B]: STEALTH GLIDE';
+  } else if (activeMobilityMode === 'backstep') {
+    tapModeLabel = hasJuxtaposed
+      ? 'TAP [B]: BACKSTEP + JUXTAPOSED (UP TO 3 DECOYS)'
+      : hasJuxtaposition
+        ? 'TAP [B]: BACKSTEP + DECOY (10s AGGRO)'
+        : hasJuke
+          ? 'TAP [B]: JUKE BLINK (BREAKS TRACKING)'
+          : hasFadeAway
+            ? 'TAP [B]: FADE AWAY (3–6T · FIRE MID-HOP)'
+            : 'TAP [B]: BACKSTEP (3–6T BY WEIGHT)';
+    holdModeLabel = hasJuxtaposed ? 'HOLD [B]: DECOYS (100% UPKEEP + E/H)' : 'HOLD [B]: EVASIVE BOOST';
+  } else if (activeMobilityMode === 'guard') {
+    tapModeLabel = hasShieldCrash
+      ? 'TAP [B]: SHIELD CRASH (1.2s STUN · 6s CD)'
+      : hasShieldCharge
+        ? 'TAP [B]: SHIELD CHARGE (PERFECT BLOCK TAP)'
+        : hasShieldBash
+          ? 'TAP [B]: SHIELD BASH (BLOCK = IMPACT)'
+          : 'TAP [B]: MOMENTUM GUARD (BLOCK FRAMES)';
+    holdModeLabel = hasCavalryCharge
+      ? 'HOLD [B]: CAVALRY CHARGE (+25% IMPULSE)'
+      : hasShieldCharge
+        ? 'HOLD [B]: 90° FRONT GUARD (0.5× BLOCK)'
+        : 'HOLD [B]: GUARDED BOOST (-15% STAGGER)';
+  } else if (activeMobilityMode === 'aggressive') {
+    if (hasTeleport) {
+      tapModeLabel = 'TAP [B]: TELEPORT (3–6T · OBSTACLE PIERCE)';
+    } else if (hasBlink) {
+      tapModeLabel = 'TAP [B]: BLINK (3–6T · μ=0 ARRIVAL)';
+    } else if (hasFade) {
+      tapModeLabel = 'TAP [B]: FADE (24px PHASE HOP + DASH)';
+    } else if (hasForwardAssault) {
+      tapModeLabel = 'TAP [B]: FORWARD ASSAULT (0s MIMIC · 2× COST)';
+    } else if (hasDeftAdvance) {
+      tapModeLabel = hasDashStrike
+        ? 'TAP [B]: DEFT ADVANCE + DASH STRIKE'
+        : 'TAP [B]: DEFT ADVANCE (TARGET-SEEKING)';
     } else {
-      tapModeLabel = 'TAP [B]: PHASE STEP BLINK (μ = 0 ARRIVAL)';
+      tapModeLabel = 'TAP [B]: DYNAMIC ENGAGEMENT (I-FRAME DASH)';
     }
-  } else if (hasDeftAdvance && hasBackstep) {
-    tapModeLabel = 'TAP [B]: DEFT ADVANCE (FWD) / BACKSTEP (AWAY·LOCKED)';
-  } else if (hasBackstep) {
-    tapModeLabel = 'TAP [B]: BACKSTEP (50% DIST WHEN LOCKED) / DASH';
-  } else if (hasDeftAdvance) {
-    tapModeLabel = hasFeat('dash_strike')
-      ? 'TAP [B]: DEFT ADVANCE + DASH STRIKE (50% MELEE)'
-      : 'TAP [B]: DEFT ADVANCE (TARGET-SEEKING DASH)';
-  } else if (hasWakeStabilizer) {
-    tapModeLabel = hasGuardiansDash
-      ? 'TAP [B]: GUARDIAN WAKE DASH (SHD REGEN + BARRIER AURA)'
-      : 'TAP [B]: WAKE STABILIZER DASH (+SHD WHEN LOCKED)';
-  } else if (hasShadowStep) {
-    tapModeLabel = 'TAP [B]: SHADOW STEP BLINK (+15% POST-BLINK CRIT)';
-  } else if (hasRadiantDash) {
-    tapModeLabel = 'TAP [B]: RADIANT DASH (HARD-LIGHT WAKE TRAIL)';
-  } else if (hasMomentumGuard) {
-    tapModeLabel = 'TAP [B]: MOMENTUM GUARD DASH (-15% HIT STAGGER)';
-  } else if (hasFeat('dynamic_engagement')) {
-    tapModeLabel = 'TAP [B]: DYNAMIC ENGAGEMENT DASH (I-FRAMES)';
   }
-
-  const isStealthActive =
-    (state.darkMatterConcealmentTimer || 0) > 0 ||
-    (state.skillActiveTimers?.['util_cloak'] || 0) > 0;
 
   const canOverlapRanged =
-    (hasArtilleryAssist && isStanceActive) ||
-    hasBackstep ||
-    (hasPhaseTraversal && (state.pendingPhaseArrivalOverlapTimer || 0) > 0) ||
-    hasPhaseTraversal;
+    (activeMobilityMode === 'siege' && hasArtilleryAssist && isStanceActive) ||
+    (activeMobilityMode === 'backstep' && hasFadeAway) ||
+    hasTeleport;
 
   const canOverlapMelee =
-    hasDeftAdvance ||
-    hasFeat('dash_strike') ||
-    (hasInertiaManagement && isStealthActive);
+    (activeMobilityMode === 'aggressive' && (hasDeftAdvance || hasDashStrike || hasForwardAssault)) ||
+    (activeMobilityMode === 'backstep' && hasFadeAway);
 
   const canOverlapGuardParry =
-    (hasShockDampening && isStanceActive) || hasShockDampening || hasGuardiansDash;
+    activeMobilityMode === 'guard' ||
+    (activeMobilityMode === 'siege' && hasShockDampening && isStanceActive);
 
   const overlapBadges: string[] = [];
-  if (canOverlapRanged) {
-    overlapBadges.push('[B]+[X] RANGED OVERLAP');
-  }
-  if (canOverlapMelee) {
-    overlapBadges.push('[B]+[X] MELEE OVERLAP');
-  }
-  if (canOverlapGuardParry) {
-    overlapBadges.push('[B]+[Y] BLOCK/PARRY OVERLAP');
-  }
+  if (canOverlapRanged) overlapBadges.push('[B]+[X] RANGED OVERLAP');
+  if (canOverlapMelee) overlapBadges.push('[B]+[X] MELEE OVERLAP');
+  if (canOverlapGuardParry) overlapBadges.push('[B]+[Y] BLOCK/PARRY OVERLAP');
 
   const featNames =
     socketedMobilityFeats.length > 0
@@ -1724,6 +1895,8 @@ export function resolveMobilityKitProfile(state: OrionState): MobilityKitSpellFo
     installedKitTitle,
     installedKitId,
     socketedMobilityFeats,
+    activeMobilityMode,
+    availableMobilityModes,
     tapModeLabel,
     holdModeLabel,
     hasToggleableStanceFeat: socketedToggleStance !== null,
@@ -1731,6 +1904,9 @@ export function resolveMobilityKitProfile(state: OrionState): MobilityKitSpellFo
     isStanceActive,
     isRecoilAnchorDeployed,
     isSiegeOutriggerDeployed,
+    isSiegeShieldingActive,
+    isSiegeDampeningActive,
+    isWakeAuraActive,
     canOverlapRanged,
     canOverlapMelee,
     canOverlapGuardParry,

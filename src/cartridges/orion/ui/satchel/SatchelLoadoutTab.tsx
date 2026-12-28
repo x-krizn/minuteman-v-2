@@ -1494,6 +1494,43 @@ export const SatchelLoadoutTab: React.FC<SatchelLoadoutTabProps> = ({
                 ))
               )}
             </div>
+            {mobilityProfile.availableMobilityModes.length >= 2 && (
+              <div className="flex items-center gap-1 flex-wrap pt-1 border-t border-[#1e293b]/70">
+                <span className="text-[9px] font-bold text-[#fde047] mr-1">Active [B] Mode:</span>
+                {mobilityProfile.availableMobilityModes.map((mode) => {
+                  const isActive = mobilityProfile.activeMobilityMode === mode.id;
+                  return (
+                    <button
+                      key={mode.id}
+                      type="button"
+                      onClick={() => {
+                        state.activeMobilityMode = mode.id;
+                        if (mode.id === 'siege') {
+                          state.activeMobilityStance = state.equippedFeats?.includes('artillery_assist')
+                            ? 'artillery_assist'
+                            : 'shock_dampening';
+                        } else if (mode.id === 'wake') {
+                          state.activeMobilityStance = 'wake_stabilizer';
+                        } else {
+                          state.activeMobilityStance = null;
+                        }
+                        state.stationaryAnchorTimer = 0;
+                        soundSystem.playSelect();
+                        sayCtx.say(`MOBILITY [B] MODE: ${mode.label.toUpperCase()}`);
+                        notifyOrionStateChange();
+                      }}
+                      className={`px-2 py-0.5 rounded-xs text-[9px] font-bold border cursor-pointer ${
+                        isActive
+                          ? 'bg-[#052e16] text-[#86efac] border-[#22c55e]'
+                          : 'bg-[#0f172a] text-[#94a3b8] border-[#334155] hover:text-[#e2e8f0]'
+                      }`}
+                    >
+                      {mode.shortLabel}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           {/* Mobility Kit Tuning Sub-Modifications */}
@@ -2329,6 +2366,43 @@ export const SatchelLoadoutTab: React.FC<SatchelLoadoutTabProps> = ({
                 </div>
               </div>
               <div className="flex items-center gap-1 shrink-0">
+                {isDefaultBBooster && mobilityProfile.availableMobilityModes.length >= 2 && (
+                  <div className="flex items-center gap-0.5 mr-1">
+                    {mobilityProfile.availableMobilityModes.map((mode) => {
+                      const isActive = mobilityProfile.activeMobilityMode === mode.id;
+                      return (
+                        <button
+                          key={mode.id}
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            state.activeMobilityMode = mode.id;
+                            if (mode.id === 'siege') {
+                              state.activeMobilityStance = state.equippedFeats?.includes('artillery_assist')
+                                ? 'artillery_assist'
+                                : 'shock_dampening';
+                            } else if (mode.id === 'wake') {
+                              state.activeMobilityStance = 'wake_stabilizer';
+                            } else {
+                              state.activeMobilityStance = null;
+                            }
+                            state.stationaryAnchorTimer = 0;
+                            soundSystem.playSelect();
+                            sayCtx.say(`MOBILITY [B] MODE: ${mode.label.toUpperCase()}`);
+                            notifyOrionStateChange();
+                          }}
+                          className={`px-1.5 py-0.5 rounded-xs text-[9px] font-bold border cursor-pointer ${
+                            isActive
+                              ? 'bg-[#052e16] text-[#86efac] border-[#22c55e]'
+                              : 'bg-[#0f172a] text-[#94a3b8] border-[#334155] hover:text-[#e2e8f0]'
+                          }`}
+                        >
+                          {mode.shortLabel}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
                 {isDefaultBBooster &&
                   mobilityProfile.isToggleStance &&
                   mobilityProfile.toggleStanceId && (
@@ -2337,26 +2411,20 @@ export const SatchelLoadoutTab: React.FC<SatchelLoadoutTabProps> = ({
                       onClick={(e) => {
                         e.stopPropagation();
                         const targetStance = mobilityProfile.toggleStanceId!;
+                        const stanceName =
+                          targetStance === 'artillery_assist'
+                            ? 'ARTILLERY ASSIST'
+                            : targetStance === 'wake_stabilizer'
+                              ? 'WAKE STABILIZER'
+                              : 'SHOCK DAMPENING';
                         if (state.activeMobilityStance === targetStance) {
                           state.activeMobilityStance = null;
                           state.stationaryAnchorTimer = 0;
                           state.outriggerMoveDelayTimer = 0;
-                          sayCtx.say(
-                            `${
-                              targetStance === 'artillery_assist'
-                                ? 'ARTILLERY ASSIST'
-                                : 'SHOCK DAMPENING'
-                            } STANCE: STANDBY`
-                          );
+                          sayCtx.say(`${stanceName} STANCE: STANDBY`);
                         } else {
                           state.activeMobilityStance = targetStance;
-                          sayCtx.say(
-                            `${
-                              targetStance === 'artillery_assist'
-                                ? 'ARTILLERY ASSIST'
-                                : 'SHOCK DAMPENING'
-                            } STANCE: ACTIVE`
-                          );
+                          sayCtx.say(`${stanceName} STANCE: ACTIVE`);
                         }
                         soundSystem.playPowerup();
                         notifyOrionStateChange();

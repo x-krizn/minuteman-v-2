@@ -1035,6 +1035,50 @@ export function renderDepthSortedEntitiesAndProps(
         }
       }
 
+      // Tree 0 Line E (`Wake Stabilizer` 84px) & Line C (`Siege Dampening` 96px) field rings
+      if (state.wakeAuraActive) {
+        g.save();
+        g.strokeStyle = 'rgba(45, 212, 191, 0.35)';
+        g.lineWidth = 1.25;
+        g.setLineDash([4, 4]);
+        g.beginPath();
+        g.arc(state.x, py, 84, 0, Math.PI * 2);
+        g.stroke();
+        g.restore();
+      }
+      if (state.siegeDampeningActive) {
+        g.save();
+        g.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+        g.lineWidth = 1.5;
+        g.setLineDash([6, 4]);
+        g.beginPath();
+        g.arc(state.x, py, 96, 0, Math.PI * 2);
+        g.stroke();
+        g.restore();
+      }
+
+      // Tree 0 Line F (`Juxtaposition` / `Juxtaposed`) active holographic decoys
+      if (state.mobilityDecoys && state.mobilityDecoys.length > 0) {
+        for (const decoy of state.mobilityDecoys) {
+          if (decoy.hp <= 0 || decoy.remainingSec <= 0) continue;
+          const dy = decoy.y - decoy.z * Z_SCALE;
+          g.save();
+          g.globalAlpha = 0.58 + Math.sin(state.t * 14 + decoy.id) * 0.14;
+          drawCompositePlayerMech(g, state, decoy.x, dy, state.t, {
+            dir: state.dir,
+            isAttacking: decoy.canAttack && decoy.attackCd > 0.65,
+          });
+          g.fillStyle = decoy.canAttack ? '#f472b6' : '#c084fc';
+          const barW = 12;
+          const pct = Math.max(
+            0.05,
+            Math.min(1, decoy.remainingSec / Math.max(0.1, decoy.maxDurationSec))
+          );
+          g.fillRect(decoy.x - barW / 2, dy - 20, Math.round(barW * pct), 2);
+          g.restore();
+        }
+      }
+
       g.save();
       g.globalAlpha = alpha;
       if (scale < 1.0) {

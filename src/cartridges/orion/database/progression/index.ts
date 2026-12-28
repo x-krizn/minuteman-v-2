@@ -163,6 +163,7 @@ export * from './featHandling';
 export * from './grandmasterCodices';
 export * from './martialDisciplines';
 export * from './martialSpineMigration';
+export * from './tree0MobilityMigration';
 export * from './nativeEquipmentInteractions';
 export * from './specialistStances';
 export {
@@ -504,7 +505,7 @@ export const STARTER_FEAT_LOADOUT_BY_KIT: Record<TraitLine, string[]> = {
     'overclock_guard',
   ],
   Guardian: [
-    'radiant_dash',
+    'momentum_guard',
     'wake_stabilizer',
     'tree1_medium_frame',
   ],
@@ -515,7 +516,7 @@ export const STARTER_FEAT_LOADOUT_BY_KIT: Record<TraitLine, string[]> = {
   ],
   Wizard: [
     'tree1_heavy_frame',
-    'dynamic_engagement',
+    'shock_dampening',
     'artillery_assist',
     'anchored_focus',
     'energy_redistribution',
@@ -2826,19 +2827,36 @@ export function doesPilotMeetFeatEquipmentRequirement(
   switch (canonicalId) {
     // Tree 0 — Mobility & Thrusters (Mobility Kit [B] is a permanent built-in hardpoint from Level 1)
     case 'dynamic_engagement':
-    case 'momentum_guard':
-    case 'radiant_dash':
-    case 'shadow_step':
-    case 'artillery_assist':
-    case 'shock_dampening':
     case 'deft_advance':
-    case 'backstep':
-    case 'wake_stabilizer':
-    case 'phase_step':
-    case 'phase_traversal':
-    case 'guardians_dash':
+    case 'fade':
+    case 'forward_assault':
+    case 'blink':
+    case 'teleport':
+    case 'momentum_guard':
+    case 'shield_bash':
+    case 'shield_charge':
+    case 'shield_crash':
+    case 'cavalry_charge':
+    case 'shock_dampening':
+    case 'artillery_assist':
     case 'siege_outrigger':
-    case 'inertia_management':
+    case 'siege_shielding':
+    case 'siege_dampening':
+    case 'shadow_step':
+    case 'ambush':
+    case 'shadow_walk':
+    case 'sneak_attack':
+    case 'shadow_stride':
+    case 'sneak_attack_plus':
+    case 'wake_stabilizer':
+    case 'wake_modulator':
+    case 'wake_preloading':
+    case 'wake_field_system':
+    case 'backstep':
+    case 'fade_away':
+    case 'juke':
+    case 'juxtaposition':
+    case 'juxtaposed':
       return { met: true, reason: req };
     case 'dash_strike':
       return hasMeleeWeapon
@@ -3763,10 +3781,26 @@ export function toggleFeatNodeGemSocket(
     state.equippedFeats = state.equippedFeats.filter((id) => id !== feat.id);
     if (
       (feat.id === 'artillery_assist' && state.activeMobilityStance === 'artillery_assist') ||
-      (feat.id === 'shock_dampening' && state.activeMobilityStance === 'shock_dampening')
+      (feat.id === 'shock_dampening' &&
+        (state.activeMobilityStance === 'shock_dampening' ||
+          state.activeMobilityStance === 'artillery_assist')) ||
+      (feat.id === 'wake_stabilizer' && state.activeMobilityStance === 'wake_stabilizer')
     ) {
       state.activeMobilityStance = null;
       state.stationaryAnchorTimer = 0;
+      state.siegeShieldingActive = false;
+      state.siegeDampeningActive = false;
+      state.wakeAuraActive = false;
+    }
+    if (
+      (feat.id === 'dynamic_engagement' && state.activeMobilityMode === 'aggressive') ||
+      (feat.id === 'momentum_guard' && state.activeMobilityMode === 'guard') ||
+      (feat.id === 'shock_dampening' && state.activeMobilityMode === 'siege') ||
+      (feat.id === 'shadow_step' && state.activeMobilityMode === 'stealth') ||
+      (feat.id === 'wake_stabilizer' && state.activeMobilityMode === 'wake') ||
+      (feat.id === 'backstep' && state.activeMobilityMode === 'backstep')
+    ) {
+      state.activeMobilityMode = null;
     }
     const retained =
       state.socketedFeatGems[feat.id] || state.socketedFeatGems[featId];
@@ -3951,8 +3985,21 @@ export function toggleFeatNodeGemSocket(
   }
   if (feat.id === 'artillery_assist') {
     state.activeMobilityStance = 'artillery_assist';
+    state.activeMobilityMode = 'siege';
   } else if (feat.id === 'shock_dampening') {
     state.activeMobilityStance = 'shock_dampening';
+    state.activeMobilityMode = 'siege';
+  } else if (feat.id === 'wake_stabilizer') {
+    state.activeMobilityStance = 'wake_stabilizer';
+    state.activeMobilityMode = 'wake';
+  } else if (feat.id === 'dynamic_engagement' && !state.activeMobilityMode) {
+    state.activeMobilityMode = 'aggressive';
+  } else if (feat.id === 'momentum_guard' && !state.activeMobilityMode) {
+    state.activeMobilityMode = 'guard';
+  } else if (feat.id === 'shadow_step' && !state.activeMobilityMode) {
+    state.activeMobilityMode = 'stealth';
+  } else if (feat.id === 'backstep' && !state.activeMobilityMode) {
+    state.activeMobilityMode = 'backstep';
   }
   syncPostTutorialFrameLevel(state);
   const hwStatus = doesPilotMeetFeatEquipmentRequirement(state, feat);

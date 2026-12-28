@@ -342,11 +342,46 @@ export const HudSkillDeck: React.FC<HudSkillDeckProps> = ({
     spellHelpers.push({
       id: 'stance_shock',
       kind: 'stance',
-      label: 'SHOCK DAMP',
-      detail: activeFeats.includes('kinetic_compensation') ? '+μ' : 'ON',
-      title:
-        'Shock Dampening Active (-35% Incoming Hit Inertia · Guard/Parry Boost Pushback)',
+      label: state.siegeDampeningActive
+        ? 'SIEGE FIELD'
+        : state.siegeShieldingActive
+          ? 'SIEGE SHD'
+          : 'SHOCK DAMP',
+      detail: state.siegeDampeningActive ? '-30%' : state.siegeShieldingActive ? '-25%' : 'ON',
+      title: state.siegeDampeningActive
+        ? 'Siege Dampening Active (96px -30% Enemy/Proj Slow · +4E/s)'
+        : state.siegeShieldingActive
+          ? 'Siege Shielding Active (-25% Incoming DR capped at 35%)'
+          : 'Shock Dampening Active (-20% Recoil/Recovery · -25% Stagger)',
       colorClass: 'border-[#38bdf8] bg-[#082f49]/90 text-[#bae6fd]',
+    });
+  } else if (
+    state.activeMobilityStance === 'wake_stabilizer' &&
+    activeFeats.includes('wake_stabilizer')
+  ) {
+    spellHelpers.push({
+      id: 'stance_wake',
+      kind: 'stance',
+      label: activeFeats.includes('wake_field_system') ? 'WAKE FIELD' : 'WAKE AURA',
+      detail: '84px',
+      title: 'Wake Stabilizer Active (84px Aura · -15% Enemy Spd / -20% Proj Spd)',
+      colorClass: 'border-[#2dd4bf] bg-[#042f2e]/90 text-[#99f6e4]',
+    });
+  }
+  const activeDecoys = (state.mobilityDecoys || []).filter(
+    (d) => d.hp > 0 && d.remainingSec > 0
+  );
+  if (activeDecoys.length > 0) {
+    const maxDecoys = activeFeats.includes('juxtaposed') ? 3 : 1;
+    spellHelpers.push({
+      id: 'mobility_decoys',
+      kind: 'buff',
+      label: 'DECOY',
+      detail: `${activeDecoys.length}/${maxDecoys}`,
+      title: activeFeats.includes('juxtaposed')
+        ? `Juxtaposed Decoys Active (${activeDecoys.length}/3 · 0.5× Attacks · 100% Upkeep ea · 100% Action E/H)`
+        : 'Juxtaposition Aggro Decoy Active',
+      colorClass: 'border-[#f472b6] bg-[#500724]/90 text-[#fbcfe8]',
     });
   }
 

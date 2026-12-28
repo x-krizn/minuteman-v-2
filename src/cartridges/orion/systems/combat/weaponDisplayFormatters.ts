@@ -377,16 +377,22 @@ export function formatMobilityBActionLabel(
   if (activeMobilityStance === 'shock_dampening' || feats.has('shock_dampening')) {
     return 'Shock Dampening';
   }
-  if (feats.has('shadow_step')) {
-    return 'Shadow Step Dash';
+  if (
+    activeMobilityStance === 'wake_stabilizer' ||
+    (!activeMobilityStance && feats.has('wake_stabilizer') && !feats.has('momentum_guard'))
+  ) {
+    return 'Wake Stabilizer Aura';
   }
-  if (feats.has('radiant_dash')) {
-    return feats.has('wake_stabilizer')
-      ? 'Radiant Dash (Wake Stabilizer)'
-      : 'Radiant Dash';
+  if (feats.has('shadow_step')) {
+    return 'Shadow Step (Stealth)';
+  }
+  if (feats.has('backstep')) {
+    return 'Backstep (Light Radius)';
   }
   if (feats.has('momentum_guard')) {
-    return 'Momentum Guard';
+    return feats.has('wake_stabilizer')
+      ? 'Momentum Guard / Wake'
+      : 'Momentum Guard';
   }
   if (feats.has('dynamic_engagement')) {
     return 'Dynamic Engagement Dash';

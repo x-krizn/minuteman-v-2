@@ -40,6 +40,7 @@ import {
   resolveWeaponAttackInertiaSpec,
 } from '../inertiaSystem';
 import {
+  computeAction1BaseHeatCost,
   consumePlayerEnergy,
   HEAT_DECAY_DELAY_SEC,
   isPlayerThermallyLocked,
@@ -80,6 +81,7 @@ import {
   breakDarkMatterConcealmentOnAction,
   getSkillCooldownKey,
 } from './skillExecution';
+import { resolveFieldSlowMultipliersAt } from './tree0MobilityRuntime';
 
 /**
  * Executes `firePrimarySalvoShot` (fire primary salvo shot) in `projectileSystem.ts`. Mutates `state: OrionState`.
@@ -359,11 +361,10 @@ export function executeBasicAttackShot(
       : 1.0;
   const comboDmgMult = (comboStep?.damageMult ?? 1.0) * stepSpecificMult;
 
-  const baseActionHeat = Math.max(
-    0,
-    (action.heatCost + (compStats?.heatPerActionDelta ?? 0)) *
-      (compStats?.heatCostMultiplier ?? 1.0) *
-      (hasLightWpnFeat ? 0.85 : 1.0)
+  const baseActionHeat = computeAction1BaseHeatCost(
+    action.heatCost,
+    compStats,
+    hasLightWpnFeat
   );
   const shotHeat =
     baseActionHeat *
@@ -1474,20 +1475,12 @@ export function updateProjectiles(
       }
     }
 
-    // II. Sanctified Wake & III. Consecrated Slipstream: Aura (50% light radius) reduces incoming projectile speed by 32%
     const equippedFeats = state.equippedFeats || [];
-    const isSanctifiedWakeActive =
-      equippedFeats.includes('wake_stabilizer') &&
-      equippedFeats.includes('sanctified_wake') &&
-      (state.isBoosterDashing || (state.sanctifiedWakeTimer || 0) > 0);
-    const sanctifiedAuraRadius =
-      0.5 * Math.max(72, ((state.baseLight || 5) + (state.lightBuffDelta || 0)) * 22);
-    const projMoveScale =
-      !p.isPlayer &&
-      isSanctifiedWakeActive &&
-      Math.hypot(p.x - state.x, p.y - state.y) <= sanctifiedAuraRadius
-        ? 0.68
-        : 1.0;
+    // Tree 0 Line C (`Siege Dampening` 96px -30%) & Line E (`Wake Stabilizer` 84px -20%)
+    const fieldSlows = !p.isPlayer
+      ? resolveFieldSlowMultipliersAt(state, p.x, p.y)
+      : { enemyMoveMult: 1.0, enemyAtkMomentumMult: 1.0, projectileSpeedMult: 1.0 };
+    const projMoveScale = fieldSlows.projectileSpeedMult;
 
     p.x += p.vx * dt * projMoveScale;
     p.y += p.vy * dt * projMoveScale;
@@ -1857,17 +1850,17 @@ export function updateProjectiles(
       const dist = Math.hypot(state.x - p.x, state.y - p.y);
       const isShockDampeningActive =
         equippedFeats.includes('shock_dampening') &&
-        state.activeMobilityStance === 'shock_dampening';
-      const hasInertiaMgmtDeflect =
+        (state.activeMobilityStance === 'shock_dampening' ||
+          state.activeMobilityStance === 'artillery_assist');
+      const hasShieldChargeDeflect =
         isShockDampeningActive &&
-        equippedFeats.includes('inertia_management') &&
+        equippedFeats.includes('cavalry_charge') &&
         Boolean(state.isContinuousBoosting) &&
         (state.currentMu || 0) > 0.15 &&
         (p.projectileWeight ?? 14) <= 16 &&
         p.damageType !== 'Blast';
 
-      if (dist < 14 && Math.abs(state.z - p.z) < 12 && hasInertiaMgmtDeflect) {
-        // III. Inertia Management: While Shock Dampening is active, sustained forward boost (μ > 0) deflects light projectiles
+      if (dist < 14 && Math.abs(state.z - p.z) < 12 && hasShieldChargeDeflect) {
         soundSystem.playSword();
         triggerEntityFlash(state, '#38bdf8', 0.1, 'shield');
         ctx.spawnParticles(
@@ -1876,7 +1869,7 @@ export function updateProjectiles(
           p.z + 4,
           6,
           '#38bdf8',
-          'INERTIA DEFLECT!'
+          'CHARGE DEFLECT!'
         );
         state.projectiles.splice(i, 1);
         continue;

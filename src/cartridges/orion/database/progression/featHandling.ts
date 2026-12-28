@@ -38,7 +38,7 @@ import {
 } from './specialistStances';
 
 /**
- * Keyed lookup map of all `v2.2.0` canonical Frame Feats (`71` System Tree + `25` Martial Discipline + `18` Specialist + `18` Grandmaster + `2` Legendary Overrides + `knights_oath`),
+ * Keyed lookup map of all `v2.2.0` canonical Frame Feats (`71` System Tree + `25` Martial Discipline + `18` Specialist + `18` Grandmaster + `2` Legendary Overrides),
  * plus legacy ID aliases for save compatibility.
  */
 export const CANONICAL_FRAME_FEAT_REGISTRY: Record<string, FrameFeatDefinition> = (() => {
@@ -204,7 +204,7 @@ export interface FeatChainPrerequisiteEvaluation {
 
 /**
  * Evaluates whether a feat's selective prerequisite (`Trees 0–5`, Domain I `MD-1.1..MD-6.5C`, and Domain II `S-01..S-18` / `G-01..G-18`) is satisfied (`Rule P-02` & `Rule P-04`):
- * - Entry nodes (`0.1..0.3`, `1.0`, `2.0`, `3.0`, `4.0`, `5.0`, `MD-1.1`, `MD-2.1`, `MD-3.1`, `MD-4.1`, `MD-5.1`, `MD-6.1`), Campaign Reward Feats (`knights_oath`), and intrinsic Legendary Codex overrides (`S-19`, `S-19B`) require **zero** prerequisite feats.
+ * - Entry nodes (`0.1..0.3`, `1.0`, `2.0`, `3.0`, `4.0`, `5.0`, `MD-1.1`, `MD-2.1`, `MD-3.1`, `MD-4.1`, `MD-5.1`, `MD-6.1`), Campaign Reward Feats, and intrinsic Legendary Codex overrides (`S-19`, `S-19B`) require **zero** prerequisite feats.
  * - Nodes with `prerequisiteFeatIds` (AND prerequisites, e.g. `2.A2 + 3.1` or `S-01` → `G-01`) require **all** listed parent feats to be socketed (or an earlier feat in the same `chainId` under `Rule P-02` tier-jumping when `prerequisiteFeatIds` is a single spine step).
  * - Nodes with `anyPrerequisiteFeatIds` (OR prerequisites, e.g. `2.A3 or 2.X1` or `MD-2.2 or MD-3.2`) require **any one** of the listed parent feats to be socketed, and compound `AND + (OR)` nodes (e.g. `MD-4.3`, `MD-4.4`, `MD-5.4`) require both checks to pass.
  */
@@ -659,42 +659,18 @@ function inferEquipmentClassesForFeat(feat: FrameFeatDefinition): {
 }
 
 /**
- * Deterministic indexed catalog of all `v2.2.0` Frame Feats (`71` System Tree + `25` Martial Disciplines + `18` Specialists + `18` Grandmasters + `2` Legendary Overrides + `knights_oath`)
+ * Deterministic indexed catalog of all `v2.2.0` Frame Feats (`71` System Tree + `25` Martial Disciplines + `18` Specialists + `18` Grandmasters + `2` Legendary Overrides)
  * with discipline colors, equipment handling classifications, and target equipment classes.
  */
 export const FEAT_CONSTELLATION_NODES: FeatConstellationNode[] = (() => {
   const nodes: FeatConstellationNode[] = [];
   const tierOrderMap: Record<FeatTier, number> = { I: 1, II: 2, III: 3, IV: 4, V: 5 };
 
-  // 1. Place Knight's Oath at the central Sanctum Reactor Core (0, 0)
-  const coreFeat = CANONICAL_FRAME_FEAT_CATALOG.find((f) => f.id === 'knights_oath');
-  if (coreFeat) {
-    nodes.push({
-      index: 0,
-      feat: coreFeat,
-      umbrella: 'Fighter',
-      skillId: coreFeat.requiredSkillId,
-      tier: coreFeat.tier,
-      ringOrder: 0,
-      armIndex: 1,
-      armColor: '#fde047',
-      compassCode: 'CORE',
-      x: 0,
-      y: 0,
-      angleDeg: 0,
-      radiusPx: 0,
-      isCoreNode: true,
-      handlingRole: 'proficiency',
-      handlingSummary: 'Campaign Reward Feat: +10% Permanent Damage vs Camelot Enemies',
-      targetEquipmentClasses: ['All Loadouts'],
-    });
-  }
-
-  // 2. Group the remaining feats by (skillId, tier), sorting chain nodes consistently so chains align radially
+  // Group feats by (skillId, tier), sorting chain nodes consistently so chains align radially
   for (const arm of CONSTELLATION_DISCIPLINE_ARMS) {
     for (const tier of ['I', 'II', 'III', 'IV', 'V'] as FeatTier[]) {
       const armTierFeats = CANONICAL_FRAME_FEAT_CATALOG.filter(
-        (f) => f.id !== 'knights_oath' && f.requiredSkillId === arm.skillId && f.tier === tier
+        (f) => f.requiredSkillId === arm.skillId && f.tier === tier
       ).sort((a, b) => {
         const aType = a.chainId ? 0 : a.isSpecialistStance ? 2 : 1;
         const bType = b.chainId ? 0 : b.isSpecialistStance ? 2 : 1;
@@ -792,7 +768,6 @@ export const EMERGENT_META_CLASS_CATALOG: EmergentMetaClassDefinition[] = [
       'md_6_4a_cleave_counter_suppression',
       'unyielding_bulwark',
       'hardening_light',
-      'knights_oath',
     ],
     preferredWeaponTypes: ['Bastard Sword', 'Arming Sword', 'Spatha', 'Heater', 'Norman'],
   },

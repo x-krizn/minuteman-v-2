@@ -457,7 +457,6 @@ export function executeBasicAttackShot(
   } else if (isMeleeOrShield) {
     const aimAngle = Math.atan2(aim.dy, aim.dx);
     const opticMult = (state.opticMarkTimer || 0) > 0 ? 1.25 : 1.0;
-    const hasKnightsOath = (state.equippedFeats || []).includes('knights_oath');
     const playerBasicProf = resolvePlayerInertiaProfile(state);
     const basicWeaponSpec = resolveWeaponAttackInertiaSpec(currentWeaponId, 0, state);
     const hwStats = resolveEquippedHardwareStats(state);
@@ -677,7 +676,6 @@ export function executeBasicAttackShot(
           }
         }
       }
-      const oathMult = hasKnightsOath && e.faction === 'camelot' ? 1.08 : 1.0;
       const isStaggered = isTargetTrulyStaggered(e);
       const charoiteMult = isStaggered
         ? 1.0 +
@@ -711,7 +709,7 @@ export function executeBasicAttackShot(
         e.vy = (e.vy || 0) * 0.65;
       }
       const unifiedMeleeMult = resolveUnifiedPlayerDamageMultiplier(
-        [...preHitPassiveFactors, oathMult],
+        [...preHitPassiveFactors],
         [
           ...preHitTacticalFactors,
           hitEval.damageMult,
@@ -1680,8 +1678,6 @@ export function updateProjectiles(
           const activeProjFeats = (state.equippedFeats || [])
             .map((fid) => normalizeCanonicalFeatId(fid))
             .filter((fid) => doesPilotMeetFeatEquipmentRequirement(state, fid).met);
-          const hasKnightsOath = activeProjFeats.includes('knights_oath');
-          const oathMult = hasKnightsOath && e.faction === 'camelot' ? 1.08 : 1.0;
           const opticMult = (state.opticMarkTimer || 0) > 0 ? 1.18 : 1.0;
           const isStationaryFocus = Math.hypot(state.vx || 0, state.vy || 0) < 6;
           const hasAnchoredFocus =
@@ -1711,7 +1707,7 @@ export function updateProjectiles(
           const isStealthShot =
             (state.stealthDrTimer || 0) > 0 || (state.darkMatterConcealmentTimer || 0) > 0;
           const projImpactMult = resolveUnifiedPlayerDamageMultiplier(
-            [oathMult],
+            [],
             [hitEval.damageMult, opticMult, beamMult, execMult]
           );
           const effDamage = Math.max(

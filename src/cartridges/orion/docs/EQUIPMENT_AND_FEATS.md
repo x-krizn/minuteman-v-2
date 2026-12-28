@@ -291,9 +291,9 @@ Every `Custom` weapon (`3` open mounts) and every non-monolith `Magitech` Purist
 - **Physical Domain Separation (`Shields` Only for Layer 2 Armor)**: Weapon components on non-`Shields` classes (`Blades`, `Impact & Axes`, `Spears`, `Bows`, `Casters`, `Carriers & Munitions`) never grant Layer 2 Armor stats (`DUR`, `RTG`, `THR`). Only `Shields` components (*Reinforced Face Plate*, *Layered Sacrificial Confront*, *Spiked Boss & Rim*) modify Layer 2 Armor Durability, Threshold, or Rating.
 - **Zero-Sum Trade-Off Law**: Every stat increase carries a paired negative draw on another stat or equip weight (`drawbackDescription`), and cumulative Combat Tempo multipliers are hard-clamped to **`[0.70×, 1.30×]` (`±30%`)**.
 - **Percentage Load Limit Brackets**: Total weight capacity is defined by Frame Plating base capacity (`84..140 WT`), Frame sub-mods (Reactor Core + Leg Actuators + Mobility Kit), and System Feats (`+22 WT` per step):
-  - `0–30%` = **Light** (`+8%` Mobility, `-10%` Heat, `-10%` Swap Time) — *Rogue starts at `29%`*
-  - `31–65%` = **Medium** (`1.0×` baseline) — *Warrior (`55%`), Cleric (`54%`), Dawnforge Guardian (`59%`), and Wizard (`54%`) start in Medium*
-  - `66–100%` = **Heavy** (`-10%` Mobility, `+12%` Heat, `+18%` Swap Time) — *Marauder starts at `81%`*
+  - `0–30%` = **Light** (`+8%` Mobility, `-10%` Heat, `-10%` Swap Time) — *Phantom Recon starts at `23%` (`40/172 WT`)*
+  - `31–65%` = **Medium** (`1.0×` baseline) — *Bastion Striker (`51%`), Dawnforge Guardian (`51%`), Sanctum Support (`51%`), and Arclight Artillery (`39%`) start in Medium*
+  - `66–100%` = **Heavy** (`-10%` Mobility, `+12%` Heat, `+18%` Swap Time) — *Fortress Siege starts at `66%` (`140/212 WT`)*
   - `>100%` = **Overloaded** (`-35%` Mobility, `+35%` Heat, `+45%` Swap Time, stealth broken)
 
 ### 2B. All 10 Canonical Core Frame Platings (`CANONICAL_FRAME_PLATING`) & 4 Cyclopean Dwarf Forge Armor Blueprints (`12 Recipes`)
@@ -408,7 +408,27 @@ The 6 deprecated core-only variant IDs (`hw_plating_reactive`, `hw_plating_harde
 - **Dedicated Chassis Hardpoint (`MOBILITY KIT [B]`)**: Replaces the legacy `Basic Booster Kit` (`booster_kit`) inventory item as a permanent, built-in `0 WT` chassis hardpoint present on every mech from Level 1 (`hasBoosterKit = true` baseline).
 - **Magitech Spell-Focus Socket**: Every Mobility Kit acts as a magitech spell-focus (`[B]` Tap: `Dash` or `Toggle Stance` / `[B]` Hold: `Continuous Boost`) that directly houses and executes the pilot's socketed `# Mobility Feats`—displaying active stance modes (`Artillery Assist` / `Shock Dampening`), `Dash` mutations (`Deft Advance`, `Backstep`, `Shadow Step`, `Phase Step`, `Phase Traversal`, `Phase Echo`), and live weapon-action overlaps (`[B]+[X]` / `[B]+[Y]`) in `LOADOUT`.
 - **Non-Blocking `[B]` Execution**: Whenever paired with an overlap-enabling Mobility Feat, `[B]` (`Dash` / `Continuous Boost`) executes concurrently with `[X]` (Primary/Ranged/Melee actions) or `[Y]` (`Action 4` Block/Parry/Overrides) without canceling or locking out active weapon inputs.
-- **Starting Loadout Kits Pre-Socketed Feats (`startingKits.ts`)**: Every Starting Loadout Kit spawns at Level 1 with `MOBILITY KIT [B]` installed and its Tier I Feats pre-socketed (`Bastion Striker [Warrior]` & `Phantom Recon [Rogue]` → `0.1 Dynamic Engagement` + `4.0 Surgical Precision`; `Fortress Siege [Marauder]` → `0.2 Momentum Guard` + `3.0 Radiant Overflow`; `Dawnforge Guardian [Guardian]` → `0.2 Momentum Guard` + `MD-1.1 Vanguard Guard`; `Arclight Artillery [Wizard]` → `0.3 Radiant Dash` + `5.0 Anchored Focus`; `Sanctum Support [Cleric]` → `0.3 Radiant Dash` + `2.0 Stabilizer Pulse`).
+- **Starting Loadout Kits Pre-Socketed Feats (`TRAIT_REGISTRY` + `STARTER_FEAT_LOADOUT_BY_KIT`)**: Every Starting Loadout Kit spawns at its listed level (`Lv 3–5`) with `MOBILITY KIT [B]` installed and its feats pre-socketed (`Bastion Striker [Warrior, Lv 4 \| 4G]` → `0.1`, `0.7`, `MD-4.1`, `MD-3.1`; `Fortress Siege [Marauder, Lv 4 \| 5G]` → `0.2`, `2.0`, `3.0`, `3.A1`; `Dawnforge Guardian [Guardian, Lv 3 \| 3G]` → `0.3`, `0.9`, `2.0`; `Phantom Recon [Rogue, Lv 3 \| 4G]` → `0.1`, `0.4`, `4.0`; `Arclight Artillery [Wizard, Lv 5 \| 6G]` → `3.0`, `0.1`, `0.5`, `5.0`, `3.B1`; `Sanctum Support [Cleric, Lv 3 \| 3G]` → `2.0`, `2.A1`, `2.B1`).
+
+### 4D. Action Modifications (`ACTION_MODIFICATION_CATALOG` · `15 Modules`: `9 Crafted` + `6 Looted`)
+
+| Mod ID | Name | Slot (`Target`) | Origin (`Sockets`) | Weight / Cap | Craft Cost | Benefit | Trade-Off |
+| :--- | :--- | :---: | :---: | :---: | :--- | :--- | :--- |
+| `mod_hyper_armor_stance` | **Magnetic Anchor Structure** | `structure` (`melee`) | `crafted` (`1G`) | `+6 WT` | `1 Spinel, 1 Hematite` | Hyper-Armor Windup & `-12%` CQC Skill Cooldowns | `+20%` Tell Windup Duration, `+2` Heat Cost & `+6 WT` |
+| `mod_structure_crafted_carnelian_bracing` | **Synthesized Heavy Counterweight Truss** | `structure` (`melee`) | `crafted` (`1G`) | `+10 WT` | `2 Carnelian` | `+14` Stability (`S`) & Hyper-Armor on Heavy Swings | `+18%` Tell Windup Duration & `+10 WT` Inertia/Equip Mass |
+| `mod_structure_crafted_charoite_flex` | **Synthesized Phantom Flex-Structure** | `structure` (`melee`) | `crafted` (`1G`) | `-4 WT` | `1 Charoite` | `-4 WT` Ultralight Structure & `-10%` CQC Skill Cooldowns | `-4` Stability (`S`) & `+3` Reactor Heat Cost per CQC Action |
+| `mod_structure_looted_pnsy_piledriver` | **PNSY Piledriver Counter-Torquer Structure** | `structure` (`melee`) | `looted` (`2G`) | `+8 WT` | — | `-14%` CQC Skill Cooldowns & `+10` Stability (`S`) | `+18%` Tell Windup Duration, `+2` Heat Cost & `+8 WT` |
+| `mod_structure_looted_camelot_parry_truss` | **Camelot Chivalric Guard Structure** | `structure` (`melee`) | `looted` (`3G`) | `+9 WT` | — | Hyper-Armor Windup, `+16` Stability (`S`) & `-10%` CQC Cooldowns | `+9 WT` Truss Mass, `+12%` Tell Windup & `+3` Heat per Action |
+| `mod_multi_target_lock` | **Splinter-Lock Targeting Integration** | `integration` (`ranged`) | `crafted` (`1G`) | `+5 WT` | `1 Kyanite, 1 Rubellite` | Splits ranged shot into `+1` extra splinter bolt (`~0.60x` per-bolt BCU) | `+25%` Tell Windup, `+4` Heat Cost & `+5 WT` |
+| `mod_sanctum_vent_coil` | **Sanctum Harmonic Vent Integration** | `integration` (`all`) | `crafted` (`1G`) | `+4 WT` | `1 Moonstone` | `-12%` Active Skill Cooldowns across Weapon Sets | `+5` Reactor Heat Cost per Action & `+4 WT` |
+| `mod_integration_crafted_spinel_feed` | **Synthesized Assault Belt-Feed Integration** | `integration` (`ranged`) | `crafted` (`1G`) | `+7 WT` | `2 Spinel, 1 Carnelian` | `-12%` Ranged Cooldowns & `+0.5` Light Radius | `+5` Heat Cost per Ranged Skill & `+7 WT` Feed Chute |
+| `mod_integration_looted_rad_recoil_cradle` | **RAD Siege Recoil Cradle Integration** | `integration` (`ranged`) | `looted` (`2G`) | `+11 WT` | — | `+15` Stability (`S`) & `+1` Splinter Suppression Bolt (`~0.60x` per-bolt BCU) | `+22%` Tell Windup, `+4` Heat Cost & `+11 WT` Heavy Cradle |
+| `mod_integration_looted_arc_conduit_bus` | **ARC Prismatic Conduit Integration** | `integration` (`ranged`) | `looted` (`3G`) | `+5 WT` | — | `-14%` Ranged Skill Cooldowns & `+1.0` Light Radius | `+6` Heat Cost per Ranged Skill & `+5 WT` |
+| `mod_phase_thruster` | **Afterburner Phase Mobility Kit** | `mobility` (`mobility`) | `crafted` (`1G`) | `+4 WT / +10 Cap` | `1 Charoite, 1 Rubellite` | `+0.10s` Booster Dash Duration & `+10` Load Capacity | `+8` Booster Heat Cost per Dash & `+4 WT` |
+| `mod_inertial_gyro_telemetry` | **Inertial Gyro-Telemetry Mobility Kit** | `mobility` (`mobility`) | `crafted` (`1G`) | `+5 WT / +15 Cap` | `1 Titanite` | Unlocks live HUD Inertia Telemetry, `+12` Stability (`S`) & `+15` Load Capacity | `+2` Reactor Heat Cost on Dash & `+5 WT` |
+| `mod_mobility_crafted_carnelian_rig` | **Synthesized Heavy Hauler Mobility Kit** | `mobility` (`mobility`) | `crafted` (`1G`) | `+12 WT / +35 Cap` | `2 Carnelian, 1 Hematite` | `+35` Total Load Capacity & `+14` Stability (`S`) | `+12 WT` Rig Mass & `+4` Booster Heat Cost |
+| `mod_mobility_looted_pnsy_roughrider` | **PNSY Rough-Rider Mobility Kit** | `mobility` (`mobility`) | `looted` (`2G`) | `+6 WT / +22 Cap` | — | `+0.12s` Dash Duration, `+22` Load Capacity & `+8` Stability (`S`) | `+6` Booster Heat Cost & `+6 WT` |
+| `mod_mobility_looted_vx_slipstream` | **VX Slipstream Vector Mobility Kit** | `mobility` (`mobility`) | `looted` (`3G`) | `-5 WT / +14 Cap` | — | `-5 WT` Ultralight Trim, `+0.08s` Dash & `+14` Load Capacity | `-6` Stability (`S`) & `+4` Booster Heat Cost |
 
 ## 5. HEAD DOME PLATES (`10`), OPTICS (`9`) & BATTLEFIELD SENSORS (`16`)
 
@@ -502,7 +522,7 @@ The 6 deprecated core-only variant IDs (`hw_plating_reactive`, `hw_plating_harde
 | `legs_crafted_carnelian_outriggers` | **Synthesized Siege Load-Bearing Striders** | Marauder | `material_crafted` (`45 Scrap + 2 Carnelian + 1 Titanite`) | `16 WT` (`+32 WT` Cap) | `0G` | `+32` Load Capacity, `+16` Stability / `+16 WT` & `-5%` Stride Speed |
 | `legs_crafted_charoite_featherstep` | **Synthesized Phantom Featherstep Striders** | Rogue | `material_crafted` (`30 Scrap + 1 Charoite + 1 Rubellite`) | `5 WT` (`+12 WT` Cap) | `0G` | `+8%` Stride Speed at `5 WT` / Lower `+12 WT` Cap & `-4` Stability |
 
-## 6C. GEMSTONES, BELT FLASKS, CONSUMABLES, CURRENCIES & QUEST / RELIC ITEMS (`42` `ITEM_REGISTRY` Entries)
+## 6C. GEMSTONES, BELT FLASKS, CONSUMABLES, CURRENCIES & QUEST / RELIC ITEMS (`41` `ITEM_REGISTRY` Entries)
 
 ### 6C.1 The 9 Canonical Gemstones (`Per-Slot Exterior Armor Harmonics, v2.2.3 Weapon Behavioral Matrix & 3-Tier Combos`)
 
@@ -551,7 +571,7 @@ Only **`reactor`** (`2G` on Mech-Unique Reactors with `[1.0, 0.7]` duplicate sca
 | `orc_war_paint` | **Orc War Paint** | `consumable` | Applies ceremonial ochre pigment: `+15%` Weapon Damage Overdrive & `+10%` Stagger Impact for `8.0s` (`+10` Presence Threat Draw). |
 | `booster_kit` | **Basic Booster Kit** | `equipment` | `0 WT` passive thruster rig enabling `[B]` Evasive Dash (`0.18s` Vector Burst, `1.4s` CD, `+8` Heat Draw). |
 
-### 6C.3 Scrap & Coin Pickups (`3` Visual Tiers), `corrupted_shard`, `knights_oath` & Campaign Quest / Key / Relic Items (`16` `key` Entries in `ITEM_REGISTRY`)
+### 6C.3 Scrap & Coin Pickups (`3` Visual Tiers), `corrupted_shard` & Campaign Quest / Key / Relic Items (`16` `key` Entries in `ITEM_REGISTRY`)
 
 > **Ground Pickup Visual Contract (`prop_pack_atlas.ts` & `entityRenderer.ts`):** **Scrap (`trade_coin`)** renders with tiered coin sprites (`SMALL_COIN_BASE64`, `LARGE_COIN_BASE64`, `COIN_BAG_BASE64`); **non-equipment drops** (gemstones, belt flasks, consumables, armor blueprints, kits, and quest/relic items below) render with their bespoke item sprites; and **equipment drops** (`isEquipmentPickup` → `resolvePickupOrbVisual`: weapons, shields, carriers, forged components, action mods) render as six tier-coded `16×16` orbs (**Green** = Standard customizable weapons/shields/carriers, **Orange** = Mastercrafted/forged components & action mods, **Blue** = Magitech Purist relics, Casters & Advanced Energy Shields, **Purple** *(Radiant)* = Unique-tier equipment & high-tier artifacts, **Yellow** *(Radiant)* = Legendary relics, **Red** *(Radiant)* = Blood-attuned/Cursed/Abyss-forged gear).
 
@@ -574,17 +594,15 @@ Only **`reactor`** (`2G` on Mech-Unique Reactors with `[1.0, 0.7]` duplicate sca
 | `seal_north_march` | **Seal of the North-March (North Spoke · Carduel)** | `key` | Sovereign Seal from Carduel (`8,-1`). |
 | `seal_white_tower` | **Seal of the White Tower (East Spoke · Joyous Gard)** | `key` | Sovereign Seal from Joyous Gard (`9,-1`). |
 | `corrupted_shard` | **Corrupted Shard** | `valuable` | `0 WT` desynchronized chrono-crystal (`25g` sell / `50g` buy); emits `-1` Light distortion field. |
-| `knights_oath` | **Feat: Knight's Oath** | `equipment` | Reward item granting `knights_oath` feat (see `OD-EQ-01` in §13 for text vs. modifier mismatch). |
 
-> *Note:* Planned off-world lore-bound relic `medusas_head` (Tyrranus) and obsolete aliases (`coin_copper`/`coin_silver`/`coin_gold`, `poe_lantern_fragment`, `grail_fragment_*`, `camelot_waygate_tuning_fork`) are not entries in `ITEM_REGISTRY` — see **§13 Design Gaps (`TODO`)**.
+> *Note:* Planned off-world lore-bound relic `medusas_head` (Tyrranus) is not yet an entry in `ITEM_REGISTRY` — see **§13 Design Gaps (`TODO`)**.
 
-## 7. MASTER FEATS & MARTIAL CODICES REFERENCE (`v2.2.0 Architecture` · `132 Socketable Nodes + 2 Intrinsic Legendary Overrides + 1 Campaign Reward`)
+## 7. MASTER FEATS & MARTIAL CODICES REFERENCE (`v2.2.0 Architecture` · `132 Socketable Nodes + 2 Intrinsic Legendary Overrides`)
 
-> **Catalog Summary (`132 Socketable Nodes + 2 Intrinsic Legendary Overrides + 1 Campaign Reward` = `135` Entries):**
+> **Catalog Summary (`132 Socketable Nodes + 2 Intrinsic Legendary Overrides` = `134` Entries):**
 > - **Shared System Trees (`Trees 0–5` — `71 Nodes`):** Mech hardware, chassis physics, load capacity (`+WT`), barrier modulation, reactor thermal routing, optics/cloaking, and hardpoint bus wiring.
 > - **Domain I — Foundational Martial Disciplines (`MD-1.1`..`MD-6.5C` — `25 Nodes` across 6 Pillars):** Progressive `Tier I → Tier V` cross-weapon martial spine governing shield guard & parry craft (`Pillar 1`), thrust/reach/haft leverage & **`MD-2.4 Single-Arm Gyro-Torque Mastery`** (`Pillar 2`), edge/cleave/impact momentum (`Pillar 3`), paired & off-hand coordination (`Pillar 4`), draw/trajectory/salvo mechanics (`Pillar 5`), and arcane-martial synthesis (`Pillar 6`). Replaces legacy Bucket A (`M-01..M-15`).
 > - **Domain II — Historical Martial Codices (`18 Tier IV Specialist Codices S-01..S-18` → `18 Tier V Grandmaster Capstones G-01..G-18` + `2` Intrinsic `0`-Slot Legendary Overrides `S-19 Twin-Soul` & `S-19B Balmung`):** Every Historical Martial Codex is now a two-step progression pair: a **Tier IV Specialist (`2G`)** gated by a **Tier III Expert `MD-*` Discipline**, advancing into a paired **Tier V Grandmaster Capstone (`3G`, `Rule P-03` Max 2)**.
-> - **Campaign Reward Feat (`1 Node` `Knight's Oath`):** Permanent `+10%` damage vs Camelot enemies earned from the combined Percival, Tristan, and Bors trial.
 
 ### 7.1 Core Architectural Laws (`Rules P-01 through P-12`)
 
@@ -779,15 +797,7 @@ Only **`reactor`** (`2G` on Mech-Unique Reactors with `[1.0, 0.7]` duplicate sca
 
 ---
 
-## 11. CAMPAIGN REWARD FEAT & 13 EMERGENT HISTORICAL META-CLASSES
-
-### 11.1 Campaign Reward Feat (`1 Node`)
-
-| Feat | Source | Effect |
-|---|---|---|
-| **Knight's Oath** (`knights_oath`) | Combined boss fight (**Sir Percival**, **Sir Tristan**, **Sir Bors**) | **`+10%` damage** vs Camelot enemies (permanent; `0` prerequisite lines) |
-
-### 11.2 Emergent Historical Meta-Classes (`13 Archetypes` — `evaluateEmergentMetaClass`)
+## 11. 13 EMERGENT HISTORICAL META-CLASSES (`evaluateEmergentMetaClass`)
 
 Without locking any pilot into a permanent class, the Satchel `STATUS` and `FEATS` tabs automatically recognize **13 Emergent Historical Meta-Classes** from the pilot's socketed Shared System Trees (`Trees 0–5`), Foundational Martial Disciplines (`MD-1.1..MD-6.5C`), and active Historical Martial Codex (`S-01..S-19B` / `G-01..G-18`):
 
@@ -863,7 +873,4 @@ Canonical equipment & feat blueprints reserved for late-Belldor sovereign encoun
 
 | ID | Status | Live Code Truth vs. Design Spec | Follow-Up (`TODO`) |
 | --- | --- | --- | --- |
-| `OD-EQ-01` | `TODO` | **`Knight's Oath` multiplier mismatch**: item description (`items/quest/belldor/knights_oath.ts`) states **`+25%` vs. Camelot**, feat `gainDescription` (`canonical_feats.ts`) states **`+10%` vs. Camelot**, and runtime `modifiers` apply flat **`{ damageMult: 1.06, heatVentMult: 1.08 }`** with no Camelot faction filter. | Reconcile copy and runtime bonus (either add Camelot faction check matching chosen `%` or update item/feat copy to `+6%` DMG / `+8%` venting). |
 | `OD-EQ-02` | `TODO` | **`medusas_head` not in `ITEM_REGISTRY`**: `leg_aegis` reserves its lore-bound companion slot, and docs describe the Tyrranus drop, but no `medusas_head` item file exists yet. | Add `medusas_head` item definition when the Tyrranus Gorgon encounter is built. |
-| `OD-EQ-03` | `TODO` | **`ACTION_MODIFICATION_CATALOG` has `15` entries** (`3 crafted + 2 looted` in each of `structure`, `integration`, `mobility`) — distinct from the `13` Action 6 Tactical Utilities / Trigger Modules in §4. | Add a dedicated catalog table covering all `15` Action Modifications in `EQUIPMENT_AND_FEATS.md` if players need full stat sheets outside the Master Crafter UI. |
-| `OD-EQ-04` | `TODO` | **Obsolete item IDs** (`coin_copper`/`coin_silver`/`coin_gold`, `poe_lantern_fragment`, `flask_ruby`..`flask_aquamarine`, `grail_fragment_percival/tristan/bors`, `camelot_waygate_tuning_fork`) replaced by live `ITEM_REGISTRY` IDs in §6C.2–§6C.3 above. | Verify no external design sheets or save fixtures still reference the retired IDs. |

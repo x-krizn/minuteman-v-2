@@ -50,10 +50,22 @@ const V225_PATCH_ITEMS: PatchBullet[] = [
       'Rebuilt Sir Bedivere across overworld Bedivere’s Clearing (1,-1) and the isolated bedivere_instance trial arena as a true two-bar (200+200 HP) Camelot Cataphract wielding HL-310 Sarissa Pike, Knightly Heater Shield (upgraded to TI-400 Aegis Scutum on Hard Lv 25), and TI-350 Radiant Corona with 16-frame 4-facing walk/neutral animations. Exhausting Bar 1 drops his physical shield and escalates to a 1.40× tempo two-handed Phase 2; Hard Lv 25 adds full 25 feats, Over-Torque Heat (+30% DR vent), and 2.V1 Unfaltering. Campsite (0,0) supply cache C keeps its classic heirloom kit.',
   },
   {
-    title: 'Dead-Code Pruning, Doc Consolidation & GitHub Release Parity',
-    metricTag: 'SAVE-SAFE PRUNE · SINGLE SPEC · v2.2.5 READY',
+    title: 'Starting Loadout Kits Upgraded (Lv 3–5) & Exact Custom Gear',
+    metricTag: '6 KITS · Lv 3–5 · CUSTOM WEAPONS · PRE-SOCKETED FEATS',
     summary:
-      'Pruned confirmed unused non-glob exports and stale symbols across Project Orion while preserving every backward-compatible save migration, legacy alias resolver, and import.meta.glob entity. Folded the standalone Bog Sequence & Bedivere spec into Orion’s canonical documentation (removing the duplicate), synchronized README, Field Manual, wiki index, and codebase audit baselines to v2.2.5, and passed full type-check, production build, wiki indexing, and automated test suites.',
+      'Updated all six starting loadout kits to spawn at their authored starting levels (Bastion Striker Lv 4 / 4G, Fortress Siege Lv 4 / 5G, Dawnforge Guardian Lv 3 / 3G, Phantom Recon Lv 3 / 4G, Arclight Artillery Lv 5 / 6G, and Sanctum Support Lv 3 / 3G) equipped with exact Custom weapons (plus Sanctum Æther Catalyst for Arclight Artillery) and pre-socketed starter feats. Pre-campfire leveling holds at each kit’s starting level until the first Campfire unlocks free leveling up to Level 20.',
+  },
+  {
+    title: 'Knight’s Oath Retired (Legacy Save-Safe Cleanup)',
+    metricTag: 'GRAIL FRAGMENTS KEPT · 134 FEATS · 41 ITEMS',
+    summary:
+      'Removed the deprecated Knight’s Oath reward feat and item from the Percival, Tristan, and Bors encounter rewards, catalogs, and combat multipliers while preserving the one-time Grail Fragment award and adding silent cleanup for older saves carrying knights_oath entries or flags.',
+  },
+  {
+    title: 'Dead-Code Pruning, Doc Consolidation & v2.2.5 Verification Parity',
+    metricTag: 'SAVE-SAFE PRUNE · 15 ACTION MODS · 73/73 TESTS',
+    summary:
+      'Pruned confirmed unused non-glob exports while preserving every backward-compatible save migration, legacy alias resolver, and import.meta.glob entity. Folded the standalone Bog Sequence & Bedivere spec into Orion’s canonical documentation, deprecated OPEN_DECISIONS in favor of Markdown TODO ledgers, documented all 15 Action Modifications, synchronized README, Field Manual, wiki index, and CODE_RULES baselines to v2.2.5, and verified 73/73 passing tests across all 7 test files (15 suites).',
   },
 ];
 
@@ -161,7 +173,7 @@ const V221_PATCH_ITEMS: PatchBullet[] = [
     title: 'Death Dungeon & Switch Resets + Repeatable Bosses with One-Time Boss Drops',
     metricTag: 'FULL RESET ON DEATH · UNIQUE DROPS ONCE',
     summary:
-      'On death, all dungeon-type areas (Bog mini-dungeons, both Cathedral mini-dungeons, multi-floor Crypts/Keeps, and Æther Fog loops) and all non-permanent switches (local levers, barrier locks, treasure-alcove and event triggers) reset cleanly, while major world progression gates and opened treasure chests stay preserved. All bosses respawn and may be fought repeatedly, dropping unique boss rewards (relics, blueprints, boss gear, keys, seals, and Knight’s Oath) strictly once and Scrap on repeat victories.',
+      'On death, all dungeon-type areas (Bog mini-dungeons, both Cathedral mini-dungeons, multi-floor Crypts/Keeps, and Æther Fog loops) and all non-permanent switches (local levers, barrier locks, treasure-alcove and event triggers) reset cleanly, while major world progression gates and opened treasure chests stay preserved. All bosses respawn and may be fought repeatedly, dropping unique boss rewards (relics, blueprints, boss gear, keys, and seals) strictly once and Scrap on repeat victories.',
   },
   {
     title: 'Dual Cathedral Bog-Style Mini-Dungeons & Unobstructed HUD',
@@ -194,7 +206,7 @@ const V220_PATCH_ITEMS: PatchBullet[] = [
     title: 'One-Time Legacy Martial Spine Migration & 100% Gem Refund',
     metricTag: 'AUTOMATIC ON LOAD · TREES 0–5 PRESERVED',
     summary:
-      'Existing pilot saves holding pre-v2.2.0 Bucket A feats or standalone Specialist Codices are automatically migrated once on load, refunding 100% of their retained gemstones into your inventory so you can immediately rebuild along the new 5-Tier Martial Spine. Trees 0–5, Knight’s Oath, hardware, and v2.1.6 Native Equipment Links remain untouched.',
+      'Existing pilot saves holding pre-v2.2.0 Bucket A feats or standalone Specialist Codices are automatically migrated once on load, refunding 100% of their retained gemstones into your inventory so you can immediately rebuild along the new 5-Tier Martial Spine. Trees 0–5, hardware, and v2.1.6 Native Equipment Links remain untouched.',
   },
 ];
 
@@ -408,9 +420,9 @@ const V21_OVERHAUL_ITEMS: PatchBullet[] = [
 const TESTER_GUIDE_ITEMS: PatchBullet[] = [
   {
     title: 'First Campfire & Feat-Driven Leveling (CLVL 1–20)',
-    metricTag: 'FIRST CAMPFIRE → SOCKET FEATS = CLVL',
+    metricTag: 'KIT START Lv 3–5 → FIRST CAMPFIRE → MAX 20',
     summary:
-      'New pilots start at Level 1 in The Bog until interacting with the First Campfire (0,0). After attuning your first campfire, Character Level equals your active socketed Feats (1–20): spend Gemstones in Satchel → FEATS → Pilot Skills to unlock Feat Tiers I–V, then socket Feats (100% gem refund on unsocket) to advance directly up to Level 20.',
+      'New pilots spawn at their selected kit’s starting level (Lv 3–5) in The Bog until interacting with the First Campfire (0,0). After attuning your first campfire, Character Level equals your active socketed Feats (1–20): spend Gemstones in Satchel → FEATS → Pilot Skills to unlock Feat Tiers I–V, then socket Feats (100% gem refund on unsocket) to advance directly up to Level 20.',
   },
   {
     title: 'Training Sandbox & All-Equipment Testing [-4,0]',

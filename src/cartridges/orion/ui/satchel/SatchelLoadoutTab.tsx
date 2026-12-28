@@ -36,6 +36,7 @@ import {
   CHASSIS_HARDWARE_CATALOG,
   computePlayerLoadMetrics,
   createInitialEquipmentSlots,
+  createStarterFeatLoadout,
   doesLoadoutMatchSpecialistStance,
   evaluateActiveSpecialistStance,
   evaluateEquipmentFeatHandling,
@@ -1838,10 +1839,14 @@ export const SatchelLoadoutTab: React.FC<SatchelLoadoutTabProps> = ({
                     onChange={(e) => {
                       const kitId = e.target.value as TraitLine;
                       const kit = TRAIT_REGISTRY[kitId];
+                      const starterFeats = createStarterFeatLoadout(kitId);
                       soundSystem.playPowerup();
                       state.traitLine = kitId;
+                      state.level = kit.startingLevel || 1;
                       state.equipmentSlots = createInitialEquipmentSlots(kitId);
-                      state.equippedWeapons = [...(kit.startingWeapons || ['long_sword'])];
+                      state.equippedWeapons = [...(kit.startingWeapons || ['straight_04_arming'])];
+                      state.equippedFeats = starterFeats.equippedFeats;
+                      state.socketedFeatGems = starterFeats.socketedFeatGems;
                       syncStateGates(state);
                       sayCtx.say(`LOADED ${kit.name.toUpperCase()} PRESET`);
                       notifyOrionStateChange();

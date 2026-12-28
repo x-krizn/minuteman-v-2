@@ -20,5 +20,7 @@ export const wizardTrait: TraitLineWikiDefinition = {
   lore: 'Reinforced crystal lattice and beam stabilizers engineered for sustained long-range energy discharge and overflow venting.',
   baseShield: { type: 'energy', capacity: 80 },
   baseArmor: { type: 'Layered', threshold: 5, rating: 4, durability: 60 },
-  startingWeapons: ['great_bow', 'quiver'],
+  startingLevel: 5,
+  startingWeapons: ['caster_03_arc', 'caster_05_wave'],
+  startingAuxWeapon: 'aether_catalyst',
 };

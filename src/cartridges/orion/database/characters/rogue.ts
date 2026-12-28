@@ -20,5 +20,7 @@ export const rogueTrait: TraitLineWikiDefinition = {
   lore: 'Ablative plating and emission dampeners built for swift flanking runs; heavy weapons can be mounted by socketing Load-Bearing System Feats.',
   baseShield: { type: 'energy', capacity: 40 },
   baseArmor: { type: 'Ablative', threshold: 12, rating: 8, durability: 40 },
-  startingWeapons: ['khopesh', 'buckler_shield'],
+  startingLevel: 3,
+  startingWeapons: ['bow_01_self', 'curved_01_wakizashi'],
+  startingAuxWeapon: 'carrier_03_yebira',
 };

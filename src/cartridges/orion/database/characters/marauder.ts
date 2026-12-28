@@ -20,5 +20,7 @@ export const marauderTrait: TraitLineWikiDefinition = {
   lore: 'A heavy siege starting rig stripped of energy shielding to mount thick hardened composite plates and heavy weapons supported by Siege Stability.',
   baseShield: { type: 'energy', capacity: 0 },
   baseArmor: { type: 'Hardened', threshold: 8, rating: 6, durability: 120 },
-  startingWeapons: ['hand_axe', 'pavise_shield'],
+  startingLevel: 4,
+  startingWeapons: ['hafted_06_tomahawk', 'shield_03_tower'],
+  startingAuxWeapon: 'carrier_06_rack',
 };

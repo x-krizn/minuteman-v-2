@@ -897,18 +897,15 @@ export function executeActionPayload(
   const equippedFeats = (state.equippedFeats || [])
     .map((fid) => normalizeCanonicalFeatId(fid))
     .filter((fid) => doesPilotMeetFeatEquipmentRequirement(state, fid).met);
-  const hasKnightsOath = equippedFeats.includes('knights_oath');
-
   const hwStats = resolveEquippedHardwareStats(state);
 
   const computeEnemyDamage = (
     baseDmg: number,
-    faction?: string,
+    _faction?: string,
     target?: (typeof state.enemies)[number],
     dmgType?: DamageType,
     extraTacticalFactors: readonly number[] = []
   ) => {
-    const oathMult = hasKnightsOath && faction === 'camelot' ? 1.08 : 1.0;
     const isStaggered = isTargetTrulyStaggered(target);
     const charoiteMult = isStaggered
       ? 1.0 +
@@ -988,7 +985,6 @@ export function executeActionPayload(
         gemCombatMods.damageMult,
         specMods.damageMult,
         martialSnap.damageMult,
-        oathMult,
         twinLinkMult,
         martyrsMult,
       ],

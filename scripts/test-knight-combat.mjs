@@ -467,10 +467,11 @@ describe('Belldor Knight Combat Hardening & Stress Tests', () => {
       cart.draw({ g: canvas.ctx, canvas, w: canvas.width, h: canvas.height });
     }
     assert.equal(state.enemies.filter((e) => e.faction === 'camelot').length, 0);
-    assert.equal(state.flags.knights_oath_earned, true, '3v1 Grail Knight victory should unlock knights_oath');
+    assert.equal(state.flags.grail_fragments, 3, '3v1 Grail Knight victory should collect all 3 Grail Fragments');
+    assert.equal(state.flags.knights_oath_earned, undefined, 'deprecated knights_oath_earned flag must not be set');
     assert.ok(
-      Array.isArray(state.equippedFeats) && state.equippedFeats.includes('knights_oath'),
-      'knights_oath feat must be equipped after 3v1 victory'
+      !Array.isArray(state.equippedFeats) || !state.equippedFeats.includes('knights_oath'),
+      'deprecated knights_oath feat must not be granted after 3v1 victory'
     );
 
     // Spawn Sir Bors again and verify player defeat & respawn loop completes cleanly

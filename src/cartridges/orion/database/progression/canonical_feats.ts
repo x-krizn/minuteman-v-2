@@ -16,7 +16,6 @@
  *   - `Tree 5` — Hardpoint Bus & Fire-Control (`11 Nodes`, `5.0..5.V2`)
  * - **Domain I — Foundational Martial Disciplines (`25 Nodes`, `MD-1.1..MD-6.5C`, Pillars 1–6)**
  * - **Domain II — Historical Martial Codices (`18` Tier IV Specialists `S-01..S-18` + `18` Tier V Grandmasters `G-01..G-18` + `2` Intrinsic Legendary Overrides `S-19`/`S-19B`)**
- * - **Campaign Reward Feat (`1 Node`, `R-01 Knight's Oath`)**
  */
 
 import {
@@ -2064,7 +2063,6 @@ export const LEGACY_CORE_FEAT_ID_MAP: Record<string, string> = {
   mast_reverse_grip_dual_katana: 'daisho_specialist',
   mast_kaad_iron_bind: 'kaad_chuek_specialist',
   mast_kaad_sanctified_palm: 'kaad_chuek_specialist',
-  reward_knights_oath: 'knights_oath',
   ...LEGACY_MARTIAL_DISCIPLINE_ALIAS_MAP,
   ...GRANDMASTER_FEAT_ALIAS_MAP,
   ...LEGACY_SPECIALIST_FEAT_ID_MAP,
@@ -2078,43 +2076,12 @@ export function normalizeCanonicalFeatId(featId: string): string {
 }
 
 /**
- * Reward Feat `Knight's Oath` (earned from the combined Camelot boss fight: Percival, Tristan, Bors).
- */
-export const KNIGHTS_OATH_REWARD_FEAT: FrameFeatDefinition = {
-  id: 'knights_oath',
-  nodeCode: 'R-01',
-  catalogGroup: 'martial_techniques',
-  branchLabel: 'Campaign Reward Feats',
-  v23Id: 'reward_knights_oath',
-  name: "Knight's Oath",
-  tier: 'I',
-  kind: 'interface',
-  rootDomain: 'interface',
-  subBranch: '1A_combat_records',
-  requiredSkillId: 'Guardian',
-  requiredSkillLevel: 1,
-  umbrella: 'Fighter',
-  isRewardFeat: true,
-  prerequisiteLabel: 'Combined boss fight (Percival, Tristan, Bors)',
-  synergyCategory: 'Frame Plating & Defense',
-  requiredEquipment: 'Combined boss fight (Percival, Tristan, Bors)',
-  gainDescription: '+10% permanent bonus damage against all Camelot enemies.',
-  costDescription:
-    'Campaign Reward Feat — Defeat Sir Percival, Sir Tristan, and Sir Bors in a combined encounter in Camelot Border Town.',
-  tradeOffDescription: 'None (Campaign Reward Feat)',
-  gemSockets: [{ gemId: 'titanite', count: 1 }],
-  unlocksDescription: 'Reward Feat — Combined boss fight (Percival, Tristan, Bors)',
-  modifiers: { damageMult: 1.06, heatVentMult: 1.08 },
-};
-
-/**
  * Canonical `v2.2.0` Master Feats & 5-Tier Martial Codices Catalog:
  * - `71` Shared System Tree Nodes (`Trees 0–5`)
  * - `25` Domain I Foundational Martial Discipline Nodes (`MD-1.1..MD-6.5C`, Pillars 1–6)
  * - `18` Domain II Tier IV Historical Specialist Codices (`S-01..S-18`)
  * - `18` Domain II Tier V Grandmaster Capstones (`G-01..G-18`)
  * - `2` Intrinsic Legendary Weapon Codices (`S-19 Masamune & Muramasa Twin-Soul`, `S-19B Balmung Over-Drive`)
- * - `1` Campaign Reward Feat (`Knight's Oath`)
  */
 export const CANONICAL_FRAME_FEAT_CATALOG: FrameFeatDefinition[] = [
   ...MASTER_FEAT_SEEDS.map(buildMasterFeat),
@@ -2123,5 +2090,4 @@ export const CANONICAL_FRAME_FEAT_CATALOG: FrameFeatDefinition[] = [
   ...GRANDMASTER_FRAME_FEATS,
   TWIN_SOUL_CODEX_FEAT,
   BALMUNG_OVERDRIVE_CODEX_FEAT,
-  KNIGHTS_OATH_REWARD_FEAT,
 ];

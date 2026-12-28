@@ -467,7 +467,7 @@ export function normalizePilotSkills(
   return base;
 }
 
-// ─── LAYER 2: 118 CANONICAL FRAME FEAT NODES (Tiers I–V + Knight's Oath) ─────
+// ─── LAYER 2: CANONICAL FRAME FEAT NODES (Tiers I–V) ─────────────────────────
 
 /**
  * Exported const `FEAT_TIER_SKILL_THRESHOLDS` (feat tier skill thresholds) in `index.ts`.
@@ -486,17 +486,45 @@ export const FEAT_TIER_SKILL_THRESHOLDS: Record<FeatTier, number> = {
 export const FRAME_FEAT_CATALOG: FrameFeatDefinition[] = CANONICAL_FRAME_FEAT_CATALOG;
 
 /**
- * Canonical 2 Tier I Starting Feats per Kit (`Section 4.1` & `Section 4.6`):
- * Each Starting Loadout Kit spawns at Level 1 with `MOBILITY KIT [B]` installed and its corresponding
- * Tier I `# Mobility Feat` pre-socketed alongside one Tier I Basic Discipline Usage Feat.
+ * Canonical Starting Feats per Kit (`Lv 3–5`, matching `TRAIT_REGISTRY[kit].startingLevel`):
+ * Each Starting Loadout Kit spawns at its listed level with `MOBILITY KIT [B]` installed and its
+ * listed feats pre-socketed with their catalog gemstone requirements.
  */
-export const STARTER_FEAT_LOADOUT_BY_KIT: Record<TraitLine, [string, string]> = {
-  Warrior: ['dynamic_engagement', 'surgical_precision'],
-  Marauder: ['momentum_guard', 'radiant_overflow'],
-  Guardian: ['momentum_guard', 'md_1_1_vanguard_guard'],
-  Rogue: ['dynamic_engagement', 'surgical_precision'],
-  Wizard: ['radiant_dash', 'anchored_focus'],
-  Cleric: ['radiant_dash', 'stabilizer_pulse'],
+export const STARTER_FEAT_LOADOUT_BY_KIT: Record<TraitLine, string[]> = {
+  Warrior: [
+    'dynamic_engagement',
+    'deft_advance',
+    'md_4_1_ambidextrous_balance',
+    'md_3_1_edge_alignment',
+  ],
+  Marauder: [
+    'momentum_guard',
+    'tree1_medium_frame',
+    'tree1_heavy_frame',
+    'overclock_guard',
+  ],
+  Guardian: [
+    'radiant_dash',
+    'wake_stabilizer',
+    'tree1_medium_frame',
+  ],
+  Rogue: [
+    'dynamic_engagement',
+    'shadow_step',
+    'tree1_superheavy_frame',
+  ],
+  Wizard: [
+    'tree1_heavy_frame',
+    'dynamic_engagement',
+    'artillery_assist',
+    'anchored_focus',
+    'energy_redistribution',
+  ],
+  Cleric: [
+    'tree1_medium_frame',
+    'attrition_guard',
+    'radiant_ward_flare',
+  ],
 };
 
 /**
@@ -1148,27 +1176,32 @@ export function createInitialEquipmentSlots(traitLine: TraitLine = 'Warrior'): O
   const w1 = trait.startingWeapons?.[0] || 'long_sword';
   const w2 = trait.startingWeapons?.[1] || null;
   const w2IsLauncher = Boolean(w2 && isLauncherEquipment(w2));
+  const starterFeatState = {
+    equippedFeats: STARTER_FEAT_LOADOUT_BY_KIT[traitLine] || [],
+  } as OrionState;
   const defaultSide = w2IsLauncher
     ? traitLine === 'Rogue'
       ? 'short_spear'
       : traitLine === 'Wizard'
         ? 'arc_conductor'
         : 'buckler_shield'
-    : w2 && !isTwoHandOnlyWeapon(w2)
+    : w2 && !isTwoHandOnlyWeapon(w2, starterFeatState)
       ? w2
       : 'buckler_shield';
-  const defaultAuxBack = w2IsLauncher
-    ? // Safe: `w2IsLauncher` is true only when `w2` is a defined launcher ID
-      w2!
-    : traitLine === 'Guardian'
-      ? 'carrier_04_battery'
-      : traitLine === 'Wizard' || traitLine === 'Cleric'
-        ? 'aether_catalyst'
-        : traitLine === 'Marauder'
-          ? 'ln1200_avalanche'
-          : traitLine === 'Rogue'
-            ? 'quiver'
-            : 'carrier_01_bandolier';
+  const defaultAuxBack = trait.startingAuxWeapon
+    ? trait.startingAuxWeapon
+    : w2IsLauncher
+      ? // Safe: `w2IsLauncher` is true only when `w2` is a defined launcher ID
+        w2!
+      : traitLine === 'Guardian'
+        ? 'carrier_04_battery'
+        : traitLine === 'Wizard' || traitLine === 'Cleric'
+          ? 'aether_catalyst'
+          : traitLine === 'Marauder'
+            ? 'ln1200_avalanche'
+            : traitLine === 'Rogue'
+              ? 'quiver'
+              : 'carrier_01_bandolier';
 
   const starterHardwareIds = [
     hw.head,
@@ -2604,8 +2637,9 @@ export function syncPostTutorialFrameLevel(
   ctx?: { say: (text: string) => void }
 ): boolean {
   if (!isStandardProgressionUnlocked(state)) {
-    if (!state.bypassProgressionGates && state.level !== 1) {
-      state.level = 1;
+    const kitStartLevel = Math.max(1, TRAIT_REGISTRY[state.traitLine]?.startingLevel || 1);
+    if (!state.bypassProgressionGates && state.level < kitStartLevel) {
+      state.level = kitStartLevel;
     }
     return false;
   }
@@ -3159,9 +3193,6 @@ export function doesPilotMeetFeatEquipmentRequirement(
             met: false,
             reason: 'Requires a Dorsal Carrier, Caster, or Melee Weapon equipped',
           };
-
-    case 'knights_oath':
-      return { met: true, reason: req };
   }
 
   if (feat.dualWieldRequirement && !feat.isSpecialistStance) {
@@ -3354,16 +3385,6 @@ export function isFeatNodeAvailable(
   feat: FrameFeatDefinition
 ): boolean {
   if (state.bypassProgressionGates) return true;
-  if (
-    feat.id === 'knights_oath' &&
-    Boolean(
-      state.flags?.knights_oath_earned ||
-        state.equippedFeats?.includes('knights_oath') ||
-        state.flags?.lady_of_the_lake_defeated
-    )
-  ) {
-    return true;
-  }
   const chainCheck = evaluateFeatChainPrerequisite(state, feat);
   if (!chainCheck.met) {
     return false;

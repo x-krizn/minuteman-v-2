@@ -18,7 +18,7 @@
  *   hit reaction:            Δv              = J / m_eff
  *                            Δv_eff          = max(0, Δv - k1 · S)
  *                            recovery        = Δv_eff / (k2 · S)
- *                            outcome         = band(Δv_eff) -> 'none' | 'flinch' | 'stagger' | 'knockback'
+ *                            outcome         = band(Δv_eff) -> 'none' | 'flinch' | 'stagger' | 'knockback' | 'knockdown'
  *   recoil (§7):             J_recoil        = projectile_weight × projectile_speed
  *                            Δv_recoil       = J_recoil / m_shooter_frame             (no μ bonus)
  *                            Δv_recoil_eff   = max(0, Δv_recoil - k1 · S)

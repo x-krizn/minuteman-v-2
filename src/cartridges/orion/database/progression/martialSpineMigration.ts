@@ -10,7 +10,7 @@
  * Bucket A melee/guard feats (`M-01..M-15`) or pre-`v2.2.0` Bucket B Specialist Codices
  * (`S-01..S-18`) without their new Tier I–III Martial Discipline prerequisites.
  * All removed feats refund 100% of their retained gems back into `state.inventorySlots`
- * while leaving Trees 0–5, `Knight's Oath`, and native equipment untouched.
+ * while leaving Trees 0–5 and native equipment untouched.
  *
  * Wiring:
  * - Re-exported via `src/cartridges/orion/database/progression/index.ts`.

@@ -117,7 +117,7 @@ Press **SELECT / SHIFT** (`Tab` / `Backspace`) at any time to open the Pilot Sat
 | :---: | :--- | :--- |
 | **1** | **STATUS** | Full diagnostic readout of your **Emergent Historical Meta-Class** (`Paladin / Hospitaller`, `Knight`, `Samurai / Bushi`, `Inquisitor`, etc.), 3 Macro-Umbrella synthesis (`Fighter`, `Scholar`, `Rogue`), 3 Defense Layers, Load Weight Bracket (`Light / Medium / Heavy / Overloaded`), Reactor thermal output, active Specialist Stance, and Inertia/Stability physics breakdown. |
 | **2** | **LOADOUT** | Consolidated single-focus equipment hub housing three quick-switch sub-views:<br>• **`SLOTS` (`Full-Width Hardpoint List & Mech Schematic Modal`)**: Scannable anatomical hardpoint list (`MAIN HAND [R]`, `SIDE HAND [L]`, `AUXILIARY [BACK]`, `L [Q] LONG-PRESS` bindable to Weapon Swap or any unlocked action, accurate live combat readouts for `X`, `Y`, `R`, and `B [Boost]`, and 9 Chassis Hardware slots) with shape-accurate weapon silhouettes across all 72 functional types, an on-demand **Mech Schematic** overlay, a **`Rule P-10` `Action 4 [Y]` Block vs. Parry Mutual-Exclusion Toggle** (`MODE A: BLOCK` vs. `MODE B: PARRY`, plus *Balmung* / *Kaad* priority overrides and optional *Reverse-Grip Dual Katana*), and a two-line **Active Stance Drop-Down Selector (`<select>`)**.<br>• **`ARMORY` (`Field Maintenance Rig`)**: Install, swap, or strip already-owned Weapon Component Parts (`3` slots on `Custom` weapons) and Internal Sub-Modules (`Optics`, `Sensory A/B`, `Actuators`, `Reactor Core`, `3 Parallel 0G Reactor Sub-Systems`, `Leg Actuators`), and socket or unsocket Gemstones (`100%` refund) in any slot order in the field (with a `[DEV CRAFT BYPASS]` when Dev Mode is enabled; heavy Scrap + Gemstone synthesis and blueprint forging are performed at in-world **Cyclopean Dwarf Vendors**).<br>• **`INVENTORY`**: Full-width filterable inventory list with shape-matched weapon artwork and pop-up item detail modal for Weapons, Hardware, Belt Flasks, Gemstones, Scrap currency, and Quest Relics. |
-| **3** | **FEATS** | Interactive **Connected Tier I–V Feat Tree & Martial Codex Workspace** (**`132` canonical `v2.2.0` Socketable Nodes + `2` Intrinsic Bespoke Legendary Overrides `S-19` / `S-19B` + `1` Campaign Reward Feat `Knight's Oath`** = `71` Shared System Tree Nodes across `Trees 0–5` + `25` Foundational Martial Disciplines `MD-1.1..MD-6.5C` + `18` Tier IV Specialist Codices `S-01..S-18` paired `1:1` with `18` Tier V Grandmaster Capstones `G-01..G-18`), navigable via a **Left Category Rail** (`Trees 0–5`, `Martial Spine [MD]`, `Codices [S/G]`, plus dedicated **Pilot Skills** and **Active Codex** workspaces), live `Tier V Apex x/2` tracking, explicit **Paired / Unpaired / Dual-Wield** badges, and a **Docked Inspector Sheet**. Enforces the **Twelve Golden Rules (`P-01`–`P-12`)** with `1 / 2 / 3` Gem socket costs by tier, `100%` gem refunds on unsocket, atomic `S-XX + G-XX` Specialist replacement, and **zero weight or load-bracket restrictions on Martial and Codex feats**. |
+| **3** | **FEATS** | Interactive **Connected Tier I–V Feat Tree & Martial Codex Workspace** (**`132` canonical `v2.2.0` Socketable Nodes + `2` Intrinsic Bespoke Legendary Overrides `S-19` / `S-19B`** = `71` Shared System Tree Nodes across `Trees 0–5` + `25` Foundational Martial Disciplines `MD-1.1..MD-6.5C` + `18` Tier IV Specialist Codices `S-01..S-18` paired `1:1` with `18` Tier V Grandmaster Capstones `G-01..G-18`), navigable via a **Left Category Rail** (`Trees 0–5`, `Martial Spine [MD]`, `Codices [S/G]`, plus dedicated **Pilot Skills** and **Active Codex** workspaces), live `Tier V Apex x/2` tracking, explicit **Paired / Unpaired / Dual-Wield** badges, and a **Docked Inspector Sheet**. Enforces the **Twelve Golden Rules (`P-01`–`P-12`)** with `1 / 2 / 3` Gem socket costs by tier, `100%` gem refunds on unsocket, atomic `S-XX + G-XX` Specialist replacement, and **zero weight or load-bracket restrictions on Martial and Codex feats**. |
 | **4** | **MAP** | **Progressive Local Mini-Map**. Draws a tile-accurate local map as you explore rooms and `10×10`-tile chunks—plotting terrain, corrosive water, walls, cardinal doorways, and landmark icons (Drop-Pod, Campfires, Waygates, Caches, Boss Sanctums, and **permanently pinned lit Wayfarer Lanterns that reveal their entire location on the mini-map**). *(Note: Planetary fast-travel opens at Campfires; Inter-world cosmic travel opens at Colossal Waygates).* |
 | **5** | **CODEX** | Discovery-gated field encyclopedia with live search (`11px` input) and **guaranteed pixel-art illustrations for every entry** (world banners, **live 2.5D rendered enemy models** in both the Bestiary list and detail inspector, shape-accurate weapon silhouettes across all 72 functional types, hardware badges, and faction/lore emblems). Lore, schematics, and combat profiles unlock automatically as you encounter new worlds, areas, enemies, weapons, hardware, and relics. |
 
@@ -246,16 +246,16 @@ You never need to read equations to master inertia—just remember the **Dynamic
 
 ### 4.1 Six Starting Loadout Kits (Classless Architecture)
 
-**Project Orion has no player-facing classes.** When you start a New Game, you choose one of six pre-configured **Starting Loadout Kits** so you enter the Bog with a coherent frame, reactor, weapon set, and two pre-socketed Tier I feats. None of these kits locks you in—any pilot can equip any weapon, coreplate, module, or feat as soon as they meet its hardware and gemstone requirements.
+**Project Orion has no player-facing classes.** When you start a New Game, you choose one of six pre-configured **Starting Loadout Kits** so you enter the Bog at `Lv 3–5` with a coherent frame, reactor, `Custom` weapon set (`Main / Side / Aux`), and pre-socketed feats. None of these kits locks you in—any pilot can equip any weapon, coreplate, module, or feat as soon as they meet its hardware and gemstone requirements.
 
-| Starting Kit | Frame Model | Reactor | Starting Load Bracket (Live `v2.2.5`) | Tactical Utility (`Action 6`) | Starting Pre-Socketed Feats (`Tier I`) & Combat Identity |
+| Starting Kit (`Level / Gems`) | Frame Model · Reactor | Starting Weapons (`Main / Side / Aux`) | Live Load Bracket | Tactical Utility (`Action 6`) | Pre-Socketed Feats & Combat Identity |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Bastion Striker** | `PNSY W416` | Ichor | Medium (`57%`, `78/138 WT`) | PNSY D-0g Repair Drone | `0.1 Dynamic Engagement` + `4.0 Surgical Precision` · Aggressive frontline striker; runs hot. |
-| **Fortress Siege** | `RAD HAU` | Ichor | Heavy (`95%`, `155/164 WT`) | RAD R463 Fathomless System | `0.2 Momentum Guard` + `3.0 Radiant Overflow` · Heavy siege artillery; extreme stability. |
-| **Dawnforge Guardian** | `Trinity DE-14` | Mana | Medium (`62%`, `101/162 WT`) | TI Lightwell Recovery System | `0.2 Momentum Guard` + `MD-1.1 Vanguard Guard` · Defensive vanguard; shields & radiant cleave. |
-| **Phantom Recon** | `VX Phantom` | Ether | Medium (`32%`, `44/136 WT`) | VX Smoke Dispersal System | `0.1 Dynamic Engagement` + `4.0 Surgical Precision` · Agile stealth striker; ambush & burst *(see `OD-KIT-01`)*. |
-| **Arclight Artillery** | `ARC Arclight` | Ether | Medium (`54%`, `72/134 WT`) | ARC Rift Anchor | `0.3 Radiant Dash` + `5.0 Anchored Focus` · Long-range energy artillery; stationary focus & sustained beams. |
-| **Sanctum Support** | `SANC Sanctum` | Mana | Medium (`57%`, `80/140 WT`) | SANC Radiant Ward Projector | `0.3 Radiant Dash` + `2.0 Stabilizer Pulse` · Support anchor; barrier & ally triage. |
+| **Bastion Striker** (`Warrior`, `Lv 4 \| 4G`) | `PNSY W416` · Ichor | Arming Sword / Bolt Caster / Bandolier | Medium (`51%`, `71/138 WT`) | PNSY D-0g Repair Drone | `0.1` Dynamic Engagement, `0.7` Deft Advance, `MD-4.1` Ambidextrous Balance, `MD-3.1` Edge Alignment · Aggressive frontline striker. |
+| **Fortress Siege** (`Marauder`, `Lv 4 \| 5G`) | `RAD HAU` · Ichor | Tomahawk / Tower / Rack | Heavy (`66%`, `140/212 WT`) | RAD R463 Fathomless System | `0.2` Momentum Guard, `2.0` Medium Frame, `3.0` Heavy Frame (`2G`), `3.A1` Overclock Guard · Heavy siege artillery; high stability. |
+| **Dawnforge Guardian** (`Guardian`, `Lv 3 \| 3G`) | `Trinity DE-14` · Mana | Short Spear / Heater / Mote | Medium (`51%`, `93/182 WT`) | TI Lightwell Recovery System | `0.3` Radiant Dash, `0.9` Wake Stabilizer, `2.0` Medium Frame · Defensive vanguard; shields & radiant cleave. |
+| **Phantom Recon** (`Rogue`, `Lv 3 \| 4G`) | `VX Phantom` · Ether | Self Bow / Wakizashi / Yebira | Light (`23%`, `40/172 WT`) | VX Smoke Dispersal System | `0.1` Dynamic Engagement, `0.4` Shadow Step, `4.0` Super-Heavy Frame (`2G`) · Agile stealth striker; ambush & burst. |
+| **Arclight Artillery** (`Wizard`, `Lv 5 \| 6G`) | `ARC Arclight` · Ether | Arc Caster / Wave Caster / Sanctum Æther Catalyst | Medium (`39%`, `63/162 WT`) | ARC Rift Anchor | `3.0` Heavy Frame (`2G`), `0.1` Dynamic Engagement, `0.5` Artillery Assist, `5.0` Anchored Focus, `3.B1` Energy Redistribution · Sustained beam & wave artillery. |
+| **Sanctum Support** (`Cleric`, `Lv 3 \| 3G`) | `SANC Sanctum` · Mana | Mace / Heater / Mote | Medium (`51%`, `81/160 WT`) | SANC Radiant Ward Projector | `2.0` Medium Frame, `2.A1` Attrition Guard, `2.B1` Radiant Ward Flare · Support anchor; barrier & ally triage. |
 
 ---
 
@@ -264,8 +264,8 @@ You never need to read equations to master inertia—just remember the **Dynamic
 ```
 ┌─────────────────────────────────────────────────────────────────────────┐
 │ 1. PILOT LAYER (First-Campfire Unlock · 6 Combat Disciplines · Lv 1–20) │
-│    • Locked at Level 1 until discovering your first Campfire Waystation │
-│      (first_campfire_found = true), then CLVL 1–20 = socketed Feats.    │
+│    • Locked at kit start (Lv 3–5) until discovering your first Campfire │
+│      Waystation (first_campfire_found = true), then CLVL = socketed Feats.│
 │    • Transmute any 10 Gemstones -> 1 chosen Gemstone at the Cyclopean   │
 │      Magitech Artificer inside The Forge (4,0 or 6,-1).                 │
 │    • Export any Pilot Save to ORION_<Character_name>.save and import    │
@@ -359,21 +359,21 @@ Every positive modification in Project Orion obeys the **Zero-Sum Trade-Off Law*
 
 | Load Bracket | Capacity Ratio | Mobility Modifier | Reactor Heat | Weapon Swap Time | Notes |
 | :--- | :---: | :---: | :---: | :---: | :--- |
-| **Light** | `0% – 30%` | **`+8%` Speed** | **`-10%` Heat** | **`-10%` Swap Time** | Ideal for stealth & ambush (*Phantom Recon starts at `29%`*). |
+| **Light** | `0% – 30%` | **`+8%` Speed** | **`-10%` Heat** | **`-10%` Swap Time** | Ideal for stealth & ambush (*Phantom Recon starts at `23%`*). |
 | **Medium** | `31% – 65%` | `1.0×` Baseline | `1.0×` Baseline | `1.0×` Baseline | Balanced combat posture (*Bastion, Dawnforge, Arclight, Sanctum*). |
-| **Heavy** | `66% – 100%` | `-10%` Speed | `+12%` Heat | `+18%` Swap Time | High physical mass & recoil absorption (*Fortress Siege starts at `81%`*). |
+| **Heavy** | `66% – 100%` | `-10%` Speed | `+12%` Heat | `+18%` Swap Time | High physical mass & recoil absorption (*Fortress Siege starts at `66%`*). |
 | **Overloaded** | `> 100%` | **`-35%` Speed** | **`+35%` Heat** | **`+45%` Swap Time** | **Stealth broken**; severe handling penalty. Socket **System Feats** (`+22 WT` each) or leg actuators to raise capacity. |
 
 ---
 
 ### 4.6 Pilot Level 1–20 Progression & Feat-Driven Leveling Law (`v2.2.1`)
 
-- **First-Campfire Unlock Gate (`first_campfire_found`)**: Upon planetfall in The Bog, your pilot's character level (`clvl`) is locked at **Level 1** until you discover and interact with your **first Campfire / Æther Waystation (`A`)**, setting `state.flags.first_campfire_found = true`.
+- **First-Campfire Unlock Gate (`first_campfire_found`)**: Upon planetfall in The Bog, your pilot's character level (`clvl`) holds at the selected kit's starting level (**Lv 3–5**) until you discover and interact with your **first Campfire / Æther Waystation (`A`)**, setting `state.flags.first_campfire_found = true`.
 - **Feat-Driven Character Level (`Lv 1–20`)**: Once `first_campfire_found` is active, **Character Level directly equals your active socketed non-override Feats (`1–20`, max `20` Feats = Level `20`)** under **`Rule P-01`**. Socketing a new Feat increments Character Level by `+1` and unsocketing decrements it by `-1` with a `100%` Gemstone refund, while investing Gemstones into your 6 Combat Disciplines unlocks Feat Tiers `I–V` (`Lv 2 / 5 / 9 / 14 / 18`). Each Character Level unlocks its corresponding hardpoint and belt slots:
 
 | Level | Band | Progression Gate | Subsystem & Hardpoint Unlocks | Tactical Focus |
 | :---: | :--- | :--- | :--- | :--- |
-| **1** | Planetfall | Enter The Bog (`Locked until 1st Campfire`) | Weapon Set 1 (`Action 1`), Basic Dash `[B]`, Belt Slots 1–2, Frame Plating | Glide movement, dash timing & reaching your first Campfire |
+| **1** | Base | Baseline Tier (`Pre-Campfire Floor`) | Weapon Set 1 (`Action 1`), Basic Dash `[B]`, Belt Slots 1–2, Frame Plating | Glide movement, dash timing & reaching your first Campfire |
 | **2** | Feat-Driven | `first_campfire_found` (`2` Starter Feats) | Weapon Set 1 (`Action 2`), Weapon Set 2 (`Action 1`), Weapon Swap `[L]`, Legs Slot, Belt Slots 3–4 | Weapon switching, leg striders & **Feat Tier I** (`Discipline Lv 2`) |
 | **3** | Feat-Driven | `3` Socketed Feats | Weapon Set 1 (`Actions 3–5`), Weapon Set 2 (`Action 2`), Head Slot | Full primary weapon moveset, directional guard & optics |
 | **4** | Feat-Driven | `4` Socketed Feats | Reactor / Generator Slot, Weapon Set 2 (`Actions 3–5`), Aux Slots 1–2 | Reactor heat/energy management & full secondary weapon set |
@@ -471,7 +471,7 @@ Beyond authored settlements and sanctums, Belldor frays into **Æther Fog**: shi
 - **Campfire Rest Lifecycle (`Fade-to-Black Restoration, First-Campfire Level Unlock, Full Enemy Respawn & Story Hooks`)**:
   - Interacting `[A]` with an **Æther Waystation (`A`, Campfire)** permanently unlocks **Free Character Leveling (`Lv 1–20`, `first_campfire_found = true`)** and opens a dedicated in-world hearth menu separating **Rest at Campfire** and **Planet Map**. *(The `10:1` Gemstone Transmutation Crucible is operated exclusively by the **Cyclopean Magitech Artificer** inside **The Forge** at `4,0` and `6,-1`.)*
   - **Rest Never Forces Fast Travel**: Choosing **Rest at Campfire** keeps you at your current campfire and initiates an immersive `1.3s` **fade-to-black / full-black midpoint / fade-in sequence**.
-  - **Full-Black Midpoint Refresh, Death Reset, Repeatable Bosses & One-Time Boss Drops**: At the full-black rest midpoint—and whenever your frame reboots after death—your mech's **Layer 1 Shields**, **Layer 2 Armor Durability**, and **Layer 3 Frame Integrity (`200 HP`)** are fully restored, Reactor Heat is vented, and **all hostile enemies and bosses across the world respawn** (standard patrols, elites, mini-dungeon garrisons, mini-bosses, relic bosses, Grail Knights, and Lady of the Lake re-summoning). On player death, **all dungeon-type areas** (Bog mini-dungeons, both Cathedral mini-dungeons, multi-floor Crypts/Keeps, and Æther Fog loops) and **all non-permanent switches** (local `!` levers, phase barriers, treasure-alcove triggers, and event triggers) reset completely while **major world progression gates** and **opened treasure chests/caches** remain preserved. Every boss can be fought repeatedly, while unique **boss drops** (relics, Forge blueprints, guaranteed boss gear, gemstones, Grail Fragments, Sovereign Seals, keys, and `Knight's Oath`) drop **strictly once**—repeat kills award Scrap only. Post-rest **Story Hooks** (`CAMPFIRE_REST_STORY_HOOKS`) evaluate upon waking.
+  - **Full-Black Midpoint Refresh, Death Reset, Repeatable Bosses & One-Time Boss Drops**: At the full-black rest midpoint—and whenever your frame reboots after death—your mech's **Layer 1 Shields**, **Layer 2 Armor Durability**, and **Layer 3 Frame Integrity (`200 HP`)** are fully restored, Reactor Heat is vented, and **all hostile enemies and bosses across the world respawn** (standard patrols, elites, mini-dungeon garrisons, mini-bosses, relic bosses, Grail Knights, and Lady of the Lake re-summoning). On player death, **all dungeon-type areas** (Bog mini-dungeons, both Cathedral mini-dungeons, multi-floor Crypts/Keeps, and Æther Fog loops) and **all non-permanent switches** (local `!` levers, phase barriers, treasure-alcove triggers, and event triggers) reset completely while **major world progression gates** and **opened treasure chests/caches** remain preserved. Every boss can be fought repeatedly, while unique **boss drops** (relics, Forge blueprints, guaranteed boss gear, gemstones, Grail Fragments, Sovereign Seals, and keys) drop **strictly once**—repeat kills award Scrap only. Post-rest **Story Hooks** (`CAMPFIRE_REST_STORY_HOOKS`) evaluate upon waking.
 
 [↑ Back to Master Index](#-master-index-table-of-contents)
 
@@ -528,7 +528,7 @@ You make planetfall inside the flush `3×3`-chunk (`24×24`) **Dropsite (`-3,0`)
 
 > [!TIP]
 > **Choices in the Mist (Spoiler-Free Hints)**:
-> - **The First Campfire (`0,0`)**: Discovering and kindling your first Campfire Waystation unlocks free character leveling from **Level 1 to Level 20** and restores your mech while respawning all world enemies and bosses on rest.
+> - **The First Campfire (`0,0`)**: Discovering and kindling your first Campfire Waystation unlocks free feat-driven character leveling from your kit's starting level (**Lv 3–5**) up to **Level 20** and restores your mech while respawning all world enemies and bosses on rest.
 > - **The Poe (2nd Bog Campfire Rest)**: Resting at the Bog Campfire (`0,0`) a **second time** spawns the lantern-spirit **Poe**—guiding it earns a lasting companion that illuminates the dark, dissolves the Poe-veiled sightline in Bedivere's Clearing (`1,-1`), reveals submerged Bog Wurms, and auto-kindles interior **Poe Shrines (`H`)** inside safe entry and pre-boss buffer rooms.
 > - **Wayfarer Lanterns (`L`) & Buffer Shrines (`H`)**: Lighting any exterior **Wayfarer Lantern** outside a dungeon or mini-dungeon entry door permanently pins its marker and reveals that entire location on your Local Mini-Map, while safe, enemy-free `16×12` buffer rooms house **Poe Shrines (`H`)** on B1F entry and immediately before every boss arena.
 > - **Campsite & Bedivere's Clearing (`1,-1` → `0,0`)**: Kindling the Campfire unlocks the vault (`V`) with the **Rusted Gate Key** and reveals **Bedivere's Corpse (`S`)**—whether you take his **Signet Ring** determines how Camelot loyalists treat you in Border Town. Challenging `@` in `1,-1` pits you against Sir Bedivere's animated two-bar echo and unlocks the 4-tier repeatable **`bedivere_instance`** arena.
@@ -1146,7 +1146,7 @@ Only **`reactor`** (`2G` on Mech-Unique Reactors with `[1.0, 0.7]` duplicate dim
 | **Large Coin** | `5 – 14 Scrap` | `LARGE_COIN_BASE64` (`16×16`) | Mid-tier salvage currency dropped by elite enemies and supply containers. |
 | **Coin Bag** | `15+ Scrap` | `COIN_BAG_BASE64` (`16×16`) | High-value salvage pouch recovered from boss sanctums, hidden caches, and raid rewards. |
 
-#### 5. Campaign Quest Items, Keys & Relics (`16` `key` Entries in `ITEM_REGISTRY`, plus `corrupted_shard`, `knights_oath` & Planned `medusas_head`)
+#### 5. Campaign Quest Items, Keys & Relics (`16` `key` Entries in `ITEM_REGISTRY`, plus `corrupted_shard` & Planned `medusas_head`)
 | Item ID | Item Name | Category | Origin / World | Passive / Narrative Function |
 | :--- | :--- | :---: | :--- | :--- |
 | `bedivere_ring` | **Bedivere's Signet Ring** | `key` | Belldor (`M00 The Bog · 0,0`) | `0 WT` signet artifact (`+2` Light Resonance). Causes loyalist merchants in Border Town (`4,0`) to apply a `+25%` Scrap surcharge without raid victory. |
@@ -1166,7 +1166,6 @@ Only **`reactor`** (`2G` on Mech-Unique Reactors with `[1.0, 0.7]` duplicate dim
 | `seal_north_march` | **Seal of the North-March** | `key` | Belldor (`Carduel · 8,-1`) | North Spoke Sovereign Seal. |
 | `seal_white_tower` | **Seal of the White Tower** | `key` | Belldor (`Joyous Gard · 9,-1`) | East Spoke Sovereign Seal. |
 | `corrupted_shard` | **Corrupted Shard** | `valuable` | Belldor (`Corrupted Knights`) | `0 WT` desynchronized chrono-crystal (`50g` buy / `25g` sell); emits a `-1` Light distortion field. |
-| `knights_oath` | **Feat: Knight's Oath** | `equipment` | Belldor (`Three Bog Grail Knights`) | Unlocks the **Knight's Oath** reward feat *(see `OD-EQ-01` in `src/cartridges/orion/docs/EQUIPMENT_AND_FEATS.md §13` for text vs. runtime modifier mismatch)*. |
 | `medusas_head` *(planned)* | **Medusa's Head** (*Gorgoneion*) | *Not yet in `ITEM_REGISTRY`* | Tyrranus (`OD-EQ-02`) | Planned companion mount for **Aegis** (`leg_aegis`); no item definition exists yet. |
 
 [↑ Back to Master Index](#-master-index-table-of-contents)
@@ -1175,7 +1174,7 @@ Only **`reactor`** (`2G` on Mech-Unique Reactors with `[1.0, 0.7]` duplicate dim
 
 ## 8. Complete Canonical Feats & Martial Codices Catalog (`v2.2.0` 5-Tier Martial Spine)
 
-Feats are organized in the Satchel **`FEATS`** tab across **Shared System Trees `0–5`**, **Domain I: Foundational Martial Disciplines (`Martial Spine [MD]`, Pillars 1–6)**, and **Domain II: Historical Martial Codices (`Codices [S/G]`)** with live **`Tier V Apex x/2`** tracking and an **Active Stance Drop-Down Selector (`<select>`)** in the header bar, unlocked by leveling your **6 Combat Disciplines** (`Tier I` at `Lv 2`, `Tier II` at `Lv 5`, `Tier III` at `Lv 9`, `Tier IV` at `Lv 14`, `Tier V` at `Lv 18`) after discovering your first Campfire Waystation (`first_campfire_found = true`). The `v2.2.0` catalog comprises **`132` Socketable Nodes** (**`71` Shared System Tree Nodes** across `Trees 0–5`, **`25` Foundational Martial Disciplines `MD-1.1..MD-6.5C`** including **`MD-2.4 Single-Arm Gyro-Torque Mastery`**, **`18` Tier IV Specialist Codices `S-01..S-18`**, and **`18` Tier V Grandmaster Capstones `G-01..G-18`**) plus **`2` Intrinsic `0`-Slot Legendary Overrides (`S-19` *Masamune & Muramasa Twin-Soul* and `S-19B` *Balmung Over-Drive*)** and **`1` Campaign Reward Feat (`Knight's Oath`)**. Pre-`v2.2.0` saves automatically migrate retired Bucket A/B feats once on load with `100%` gem refund.
+Feats are organized in the Satchel **`FEATS`** tab across **Shared System Trees `0–5`**, **Domain I: Foundational Martial Disciplines (`Martial Spine [MD]`, Pillars 1–6)**, and **Domain II: Historical Martial Codices (`Codices [S/G]`)** with live **`Tier V Apex x/2`** tracking and an **Active Stance Drop-Down Selector (`<select>`)** in the header bar, unlocked by leveling your **6 Combat Disciplines** (`Tier I` at `Lv 2`, `Tier II` at `Lv 5`, `Tier III` at `Lv 9`, `Tier IV` at `Lv 14`, `Tier V` at `Lv 18`) after discovering your first Campfire Waystation (`first_campfire_found = true`). The `v2.2.0` catalog comprises **`132` Socketable Nodes** (**`71` Shared System Tree Nodes** across `Trees 0–5`, **`25` Foundational Martial Disciplines `MD-1.1..MD-6.5C`** including **`MD-2.4 Single-Arm Gyro-Torque Mastery`**, **`18` Tier IV Specialist Codices `S-01..S-18`**, and **`18` Tier V Grandmaster Capstones `G-01..G-18`**) plus **`2` Intrinsic `0`-Slot Legendary Overrides (`S-19` *Masamune & Muramasa Twin-Soul* and `S-19B` *Balmung Over-Drive*)**. Pre-`v2.2.0` saves automatically migrate retired Bucket A/B feats once on load with `100%` gem refund.
 
 ### 8.0 Twelve Golden Rules (`P-01`–`P-12`), Two-Domain Taxonomy & Explicit Stealth / Non-Blocking Ranged Policies
 
@@ -1360,11 +1359,6 @@ All **18 Historical Martial Codices** progress in two tiers: a **Tier IV Special
 | **`18`** | `S-18` **Scepter & Spellblade Specialist** (`MD-4.4`) | `G-18` **Hierophant Conduit Grandmaster** | *Consecrated Smite* · *Sanctuary Ward* · *Benediction Shockwave* → `A4` deflection restores `+20` Shield & empowers `A5` with a `48px` wave. |
 | **`S-19`** | **Masamune & Muramasa Twin-Soul** (`Intrinsic 0G`) | *(Bespoke Dual-Relic Override)* | Paired `Yawarakai-Te` + `Juuchi Yosamu`: *Twin-Soul Cross-Draw* · *Serene-Fury Deflection* · *Twin Tempest* (`2×` strike execution & `20%` DR). |
 | **`S-19B`** | **Balmung Over-Drive Codex** (`Intrinsic 0G`) | *(Bespoke Relic Override)* | Equipped `PNSY Balmung Greatsword` (Strict `2H`, excluded from `MD-2.4`): *Plasma Over-Drive Arc* · *Gram Auto-Counter* (`Priority 1`) · *Fafnir-Slayer Extinction Wave*. |
-
-#### Campaign Reward Feat (`1 Node`)
-| Feat ID & Name | How It Is Earned | Permanent Effect |
-| :--- | :--- | :--- |
-| `knights_oath` — **Knight's Oath** | Defeat **Sir Percival**, **Sir Tristan**, and **Sir Bors** simultaneously in Camelot Border Town | **`+10%` permanent bonus damage** against all Camelot enemies (`+25%` vs. corrupted Grail Knights; `0` prerequisite lines). |
 
 ---
 

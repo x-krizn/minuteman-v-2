@@ -20,5 +20,7 @@ export const clericTrait: TraitLineWikiDefinition = {
   lore: 'Stabilizes defensive barriers, vents thermal load, and distributes reactor overflow to shield and plating buffers.',
   baseShield: { type: 'energy', capacity: 60 },
   baseArmor: { type: 'Reactive', threshold: 6, rating: 4, durability: 80 },
-  startingWeapons: ['mace', 'heater_shield'],
+  startingLevel: 3,
+  startingWeapons: ['hafted_02_mace', 'shield_02_heater'],
+  startingAuxWeapon: 'shield_07_mote',
 };

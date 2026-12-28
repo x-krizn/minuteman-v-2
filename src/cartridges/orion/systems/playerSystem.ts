@@ -723,6 +723,19 @@ function applySerializedSaveDataToState(
   }
   // One-time v2.2.0 legacy Bucket A/B martial spine migration with 100% gem refund
   migrateLegacyMartialLoadoutV220(state);
+  // Strip deprecated Knight's Oath reward feat/item/flag from older saves
+  if (Array.isArray(state.equippedFeats)) {
+    state.equippedFeats = state.equippedFeats.filter((id) => id !== 'knights_oath');
+  }
+  if (state.socketedFeatGems && 'knights_oath' in state.socketedFeatGems) {
+    delete state.socketedFeatGems.knights_oath;
+  }
+  if (Array.isArray(state.inventorySlots)) {
+    state.inventorySlots = state.inventorySlots.filter((s) => s.itemId !== 'knights_oath');
+  }
+  if (state.flags && 'knights_oath_earned' in state.flags) {
+    delete state.flags.knights_oath_earned;
+  }
 }
 
 /**
@@ -1445,7 +1458,7 @@ export function createInitialOrionState(
     traitLine,
     reactor: defaultTrait.reactor,
 
-    level: 1,
+    level: defaultTrait.startingLevel || 1,
     heat: 0,
     maxHeat: 100,
     energy: 100,

@@ -12,7 +12,6 @@ export * from './corrupted_shard';
 export * from './dungeon_key';
 export * from './grail_fragment';
 export * from './grail_water';
-export * from './knights_oath';
 export * from './orc_war_paint';
 export * from './rusted_gate_key';
 export * from './sanctum_lock';

@@ -20,5 +20,7 @@ export const warriorTrait: TraitLineWikiDefinition = {
   lore: 'A balanced starting rig engineered to hold ground, cycle burst-fire ballistics, and vent volatile turbine heat. Open to any build direction.',
   baseShield: { type: 'energy', capacity: 60 },
   baseArmor: { type: 'Reactive', threshold: 6, rating: 4, durability: 80 },
-  startingWeapons: ['long_sword', 'gladius_boltcaster'],
+  startingLevel: 4,
+  startingWeapons: ['straight_04_arming', 'caster_01_bolt'],
+  startingAuxWeapon: 'carrier_01_bandolier',
 };

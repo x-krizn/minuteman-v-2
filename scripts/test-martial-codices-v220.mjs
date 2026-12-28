@@ -360,11 +360,10 @@ describe('Project Orion v2.2.0 5-Tier Martial Disciplines & Grandmaster Codices'
     assert.equal(snapshot.meleeImpulseMult, 0.85);
   });
 
-  it('migrates legacy Bucket A & pre-v2.2.0 Specialist Codices idempotently with 100% gem refund while preserving Trees 0–5 and Knights Oath', () => {
+  it('migrates legacy Bucket A & pre-v2.2.0 Specialist Codices idempotently with 100% gem refund while preserving Trees 0–5', () => {
     const legacyPilot = createMartialTestPilot({
       equippedFeats: [
         'dynamic_engagement',
-        'knights_oath',
         'shield_charge',
         'radiant_cleave',
         'phalanx_specialist',
@@ -382,7 +381,7 @@ describe('Project Orion v2.2.0 5-Tier Martial Disciplines & Grandmaster Codices'
 
     const firstPass = prog.migrateLegacyMartialLoadoutV220(legacyPilot);
     assert.equal(firstPass.migrated, true);
-    assert.deepEqual(legacyPilot.equippedFeats, ['dynamic_engagement', 'knights_oath']);
+    assert.deepEqual(legacyPilot.equippedFeats, ['dynamic_engagement']);
     assert.equal(legacyPilot.equipmentSlots.selectedSpecialistStanceId, undefined);
     assert.equal(legacyPilot.flags[prog.V220_MARTIAL_SPINE_MIGRATION_FLAG], true);
 

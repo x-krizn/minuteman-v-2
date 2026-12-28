@@ -309,7 +309,7 @@ Known interactions with existing documentation [P1]:
 | OD-INR-08 | Per-attack restitution (bounce) | **`TODO` / OPEN (LOW PRIORITY):** Folded into tuning by default; per-attack bounce deferred unless needed. |
 | OD-INR-09 | Continuous vs. snapped recovery | **IMPLEMENTED:** Continuous `Δv_eff / (k2·S)` clamped within per-band Law 2 windows. |
 | OD-INR-10 | Constants `k1`, `k2` | **IMPLEMENTED:** `K1_DEADBAND = 0.45`, `K2_RECOVERY = 1.25`. |
-| OD-INR-11 | Header comment drift in `inertiaSystem.ts` | **`TODO` (NON-RUNTIME):** Line 21 JSDoc/file comment lists `none \| flinch \| stagger \| knockback` and omits `knockdown` (runtime `classifyInertiaOutcomeBand` implements all 5 bands). |
+| OD-INR-11 | Header comment drift in `inertiaSystem.ts` | **RESOLVED:** Line 21 header comment now lists all 5 outcome bands (`none \| flinch \| stagger \| knockback \| knockdown`), matching `classifyInertiaOutcomeBand`. |
 
 ---
 

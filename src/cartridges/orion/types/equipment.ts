@@ -199,7 +199,7 @@ export interface FrameFeatDefinition {
   chainName?: string;
   /** Step index (1..5) within its mechanical customization chain (`1` = Entry node; `2..5` = unlocked when any earlier step `< chainStep` in the same `chainId` is socketed) */
   chainStep?: 1 | 2 | 3 | 4 | 5;
-  /** True for campaign reward feats such as `Knight's Oath` */
+  /** True for campaign reward feats */
   isRewardFeat?: boolean;
   /** True for the 18 Martial Codices (`S-01..S-18`) and intrinsic Legendary Codices (`S-19` Twin-Soul / Balmung) */
   isSpecialistStance?: boolean;
@@ -994,7 +994,11 @@ export interface TraitLineWikiDefinition {
   lore: string;
   baseShield: { type: 'energy' | 'physical'; capacity: number };
   baseArmor: { type: ArmorType; threshold: number; rating: number; durability: number };
+  /** Canonical starting frame level matching the kit's pre-socketed feat count */
+  startingLevel?: number;
   startingWeapons: string[];
+  /** Canonical dorsal/auxiliary starting weapon ID (Slot 3) */
+  startingAuxWeapon?: string;
   /** Optional embedded Base64 PNG sprite or directional spritesheet for the player mech */
   sprite?: Base64SpriteConfig;
 }

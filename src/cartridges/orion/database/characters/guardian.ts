@@ -20,5 +20,7 @@ export const guardianTrait: TraitLineWikiDefinition = {
   lore: 'Equipped with stabilizer anchors, shield emitters, and heavy physical barriers that draw focus via Presence.',
   baseShield: { type: 'physical', capacity: 100 },
   baseArmor: { type: 'Layered', threshold: 7, rating: 5, durability: 100 },
-  startingWeapons: ['short_spear', 'heater_shield'],
+  startingLevel: 3,
+  startingWeapons: ['spear_01_short', 'shield_02_heater'],
+  startingAuxWeapon: 'shield_07_mote',
 };

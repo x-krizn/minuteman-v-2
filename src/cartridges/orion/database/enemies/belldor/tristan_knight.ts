@@ -3,7 +3,6 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { soundSystem } from '../../../../../engine/core/soundSystem';
 import { getDirFromVector } from '../../../constants';
 import {
   canEnemyDetectPlayer,
@@ -42,21 +41,7 @@ function handleGrailKnightDefeat(
     addOrionInventoryItem(state, 'grail_fragment', 1);
   }
 
-  const remainingKnights = (state.enemies || []).filter((rem) => rem && rem.faction === 'camelot');
-  if (
-    remainingKnights.length === 0 &&
-    state.flags.knights_pulled_together &&
-    !state.flags.knights_oath_earned
-  ) {
-    state.flags.knights_oath_earned = true;
-    state.equippedFeats = state.equippedFeats || [];
-    if (!state.equippedFeats.includes('knights_oath')) {
-      state.equippedFeats.push('knights_oath');
-      addOrionInventoryItem(state, 'knights_oath', 1);
-    }
-    soundSystem.playPowerup();
-    ctx.say("3V1 VICTORY! FEAT EARNED: KNIGHT'S OATH (+25% VS CAMELOT)");
-  } else if (awardedFrag) {
+  if (awardedFrag) {
     ctx.say(`GRAIL FRAGMENT RECOVERED (${state.flags.grail_fragments}/3)`);
   }
   notifyOrionStateChange();

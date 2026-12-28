@@ -7,7 +7,7 @@ import { DamageType, EnemyEntity, EnemyEquipmentLoadout, OrionState } from '../.
 import { getWeaponDefinition, isPhysicalShieldEquipment } from '../../equipment/weapons';
 import { findHardwareItemByNameOrId } from '../../equipment/chassis_hardware';
 import { BESPOKE_WEAPON_COMPONENT_BY_ID } from '../../progression/weaponComponentCatalog';
-import { computeEnemyEnergyShieldNoDamageDelaySec } from '../../../systems/combat/energyShieldLogic';
+import { buildEnemyClassIIShieldConfig } from '../../../systems/combat/energyShieldLogic';
 
 /**
  * Canonical Equipment, Weapon Component, Hardware, Gemstone, and Active Feat Loadouts
@@ -1123,27 +1123,36 @@ export function applyEnemyLoadoutAtSpawn(e: EnemyEntity): void {
     );
   }
 
-  // If carrying a Class II Advanced Energy Shield in Aux (`slot3`), configure `advanced_energy` mode
-  const feats = new Set(loadout.activeFeatIds);
+  // If carrying a Class II Energy Shield in Aux (`slot3`), configure Redux Reactor-coupled shield parity
   if (auxWpn && auxWpn.shieldClass === 'advanced_energy') {
+    const cfg = buildEnemyClassIIShieldConfig(auxWpn.id, loadout);
+    const maxE = Math.max(60, e.maxEnergy ?? e.shields.maxCapacity ?? 100);
     e.shields.mode = 'advanced_energy';
     e.shields.type = 'energy';
-    const pool = Math.max(e.shields.maxCapacity, auxWpn.baseEnergyShieldPool || 60);
-    e.shields.maxCapacity = pool;
-    e.shields.capacity = pool;
-    e.shields.maxEnergyPool = pool;
-    e.shields.energyPool = pool;
-    e.shields.chargeRatePerSec = auxWpn.energyChargeRatePerSec ?? 12;
-    e.shields.snapRatio =
-      feats.has('unfaltering') || feats.has('hardening_light') ? 0.5 : 0.3;
-  }
-
-  // Apply unified Class II Energy Shield no-damage delay (base 10.0s scaled by components & feats)
-  if (e.shields.mode === 'advanced_energy' || (e.shields.type === 'energy' && e.shields.maxCapacity > 0)) {
-    e.shields.noDamageRechargeDelaySec = computeEnemyEnergyShieldNoDamageDelaySec(loadout);
+    e.shields.absorptionRatio = cfg.absorptionRatio;
+    e.shields.breakCooldownBaseSec = cfg.breakCooldownBaseSec;
+    e.shields.cooldownDuration = cfg.cooldownDuration;
+    e.shields.rebootEnergyRatio = cfg.rebootEnergyRatio;
+    e.shields.absorbedHitHeatMult = cfg.absorbedHitHeatMult;
+    e.shields.breakShockwaveDamage = cfg.breakShockwaveDamage;
+    e.shields.breakShockwaveRadiusPx = cfg.breakShockwaveRadiusPx;
+    e.shields.noDamageRechargeDelaySec = 0;
+    e.shields.rechargeDelay = 0;
+    e.shields.maxCapacity = maxE;
+    e.shields.capacity = maxE;
+    e.shields.maxEnergyPool = maxE;
+    e.shields.energyPool = maxE;
+    e.shields.energyPhase = 'active';
+    e.energy = maxE;
+    e.maxEnergy = maxE;
+    e.energyRegenPerSec = Math.max(8, Math.round(maxE * 0.1));
+    e.powerTripTimer = 0;
+    e.heat = e.heat ?? 0;
+    e.maxHeat = e.maxHeat ?? 100;
   }
 
   // Apply Tree 2 & hardware stability/shield bonuses
+  const feats = new Set(loadout.activeFeatIds);
   if (feats.has('stabilizer_pulse')) {
     e.stability = (e.stability || 48) + 8;
   }
@@ -1314,18 +1323,34 @@ export function applyBedivereTierProfile(
   e.frame.maxIntegrity = 200;
   e.frame.integrity = 200;
 
-  // Tier-scaled armor durability and Class II Radiant Corona shield pool
+  // Tier-scaled armor durability and Class II Radiant Corona Redux Reactor-coupled shield
   e.armor.maxDurability = spec.armorDurability;
   e.armor.durability = spec.armorDurability;
   e.armor.threshold = spec.armorThreshold;
+  const bedivereCfg = buildEnemyClassIIShieldConfig(tierLoadout.auxWeaponId || 'ti350_radiant_corona', tierLoadout);
+  const bedivereMaxE = Math.max(100, spec.shieldPool);
   e.shields.mode = 'advanced_energy';
   e.shields.type = 'energy';
-  e.shields.maxCapacity = spec.shieldPool;
-  e.shields.capacity = spec.shieldPool;
-  e.shields.maxEnergyPool = spec.shieldPool;
-  e.shields.energyPool = spec.shieldPool;
-  e.shields.chargeRatePerSec = tier === 'hard' ? 16 : 12;
-  e.shields.snapRatio = tier === 'hard' ? 0.5 : 0.35;
+  e.shields.absorptionRatio = bedivereCfg.absorptionRatio;
+  e.shields.breakCooldownBaseSec = bedivereCfg.breakCooldownBaseSec;
+  e.shields.cooldownDuration = bedivereCfg.cooldownDuration;
+  e.shields.rebootEnergyRatio = tier === 'hard' ? Math.max(0.25, bedivereCfg.rebootEnergyRatio) : bedivereCfg.rebootEnergyRatio;
+  e.shields.absorbedHitHeatMult = bedivereCfg.absorbedHitHeatMult;
+  e.shields.breakShockwaveDamage = bedivereCfg.breakShockwaveDamage;
+  e.shields.breakShockwaveRadiusPx = bedivereCfg.breakShockwaveRadiusPx;
+  e.shields.noDamageRechargeDelaySec = 0;
+  e.shields.rechargeDelay = 0;
+  e.shields.maxCapacity = bedivereMaxE;
+  e.shields.capacity = bedivereMaxE;
+  e.shields.maxEnergyPool = bedivereMaxE;
+  e.shields.energyPool = bedivereMaxE;
+  e.shields.energyPhase = 'active';
+  e.energy = bedivereMaxE;
+  e.maxEnergy = bedivereMaxE;
+  e.energyRegenPerSec = tier === 'hard' ? 16 : 12;
+  e.powerTripTimer = 0;
+  e.heat = 0;
+  e.maxHeat = spec.heatMax;
 
   const physShieldWpn = getWeaponDefinition(spec.sideWeaponId);
   if (physShieldWpn && isPhysicalShieldEquipment(physShieldWpn)) {

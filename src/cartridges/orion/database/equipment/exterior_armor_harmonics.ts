@@ -13,10 +13,10 @@ import type {
   ExteriorReactorFamily,
   ForgeRecipe,
   GemstoneId,
+  PickupToastDescriptor,
   StatDelta,
 } from '../../types/equipment';
 import type { OrionState } from '../../types/state';
-import { enqueuePickupToast } from '../../systems/stateStore';
 
 /**
  * Duplicate Gemstone Diminishing Returns curve within a single Exterior Armor piece (`[100%, 70%, 40%]`).
@@ -1354,8 +1354,13 @@ export function isArmorBlueprintUnlocked(state: OrionState, blueprintId: string)
 
 /**
  * Unlocks an Armor Blueprint (`bp_armor_*`) in the player's persistent loadout record.
+ * Calls optional `onToast` with a `PickupToastDescriptor` when newly unlocked.
  */
-export function unlockArmorBlueprint(state: OrionState, blueprintId: string): boolean {
+export function unlockArmorBlueprint(
+  state: OrionState,
+  blueprintId: string,
+  onToast?: (toast: PickupToastDescriptor) => void
+): boolean {
   if (!state.equipmentSlots) return false;
   if (!state.equipmentSlots.unlockedBlueprints) {
     state.equipmentSlots.unlockedBlueprints = [];
@@ -1366,7 +1371,13 @@ export function unlockArmorBlueprint(state: OrionState, blueprintId: string): bo
       .replace(/^bp_armor_/, 'Armor Blueprint: ')
       .replace(/_/g, ' ')
       .replace(/\b\w/g, (ch) => ch.toUpperCase());
-    enqueuePickupToast(state, 'new_item', `bp:${blueprintId}`, label, 1, '#fde047');
+    onToast?.({
+      kind: 'new_item',
+      itemKey: `bp:${blueprintId}`,
+      displayName: label,
+      count: 1,
+      accentColor: '#fde047',
+    });
     return true;
   }
   return false;

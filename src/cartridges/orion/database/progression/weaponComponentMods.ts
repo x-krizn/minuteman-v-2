@@ -33,8 +33,8 @@ import {
   resolveWeaponFunctionalType,
   WEAPON_REGISTRY,
 } from '../equipment/weapons';
+import type { PickupToastDescriptor } from '../../types/equipment';
 import { GEMSTONE_REGISTRY } from '../items/gemstones';
-import { enqueuePickupToast } from '../../systems/stateStore';
 import {
   CANONICAL_FRAME_FEAT_CATALOG,
   FEAT_CHAIN_NAMES,
@@ -175,8 +175,20 @@ export interface ResolvedWeaponModificationProfile {
   chargeHeatGeneratedMultiplier: number;
   /** Flat damage reduction before draining Advanced Energy Pool (`+4` from `wmod_eshield_aether_prism`) */
   flatEnergyReductionDelta: number;
-  /** Extra Reactor Heat added per hit absorbed by Advanced Energy Pool (`+1` from `wmod_eshield_aether_prism`) */
+  /** Extra Reactor Heat added per hit absorbed by Advanced Energy Pool (legacy field) */
   heatPerHitAbsorbedDelta: number;
+  /** Class II Redux: Delta applied to `shieldAbsorptionRatio` (negative = more efficient) */
+  shieldAbsorptionRatioDelta: number;
+  /** Class II Redux: Break cooldown duration multiplier (`1.0 + sum(breakCooldownMultDelta)`) */
+  breakCooldownMultiplier: number;
+  /** Class II Redux: Delta added to `0E` emergency reboot ratio (`+0.10` = `15% → 25%`) */
+  rebootEnergyRatioDelta: number;
+  /** Class II Redux: Multiplier applied to Reactor Heat generated on absorbed hits (`1.0 + sum(absorbedHitHeatMultDelta)`) */
+  absorbedHitHeatMultiplier: number;
+  /** Class II Redux: Break shockwave Pulse damage (BCU) triggered on collapse */
+  breakShockwaveDamage: number;
+  /** Class II Redux: Break shockwave radius in px */
+  breakShockwaveRadiusPx: number;
   /** Internal ammo capacity delta for carriers */
   internalAmmoDelta: number;
   /** Projectile velocity multiplier (`1.0 + sum(projectileVelocityMultDelta)`) */
@@ -260,6 +272,12 @@ export interface ResolvedWeaponModificationProfile {
     chargeHeatGeneratedMultiplier: number;
     flatEnergyReductionDelta: number;
     heatPerHitAbsorbedDelta: number;
+    shieldAbsorptionRatioDelta: number;
+    breakCooldownMultiplier: number;
+    rebootEnergyRatioDelta: number;
+    absorbedHitHeatMultiplier: number;
+    breakShockwaveDamage: number;
+    breakShockwaveRadiusPx: number;
     internalAmmoDelta: number;
     projectileVelocityMultiplier: number;
     upkeepMultiplier: number;
@@ -890,6 +908,12 @@ export function resolveWeaponModificationProfile(
   let chargeHeatGeneratedMultDelta = 0;
   let flatEnergyReductionDelta = 0;
   let heatPerHitAbsorbedDelta = 0;
+  let shieldAbsorptionRatioDelta = 0;
+  let breakCooldownMultDelta = 0;
+  let rebootEnergyRatioDelta = 0;
+  let absorbedHitHeatMultDelta = 0;
+  let breakShockwaveDamage = 0;
+  let breakShockwaveRadiusPx = 0;
   let internalAmmoDelta = 0;
   let projectileVelocityMultDelta = 0;
   let upkeepMultDelta = 0;
@@ -967,6 +991,16 @@ export function resolveWeaponModificationProfile(
       chargeRateMultDelta += s.chargeRateMultDelta ?? 0;
       flatEnergyReductionDelta += s.flatEnergyReductionDelta ?? 0;
       heatPerHitAbsorbedDelta += s.heatPerHitAbsorbedDelta ?? 0;
+      shieldAbsorptionRatioDelta += s.shieldAbsorptionRatioDelta ?? 0;
+      breakCooldownMultDelta += s.breakCooldownMultDelta ?? 0;
+      rebootEnergyRatioDelta += s.rebootEnergyRatioDelta ?? 0;
+      absorbedHitHeatMultDelta += s.absorbedHitHeatMultDelta ?? 0;
+      if ((s.breakShockwaveDamage ?? 0) > breakShockwaveDamage) {
+        breakShockwaveDamage = s.breakShockwaveDamage ?? 0;
+      }
+      if ((s.breakShockwaveRadiusPx ?? 0) > breakShockwaveRadiusPx) {
+        breakShockwaveRadiusPx = s.breakShockwaveRadiusPx ?? 0;
+      }
     }
     guardMitigationMultDelta += s.guardMitigationMultDelta ?? 0;
     internalAmmoDelta += s.internalAmmoDelta ?? 0;
@@ -1154,29 +1188,29 @@ export function resolveWeaponModificationProfile(
     weightDelta += Math.round((GEM_SOCKET_WEIGHT_DELTA[g] ?? 0) * scale);
 
     if (isEnergyProjector) {
-      // v2.1 §5.2.3: Gemstone Sockets in Energy Shield Projectors (slot3)
+      // Class II Energy Shield Redux: Gemstone Sockets in Energy Shield Projectors (slot3)
       switch (g) {
         case 'moonstone':
-          energyShieldPoolDelta += Math.round(14 * scale);
-          chargeRateMultDelta += 0.08 * scale;
+          shieldAbsorptionRatioDelta -= 0.04 * scale;
+          breakCooldownMultDelta -= 0.05 * scale;
           break;
         case 'titanite':
-          energyShieldPoolDelta += Math.round(16 * scale);
-          postCooldownSnapDelta += 0.05 * scale;
+          shieldAbsorptionRatioDelta -= 0.05 * scale;
+          rebootEnergyRatioDelta += 0.03 * scale;
           break;
         case 'demantoid':
-          heatRechargeRatioOverride = Math.max(heatRechargeRatioOverride ?? 4, 5);
+          absorbedHitHeatMultDelta -= 0.12 * scale;
           break;
         case 'hematite':
-          chargeHeatGeneratedMultDelta -= 0.22 * scale;
-          chargeRateMultDelta -= 0.1 * scale;
+          absorbedHitHeatMultDelta -= 0.18 * scale;
+          breakCooldownMultDelta += 0.05 * scale;
           break;
         case 'kyanite':
-          energyShieldPoolDelta += Math.round(18 * scale);
-          breakCooldownSecDelta += occurrenceIndex === 0 ? 1 : 0;
+          rebootEnergyRatioDelta += 0.04 * scale;
+          breakCooldownMultDelta -= 0.08 * scale;
           break;
         case 'spinel':
-          chargeRateMultDelta += 0.1 * scale;
+          breakCooldownMultDelta -= 0.1 * scale;
           heatPerHitAbsorbedDelta += Math.max(1, Math.round(1 * scale));
           break;
         case 'carnelian':
@@ -1185,7 +1219,7 @@ export function resolveWeaponModificationProfile(
           break;
         case 'charoite':
           swapSpeedMultDelta += 0.08 * scale;
-          energyShieldPoolDelta -= Math.round(8 * scale);
+          shieldAbsorptionRatioDelta += 0.03 * scale;
           break;
         case 'rubellite':
           actionEnergyCostMultDelta -= 0.08 * scale;
@@ -1474,6 +1508,12 @@ export function resolveWeaponModificationProfile(
     ),
     flatEnergyReductionDelta,
     heatPerHitAbsorbedDelta,
+    shieldAbsorptionRatioDelta: Number(shieldAbsorptionRatioDelta.toFixed(3)),
+    breakCooldownMultiplier: Number(Math.max(0.4, 1 + breakCooldownMultDelta).toFixed(2)),
+    rebootEnergyRatioDelta: Number(rebootEnergyRatioDelta.toFixed(2)),
+    absorbedHitHeatMultiplier: Number(Math.max(0.25, 1 + absorbedHitHeatMultDelta).toFixed(2)),
+    breakShockwaveDamage,
+    breakShockwaveRadiusPx,
     internalAmmoDelta,
     projectileVelocityMultiplier: Number(
       Math.max(0.5, 1 + projectileVelocityMultDelta).toFixed(2)
@@ -1752,7 +1792,7 @@ export function grantLootedWeaponComponent(
   state: OrionState,
   partId: string,
   count: number = 1,
-  ctx?: { say: (text: string) => void }
+  ctx?: { say: (text: string) => void; onToast?: (toast: PickupToastDescriptor) => void }
 ): boolean {
   const mod = BESPOKE_WEAPON_COMPONENT_BY_ID[partId];
   if (!mod || mod.acquisitionSource !== 'LOOTED' || count <= 0) {
@@ -1764,7 +1804,13 @@ export function grantLootedWeaponComponent(
   const prevCount = state.equipmentSlots.ownedLootedComponents[partId] || 0;
   state.equipmentSlots.ownedLootedComponents[partId] = prevCount + count;
   if (prevCount === 0) {
-    enqueuePickupToast(state, 'new_item', `comp:${partId}`, mod.name, 1, '#fde047');
+    ctx?.onToast?.({
+      kind: 'new_item',
+      itemKey: `comp:${partId}`,
+      displayName: mod.name,
+      count: 1,
+      accentColor: '#fde047',
+    });
   }
   ctx?.say(
     `SALVAGED ${mod.weaponClass.toUpperCase()} COMPONENT: ${mod.name.toUpperCase()} [${mod.domain} · ${mod.maxGemSlots}G]`
@@ -1779,7 +1825,7 @@ export function grantLootedWeaponComponent(
 export function rollAndGrantFieldLootedComponent(
   state: OrionState,
   seedIndex: number,
-  ctx?: { say: (text: string) => void }
+  ctx?: { say: (text: string) => void; onToast?: (toast: PickupToastDescriptor) => void }
 ): WeaponComponentMod | null {
   if (LOOTED_WEAPON_COMPONENT_POOL.length === 0) return null;
   const eq = state.equipmentSlots;

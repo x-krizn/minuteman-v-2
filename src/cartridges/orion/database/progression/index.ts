@@ -66,8 +66,8 @@ import {
   WEAPON_FUNCTIONAL_TYPES_BY_CATEGORY,
 } from '../equipment/weapons';
 import { getItemDefinition } from '../items';
+import type { PickupToastDescriptor } from '../../types/equipment';
 import { GEMSTONE_CATALOG, GEMSTONE_REGISTRY, TRAIT_FUNDING_GEMS } from '../items/gemstones';
-import { enqueuePickupToast } from '../../systems/stateStore';
 import {
   CANONICAL_FRAME_FEAT_CATALOG,
   normalizeCanonicalFeatId,
@@ -2064,7 +2064,7 @@ export function setMainWeaponGrip(
 export function unlockEquipmentItem(
   state: OrionState,
   itemIdOrName: string,
-  ctx?: { say: (text: string) => void }
+  ctx?: { say: (text: string) => void; onToast?: (toast: PickupToastDescriptor) => void }
 ): boolean {
   if (!itemIdOrName) return false;
   if (!state.equipmentSlots) {
@@ -2100,7 +2100,7 @@ export function unlockEquipmentItem(
     const seed =
       state.equipmentSlots.unlockedEquipment.length +
       Math.max(0, state.salvageScrap || 0);
-    rollAndGrantFieldLootedComponent(state, seed);
+    rollAndGrantFieldLootedComponent(state, seed, ctx);
   }
 
   const wDef = getWeaponDefinition(normKey);
@@ -2125,14 +2125,13 @@ export function unlockEquipmentItem(
     state.discoveredCodex = state.discoveredCodex || {};
     state.discoveredCodex.weapons = state.discoveredCodex.weapons || {};
     state.discoveredCodex.weapons[normKey] = true;
-    enqueuePickupToast(
-      state,
-      'new_item',
-      `equip:${normKey}`,
-      getEquipmentDisplayName(normKey),
-      1,
-      '#fde047'
-    );
+    ctx?.onToast?.({
+      kind: 'new_item',
+      itemKey: `equip:${normKey}`,
+      displayName: getEquipmentDisplayName(normKey),
+      count: 1,
+      accentColor: '#fde047',
+    });
   }
 
   if (ctx) {

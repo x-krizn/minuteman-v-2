@@ -540,8 +540,7 @@ export function renderDepthSortedEntitiesAndProps(
         const isCyanBossState = Boolean(
           def?.sprite &&
             !isCrimsonBossState &&
-            (e.shields?.energyPhase === 'heat_charging' ||
-              (e.type === 'percival_knight' && (e.bossPhase || 1) >= 2) ||
+            ((e.type === 'percival_knight' && (e.bossPhase || 1) >= 2) ||
               (e.type === 'bedivere_knight' && (e.bossPhase || 1) >= 2))
         );
         const isGoldBossState = Boolean(
@@ -702,11 +701,7 @@ export function renderDepthSortedEntitiesAndProps(
             const sColor =
               e.shields?.overloaded || e.shields?.energyPhase === 'cooldown'
                 ? '#ef4444'
-                : e.shields?.energyPhase === 'standby'
-                  ? '#94a3b8'
-                  : e.shields?.energyPhase === 'heat_charging'
-                    ? '#0ea5e9'
-                    : '#38bdf8';
+                : '#38bdf8';
             g.fillStyle = sColor;
             g.fillRect(e.x - barW / 2, barTopY - 3, barW * sPct, 2);
           }

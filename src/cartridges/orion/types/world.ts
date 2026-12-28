@@ -732,3 +732,23 @@ export interface RegionDefinition {
   /** Region-wide fallback equipment, gemstone, and consumable loot table */
   lootPool?: ContextualLootPool;
 }
+
+/**
+ * Pure Base64 payloads for the four primary terrain tiles used to bake biome cluster tilesets.
+ */
+export interface BasicFourTilesInput {
+  dirt01: string;
+  grass01: string;
+  aether01: string;
+  ruins01: string;
+}
+
+/**
+ * Pure descriptor for an embedded `16x16` base tile atlas registered during world bootstrap (`systems/world/worldInit.ts`).
+ */
+export interface EmbeddedTileAtlasSpec {
+  id: string;
+  base64: string;
+  cellWidth: number;
+  cellHeight: number;
+}

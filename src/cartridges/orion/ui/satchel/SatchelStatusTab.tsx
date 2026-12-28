@@ -329,18 +329,15 @@ export const SatchelStatusTab: React.FC<SatchelStatusTabProps> = ({
                   <div className="space-y-0.5">
                     <div className="flex justify-between text-[9px]">
                       <span className="text-[#38bdf8] font-bold">
-                        Layer 1 · Advanced Energy Shield ({state.shields.type.toUpperCase()}) ·{' '}
-                        {(state.shields.noDamageRechargeDelaySec ?? 10).toFixed(1)}s Wait ·{' '}
-                        {Math.round(state.shields.chargeRatePerSec || 12)}/s Chg
+                        Layer 1 · Class II Energy Shield (REACTOR-COUPLED) ·{' '}
+                        {(state.shields.absorptionRatio ?? 0.95).toFixed(2)}× Drain ·{' '}
+                        {(state.shields.cooldownDuration ?? state.shields.breakCooldownBaseSec ?? 2.5).toFixed(1)}s CD ·{' '}
+                        {Math.round((state.shields.rebootEnergyRatio ?? 0.15) * 100)}% Reboot
                       </span>
                       <span className="font-mono tabular-nums text-[#7dd3fc]">
-                        {(state.shields.cooldownTimer ?? 0) > 0
-                          ? `⚠ BREAK CD ${(state.shields.cooldownTimer ?? 0).toFixed(1)}s`
-                          : state.shields.energyPhase === 'heat_charging'
-                            ? `⚡ CHARGING ${Math.round(state.shields.energyPool ?? state.shields.capacity)} / ${state.shields.maxEnergyPool ?? state.shields.maxCapacity}`
-                            : state.shields.energyPhase === 'standby'
-                              ? `⏳ WAIT ${(state.shields.rechargeDelay ?? 0).toFixed(1)}s · ${Math.round(state.shields.energyPool ?? state.shields.capacity)} / ${state.shields.maxEnergyPool ?? state.shields.maxCapacity}`
-                              : `${Math.round(state.shields.energyPool ?? state.shields.capacity)} / ${state.shields.maxEnergyPool ?? state.shields.maxCapacity}`}
+                        {(state.shields.cooldownTimer ?? 0) > 0 || state.shields.overloaded
+                          ? `⚠ ESHD BRK ${(state.shields.cooldownTimer ?? state.shields.overloadTimer ?? 0).toFixed(1)}s`
+                          : `ESHD ${(state.shields.absorptionRatio ?? 0.95).toFixed(2)}× · ${Math.round(state.energy ?? 0)} / ${Math.max(1, state.maxEnergy || 100)} E`}
                       </span>
                     </div>
                     <svg
@@ -352,27 +349,21 @@ export const SatchelStatusTab: React.FC<SatchelStatusTabProps> = ({
                         x="0"
                         y="0"
                         width={
-                          (state.shields.maxEnergyPool ?? state.shields.maxCapacity) > 0
-                            ? Math.max(
+                          (state.shields.cooldownTimer ?? 0) > 0 || state.shields.overloaded
+                            ? 100
+                            : Math.max(
                                 0,
                                 Math.min(
                                   100,
-                                  ((state.shields.energyPool ?? state.shields.capacity) /
-                                    (state.shields.maxEnergyPool ?? state.shields.maxCapacity)) *
-                                    100
+                                  ((state.energy ?? 0) / Math.max(1, state.maxEnergy || 100)) * 100
                                 )
                               )
-                            : 0
                         }
                         height="4"
                         fill={
-                          (state.shields.cooldownTimer ?? 0) > 0
+                          (state.shields.cooldownTimer ?? 0) > 0 || state.shields.overloaded
                             ? '#ef4444'
-                            : state.shields.energyPhase === 'heat_charging'
-                              ? '#38bdf8'
-                              : state.shields.energyPhase === 'standby'
-                                ? '#64748b'
-                                : '#77c7ff'
+                            : '#38bdf8'
                         }
                       />
                     </svg>

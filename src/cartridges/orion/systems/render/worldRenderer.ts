@@ -22,7 +22,7 @@ import {
   isBorderTownRaidImminent,
   isTownTorchLit,
 } from '../../database/world/global/biomes/general/tiles/town_torch';
-import { BiomeDefinition, ClusterTerrainType, OrionState } from '../../types';
+import { BasicFourTilesInput, BiomeDefinition, ClusterTerrainType, OrionState } from '../../types';
 import {
   getPointVisibilityFactor,
   resolveBiomePostProcess,
@@ -43,14 +43,9 @@ import {
 export type RGB = [number, number, number];
 
 /**
- * Type contract for `BasicFourTilesInput` (basic four tiles input) in `worldRenderer.ts`.
+ * Re-exported pure `BasicFourTilesInput` contract from `types/world.ts`.
  */
-export interface BasicFourTilesInput {
-  dirt01: string;
-  grass01: string;
-  aether01: string;
-  ruins01: string;
-}
+export type { BasicFourTilesInput };
 
 /**
  * Type contract for `TerrainMicroSeed` (terrain micro seed) in `worldRenderer.ts`.

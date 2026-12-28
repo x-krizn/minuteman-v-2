@@ -6,14 +6,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { soundSystem } from '../../../../engine/core/soundSystem';
 import { ORION_BUILD_LABEL } from '../../constants';
-import { DEFAULT_CALLSIGNS, TRAIT_LIST, TRAIT_REGISTRY } from '../../database/characters';
-import { getClassUtilityDefinition } from '../../database/equipment';
+import { DEFAULT_CALLSIGNS, TRAIT_REGISTRY } from '../../database/characters';
+import { createStarterFeatLoadout } from '../../database/progression';
 import {
-  GEMSTONE_REGISTRY,
-  TRAIT_FUNDING_GEMS,
-} from '../../database/progression';
-import {
-  applyTraitLineProfile,
   createNewPilotGame,
   deletePilotFromRoster,
   exportOrionPilotSaveFile,
@@ -35,6 +30,7 @@ import { OrionSavedPilotEntry, OrionState } from '../../types';
 import { OrionSaveImportConflictModal } from '../OrionSaveImportConflictModal';
 import { OrionPatchNotesPanel } from '../settings/OrionPatchNotesPanel';
 import { OrionSettingsPanel } from '../settings/OrionSettingsPanel';
+import { NewGameKitSummary } from './NewGameKitSummary';
 import { ORION_LOGO_BASE64, ORION_MENU_BG_BASE64 } from './titleMenuAssets';
 
 /**
@@ -117,8 +113,10 @@ export const HudTitleModal: React.FC<HudTitleModalProps> = ({
   const roster = loadPilotRoster();
   const devMode = getOrionGraphicsSettings().devModeEnabled;
   const activeTrait = state.traitLine || 'Warrior';
-  const traitProfile = TRAIT_REGISTRY[activeTrait] || TRAIT_REGISTRY.Warrior;
-  const utilDef = getClassUtilityDefinition(undefined, activeTrait);
+  const activeStartingLevel = Math.max(
+    1,
+    createStarterFeatLoadout(activeTrait).equippedFeats.length
+  );
   const cursorIndex = Math.max(0, Math.min(MAIN_MENU_ITEMS.length - 1, state.titleMenuCursor ?? 0));
   const loadCursor = Math.max(
     0,
@@ -513,103 +511,7 @@ export const HudTitleModal: React.FC<HudTitleModalProps> = ({
 
           {subView === 'new' && (
             <div className="flex-1 flex flex-col justify-between space-y-2 text-[10px]">
-              {/* Step 1: Starting Loadout Kit Selection */}
-              <div>
-                <div className="text-[9px] font-bold text-[#94a3b8] mb-1">
-                  STEP 1 — SELECT STARTING LOADOUT KIT & MECH FRAME ([←/→] OR CLICK)
-                </div>
-                <div className="grid grid-cols-3 gap-1.5">
-                  {TRAIT_LIST.map((t) => {
-                    const isSel = activeTrait === t.id;
-                    return (
-                      <button
-                        key={t.id}
-                        type="button"
-                        onClick={() => {
-                          soundSystem.playSelect();
-                          const isDefault =
-                            Object.values(DEFAULT_CALLSIGNS).includes(state.pilotName) ||
-                            !state.pilotName.trim();
-                          applyTraitLineProfile(state, t.id);
-                          if (isDefault) {
-                            state.pilotName = DEFAULT_CALLSIGNS[t.id];
-                          }
-                          notifyOrionStateChange();
-                        }}
-                        className={`p-1.5 rounded-xs border text-left cursor-pointer transition-colors ${
-                          isSel
-                            ? 'bg-[#1e293b] border-[#3b82f6] shadow-[0_0_8px_rgba(59,130,246,0.35)]'
-                            : 'bg-[#090d16]/90 border-[#1e293b] hover:border-[#475569]'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between">
-                          <span className="font-bold text-[#ffd27d] text-[10px]">{t.name}</span>
-                          <span className="text-[9px] px-1 bg-[#0f172a] text-[#38bdf8] border border-[#1e293b] rounded-xs font-bold">
-                            {t.reactor}
-                          </span>
-                        </div>
-                        <div className="text-[9px] text-[#cbd5e1] mt-0.5 truncate">
-                          {t.frameModel} · {(t.weightClass || 'medium').toUpperCase()}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Selected Frame Specification Card */}
-              <div className="p-2 bg-[#0b111e]/95 border border-[#334155] rounded-xs space-y-1">
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-[#38bdf8] text-[10px]">
-                    FRAME: {traitProfile.frameModel} — {traitProfile.name.toUpperCase()}
-                  </span>
-                  <span className="text-[9px] px-1.5 py-0.5 bg-[#1e293b] text-[#facc15] rounded-xs font-bold">
-                    BASE LOAD: {(traitProfile.weightClass || 'medium').toUpperCase()}
-                    {devMode ? ' · INTEGRITY: 200 HP' : ''}
-                  </span>
-                </div>
-                <div className="text-[9px] text-[#cbd5e1] leading-snug">
-                  {traitProfile.identity}
-                </div>
-                <div className="grid grid-cols-4 gap-1 pt-0.5 text-[9px]">
-                  <div className="p-1 bg-[#090d16] border border-[#1e293b] rounded-xs">
-                    <div className="text-[#94a3b8]">LAYER 1 SHIELD</div>
-                    <div className="text-[#7dd3fc] font-bold">
-                      {devMode
-                        ? `${traitProfile.baseShield.capacity} (${traitProfile.baseShield.type.toUpperCase()})`
-                        : traitProfile.baseShield.type.toUpperCase()}
-                    </div>
-                  </div>
-                  <div className="p-1 bg-[#090d16] border border-[#1e293b] rounded-xs">
-                    <div className="text-[#94a3b8]">LAYER 2 ARMOR</div>
-                    <div className="text-[#fbbf24] font-bold">
-                      {devMode
-                        ? `${traitProfile.baseArmor.type} (${traitProfile.baseArmor.durability} DUR)`
-                        : traitProfile.baseArmor.type}
-                    </div>
-                  </div>
-                  <div className="p-1 bg-[#090d16] border border-[#1e293b] rounded-xs">
-                    <div className="text-[#94a3b8]">LV.6 UTILITY [ACT 6]</div>
-                    <div className="text-[#4ade80] font-bold truncate">{utilDef.shortLabel}</div>
-                  </div>
-                  <div className="p-1 bg-[#090d16] border border-[#1e293b] rounded-xs">
-                    <div className="text-[#94a3b8]">STARTER GEM POUCH</div>
-                    {(() => {
-                      const [tGemId, rGemId] = TRAIT_FUNDING_GEMS[activeTrait] || [
-                        'spinel',
-                        'hematite',
-                      ];
-                      const tGem = GEMSTONE_REGISTRY[tGemId];
-                      const rGem = GEMSTONE_REGISTRY[rGemId];
-                      return (
-                        <div className="font-bold text-[#f8fafc] truncate">
-                          ◆ {tGem.name} + ◆ {rGem.name}
-                        </div>
-                      );
-                    })()}
-                  </div>
-                </div>
-              </div>
+              <NewGameKitSummary state={state} activeTrait={activeTrait} />
 
               {/* Step 2: Pilot Callsign & Deploy */}
               <div className="p-2 bg-[#0b111e]/95 border border-[#3b82f6]/60 rounded-xs space-y-1.5">
@@ -663,7 +565,7 @@ export const HudTitleModal: React.FC<HudTitleModalProps> = ({
                     }}
                     className="px-3.5 py-1.5 bg-[#2563eb] hover:bg-[#1d4ed8] text-white border border-[#93c5fd] font-black text-[11px] rounded-xs shadow-md cursor-pointer shrink-0"
                   >
-                    🚀 DEPLOY LV.1 (THE BOG)
+                    🚀 DEPLOY LV.{activeStartingLevel} (THE BOG)
                   </button>
                 </div>
               </div>

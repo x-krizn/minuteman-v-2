@@ -4,7 +4,7 @@
  */
 
 import { getRoomDimensions, RoomDimensions } from '../constants';
-import { OrionState } from '../types';
+import { OrionState, PickupToastDescriptor } from '../types';
 
 let orionStateRef: OrionState | null = null;
 let orionRoomsRef: Record<string, string[]> | null = null;
@@ -107,6 +107,23 @@ function formatItemToastLabel(itemId: string): string {
     .replace(/^bp_armor_/, 'Armor Blueprint: ')
     .replace(/_/g, ' ')
     .replace(/\b\w/g, (ch) => ch.toUpperCase());
+}
+
+/**
+ * Executes a `PickupToastDescriptor` returned by a `database/` helper via `enqueuePickupToast`. Mutates `state: OrionState`.
+ */
+export function dispatchPickupToast(
+  state: OrionState,
+  toast: PickupToastDescriptor
+): void {
+  enqueuePickupToast(
+    state,
+    toast.kind,
+    toast.itemKey,
+    toast.displayName,
+    toast.count,
+    toast.accentColor
+  );
 }
 
 /**

@@ -57,6 +57,7 @@ import {
   notifyOrionStateChange,
   syncStateGates,
 } from './playerSystem';
+import { dispatchPickupToast } from './stateStore';
 import {
   checkAndUnlockClearedDeepFogDungeon,
   clearAetherFogOnBossDefeat,
@@ -201,13 +202,26 @@ export function spawnEnemyByType(
       maxEnergyPool: def.shields.type === 'energy' ? def.shields.capacity : 0,
       energyPhase: 'active',
       cooldownTimer: 0,
-      chargeRatePerSec: 10,
-      noDamageRechargeDelaySec: 10.0,
+      cooldownDuration: def.shields.type === 'energy' ? 2.5 : undefined,
+      breakCooldownBaseSec: def.shields.type === 'energy' ? 2.5 : undefined,
+      absorptionRatio: def.shields.type === 'energy' ? 0.95 : undefined,
+      rebootEnergyRatio: def.shields.type === 'energy' ? 0.15 : undefined,
+      absorbedHitHeatMult: def.shields.type === 'energy' ? 1.0 : undefined,
       physicalGuardValue:
         def.shields.type === 'physical'
           ? Math.max(2, Math.round(def.shields.capacity * 0.2))
           : 0,
     },
+    ...(def.shields.type === 'energy'
+      ? {
+          energy: Math.max(1, def.shields.capacity),
+          maxEnergy: Math.max(1, def.shields.capacity),
+          energyRegenPerSec: Math.max(6, Math.round(def.shields.capacity * 0.1)),
+          powerTripTimer: 0,
+          heat: 0,
+          maxHeat: 100,
+        }
+      : {}),
     armor: { ...def.armor, maxDurability: def.armor.durability },
     frame: {
       integrity: def.frameIntegrity,
@@ -2143,11 +2157,16 @@ export function updatePickups(
         const hwDef = !weaponDef ? findHardwareItemByNameOrId(p.itemId) : undefined;
         const bespokeMod =
           !weaponDef && !hwDef ? BESPOKE_WEAPON_COMPONENT_BY_ID[p.itemId] : undefined;
+        const onToast = (t: Parameters<typeof dispatchPickupToast>[1]) =>
+          dispatchPickupToast(state, t);
         if (weaponDef) {
           state.discoveredCodex = state.discoveredCodex || {};
           state.discoveredCodex.weapons = state.discoveredCodex.weapons || {};
           state.discoveredCodex.weapons[weaponDef.id] = true;
-          const wasFirstCopy = unlockEquipmentItem(state, weaponDef.id);
+          const wasFirstCopy = unlockEquipmentItem(state, weaponDef.id, {
+            say: () => {},
+            onToast,
+          });
           soundSystem.playPowerup();
           ctx.say(
             wasFirstCopy
@@ -2156,7 +2175,10 @@ export function updatePickups(
           );
           notifyOrionStateChange();
         } else if (hwDef) {
-          const wasFirstCopy = unlockEquipmentItem(state, hwDef.id);
+          const wasFirstCopy = unlockEquipmentItem(state, hwDef.id, {
+            say: () => {},
+            onToast,
+          });
           soundSystem.playPowerup();
           ctx.say(
             wasFirstCopy
@@ -2165,7 +2187,10 @@ export function updatePickups(
           );
           notifyOrionStateChange();
         } else if (bespokeMod) {
-          const wasFirstCopy = unlockEquipmentItem(state, bespokeMod.id);
+          const wasFirstCopy = unlockEquipmentItem(state, bespokeMod.id, {
+            say: () => {},
+            onToast,
+          });
           soundSystem.playPowerup();
           ctx.say(
             wasFirstCopy
@@ -2176,7 +2201,20 @@ export function updatePickups(
         } else {
           const itemDef = getItemDefinition(p.itemId);
           if (itemDef?.onCollect) {
-            itemDef.onCollect(state, ctx);
+            const collectResult = itemDef.onCollect(state, { ...ctx, onToast });
+            if (collectResult?.grantItemId) {
+              addOrionInventoryItem(
+                state,
+                collectResult.grantItemId,
+                collectResult.grantCount ?? 1,
+                collectResult.grantName ?? itemDef.name
+              );
+            }
+            if (collectResult?.toasts) {
+              for (const toast of collectResult.toasts) {
+                dispatchPickupToast(state, toast);
+              }
+            }
             state.discoveredCodex = state.discoveredCodex || {};
             state.discoveredCodex.items = state.discoveredCodex.items || {};
             state.discoveredCodex.items[p.itemId] = true;

@@ -259,9 +259,9 @@ export function evaluateEquipmentPowerAndPrice(
 
   // 1. Offensive potency from moveset damage, multi-hit cadence, and reach
   const moves = wDef.moveset || [];
-  let peakMovePower = 18;
-  let avgMovePower = 16;
-  if (moves.length > 0) {
+  const isPassiveEnergyShield = wDef.shieldClass === 'advanced_energy';
+  let offensiveScore = 0;
+  if (moves.length > 0 && !isPassiveEnergyShield) {
     let sum = 0;
     let peak = 0;
     for (const mv of moves) {
@@ -275,17 +275,20 @@ export function evaluateEquipmentPowerAndPrice(
       sum += score;
       if (score > peak) peak = score;
     }
-    peakMovePower = peak;
-    avgMovePower = sum / moves.length;
+    const peakMovePower = peak;
+    const avgMovePower = sum / moves.length;
+    offensiveScore = avgMovePower * 0.55 + peakMovePower * 0.45;
   }
-  const offensiveScore = avgMovePower * 0.55 + peakMovePower * 0.45;
 
-  // 2. Defensive / utility hardware ratings (shields, guard disruption, posture, armor)
+  // 2. Defensive / utility hardware ratings (shields, absorption efficiency, guard disruption, posture, armor)
+  const efficiencyBonus = isPassiveEnergyShield
+    ? Math.max(0, (1.25 - (wDef.shieldAbsorptionRatio ?? 0.95)) * 60)
+    : 0;
   const defensiveScore =
     (wDef.activeGuardDisruption || 0) * 1.8 +
     (wDef.guardPostureBonus || 0) * 0.22 +
-    (wDef.baseEnergyShieldPool || 0) * 0.35 +
-    (wDef.passiveShieldBonus || 0) * 0.45 +
+    efficiencyBonus +
+    (isPassiveEnergyShield ? 0 : (wDef.passiveShieldBonus || 0) * 0.45) +
     (wDef.armorProfile ? wDef.armorProfile.durability * 0.28 + wDef.armorProfile.rating * 3.0 : 0);
 
   // 3. Tier, rarity, and customization socket headroom

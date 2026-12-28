@@ -3,7 +3,6 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { addOrionInventoryItem } from '../../../../systems/stateStore';
 import { ItemWikiDefinition } from '../../../../types';
 import { KEY_ICON_BASE64 } from './rusted_gate_key';
 
@@ -25,8 +24,11 @@ export const dungeonKeyItem: ItemWikiDefinition = {
     cellHeight: 16,
     anchor: 'bottom-center',
   },
-  onCollect(state, ctx) {
-    addOrionInventoryItem(state, 'dungeon_key', 1);
+  onCollect(_state, ctx) {
     ctx.say('ACQUIRED CAMELOT WAYGATE KEY');
+    return {
+      grantItemId: 'dungeon_key',
+      grantCount: 1,
+    };
   },
 };

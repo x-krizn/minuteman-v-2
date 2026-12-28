@@ -99,7 +99,7 @@ export const titaniteFlaskItem: ItemWikiDefinition = {
   name: 'Titanite Bastion Phial',
   category: 'consumable',
   description:
-    'Basic Aether Field: Restores broken field, refills Physical Shield Guard Posture to 100%, and restores +30 Armor DUR. Advanced Energy Shield: Restores +40 Energy Shield Pool and +30 Armor DUR.',
+    'Basic Aether Field: Restores broken field, refills Physical Shield Guard Posture to 100%, and restores +30 Armor DUR. Advanced Energy Shield: Restores +40 Reactor Energy, clears Break Cooldown, and restores +30 Armor DUR.',
   lore: 'Guardian-line Titanite suspension that fortifies outer shield, posture, and armor layers.',
   buyPrice: 28,
   sellPrice: 12,
@@ -113,16 +113,20 @@ export const titaniteFlaskItem: ItemWikiDefinition = {
       state.shields.guardPosture = state.shields.maxGuardPosture;
     }
     if (state.shields.mode === 'advanced_energy') {
-      const maxPool = state.shields.maxEnergyPool || state.shields.maxCapacity || 100;
-      const nextPool = Math.min(maxPool, (state.shields.energyPool ?? state.shields.capacity) + 40);
-      state.shields.energyPool = nextPool;
-      state.shields.capacity = nextPool;
-      if (state.shields.energyPhase === 'cooldown') {
-        state.shields.cooldownTimer = 0;
-        state.shields.energyPhase = nextPool >= maxPool ? 'active' : 'heat_charging';
+      const maxE = Math.max(1, state.maxEnergy || 100);
+      state.energy = Math.min(maxE, (state.energy ?? 0) + 40);
+      if (state.reactorSystem) {
+        state.reactorSystem.energy = state.energy;
+        state.reactorSystem.storedEnergy = state.energy;
       }
+      state.shields.cooldownTimer = 0;
+      state.shields.energyPhase = 'active';
+      state.shields.capacity = state.energy;
+      state.shields.energyPool = state.energy;
+      state.shields.maxCapacity = maxE;
+      state.shields.maxEnergyPool = maxE;
       ctx.sound.playHeal();
-      ctx.say('TITANITE FLASK: +40 ENERGY SHIELD & +30 ARMOR');
+      ctx.say('TITANITE FLASK: +40 REACTOR ENERGY & +30 ARMOR');
     } else {
       state.shields.basicBroken = false;
       state.shields.capacity = state.shields.maxCapacity;

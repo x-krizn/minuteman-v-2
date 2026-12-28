@@ -4,6 +4,7 @@
  */
 
 import { soundSystem } from '../../../../engine/core/soundSystem';
+import { dispatchPickupToast } from '../stateStore';
 import {
   CHUNK_COLS,
   CHUNK_ROWS,
@@ -1709,7 +1710,10 @@ export function performDirectWorldInteraction(
       state.lootedCaches[scoutKey] = true;
       state.hasBoosterKit = true;
       unlockLevel2SecondaryWeapon(state);
-      unlockEquipmentItem(state, 'khopesh');
+      unlockEquipmentItem(state, 'khopesh', {
+        say: ctx.say,
+        onToast: (t) => dispatchPickupToast(state, t),
+      });
       addOrionInventoryItem(state, 'rusted_gate_key', 1, 'Rusted Gate Key');
       addOrionInventoryItem(state, 'bedivere_list', 1, 'Bedivere’s List');
       addOrionInventoryItem(state, 'bedivere_numbered_list', 1, 'Numbered Relic List');
@@ -1801,9 +1805,11 @@ export function performDirectWorldInteraction(
         soundSystem.playPowerup();
         state.salvageScrap += 20;
         unlockLevel2SecondaryWeapon(state);
-        unlockEquipmentItem(state, 'bedivere_sword');
-        unlockEquipmentItem(state, 'caster_01_bolt');
-        unlockEquipmentItem(state, 'bedivere_heater');
+        const onToast = (t: Parameters<typeof dispatchPickupToast>[1]) =>
+          dispatchPickupToast(state, t);
+        unlockEquipmentItem(state, 'bedivere_sword', { say: () => {}, onToast });
+        unlockEquipmentItem(state, 'caster_01_bolt', { say: () => {}, onToast });
+        unlockEquipmentItem(state, 'bedivere_heater', { say: () => {}, onToast });
         addOrionInventoryItem(state, 'demantoid_flask', 1, 'Demantoid Flask');
         ctx.say(
           "RECOVERED BEDIVERE'S FIELD KIT: BEDIVERE'S SWORD, BOLT CASTER, BEDIVERE'S HEATER, +20 SCRAP & 1x DEMANTOID FLASK"
@@ -1827,7 +1833,10 @@ export function performDirectWorldInteraction(
           'wmod_shield_reactive_vent_lattice',
         ];
         for (const modId of bedivereMods) {
-          unlockEquipmentItem(state, modId);
+          unlockEquipmentItem(state, modId, {
+            say: () => {},
+            onToast: (t) => dispatchPickupToast(state, t),
+          });
           addOrionInventoryItem(state, modId, 1);
         }
         addOrionInventoryItem(state, 'moonstone', 1);
@@ -1896,7 +1905,10 @@ export function performDirectWorldInteraction(
       });
       let gearSuffix = '';
       if (unlockedGearId) {
-        unlockEquipmentItem(state, unlockedGearId);
+        unlockEquipmentItem(state, unlockedGearId, {
+          say: () => {},
+          onToast: (t) => dispatchPickupToast(state, t),
+        });
         const gearName =
           getWeaponDefinition(unlockedGearId)?.name ||
           findHardwareItemByNameOrId(unlockedGearId)?.name ||
@@ -1909,7 +1921,9 @@ export function performDirectWorldInteraction(
           (bp) => !isArmorBlueprintUnlocked(state, bp.id)
         );
         if (nextBlueprint) {
-          unlockArmorBlueprint(state, nextBlueprint.id);
+          unlockArmorBlueprint(state, nextBlueprint.id, (t) =>
+            dispatchPickupToast(state, t)
+          );
           addOrionInventoryItem(state, nextBlueprint.id, 1, nextBlueprint.name);
           gearSuffix += ` · ${nextBlueprint.name.toUpperCase()}`;
         }
@@ -1953,19 +1967,21 @@ export function performDirectWorldInteraction(
         return true;
       }
       if (facingTile === '2') {
+        const onToast = (t: Parameters<typeof dispatchPickupToast>[1]) =>
+          dispatchPickupToast(state, t);
         for (const w of Object.values(WEAPON_REGISTRY)) {
-          unlockEquipmentItem(state, w.id);
+          unlockEquipmentItem(state, w.id, { say: () => {}, onToast });
         }
         for (const hw of CANONICAL_HARDWARE_CATALOG) {
-          unlockEquipmentItem(state, hw.id);
+          unlockEquipmentItem(state, hw.id, { say: () => {}, onToast });
         }
         for (const bp of ARMOR_BLUEPRINTS) {
-          unlockArmorBlueprint(state, bp.id);
+          unlockArmorBlueprint(state, bp.id, onToast);
           addOrionInventoryItem(state, bp.id, 1);
         }
         for (const part of LOOTED_WEAPON_COMPONENT_POOL) {
-          unlockEquipmentItem(state, part.id);
-          unlockEquipmentItem(state, part.id);
+          unlockEquipmentItem(state, part.id, { say: () => {}, onToast });
+          unlockEquipmentItem(state, part.id, { say: () => {}, onToast });
         }
         if (state.equipmentSlots) {
           state.equipmentSlots.unlockedMods = ACTION_MODIFICATION_CATALOG.map((m) => m.id);
@@ -3559,7 +3575,10 @@ export function executeContextMenuOption(
         } else if (!state.lootedCaches[`npc_gift:${npc.id}`]) {
           state.lootedCaches[`npc_gift:${npc.id}`] = true;
           addOrionInventoryItem(state, 'demantoid_flask', 1);
-          const giftedHeater = unlockEquipmentItem(state, 'heater_shield');
+          const giftedHeater = unlockEquipmentItem(state, 'heater_shield', {
+            say: () => {},
+            onToast: (t) => dispatchPickupToast(state, t),
+          });
           soundSystem.playPowerup();
           dialogueLine = giftedHeater
             ? '"Word reached us that you left Sir Bedivere’s ring in peace. Honor is rare out in the fog—take this Heater Shield and a Demantoid Repair Flask for the road ahead."'

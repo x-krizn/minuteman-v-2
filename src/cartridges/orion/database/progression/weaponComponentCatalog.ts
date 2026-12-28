@@ -1160,12 +1160,12 @@ export const BESPOKE_WEAPON_COMPONENT_CATALOG: WeaponComponentMod[] = [
     recipe: { scrapCost: 24, gemstoneType: 'Moonstone', gemstoneCount: 1 },
     primaryGemId: 'moonstone',
     statModifiers: {
-      energyShieldPoolDelta: 24,
-      postCooldownSnapDelta: 0.05,
+      shieldAbsorptionRatioDelta: -0.08,
+      breakCooldownSecDelta: 1,
       weightDelta: 2,
     },
-    effectSummary: '+24 Max Energy Shield Pool & +5% post-cooldown snap (30% → 35%)',
-    tradeOffSummary: '+2 WT',
+    effectSummary: '-0.08× shieldAbsorptionRatio (less Reactor Energy drained per hit)',
+    tradeOffSummary: '+2 WT, +1.0s Break Cooldown',
   },
   {
     id: 'wmod_eshield_cryo_baffle',
@@ -1177,11 +1177,11 @@ export const BESPOKE_WEAPON_COMPONENT_CATALOG: WeaponComponentMod[] = [
     recipe: { scrapCost: 22, gemstoneType: 'Demantoid', gemstoneCount: 1 },
     primaryGemId: 'demantoid',
     statModifiers: {
-      heatRechargeRatioOverride: 6,
-      chargeRateMultDelta: -0.15,
+      absorbedHitHeatMultDelta: -0.3,
+      shieldAbsorptionRatioDelta: 0.06,
     },
-    effectSummary: 'Improves Heat-to-Shield recharge ratio from 4:1 to 6:1 (+0.167 Heat per Shield point)',
-    tradeOffSummary: '+18% no-damage shield recharge delay (0.85x delay speed)',
+    effectSummary: '-30% Reactor Heat generated on absorbed hits',
+    tradeOffSummary: '+0.06× shieldAbsorptionRatio',
   },
   {
     id: 'wmod_eshield_flash_capacitor',
@@ -1193,11 +1193,12 @@ export const BESPOKE_WEAPON_COMPONENT_CATALOG: WeaponComponentMod[] = [
     recipe: null,
     primaryGemId: 'kyanite',
     statModifiers: {
-      breakCooldownSecDelta: -1,
-      energyShieldPoolDelta: -18,
+      rebootEnergyRatioDelta: 0.1,
+      breakCooldownMultDelta: -0.15,
+      weightDelta: 2,
     },
-    effectSummary: '-1.0s break cooldown timer (minimum 1.0s)',
-    tradeOffSummary: '-18 Max Energy Shield Pool',
+    effectSummary: '0E emergency reboot 15% → 25% Energy & -15% Break Cooldown',
+    tradeOffSummary: '+2 WT',
   },
   {
     id: 'wmod_eshield_aether_prism',
@@ -1209,11 +1210,13 @@ export const BESPOKE_WEAPON_COMPONENT_CATALOG: WeaponComponentMod[] = [
     recipe: null,
     primaryGemId: 'titanite',
     statModifiers: {
-      flatEnergyReductionDelta: 4,
-      heatPerHitAbsorbedDelta: 1,
+      breakShockwaveDamage: 18,
+      breakShockwaveRadiusPx: 36,
+      shieldAbsorptionRatioDelta: 0.05,
+      weightDelta: 2,
     },
-    effectSummary: 'Reduces incoming Energy-family damage to the shield pool by 4 flat before draining',
-    tradeOffSummary: '+1 Heat per hit absorbed',
+    effectSummary: '36px Pulse, 18 BCU break shockwave on 0E shield collapse',
+    tradeOffSummary: '+2 WT, +0.05× shieldAbsorptionRatio',
   },
 
   // ─── 3.8 CARRIERS & MUNITIONS (7 Components: 4 Crafted, 3 Looted) ──────────

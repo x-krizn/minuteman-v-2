@@ -65,9 +65,7 @@ export const HudDefenseBars: React.FC<HudDefenseBarsProps> = ({
   }, []);
   const lKeyBadge = getActionPrimaryKeyBadge('l');
   // The Three Defense Layers
-  const shieldCap = state.shields.capacity;
   const shieldMax = state.shields.maxCapacity || 100;
-  const shieldPct = Math.max(0, Math.min(100, (shieldCap / shieldMax) * 100));
   const isShieldOverloaded = state.shields.overloaded;
 
   const armorDur = state.armor.durability;
@@ -168,24 +166,15 @@ export const HudDefenseBars: React.FC<HudDefenseBarsProps> = ({
 
         {/* Crisp Retro-Modern Segmented Defense Gauges Stack */}
         <div className="flex flex-col gap-0.5 bg-transparent">
-          {/* Layer 1: v2.1.1 Shield (Basic Aether Field with 2E draw & dynamic reboot vs Advanced Energy Shield) */}
+          {/* Layer 1: v2.1.1 Shield (Basic Aether Field with 2E draw & dynamic reboot; Class II Redux renders directly on Energy Bar) */}
           {(() => {
             const isAdvEnergy = state.shields.mode === 'advanced_energy';
+            if (isAdvEnergy) return null;
             const basicVal = state.shields.basicValue || shieldMax;
-            const isBroken = isAdvEnergy
-              ? isShieldOverloaded || state.shields.energyPhase === 'cooldown'
-              : Boolean(state.shields.basicBroken || isShieldOverloaded);
-            const isCharging =
-              isAdvEnergy && !isBroken && state.shields.energyPhase === 'heat_charging';
-            const isStandby =
-              isAdvEnergy &&
-              !isBroken &&
-              !isCharging &&
-              (state.shields.energyPhase === 'standby' || shieldCap < shieldMax);
-            const standbyTimer = Math.max(0, state.shields.rechargeDelay || 0);
-            const cdTimer = isAdvEnergy
-              ? state.shields.cooldownTimer ?? state.shields.overloadTimer ?? 0
-              : state.shields.basicBreakTimer ?? state.shields.overloadTimer ?? 0;
+            const isBroken = Boolean(state.shields.basicBroken || isShieldOverloaded);
+            const isCharging = false;
+            const isStandby = false;
+            const cdTimer = state.shields.basicBreakTimer ?? state.shields.overloadTimer ?? 0;
             const basicBreakMax = Math.max(0.5, state.shields.basicBreakDuration || 5.0);
             const basicRebootProgressPct = isBroken
               ? Math.max(0, Math.min(100, ((basicBreakMax - cdTimer) / basicBreakMax) * 100))
@@ -194,35 +183,21 @@ export const HudDefenseBars: React.FC<HudDefenseBarsProps> = ({
             return (
               <div className="flex flex-col">
                 <div className="flex justify-between items-center text-[9px] font-bold leading-none">
-                  <span className="text-[#38bdf8] tracking-wider">
-                    {isAdvEnergy ? 'ESHD' : 'AETH'}
-                  </span>
+                  <span className="text-[#38bdf8] tracking-wider">AETH</span>
                   <span
                     className={
                       isBroken
                         ? 'text-[#ef4444] animate-pulse font-black tabular-nums'
-                        : isCharging
-                          ? 'text-[#38bdf8] tabular-nums'
-                          : isStandby
-                            ? 'text-[#94a3b8] tabular-nums'
-                            : 'text-[#7dd3fc] tabular-nums'
+                        : 'text-[#7dd3fc] tabular-nums'
                     }
                   >
-                    {isAdvEnergy
-                      ? isBroken
-                        ? `CD ${cdTimer.toFixed(1)}s`
-                        : isCharging
-                          ? `CHG ${Math.round(shieldCap)}/${shieldMax}`
-                          : isStandby
-                            ? `${Math.round(shieldCap)}/${shieldMax} · ${standbyTimer.toFixed(1)}s`
-                            : `${Math.round(shieldCap)}/${shieldMax}`
-                      : isBroken
-                        ? cdTimer > 0
-                          ? `REBOOT ${cdTimer.toFixed(1)}s`
-                          : 'BROKEN'
-                        : `-${basicVal}${
-                            devMode ? ` (2E · ≤${state.shields.basicOverloadLimit || basicVal * 2})` : ''
-                          }`}
+                    {isBroken
+                      ? cdTimer > 0
+                        ? `REBOOT ${cdTimer.toFixed(1)}s`
+                        : 'BROKEN'
+                      : `-${basicVal}${
+                          devMode ? ` (2E · ≤${state.shields.basicOverloadLimit || basicVal * 2})` : ''
+                        }`}
                   </span>
                 </div>
                 <svg
@@ -242,15 +217,7 @@ export const HudDefenseBars: React.FC<HudDefenseBarsProps> = ({
                   <rect
                     x="0"
                     y="0"
-                    width={
-                      isAdvEnergy
-                        ? isBroken
-                          ? 100
-                          : shieldPct
-                        : isBroken
-                          ? basicRebootProgressPct
-                          : 100
-                    }
+                    width={isBroken ? basicRebootProgressPct : 100}
                     height="4"
                     fill={
                       isBroken
@@ -378,29 +345,57 @@ export const HudDefenseBars: React.FC<HudDefenseBarsProps> = ({
             const tripTimer = rSys?.powerTripTimer || 0;
             const isTripped = tripTimer > 0.01;
             const isLowEnergy = !isTripped && energyPct < 20;
+            const isAdvEnergy = state.shields.mode === 'advanced_energy';
+            const isAdvBroken =
+              isAdvEnergy && (isShieldOverloaded || state.shields.energyPhase === 'cooldown');
+            const advCdTimer = Math.max(
+              0,
+              state.shields.cooldownTimer ?? state.shields.overloadTimer ?? 0
+            );
+            const advRatio = state.shields.absorptionRatio ?? 0.95;
 
             return (
               <div className="flex flex-col">
-                <div className="flex justify-between items-center text-[9px] font-bold leading-none">
-                  <span
-                    className={
-                      isTripped
-                        ? 'text-[#ef4444] animate-pulse font-black tracking-wider'
+                <div className="flex justify-between items-center gap-1 text-[9px] font-bold leading-none">
+                  <div className="flex items-center gap-1 min-w-0">
+                    <span
+                      className={
+                        isTripped
+                          ? 'text-[#ef4444] animate-pulse font-black tracking-wider'
+                          : isLowEnergy
+                            ? 'text-[#f59e0b] animate-pulse font-black tracking-wider'
+                            : isNegativeNet
+                              ? 'text-[#fb923c] tracking-wider'
+                              : 'text-[#a855f7] tracking-wider'
+                      }
+                    >
+                      {isTripped
+                        ? `0E TRIP ${tripTimer.toFixed(2)}s`
                         : isLowEnergy
-                          ? 'text-[#f59e0b] animate-pulse font-black tracking-wider'
+                          ? 'LOW ENR'
                           : isNegativeNet
-                            ? 'text-[#fb923c] tracking-wider'
-                            : 'text-[#a855f7] tracking-wider'
-                    }
-                  >
-                    {isTripped
-                      ? `0E TRIP ${tripTimer.toFixed(2)}s`
-                      : isLowEnergy
-                        ? 'LOW ENR'
-                        : isNegativeNet
-                          ? `ENR (${netBalance.toFixed(1)}/s)`
-                          : 'ENR'}
-                  </span>
+                            ? `ENR (${netBalance.toFixed(1)}/s)`
+                            : 'ENR'}
+                    </span>
+                    {isAdvEnergy && (
+                      <span
+                        title={
+                          isAdvBroken
+                            ? `Class II Energy Shield broken (${advCdTimer.toFixed(1)}s Break CD remaining)`
+                            : `Class II Energy Shield active — drains ${advRatio.toFixed(2)}× Reactor Energy per incoming damage`
+                        }
+                        className={
+                          isAdvBroken
+                            ? 'px-1 py-[1px] rounded-[1px] border border-[#ef4444]/80 bg-[#450a0a]/90 text-[#fca5a5] text-[9px] font-black leading-none tracking-wider animate-pulse tabular-nums'
+                            : 'px-1 py-[1px] rounded-[1px] border border-[#38bdf8]/75 bg-[#082f49]/90 text-[#7dd3fc] text-[9px] font-bold leading-none tracking-wider tabular-nums'
+                        }
+                      >
+                        {isAdvBroken
+                          ? `ESHD BRK ${advCdTimer.toFixed(1)}s`
+                          : `ESHD ${advRatio.toFixed(2)}×`}
+                      </span>
+                    )}
+                  </div>
                   <span
                     className={
                       isTripped

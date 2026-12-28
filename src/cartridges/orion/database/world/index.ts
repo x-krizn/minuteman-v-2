@@ -3,15 +3,12 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { registerBase64Atlas } from '../../systems/render/spriteAtlasCache';
-import {
-  bakeBiomeClusterTileset,
-  BasicFourTilesInput,
-} from '../../systems/render/worldRenderer';
 import {
   AreaWikiDefinition,
+  BasicFourTilesInput,
   BiomeDefinition,
   ClusterTerrainType,
+  EmbeddedTileAtlasSpec,
   EnemySpawnMap,
   EnemySpawnOverride,
   MapDefinition,
@@ -21,9 +18,6 @@ import {
   WaygateNode,
   WaystationNode,
 } from '../../types';
-import { registerBogTilesetAtlases } from './global/biomes/general/tiles/bog_tileset_atlas';
-import { DOODADS_01_ATLAS_ID, DOODADS_01_BASE64 } from './global/biomes/general/tiles/doodads_atlas';
-import { registerPropPackAtlases } from './global/biomes/general/tiles/prop_pack_atlas';
 import { dirt01, groundTile } from './global/biomes/general/tiles/floor';
 import { grass01 } from './global/biomes/general/tiles/grass';
 import { mire01 } from './global/biomes/general/tiles/mire_floor';
@@ -204,8 +198,18 @@ function isTileDefinition(val: unknown): val is TileDefinition {
   );
 }
 
-const embeddedBaseTiles: Partial<BasicFourTilesInput> = {};
-const embeddedModes: Partial<Record<ClusterTerrainType, '4x4' | '2x2'>> = {};
+/**
+ * Collected embedded `16x16` base tile atlas payloads registered at boot by `initializeWorldAtlases()`.
+ */
+export const EMBEDDED_BASE_TILE_ATLASES: EmbeddedTileAtlasSpec[] = [];
+/**
+ * Collected primary terrain Base64 payloads used by `initializeWorldAtlases()` to bake biome clusters.
+ */
+export const EMBEDDED_CLUSTER_BASE_TILES: Partial<BasicFourTilesInput> = {};
+/**
+ * Collected sub-tile baking modes (`'4x4'` or `'2x2'`) used by `initializeWorldAtlases()`.
+ */
+export const EMBEDDED_CLUSTER_MODES: Partial<Record<ClusterTerrainType, '4x4' | '2x2'>> = {};
 
 for (const [path, mod] of Object.entries(modules)) {
   if (path === './index.ts' || path === './worldAudit.ts') continue;
@@ -264,26 +268,25 @@ for (const [path, mod] of Object.entries(modules)) {
       TILE_BY_ID_REGISTRY[exportedValue.id] = exportedValue;
 
       if (exportedValue.baseTileBase64) {
-        registerBase64Atlas(exportedValue.id, exportedValue.baseTileBase64, 16, 16);
+        EMBEDDED_BASE_TILE_ATLASES.push({
+          id: exportedValue.id,
+          base64: exportedValue.baseTileBase64,
+          cellWidth: 16,
+          cellHeight: 16,
+        });
       }
       if (exportedValue.clusterTerrain && exportedValue.baseTileBase64) {
-        if (exportedValue.clusterTerrain === 'dirt') embeddedBaseTiles.dirt01 = exportedValue.baseTileBase64;
-        if (exportedValue.clusterTerrain === 'grass') embeddedBaseTiles.grass01 = exportedValue.baseTileBase64;
-        if (exportedValue.clusterTerrain === 'aether') embeddedBaseTiles.aether01 = exportedValue.baseTileBase64;
-        if (exportedValue.clusterTerrain === 'ruins') embeddedBaseTiles.ruins01 = exportedValue.baseTileBase64;
+        if (exportedValue.clusterTerrain === 'dirt') EMBEDDED_CLUSTER_BASE_TILES.dirt01 = exportedValue.baseTileBase64;
+        if (exportedValue.clusterTerrain === 'grass') EMBEDDED_CLUSTER_BASE_TILES.grass01 = exportedValue.baseTileBase64;
+        if (exportedValue.clusterTerrain === 'aether') EMBEDDED_CLUSTER_BASE_TILES.aether01 = exportedValue.baseTileBase64;
+        if (exportedValue.clusterTerrain === 'ruins') EMBEDDED_CLUSTER_BASE_TILES.ruins01 = exportedValue.baseTileBase64;
       }
       if (exportedValue.clusterTerrain && exportedValue.subTileMode) {
-        embeddedModes[exportedValue.clusterTerrain] = exportedValue.subTileMode;
+        EMBEDDED_CLUSTER_MODES[exportedValue.clusterTerrain] = exportedValue.subTileMode;
       }
     }
   }
 }
-
-// Bake all 20 3x3 biome clusters directly from the 4 embedded 16x16 base tiles
-bakeBiomeClusterTileset(embeddedBaseTiles, embeddedModes);
-registerBogTilesetAtlases();
-registerPropPackAtlases();
-registerBase64Atlas(DOODADS_01_ATLAS_ID, DOODADS_01_BASE64, 16, 16);
 
 /**
  * Exported const `WORLD_AUDIT_ISSUES` (world audit issues) in `index.ts`.

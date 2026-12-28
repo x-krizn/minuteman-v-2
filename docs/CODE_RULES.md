@@ -1,6 +1,6 @@
 # MINUTEMAN REPOSITORY — CODE RULES
 ### Rules for any AI or human writing code in this repo: Minuteman (the console shell), Knight and Orion (Gemini / AI Studio system instruction)
-*Version: 0.9 | Updated: 2026-12-28 | Location: `docs/CODE_RULES.md`*
+*Version: 1.0 | Updated: 2026-12-28 | Location: `docs/CODE_RULES.md`*
 
 ---
 
@@ -58,7 +58,7 @@ Code is code. **Sections 1 to 8 apply identically to all three areas.** Orion-on
   - `types/` imports only other types.
   - Pure data catalogs (`database/equipment/`, `database/items/`, `database/characters/`, `database/world/overworld/` regions, areas, maps, rooms, and topology) import only `types/`, sibling data, and `constants.ts` (`0` `systems/` imports).
   - Logic modules never import `ui/` or `components/`. The cartridge entry file (`<area>Cartridge.ts`) may import its own `ui/`, because `renderOverlay` returns React nodes.
-  - **Orion self-contained actor & tile definition rule (`v0.5`):** Because Orion's `import.meta.glob` authoring architecture co-locates `update`, `draw`, and `onInteract` hooks inside individual enemy and tile files (`database/enemies/` and `database/world/global/biomes/*/tiles/`), those definition files may import pure queries, stateless render/atlas helpers, and tactical AI evaluators from the explicit Orion helper allowlist: `systems/enemyHelpers`, `systems/enemyTacticalAI`, `systems/combat/energyShieldLogic`, `systems/render/spriteAtlasCache`, `systems/render/enemyEquipmentRenderer`, `systems/render/worldRenderer`, `systems/world/bossFlameQueries`, and read-only lookups from `systems/stateStore` (re-measured `v2.2.5` baseline: `80` `systems/` imports under `database/` — `52` in `database/enemies/belldor/`, `20` in `database/world/global/biomes/general/tiles/`, plus `8` non-allowlisted/pure-catalog drift imports tracked under `OD-DOC-02` in §12). Guardrails: (1) allowlisted helpers imported by `database/` must never import `database/world/index.ts` or `database/enemies/index.ts` (avoiding circular TDZ initialization cycles); (2) `database/` files must never import game-loop orchestrators (`combatSystem`, `renderSystem`, `worldSystem`, `playerSystem`, `entitySystem`, `roomLoader`, `worldTransitions`) or `ui/`.
+  - **Orion self-contained actor & tile definition rule (`v0.5`):** Because Orion's `import.meta.glob` authoring architecture co-locates `update`, `draw`, and `onInteract` hooks inside individual enemy and tile files (`database/enemies/` and `database/world/global/biomes/*/tiles/`), those definition files may import pure queries, stateless render/atlas helpers, and tactical AI evaluators from the explicit Orion helper allowlist: `systems/enemyHelpers`, `systems/enemyTacticalAI`, `systems/combat/energyShieldLogic`, `systems/render/spriteAtlasCache`, `systems/render/enemyEquipmentRenderer`, `systems/render/worldRenderer`, `systems/world/bossFlameQueries`, and read-only lookups from `systems/stateStore` (re-measured `v2.2.5` baseline after closing `OD-DOC-02`: `72` `systems/` imports under `database/` — `52` in `database/enemies/belldor/`, `20` in `database/world/global/biomes/general/tiles/`, and **`0`** non-allowlisted/pure-catalog drift imports). Guardrails: (1) allowlisted helpers imported by `database/` must never import `database/world/index.ts` or `database/enemies/index.ts` (avoiding circular TDZ initialization cycles); (2) `database/` files must never import game-loop orchestrators (`combatSystem`, `renderSystem`, `worldSystem`, `playerSystem`, `entitySystem`, `roomLoader`, `worldTransitions`) or `ui/`.
   - Knight legacy exception: Knight `database/` files import `physics` and `assets/sprites` in 5 places. Do not add new ones in Knight.
 - **Pure functions** for math and resolution. Anything that mutates game state takes the state object explicitly and says so in its JSDoc.
 - **No magic numbers.** Shared dimensions and tuning values live in the area's `constants.ts` (Knight and Orion have one). Read it before using a number. Minuteman has no constants module, so adding one is a Minuteman edit (section 10).
@@ -150,11 +150,11 @@ Code is code. **Sections 1 to 8 apply identically to all three areas.** Orion-on
 
 | Check | Minuteman | Knight | Orion |
 |---|---|---|---|
-| `.ts` / `.tsx` files | 28 | 88 | 234 |
-| License header present | 28 of 28 | 88 of 88 | 234 of 234 |
+| `.ts` / `.tsx` files | 28 | 88 | 240 |
+| License header present | 28 of 28 | 88 of 88 | 240 of 240 |
 | `any`, `@ts-ignore`, `@ts-expect-error`, `TODO`, `FIXME` | 0 | 0 | 0 |
 | Network calls (`fetch`, XHR, WebSocket, `http(s)://`) | 0 | 0 | 0 |
-| Exports with no JSDoc block immediately above (`export <kind> Name` forms) | 0 of 95 | 0 of 216 | 0 of 2,107 |
+| Exports with no JSDoc block immediately above (`export <kind> Name` forms) | 0 of 95 | 0 of 216 | 0 of 2,146 |
 | `addEventListener` / `removeEventListener` | 24 / 24 | 0 / 0 | 2 / 2 |
 | `setTimeout` / `clearTimeout` | 1 / 1 | 3 / 6 | 7 / 10 |
 | `requestAnimationFrame` / `cancelAnimationFrame` (call sites) | 6 / 2 (two self-rescheduling loops, one cancel each) | 0 / 0 | 3 / 3 |
@@ -273,11 +273,11 @@ Use named imports of exports that already exist. Do not change the Minuteman mod
 
 | ID | Status | Gap Summary & Live Code Evidence | Suggested Follow-Up (`TODO`) |
 | --- | --- | --- | --- |
-| `OD-DOC-02` | `TODO` | `8` Orion `database/` imports point into `systems/` outside the pure-catalog/actor rule: `database/equipment/exterior_armor_harmonics.ts` (`enqueuePickupToast`), `database/items/quest/belldor/{bedivere_relic,dungeon_key,rusted_gate_key}.ts` (`addOrionInventoryItem`), `database/progression/{index,weaponComponentMods}.ts` (`enqueuePickupToast`), and `database/world/index.ts` (`registerBase64Atlas`, `worldRenderer` helpers). | Refactor toast/inventory side-effects out of pure data catalogs into `systems/` call sites when touching those modules. |
-| `OD-DOC-03` | `TODO` | `39` Orion `.ts`/`.tsx` files exceed the 1,000-line guideline in §2 (largest: `systems/playerSystem.ts` at `5,480` lines, `systems/combat/skillExecution.ts` at `4,722`, `database/progression/index.ts` at `4,667`, `systems/world/tutorialSystem.ts` at `4,512`). | Split oversized modules incrementally during feature work while preserving all `[ORION-ANCHOR]` IDs. |
+| `OD-DOC-02` | `RESOLVED` | Removed all `8` non-allowlisted `database/` → `systems/` imports: `exterior_armor_harmonics.ts`, `database/progression/index.ts`, and `weaponComponentMods.ts` now emit optional `PickupToastDescriptor` callbacks executed by callers (`dispatchPickupToast`); `bedivere_relic.ts`, `dungeon_key.ts`, and `rusted_gate_key.ts` now return `ItemCollectDescriptor` objects executed by `entitySystem.ts`; and `database/world/index.ts` exports pure atlas specs initialized by `systems/world/worldInit.ts` (`initializeWorldAtlases()`). | Verified `0` non-allowlisted `database/` → `systems/` imports remaining. |
+| `OD-DOC-03` | `TODO` | `39` Orion `.ts`/`.tsx` files exceed the 1,000-line guideline in §2 (largest: `systems/playerSystem.ts` at `5,480` lines, `systems/combat/skillExecution.ts` at `4,722`, `database/progression/index.ts` at `4,666`, `systems/world/tutorialSystem.ts` at `4,531`). | Split oversized modules incrementally during feature work while preserving all `[ORION-ANCHOR]` IDs. |
 | `OD-DOC-04` | `TODO` | `src/App.tsx` retains the single pre-existing Minuteman → Orion import (`cartridges/orion/systems/graphicsSettingsStore`). | Move shared display settings behind `CartridgeOverlayProps` / `CartridgeSurface` only if Minuteman is unfrozen under §10.2. |
 | `OD-DOC-05` | `TODO` | `scripts/test-knight-combat.mjs` retains the stale subtest label `'awards Knights Oath on victory'` even though the assertion already verifies `knights_oath` is absent after `OD-EQ-01`. | Rename the subtest description string during the next test maintenance pass. |
 
 ---
 
-*CODE_RULES.md | Minuteman repository internal documentation | Version 0.9 (re-measured 2026-12-28)*
+*CODE_RULES.md | Minuteman repository internal documentation | Version 1.0 (re-measured 2026-12-28)*

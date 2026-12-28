@@ -10,6 +10,7 @@ import type {
   DamageType,
   TraitLine,
 } from './common';
+import type { PickupToastDescriptor } from './equipment';
 import type { OrionState } from './state';
 
 /**
@@ -257,6 +258,7 @@ export interface OrionCombatContext {
 export interface OrionExecutionContext {
   say: (text: string) => void;
   sound: SoundSystem;
+  onToast?: (toast: PickupToastDescriptor) => void;
 }
 
 /**

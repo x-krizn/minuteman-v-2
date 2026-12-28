@@ -60,7 +60,11 @@ export const camelotKnightEnemy: EnemyWikiDefinition = {
     const pal = resolveEnemyEquipmentPalette(e);
     const maxT = Math.max(0.05, e.stateMaxTimer || this.tellDurationSec);
     const windupPct = isWindup ? Math.max(0, Math.min(1, 1 - e.stateTimer / maxT)) : 0;
-    const isChargingShield = e.shields?.energyPhase === 'heat_charging';
+    const isChargingShield = Boolean(
+      e.shields?.mode === 'advanced_energy' &&
+        !e.shields?.overloaded &&
+        e.shields?.energyPhase !== 'cooldown'
+    );
     const crouchY = isWindup ? Math.round(windupPct * 2) : 0;
     const x = Math.round(e.x);
     const topY = Math.round(ey - 17 + crouchY);

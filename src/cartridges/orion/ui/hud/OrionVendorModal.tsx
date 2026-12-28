@@ -5,6 +5,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { soundSystem } from '../../../../engine/core/soundSystem';
+import { dispatchPickupToast } from '../../systems/stateStore';
 import {
   CYCLOPEAN_VENDOR_SPRITE_CONFIGS,
   isCyclopeanVendorRoleId,
@@ -82,6 +83,10 @@ import {
 } from '../../types';
 import { ANVIL_BASE64 } from '../../database/world/global/biomes/general/tiles/prop_pack_atlas';
 import { SpriteCanvasIcon } from '../satchel/SatchelCanvases';
+import {
+  VendorCompareSlotKey,
+  VendorEquippedSlotBar,
+} from './VendorEquippedSlotBar';
 
 const ANVIL_FORGE_TABS: ReadonlyArray<OrionVendorModalId> = [
   'cyclopse_vendor_custom',
@@ -197,6 +202,7 @@ export const OrionVendorModal: React.FC<OrionVendorModalProps> = ({
   >('rotating');
   const [townSubTab, setTownSubTab] = useState<'rotating' | 'consumables' | 'sell'>('rotating');
   const [weaponClassFilter, setWeaponClassFilter] = useState<'ALL' | WeaponCategory>('ALL');
+  const [compareSlot, setCompareSlot] = useState<VendorCompareSlotKey>('slot1');
 
   const [crafterSubTab, setCrafterSubTab] = useState<
     'weapon_components' | 'subsystems' | 'armor_forge' | 'action_mods'
@@ -234,6 +240,9 @@ export const OrionVendorModal: React.FC<OrionVendorModalProps> = ({
       state.toastText = msg;
       state.toastTimer = 2.8;
       setStatusBanner(msg);
+    },
+    onToast: (toast: Parameters<typeof dispatchPickupToast>[1]) => {
+      dispatchPickupToast(state, toast);
     },
   };
 
@@ -361,6 +370,11 @@ export const OrionVendorModal: React.FC<OrionVendorModalProps> = ({
   const renderRotatingStockPanel = () => {
     return (
       <div className="space-y-2">
+        <VendorEquippedSlotBar
+          state={state}
+          selectedSlot={compareSlot}
+          onSelectSlot={setCompareSlot}
+        />
         <div className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-xs bg-[#090d16] border border-[#1e293b] text-[9px]">
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-black" style={{ color: meta.accentColor }}>
@@ -1087,7 +1101,13 @@ export const OrionVendorModal: React.FC<OrionVendorModalProps> = ({
             ) : customSubTab === 'sell' ? (
               renderSellPanel()
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5">
+              <div className="space-y-2">
+                <VendorEquippedSlotBar
+                  state={state}
+                  selectedSlot={compareSlot}
+                  onSelectSlot={setCompareSlot}
+                />
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5">
                 {Object.values(WEAPON_REGISTRY)
                   .filter((w) => w.weaponTier === 'customizable')
                   .filter(
@@ -1168,6 +1188,7 @@ export const OrionVendorModal: React.FC<OrionVendorModalProps> = ({
                       </div>
                     );
                   })}
+                </div>
               </div>
             )}
           </div>
@@ -2571,7 +2592,13 @@ export const OrionVendorModal: React.FC<OrionVendorModalProps> = ({
               })()}
 
             {magitechSubTab === 'purist_weapons' && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+              <div className="space-y-2">
+                <VendorEquippedSlotBar
+                  state={state}
+                  selectedSlot={compareSlot}
+                  onSelectSlot={setCompareSlot}
+                />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                 {Object.values(WEAPON_REGISTRY)
                   .filter((w) => w.weaponTier === 'unique')
                   .map((w) => {
@@ -2683,6 +2710,7 @@ export const OrionVendorModal: React.FC<OrionVendorModalProps> = ({
                       </div>
                     );
                   })}
+                </div>
               </div>
             )}
 
@@ -2774,6 +2802,12 @@ export const OrionVendorModal: React.FC<OrionVendorModalProps> = ({
             <i>Aegis + Medusa’s Head</i>) or calibrate multi-copy pairing for{' '}
             <b>Knives of the Lake of Fire</b> (`up to 4 copies`) and strict `2H` <b>Balmung</b>.
           </div>
+
+          <VendorEquippedSlotBar
+            state={state}
+            selectedSlot={compareSlot}
+            onSelectSlot={setCompareSlot}
+          />
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
             {Object.values(WEAPON_REGISTRY)

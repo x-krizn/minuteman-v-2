@@ -1654,13 +1654,16 @@ export interface V21ShieldCatalogOverride {
   guardPostureBonus?: number;
   guardConeBonusDeg?: number;
   baseEnergyShieldPool?: number;
+  shieldAbsorptionRatio?: number;
+  shieldBreakCooldownSec?: number;
   energyChargeRatePerSec?: number;
   energyHeatEfficiencyRatio?: number;
 }
 
 /**
- * Canonical v2.1 Shield System Overhaul & Energy System Overhaul catalog specification (`docs/Shield System Overhaul Specification (v2.1).md` §3.1 & §4.1, Energy v2.1 §2.1).
- * Partitioning the 15 shields into 7 Advanced Energy Shields (`slot3` `Aux` only, `0` actions, `2.5–4.5 E/s` constant upkeep) and 8 Physical Shields (`slot1`/`slot2` 1H weapons, `5` actions, `0.5–1.0 E/s` upkeep).
+ * Canonical Class II Energy Shield Redux & Class III Physical Shield catalog specification.
+ * Class II (`slot3` `Aux` only, `0` actions) routes Layer 1 absorption directly to Reactor Energy via `shieldAbsorptionRatio`
+ * with per-model Break Cooldowns (`Mote 2.5s`, `Disc 2.0s`, `Corona 3.0s`, `Rhom 4.0s`) and zero separate Shield HP pool.
  */
 export const V21_SHIELD_CATALOG_OVERRIDES: Record<string, V21ShieldCatalogOverride> = {
   // Class II: Advanced Energy Shields (7 items, slot3 Aux only, 0 active skills, 2.5-4.5 E/s upkeep)
@@ -1670,9 +1673,8 @@ export const V21_SHIELD_CATALOG_OVERRIDES: Record<string, V21ShieldCatalogOverri
     weightClass: 'light',
     upkeepPerSec: 2.5,
     actionEnergyCost: 0,
-    baseEnergyShieldPool: 90,
-    energyChargeRatePerSec: 18,
-    energyHeatEfficiencyRatio: 4,
+    shieldAbsorptionRatio: 0.95,
+    shieldBreakCooldownSec: 2.5,
   },
   cl150_ward_mote: {
     shieldClass: 'advanced_energy',
@@ -1680,9 +1682,8 @@ export const V21_SHIELD_CATALOG_OVERRIDES: Record<string, V21ShieldCatalogOverri
     weightClass: 'light',
     upkeepPerSec: 3.0,
     actionEnergyCost: 0,
-    baseEnergyShieldPool: 105,
-    energyChargeRatePerSec: 20,
-    energyHeatEfficiencyRatio: 4,
+    shieldAbsorptionRatio: 0.95,
+    shieldBreakCooldownSec: 2.5,
   },
   shield_08_disc: {
     shieldClass: 'advanced_energy',
@@ -1690,9 +1691,8 @@ export const V21_SHIELD_CATALOG_OVERRIDES: Record<string, V21ShieldCatalogOverri
     weightClass: 'light',
     upkeepPerSec: 3.0,
     actionEnergyCost: 0,
-    baseEnergyShieldPool: 110,
-    energyChargeRatePerSec: 16,
-    energyHeatEfficiencyRatio: 4,
+    shieldAbsorptionRatio: 0.85,
+    shieldBreakCooldownSec: 2.0,
   },
   vx10_eclipse_disc: {
     shieldClass: 'advanced_energy',
@@ -1700,9 +1700,8 @@ export const V21_SHIELD_CATALOG_OVERRIDES: Record<string, V21ShieldCatalogOverri
     weightClass: 'light',
     upkeepPerSec: 3.0,
     actionEnergyCost: 0,
-    baseEnergyShieldPool: 120,
-    energyChargeRatePerSec: 18,
-    energyHeatEfficiencyRatio: 5,
+    shieldAbsorptionRatio: 0.85,
+    shieldBreakCooldownSec: 2.0,
   },
   shield_06_corona: {
     shieldClass: 'advanced_energy',
@@ -1710,9 +1709,8 @@ export const V21_SHIELD_CATALOG_OVERRIDES: Record<string, V21ShieldCatalogOverri
     weightClass: 'medium',
     upkeepPerSec: 3.6,
     actionEnergyCost: 0,
-    baseEnergyShieldPool: 140,
-    energyChargeRatePerSec: 15,
-    energyHeatEfficiencyRatio: 4,
+    shieldAbsorptionRatio: 0.72,
+    shieldBreakCooldownSec: 3.0,
   },
   ti350_radiant_corona: {
     shieldClass: 'advanced_energy',
@@ -1720,9 +1718,8 @@ export const V21_SHIELD_CATALOG_OVERRIDES: Record<string, V21ShieldCatalogOverri
     weightClass: 'medium',
     upkeepPerSec: 3.6,
     actionEnergyCost: 0,
-    baseEnergyShieldPool: 155,
-    energyChargeRatePerSec: 16,
-    energyHeatEfficiencyRatio: 4,
+    shieldAbsorptionRatio: 0.72,
+    shieldBreakCooldownSec: 3.0,
   },
   shield_09_rhom: {
     shieldClass: 'advanced_energy',
@@ -1730,9 +1727,8 @@ export const V21_SHIELD_CATALOG_OVERRIDES: Record<string, V21ShieldCatalogOverri
     weightClass: 'heavy',
     upkeepPerSec: 4.5,
     actionEnergyCost: 0,
-    baseEnergyShieldPool: 185,
-    energyChargeRatePerSec: 14,
-    energyHeatEfficiencyRatio: 4,
+    shieldAbsorptionRatio: 0.62,
+    shieldBreakCooldownSec: 4.0,
   },
 
   // Class III: Physical Shields (8 canonical items + 2 starting aliases, 1H slot1/slot2, 5 active skills, 0.5-1.0 E/s upkeep)
@@ -2005,9 +2001,9 @@ export function applyV21ShieldCatalogOverride(weapon: WeaponDefinition): WeaponD
   if (!spec) return weapon;
 
   if (spec.shieldClass === 'advanced_energy') {
-    const breakCdSec = Math.max(1, Math.floor((spec.baseEnergyShieldPool || 100) / 50));
-    const heatRatio = spec.energyHeatEfficiencyRatio ?? 4;
-    const summaryBadge = `[Class II Advanced Energy Shield · Aux [Slot 3] Only · 0 Actions · ${spec.explicitEquipWeight} WT · ${spec.upkeepPerSec.toFixed(1)} E/s Upkeep · ${spec.baseEnergyShieldPool} HP Energy Pool · ${breakCdSec}s Break CD → 30% Snap → ${spec.energyChargeRatePerSec}/s (${heatRatio}:1 Heat Charge)]`;
+    const ratio = spec.shieldAbsorptionRatio ?? 0.95;
+    const breakCdSec = spec.shieldBreakCooldownSec ?? 2.5;
+    const summaryBadge = `[Class II Energy Shield · Aux [Slot 3] Only · 0 Actions · ${spec.explicitEquipWeight} WT · ${spec.upkeepPerSec.toFixed(1)} E/s Upkeep · ${ratio.toFixed(2)}× Reactor Drain Ratio · ${breakCdSec.toFixed(1)}s Break CD → 15% Reboot]`;
     return {
       ...weapon,
       category: 'Shields',
@@ -2022,15 +2018,17 @@ export function applyV21ShieldCatalogOverride(weapon: WeaponDefinition): WeaponD
       weightClass: spec.weightClass,
       upkeepPerSec: spec.upkeepPerSec,
       actionEnergyCost: 0,
-      baseEnergyShieldPool: spec.baseEnergyShieldPool,
-      energyChargeRatePerSec: spec.energyChargeRatePerSec,
-      energyHeatEfficiencyRatio: heatRatio,
-      passiveShieldBonus: spec.baseEnergyShieldPool,
+      shieldAbsorptionRatio: ratio,
+      shieldBreakCooldownSec: breakCdSec,
+      baseEnergyShieldPool: undefined,
+      energyChargeRatePerSec: undefined,
+      energyHeatEfficiencyRatio: undefined,
+      passiveShieldBonus: undefined,
       passiveArmorBonus: undefined,
       armorProfile: undefined,
       activeGuardDisruption: undefined,
       guardPostureBonus: undefined,
-      description: weapon.description.includes('Class II Advanced Energy Shield')
+      description: weapon.description.includes('Class II Energy Shield')
         ? weapon.description
         : `${weapon.description} ${summaryBadge}`,
     };

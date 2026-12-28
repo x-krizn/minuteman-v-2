@@ -3,7 +3,6 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { addOrionInventoryItem } from '../../../../systems/stateStore';
 import { ItemWikiDefinition } from '../../../../types';
 
 /** Row 1, Col 7: Amulet 16x16 Base64 PNG */
@@ -31,7 +30,6 @@ export const bedivereRelicItem: ItemWikiDefinition = {
     anchor: 'bottom-center',
   },
   onCollect(state, ctx) {
-    addOrionInventoryItem(state, 'bedivere_relic', 1);
     state.flags = state.flags || {};
     const count = Math.min(3, Number(state.flags.bedivere_list_items || 0) + 1);
     state.flags.bedivere_list_items = count;
@@ -40,5 +38,9 @@ export const bedivereRelicItem: ItemWikiDefinition = {
         ? "BEDIVERE'S LIST COMPLETE (3/3) · THE BOG WATER WAITS"
         : `BEDIVERE LIST RELIC (${count}/3)`
     );
+    return {
+      grantItemId: 'bedivere_relic',
+      grantCount: 1,
+    };
   },
 };

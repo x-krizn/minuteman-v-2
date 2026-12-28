@@ -81,11 +81,16 @@ import {
 import {
   activateAssignedBAction,
   applyDamageToLayers,
-  computeEnergyShieldNoDamageDelaySec,
+  BASE_ZERO_ENERGY_REBOOT_RATIO,
+  computeShieldAbsorptionRatio,
+  getBaseClassIIShieldSpec,
   getEffectiveBActionId,
+  resolveEnergyShieldBreakCooldownSec,
   restorePlayerLayer1Shield,
   triggerEntityFlash,
   updateTargetLock,
+  ZERO_ENERGY_HEAT_SPIKE,
+  ZERO_ENERGY_POWER_TRIP_SEC,
 } from './combatSystem';
 import { spawnRoomEnemies, updateParticles } from './entitySystem';
 import {
@@ -1998,78 +2003,84 @@ export function syncStateGates(state: OrionState): OrionCapabilityGates {
     const eDef = getWeaponDefinition(slot3Id);
     const eGemMod = getWeaponGemCombatModifiers(state, slot3Id);
     const eModProf = eGemMod.modificationProfile;
-    const basePool = eDef?.baseEnergyShieldPool ?? eDef?.passiveShieldBonus ?? 45;
-    const featPoolBonus =
-      featMods.shieldCapDelta +
-      (activeFeats.includes('stabilizer_pulse') ? 15 : 0) +
-      (activeFeats.includes('empowered_ward') ? 25 : 0) +
-      (activeFeats.includes('hardening_light') ? 35 : 0);
-    const targetEnergyPool = Math.max(
-      10,
-      basePool + totalHardwareShield + (eModProf?.energyShieldPoolDelta || 0) + featPoolBonus
+    const baseSpec = getBaseClassIIShieldSpec(slot3Id);
+    const baseRatio = eDef?.shieldAbsorptionRatio ?? baseSpec.absorptionRatio;
+    const baseBreakCd = eDef?.shieldBreakCooldownSec ?? baseSpec.breakCooldownSec;
+
+    let featRatioDelta = 0;
+    if (activeFeats.includes('empowered_ward') || activeFeats.includes('overclocked_ward')) {
+      featRatioDelta -= 0.05;
+    }
+    if (activeFeats.includes('stabilizer_pulse')) {
+      featRatioDelta -= 0.03;
+    }
+    if (activeFeats.includes('hardening_light')) {
+      featRatioDelta -= 0.06;
+    }
+
+    // Subtle hardware bonus: hardware shield capacity improves absorption efficiency slightly
+    const hwRatioBonus = totalHardwareShield > 0 ? -Math.min(0.08, totalHardwareShield * 0.001) : 0;
+    const absorptionRatio = computeShieldAbsorptionRatio(
+      baseRatio,
+      (eModProf?.shieldAbsorptionRatioDelta || 0) + featRatioDelta + hwRatioBonus
     );
-    const baseChargeRate = eDef?.energyChargeRatePerSec ?? 12;
-    const chargeRatePerSec = Number(baseChargeRate.toFixed(2));
-    const noDamageRechargeDelaySec = computeEnergyShieldNoDamageDelaySec({
-      componentChargeRateMult: eModProf?.chargeRateMultiplier || 1.0,
-      hardwareRechargeRateMult: hwStats.shieldRechargeRateMult,
-      hardwareRechargeDelayMult: hwStats.shieldRechargeDelayMult,
-      hasEmpoweredWard:
-        activeFeats.includes('empowered_ward') || activeFeats.includes('overclocked_ward'),
-      hasThermalSiphonHot: activeFeats.includes('thermal_siphon') && state.heat >= 50,
-      hasMediumArmorDelayPenalty: activeFeats.includes('tree1_medium_armor'),
-      hasRadiantWardFlarePenalty: activeFeats.includes('radiant_ward_flare'),
-    });
-    const effectiveRatio =
-      eModProf?.heatRechargeRatioOverride ?? eDef?.energyHeatEfficiencyRatio ?? 4;
-    const heatPerShieldRatio = effectiveRatio > 0 ? Number((1 / effectiveRatio).toFixed(4)) : 0.25;
-    const snapRatio =
+    const cooldownDuration = resolveEnergyShieldBreakCooldownSec(
+      baseBreakCd,
+      eModProf?.breakCooldownSecDelta || 0,
+      eModProf?.breakCooldownMultiplier ?? 1.0
+    );
+    const featRebootDelta =
       activeFeats.includes('unfaltering') || activeFeats.includes('hardening_light')
-        ? 0.5
-        : Math.min(0.6, 0.3 + (eModProf?.postCooldownSnapDelta || 0));
-    const flatEnergyDamageReduction =
-      (eModProf?.flatEnergyReductionDelta || 0) +
-      (activeFeats.includes('empowered_ward') ? 2 : 0) +
-      (activeFeats.includes('hardening_light') ? 4 : 0);
+        ? 0.1
+        : 0;
+    const rebootEnergyRatio = Number(
+      Math.max(
+        0.1,
+        Math.min(0.5, BASE_ZERO_ENERGY_REBOOT_RATIO + (eModProf?.rebootEnergyRatioDelta || 0) + featRebootDelta)
+      ).toFixed(2)
+    );
+    const absorbedHitHeatMult = eModProf?.absorbedHitHeatMultiplier ?? 1.0;
+    const breakShockwaveDamage = eModProf?.breakShockwaveDamage ?? 0;
+    const breakShockwaveRadiusPx = eModProf?.breakShockwaveRadiusPx ?? 0;
+    const maxE = Math.max(1, state.maxEnergy || 100);
 
     state.shields.mode = 'advanced_energy';
     state.shields.type = 'energy';
-    state.shields.maxEnergyPool = targetEnergyPool;
-    state.shields.chargeRatePerSec = chargeRatePerSec;
-    state.shields.noDamageRechargeDelaySec = noDamageRechargeDelaySec;
-    state.shields.heatPerShieldRatio = heatPerShieldRatio;
-    state.shields.snapRatio = snapRatio;
-    state.shields.flatEnergyDamageReduction = flatEnergyDamageReduction;
+    state.shields.absorptionRatio = absorptionRatio;
+    state.shields.breakCooldownBaseSec = baseBreakCd;
+    state.shields.cooldownDuration = cooldownDuration;
+    state.shields.rebootEnergyRatio = rebootEnergyRatio;
+    state.shields.absorbedHitHeatMult = absorbedHitHeatMult;
+    state.shields.breakShockwaveDamage = breakShockwaveDamage;
+    state.shields.breakShockwaveRadiusPx = breakShockwaveRadiusPx;
+    state.shields.noDamageRechargeDelaySec = 0;
+    state.shields.rechargeDelay = 0;
+    state.shields.maxEnergyPool = maxE;
+    state.shields.maxCapacity = maxE;
 
     if (prevMode !== 'advanced_energy') {
-      state.shields.maxCapacity = targetEnergyPool;
-      state.shields.capacity = targetEnergyPool;
-      state.shields.energyPool = targetEnergyPool;
       state.shields.energyPhase = 'active';
       state.shields.cooldownTimer = 0;
       state.shields.overloaded = false;
       state.shields.overloadTimer = 0;
-      state.shields.rechargeDelay = 0;
-    } else if (state.shields.maxCapacity !== targetEnergyPool) {
-      const diff = targetEnergyPool - state.shields.maxCapacity;
-      state.shields.maxCapacity = targetEnergyPool;
-      if (diff > 0 && !state.shields.overloaded) {
-        state.shields.capacity = Math.min(
-          state.shields.maxCapacity,
-          state.shields.capacity + diff
-        );
-      } else {
-        state.shields.capacity = Math.min(state.shields.capacity, state.shields.maxCapacity);
-      }
-      state.shields.energyPool = state.shields.capacity;
+      state.shields.capacity = state.energy ?? maxE;
+      state.shields.energyPool = state.energy ?? maxE;
+    } else if (state.shields.overloaded || state.shields.energyPhase === 'cooldown') {
+      state.shields.capacity = 0;
+      state.shields.energyPool = 0;
     } else {
-      state.shields.energyPool = state.shields.capacity;
+      state.shields.energyPhase = 'active';
+      state.shields.capacity = state.energy ?? maxE;
+      state.shields.energyPool = state.energy ?? maxE;
     }
   } else {
     state.shields.mode = 'basic_field';
     state.shields.type = hasPhysicalShield ? 'physical' : 'energy';
     state.shields.maxEnergyPool = 0;
     state.shields.energyPool = 0;
+    state.shields.absorptionRatio = undefined;
+    state.shields.breakShockwaveDamage = 0;
+    state.shields.breakShockwaveRadiusPx = 0;
     state.shields.maxCapacity = basicValue;
     if (prevMode === 'advanced_energy') {
       state.shields.basicBroken = false;
@@ -2559,7 +2570,11 @@ export function triggerZeroEnergyCollapse(
 
   state.energy = 0;
   sys.storedEnergy = 0;
-  sys.powerTripTimer = Math.max(sys.powerTripTimer, 0.45);
+  sys.energy = 0;
+  sys.powerTripTimer = Math.max(sys.powerTripTimer, ZERO_ENERGY_POWER_TRIP_SEC);
+  state.heat = Math.min(state.maxHeat, state.heat + ZERO_ENERGY_HEAT_SPIKE);
+  state.shields.pendingRebootEnergyRatio =
+    state.shields.rebootEnergyRatio ?? BASE_ZERO_ENERGY_REBOOT_RATIO;
 
   // Interrupt active attack, channel, bow draw, or booster
   state.activeSkillSlot = null;
@@ -2574,13 +2589,13 @@ export function triggerZeroEnergyCollapse(
   state.isContinuousBoosting = false;
   state.bHoldTimer = 0;
 
-  // Immediate Layer 1 Shield Collapse (§6.2.1 & v2.1.1 §1.1)
+  // Immediate Layer 1 Shield Collapse (§6.2.1 & Class II Energy Shield Redux)
   if (state.shields.mode === 'advanced_energy') {
     state.shields.capacity = 0;
     state.shields.energyPool = 0;
     state.shields.energyPhase = 'cooldown';
     state.shields.overloaded = true;
-    const breakCd = state.shields.cooldownDuration || 3.5;
+    const breakCd = state.shields.cooldownDuration ?? state.shields.breakCooldownBaseSec ?? 2.5;
     state.shields.cooldownTimer = Math.max(state.shields.cooldownTimer || 0, breakCd);
     state.shields.overloadTimer = state.shields.cooldownTimer;
   } else {
@@ -3007,6 +3022,24 @@ export function updatePlayerEnergyBus(
   // 1. Decrement transient energy bus, active loader ICD, & Crowd Control DR timers
   if (sys.powerTripTimer > 0) {
     sys.powerTripTimer = Math.max(0, sys.powerTripTimer - dt);
+    if (sys.powerTripTimer <= 0 && state.shields.pendingRebootEnergyRatio) {
+      const rebootRatio = state.shields.pendingRebootEnergyRatio;
+      state.shields.pendingRebootEnergyRatio = undefined;
+      state.energy = Math.min(
+        sys.maxEnergy,
+        Math.max(1, Math.round(sys.maxEnergy * rebootRatio))
+      );
+      sys.storedEnergy = state.energy;
+      sys.energy = state.energy;
+      ctx.spawnParticles(
+        state.x,
+        state.y,
+        state.z + 10,
+        8,
+        '#38bdf8',
+        `EMERGENCY REBOOT (${Math.round(rebootRatio * 100)}% E)`
+      );
+    }
   }
   if (sys.emergencyReserveCooldownTimer > 0) {
     sys.emergencyReserveCooldownTimer = Math.max(

@@ -3,7 +3,6 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { addOrionInventoryItem } from '../../../../systems/stateStore';
 import { ItemWikiDefinition } from '../../../../types';
 
 /** Row 1, Col 3: Key 16x16 Base64 PNG */
@@ -28,8 +27,11 @@ export const rustedGateKeyItem: ItemWikiDefinition = {
     cellHeight: 16,
     anchor: 'bottom-center',
   },
-  onCollect(state, ctx) {
-    addOrionInventoryItem(state, 'rusted_gate_key', 1);
+  onCollect(_state, ctx) {
     ctx.say('ACQUIRED RUSTED GATE KEY');
+    return {
+      grantItemId: 'rusted_gate_key',
+      grantCount: 1,
+    };
   },
 };

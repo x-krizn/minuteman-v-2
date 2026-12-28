@@ -605,21 +605,6 @@ export const HudSkillDeck: React.FC<HudSkillDeckProps> = ({
       colorClass: 'border-[#60a5fa] bg-[#1e3a8a]/90 text-[#dbeafe]',
     });
   }
-  if (
-    state.shields.mode === 'advanced_energy' &&
-    !state.shields.overloaded &&
-    state.shields.energyPhase === 'heat_charging' &&
-    state.shields.capacity < state.shields.maxCapacity
-  ) {
-    spellHelpers.push({
-      id: 'eshield_charging',
-      kind: 'aura',
-      label: 'ESHD CHG',
-      detail: `${Math.round(state.shields.capacity)}/${state.shields.maxCapacity}`,
-      title: 'Advanced Energy Shield Heat-Driven Charging Active',
-      colorClass: 'border-[#38bdf8] bg-[#082f49]/90 text-[#bae6fd]',
-    });
-  }
   if (state.shields.overloaded || state.shields.basicBroken) {
     const isAdvEnergy = state.shields.mode === 'advanced_energy';
     const cdSec = Math.max(
@@ -629,10 +614,10 @@ export const HudSkillDeck: React.FC<HudSkillDeckProps> = ({
     spellHelpers.push({
       id: 'shield_break',
       kind: 'debuff',
-      label: isAdvEnergy ? 'ESHD CD' : 'AETH BRK',
+      label: isAdvEnergy ? 'ESHD BRK' : 'AETH BRK',
       detail: isAdvEnergy ? `${cdSec.toFixed(1)}s` : 'OFF',
       title: isAdvEnergy
-        ? 'Advanced Energy Shield Break Cooldown — Snaps to 30% when ready'
+        ? 'Class II Energy Shield Break Cooldown — Re-engages on Reactor Energy when ready'
         : 'Basic Aether Field Overloaded — Restore via Parry, Aegis Pulse, Bash, or Rest',
       colorClass: 'border-[#e879f9] bg-[#4a044e]/90 text-[#f5d0fe]',
     });

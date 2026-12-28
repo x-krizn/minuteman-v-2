@@ -19,7 +19,10 @@ import {
   isTargetInThrustCorridor,
   triggerEntityFlash,
 } from './combatHelpers';
-import { applyDamageToLayers } from './damageSystem';
+import {
+  applyDamageToLayers,
+  buildEnemyClassIIDamageOptions,
+} from './damageSystem';
 
 /**
  * Semantic movement behavior enacted when a skill triggers.
@@ -649,6 +652,7 @@ export function executeSpecializedSkillPayload(
           (cnt, col) => ctx.spawnParticles(e.x, e.y, e.z + 8, cnt, col, ''),
           {
             onFlash: (col, dur, kind) => triggerEntityFlash(e, col, dur, kind),
+            ...buildEnemyClassIIDamageOptions(e, state, ctx),
           }
         );
         soundSystem.playHit();
@@ -885,6 +889,7 @@ export function executeSpecializedSkillPayload(
                 (cnt, col) => ctx.spawnParticles(e.x, e.y, e.z + 8, cnt, col, ''),
                 {
                   onFlash: (col, dur, kind) => triggerEntityFlash(e, col, dur, kind),
+                  ...buildEnemyClassIIDamageOptions(e, st, ctx),
                 }
               );
             }

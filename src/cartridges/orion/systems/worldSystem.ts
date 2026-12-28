@@ -11,3 +11,4 @@ export * from './world/chunkStreamingSystem';
 export * from './world/shrineSystem';
 export * from './world/dungeonProgressSystem';
 export * from './world/bossFlameSystem';
+export * from './world/worldInit';

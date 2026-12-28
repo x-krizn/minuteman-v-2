@@ -45,6 +45,7 @@ import { buildCorridorChunkFromStairPrefab } from '../../database/world/global/v
 import { EnemyEntity, OrionCombatContext, OrionState } from '../../types';
 import { spawnEnemyByType } from '../entitySystem';
 import { addOrionInventoryItem, notifyOrionStateChange } from '../playerSystem';
+import { dispatchPickupToast } from '../stateStore';
 import { ORION_ROOM_METADATA, ORION_TUTORIAL_ROOMS, ROOM_REGISTRY } from './roomLoader';
 import {
   getAllPreservedLocationPins,
@@ -2366,7 +2367,10 @@ export function fastTravelFromDeepDungeonToSafeSpot(
       allowSecondCopy: true,
     });
     if (droppedGear) {
-      unlockEquipmentItem(state, droppedGear);
+      unlockEquipmentItem(state, droppedGear, {
+        say: () => {},
+        onToast: (toast) => dispatchPickupToast(state, toast),
+      });
       const gName = getWeaponDefinition(droppedGear)?.name || droppedGear.toUpperCase();
       rewardSummary = ` · +${bonusScrap} SCRAP, +2 GEMS & ${gName.toUpperCase()}`;
     } else {

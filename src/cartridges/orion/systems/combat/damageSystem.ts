@@ -45,9 +45,11 @@ import {
   triggerEntityFlash,
 } from './combatHelpers';
 import {
-  BASE_ENERGY_SHIELD_NO_DAMAGE_DELAY_SEC,
-  interruptEnergyShieldOnDamage,
+  BASE_ZERO_ENERGY_REBOOT_RATIO,
+  computeShieldAbsorptionRatio,
   isAdvancedEnergyShieldState,
+  ZERO_ENERGY_HEAT_SPIKE,
+  ZERO_ENERGY_POWER_TRIP_SEC,
 } from './energyShieldLogic';
 import {
   applyMartialAndGrandmasterParryRetaliation,
@@ -95,8 +97,15 @@ export interface DamageLayerOptions {
   onGuardBreak?: (stunDurationSec: number) => void;
   /** Callback invoked when Advanced Energy Shield Pool transitions from > 0 to 0 */
   onEnergyShieldBreak?: () => void;
-  /** Callback invoked when Advanced Energy Shield Pool absorbs damage */
-  onEnergyHitAbsorbed?: (absorbedAmount: number) => void;
+  /** Callback invoked when Class II Energy Shield absorbs damage (receives Reactor Energy drained). */
+  onEnergyHitAbsorbed?: (energyDrained: number) => void;
+  /** Optional Reactor Energy bus adapter for direct Class II Energy Shield coupling (player/enemy parity). */
+  energyBus?: {
+    energy: number;
+    maxEnergy: number;
+    drainEnergy: (amount: number) => { depleted: boolean };
+    onZeroEnergyBreak: () => void;
+  };
   /** Optional per-hit Frame Integrity damage cap used for Boss (35% max HP) and Elite (50% max HP) anti-one-shot guardrails */
   maxFrameDamageCap?: number;
   /** Callback invoked when Class I Basic Aether Field absorbs a hit (`v2.1.1` §1.1 `2 E` per hit draw) */
@@ -288,28 +297,25 @@ export function restorePlayerLayer1Shield(
   const isAdv = s.mode === 'advanced_energy';
 
   if (isAdv) {
-    const maxP = Math.max(1, s.maxEnergyPool ?? s.maxCapacity);
+    // Class II Redux: discrete generation pulses & restores feed Reactor Energy directly
+    const maxE = Math.max(1, state.maxEnergy || 100);
     if (options?.endEnergyCooldown && (s.energyPhase === 'cooldown' || s.overloaded)) {
-      s.energyPhase = 'heat_charging';
+      s.energyPhase = 'active';
       s.cooldownTimer = 0;
       s.overloaded = false;
       s.overloadTimer = 0;
       s.rechargeDelay = 0;
     }
+    state.energy = Math.min(maxE, (state.energy ?? 0) + Math.max(0, amount));
+    if (state.reactorSystem) {
+      state.reactorSystem.energy = state.energy;
+      state.reactorSystem.storedEnergy = state.energy;
+    }
+    s.maxCapacity = maxE;
+    s.maxEnergyPool = maxE;
     if (s.energyPhase !== 'cooldown' && !s.overloaded) {
-      const curP = s.energyPool ?? s.capacity;
-      const nextP = Math.min(maxP, curP + Math.max(0, amount));
-      s.energyPool = nextP;
-      s.capacity = nextP;
-      s.maxCapacity = maxP;
-      s.maxEnergyPool = maxP;
-      if (nextP >= maxP) {
-        s.energyPhase = 'active';
-        s.rechargeDelay = 0;
-      } else if (options?.resetRechargeDelay) {
-        s.rechargeDelay = 0;
-        s.energyPhase = 'heat_charging';
-      }
+      s.capacity = state.energy;
+      s.energyPool = state.energy;
     }
   } else {
     const basicVal = Math.max(1, s.basicValue ?? s.maxCapacity ?? 1);
@@ -353,15 +359,21 @@ export function triggerEnergyShieldBreakFlare(
     .filter((fid) => doesPilotMeetFeatEquipmentRequirement(state, fid).met);
   const hasWardFlare =
     equipped.includes('radiant_ward_flare') || equipped.includes('reactive_overload');
+  const prismDamage = Math.max(0, state.shields.breakShockwaveDamage || 0);
+  const prismRadius = Math.max(0, state.shields.breakShockwaveRadiusPx || 0);
 
-  if (!hasRadiantCorona && !hasWardFlare) return;
+  if (!hasRadiantCorona && !hasWardFlare && prismDamage <= 0) return;
 
   const blindSec = hasRadiantCorona && hasWardFlare ? 2.5 : hasRadiantCorona ? 1.5 : 1.1;
-  const flareRadius = hasRadiantCorona && hasWardFlare ? 54 : 38;
+  const flareRadius = Math.max(
+    hasRadiantCorona && hasWardFlare ? 54 : hasRadiantCorona || hasWardFlare ? 38 : 0,
+    prismDamage > 0 ? prismRadius : 0
+  );
   for (const target of state.enemies) {
     if (target.frame.integrity <= 0 || target.isSubmerged) continue;
     if (target.type === 'town_npc' && target.npcDisposition !== 'feral') continue;
-    if (Math.hypot(target.x - state.x, target.y - state.y) <= flareRadius) {
+    const dist = Math.hypot(target.x - state.x, target.y - state.y);
+    if ((hasRadiantCorona || hasWardFlare) && dist <= flareRadius) {
       applyHardCrowdControl(target, blindSec, 'stun', {
         ctx,
         x: target.x,
@@ -372,6 +384,25 @@ export function triggerEnergyShieldBreakFlare(
         applyDamageToLayers(target.shields, target.armor, target.frame, 14, 'Pulse');
       }
     }
+    if (prismDamage > 0 && dist <= prismRadius) {
+      applyDamageToLayers(target.shields, target.armor, target.frame, prismDamage, 'Pulse');
+    }
+  }
+  if (prismDamage > 0) {
+    state.bladeTrails = state.bladeTrails || [];
+    state.bladeTrails.push({
+      x: state.x,
+      y: state.y,
+      z: state.z,
+      angle: 0,
+      arcSpan: Math.PI * 2,
+      radius: prismRadius,
+      style: 'shockwave',
+      color: '#38bdf8',
+      coreColor: '#e0f2fe',
+      life: 0.24,
+      maxLife: 0.24,
+    });
   }
   ctx?.spawnParticles(
     state.x,
@@ -379,7 +410,11 @@ export function triggerEnergyShieldBreakFlare(
     state.z + 10,
     10,
     '#38bdf8',
-    hasRadiantCorona ? 'CORONA BLIND FLARE!' : 'WARD FLARE!'
+    prismDamage > 0
+      ? `PRISM SHOCKWAVE (${prismDamage} PULSE)!`
+      : hasRadiantCorona
+        ? 'CORONA BLIND FLARE!'
+        : 'WARD FLARE!'
   );
 }
 
@@ -451,72 +486,78 @@ export function applyDamageToLayers(
   // Step 1: Layer 1 Bypass Evaluation (Excalibur BYPASS_LAYER1_SHIELDS or 4.X3 Dimensional Strike)
   if (!options?.bypassShields) {
     if (isAdvancedEnergy) {
-      // Branch A — Pilot or Enemy has an Advanced Energy Shield
-      const maxPool = Math.max(1, shields.maxEnergyPool ?? shields.maxCapacity ?? 1);
-      // Keep energyPool & capacity synchronized if external code mutated capacity/overloaded
+      // Branch A — Class II Energy Shield Redux (Direct Reactor Energy Drain via shieldAbsorptionRatio)
+      const bus = options?.energyBus;
+      const maxEnergy = Math.max(
+        1,
+        bus ? bus.maxEnergy : (shields.maxEnergyPool ?? shields.maxCapacity ?? 1)
+      );
       if (!shields.overloaded && shields.energyPhase === 'cooldown') {
         shields.cooldownTimer = 0;
-        if (shields.capacity >= maxPool) {
-          shields.energyPhase = 'active';
-          shields.rechargeDelay = 0;
-        } else {
-          shields.energyPhase = 'standby';
-          if ((shields.rechargeDelay || 0) <= 0) {
-            shields.rechargeDelay =
-              shields.noDamageRechargeDelaySec ?? BASE_ENERGY_SHIELD_NO_DAMAGE_DELAY_SEC;
-          }
-        }
+        shields.overloadTimer = 0;
+        shields.energyPhase = 'active';
       }
-      const currentPool = Math.max(0, shields.capacity);
-      shields.energyPool = currentPool;
-      shields.maxEnergyPool = maxPool;
+      const availableEnergy = Math.max(0, bus ? bus.energy : shields.capacity);
+      shields.maxEnergyPool = maxEnergy;
+      shields.maxCapacity = maxEnergy;
+      shields.rechargeDelay = 0;
 
-      if (currentPool > 0 && shields.energyPhase !== 'cooldown' && !shields.overloaded) {
-        // Apply flat energy damage reduction (e.g. Aether-Refraction Prism -3)
-        let energyHit = Math.max(1, remaining - (shields.flatEnergyDamageReduction || 0));
-        // Rhomboid Bulwark Array (-20% Blast and Beam damage against Energy Shield Pool)
+      if (availableEnergy > 0 && shields.energyPhase !== 'cooldown' && !shields.overloaded) {
+        let energyHit = remaining;
+        // Rhomboid Bulwark Array (-20% Blast and Beam damage while Class II shield is active)
         if (options?.hasRhomboidBulwark && (damageType === 'Blast' || damageType === 'Beam')) {
           energyHit = Math.max(1, Math.round(energyHit * 0.8));
         }
-        // 2.B3 Barrier Network (-25% Beam, Wave, and Blast while Energy Shield > 50%)
+        // 2.B3 Barrier Network (-25% Beam, Wave, and Blast while Reactor Energy > 50%)
         if (
           options?.hasBarrierNetwork &&
-          currentPool > maxPool * 0.5 &&
+          availableEnergy > maxEnergy * 0.5 &&
           (damageType === 'Beam' || damageType === 'Wave' || damageType === 'Blast')
         ) {
           energyHit = Math.max(1, Math.round(energyHit * 0.75));
         }
 
-        const effectiveDrain = Math.max(1, Math.round(energyHit * compShieldDmgMult));
-        const absorbed = Math.min(currentPool, effectiveDrain);
-        shields.capacity = Math.max(0, currentPool - absorbed);
-        shields.energyPool = shields.capacity;
-        absorbedByShield += Math.min(remaining, absorbed);
-        remaining = Math.max(0, energyHit - absorbed);
-        options?.onEnergyHitAbsorbed?.(absorbed);
+        const ratio = computeShieldAbsorptionRatio(shields.absorptionRatio ?? 0.95, 0);
+        const energyLost = Math.max(1, Math.round(energyHit * compShieldDmgMult * ratio));
 
-        if (shields.capacity <= 0) {
+        if (energyLost >= availableEnergy) {
+          // 0-Energy collapse: absorb partial damage proportional to remaining energy, then trigger Break CD + Power Trip
+          const absorbedFraction = Math.max(0, Math.min(1, availableEnergy / Math.max(1, energyLost)));
+          const absorbedDmg = Math.min(energyHit, Math.round(energyHit * absorbedFraction));
+          if (bus) {
+            bus.drainEnergy(availableEnergy);
+          }
           shields.capacity = 0;
           shields.energyPool = 0;
           shields.energyPhase = 'cooldown';
           shields.overloaded = true;
           shields.rechargeDelay = 0;
-          const baseCd = Math.max(1, Math.floor(maxPool / 50));
-          const cdSec = Math.max(1, baseCd);
+          const cdSec = Math.max(0.5, shields.cooldownDuration ?? shields.breakCooldownBaseSec ?? 2.5);
           shields.cooldownTimer = cdSec;
           shields.overloadTimer = cdSec;
-          spawnParticles?.(10, '#c084fc', 'SHIELD BREAK');
+          absorbedByShield += Math.min(remaining, absorbedDmg);
+          remaining = Math.max(0, energyHit - absorbedDmg);
+          options?.onEnergyHitAbsorbed?.(availableEnergy);
+          bus?.onZeroEnergyBreak();
+          spawnParticles?.(10, '#c084fc', '0E SHIELD BREAK');
           options?.onFlash?.('#c084fc', 0.18, 'shield_break');
           options?.onEnergyShieldBreak?.();
         } else {
-          // Unbroken shield took damage: cancel any active heat_charging & reset modified 10s no-damage countdown
-          interruptEnergyShieldOnDamage(shields, options?.shieldRegenDebuffSec || 0);
-          if (remaining === 0) {
-            const shieldColor = damageType === 'Pulse' ? '#38bdf8' : '#77c7ff';
-            spawnParticles?.(5, shieldColor, '');
-            options?.onFlash?.('#38bdf8', 0.1, 'shield');
-            return { absorbedByShield, stoppedByArmor: false, frameDamage: 0 };
+          // Shield holds: drain Reactor Energy directly, absorb 100% of hit
+          if (bus) {
+            bus.drainEnergy(energyLost);
           }
+          const nextEnergy = Math.max(0, availableEnergy - energyLost);
+          shields.capacity = nextEnergy;
+          shields.energyPool = nextEnergy;
+          shields.energyPhase = 'active';
+          absorbedByShield += remaining;
+          remaining = 0;
+          options?.onEnergyHitAbsorbed?.(energyLost);
+          const shieldColor = damageType === 'Pulse' ? '#38bdf8' : '#77c7ff';
+          spawnParticles?.(5, shieldColor, '');
+          options?.onFlash?.('#38bdf8', 0.1, 'shield');
+          return { absorbedByShield, stoppedByArmor: false, frameDamage: 0 };
         }
       }
     } else {
@@ -609,8 +650,8 @@ export function applyDamageToLayers(
       return { absorbedByShield, stoppedByArmor: false, frameDamage: 0 };
     }
   } else if (isAdvancedEnergy) {
-    // Even if an attack bypasses Layer 1 Shields, taking damage cancels unbroken heat_charging and resets the 10s no-damage timer
-    interruptEnergyShieldOnDamage(shields, options?.shieldRegenDebuffSec || 0);
+    // Class II Redux retires the 10s standby wait; bypassing shields leaves Reactor Energy untouched
+    shields.rechargeDelay = 0;
   }
 
   // 2. ARMOR LAYER (Ablative, Reactive, Hardened, Layered vs 6 Damage Types)
@@ -905,22 +946,44 @@ export function buildPlayerDamageLayerOptions(
       state.isBoosterDashing = false;
       ctx?.say(`GUARD BROKEN (${effStun.toFixed(2)}S STUN)!`);
     },
+    energyBus:
+      state.shields.mode === 'advanced_energy'
+        ? {
+            energy: state.energy ?? 0,
+            maxEnergy: Math.max(1, state.maxEnergy || 100),
+            drainEnergy: (amount: number) => {
+              const nextE = Math.max(0, Number(((state.energy ?? 0) - Math.max(0, amount)).toFixed(2)));
+              state.energy = nextE;
+              if (state.reactorSystem) {
+                state.reactorSystem.energy = nextE;
+                state.reactorSystem.storedEnergy = nextE;
+              }
+              return { depleted: nextE <= 0 };
+            },
+            onZeroEnergyBreak: () => {
+              triggerZeroEnergyCollapse(state, ctx);
+            },
+          }
+        : undefined,
     onEnergyShieldBreak: () => {
       triggerEnergyShieldBreakFlare(state, ctx);
     },
-    onEnergyHitAbsorbed: () => {
-      const heatPerHit = slot3Mod?.heatPerHitAbsorbedDelta ?? 0;
-      if (heatPerHit > 0) {
-        state.heat = Math.min(state.maxHeat, state.heat + heatPerHit);
+    onEnergyHitAbsorbed: (energyDrained: number) => {
+      const heatMult = state.shields.absorbedHitHeatMult ?? 1.0;
+      const baseHeat = Math.max(0, energyDrained) * 0.12;
+      const extraHeat = slot3Mod?.heatPerHitAbsorbedDelta ?? 0;
+      const totalHeat = (baseHeat + extraHeat) * heatMult;
+      if (totalHeat > 0) {
+        state.heat = Math.min(state.maxHeat, state.heat + totalHeat);
       }
-      // VX-10 Eclipse Disc (shield_08_disc / vx10_eclipse_disc): 1.2s Phase Shroud when Energy Pool drops below 35% (12s ICD)
+      // VX-10 Eclipse Disc (shield_08_disc / vx10_eclipse_disc): 1.2s Phase Shroud when Reactor Energy drops below 35% (12s ICD)
       const isEclipseDisc =
         slot3Id.includes('shield_08_disc') || slot3Id.includes('vx10_eclipse_disc');
       state.actionCooldowns = state.actionCooldowns || {};
       if (
         isEclipseDisc &&
-        state.shields.capacity > 0 &&
-        state.shields.capacity < state.shields.maxCapacity * 0.35 &&
+        (state.energy ?? 0) > 0 &&
+        (state.energy ?? 0) < Math.max(1, state.maxEnergy || 100) * 0.35 &&
         (state.actionCooldowns['vx10_eclipse_shroud_cd'] || 0) <= 0
       ) {
         state.darkMatterConcealmentTimer = Math.max(
@@ -941,6 +1004,73 @@ export function buildPlayerDamageLayerOptions(
     },
     onFlash: (color, dur, kind) => triggerEntityFlash(state, color, dur, kind),
     ...overrides,
+  };
+}
+
+/**
+ * Builds Class II Energy Shield Redux `energyBus` and break-shockwave options for an enemy (`CODE_RULES.md §11.4` parity).
+ */
+export function buildEnemyClassIIDamageOptions(
+  enemy: EnemyEntity,
+  state?: OrionState,
+  ctx?: OrionCombatContext
+): Partial<DamageLayerOptions> {
+  if (!isAdvancedEnergyShieldState(enemy.shields)) return {};
+  const maxEnergy = Math.max(1, enemy.maxEnergy ?? enemy.shields.maxCapacity ?? 100);
+  if (enemy.energy === undefined) {
+    enemy.energy = Math.max(0, Math.min(maxEnergy, enemy.shields.capacity ?? maxEnergy));
+  }
+  enemy.maxEnergy = maxEnergy;
+  return {
+    energyBus: {
+      energy: enemy.energy,
+      maxEnergy,
+      drainEnergy: (amount: number) => {
+        const nextE = Math.max(0, Number(((enemy.energy ?? 0) - Math.max(0, amount)).toFixed(2)));
+        enemy.energy = nextE;
+        return { depleted: nextE <= 0 };
+      },
+      onZeroEnergyBreak: () => {
+        enemy.energy = 0;
+        enemy.powerTripTimer = Math.max(enemy.powerTripTimer || 0, ZERO_ENERGY_POWER_TRIP_SEC);
+        enemy.pendingRebootEnergyRatio =
+          enemy.shields.rebootEnergyRatio ?? BASE_ZERO_ENERGY_REBOOT_RATIO;
+        if (enemy.maxHeat !== undefined) {
+          enemy.heat = Math.min(enemy.maxHeat, (enemy.heat || 0) + ZERO_ENERGY_HEAT_SPIKE);
+        }
+      },
+    },
+    onEnergyHitAbsorbed: (energyDrained: number) => {
+      if (enemy.maxHeat !== undefined) {
+        const heatMult = enemy.shields.absorbedHitHeatMult ?? 1.0;
+        enemy.heat = Math.min(enemy.maxHeat, (enemy.heat || 0) + energyDrained * 0.12 * heatMult);
+      }
+    },
+    onEnergyShieldBreak: () => {
+      const dmg = Math.max(0, enemy.shields.breakShockwaveDamage || 0);
+      const rad = Math.max(0, enemy.shields.breakShockwaveRadiusPx || 0);
+      if (dmg > 0 && rad > 0 && state) {
+        if (Math.hypot(state.x - enemy.x, state.y - enemy.y) <= rad) {
+          applyDamageToLayers(
+            state.shields,
+            state.armor,
+            state.frame,
+            dmg,
+            'Pulse',
+            (c, col) => ctx?.spawnParticles(state.x, state.y, state.z + 8, c, col, ''),
+            buildPlayerDamageLayerOptions(state, ctx)
+          );
+        }
+        ctx?.spawnParticles(
+          enemy.x,
+          enemy.y,
+          enemy.z + 10,
+          10,
+          '#38bdf8',
+          `PRISM SHOCKWAVE (${dmg} PULSE)!`
+        );
+      }
+    },
   };
 }
 

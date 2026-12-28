@@ -17,7 +17,7 @@ export const grailWaterItem: ItemWikiDefinition = {
   name: 'Moonstone Grail Flask',
   category: 'consumable',
   description:
-    'Basic Aether Field: Immediately restores broken field and grants 3.0s overload-break immunity. Advanced Energy Shield: Restores +45 Energy Shield Pool and ends active break cooldown.',
+    'Basic Aether Field: Immediately restores broken field and grants 3.0s overload-break immunity. Advanced Energy Shield: Restores +45 Reactor Energy and clears active Break Cooldown.',
   lore: 'Luminescent Moonstone-distilled Grail water from Camelot desynchronization rifts.',
   buyPrice: 35,
   sellPrice: 15,
@@ -32,18 +32,20 @@ export const grailWaterItem: ItemWikiDefinition = {
     state.shields.overloaded = false;
     state.shields.overloadTimer = 0;
     if (state.shields.mode === 'advanced_energy') {
-      const maxPool = state.shields.maxEnergyPool || state.shields.maxCapacity || 100;
-      const wasCooldown = state.shields.energyPhase === 'cooldown';
-      const basePool = wasCooldown
-        ? Math.floor(maxPool * (state.shields.snapRatio ?? 0.3))
-        : state.shields.energyPool ?? state.shields.capacity;
-      const nextPool = Math.min(maxPool, basePool + 45);
-      state.shields.energyPool = nextPool;
-      state.shields.capacity = nextPool;
+      const maxE = Math.max(1, state.maxEnergy || 100);
+      state.energy = Math.min(maxE, (state.energy ?? 0) + 45);
+      if (state.reactorSystem) {
+        state.reactorSystem.energy = state.energy;
+        state.reactorSystem.storedEnergy = state.energy;
+      }
       state.shields.cooldownTimer = 0;
-      state.shields.energyPhase = nextPool >= maxPool ? 'active' : 'heat_charging';
+      state.shields.energyPhase = 'active';
+      state.shields.capacity = state.energy;
+      state.shields.energyPool = state.energy;
+      state.shields.maxCapacity = maxE;
+      state.shields.maxEnergyPool = maxE;
       ctx.sound.playHeal();
-      ctx.say('MOONSTONE FLASK: +45 ENERGY SHIELD & COOLDOWN CLEARED');
+      ctx.say('MOONSTONE FLASK: +45 REACTOR ENERGY & COOLDOWN CLEARED');
     } else {
       state.shields.basicBroken = false;
       state.shields.basicOverloadImmuneTimer = Math.max(

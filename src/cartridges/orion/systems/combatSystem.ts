@@ -33,10 +33,9 @@ import { updateBladeTrails } from './renderSystem';
 import { cycleTargetLock, triggerEntityFlash } from './combat/combatHelpers';
 import { applyDamageToLayers, resolveEnemyMeleeAttacks } from './combat/damageSystem';
 import {
-  BASE_ENERGY_SHIELD_NO_DAMAGE_DELAY_SEC,
-  computeEnergyShieldNoDamageDelaySec,
   isAdvancedEnergyShieldState,
   tickAdvancedEnergyShield,
+  tickEnemyEnergyAndShield,
 } from './combat/energyShieldLogic';
 import { executeBasicAttackShot, firePrimarySalvoShot } from './combat/projectileSystem';
 import {
@@ -575,54 +574,28 @@ export function updateCombat(
     ctx.spawnParticles(state.x, state.y, state.z + 10, 8, '#fb923c', 'OVERCLOCK GUARD (-25 HEAT)');
   }
 
-  // ─── v2.1 / v2.1.1 Three-Class Shield Frame Tick (§6.2 & v2.1.1 §1.2) ──────
-  // 1. Advanced Energy Shield Tick (Slot 3 Aux Projector — Broken Cooldown OR Modified 10s No-Damage Window -> Heat Charging)
+  // ─── Class II Energy Shield Redux / Three-Class Shield Frame Tick ──────────
+  // 1. Class II Energy Shield Tick (Slot 3 Aux Projector — Reactor-Coupled; Break Cooldown only)
   if (state.shields.mode === 'advanced_energy') {
     const slot3Id = state.equipmentSlots?.slot3 || '';
-    // Keep live Thermal Siphon (Heat >= 50) no-damage delay modifier synchronized dynamically
-    if (equipped.includes('thermal_siphon') && slot3Id) {
-      const hwStats = resolveEquippedHardwareStats(state);
-      const eModProf = getWeaponGemCombatModifiers(state, slot3Id).modificationProfile;
-      state.shields.noDamageRechargeDelaySec = computeEnergyShieldNoDamageDelaySec({
-        componentChargeRateMult: eModProf?.chargeRateMultiplier || 1.0,
-        hardwareRechargeRateMult: hwStats.shieldRechargeRateMult,
-        hardwareRechargeDelayMult: hwStats.shieldRechargeDelayMult,
-        hasEmpoweredWard:
-          equipped.includes('empowered_ward') || equipped.includes('overclocked_ward'),
-        hasThermalSiphonHot: state.heat >= 50,
-        hasMediumArmorDelayPenalty: equipped.includes('tree1_medium_armor'),
-        hasRadiantWardFlarePenalty: equipped.includes('radiant_ward_flare'),
-      });
+    const tickRes = tickAdvancedEnergyShield(state.shields, dt);
+    const maxE = Math.max(1, state.maxEnergy || 100);
+    state.shields.maxCapacity = maxE;
+    state.shields.maxEnergyPool = maxE;
+    if (state.shields.overloaded || state.shields.energyPhase === 'cooldown') {
+      state.shields.capacity = 0;
+      state.shields.energyPool = 0;
+    } else {
+      state.shields.capacity = state.energy ?? maxE;
+      state.shields.energyPool = state.energy ?? maxE;
     }
-
-    // Reactor Overheat Lockout Rule (§3.2): pauses charging when Reactor hits 100% Heat until Heat drops below 80%
-    if (state.heat >= state.maxHeat) {
-      state.actionCooldowns['eshield_overheat_pause'] = 1;
-    } else if (state.heat < state.maxHeat * 0.8) {
-      state.actionCooldowns['eshield_overheat_pause'] = 0;
-    }
-    const isOverheatPaused = (state.actionCooldowns['eshield_overheat_pause'] || 0) > 0;
-    const zeroHeatCharge =
-      equipped.includes('unfaltering') ||
-      equipped.includes('hardening_light') ||
-      (equipped.includes('infinite_wellspring') && state.energy > state.maxEnergy * 0.25);
-
-    const tickRes = tickAdvancedEnergyShield(state.shields, dt, {
-      overheatPaused: isOverheatPaused,
-      zeroHeatCharge,
-      fallbackChargeRatePerSec: 12,
-      fallbackNoDamageDelaySec: BASE_ENERGY_SHIELD_NO_DAMAGE_DELAY_SEC,
-    });
 
     if (tickRes.snappedOnline) {
-      // CL-150 Ward Mote (shield_07_mote / cl150_ward_mote): cleanses 1 active DoT / restriction on post-cooldown snap
+      // CL-150 Ward Mote (shield_07_mote / cl150_ward_mote): cleanses 1 active DoT / restriction on reboot
       if (slot3Id.includes('shield_07_mote') || slot3Id.includes('cl150_ward_mote')) {
         state.recoilRestrictionTimer = 0;
       }
       triggerEntityFlash(state, '#38bdf8', 0.12, 'shield');
-    }
-    if (tickRes.heatAdded > 0) {
-      state.heat = Math.min(state.maxHeat, state.heat + tickRes.heatAdded);
     }
   } else {
     // 2. Basic Aether Field Tick (Default When Slot 3 Has No Advanced Energy Shield)
@@ -740,14 +713,11 @@ export function updateCombat(
     }
   }
 
-  // 4. Enemy Layer 1 Shield Tick (Unified Unification Law: identical broken-or-10s-no-damage state machine as pilot)
+  // 4. Enemy Layer 1 Shield & Reactor Energy Tick (CODE_RULES.md §11.4 player/enemy parity)
   for (const e of state.enemies) {
     if (e.frame.integrity <= 0) continue;
-    if (isAdvancedEnergyShieldState(e.shields) && e.shields.maxCapacity > 0) {
-      tickAdvancedEnergyShield(e.shields, dt, {
-        fallbackChargeRatePerSec: 10,
-        fallbackNoDamageDelaySec: BASE_ENERGY_SHIELD_NO_DAMAGE_DELAY_SEC,
-      });
+    if (isAdvancedEnergyShieldState(e.shields) && (e.maxEnergy ?? e.shields.maxCapacity) > 0) {
+      tickEnemyEnergyAndShield(e, dt);
     }
   }
 

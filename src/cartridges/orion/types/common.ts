@@ -87,8 +87,22 @@ export interface ShieldState {
   heatPerShieldRatio?: number;
   /** Instant post-cooldown snap ratio (default 0.30; +0.05 from Capacitance Coil or Titanite; 0.50 from 2.V1) */
   snapRatio?: number;
-  /** Flat reduction subtracted before draining energyPool (e.g. +4 from wmod_eshield_aether_prism) */
+  /** Flat reduction subtracted before draining energyPool (legacy Class II field; kept optional for compat) */
   flatEnergyDamageReduction?: number;
+  /** Class II Redux: Reactor Energy lost per 1 point of incoming damage (`0.62`–`0.95` base, clamped `[0.35, 1.50]`) */
+  absorptionRatio?: number;
+  /** Class II Redux: Base break cooldown duration in seconds before modifiers (`Mote 2.5s`, `Disc 2.0s`, `Corona 3.0s`, `Rhom 4.0s`) */
+  breakCooldownBaseSec?: number;
+  /** Class II Redux: Fraction of `maxEnergy` restored on emergency reboot after a `0E` power trip (`0.15` base; `0.25` with Flash-Reboot Capacitor) */
+  rebootEnergyRatio?: number;
+  /** Class II Redux: Multiplier applied to Reactor Heat generated per absorbed hit (`1.0` base; `0.70` with Cryo-Insulated Charge Baffle) */
+  absorbedHitHeatMult?: number;
+  /** Class II Redux: Break shockwave Pulse damage (BCU) triggered when a Class II shield collapses (`18` with Refractive Aether Prism) */
+  breakShockwaveDamage?: number;
+  /** Class II Redux: Break shockwave radius in px (`36` with Refractive Aether Prism) */
+  breakShockwaveRadiusPx?: number;
+  /** Class II Redux: Pending Reactor Energy emergency reboot ratio queued during `0.45s` `powerTripTimer` */
+  pendingRebootEnergyRatio?: number;
 
   // --- Class III: Physical Shield Active Guard (Active while holding Action 4 Mode A) ---
   /** Flat post-modifier damage subtracted while actively blocking within the frontal guard cone */

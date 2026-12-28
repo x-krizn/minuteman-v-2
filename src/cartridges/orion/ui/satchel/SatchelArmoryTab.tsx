@@ -5,6 +5,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { soundSystem } from '../../../../engine/core/soundSystem';
+import { dispatchPickupToast } from '../../systems/stateStore';
 import {
   canForgeExteriorArmorPiece,
   EXTERIOR_ARMOR_BY_ID,
@@ -277,6 +278,9 @@ export const SatchelArmoryTab: React.FC<SatchelArmoryTabProps> = ({
     say: (txt: string) => {
       state.toastText = txt;
       state.toastTimer = 2.8;
+    },
+    onToast: (toast: Parameters<typeof dispatchPickupToast>[1]) => {
+      dispatchPickupToast(state, toast);
     },
   };
 

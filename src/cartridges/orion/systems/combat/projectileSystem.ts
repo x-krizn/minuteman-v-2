@@ -64,6 +64,7 @@ import {
 import {
   applyDamageToLayers,
   applyHardCrowdControl,
+  buildEnemyClassIIDamageOptions,
   buildPlayerDamageLayerOptions,
   computeCappedPlayerNonGuardDamageMultiplier,
   PERFECT_BLOCK_WINDOW_SEC,
@@ -763,6 +764,7 @@ export function executeBasicAttackShot(
         },
         onFlash: (color: string, dur: number, kind: string) =>
           triggerEntityFlash(e, color, dur, kind),
+        ...buildEnemyClassIIDamageOptions(e, state, ctx),
       };
       if (
         !hasBypassLayer1Shields &&
@@ -1061,6 +1063,7 @@ export function executeBasicAttackShot(
                   durShredMultiplier: durShredMult,
                   shieldDamageMultiplier: shieldDmgMult,
                   maxFrameDamageCap: resolveEnemyPerHitIntegrityCap(e),
+                  ...buildEnemyClassIIDamageOptions(e, state, ctx),
                 }
               );
             }
@@ -1408,6 +1411,7 @@ export function executeBasicAttackShot(
                       durShredMultiplier: durShredMult,
                       shieldDamageMultiplier: shieldDmgMult,
                       maxFrameDamageCap: resolveEnemyPerHitIntegrityCap(e),
+                      ...buildEnemyClassIIDamageOptions(e, state, ctx),
                     }
                   );
                 }
@@ -1756,6 +1760,7 @@ export function updateProjectiles(
               maxFrameDamageCap: resolveEnemyPerHitIntegrityCap(e),
               activePhysicalGuard: enemyLoadoutProf.activeFrontalPhysicalGuard,
               physicalGuardMultiplier: 1.0,
+              ...buildEnemyClassIIDamageOptions(e, state, ctx),
               defenderStability: eProf.stability,
               incomingImpulseJ: impulseJ,
               hasBarrierNetwork: enemyLoadoutProf.hasBarrierNetwork,

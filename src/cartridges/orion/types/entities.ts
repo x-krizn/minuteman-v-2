@@ -93,6 +93,20 @@ export interface EnemyEntity {
   shields: ShieldState;
   armor: ArmorState;
   frame: FrameState;
+  /** Optional enemy Reactor Energy pool for Class II Energy Shield parity (`CODE_RULES.md §11.4`). */
+  energy?: number;
+  /** Optional enemy maximum Reactor Energy capacity. */
+  maxEnergy?: number;
+  /** Optional enemy passive Reactor Energy generation per second. */
+  energyRegenPerSec?: number;
+  /** Optional enemy `0E` power-trip lockout timer in seconds (`0.45s`). */
+  powerTripTimer?: number;
+  /** Optional queued emergency reboot ratio (`0.15` base, `0.25` with Flash-Reboot Capacitor) applied when `powerTripTimer` ends. */
+  pendingRebootEnergyRatio?: number;
+  /** Optional enemy Reactor Heat value for thermal coupling parity. */
+  heat?: number;
+  /** Optional enemy maximum Reactor Heat capacity. */
+  maxHeat?: number;
   dir: OrionDir;
   speed: number;
   damage: number;

@@ -97,6 +97,12 @@ import {
   HighResMechDollCanvas,
   SpriteCanvasIcon,
 } from './SatchelCanvases';
+import {
+  formatWeaponDamageLine,
+  getWeaponDisplayIdentity,
+} from '../../systems/combat/weaponDisplayFormatters';
+import { EquippedSwapSummary } from './EquippedSwapSummary';
+import { LoadoutWeaponIndicators } from './LoadoutWeaponIndicators';
 
 /**
  * Renders structured numeric stats, damage/armor values, types, increases, and decreases for any Weapon or Auxiliary.
@@ -154,12 +160,10 @@ export const WeaponStatReadout: React.FC<{
   }
 
   if (isAdvEnergyShield) {
-    const pool = w.baseEnergyShieldPool ?? w.passiveShieldBonus ?? 0;
-    const chgRate = w.energyChargeRatePerSec ?? 15;
-    const brkCd = Math.max(1, Math.floor(pool / 50));
-    const heatRatio = w.energyHeatEfficiencyRatio ?? 4;
+    const ratio = w.shieldAbsorptionRatio ?? 0.95;
+    const brkCd = w.shieldBreakCooldownSec ?? 2.5;
     incBadges.push(
-      `+${pool} ESHD POOL · ${chgRate}/s CHG · ${brkCd}s BRK CD · ${heatRatio}:1 HEAT RATIO`
+      `${ratio.toFixed(2)}× RATIO · ${brkCd.toFixed(1)}s BRK CD · 15% REBOOT`
     );
   } else if (isPhysShield) {
     if (w.activeGuardDisruption) {
@@ -686,7 +690,95 @@ export const SatchelLoadoutTab: React.FC<SatchelLoadoutTabProps> = ({
     badgeText?: string;
     linkBadgeText?: string | null;
     linkSuspendedText?: string | null;
+    weaponMode?: boolean;
+    damageLine?: string;
   }) => {
+    if (config.weaponMode) {
+      return (
+        <div
+          key={config.slot}
+          role="button"
+          tabIndex={0}
+          data-menu-focusable="true"
+          onClick={() => {
+            soundSystem.playSelect();
+            setContextMenuSlot(config.slot);
+          }}
+          className="px-2.5 py-2 hover:bg-[#1e293b]/70 transition-colors cursor-pointer flex items-center gap-2.5"
+        >
+          <HighResEquipmentArtCanvas
+            state={state}
+            itemIdOrName={config.itemId}
+            slotHint={config.slot}
+            sizeClass="w-10 h-10 shrink-0"
+          />
+          <div className="min-w-0 flex-1 space-y-0.5">
+            {/* Line 1: Slot Title + Identity/Grip + Right-Aligned Mod Boxes, Gem Sockets, PWR */}
+            <div className="flex items-center justify-between gap-2 min-w-0 h-4">
+              <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                <span
+                  className="text-[9px] font-bold tracking-wide shrink-0"
+                  style={{ color: config.accentColor }}
+                >
+                  {config.title}
+                </span>
+                <span className="font-bold text-[11px] text-[#f8fafc] truncate">
+                  {config.itemName}
+                </span>
+                {config.badgeText && (
+                  <span className="text-[9px] text-[#fde047] font-mono shrink-0">
+                    · {config.badgeText}
+                  </span>
+                )}
+              </div>
+              <LoadoutWeaponIndicators state={state} weaponId={config.itemId} />
+            </div>
+
+            {/* Line 2: Damage / Shield / Link Readout + Right-Aligned WT & Swap */}
+            <div className="flex items-center justify-between gap-2 min-w-0 h-4">
+              <span className="text-[9px] text-[#cbd5e1] truncate min-w-0 flex-1">
+                {config.damageLine || config.subtitle}
+              </span>
+              <div className="flex items-center gap-2 shrink-0">
+                <span className="text-[9px] font-mono tabular-nums font-bold text-[#ffd27d] w-12 text-right">
+                  {config.wtLabel}
+                </span>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    soundSystem.playSelect();
+                    setPreviewCandidateId(config.itemId);
+                    openSlotEditor(config.slot);
+                  }}
+                  className="px-2 py-0.5 bg-[#172554] hover:bg-[#1e3a8a] text-[#fde047] border border-[#38bdf8]/50 rounded-xs text-[9px] font-bold cursor-pointer leading-none"
+                >
+                  Swap
+                </button>
+              </div>
+            </div>
+
+            {/* Line 3: Fixed Reserved Height for Native Ergonomic Link Badges */}
+            <div className="h-4 flex items-center gap-1 min-w-0">
+              {config.linkBadgeText ? (
+                <span className="inline-block max-w-full truncate px-1.5 py-px rounded-xs bg-[#042f2e]/90 border border-[#14b8a6]/60 text-[9px] font-mono font-bold tracking-wide text-[#5eead4] leading-tight">
+                  {config.linkBadgeText}
+                </span>
+              ) : config.linkSuspendedText ? (
+                <span className="inline-block max-w-full truncate px-1.5 py-px rounded-xs bg-[#0f172a] border border-[#334155] text-[9px] font-mono font-semibold text-[#94a3b8] leading-tight">
+                  {config.linkSuspendedText}
+                </span>
+              ) : (
+                <span className="text-[9px] text-transparent select-none" aria-hidden="true">
+                  &nbsp;
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
     return (
       <div
         key={config.slot}
@@ -731,14 +823,14 @@ export const SatchelLoadoutTab: React.FC<SatchelLoadoutTabProps> = ({
             </div>
             {config.linkBadgeText && (
               <div className="mt-0.5 flex items-center gap-1 min-w-0">
-                <span className="inline-block max-w-full truncate px-1.5 py-0.5 rounded-xs bg-[#042f2e]/90 border border-[#14b8a6]/60 text-[8.5px] font-mono font-bold tracking-wide text-[#5eead4]">
+                <span className="inline-block max-w-full truncate px-1.5 py-0.5 rounded-xs bg-[#042f2e]/90 border border-[#14b8a6]/60 text-[9px] font-mono font-bold tracking-wide text-[#5eead4]">
                   {config.linkBadgeText}
                 </span>
               </div>
             )}
             {!config.linkBadgeText && config.linkSuspendedText && (
               <div className="mt-0.5 flex items-center gap-1 min-w-0">
-                <span className="inline-block max-w-full truncate px-1.5 py-0.5 rounded-xs bg-[#0f172a] border border-[#334155] text-[8.5px] font-mono font-semibold text-[#64748b]">
+                <span className="inline-block max-w-full truncate px-1.5 py-0.5 rounded-xs bg-[#0f172a] border border-[#334155] text-[9px] font-mono font-semibold text-[#94a3b8]">
                   {config.linkSuspendedText}
                 </span>
               </div>
@@ -1177,6 +1269,9 @@ export const SatchelLoadoutTab: React.FC<SatchelLoadoutTabProps> = ({
               </select>
             </div>
           </div>
+
+          {/* 3-Line Equipped Comparison Strip Directly Beneath Class Select */}
+          <EquippedSwapSummary state={state} equippedWeaponId={currentId} />
 
           {/* Focused Preview Banner for Highlighted Weapon */}
           {inspectedWeapon && (
@@ -2025,44 +2120,48 @@ export const SatchelLoadoutTab: React.FC<SatchelLoadoutTabProps> = ({
                   : gyroStatus.badgeLabel
                 : nativeLinks.slot1.badgeLabel;
 
+              const mainIdentity = getWeaponDisplayIdentity(slot1Id, state);
+              const sideIdentity = getWeaponDisplayIdentity(slot2Id, state);
+              const auxIdentity = getWeaponDisplayIdentity(slot3Id, state);
+
               return (
                 <>
                   {renderCompactSlotRow({
                     slot: 'slot1',
+                    weaponMode: true,
                     title: 'MAIN HAND [R]',
                     itemId: slot1Id,
-                    itemName: getEquipmentDisplayName(slot1Id, state),
-                    subtitle: mainWeapon
-                      ? mainIsLauncher
-                        ? `${getWeaponSubtypeInfo(mainWeapon.id).subtype} · Dorsal Mount · ${mainWeapon.damagePerShot} DMG`
-                        : `${getWeaponSubtypeInfo(mainWeapon.id).subtype} · ${mainWeapon.damagePerShot} DMG`
-                      : 'Primary Weapon',
+                    itemName: mainIdentity
+                      ? mainIdentity.identityWithGripLine
+                      : getEquipmentDisplayName(slot1Id, state),
+                    subtitle: 'Primary Weapon',
+                    damageLine: formatWeaponDamageLine(slot1Id, state),
                     wtLabel: `${getWeaponInstanceEquipWeight(slot1Id, state)} WT`,
                     accentColor: '#fde047',
                     badgeText: mainIsLauncher
                       ? 'DORSAL'
                       : gyroStatus.activeIn1HGrip
                         ? '1H [MD-2.4]'
-                        : mainGrip.toUpperCase(),
+                        : undefined,
                     linkBadgeText: mainLinkBadge,
                   })}
 
                   {renderCompactSlotRow({
                     slot: 'slot2',
+                    weaponMode: true,
                     title: 'SIDE HAND [L]',
                     itemId: slot2Id,
-                    itemName: sideWeapon
-                      ? getEquipmentDisplayName(slot2Id, state)
+                    itemName: sideIdentity
+                      ? sideIdentity.identityWithGripLine
                       : mainGrip === '2h'
                         ? `${getEquipmentDisplayName(slot1Id, state)} (2H Grip)`
                         : 'Empty Off-Hand',
-                    subtitle: sideWeapon
-                      ? sideIsLauncher
-                        ? `${getWeaponSubtypeInfo(sideWeapon.id).subtype} · Dorsal Mount`
-                        : mainGrip === '2h'
-                          ? `${getWeaponSubtypeInfo(sideWeapon.id).subtype} · Holstered while 2H`
-                          : `${getWeaponSubtypeInfo(sideWeapon.id).subtype}`
-                      : 'Two-Handing Main Weapon',
+                    subtitle: 'Two-Handing Main Weapon',
+                    damageLine: sideWeapon
+                      ? formatWeaponDamageLine(slot2Id, state)
+                      : mainGrip === '2h'
+                        ? 'Two-Handing Main Weapon'
+                        : '—',
                     wtLabel:
                       slot2Id && slot2Id !== slot1Id
                         ? `${getWeaponInstanceEquipWeight(slot2Id, state)} WT`
@@ -2073,7 +2172,7 @@ export const SatchelLoadoutTab: React.FC<SatchelLoadoutTabProps> = ({
                         ? 'DORSAL'
                         : mainGrip === '2h'
                           ? 'HOLSTERED'
-                          : 'ACTIVE'
+                          : undefined
                       : '2H',
                     linkBadgeText: nativeLinks.slot2.badgeLabel,
                     linkSuspendedText: nativeLinks.slot2.suspendedByHolster
@@ -2083,18 +2182,24 @@ export const SatchelLoadoutTab: React.FC<SatchelLoadoutTabProps> = ({
 
                   {renderCompactSlotRow({
                     slot: 'slot3',
-                    title: 'AUXILIARY [BACK]',
+                    weaponMode: true,
+                    title: 'AUX [BACK]',
                     itemId: slot3Id,
-                    itemName: auxWeapon ? auxWeapon.name : 'Empty Back Mount',
-                    subtitle: auxWeapon
-                      ? `${getWeaponSubtypeInfo(auxWeapon.id).subtype} · Dorsal Mount (50% WT)`
+                    itemName: auxIdentity
+                      ? auxIdentity.identityWithGripLine
+                      : auxWeapon
+                        ? auxWeapon.name
+                        : 'Empty Back Mount',
+                    subtitle: 'Carrier / Launcher / Catalyst',
+                    damageLine: auxWeapon
+                      ? formatWeaponDamageLine(slot3Id, state)
                       : 'Carrier / Launcher / Catalyst',
                     wtLabel:
                       slot3Id && slot3Id !== slot1Id && slot3Id !== slot2Id
                         ? `${Math.round(getWeaponInstanceEquipWeight(slot3Id, state) * 0.5)} WT`
                         : '0 WT',
                     accentColor: '#c084fc',
-                    badgeText: eq.auxActive ? 'ACTIVE' : 'BACK [L]',
+                    badgeText: eq.auxActive ? 'ACTIVE' : undefined,
                     linkBadgeText: slot3FeedLabel,
                   })}
                 </>

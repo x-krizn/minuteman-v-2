@@ -32,11 +32,11 @@ export const BP_ARMOR_CAMELOT_KNIGHT: ItemWikiDefinition = {
     anchor: 'bottom-center',
   },
   onCollect: (state, ctx) => {
-    unlockArmorBlueprint(state, 'bp_armor_camelot_knight');
+    unlockArmorBlueprint(state, 'bp_armor_camelot_knight', ctx.onToast);
     ctx.say('BLUEPRINT UNLOCKED: CAMELOT KNIGHT ERRANT SET');
   },
   onUse: (state, ctx) => {
-    unlockArmorBlueprint(state, 'bp_armor_camelot_knight');
+    unlockArmorBlueprint(state, 'bp_armor_camelot_knight', ctx.onToast);
     ctx.say('SCHEMATIC REGISTERED AT CYCLOPEAN DWARF FORGE');
     return false;
   },
@@ -62,11 +62,11 @@ export const BP_ARMOR_NOVARIN_OUTRIDER: ItemWikiDefinition = {
     anchor: 'bottom-center',
   },
   onCollect: (state, ctx) => {
-    unlockArmorBlueprint(state, 'bp_armor_novarin_outrider');
+    unlockArmorBlueprint(state, 'bp_armor_novarin_outrider', ctx.onToast);
     ctx.say('BLUEPRINT UNLOCKED: NOVARIN STEPPE OUTRIDER SET');
   },
   onUse: (state, ctx) => {
-    unlockArmorBlueprint(state, 'bp_armor_novarin_outrider');
+    unlockArmorBlueprint(state, 'bp_armor_novarin_outrider', ctx.onToast);
     ctx.say('SCHEMATIC REGISTERED AT CYCLOPEAN DWARF FORGE');
     return false;
   },
@@ -92,11 +92,11 @@ export const BP_ARMOR_NOVARIN_KESHIG: ItemWikiDefinition = {
     anchor: 'bottom-center',
   },
   onCollect: (state, ctx) => {
-    unlockArmorBlueprint(state, 'bp_armor_novarin_keshig');
+    unlockArmorBlueprint(state, 'bp_armor_novarin_keshig', ctx.onToast);
     ctx.say('BLUEPRINT UNLOCKED: NOVARIN ROYAL KESHIG SET');
   },
   onUse: (state, ctx) => {
-    unlockArmorBlueprint(state, 'bp_armor_novarin_keshig');
+    unlockArmorBlueprint(state, 'bp_armor_novarin_keshig', ctx.onToast);
     ctx.say('SCHEMATIC REGISTERED AT CYCLOPEAN DWARF FORGE');
     return false;
   },
@@ -122,11 +122,11 @@ export const BP_ARMOR_NOVARIN_TARKHAN: ItemWikiDefinition = {
     anchor: 'bottom-center',
   },
   onCollect: (state, ctx) => {
-    unlockArmorBlueprint(state, 'bp_armor_novarin_tarkhan');
+    unlockArmorBlueprint(state, 'bp_armor_novarin_tarkhan', ctx.onToast);
     ctx.say('BLUEPRINT UNLOCKED: NOVARIN IRON TARKHAN SET');
   },
   onUse: (state, ctx) => {
-    unlockArmorBlueprint(state, 'bp_armor_novarin_tarkhan');
+    unlockArmorBlueprint(state, 'bp_armor_novarin_tarkhan', ctx.onToast);
     ctx.say('SCHEMATIC REGISTERED AT CYCLOPEAN DWARF FORGE');
     return false;
   },

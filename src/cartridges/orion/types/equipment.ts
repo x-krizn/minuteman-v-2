@@ -400,6 +400,18 @@ export interface WeaponComponentStatModifiers {
   chargeRateMultDelta?: number;
   flatEnergyReductionDelta?: number;
   heatPerHitAbsorbedDelta?: number;
+  /** Class II Redux: Delta applied to `shieldAbsorptionRatio` (negative = more efficient, e.g. `-0.08` from Capacitance Coil) */
+  shieldAbsorptionRatioDelta?: number;
+  /** Class II Redux: Fractional multiplier delta applied to Break Cooldown duration (e.g. `-0.15` = `-15%`) */
+  breakCooldownMultDelta?: number;
+  /** Class II Redux: Delta added to `0E` emergency reboot ratio (e.g. `+0.10` raises `15% → 25%`) */
+  rebootEnergyRatioDelta?: number;
+  /** Class II Redux: Fractional multiplier delta applied to absorbed-hit Reactor Heat (e.g. `-0.30` = `-30%`) */
+  absorbedHitHeatMultDelta?: number;
+  /** Class II Redux: Break shockwave Pulse damage (BCU) triggered when a Class II shield collapses */
+  breakShockwaveDamage?: number;
+  /** Class II Redux: Break shockwave radius in px */
+  breakShockwaveRadiusPx?: number;
   internalAmmoDelta?: number;
   projectileVelocityMultDelta?: number;
   upkeepMultDelta?: number;
@@ -1100,11 +1112,15 @@ export interface WeaponDefinition {
     rating: number;
     threshold: number;
   };
-  /** Base Advanced Energy Shield Pool (90..185 HP) when equipped in slot3 (Aux) */
+  /** Legacy Energy Shield Pool (retired for Class II Redux; kept optional for compat) */
   baseEnergyShieldPool?: number;
-  /** Base recharge rate (shield points per second, 14..20/s) during 'heat_charging' (30% -> 100%) */
+  /** Class II Redux: Reactor Energy lost per 1 point of incoming damage (`0.62`–`0.95` base; lower = better efficiency) */
+  shieldAbsorptionRatio?: number;
+  /** Class II Redux: Base Break Cooldown duration in seconds after a `0E` collapse (`Mote 2.5s`, `Disc 2.0s`, `Corona 3.0s`, `Rhom 4.0s`) */
+  shieldBreakCooldownSec?: number;
+  /** Base recharge rate (legacy field; kept optional for compat) */
   energyChargeRatePerSec?: number;
-  /** Heat-to-shield recharge ratio for this projector (default 4 = 4:1; VX-10 = 5 = 5:1) */
+  /** Heat-to-shield recharge ratio (legacy field; kept optional for compat) */
   energyHeatEfficiencyRatio?: number;
   /** Passive Shield Capacity bonus when equipped (e.g. Energy Shield base pool or hardware bonus) */
   passiveShieldBonus?: number;
@@ -1173,6 +1189,27 @@ export interface WeaponDefinition {
 }
 
 /**
+ * Pure descriptor for a HUD pickup toast emitted by a `database/` helper so the calling `systems/` or `ui/` layer executes it without coupling data modules to `stateStore`.
+ */
+export interface PickupToastDescriptor {
+  kind: 'new_item' | 'gem';
+  itemKey: string;
+  displayName: string;
+  count: number;
+  accentColor?: string;
+}
+
+/**
+ * Pure descriptor returned by `ItemWikiDefinition.onCollect` when collecting an item grants an inventory stack or emits HUD toasts, keeping `database/items/` free of `stateStore` mutations.
+ */
+export interface ItemCollectDescriptor {
+  grantItemId?: string;
+  grantCount?: number;
+  grantName?: string;
+  toasts?: PickupToastDescriptor[];
+}
+
+/**
  * Item Definition.
  */
 export interface ItemWikiDefinition {
@@ -1189,6 +1226,6 @@ export interface ItemWikiDefinition {
   /** Optional embedded Base64 PNG or spritesheet icon for world pickups and satchel UI */
   iconSprite?: Base64SpriteConfig;
   /** Optional custom callback when collected from a world pickup */
-  onCollect?: (state: OrionState, ctx: OrionExecutionContext) => void;
+  onCollect?: (state: OrionState, ctx: OrionExecutionContext) => ItemCollectDescriptor | void;
   onUse?: (state: OrionState, ctx: OrionExecutionContext) => boolean;
 }

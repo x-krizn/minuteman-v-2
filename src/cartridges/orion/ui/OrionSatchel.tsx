@@ -21,6 +21,7 @@ import {
   subscribeOrionGraphicsSettings,
   subscribeOrionStateChange,
 } from '../systems';
+import { dispatchPickupToast } from '../systems/stateStore';
 import {
   EditableLoadoutSlot,
   EquipmentInventoryCategory,
@@ -123,6 +124,7 @@ export const OrionSatchel: React.FC<OrionSatchelProps> = ({ onResume }) => {
         state.toastTimer = 2.5;
       },
       sound: soundSystem,
+      onToast: (toast) => dispatchPickupToast(state, toast),
     });
 
     if (used) {

@@ -23,6 +23,7 @@ import {
   flushPilotPlaytime,
   handleCombatInput,
   handleWorldRoomTransition,
+  initializeWorldAtlases,
   loadPilotFromRoster,
   loadPilotRoster,
   ORION_TUTORIAL_ROOMS,
@@ -56,6 +57,7 @@ export function createOrionCartridge(): Cartridge {
   const rooms: Record<string, string[]> = { ...ORION_TUTORIAL_ROOMS };
   const state: OrionState = createInitialOrionState();
 
+  initializeWorldAtlases();
   syncRoomHierarchyState(state);
   syncStateGates(state);
   setOrionRoomsRef(rooms);
@@ -90,6 +92,7 @@ export function createOrionCartridge(): Cartridge {
       state.spawnGraceTimer = 3.0;
       resetPilotPlaytimeClock(state);
       titleMenuBootGuard = 0.35;
+      initializeWorldAtlases();
       syncRoomHierarchyState(state);
       syncStateGates(state);
       spawnRoomEnemies(rooms, state);

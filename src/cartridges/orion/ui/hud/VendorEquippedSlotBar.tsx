@@ -241,7 +241,12 @@ export const VendorEquippedSlotBar: React.FC<VendorEquippedSlotBarProps> = ({
                 </span>
               )}
             </div>
-            <LoadoutWeaponIndicators state={state} weaponId={itemId} />
+            <div className="flex items-center gap-1.5 shrink-0">
+              <LoadoutWeaponIndicators state={state} weaponId={itemId} />
+              <span className="w-11 text-right text-[9px] font-mono font-bold text-[#64748b] shrink-0 whitespace-nowrap">
+                {itemId ? 'BASE' : ''}
+              </span>
+            </div>
           </div>
 
           {/* Line 2: Damage / Shield / Link Readout + Right-Aligned WT */}
@@ -249,9 +254,17 @@ export const VendorEquippedSlotBar: React.FC<VendorEquippedSlotBarProps> = ({
             <span className="text-[9px] text-[#cbd5e1] truncate min-w-0 flex-1">
               {damageLine}
             </span>
-            <span className="text-[9px] font-mono tabular-nums font-bold text-[#ffd27d] w-12 text-right shrink-0">
-              {wtLabel}
-            </span>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <span className="text-[9px] font-mono tabular-nums font-bold text-[#ffd27d] w-12 text-right whitespace-nowrap">
+                {wtLabel}
+              </span>
+              <span className="w-9 text-right text-[9px] font-mono text-[#64748b] whitespace-nowrap">
+                {itemId ? '—' : ''}
+              </span>
+              <span className="w-[116px] text-right text-[9px] font-mono font-bold text-[#64748b] shrink-0 whitespace-nowrap">
+                EQUIPPED
+              </span>
+            </div>
           </div>
 
           {/* Line 3: Fixed Reserved Height for Native Ergonomic Link Badges */}

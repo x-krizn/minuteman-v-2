@@ -1501,10 +1501,10 @@ describe('Bog Opening Sequence, Poe % Veil, Campsite Progression, Sir Bedivere B
     // Dropsite <-> Bedivere open grass/shoreline seam (Row 9 -> block row 10: ',' / '.'; Row 12 -> block row 13: '.' / ',')
     assert.equal(expanse[baseTy + 13]?.[dropEastBorder], '.');
     assert.equal(expanse[baseTy + 13]?.[bedWestBorder], ',');
-    // Bedivere <-> Campsite upper shelf grass corridor (Rows 3..5 -> block rows 4..6)
+    // Bedivere <-> Campsite upper shelf grass/path corridor (Rows 3..5 -> block rows 4..6)
     assert.equal(expanse[baseTy + 4]?.[bedEastBorder], ',');
     assert.equal(expanse[baseTy + 4]?.[campWestBorder], ',');
-    assert.equal(expanse[baseTy + 5]?.[bedEastBorder], ',');
+    assert.equal(expanse[baseTy + 5]?.[bedEastBorder], '.');
     assert.equal(expanse[baseTy + 5]?.[campWestBorder], ',');
 
     // Enclosed Campsite (0,0) must have solid P/# perimeter on North, East, and South edges of its 3x3 chunk block

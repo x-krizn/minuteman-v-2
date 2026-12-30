@@ -28,6 +28,38 @@ export type ActionEffectStyle =
   | 'volley';
 
 /**
+ * High-level weapon silhouette family used by the Tactical VFX resolver to differentiate arcs,
+ * tracers, and impact sparks across weapon types (`classic` mode ignores these optional tags).
+ */
+export type VfxWeaponCategory =
+  | 'blade'
+  | 'spear'
+  | 'axe'
+  | 'blunt'
+  | 'shield'
+  | 'whip'
+  | 'bow'
+  | 'firearm'
+  | 'launcher'
+  | 'caster'
+  | 'natural';
+
+/**
+ * Ephemeral particle archetype tag used by the Tactical VFX renderer to emit crisp directional
+ * sparks, metallic chips, wisps, and refraction ticks rather than generic bordered squares.
+ */
+export type TacticalParticleKind =
+  | 'spark'
+  | 'chip'
+  | 'ember'
+  | 'smoke'
+  | 'wake'
+  | 'blood'
+  | 'debris'
+  | 'arc_node'
+  | 'refraction';
+
+/**
  * Type contract for `BladeTrailEffect` (blade trail effect) in `combat.ts`.
  */
 export interface BladeTrailEffect {
@@ -51,6 +83,12 @@ export interface BladeTrailEffect {
   innerRadius?: number;
   /** True when emitted by an enemy attack */
   isEnemy?: boolean;
+  /** Optional source weapon ID for Tactical VFX profile selection */
+  weaponId?: string;
+  /** Optional resolved weapon category for Tactical VFX profile selection */
+  weaponCategory?: VfxWeaponCategory;
+  /** Optional damage type for Tactical VFX profile selection */
+  damageType?: DamageType;
 }
 
 /**
@@ -214,6 +252,10 @@ export interface OrionProjectile {
   projectileWeight?: number;
   /** Projectile speed (`v_projectile`) at launch for ranged impulse calculation */
   projectileSpeed?: number;
+  /** Optional source weapon ID for Tactical VFX profile selection */
+  weaponId?: string;
+  /** Optional resolved weapon category for Tactical VFX profile selection */
+  weaponCategory?: VfxWeaponCategory;
   onImpact?: (x: number, y: number, z: number, state: OrionState) => void;
 }
 
@@ -233,6 +275,12 @@ export interface OrionParticle {
   size: number;
   label?: string;
   fade?: boolean;
+  /** Optional Tactical VFX particle archetype tag */
+  vfxKind?: TacticalParticleKind;
+  /** Optional weapon category hint for Tactical VFX impact rendering */
+  weaponCategory?: VfxWeaponCategory;
+  /** Optional damage type hint for Tactical VFX impact rendering */
+  damageType?: DamageType;
 }
 
 /**

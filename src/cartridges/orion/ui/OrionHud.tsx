@@ -25,6 +25,7 @@ import {
   HudSkillDeck,
   OUTLINED_TEXT,
 } from './hud/HudSkillDeck';
+import { MechCockpitHud } from './hud/MechCockpitHud';
 import { HudTitleModal } from './hud/HudTitleModal';
 import { CampfireGemExchangeModal } from './hud/CampfireGemExchangeModal';
 import { OrionVendorModal } from './hud/OrionVendorModal';
@@ -60,6 +61,9 @@ export const OrionHud: React.FC = () => {
   const [devMode, setDevMode] = useState<boolean>(
     () => getOrionGraphicsSettings().devModeEnabled
   );
+  const [hudStyle, setHudStyle] = useState<'classic' | 'mech'>(
+    () => getOrionGraphicsSettings().hudStyle
+  );
 
   useEffect(() => {
     let animId = 0;
@@ -78,6 +82,7 @@ export const OrionHud: React.FC = () => {
     const unsubGfx = subscribeOrionGraphicsSettings((next) => {
       if (!cancelled) {
         setDevMode(next.devModeEnabled);
+        setHudStyle(next.hudStyle);
         syncViewportShellCornerControls(next.devModeEnabled);
         setTick((prev) => (prev + 1) % 10000);
       }
@@ -276,17 +281,30 @@ export const OrionHud: React.FC = () => {
       aria-label="Pilot Mech Cockpit Telemetry"
       className="absolute inset-0 pointer-events-none flex flex-col justify-between p-1.5 sm:p-2 z-20 select-none font-mono text-[#e2e8f0] bg-transparent"
     >
-      {/* 1. TOP BAR HUD CLUSTER (Retro-Modern Segmented Readouts) */}
-      <HudDefenseBars
-        state={state}
-        compactRetro={isCompactRetro}
-        devMode={devMode}
-        onOpenPilotModal={() => {
-          state.atTitleMenu = true;
-          state.titleMenuSubView = 'root';
-          setShowPilotModal(true);
-        }}
-      />
+      {/* 1. CLASSIC STACKED HUD OR DIEGETIC MECH COCKPIT VISOR HUD */}
+      {hudStyle === 'mech' ? (
+        <MechCockpitHud
+          state={state}
+          compactRetro={isCompactRetro}
+          devMode={devMode}
+          onOpenPilotModal={() => {
+            state.atTitleMenu = true;
+            state.titleMenuSubView = 'root';
+            setShowPilotModal(true);
+          }}
+        />
+      ) : (
+        <HudDefenseBars
+          state={state}
+          compactRetro={isCompactRetro}
+          devMode={devMode}
+          onOpenPilotModal={() => {
+            state.atTitleMenu = true;
+            state.titleMenuSubView = 'root';
+            setShowPilotModal(true);
+          }}
+        />
+      )}
 
       {/* 1A. COMPACT TOP BORDER TOWN RAID BANNER */}
       {isBorderTownRaidHudActive && (
@@ -500,8 +518,10 @@ export const OrionHud: React.FC = () => {
         </div>
       )}
 
-      {/* 4. BOTTOM 5-SKILL ICON BAR */}
-      <HudSkillDeck state={state} compactRetro={isCompactRetro} devMode={devMode} />
+      {/* 4. BOTTOM 5-SKILL ICON BAR (Classic HUD only; Mech Visor renders its own angled Hardpoint Bay) */}
+      {hudStyle !== 'mech' && (
+        <HudSkillDeck state={state} compactRetro={isCompactRetro} devMode={devMode} />
+      )}
     </aside>
   );
 };

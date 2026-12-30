@@ -47,6 +47,16 @@ import {
 } from '../../types';
 import { getOrionGraphicsSettings } from '../graphicsSettingsStore';
 import { getVisibleBossReturnFlames } from '../world/bossFlameQueries';
+import {
+  clampTacticalProjectileLightRadius,
+  drawTacticalParticlesPass,
+  drawTacticalProjectilesAndTrails,
+} from './tacticalVfxRenderer';
+import {
+  clampRetroModernProjectileLightRadius,
+  drawRetroModernParticlesPass,
+  drawRetroModernProjectilesAndTrails,
+} from './retroModernVfxRenderer';
 
 // ─── MULTI-PASS 2.5D POST-PROCESSING, TRAILS, WEATHER & LIGHTING ─────────────
 
@@ -490,6 +500,14 @@ export function drawEnhancedProjectilesAndBladeTrails(
   state: OrionState
 ): void {
   const gfx = getOrionGraphicsSettings();
+  if (gfx.vfxProfile === 'tactical') {
+    drawTacticalProjectilesAndTrails(g, state, gfx.bladeTrails);
+    return;
+  }
+  if (gfx.vfxProfile === 'retro_modern') {
+    drawRetroModernProjectilesAndTrails(g, state, gfx.bladeTrails);
+    return;
+  }
   if (gfx.bladeTrails && state.bladeTrails && state.bladeTrails.length > 0) {
     g.save();
     for (const trail of state.bladeTrails) {
@@ -2544,14 +2562,23 @@ export function drawLitOccluderAndEntitySpecularRims(
     });
   }
 
+  const vfxProfile = getOrionGraphicsSettings().vfxProfile;
+  const isTacticalVfx = vfxProfile === 'tactical';
+  const isRetroModernVfx = vfxProfile === 'retro_modern';
   for (const p of state.projectiles) {
-    if (p.lightRadius && p.lightRadius >= 14) {
+    const effRadius = isTacticalVfx
+      ? clampTacticalProjectileLightRadius(p)
+      : isRetroModernVfx
+        ? clampRetroModernProjectileLightRadius(p)
+        : p.lightRadius;
+    const minRadius = isTacticalVfx ? 9 : isRetroModernVfx ? 8 : 14;
+    if (effRadius && effRadius >= minRadius) {
       activeEmitters.push({
         x: p.x,
         y: p.y - p.z * Z_SCALE,
-        radius: p.lightRadius * 0.9,
+        radius: effRadius * 0.9,
         color: p.color,
-        strength: 0.85,
+        strength: isTacticalVfx ? 0.5 : isRetroModernVfx ? 0.58 : 0.85,
       });
     }
   }
@@ -2914,14 +2941,22 @@ export function drawDynamicLightingAndBloomPass(
     }
   }
 
+  const lightVfxProfile = getOrionGraphicsSettings().vfxProfile;
+  const isTacticalLight = lightVfxProfile === 'tactical';
+  const isRetroModernLight = lightVfxProfile === 'retro_modern';
   for (const p of state.projectiles) {
-    if (p.lightRadius && p.lightRadius > 0) {
+    const effRadius = isTacticalLight
+      ? clampTacticalProjectileLightRadius(p)
+      : isRetroModernLight
+        ? clampRetroModernProjectileLightRadius(p)
+        : p.lightRadius;
+    if (effRadius && effRadius > 0) {
       lights.push({
         x: p.x,
         y: p.y - p.z * Z_SCALE,
-        radius: p.lightRadius * 0.85,
+        radius: effRadius * (isTacticalLight ? 0.8 : isRetroModernLight ? 0.82 : 0.85),
         color: p.color,
-        intensity: 0.22,
+        intensity: isTacticalLight ? 0.14 : isRetroModernLight ? 0.16 : 0.22,
       });
     }
   }
@@ -2930,15 +2965,25 @@ export function drawDynamicLightingAndBloomPass(
   if (state.bladeTrails && state.bladeTrails.length > 0) {
     for (const trail of state.bladeTrails) {
       const progress = 1 - Math.max(0, trail.life / Math.max(0.01, trail.maxLife));
-      if (progress > 0.62) continue;
-      const flashStrength = Math.pow(1 - progress / 0.62, 1.8);
+      const maxProgress = isTacticalLight ? 0.42 : isRetroModernLight ? 0.48 : 0.62;
+      if (progress > maxProgress) continue;
+      const flashStrength = Math.pow(1 - progress / maxProgress, 1.8);
       const reach = (trail.radius || trail.length || 22) * 0.68;
+      const isBlastTrail = trail.style === 'slam' || trail.style === 'shockwave';
       lights.push({
         x: trail.x + Math.cos(trail.angle) * reach,
         y: trail.y - trail.z * Z_SCALE - 6 + Math.sin(trail.angle) * reach,
-        radius: Math.max(18, (trail.radius || 22) * 0.95),
-        color: '#f59e0b',
-        intensity: 0.24 * flashStrength,
+        radius: isTacticalLight
+          ? Math.max(10, Math.min(20, (trail.radius || 18) * 0.52))
+          : isRetroModernLight
+            ? Math.max(11, Math.min(isBlastTrail ? 26 : 20, (trail.radius || 18) * (isBlastTrail ? 0.72 : 0.55)))
+            : Math.max(18, (trail.radius || 22) * 0.95),
+        color: isTacticalLight
+          ? (trail.color || '#cbd5e1')
+          : isRetroModernLight
+            ? (isBlastTrail ? (progress < 0.16 ? '#fde047' : '#f97316') : '#fde047')
+            : '#f59e0b',
+        intensity: (isTacticalLight ? 0.11 : isRetroModernLight ? (isBlastTrail ? 0.22 : 0.14) : 0.24) * flashStrength,
       });
     }
   }
@@ -3457,6 +3502,14 @@ export function drawDynamicLightingAndBloomPass(
 export function drawParticlesPass(g: CanvasRenderingContext2D, state: OrionState): void {
   if (!state.particles || state.particles.length === 0) return;
   const gfx = getOrionGraphicsSettings();
+  if (gfx.vfxProfile === 'tactical') {
+    drawTacticalParticlesPass(g, state);
+    return;
+  }
+  if (gfx.vfxProfile === 'retro_modern') {
+    drawRetroModernParticlesPass(g, state);
+    return;
+  }
   const scale = Math.max(1, gfx.effectsScale || 1);
   const rimPx = 1 / scale;
 

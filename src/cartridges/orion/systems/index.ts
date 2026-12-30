@@ -15,3 +15,15 @@ export * from './graphicsSettingsStore';
 export * from './vendorEconomySystem';
 export * from './render/enemyEquipmentRenderer';
 export { drawEnemyModelPreview } from './render/entityRenderer';
+export {
+  clampTacticalProjectileLightRadius,
+  computeTacticalBeamGeometry,
+  inferDamageTypeFromContext,
+  inferVfxWeaponCategory,
+  resolveTacticalVfxProfile,
+} from './render/tacticalVfxRenderer';
+export {
+  clampRetroModernProjectileLightRadius,
+  computeRetroModernExplosionPhase,
+  quantizeArcadeFrame,
+} from './render/retroModernVfxRenderer';

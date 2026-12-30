@@ -805,6 +805,8 @@ export const OrionSettingsPanel: React.FC<OrionSettingsPanelProps> = ({
                   { id: 'medium', label: 'MEDIUM' },
                   { id: 'high', label: 'HIGH (GRITTY)' },
                   { id: 'retro', label: 'RETRO CRT' },
+                  { id: 'tactical', label: 'TACTICAL (MECH)' },
+                  { id: 'retro_modern', label: 'RETRO-MODERN' },
                 ] as const
               ).map((p) => {
                 const isSel = graphics.preset === p.id;
@@ -849,6 +851,148 @@ export const OrionSettingsPanel: React.FC<OrionSettingsPanelProps> = ({
 
           {/* Single-Scroll Granular Visual Controls */}
           <div className="flex-1 min-h-0 overflow-y-auto pr-1 space-y-1.5">
+            {/* A/B Comparison Strip: Combat VFX Style & Cockpit HUD Style */}
+            <div className="p-2 bg-slate-900/95 border border-sky-500/40 rounded-xs grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <div className="font-bold text-sky-300 text-[10px]">
+                    COMBAT VFX STYLE
+                  </div>
+                  <div className="text-[9px] text-slate-400">
+                    Munition projectiles, narrow tapered beams &amp; weapon-specific sparks
+                  </div>
+                </div>
+                <div className="flex items-center gap-1 flex-wrap shrink-0">
+                  {(
+                    [
+                      { id: 'classic', label: 'CLASSIC' },
+                      { id: 'tactical', label: 'TACTICAL' },
+                      { id: 'retro_modern', label: 'RETRO-MODERN' },
+                    ] as const
+                  ).map((opt) => {
+                    const isSel = graphics.vfxProfile === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => {
+                          soundSystem.playSelect();
+                          updateOrionGraphicsSettings({ vfxProfile: opt.id });
+                          triggerFeedback(
+                            opt.id === 'retro_modern'
+                              ? 'VFX STYLE: RETRO-MODERN (SNK / NEO GEO 1× PIXEL FX)'
+                              : opt.id === 'tactical'
+                                ? 'VFX STYLE: TACTICAL MUNITIONS & TAPERED BEAMS'
+                                : 'VFX STYLE: CLASSIC BOLD TRAILS'
+                          );
+                        }}
+                        className={`px-2 py-0.5 rounded-xs font-bold text-[9px] whitespace-nowrap cursor-pointer border transition-colors ${
+                          isSel
+                            ? opt.id === 'retro_modern'
+                              ? 'bg-amber-500/25 text-amber-200 border-amber-400'
+                              : 'bg-sky-500/25 text-sky-200 border-sky-400'
+                            : 'bg-slate-950 text-slate-400 border-slate-800 hover:text-slate-200'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <div className="font-bold text-amber-300 text-[10px]">
+                    HUD LAYOUT STYLE
+                  </div>
+                  <div className="text-[9px] text-slate-400">
+                    Diegetic curved-arc Mech Visor vs. classic stacked telemetry boxes
+                  </div>
+                </div>
+                <div className="flex items-center gap-1 shrink-0">
+                  {(
+                    [
+                      { id: 'classic', label: 'CLASSIC' },
+                      { id: 'mech', label: 'MECH VISOR' },
+                    ] as const
+                  ).map((opt) => {
+                    const isSel = graphics.hudStyle === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => {
+                          soundSystem.playSelect();
+                          updateOrionGraphicsSettings({ hudStyle: opt.id });
+                          triggerFeedback(
+                            opt.id === 'mech'
+                              ? 'HUD LAYOUT: MECH COCKPIT VISOR'
+                              : 'HUD LAYOUT: CLASSIC OVERLAY'
+                          );
+                        }}
+                        className={`px-2 py-0.5 rounded-xs font-bold text-[9px] whitespace-nowrap cursor-pointer border transition-colors ${
+                          isSel
+                            ? 'bg-amber-500/25 text-amber-200 border-amber-400'
+                            : 'bg-slate-950 text-slate-400 border-slate-800 hover:text-slate-200'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {graphics.hudStyle === 'mech' && (
+                <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1.5 border-t border-slate-800/80">
+                  <div className="space-y-0.5">
+                    <div className="flex items-center justify-between text-[9px] tabular-nums">
+                      <span className="text-slate-300 font-bold">HUD RETICLE SCALE</span>
+                      <span className="text-amber-300 font-bold">
+                        {Math.round(graphics.mechHudScale * 100)}%
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min="0.60"
+                      max="1.60"
+                      step="0.05"
+                      value={graphics.mechHudScale}
+                      onChange={(e) => {
+                        updateOrionGraphicsSettings({
+                          mechHudScale: parseFloat(e.target.value),
+                        });
+                      }}
+                      className="w-full accent-amber-400 h-1.5 bg-slate-950 rounded-xs cursor-pointer"
+                    />
+                  </div>
+
+                  <div className="space-y-0.5">
+                    <div className="flex items-center justify-between text-[9px] tabular-nums">
+                      <span className="text-slate-300 font-bold">HUD RETICLE OPACITY</span>
+                      <span className="text-amber-300 font-bold">
+                        {Math.round(graphics.mechHudOpacity * 100)}%
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min="0.20"
+                      max="1.00"
+                      step="0.05"
+                      value={graphics.mechHudOpacity}
+                      onChange={(e) => {
+                        updateOrionGraphicsSettings({
+                          mechHudOpacity: parseFloat(e.target.value),
+                        });
+                      }}
+                      className="w-full accent-amber-400 h-1.5 bg-slate-950 rounded-xs cursor-pointer"
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+
             {/* 0. Aspect-Locked Lighting & Post-FX Resolution Upscale (Over Crisp 1x Pixel Art) */}
             <div className="p-2 bg-slate-900/90 border border-slate-800 rounded-xs space-y-1.5">
               <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -1269,24 +1413,46 @@ export const OrionSettingsPanel: React.FC<OrionSettingsPanelProps> = ({
           </div>
 
           {/* Cockpit HUD Style Mode (Crisp Retro-Styled React HUD) */}
-          <div className="p-2 bg-slate-900/90 border border-slate-800 rounded-xs flex items-center justify-between gap-2">
+          <div className="p-2 bg-slate-900/90 border border-slate-800 rounded-xs flex items-center justify-between gap-2 flex-wrap">
             <div>
               <div className="font-bold text-slate-100 text-[10px]">
                 COCKPIT HUD TELEMETRY STYLE
               </div>
               <div className="text-[9px] text-slate-400">
-                Switch between Full Tactical Retro HUD (3-slot weapons) and Compact Retro HUD
+                Switch between Mech Visor vs. Classic HUD layout, and Full vs. Compact density
               </div>
             </div>
-            <button
-              type="button"
-              onClick={handleToggleHudResolution}
-              className="px-2.5 py-1 bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-400/60 rounded-xs font-bold text-[9px] whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              {(activeState?.useStandardResolutionHud ?? graphics.hudResolution === 'hires')
-                ? 'TACTICAL RETRO'
-                : 'COMPACT RETRO'}
-            </button>
+            <div className="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  soundSystem.playSelect();
+                  const nextHud = graphics.hudStyle === 'mech' ? 'classic' : 'mech';
+                  updateOrionGraphicsSettings({ hudStyle: nextHud });
+                  triggerFeedback(
+                    nextHud === 'mech'
+                      ? 'HUD LAYOUT: MECH COCKPIT VISOR'
+                      : 'HUD LAYOUT: CLASSIC OVERLAY'
+                  );
+                }}
+                className={`px-2 py-1 rounded-xs font-bold text-[9px] whitespace-nowrap cursor-pointer border ${
+                  graphics.hudStyle === 'mech'
+                    ? 'bg-amber-500/25 text-amber-200 border-amber-400/80'
+                    : 'bg-slate-950 text-slate-300 border-slate-700 hover:border-slate-500'
+                }`}
+              >
+                {graphics.hudStyle === 'mech' ? 'MECH VISOR' : 'CLASSIC BOX'}
+              </button>
+              <button
+                type="button"
+                onClick={handleToggleHudResolution}
+                className="px-2 py-1 bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-400/60 rounded-xs font-bold text-[9px] whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                {(activeState?.useStandardResolutionHud ?? graphics.hudResolution === 'hires')
+                  ? 'FULL DENSITY'
+                  : 'COMPACT'}
+              </button>
+            </div>
           </div>
 
           {/* Virtual Gamepad Ergonomic Layout Mode */}

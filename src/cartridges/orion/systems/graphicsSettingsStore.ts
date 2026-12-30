@@ -6,7 +6,29 @@
 /**
  * Available graphics quality preset identifiers in Project Orion.
  */
-export type OrionGraphicsPreset = 'low' | 'medium' | 'high' | 'retro' | 'custom';
+export type OrionGraphicsPreset =
+  | 'low'
+  | 'medium'
+  | 'high'
+  | 'retro'
+  | 'tactical'
+  | 'retro_modern'
+  | 'custom';
+
+/**
+ * Combat projectile, beam, arc, and particle rendering profile.
+ * `'classic'` preserves the original bold high-contrast trails; `'tactical'` enables grounded
+ * pixel-art munitions and narrow tapered beams; `'retro_modern'` enables crisp 1x integer-snapped
+ * SNK / Neo Geo arcade pixel-art effects with stepped frames and rolling smoke explosions.
+ */
+export type OrionVfxProfile = 'classic' | 'tactical' | 'retro_modern';
+
+/**
+ * Cockpit overlay style selector.
+ * `'classic'` keeps the original stacked readout panels; `'mech'` switches to the diegetic
+ * curved-arc Mech Cockpit Visor HUD.
+ */
+export type OrionHudStyle = 'classic' | 'mech';
 
 /**
  * Aspect-locked post-processing & lighting resolution multiplier (`1x` = `160x144`, `2x` = `320x288`, `3x` = `480x432`, `4x` = `640x576`).
@@ -33,14 +55,19 @@ export interface OrionGraphicsSettings {
   screenShakeScale: number;
   scanlinesEnabled: boolean;
   hudResolution: 'hires' | 'pixel';
+  vfxProfile: OrionVfxProfile;
+  hudStyle: OrionHudStyle;
+  mechHudScale: number;
+  mechHudOpacity: number;
   devModeEnabled: boolean;
 }
 
 const STORAGE_KEY = 'orion_graphics_settings_v2';
 
 /**
- * Predefined visual configurations for the four quick presets (`low`, `medium`, `high`, `retro`).
- * `high` defaults to the Gritty High-Contrast profile (`3x` `480x432` post-FX over crisp `1x` pixel art).
+ * Predefined visual configurations for the five quick presets (`low`, `medium`, `high`, `retro`, `tactical`).
+ * `high` defaults to the Gritty High-Contrast Classic profile; `tactical` enables grounded pixel-art
+ * munition/beam VFX paired with the diegetic Mech Cockpit Visor HUD.
  */
 export const ORION_GRAPHICS_PRESETS: Record<
   Exclude<OrionGraphicsPreset, 'custom'>,
@@ -62,6 +89,10 @@ export const ORION_GRAPHICS_PRESETS: Record<
     screenShakeScale: 0.5,
     scanlinesEnabled: false,
     hudResolution: 'hires',
+    vfxProfile: 'classic',
+    hudStyle: 'classic',
+    mechHudScale: 1.0,
+    mechHudOpacity: 0.9,
   },
   medium: {
     effectsScale: 2,
@@ -79,6 +110,10 @@ export const ORION_GRAPHICS_PRESETS: Record<
     screenShakeScale: 0.85,
     scanlinesEnabled: false,
     hudResolution: 'hires',
+    vfxProfile: 'classic',
+    hudStyle: 'classic',
+    mechHudScale: 1.0,
+    mechHudOpacity: 0.9,
   },
   high: {
     effectsScale: 3,
@@ -96,6 +131,10 @@ export const ORION_GRAPHICS_PRESETS: Record<
     screenShakeScale: 1.0,
     scanlinesEnabled: false,
     hudResolution: 'hires',
+    vfxProfile: 'classic',
+    hudStyle: 'classic',
+    mechHudScale: 1.0,
+    mechHudOpacity: 0.9,
   },
   retro: {
     effectsScale: 1,
@@ -113,6 +152,52 @@ export const ORION_GRAPHICS_PRESETS: Record<
     screenShakeScale: 1.0,
     scanlinesEnabled: true,
     hudResolution: 'pixel',
+    vfxProfile: 'classic',
+    hudStyle: 'classic',
+    mechHudScale: 1.0,
+    mechHudOpacity: 0.9,
+  },
+  tactical: {
+    effectsScale: 3,
+    lightingContrast: 1.22,
+    grittyGrainIntensity: 0.65,
+    bloomEnabled: true,
+    bloomIntensity: 0.55,
+    dynamicLighting: true,
+    ambientDarknessScale: 0.96,
+    weatherEnabled: true,
+    weatherIntensityScale: 0.9,
+    liquidReflections: true,
+    bladeTrails: true,
+    outlinePass: true,
+    screenShakeScale: 0.8,
+    scanlinesEnabled: false,
+    hudResolution: 'hires',
+    vfxProfile: 'tactical',
+    hudStyle: 'mech',
+    mechHudScale: 1.0,
+    mechHudOpacity: 0.9,
+  },
+  retro_modern: {
+    effectsScale: 3,
+    lightingContrast: 1.24,
+    grittyGrainIntensity: 0.55,
+    bloomEnabled: true,
+    bloomIntensity: 0.62,
+    dynamicLighting: true,
+    ambientDarknessScale: 0.94,
+    weatherEnabled: true,
+    weatherIntensityScale: 0.95,
+    liquidReflections: true,
+    bladeTrails: true,
+    outlinePass: true,
+    screenShakeScale: 0.95,
+    scanlinesEnabled: false,
+    hudResolution: 'hires',
+    vfxProfile: 'retro_modern',
+    hudStyle: 'mech',
+    mechHudScale: 1.0,
+    mechHudOpacity: 0.9,
   },
 };
 
@@ -138,6 +223,8 @@ function sanitizeSettings(raw: Partial<OrionGraphicsSettings>): OrionGraphicsSet
     raw.preset === 'medium' ||
     raw.preset === 'high' ||
     raw.preset === 'retro' ||
+    raw.preset === 'tactical' ||
+    raw.preset === 'retro_modern' ||
     raw.preset === 'custom'
       ? raw.preset
       : 'high';
@@ -201,11 +288,33 @@ function sanitizeSettings(raw: Partial<OrionGraphicsSettings>): OrionGraphicsSet
         ? raw.scanlinesEnabled
         : DEFAULT_ORION_GRAPHICS_SETTINGS.scanlinesEnabled,
     hudResolution: raw.hudResolution === 'pixel' ? 'pixel' : 'hires',
+    vfxProfile:
+      raw.vfxProfile === 'tactical' || raw.vfxProfile === 'retro_modern'
+        ? raw.vfxProfile
+        : 'classic',
+    hudStyle: raw.hudStyle === 'mech' ? 'mech' : 'classic',
+    mechHudScale:
+      typeof raw.mechHudScale === 'number' && Number.isFinite(raw.mechHudScale)
+        ? Math.max(0.6, Math.min(1.6, Number(raw.mechHudScale.toFixed(2))))
+        : DEFAULT_ORION_GRAPHICS_SETTINGS.mechHudScale,
+    mechHudOpacity:
+      typeof raw.mechHudOpacity === 'number' && Number.isFinite(raw.mechHudOpacity)
+        ? Math.max(0.2, Math.min(1.0, Number(raw.mechHudOpacity.toFixed(2))))
+        : DEFAULT_ORION_GRAPHICS_SETTINGS.mechHudOpacity,
     devModeEnabled:
       typeof raw.devModeEnabled === 'boolean'
         ? raw.devModeEnabled
         : DEFAULT_ORION_GRAPHICS_SETTINGS.devModeEnabled,
   };
+}
+
+/**
+ * Public sanitization helper for persisted or partial `OrionGraphicsSettings` payloads.
+ */
+export function sanitizeOrionGraphicsSettings(
+  raw: Partial<OrionGraphicsSettings>
+): OrionGraphicsSettings {
+  return sanitizeSettings(raw);
 }
 
 function loadStoredGraphicsSettings(): OrionGraphicsSettings {
@@ -285,10 +394,14 @@ export function applyOrionGraphicsPreset(
 export function updateOrionGraphicsSettings(
   patch: Partial<OrionGraphicsSettings>
 ): OrionGraphicsSettings {
-  const isOnlyDevModeChange =
-    Object.keys(patch).length === 1 && typeof patch.devModeEnabled === 'boolean';
+  const patchKeys = Object.keys(patch);
+  const preservesPreset =
+    patchKeys.length > 0 &&
+    patchKeys.every(
+      (k) => k === 'devModeEnabled' || k === 'mechHudScale' || k === 'mechHudOpacity'
+    );
   const nextPreset: OrionGraphicsPreset =
-    patch.preset ?? (isOnlyDevModeChange ? activeGraphicsSettings.preset : 'custom');
+    patch.preset ?? (preservesPreset ? activeGraphicsSettings.preset : 'custom');
   activeGraphicsSettings = sanitizeSettings({
     ...activeGraphicsSettings,
     ...patch,

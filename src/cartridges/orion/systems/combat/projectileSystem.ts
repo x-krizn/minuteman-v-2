@@ -1511,6 +1511,7 @@ export function updateProjectiles(
         color: p.trailColor,
         size: p.visualShape === 'bolt' ? 1.5 : p.visualShape === 'wave' ? 2.5 : 2,
         fade: true,
+        vfxKind: 'wake',
       });
     }
 

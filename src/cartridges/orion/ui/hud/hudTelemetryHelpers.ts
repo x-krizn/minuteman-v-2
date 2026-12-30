@@ -200,3 +200,191 @@ export function computeFeedMotion(
   };
 }
 
+/**
+ * Semantic color tone for a grouped equipment header above the bottom-right Skills 1–5 rows.
+ */
+export type SkillHeaderTone = 'primary' | 'side' | 'aux' | 'item' | 'none';
+
+/**
+ * Single rendered section inside the bottom-right combat display containing a header
+ * (hidden when collapsed into the primary 2H/paired weapon or for inactive 1H rows) and its skill slots.
+ */
+export interface CombatSkillGroupSection {
+  id: string;
+  showHeader: boolean;
+  label: string;
+  fullLabel: string;
+  tone: SkillHeaderTone;
+  slots: Array<{ slotNum: 1 | 2 | 3 | 4 | 5; skill: ResolvedCombatSkill | null }>;
+}
+
+function cleanSourceLabelFromSkill(skill: ResolvedCombatSkill): string {
+  return (skill.sourceSlotName || skill.name || '')
+    .replace(
+      /^(Power Stance \(2H\)|Paired|Side Shield|Side \(Unpaired\)|Side Consumable|Back Launcher):\s*/i,
+      ''
+    )
+    .replace(/\s*\[Skill \d+\]\s*/gi, '')
+    .replace(/\s*\(Side Holstered\)\s*/gi, '')
+    .replace(/\s*\(×\d+\)\s*/g, '')
+    .trim();
+}
+
+function classifySkillSource(
+  skill: ResolvedCombatSkill | null,
+  slot1Id: string,
+  primaryName: string,
+  resolveEquipmentName: (id: string) => string
+): { key: string; label: string; tone: SkillHeaderTone } {
+  if (!skill || skill.id === 'none') {
+    return { key: 'none', label: '', tone: 'none' };
+  }
+
+  const cdKey = skill.cooldownKey || '';
+  const parts = cdKey.split(':');
+  const prefix = parts[0] || '';
+  const rawId = parts[1] || '';
+
+  if (prefix === 'item' || skill.sourceCategory === 'belt') {
+    const itemId = skill.itemId || rawId;
+    const itemLabel = (itemId ? resolveEquipmentName(itemId) : '') || cleanSourceLabelFromSkill(skill) || 'Item';
+    return { key: `item:${itemId || itemLabel}`, label: itemLabel, tone: 'item' };
+  }
+
+  if (prefix === 'wpn_aux') {
+    const auxLabel = (rawId ? resolveEquipmentName(rawId) : '') || cleanSourceLabelFromSkill(skill) || 'Launcher';
+    return { key: `aux:${rawId || auxLabel}`, label: auxLabel, tone: 'aux' };
+  }
+
+  if (prefix === 'wpn_side') {
+    const sideLabel = (rawId ? resolveEquipmentName(rawId) : '') || cleanSourceLabelFromSkill(skill) || 'Sidearm';
+    return { key: `side:${rawId || sideLabel}`, label: sideLabel, tone: 'side' };
+  }
+
+  if (prefix === 'wpn_spec') {
+    if (!rawId || rawId === slot1Id) {
+      return { key: 'primary', label: primaryName, tone: 'primary' };
+    }
+    const specLabel = resolveEquipmentName(rawId) || cleanSourceLabelFromSkill(skill) || 'Offhand';
+    return { key: `side:${rawId}`, label: specLabel, tone: 'side' };
+  }
+
+  if (prefix === 'wpn') {
+    if (!rawId || rawId === slot1Id) {
+      return { key: 'primary', label: primaryName, tone: 'primary' };
+    }
+    const sideLabel = resolveEquipmentName(rawId) || cleanSourceLabelFromSkill(skill) || 'Shield';
+    return { key: `side:${rawId}`, label: sideLabel, tone: 'side' };
+  }
+
+  const fallback = cleanSourceLabelFromSkill(skill);
+  if (!fallback || fallback.toLowerCase() === primaryName.toLowerCase()) {
+    return { key: 'primary', label: primaryName, tone: 'primary' };
+  }
+  return { key: `side:${fallback}`, label: fallback, tone: 'side' };
+}
+
+/**
+ * Groups resolved Skills 1–5 beneath their real equipment/source headers:
+ * - Skills 1–3 always sit under the primary weapon header.
+ * - On 2H Power Stance / Paired single-weapon loadouts, Skills 4–5 fold into the primary group (no second header).
+ * - On dual-source loadouts (side shield, side weapon, back launcher), Skills 4–5 share one secondary header.
+ * - On split loadouts (e.g., back launcher on 4 + consumable item on 5), each gets its own header.
+ * - On inactive empty 1H slots (`id === 'none'`), no bogus header is emitted.
+ */
+export function resolveSkillWeaponHeaderGroups(opts: {
+  slot1Id: string;
+  primaryName: string;
+  skillSlots: Array<ResolvedCombatSkill | null>;
+  resolveEquipmentName: (id: string) => string;
+}): CombatSkillGroupSection[] {
+  const { slot1Id, primaryName, skillSlots, resolveEquipmentName } = opts;
+  const resolvedPrimary = (primaryName || resolveEquipmentName(slot1Id) || 'Primary').trim();
+
+  const primarySection: CombatSkillGroupSection = {
+    id: 'primary',
+    showHeader: true,
+    label: resolvedPrimary,
+    fullLabel: resolvedPrimary,
+    tone: 'primary',
+    slots: [
+      { slotNum: 1, skill: skillSlots[0] ?? null },
+      { slotNum: 2, skill: skillSlots[1] ?? null },
+      { slotNum: 3, skill: skillSlots[2] ?? null },
+    ],
+  };
+
+  const s4 = skillSlots[3] ?? null;
+  const s5 = skillSlots[4] ?? null;
+  const c4 = classifySkillSource(s4, slot1Id, resolvedPrimary, resolveEquipmentName);
+  const c5 = classifySkillSource(s5, slot1Id, resolvedPrimary, resolveEquipmentName);
+
+  const sections: CombatSkillGroupSection[] = [primarySection];
+
+  if (c4.key === 'primary' && c5.key === 'primary') {
+    primarySection.slots.push({ slotNum: 4, skill: s4 }, { slotNum: 5, skill: s5 });
+    return sections;
+  }
+
+  if (c4.key === 'primary') {
+    primarySection.slots.push({ slotNum: 4, skill: s4 });
+    sections.push({
+      id: `s5_${c5.key}`,
+      showHeader: c5.tone !== 'none',
+      label: c5.label,
+      fullLabel: c5.label,
+      tone: c5.tone,
+      slots: [{ slotNum: 5, skill: s5 }],
+    });
+    return sections;
+  }
+
+  if (c5.key === 'primary') {
+    primarySection.slots.push({ slotNum: 5, skill: s5 });
+    sections.push({
+      id: `s4_${c4.key}`,
+      showHeader: c4.tone !== 'none',
+      label: c4.label,
+      fullLabel: c4.label,
+      tone: c4.tone,
+      slots: [{ slotNum: 4, skill: s4 }],
+    });
+    return sections;
+  }
+
+  if (c4.key === c5.key) {
+    sections.push({
+      id: `sec_${c4.key}`,
+      showHeader: c4.tone !== 'none',
+      label: c4.label,
+      fullLabel: c4.label,
+      tone: c4.tone,
+      slots: [
+        { slotNum: 4, skill: s4 },
+        { slotNum: 5, skill: s5 },
+      ],
+    });
+    return sections;
+  }
+
+  sections.push({
+    id: `s4_${c4.key}`,
+    showHeader: c4.tone !== 'none',
+    label: c4.label,
+    fullLabel: c4.label,
+    tone: c4.tone,
+    slots: [{ slotNum: 4, skill: s4 }],
+  });
+  sections.push({
+    id: `s5_${c5.key}`,
+    showHeader: c5.tone !== 'none',
+    label: c5.label,
+    fullLabel: c5.label,
+    tone: c5.tone,
+    slots: [{ slotNum: 5, skill: s5 }],
+  });
+
+  return sections;
+}
+
+

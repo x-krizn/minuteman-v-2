@@ -13,6 +13,7 @@ import {
   doesPilotMeetFeatEquipmentRequirement,
   GEMSTONE_CATALOG,
   getEffectiveMainGrip,
+  getEquipmentDisplayName,
   getInventoryGemCount,
   normalizeCanonicalFeatId,
 } from '../../database/progression';
@@ -37,7 +38,9 @@ import { OUTLINED_TEXT } from './HudSkillDeck';
 import {
   computeFeedMotion,
   resolveSkillTelemetryRow,
+  resolveSkillWeaponHeaderGroups,
   selectScreenTopTargetEnemy,
+  SkillHeaderTone,
 } from './hudTelemetryHelpers';
 
 /**
@@ -673,6 +676,32 @@ export const HudRightSkillsRail: React.FC<SharedHudProps> = ({
   };
 
   const combatFeedItems = state.combatFeed || [];
+  const resolveGearName = (id: string) => {
+    const found = getEquipmentDisplayName(id, state);
+    if (found) return found;
+    return getWeaponDefinition(id)?.name || id.replace(/_/g, ' ');
+  };
+  const primaryWeaponName = resolveGearName(slot1Id) || activeWeapon?.name || 'Primary';
+  const skillSections = resolveSkillWeaponHeaderGroups({
+    slot1Id,
+    primaryName: primaryWeaponName,
+    skillSlots,
+    resolveEquipmentName: resolveGearName,
+  });
+
+  const headerToneClass = (tone: SkillHeaderTone): string => {
+    switch (tone) {
+      case 'primary':
+        return 'text-[#fde047]';
+      case 'aux':
+        return 'text-[#d8b4fe]';
+      case 'item':
+        return 'text-[#fdba74]';
+      case 'side':
+      default:
+        return 'text-[#7dd3fc]';
+    }
+  };
 
   return (
     <div className="pointer-events-none absolute bottom-1.5 sm:bottom-2 right-1.5 sm:right-2 z-20 flex flex-col items-end gap-1">
@@ -707,161 +736,180 @@ export const HudRightSkillsRail: React.FC<SharedHudProps> = ({
           hudTransparent ? 'gap-0.5' : 'gap-1'
         } ${compactRetro ? 'w-[122px]' : 'w-[146px] sm:w-[162px]'}`}
       >
-        {skillSlots.map((skill, idx) => {
-          const slotNum = (idx + 1) as 1 | 2 | 3 | 4 | 5;
-          const isBasicBowCharge = Boolean(idx === 0 && skill?.isChargeable);
-          const row = resolveSkillTelemetryRow({
-            slotNum,
-            keyBadge: slotKeyBadges[idx],
-            skill,
-            ammo: state.ammo,
-            maxAmmo,
-            isReloading: Boolean(state.isReloading),
-            reloadTimer: state.reloadTimer || 0,
-            reloadDurationSec: activeWeapon?.reloadDurationSec || 1.2,
-            isHoldingBlock: Boolean(state.isHoldingBlock),
-            blockHoldTimer: state.blockHoldTimer || 0,
-            isTripped,
-            isAuxActive,
-            isSideActive,
-          });
-
-          const rowSurfaceClass = hudTransparent
-            ? `${CLEAR_SURFACE_CLASS} px-1 py-0.5 hover:bg-[#0f172a]/35`
-            : `${PANEL_SURFACE_CLASS} px-1.5 py-1 hover:bg-[#0f172a]/90`;
-
-          return (
-            <button
-              key={slotNum}
-              type="button"
-              onPointerDown={() => {
-                if (skill?.isBlock) {
-                  startHoldingBlock(state, hudCombatCtx);
-                } else if (idx === 0 && isBasicBowCharge && !state.isReloading && state.ammo > 0) {
-                  state.isChargingBow = true;
-                  state.bowChargeTimer = 0;
-                  state.bowMaxChargeSec = skill?.maxChargeSec || 0.78;
-                }
-              }}
-              onPointerUp={() => {
-                if (skill?.isBlock) {
-                  releaseHeldBlock(state);
-                } else if (idx === 0 && isBasicBowCharge && state.isChargingBow) {
-                  const ratio = Math.min(
-                    1,
-                    (state.bowChargeTimer || 0) / Math.max(0.25, state.bowMaxChargeSec || 0.78)
-                  );
-                  state.isChargingBow = false;
-                  state.bowChargeTimer = 0;
-                  state.pendingBowChargeRatio = ratio;
-                  firePrimarySalvoShot(state, hudCombatCtx, false);
-                }
-              }}
-              onPointerLeave={() => {
-                if (skill?.isBlock && state.isHoldingBlock) releaseHeldBlock(state);
-              }}
-              onPointerCancel={() => {
-                if (skill?.isBlock && state.isHoldingBlock) releaseHeldBlock(state);
-              }}
-              onClick={() => {
-                if (skill?.isBlock || (idx === 0 && isBasicBowCharge)) return;
-                if (idx === 0) {
-                  firePrimarySalvoShot(state, hudCombatCtx, false);
-                } else {
-                  activateResolvedCombatSkill(state, hudCombatCtx, slotNum);
-                }
-              }}
-              title={skill ? `${skill.name} [${row.keyBadge}]` : `Skill ${slotNum}`}
-              aria-label={
-                skill
-                  ? `Skill ${slotNum} ${skill.name}, key ${row.keyBadge}, ${row.ammoText}`
-                  : `Skill ${slotNum} empty`
-              }
-              className={`pointer-events-auto relative overflow-hidden flex items-center justify-between gap-1.5 text-[9px] font-black leading-none tabular-nums whitespace-nowrap cursor-pointer transition-colors ${rowSurfaceClass} ${
-                row.isAvailable ? '' : 'opacity-40'
-              } ${OUTLINED_TEXT}`}
-            >
-              {/* Inline cooldown sweep (panel mode) + crisp 2px bottom bar (always readable) */}
-              {!hudTransparent && row.onCooldown && (
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-y-0 left-0 bg-[#f59e0b]/20 transition-[width] duration-75"
-                  style={{ width: `${row.cooldownPct}%` }}
-                />
-              )}
-              {!hudTransparent && row.isDurationActive && (
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 bg-[#4ade80]/14"
-                />
-              )}
-              {row.onCooldown && (
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute bottom-0 left-0 h-[2px] bg-[#fbbf24] transition-[width] duration-75"
-                  style={{ width: `${row.cooldownPct}%` }}
-                />
-              )}
-
-              {/* Left: Slot Number + Key Badge */}
-              <div className="relative z-10 flex items-center gap-1 shrink-0">
-                <span className="w-[10px] text-center" style={{ color: row.accentHex }}>
-                  {slotNum}
-                </span>
-                <span
-                  className={`text-[8px] font-black tracking-wide uppercase ${
-                    hudTransparent
-                      ? 'text-[#cbd5e1]'
-                      : 'px-1 py-[1px] bg-[#020617]/90 border border-[#334155] text-[#cbd5e1]'
-                  }`}
-                >
-                  {row.keyBadge}
-                </span>
+        {skillSections.map((section, sectionIdx) => (
+          <div
+            key={section.id}
+            className={`flex flex-col ${hudTransparent ? 'gap-0.5' : 'gap-1'} ${
+              sectionIdx > 0 && section.showHeader ? 'pt-1' : ''
+            }`}
+          >
+            {section.showHeader && (
+              <div
+                title={section.fullLabel}
+                className={`pointer-events-auto cursor-default px-0.5 text-[8px] sm:text-[9px] font-black tracking-wider uppercase leading-tight text-left truncate whitespace-nowrap max-w-full ${headerToneClass(
+                  section.tone
+                )} ${OUTLINED_TEXT}`}
+              >
+                {section.label}
               </div>
+            )}
+            {section.slots.map(({ slotNum, skill }) => {
+              const idx = slotNum - 1;
+              const isBasicBowCharge = Boolean(idx === 0 && skill?.isChargeable);
+              const row = resolveSkillTelemetryRow({
+                slotNum,
+                keyBadge: slotKeyBadges[idx],
+                skill,
+                ammo: state.ammo,
+                maxAmmo,
+                isReloading: Boolean(state.isReloading),
+                reloadTimer: state.reloadTimer || 0,
+                reloadDurationSec: activeWeapon?.reloadDurationSec || 1.2,
+                isHoldingBlock: Boolean(state.isHoldingBlock),
+                blockHoldTimer: state.blockHoldTimer || 0,
+                isTripped,
+                isAuxActive,
+                isSideActive,
+              });
 
-              {/* Right: Ammo/Charge Ratio + [xN] Hit Tag + Optional Cooldown Timer */}
-              <div className="relative z-10 flex items-center justify-end gap-1.5 min-w-0">
-                <span
-                  className={
-                    row.isTripped
-                      ? 'text-[#ef4444]'
-                      : row.isReloading
-                        ? 'text-[#f59e0b] animate-pulse'
-                        : row.isPerfectBlock
-                          ? 'text-[#38bdf8]'
-                          : row.onCooldown
-                            ? 'text-[#94a3b8]'
-                            : 'text-[#e2e8f0]'
-                  }
-                >
-                  {row.ammoText}
-                </span>
-                {row.hitCountText && (
-                  <span
-                    className={
-                      row.hitCountText === '[BLK]'
-                        ? 'text-[#7dd3fc]'
-                        : row.hitCountText === '[BUF]' || row.hitCountText === '[USE]'
-                          ? 'text-[#c084fc]'
-                          : 'text-[#fde047]'
+              const rowSurfaceClass = hudTransparent
+                ? `${CLEAR_SURFACE_CLASS} px-1 py-0.5 hover:bg-[#0f172a]/35`
+                : `${PANEL_SURFACE_CLASS} px-1.5 py-1 hover:bg-[#0f172a]/90`;
+
+              return (
+                <button
+                  key={slotNum}
+                  type="button"
+                  onPointerDown={() => {
+                    if (skill?.isBlock) {
+                      startHoldingBlock(state, hudCombatCtx);
+                    } else if (idx === 0 && isBasicBowCharge && !state.isReloading && state.ammo > 0) {
+                      state.isChargingBow = true;
+                      state.bowChargeTimer = 0;
+                      state.bowMaxChargeSec = skill?.maxChargeSec || 0.78;
                     }
-                  >
-                    {row.hitCountText}
-                  </span>
-                )}
-                {row.cooldownText && (
-                  <span
-                    className={`text-[8px] ${
-                      row.isDurationActive ? 'text-[#4ade80]' : 'text-[#fbbf24]'
-                    }`}
-                  >
-                    {row.cooldownText}
-                  </span>
-                )}
-              </div>
-            </button>
-          );
-        })}
+                  }}
+                  onPointerUp={() => {
+                    if (skill?.isBlock) {
+                      releaseHeldBlock(state);
+                    } else if (idx === 0 && isBasicBowCharge && state.isChargingBow) {
+                      const ratio = Math.min(
+                        1,
+                        (state.bowChargeTimer || 0) / Math.max(0.25, state.bowMaxChargeSec || 0.78)
+                      );
+                      state.isChargingBow = false;
+                      state.bowChargeTimer = 0;
+                      state.pendingBowChargeRatio = ratio;
+                      firePrimarySalvoShot(state, hudCombatCtx, false);
+                    }
+                  }}
+                  onPointerLeave={() => {
+                    if (skill?.isBlock && state.isHoldingBlock) releaseHeldBlock(state);
+                  }}
+                  onPointerCancel={() => {
+                    if (skill?.isBlock && state.isHoldingBlock) releaseHeldBlock(state);
+                  }}
+                  onClick={() => {
+                    if (skill?.isBlock || (idx === 0 && isBasicBowCharge)) return;
+                    if (idx === 0) {
+                      firePrimarySalvoShot(state, hudCombatCtx, false);
+                    } else {
+                      activateResolvedCombatSkill(state, hudCombatCtx, slotNum);
+                    }
+                  }}
+                  title={skill ? `${skill.name} [${row.keyBadge}]` : `Skill ${slotNum}`}
+                  aria-label={
+                    skill
+                      ? `Skill ${slotNum} ${skill.name}, key ${row.keyBadge}, ${row.ammoText}`
+                      : `Skill ${slotNum} empty`
+                  }
+                  className={`pointer-events-auto relative overflow-hidden flex items-center justify-between gap-1.5 text-[9px] font-black leading-none tabular-nums whitespace-nowrap cursor-pointer transition-colors ${rowSurfaceClass} ${
+                    row.isAvailable ? '' : 'opacity-40'
+                  } ${OUTLINED_TEXT}`}
+                >
+                  {/* Inline cooldown sweep (panel mode) + crisp 2px bottom bar (always readable) */}
+                  {!hudTransparent && row.onCooldown && (
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-y-0 left-0 bg-[#f59e0b]/20 transition-[width] duration-75"
+                      style={{ width: `${row.cooldownPct}%` }}
+                    />
+                  )}
+                  {!hudTransparent && row.isDurationActive && (
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 bg-[#4ade80]/14"
+                    />
+                  )}
+                  {row.onCooldown && (
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute bottom-0 left-0 h-[2px] bg-[#fbbf24] transition-[width] duration-75"
+                      style={{ width: `${row.cooldownPct}%` }}
+                    />
+                  )}
+
+                  {/* Left: Slot Number + Key Badge */}
+                  <div className="relative z-10 flex items-center gap-1 shrink-0">
+                    <span className="w-[10px] text-center" style={{ color: row.accentHex }}>
+                      {slotNum}
+                    </span>
+                    <span
+                      className={`text-[8px] font-black tracking-wide uppercase ${
+                        hudTransparent
+                          ? 'text-[#cbd5e1]'
+                          : 'px-1 py-[1px] bg-[#020617]/90 border border-[#334155] text-[#cbd5e1]'
+                      }`}
+                    >
+                      {row.keyBadge}
+                    </span>
+                  </div>
+
+                  {/* Right: Ammo/Charge Ratio + [xN] Hit Tag + Optional Cooldown Timer */}
+                  <div className="relative z-10 flex items-center justify-end gap-1.5 min-w-0">
+                    <span
+                      className={
+                        row.isTripped
+                          ? 'text-[#ef4444]'
+                          : row.isReloading
+                            ? 'text-[#f59e0b] animate-pulse'
+                            : row.isPerfectBlock
+                              ? 'text-[#38bdf8]'
+                              : row.onCooldown
+                                ? 'text-[#94a3b8]'
+                                : 'text-[#e2e8f0]'
+                      }
+                    >
+                      {row.ammoText}
+                    </span>
+                    {row.hitCountText && (
+                      <span
+                        className={
+                          row.hitCountText === '[BLK]'
+                            ? 'text-[#7dd3fc]'
+                            : row.hitCountText === '[BUF]' || row.hitCountText === '[USE]'
+                              ? 'text-[#c084fc]'
+                              : 'text-[#fde047]'
+                        }
+                      >
+                        {row.hitCountText}
+                      </span>
+                    )}
+                    {row.cooldownText && (
+                      <span
+                        className={`text-[8px] ${
+                          row.isDurationActive ? 'text-[#4ade80]' : 'text-[#fbbf24]'
+                        }`}
+                      >
+                        {row.cooldownText}
+                      </span>
+                    )}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        ))}
       </section>
     </div>
   );

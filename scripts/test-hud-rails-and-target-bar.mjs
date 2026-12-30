@@ -62,7 +62,7 @@ test('Unified HUD rails, Skill 1–5 telemetry rows, and target health bar toggl
     updateOrionGraphicsSettings,
   } = graphics;
   const { selectScreenTopTargetEnemy } = targetSel;
-  const { resolveSkillTelemetryRow, computeFeedMotion } = hudHelpers;
+  const { resolveSkillTelemetryRow, computeFeedMotion, resolveSkillWeaponHeaderGroups } = hudHelpers;
   const { enqueueCombatFeed, enqueueSystemToastFeed, tickPickupToasts } = stateStore;
 
   await t.test('targetHealthBarMode defaults to target and preserves active preset', () => {
@@ -344,6 +344,92 @@ test('Unified HUD rails, Skill 1–5 telemetry rows, and target health bar toggl
     assert.equal(end.translateY, -26);
     assert.equal(end.opacity, 0);
     assert.ok(mid.opacity > 0 && mid.opacity < 1);
+  });
+
+  await t.test('resolveSkillWeaponHeaderGroups groups single 2H, dual shield/aux, split aux+item, and inactive 1H cleanly', () => {
+    const names = {
+      gladius_boltcaster: 'Gladius Boltcaster',
+      great_halberd: 'Great Halberd',
+      kite_shield: 'Iron Kite Shield',
+      missile_pod: 'Micro-Missile Pod',
+      repair_charge: 'Repair Charge',
+      twin_blade: 'Twin Blade',
+    };
+    const resolveName = (id) => names[id] || id;
+
+    // 1. Single 2H weapon -> 1 header containing all 5 skills
+    const single2H = resolveSkillWeaponHeaderGroups({
+      slot1Id: 'great_halberd',
+      primaryName: 'Great Halberd',
+      skillSlots: [
+        makeSkill({ slotIndex: 1, cooldownKey: 'wpn:great_halberd:s0' }),
+        makeSkill({ slotIndex: 2, cooldownKey: 'wpn:great_halberd:s1' }),
+        makeSkill({ slotIndex: 3, cooldownKey: 'wpn:great_halberd:s2' }),
+        makeSkill({ slotIndex: 4, cooldownKey: 'wpn:great_halberd:s3' }),
+        makeSkill({ slotIndex: 5, cooldownKey: 'wpn:great_halberd:s4' }),
+      ],
+      resolveEquipmentName: resolveName,
+    });
+    assert.equal(single2H.length, 1);
+    assert.equal(single2H[0].label, 'Great Halberd');
+    assert.equal(single2H[0].slots.length, 5);
+
+    // 2. Primary + Side Shield -> 2 headers (primary 1-3, shield 4-5)
+    const withShield = resolveSkillWeaponHeaderGroups({
+      slot1Id: 'gladius_boltcaster',
+      primaryName: 'Gladius Boltcaster',
+      skillSlots: [
+        makeSkill({ slotIndex: 1, cooldownKey: 'wpn:gladius_boltcaster:s0' }),
+        makeSkill({ slotIndex: 2, cooldownKey: 'wpn:gladius_boltcaster:s1' }),
+        makeSkill({ slotIndex: 3, cooldownKey: 'wpn:gladius_boltcaster:s2' }),
+        makeSkill({ slotIndex: 4, cooldownKey: 'wpn:kite_shield:s3', sourceSlotName: 'Side Shield: Iron Kite Shield [Skill 4]' }),
+        makeSkill({ slotIndex: 5, cooldownKey: 'wpn:kite_shield:s4', sourceSlotName: 'Side Shield: Iron Kite Shield [Skill 5]' }),
+      ],
+      resolveEquipmentName: resolveName,
+    });
+    assert.equal(withShield.length, 2);
+    assert.equal(withShield[0].label, 'Gladius Boltcaster');
+    assert.equal(withShield[0].slots.length, 3);
+    assert.equal(withShield[1].label, 'Iron Kite Shield');
+    assert.equal(withShield[1].tone, 'side');
+    assert.equal(withShield[1].slots.length, 2);
+
+    // 3. Split: Back Launcher (Skill 4) + Consumable Item (Skill 5) -> 3 headers
+    const splitAuxItem = resolveSkillWeaponHeaderGroups({
+      slot1Id: 'gladius_boltcaster',
+      primaryName: 'Gladius Boltcaster',
+      skillSlots: [
+        makeSkill({ slotIndex: 1, cooldownKey: 'wpn:gladius_boltcaster:s0' }),
+        makeSkill({ slotIndex: 2, cooldownKey: 'wpn:gladius_boltcaster:s1' }),
+        makeSkill({ slotIndex: 3, cooldownKey: 'wpn:gladius_boltcaster:s2' }),
+        makeSkill({ slotIndex: 4, cooldownKey: 'wpn_aux:missile_pod:s3', sourceSlotName: 'Back Launcher: Micro-Missile Pod [Skill 4]' }),
+        makeSkill({ slotIndex: 5, cooldownKey: 'item:repair_charge', sourceCategory: 'belt', itemId: 'repair_charge', sourceSlotName: 'Side Consumable: Repair Charge [Skill 5]' }),
+      ],
+      resolveEquipmentName: resolveName,
+    });
+    assert.equal(splitAuxItem.length, 3);
+    assert.equal(splitAuxItem[1].label, 'Micro-Missile Pod');
+    assert.equal(splitAuxItem[1].tone, 'aux');
+    assert.equal(splitAuxItem[2].label, 'Repair Charge');
+    assert.equal(splitAuxItem[2].tone, 'item');
+
+    // 4. Inactive 1H Slots 4-5 -> showHeader is false on second section
+    const inactive1H = resolveSkillWeaponHeaderGroups({
+      slot1Id: 'twin_blade',
+      primaryName: 'Twin Blade',
+      skillSlots: [
+        makeSkill({ slotIndex: 1, cooldownKey: 'wpn:twin_blade:s0' }),
+        makeSkill({ slotIndex: 2, cooldownKey: 'wpn:twin_blade:s1' }),
+        makeSkill({ slotIndex: 3, cooldownKey: 'wpn:twin_blade:s2' }),
+        makeSkill({ id: 'none', slotIndex: 4, cooldownKey: 'none_ac4', available: false }),
+        makeSkill({ id: 'none', slotIndex: 5, cooldownKey: 'none_ac5', available: false }),
+      ],
+      resolveEquipmentName: resolveName,
+    });
+    assert.equal(inactive1H.length, 2);
+    assert.equal(inactive1H[0].showHeader, true);
+    assert.equal(inactive1H[1].showHeader, false);
+    assert.equal(inactive1H[1].slots.length, 2);
   });
 });
 

@@ -6,7 +6,6 @@
 import {
   DIR_VECTORS,
   getVisibleTileBounds,
-  PERFECT_BLOCK_WINDOW_SEC,
   resolveCompanionPoeColor,
   SCREEN_H,
   SCREEN_W,
@@ -33,7 +32,6 @@ import {
   OrionDir,
   OrionState,
 } from '../../types';
-import { INERTIA_CONSTANTS } from '../inertiaSystem';
 import { drawCompositePlayerMech } from '../playerSpriteSystem';
 import { getPointVisibilityFactor } from './effectsRenderer';
 import { drawEnemyEquipmentMounts25D } from './enemyEquipmentRenderer';
@@ -44,6 +42,8 @@ import {
   DOODADS_01_BASE64,
 } from '../../database/world/global/biomes/general/tiles/doodads_atlas';
 import { getVisibleBossReturnFlames } from '../world/bossFlameQueries';
+import { getOrionGraphicsSettings } from '../graphicsSettingsStore';
+import { selectScreenTopTargetEnemy } from '../targetHudSelection';
 
 // ─── ACTOR GROUND-PLANE FOOT FACING INDICATOR ────────────────────────────────
 
@@ -509,24 +509,7 @@ export function renderDepthSortedEntitiesAndProps(
         const barTopY =
           isTallSprite || isMidSprite ? ey - Math.round(spriteH + 3) : ey - 22;
 
-        // Active Physical Shield Frontal Guard Arc (when shield-bearers brace against ranged/charges)
-        if ((e.activeGuardTimer || 0) > 0 && !isWindup && e.state !== 'attack') {
-          const guardAng = Math.atan2(state.y - e.y, state.x - e.x);
-          g.save();
-          g.strokeStyle = '#93c5fd';
-          g.globalAlpha = 0.78;
-          g.lineWidth = 1.6;
-          g.beginPath();
-          g.arc(
-            e.x,
-            bodyMidY,
-            isTallSprite ? 14 : isMidSprite ? 12 : 10,
-            guardAng - 0.75,
-            guardAng + 0.75
-          );
-          g.stroke();
-          g.restore();
-        }
+        // Active physical shield guard barriers render in Pass B (`equipmentVfxRenderer`)
 
         drawEnemyEquipmentMounts25D(g, state, e, ey, 'behindBody', isHurt);
 
@@ -650,24 +633,19 @@ export function renderDepthSortedEntitiesAndProps(
             }
           }
 
-          // Sweet-spot critical cross-flare or shield-break burst
-          if (flashKind === 'sweet') {
-            g.fillStyle = '#ffffff';
-            g.fillRect(e.x - 9, bodyMidY, 18, 2);
-            g.fillRect(e.x - 1, bodyMidY - 8, 2, 16);
-            g.fillStyle = '#fde047';
-            g.fillRect(e.x - 6, bodyMidY - 3, 12, 6);
-          } else if (flashKind === 'shield' || flashKind === 'shield_break') {
-            g.strokeStyle = flashColor;
-            g.lineWidth = 1.4;
-            g.beginPath();
-            g.arc(e.x, bodyMidY, isTallSprite ? 13 : 9, 0, Math.PI * 2);
-            g.stroke();
-          }
+          // Sweet-spot flares and shield/shield-break arcs render in Pass B (`equipmentVfxRenderer`)
           g.restore();
         }
 
-        if (visFactor >= 0.45 || isHurt || state.lockedTargetId === e.id) {
+        const gfxTargetBarMode = getOrionGraphicsSettings().targetHealthBarMode;
+        const screenTopEnemyId =
+          gfxTargetBarMode === 'screen_top'
+            ? selectScreenTopTargetEnemy(state)?.id ?? null
+            : null;
+        if (
+          screenTopEnemyId !== e.id &&
+          (visFactor >= 0.45 || isHurt || state.lockedTargetId === e.id)
+        ) {
           const barW = 16;
           g.fillStyle = '#000000';
           g.fillRect(e.x - barW / 2, barTopY, barW, 3);
@@ -722,25 +700,7 @@ export function renderDepthSortedEntitiesAndProps(
           g.fillRect(e.x + pulse - 2, bodyMidY + pulse, 3, 1);
         }
 
-        // §8 Player Legibility: Visible Charge State (forward momentum μ >= 0.55) on Enemy
-        if ((e.currentMu || 0) >= INERTIA_CONSTANTS.CHARGE_VISUAL_MU_THRESHOLD && e.stun <= 0) {
-          const evx = e.vx || 0;
-          const evy = e.vy || 0;
-          const eAng =
-            Math.hypot(evx, evy) > 1
-              ? Math.atan2(evy, evx)
-              : Math.atan2(state.y - e.y, state.x - e.x);
-          g.save();
-          g.strokeStyle = '#38bdf8';
-          g.lineWidth = 1.2;
-          g.globalAlpha = 0.78;
-          const cx = e.x + Math.cos(eAng) * 9;
-          const cy = ey - 8 + Math.sin(eAng) * 7;
-          g.beginPath();
-          g.arc(cx, cy, 6, eAng - 0.65, eAng + 0.65);
-          g.stroke();
-          g.restore();
-        }
+        // Enemy forward charge slipstream chevrons render in Pass B (`equipmentVfxRenderer`)
 
         // §8 Player Legibility: Distinct visible outcome ring for Shrugged-Off / Flinch / Stagger / Knockback / Knockdown
         if ((e.knockdownTimer || 0) > 0) {
@@ -979,8 +939,6 @@ export function renderDepthSortedEntitiesAndProps(
         state.skillActiveTimers?.['util_cloak'] || 0
       );
       const isPlayerStealthed = stealthRemaining > 0;
-      const stealthAccentColor =
-        (state.darkMatterConcealmentTimer || 0) > 0 ? '#c084fc' : '#38bdf8';
 
       if (!isFalling && state.z >= 0) {
         const shadowR = Math.max(3, 7 * (1 - state.z / 60));
@@ -1035,27 +993,7 @@ export function renderDepthSortedEntitiesAndProps(
         }
       }
 
-      // Tree 0 Line E (`Wake Stabilizer` 84px) & Line C (`Siege Dampening` 96px) field rings
-      if (state.wakeAuraActive) {
-        g.save();
-        g.strokeStyle = 'rgba(45, 212, 191, 0.35)';
-        g.lineWidth = 1.25;
-        g.setLineDash([4, 4]);
-        g.beginPath();
-        g.arc(state.x, py, 84, 0, Math.PI * 2);
-        g.stroke();
-        g.restore();
-      }
-      if (state.siegeDampeningActive) {
-        g.save();
-        g.strokeStyle = 'rgba(56, 189, 248, 0.35)';
-        g.lineWidth = 1.5;
-        g.setLineDash([6, 4]);
-        g.beginPath();
-        g.arc(state.x, py, 96, 0, Math.PI * 2);
-        g.stroke();
-        g.restore();
-      }
+      // Wake Stabilizer & Siege Dampening aura ticks render in Pass B (`equipmentVfxRenderer`)
 
       // Tree 0 Line F (`Juxtaposition` / `Juxtaposed`) active holographic decoys
       if (state.mobilityDecoys && state.mobilityDecoys.length > 0) {
@@ -1068,13 +1006,6 @@ export function renderDepthSortedEntitiesAndProps(
             dir: state.dir,
             isAttacking: decoy.canAttack && decoy.attackCd > 0.65,
           });
-          g.fillStyle = decoy.canAttack ? '#f472b6' : '#c084fc';
-          const barW = 12;
-          const pct = Math.max(
-            0.05,
-            Math.min(1, decoy.remainingSec / Math.max(0.1, decoy.maxDurationSec))
-          );
-          g.fillRect(decoy.x - barW / 2, dy - 20, Math.round(barW * pct), 2);
           g.restore();
         }
       }
@@ -1087,114 +1018,12 @@ export function renderDepthSortedEntitiesAndProps(
         g.translate(-state.x, -py);
       }
 
-      if (state.isBoosterDashing || state.isContinuousBoosting) {
-        g.fillStyle = isPlayerStealthed
-          ? stealthAccentColor
-          : state.isContinuousBoosting
-            ? '#38bdf8'
-            : '#77c7ff';
-        g.beginPath();
-        g.arc(
-          state.x - state.boosterDirX * 6,
-          py - 6 - state.boosterDirY * 6,
-          state.isContinuousBoosting ? 6 : 5,
-          0,
-          Math.PI * 2
-        );
-        g.fill();
-      }
-
-      const dirInfo = DIR_VECTORS[state.dir] || DIR_VECTORS.S;
-
+      // Booster plumes, stealth meters, shield barriers, charge slipstreams & bow tension cues
+      // render in Pass B (`equipmentVfxRenderer`) so they adapt to the active VFX style.
       drawCompositePlayerMech(g, state, state.x, py, state.t, {
         dir: state.dir,
         isAttacking: state.activeSkillSlot !== null && state.skillActionTimer > 0,
       });
-
-      if (isPlayerStealthed) {
-        const barW = 16;
-        const pct = Math.max(0.08, Math.min(1, stealthRemaining / 6.0));
-        g.save();
-        g.fillStyle = '#020617';
-        g.fillRect(state.x - barW / 2, py - 23, barW, 2.5);
-        g.fillStyle = stealthAccentColor;
-        g.fillRect(state.x - barW / 2, py - 23, Math.round(barW * pct), 2.5);
-        g.restore();
-      }
-
-      if (state.isHoldingBlock) {
-        const isPerfectWindow =
-          (state.blockHoldTimer || 0) <= PERFECT_BLOCK_WINDOW_SEC;
-        const blockAng = Math.atan2(dirInfo.dy, dirInfo.dx);
-        g.save();
-        g.strokeStyle = isPerfectWindow ? '#38bdf8' : '#93c5fd';
-        g.lineWidth = isPerfectWindow ? 2.2 : 1.4;
-        g.globalAlpha = isPerfectWindow ? 0.95 : 0.65;
-        g.beginPath();
-        g.arc(
-          state.x,
-          py - 8,
-          isPerfectWindow ? 12 : 10,
-          blockAng - Math.PI * 0.42,
-          blockAng + Math.PI * 0.42
-        );
-        g.stroke();
-        g.restore();
-      }
-
-      // §8 Player Legibility: Visible Charge State slipstream chevron when player moves forward with μ >= 0.55
-      if (
-        (state.currentMu || 0) >= INERTIA_CONSTANTS.CHARGE_VISUAL_MU_THRESHOLD &&
-        (state.staggerRecoveryTimer || 0) <= 0
-      ) {
-        const cAng =
-          Math.hypot(state.vx, state.vy) > 1
-            ? Math.atan2(state.vy, state.vx)
-            : Math.atan2(dirInfo.dy, dirInfo.dx);
-        g.save();
-        g.strokeStyle = '#38bdf8';
-        g.lineWidth = 1.3;
-        g.globalAlpha = 0.82;
-        g.beginPath();
-        g.arc(
-          state.x + Math.cos(cAng) * 4,
-          py - 8 + Math.sin(cAng) * 3,
-          10,
-          cAng - 0.68,
-          cAng + 0.68
-        );
-        g.stroke();
-        g.restore();
-      }
-
-      // Bow Single-Shot Charge-Up Tension Arc & Draw Bar
-      if (state.isChargingBow) {
-        const maxCharge = Math.max(0.25, state.bowMaxChargeSec || 0.78);
-        const ratio = Math.max(0, Math.min(1, (state.bowChargeTimer || 0) / maxCharge));
-        const aimAng = Math.atan2(dirInfo.dy, dirInfo.dx);
-        const isFullDraw = ratio >= 0.92;
-        g.save();
-        g.strokeStyle = isFullDraw ? '#fde047' : '#38bdf8';
-        g.lineWidth = isFullDraw ? 2.1 : 1.5;
-        g.globalAlpha = 0.92;
-        g.beginPath();
-        g.arc(
-          state.x + Math.cos(aimAng) * 5,
-          py - 8 + Math.sin(aimAng) * 4,
-          10,
-          aimAng - Math.PI * 0.38 * Math.max(0.25, ratio),
-          aimAng + Math.PI * 0.38 * Math.max(0.25, ratio)
-        );
-        g.stroke();
-
-        // Overhead charge bar
-        const barW = 16;
-        g.fillStyle = '#020617';
-        g.fillRect(state.x - barW / 2, py - 24, barW, 3);
-        g.fillStyle = isFullDraw ? '#fde047' : '#38bdf8';
-        g.fillRect(state.x - barW / 2, py - 24, Math.round(barW * ratio), 3);
-        g.restore();
-      }
 
       // §8 Player Legibility: Distinct visible outcome ring for Shrugged-Off / Flinch / Stagger / Knockback / Knockdown on Player
       if ((state.knockdownTimer || 0) > 0) {

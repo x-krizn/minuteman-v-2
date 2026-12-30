@@ -25,10 +25,17 @@ export type OrionVfxProfile = 'classic' | 'tactical' | 'retro_modern';
 
 /**
  * Cockpit overlay style selector.
- * `'classic'` keeps the original stacked readout panels; `'mech'` switches to the diegetic
- * curved-arc Mech Cockpit Visor HUD.
+ * `'mech'` is deprecated and automatically coerced to `'classic'` (the unified bottom-left stats /
+ * bottom-right Skills 1–5 layout).
  */
 export type OrionHudStyle = 'classic' | 'mech';
+
+/**
+ * Enemy / target health bar placement preference.
+ * `'target'` renders compact overhead world bars directly above enemies;
+ * `'screen_top'` pins a wider health bar at top-center while hiding the duplicate world bar on that enemy.
+ */
+export type OrionTargetHealthBarMode = 'target' | 'screen_top';
 
 /**
  * Aspect-locked post-processing & lighting resolution multiplier (`1x` = `160x144`, `2x` = `320x288`, `3x` = `480x432`, `4x` = `640x576`).
@@ -59,6 +66,8 @@ export interface OrionGraphicsSettings {
   hudStyle: OrionHudStyle;
   mechHudScale: number;
   mechHudOpacity: number;
+  targetHealthBarMode: OrionTargetHealthBarMode;
+  hudTransparent: boolean;
   devModeEnabled: boolean;
 }
 
@@ -93,6 +102,8 @@ export const ORION_GRAPHICS_PRESETS: Record<
     hudStyle: 'classic',
     mechHudScale: 1.0,
     mechHudOpacity: 0.9,
+    targetHealthBarMode: 'target',
+    hudTransparent: false,
   },
   medium: {
     effectsScale: 2,
@@ -114,6 +125,8 @@ export const ORION_GRAPHICS_PRESETS: Record<
     hudStyle: 'classic',
     mechHudScale: 1.0,
     mechHudOpacity: 0.9,
+    targetHealthBarMode: 'target',
+    hudTransparent: false,
   },
   high: {
     effectsScale: 3,
@@ -135,6 +148,8 @@ export const ORION_GRAPHICS_PRESETS: Record<
     hudStyle: 'classic',
     mechHudScale: 1.0,
     mechHudOpacity: 0.9,
+    targetHealthBarMode: 'target',
+    hudTransparent: false,
   },
   retro: {
     effectsScale: 1,
@@ -156,6 +171,8 @@ export const ORION_GRAPHICS_PRESETS: Record<
     hudStyle: 'classic',
     mechHudScale: 1.0,
     mechHudOpacity: 0.9,
+    targetHealthBarMode: 'target',
+    hudTransparent: false,
   },
   tactical: {
     effectsScale: 3,
@@ -174,9 +191,11 @@ export const ORION_GRAPHICS_PRESETS: Record<
     scanlinesEnabled: false,
     hudResolution: 'hires',
     vfxProfile: 'tactical',
-    hudStyle: 'mech',
+    hudStyle: 'classic',
     mechHudScale: 1.0,
     mechHudOpacity: 0.9,
+    targetHealthBarMode: 'target',
+    hudTransparent: false,
   },
   retro_modern: {
     effectsScale: 3,
@@ -195,9 +214,11 @@ export const ORION_GRAPHICS_PRESETS: Record<
     scanlinesEnabled: false,
     hudResolution: 'hires',
     vfxProfile: 'retro_modern',
-    hudStyle: 'mech',
+    hudStyle: 'classic',
     mechHudScale: 1.0,
     mechHudOpacity: 0.9,
+    targetHealthBarMode: 'target',
+    hudTransparent: false,
   },
 };
 
@@ -292,7 +313,7 @@ function sanitizeSettings(raw: Partial<OrionGraphicsSettings>): OrionGraphicsSet
       raw.vfxProfile === 'tactical' || raw.vfxProfile === 'retro_modern'
         ? raw.vfxProfile
         : 'classic',
-    hudStyle: raw.hudStyle === 'mech' ? 'mech' : 'classic',
+    hudStyle: 'classic',
     mechHudScale:
       typeof raw.mechHudScale === 'number' && Number.isFinite(raw.mechHudScale)
         ? Math.max(0.6, Math.min(1.6, Number(raw.mechHudScale.toFixed(2))))
@@ -301,6 +322,12 @@ function sanitizeSettings(raw: Partial<OrionGraphicsSettings>): OrionGraphicsSet
       typeof raw.mechHudOpacity === 'number' && Number.isFinite(raw.mechHudOpacity)
         ? Math.max(0.2, Math.min(1.0, Number(raw.mechHudOpacity.toFixed(2))))
         : DEFAULT_ORION_GRAPHICS_SETTINGS.mechHudOpacity,
+    targetHealthBarMode:
+      raw.targetHealthBarMode === 'screen_top' ? 'screen_top' : 'target',
+    hudTransparent:
+      typeof raw.hudTransparent === 'boolean'
+        ? raw.hudTransparent
+        : DEFAULT_ORION_GRAPHICS_SETTINGS.hudTransparent,
     devModeEnabled:
       typeof raw.devModeEnabled === 'boolean'
         ? raw.devModeEnabled
@@ -381,6 +408,8 @@ export function applyOrionGraphicsPreset(
   activeGraphicsSettings = sanitizeSettings({
     preset,
     ...template,
+    targetHealthBarMode: activeGraphicsSettings.targetHealthBarMode,
+    hudTransparent: activeGraphicsSettings.hudTransparent,
     devModeEnabled: activeGraphicsSettings.devModeEnabled,
   });
   persistAndNotify();
@@ -398,7 +427,12 @@ export function updateOrionGraphicsSettings(
   const preservesPreset =
     patchKeys.length > 0 &&
     patchKeys.every(
-      (k) => k === 'devModeEnabled' || k === 'mechHudScale' || k === 'mechHudOpacity'
+      (k) =>
+        k === 'devModeEnabled' ||
+        k === 'mechHudScale' ||
+        k === 'mechHudOpacity' ||
+        k === 'targetHealthBarMode' ||
+        k === 'hudTransparent'
     );
   const nextPreset: OrionGraphicsPreset =
     patch.preset ?? (preservesPreset ? activeGraphicsSettings.preset : 'custom');

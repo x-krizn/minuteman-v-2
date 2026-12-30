@@ -27,3 +27,13 @@ export {
   computeRetroModernExplosionPhase,
   quantizeArcadeFrame,
 } from './render/retroModernVfxRenderer';
+export {
+  resolveBoosterModSignature,
+  resolveBoosterVfxProfile,
+  resolveBowVisualClass,
+  resolveEquipmentLightPops,
+  resolveEquipmentLoadTier,
+  resolveShieldVfxProfile,
+  resolveShieldVisualClass,
+} from './render/equipmentVfxRenderer';
+export { selectScreenTopTargetEnemy } from './targetHudSelection';

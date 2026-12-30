@@ -15,17 +15,19 @@ import {
   getOrionGraphicsSettings,
   getOrionRoomsRef,
   getOrionStateRef,
+  OrionTargetHealthBarMode,
   spawnParticles,
   subscribeOrionGraphicsSettings,
   subscribeOrionStateChange,
   toggleOrionDevMode,
 } from '../systems';
-import { HudDefenseBars } from './hud/HudDefenseBars';
+import { OUTLINED_TEXT } from './hud/HudSkillDeck';
 import {
-  HudSkillDeck,
-  OUTLINED_TEXT,
-} from './hud/HudSkillDeck';
-import { MechCockpitHud } from './hud/MechCockpitHud';
+  HudLeftStatsRail,
+  HudRightSkillsRail,
+  HudTopCenterHeader,
+  HudTopLeftHeader,
+} from './hud/HudSideRails';
 import { HudTitleModal } from './hud/HudTitleModal';
 import { CampfireGemExchangeModal } from './hud/CampfireGemExchangeModal';
 import { OrionVendorModal } from './hud/OrionVendorModal';
@@ -61,8 +63,11 @@ export const OrionHud: React.FC = () => {
   const [devMode, setDevMode] = useState<boolean>(
     () => getOrionGraphicsSettings().devModeEnabled
   );
-  const [hudStyle, setHudStyle] = useState<'classic' | 'mech'>(
-    () => getOrionGraphicsSettings().hudStyle
+  const [targetHealthBarMode, setTargetHealthBarMode] = useState<OrionTargetHealthBarMode>(
+    () => getOrionGraphicsSettings().targetHealthBarMode
+  );
+  const [hudTransparent, setHudTransparent] = useState<boolean>(
+    () => getOrionGraphicsSettings().hudTransparent
   );
 
   useEffect(() => {
@@ -82,7 +87,8 @@ export const OrionHud: React.FC = () => {
     const unsubGfx = subscribeOrionGraphicsSettings((next) => {
       if (!cancelled) {
         setDevMode(next.devModeEnabled);
-        setHudStyle(next.hudStyle);
+        setTargetHealthBarMode(next.targetHealthBarMode);
+        setHudTransparent(next.hudTransparent);
         syncViewportShellCornerControls(next.devModeEnabled);
         setTick((prev) => (prev + 1) % 10000);
       }
@@ -281,30 +287,41 @@ export const OrionHud: React.FC = () => {
       aria-label="Pilot Mech Cockpit Telemetry"
       className="absolute inset-0 pointer-events-none flex flex-col justify-between p-1.5 sm:p-2 z-20 select-none font-mono text-[#e2e8f0] bg-transparent"
     >
-      {/* 1. CLASSIC STACKED HUD OR DIEGETIC MECH COCKPIT VISOR HUD */}
-      {hudStyle === 'mech' ? (
-        <MechCockpitHud
-          state={state}
-          compactRetro={isCompactRetro}
-          devMode={devMode}
-          onOpenPilotModal={() => {
-            state.atTitleMenu = true;
-            state.titleMenuSubView = 'root';
-            setShowPilotModal(true);
-          }}
-        />
-      ) : (
-        <HudDefenseBars
-          state={state}
-          compactRetro={isCompactRetro}
-          devMode={devMode}
-          onOpenPilotModal={() => {
-            state.atTitleMenu = true;
-            state.titleMenuSubView = 'root';
-            setShowPilotModal(true);
-          }}
-        />
-      )}
+      {/* 1. MINIMAL CORNER HUD (Top-left Area/Pilot/Loot, Top-center Target Bar, Bottom-left Vitals + Toasts, Bottom-right Skills 1–5 + Combat Feed) */}
+      <HudTopLeftHeader
+        state={state}
+        hudStyle="classic"
+        hudTransparent={hudTransparent}
+        compactRetro={isCompactRetro}
+        devMode={devMode}
+        onOpenPilotModal={() => {
+          state.atTitleMenu = true;
+          state.titleMenuSubView = 'root';
+          setShowPilotModal(true);
+        }}
+      />
+      <HudTopCenterHeader
+        state={state}
+        hudStyle="classic"
+        hudTransparent={hudTransparent}
+        compactRetro={isCompactRetro}
+        devMode={devMode}
+        targetHealthBarMode={targetHealthBarMode}
+      />
+      <HudLeftStatsRail
+        state={state}
+        hudStyle="classic"
+        hudTransparent={hudTransparent}
+        compactRetro={isCompactRetro}
+        devMode={devMode}
+      />
+      <HudRightSkillsRail
+        state={state}
+        hudStyle="classic"
+        hudTransparent={hudTransparent}
+        compactRetro={isCompactRetro}
+        devMode={devMode}
+      />
 
       {/* 1A. COMPACT TOP BORDER TOWN RAID BANNER */}
       {isBorderTownRaidHudActive && (
@@ -371,32 +388,7 @@ export const OrionHud: React.FC = () => {
         </div>
       )}
 
-      {/* 1B. TRANSPARENT PICKUP TOASTS (First-time item discoveries & gemstone pickups ONLY) */}
-      {state.pickupToasts && state.pickupToasts.length > 0 && (
-        <div
-          aria-live="polite"
-          className={`pointer-events-none absolute ${
-            isBorderTownRaidHudActive ? 'top-18 sm:top-20' : 'top-11 sm:top-12'
-          } left-1/2 -translate-x-1/2 z-30 flex flex-col items-center gap-0.5 bg-transparent`}
-        >
-          {state.pickupToasts.map((toast) => {
-            const fadeRatio = toast.timer < 0.45 ? Math.max(0, toast.timer / 0.45) : 1;
-            return (
-              <div
-                key={toast.id}
-                className={`bg-transparent text-[10px] sm:text-[11px] font-black tracking-wider uppercase whitespace-nowrap ${OUTLINED_TEXT}`}
-                style={{
-                  color: toast.accentColor,
-                  opacity: fadeRatio,
-                }}
-              >
-                {toast.kind === 'gem' ? '◆ ' : '★ '}
-                {formatOrionLoreLabel(toast.label, devMode)}
-              </div>
-            );
-          })}
-        </div>
-      )}
+      {/* 1B. Context menu & dialogue overlay (pickup & system toasts now scroll above bottom-left stats) */}
 
       {/* 2. INTERACTABLE CONTEXT MENU & UNIFIED NPC DIALOGUE OVERLAY */}
       {contextMenu && contextMenu.options.length > 0 && (
@@ -518,10 +510,6 @@ export const OrionHud: React.FC = () => {
         </div>
       )}
 
-      {/* 4. BOTTOM 5-SKILL ICON BAR (Classic HUD only; Mech Visor renders its own angled Hardpoint Bay) */}
-      {hudStyle !== 'mech' && (
-        <HudSkillDeck state={state} compactRetro={isCompactRetro} devMode={devMode} />
-      )}
     </aside>
   );
 };

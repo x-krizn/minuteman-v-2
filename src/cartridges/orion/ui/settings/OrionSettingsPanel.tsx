@@ -851,9 +851,9 @@ export const OrionSettingsPanel: React.FC<OrionSettingsPanelProps> = ({
 
           {/* Single-Scroll Granular Visual Controls */}
           <div className="flex-1 min-h-0 overflow-y-auto pr-1 space-y-1.5">
-            {/* A/B Comparison Strip: Combat VFX Style & Cockpit HUD Style */}
-            <div className="p-2 bg-slate-900/95 border border-sky-500/40 rounded-xs grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <div className="flex items-center justify-between gap-2">
+            {/* A/B Comparison Strip: Combat VFX Style, Target HP Bar & HUD Background */}
+            <div className="p-2 bg-slate-900/95 border border-sky-500/40 rounded-xs space-y-2">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
                 <div>
                   <div className="font-bold text-sky-300 text-[10px]">
                     COMBAT VFX STYLE
@@ -901,96 +901,83 @@ export const OrionSettingsPanel: React.FC<OrionSettingsPanelProps> = ({
                 </div>
               </div>
 
-              <div className="flex items-center justify-between gap-2">
-                <div>
-                  <div className="font-bold text-amber-300 text-[10px]">
-                    HUD LAYOUT STYLE
+              <div className="pt-1.5 border-t border-slate-800/80 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="text-[9px] font-bold text-slate-300 tracking-wide">
+                    TARGET HP BAR
                   </div>
-                  <div className="text-[9px] text-slate-400">
-                    Diegetic curved-arc Mech Visor vs. classic stacked telemetry boxes
+                  <div className="flex items-center gap-1 shrink-0">
+                    {(
+                      [
+                        { id: 'target', label: 'ON TARGET' },
+                        { id: 'screen_top', label: 'SCREEN TOP' },
+                      ] as const
+                    ).map((opt) => {
+                      const isSel = graphics.targetHealthBarMode === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => {
+                            soundSystem.playSelect();
+                            updateOrionGraphicsSettings({ targetHealthBarMode: opt.id });
+                            triggerFeedback(
+                              opt.id === 'screen_top'
+                                ? 'TARGET HP BAR: SCREEN TOP'
+                                : 'TARGET HP BAR: ON TARGET'
+                            );
+                          }}
+                          className={`px-2 py-0.5 rounded-xs font-bold text-[9px] whitespace-nowrap cursor-pointer border transition-colors ${
+                            isSel
+                              ? 'bg-amber-500/25 text-amber-200 border-amber-400'
+                              : 'bg-slate-950 text-slate-400 border-slate-800 hover:text-slate-200'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
-                <div className="flex items-center gap-1 shrink-0">
-                  {(
-                    [
-                      { id: 'classic', label: 'CLASSIC' },
-                      { id: 'mech', label: 'MECH VISOR' },
-                    ] as const
-                  ).map((opt) => {
-                    const isSel = graphics.hudStyle === opt.id;
-                    return (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() => {
-                          soundSystem.playSelect();
-                          updateOrionGraphicsSettings({ hudStyle: opt.id });
-                          triggerFeedback(
-                            opt.id === 'mech'
-                              ? 'HUD LAYOUT: MECH COCKPIT VISOR'
-                              : 'HUD LAYOUT: CLASSIC OVERLAY'
-                          );
-                        }}
-                        className={`px-2 py-0.5 rounded-xs font-bold text-[9px] whitespace-nowrap cursor-pointer border transition-colors ${
-                          isSel
-                            ? 'bg-amber-500/25 text-amber-200 border-amber-400'
-                            : 'bg-slate-950 text-slate-400 border-slate-800 hover:text-slate-200'
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    );
-                  })}
+
+                <div className="flex items-center justify-between gap-2">
+                  <div className="text-[9px] font-bold text-slate-300 tracking-wide">
+                    HUD BACKGROUND
+                  </div>
+                  <div className="flex items-center gap-1 shrink-0">
+                    {(
+                      [
+                        { val: false, label: 'PANEL' },
+                        { val: true, label: 'CLEAR' },
+                      ] as const
+                    ).map((opt) => {
+                      const isSel = graphics.hudTransparent === opt.val;
+                      return (
+                        <button
+                          key={opt.label}
+                          type="button"
+                          onClick={() => {
+                            soundSystem.playSelect();
+                            updateOrionGraphicsSettings({ hudTransparent: opt.val });
+                            triggerFeedback(
+                              opt.val
+                                ? 'HUD BACKGROUND: TRANSPARENT'
+                                : 'HUD BACKGROUND: TRANSLUCENT PANEL'
+                            );
+                          }}
+                          className={`px-2 py-0.5 rounded-xs font-bold text-[9px] whitespace-nowrap cursor-pointer border transition-colors ${
+                            isSel
+                              ? 'bg-sky-500/25 text-sky-200 border-sky-400'
+                              : 'bg-slate-950 text-slate-400 border-slate-800 hover:text-slate-200'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
-
-              {graphics.hudStyle === 'mech' && (
-                <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1.5 border-t border-slate-800/80">
-                  <div className="space-y-0.5">
-                    <div className="flex items-center justify-between text-[9px] tabular-nums">
-                      <span className="text-slate-300 font-bold">HUD RETICLE SCALE</span>
-                      <span className="text-amber-300 font-bold">
-                        {Math.round(graphics.mechHudScale * 100)}%
-                      </span>
-                    </div>
-                    <input
-                      type="range"
-                      min="0.60"
-                      max="1.60"
-                      step="0.05"
-                      value={graphics.mechHudScale}
-                      onChange={(e) => {
-                        updateOrionGraphicsSettings({
-                          mechHudScale: parseFloat(e.target.value),
-                        });
-                      }}
-                      className="w-full accent-amber-400 h-1.5 bg-slate-950 rounded-xs cursor-pointer"
-                    />
-                  </div>
-
-                  <div className="space-y-0.5">
-                    <div className="flex items-center justify-between text-[9px] tabular-nums">
-                      <span className="text-slate-300 font-bold">HUD RETICLE OPACITY</span>
-                      <span className="text-amber-300 font-bold">
-                        {Math.round(graphics.mechHudOpacity * 100)}%
-                      </span>
-                    </div>
-                    <input
-                      type="range"
-                      min="0.20"
-                      max="1.00"
-                      step="0.05"
-                      value={graphics.mechHudOpacity}
-                      onChange={(e) => {
-                        updateOrionGraphicsSettings({
-                          mechHudOpacity: parseFloat(e.target.value),
-                        });
-                      }}
-                      className="w-full accent-amber-400 h-1.5 bg-slate-950 rounded-xs cursor-pointer"
-                    />
-                  </div>
-                </div>
-              )}
             </div>
 
             {/* 0. Aspect-Locked Lighting & Post-FX Resolution Upscale (Over Crisp 1x Pixel Art) */}
@@ -1412,14 +1399,14 @@ export const OrionSettingsPanel: React.FC<OrionSettingsPanelProps> = ({
             </div>
           </div>
 
-          {/* Cockpit HUD Style Mode (Crisp Retro-Styled React HUD) */}
+          {/* Cockpit HUD Display Mode & Background Transparency */}
           <div className="p-2 bg-slate-900/90 border border-slate-800 rounded-xs flex items-center justify-between gap-2 flex-wrap">
             <div>
               <div className="font-bold text-slate-100 text-[10px]">
-                COCKPIT HUD TELEMETRY STYLE
+                HUD BACKGROUND &amp; DENSITY
               </div>
               <div className="text-[9px] text-slate-400">
-                Switch between Mech Visor vs. Classic HUD layout, and Full vs. Compact density
+                Toggle translucent backing panels vs. clear text across all HUD displays, and density
               </div>
             </div>
             <div className="flex items-center gap-1 shrink-0">
@@ -1427,21 +1414,21 @@ export const OrionSettingsPanel: React.FC<OrionSettingsPanelProps> = ({
                 type="button"
                 onClick={() => {
                   soundSystem.playSelect();
-                  const nextHud = graphics.hudStyle === 'mech' ? 'classic' : 'mech';
-                  updateOrionGraphicsSettings({ hudStyle: nextHud });
+                  const nextTransparent = !graphics.hudTransparent;
+                  updateOrionGraphicsSettings({ hudTransparent: nextTransparent });
                   triggerFeedback(
-                    nextHud === 'mech'
-                      ? 'HUD LAYOUT: MECH COCKPIT VISOR'
-                      : 'HUD LAYOUT: CLASSIC OVERLAY'
+                    nextTransparent
+                      ? 'HUD BACKGROUND: TRANSPARENT'
+                      : 'HUD BACKGROUND: TRANSLUCENT PANEL'
                   );
                 }}
                 className={`px-2 py-1 rounded-xs font-bold text-[9px] whitespace-nowrap cursor-pointer border ${
-                  graphics.hudStyle === 'mech'
-                    ? 'bg-amber-500/25 text-amber-200 border-amber-400/80'
+                  graphics.hudTransparent
+                    ? 'bg-sky-500/25 text-sky-200 border-sky-400/80'
                     : 'bg-slate-950 text-slate-300 border-slate-700 hover:border-slate-500'
                 }`}
               >
-                {graphics.hudStyle === 'mech' ? 'MECH VISOR' : 'CLASSIC BOX'}
+                {graphics.hudTransparent ? 'BG: CLEAR' : 'BG: PANEL'}
               </button>
               <button
                 type="button"

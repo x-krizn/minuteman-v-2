@@ -57,6 +57,7 @@ import {
   drawRetroModernParticlesPass,
   drawRetroModernProjectilesAndTrails,
 } from './retroModernVfxRenderer';
+import { resolveEquipmentLightPops } from './equipmentVfxRenderer';
 
 // ─── MULTI-PASS 2.5D POST-PROCESSING, TRAILS, WEATHER & LIGHTING ─────────────
 
@@ -2944,6 +2945,9 @@ export function drawDynamicLightingAndBloomPass(
   const lightVfxProfile = getOrionGraphicsSettings().vfxProfile;
   const isTacticalLight = lightVfxProfile === 'tactical';
   const isRetroModernLight = lightVfxProfile === 'retro_modern';
+  for (const pop of resolveEquipmentLightPops(state, lightVfxProfile)) {
+    lights.push(pop);
+  }
   for (const p of state.projectiles) {
     const effRadius = isTacticalLight
       ? clampTacticalProjectileLightRadius(p)

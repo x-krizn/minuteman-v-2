@@ -456,6 +456,12 @@ export interface OrionState {
   contextMenu?: OrionContextMenuState | null;
   /** Transient transparent HUD pickup notifications strictly for first-time item discoveries and gemstone pickups */
   pickupToasts?: OrionPickupToast[];
+  /** Transient upward-scrolling toast feed rendered above the bottom-left stats display */
+  systemToasts?: OrionHudFeedItem[];
+  /** Transient upward-scrolling combat notification feed rendered above the bottom-right Skills 1–5 display */
+  combatFeed?: OrionHudFeedItem[];
+  /** Internal tracker used to mirror newly written `toastText` values into `systemToasts` */
+  lastObservedToastText?: string | null;
   toastText: string | null;
   toastTimer: number;
   promptText: string | null;
@@ -498,6 +504,18 @@ export interface OrionPickupToast {
   accentColor: string;
   timer: number;
   duration: number;
+}
+
+/**
+ * Transient upward-scrolling, fading HUD feed notification (used for both left-side toasts and right-side combat callouts).
+ */
+export interface OrionHudFeedItem {
+  id: string;
+  label: string;
+  accentColor: string;
+  timer: number;
+  duration: number;
+  kind?: 'toast' | 'combat' | 'gem' | 'new_item';
 }
 
 /**

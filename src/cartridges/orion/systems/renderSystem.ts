@@ -22,6 +22,7 @@ import {
   drawParticlesPass,
 } from './render/effectsRenderer';
 import { renderDepthSortedEntitiesAndProps } from './render/entityRenderer';
+import { drawEquipmentAndStatusEffectsPass } from './render/equipmentVfxRenderer';
 import { renderWorldLayer0And1 } from './render/worldRenderer';
 import {
   drawAetherFogWayfindingTells,
@@ -193,9 +194,10 @@ export function drawOrionGame(
   // 4A. LAYER 2.8: Directional Specular Rim Highlights on Lit Masonry Walls, Trees & Entities
   drawLitOccluderAndEntitySpecularRims(g, room, state, camX, camY);
 
-  // 4B. LAYER 3: Violent Weapon Blade Cuts, Projectiles & Directional Spark/Spatter Particles (Below Lighting Layer)
+  // 4B. LAYER 3: Equipment/Status Effects, Weapon Blade Cuts, Projectiles & Directional Spark/Spatter Particles (Below Lighting Layer)
   g.save();
   g.translate(-camX, -camY);
+  drawEquipmentAndStatusEffectsPass(g, state);
   drawEnhancedProjectilesAndBladeTrails(g, state);
   drawParticlesPass(g, state);
   g.restore();

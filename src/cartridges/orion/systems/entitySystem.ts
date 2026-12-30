@@ -57,7 +57,7 @@ import {
   notifyOrionStateChange,
   syncStateGates,
 } from './playerSystem';
-import { dispatchPickupToast } from './stateStore';
+import { dispatchPickupToast, enqueueCombatFeed } from './stateStore';
 import {
   checkAndUnlockClearedDeepFogDungeon,
   clearAetherFogOnBossDefeat,
@@ -92,6 +92,9 @@ export function spawnParticles(
   color: string,
   label?: string
 ): void {
+  if (label && label.trim().length > 0) {
+    enqueueCombatFeed(state, label, color, 2.0);
+  }
   const cLower = (color || '').toLowerCase();
   const isCombatBloodOrHit =
     cLower.includes('e879f9') ||

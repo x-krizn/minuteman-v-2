@@ -191,20 +191,130 @@ export function enqueuePickupToast(
   notifyOrionStateChange();
 }
 
+let combatFeedSeq = 0;
+let systemToastSeq = 0;
+
 /**
- * Advances transparent HUD pickup toast timers by `dt` seconds and notifies React HUD subscribers when a toast expires.
+ * Enqueues a transient combat callout notification that scrolls upward and fades directly above the bottom-right Skills 1–5 display.
+ */
+export function enqueueCombatFeed(
+  state: OrionState,
+  label: string | undefined,
+  accentColor: string = '#fde047',
+  duration: number = 2.0
+): void {
+  if (state.atTitleMenu) return;
+  const trimmed = (label || '').trim();
+  if (!trimmed) return;
+  if (!state.combatFeed) {
+    state.combatFeed = [];
+  }
+  combatFeedSeq += 1;
+  state.combatFeed.push({
+    id: `cf_${combatFeedSeq}`,
+    label: trimmed,
+    accentColor: accentColor || '#fde047',
+    timer: Math.max(0.5, duration),
+    duration: Math.max(0.5, duration),
+    kind: 'combat',
+  });
+  if (state.combatFeed.length > 5) {
+    state.combatFeed.splice(0, state.combatFeed.length - 5);
+  }
+  notifyOrionStateChange();
+}
+
+/**
+ * Enqueues a transient general/system toast notification that scrolls upward and fades directly above the bottom-left stats display.
+ */
+export function enqueueSystemToastFeed(
+  state: OrionState,
+  label: string | undefined,
+  accentColor: string = '#e2e8f0',
+  duration: number = 2.8
+): void {
+  if (state.atTitleMenu) return;
+  const trimmed = (label || '').trim();
+  if (!trimmed) return;
+  if (!state.systemToasts) {
+    state.systemToasts = [];
+  }
+  // Avoid stacking duplicate back-to-back identical lines
+  const last = state.systemToasts[state.systemToasts.length - 1];
+  if (last && last.label === trimmed && last.timer > last.duration * 0.5) {
+    last.timer = Math.max(last.timer, duration);
+    notifyOrionStateChange();
+    return;
+  }
+  systemToastSeq += 1;
+  state.systemToasts.push({
+    id: `st_${systemToastSeq}`,
+    label: trimmed,
+    accentColor: accentColor || '#e2e8f0',
+    timer: Math.max(0.8, duration),
+    duration: Math.max(0.8, duration),
+    kind: 'toast',
+  });
+  if (state.systemToasts.length > 4) {
+    state.systemToasts.splice(0, state.systemToasts.length - 4);
+  }
+  notifyOrionStateChange();
+}
+
+/**
+ * Advances transparent HUD pickup toast, system toast, and combat feed timers by `dt` seconds
+ * and automatically mirrors newly written `state.toastText` messages into `state.systemToasts`.
  */
 export function tickPickupToasts(state: OrionState, dt: number): void {
-  if (!state.pickupToasts || state.pickupToasts.length === 0) return;
-  let removed = false;
-  for (let i = state.pickupToasts.length - 1; i >= 0; i--) {
-    state.pickupToasts[i].timer = Math.max(0, state.pickupToasts[i].timer - dt);
-    if (state.pickupToasts[i].timer <= 0) {
-      state.pickupToasts.splice(i, 1);
-      removed = true;
+  let dirty = false;
+
+  // Automatically mirror direct `state.toastText` assignments into the upward-scrolling bottom-left toast feed
+  if (state.toastText && state.toastTimer > 0) {
+    if (state.toastText !== state.lastObservedToastText) {
+      state.lastObservedToastText = state.toastText;
+      enqueueSystemToastFeed(
+        state,
+        state.toastText,
+        '#fde68a',
+        Math.max(2.0, Math.min(4.0, state.toastTimer))
+      );
+      dirty = true;
+    }
+  } else if (state.lastObservedToastText) {
+    state.lastObservedToastText = null;
+  }
+
+  if (state.pickupToasts && state.pickupToasts.length > 0) {
+    for (let i = state.pickupToasts.length - 1; i >= 0; i--) {
+      state.pickupToasts[i].timer = Math.max(0, state.pickupToasts[i].timer - dt);
+      if (state.pickupToasts[i].timer <= 0) {
+        state.pickupToasts.splice(i, 1);
+        dirty = true;
+      }
     }
   }
-  if (removed) {
+
+  if (state.systemToasts && state.systemToasts.length > 0) {
+    for (let i = state.systemToasts.length - 1; i >= 0; i--) {
+      state.systemToasts[i].timer = Math.max(0, state.systemToasts[i].timer - dt);
+      if (state.systemToasts[i].timer <= 0) {
+        state.systemToasts.splice(i, 1);
+        dirty = true;
+      }
+    }
+  }
+
+  if (state.combatFeed && state.combatFeed.length > 0) {
+    for (let i = state.combatFeed.length - 1; i >= 0; i--) {
+      state.combatFeed[i].timer = Math.max(0, state.combatFeed[i].timer - dt);
+      if (state.combatFeed[i].timer <= 0) {
+        state.combatFeed.splice(i, 1);
+        dirty = true;
+      }
+    }
+  }
+
+  if (dirty) {
     notifyOrionStateChange();
   }
 }

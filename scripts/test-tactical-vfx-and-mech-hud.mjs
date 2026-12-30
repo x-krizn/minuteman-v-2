@@ -77,30 +77,32 @@ test('Tactical VFX preset, settings toggles, tapered beam geometry, and weapon×
     assert.equal(clamped.mechHudOpacity, 0.2);
   });
 
-  await t.test('tactical preset enables grounded tactical VFX and mech HUD while preserving devModeEnabled', () => {
+  await t.test('tactical preset enables grounded tactical VFX and coerces deprecated mech HUD to classic while preserving devModeEnabled', () => {
     resetOrionGraphicsSettings();
     updateOrionGraphicsSettings({ devModeEnabled: true });
     const tac = applyOrionGraphicsPreset('tactical');
     assert.equal(tac.preset, 'tactical');
     assert.equal(tac.vfxProfile, 'tactical');
-    assert.equal(tac.hudStyle, 'mech');
+    assert.equal(tac.hudStyle, 'classic');
     assert.equal(tac.devModeEnabled, true);
     assert.ok(tac.bloomIntensity < ORION_GRAPHICS_PRESETS.high.bloomIntensity);
     resetOrionGraphicsSettings();
     updateOrionGraphicsSettings({ devModeEnabled: false });
   });
 
-  await t.test('independent vfxProfile and hudStyle switches produce custom preset cleanly', () => {
+  await t.test('independent vfxProfile switch produces custom preset and deprecated mech hudStyle coerces to classic', () => {
     applyOrionGraphicsPreset('high');
     const onlyVfx = updateOrionGraphicsSettings({ vfxProfile: 'tactical' });
     assert.equal(onlyVfx.preset, 'custom');
     assert.equal(onlyVfx.vfxProfile, 'tactical');
     assert.equal(onlyVfx.hudStyle, 'classic');
 
-    const onlyHud = updateOrionGraphicsSettings({ hudStyle: 'mech' });
-    assert.equal(onlyHud.preset, 'custom');
-    assert.equal(onlyHud.vfxProfile, 'tactical');
-    assert.equal(onlyHud.hudStyle, 'mech');
+    const coercedLegacy = sanitizeOrionGraphicsSettings({ hudStyle: 'mech' });
+    assert.equal(coercedLegacy.hudStyle, 'classic');
+
+    const attemptedMech = updateOrionGraphicsSettings({ hudStyle: 'mech' });
+    assert.equal(attemptedMech.vfxProfile, 'tactical');
+    assert.equal(attemptedMech.hudStyle, 'classic');
     resetOrionGraphicsSettings();
   });
 
@@ -185,7 +187,7 @@ test('Tactical VFX preset, settings toggles, tapered beam geometry, and weapon×
     assert.equal(inferDamageTypeFromContext({ visualShape: 'rocket' }), 'Blast');
   });
 
-  await t.test('retro_modern preset and 3-way VFX toggle preserve HUD settings and devModeEnabled', () => {
+  await t.test('retro_modern preset and 3-way VFX toggle keep classic HUD and preserve devModeEnabled', () => {
     resetOrionGraphicsSettings();
     updateOrionGraphicsSettings({ devModeEnabled: true });
     const sanitized = sanitizeOrionGraphicsSettings({
@@ -198,27 +200,20 @@ test('Tactical VFX preset, settings toggles, tapered beam geometry, and weapon×
     const retro = applyOrionGraphicsPreset('retro_modern');
     assert.equal(retro.preset, 'retro_modern');
     assert.equal(retro.vfxProfile, 'retro_modern');
-    assert.equal(retro.hudStyle, 'mech');
+    assert.equal(retro.hudStyle, 'classic');
     assert.equal(retro.devModeEnabled, true);
 
-    updateOrionGraphicsSettings({ mechHudScale: 1.25, mechHudOpacity: 0.75 });
     const classicVfx = updateOrionGraphicsSettings({ vfxProfile: 'classic' });
     assert.equal(classicVfx.vfxProfile, 'classic');
-    assert.equal(classicVfx.hudStyle, 'mech');
-    assert.equal(classicVfx.mechHudScale, 1.25);
-    assert.equal(classicVfx.mechHudOpacity, 0.75);
+    assert.equal(classicVfx.hudStyle, 'classic');
 
     const tacVfx = updateOrionGraphicsSettings({ vfxProfile: 'tactical' });
     assert.equal(tacVfx.vfxProfile, 'tactical');
-    assert.equal(tacVfx.hudStyle, 'mech');
-    assert.equal(tacVfx.mechHudScale, 1.25);
-    assert.equal(tacVfx.mechHudOpacity, 0.75);
+    assert.equal(tacVfx.hudStyle, 'classic');
 
     const backToRetro = updateOrionGraphicsSettings({ vfxProfile: 'retro_modern' });
     assert.equal(backToRetro.vfxProfile, 'retro_modern');
-    assert.equal(backToRetro.hudStyle, 'mech');
-    assert.equal(backToRetro.mechHudScale, 1.25);
-    assert.equal(backToRetro.mechHudOpacity, 0.75);
+    assert.equal(backToRetro.hudStyle, 'classic');
 
     resetOrionGraphicsSettings();
     updateOrionGraphicsSettings({ devModeEnabled: false });

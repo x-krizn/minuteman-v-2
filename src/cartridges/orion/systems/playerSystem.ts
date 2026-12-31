@@ -2630,6 +2630,8 @@ export function triggerZeroEnergyCollapse(
   state.activeSkillSlot = null;
   state.activeActionId = null;
   state.activeSkillCooldownKey = null;
+  state.activeActionHand = null;
+  state.activeActionWeight = undefined;
   state.skillTellTimer = 0;
   state.skillActionTimer = 0;
   state.combatQueuedChainShot = false;

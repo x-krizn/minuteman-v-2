@@ -21,6 +21,7 @@ import {
   TILE_SIZE,
   Z_SCALE,
 } from '../../constants';
+import { drawThinCurvedTurbineChain } from './turbineChainRenderer';
 import { computeEffectivePlayerLightTiles } from '../../database/progression';
 import { GLOBAL_ROOM_REGISTRY, LOCAL_ROOM_REGISTRY } from '../../database/world';
 import {
@@ -1048,6 +1049,9 @@ export function drawEnhancedProjectilesAndBladeTrails(
             : p.damageType === 'Blast'
               ? 'blast_shell'
               : 'bolt');
+    if (p.isTetheredBlade) {
+      drawThinCurvedTurbineChain(g, p, state, 'classic', Z_SCALE);
+    }
     const bonusPal = getBonusSourcePalette(p.bonusSource);
     if (
       bonusPal &&

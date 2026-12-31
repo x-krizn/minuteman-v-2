@@ -19,6 +19,7 @@ import {
   resolveAuthoritativeTrailStyle,
   shouldUseRangedReleaseGraphic,
 } from '../combat/actionChoreography';
+import { drawThinCurvedTurbineChain } from './turbineChainRenderer';
 
 /**
  * Resolved visual signature for a weapon category × damage type combination under Tactical VFX mode.
@@ -1361,6 +1362,9 @@ export function drawTacticalProjectilesAndTrails(
       p.radius <= 0
     ) {
       continue;
+    }
+    if (p.isTetheredBlade) {
+      drawThinCurvedTurbineChain(g, p, state, 'tactical', Z_SCALE);
     }
     const bonusPal = getBonusSourcePalette(p.bonusSource);
     if (bonusPal) {

@@ -901,7 +901,7 @@ export const OrionSettingsPanel: React.FC<OrionSettingsPanelProps> = ({
                 </div>
               </div>
 
-              <div className="pt-1.5 border-t border-slate-800/80 grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div className="pt-1.5 border-t border-slate-800/80 grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <div className="flex items-center justify-between gap-2">
                   <div className="text-[9px] font-bold text-slate-300 tracking-wide">
                     TARGET HP BAR
@@ -968,6 +968,44 @@ export const OrionSettingsPanel: React.FC<OrionSettingsPanelProps> = ({
                           className={`px-2 py-0.5 rounded-xs font-bold text-[9px] whitespace-nowrap cursor-pointer border transition-colors ${
                             isSel
                               ? 'bg-sky-500/25 text-sky-200 border-sky-400'
+                              : 'bg-slate-950 text-slate-400 border-slate-800 hover:text-slate-200'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-2">
+                  <div className="text-[9px] font-bold text-slate-300 tracking-wide">
+                    HUD POSITION
+                  </div>
+                  <div className="flex items-center gap-1 shrink-0">
+                    {(
+                      [
+                        { val: false, label: 'NORMAL' },
+                        { val: true, label: 'FLIPPED' },
+                      ] as const
+                    ).map((opt) => {
+                      const isSel = graphics.hudFlipped === opt.val;
+                      return (
+                        <button
+                          key={opt.label}
+                          type="button"
+                          onClick={() => {
+                            soundSystem.playSelect();
+                            updateOrionGraphicsSettings({ hudFlipped: opt.val });
+                            triggerFeedback(
+                              opt.val
+                                ? 'HUD POSITION: FLIPPED (TOP ↔ BOTTOM)'
+                                : 'HUD POSITION: NORMAL'
+                            );
+                          }}
+                          className={`px-2 py-0.5 rounded-xs font-bold text-[9px] whitespace-nowrap cursor-pointer border transition-colors ${
+                            isSel
+                              ? 'bg-emerald-500/25 text-emerald-200 border-emerald-400'
                               : 'bg-slate-950 text-slate-400 border-slate-800 hover:text-slate-200'
                           }`}
                         >
@@ -1429,6 +1467,24 @@ export const OrionSettingsPanel: React.FC<OrionSettingsPanelProps> = ({
                 }`}
               >
                 {graphics.hudTransparent ? 'BG: CLEAR' : 'BG: PANEL'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  soundSystem.playSelect();
+                  const nextFlipped = !graphics.hudFlipped;
+                  updateOrionGraphicsSettings({ hudFlipped: nextFlipped });
+                  triggerFeedback(
+                    nextFlipped ? 'HUD POSITION: FLIPPED (TOP ↔ BOTTOM)' : 'HUD POSITION: NORMAL'
+                  );
+                }}
+                className={`px-2 py-1 rounded-xs font-bold text-[9px] whitespace-nowrap cursor-pointer border ${
+                  graphics.hudFlipped
+                    ? 'bg-emerald-500/25 text-emerald-200 border-emerald-400/80'
+                    : 'bg-slate-950 text-slate-300 border-slate-700 hover:border-slate-500'
+                }`}
+              >
+                {graphics.hudFlipped ? 'UI: FLIPPED' : 'UI: NORMAL'}
               </button>
               <button
                 type="button"

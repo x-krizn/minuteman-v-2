@@ -234,10 +234,10 @@ const EXPLICIT_FUNCTIONAL_TYPE_BY_ID: Record<string, string> = {
   m350_mauler: 'Blast Caster',
 
   // Spears
-  s3_viper_partisan: 'Short Spear',
+  s3_viper_partisan: 'Partisan',
   short_spear: 'Short Spear',
-  ls900_swordspear: 'Broad Spear',
-  wz200_manacore_staff: 'Partisan',
+  ls900_swordspear: 'Partisan',
+  wz200_manacore_staff: 'Spetum',
   hl310_sarissa_pike: 'Pike',
   hl220_lightburst_lance: 'Lance',
   avalon_siege_lance: 'Bastard Sword',
@@ -739,6 +739,9 @@ export interface MagitechWeaponSeed {
   gripMode?: '1H' | '2H' | 'VERSATILE' | 'DORSAL_CARRIER';
   allowOneHandGrip?: boolean;
   allowSideSlot?: boolean;
+  featArchetype?: string;
+  allowNativePairing?: boolean;
+  allowedNativePairingTypes?: string[];
   architectureTier?: MagitechArchitectureTier;
   openDomains?: ModDomain[];
   sealedDomains?: Record<ModDomain, string | null>;
@@ -931,6 +934,9 @@ export function buildMagitechWeapon(seed: MagitechWeaponSeed): WeaponDefinition 
       seed.allowOneHandGrip ??
       (seed.gripMode === 'VERSATILE' ? true : undefined),
     allowSideSlot: seed.allowSideSlot,
+    featArchetype: seed.featArchetype,
+    allowNativePairing: seed.allowNativePairing,
+    allowedNativePairingTypes: seed.allowedNativePairingTypes,
     isLegendary: seed.isLegendary ?? (resolvedTier === 'legendary' ? true : undefined),
     legendarySpec: seed.legendarySpec,
     architectureTier: resolvedArchitectureTier,
@@ -1539,6 +1545,45 @@ export function resolveSkillAmmoAndCharges(
  * Normalizes tactical skill damage, cooldowns, and heat costs (`Slots 1..4` / Actions 2–5)
  * against the canonical **Base Combat Unit (`1× BCU = 54`)** budget with weight-class and reach scaling.
  */
+/**
+ * Locked `BCU = 54` melee chain totals (`Action 1`) by weight class.
+ */
+export const MELEE_CHAIN_BCU_BY_WEIGHT: Record<WeaponWeightClass, number> = {
+  light: 56,
+  medium: 62,
+  heavy: 70,
+};
+
+/**
+ * Locked `BCU = 54` tactical skill damage budgets (`Actions 2–5`) for all 4 melee weapon classes.
+ * Light (`0.92×`): `29 / 39 / 48 / 61`
+ * Medium (`1.00×`): `31 / 42 / 52 / 66`
+ * Heavy (`1.12×`): `35 / 47 / 58 / 74`
+ */
+export const MELEE_SKILL_BUDGET_BY_WEIGHT: Record<
+  WeaponWeightClass,
+  readonly [number, number, number, number]
+> = {
+  light: [29, 39, 48, 61],
+  medium: [31, 42, 52, 66],
+  heavy: [35, 47, 58, 74],
+};
+
+/**
+ * Hard melee reach floor for all 9 `Spears` functional types (`> 36px` max non-spear melee range
+ * for `Zweihander`, `Odachi`, and `Mallet`) and point-blank softening threshold (`< 18px`).
+ */
+export const SPEAR_HARD_REACH_FLOOR = 40;
+export const SPEAR_POINT_BLANK_RADIUS_PX = 18;
+export const SPEAR_POINT_BLANK_DAMAGE_MULT = 0.72;
+
+const MELEE_SPEC_CATEGORIES = new Set<WeaponCategory>([
+  'Blades: Curved',
+  'Blades: Straight',
+  'Spears',
+  'Impact & Axes',
+]);
+
 function normalizeSkillBcuParameters(
   slotIdx: 1 | 2 | 3 | 4,
   weightClass: WeaponWeightClass,
@@ -1547,14 +1592,17 @@ function normalizeSkillBcuParameters(
   category: WeaponCategory = 'Blades: Straight'
 ): { damage: number; cooldownSec: number; heatCost: number; range: number } {
   const wScale = weightClass === 'heavy' ? 1.12 : weightClass === 'light' ? 0.92 : 1.0;
+  const isMeleeSpecClass = MELEE_SPEC_CATEGORIES.has(category);
 
   if (slotIdx === 3 && rawSkill.isBlock) {
-    const riposteDmg = Math.round(WEAPON_BCU_REFERENCE * 0.45 * wScale);
+    const riposteDmg = isMeleeSpecClass
+      ? MELEE_SKILL_BUDGET_BY_WEIGHT[weightClass][2]
+      : Math.round(WEAPON_BCU_REFERENCE * 0.45 * wScale);
     return {
       damage: riposteDmg,
       cooldownSec: 0,
       heatCost: weightClass === 'heavy' ? 5 : 4,
-      range: 24,
+      range: category === 'Spears' ? SPEAR_HARD_REACH_FLOOR : 24,
     };
   }
 
@@ -1590,21 +1638,20 @@ function normalizeSkillBcuParameters(
   const classRangeMult =
     category === 'Spears' ? 1.1 : category === 'Bows' ? 1.06 : 1.0;
 
-  // Recalibrated tactical skill BCU budget (Action 5 finishers sit in ~36–46 base damage, rewarding tactical setups rather than one-shots):
-  // Slot 1 (Action 2 — Quick Tactical, [Y] Tap): ~0.54× BCU
-  // Slot 2 (Action 3 — Heavy Lunge / Control / AoE, [R] Tap): ~0.68× BCU
-  // Slot 3 (Action 4 — Ranged Evasive Counter-Step, [Y] Hold): ~0.46× BCU
-  // Slot 4 (Action 5 — Signature Tactical Payoff, [R] Hold): ~0.78× BCU
-  const targetBcuMult =
-    slotIdx === 1 ? 0.54 : slotIdx === 2 ? 0.68 : slotIdx === 3 ? 0.46 : 0.78;
-  const bcuTargetDmg = Math.round(
-    WEAPON_BCU_REFERENCE * targetBcuMult * wScale * classDmgMult
-  );
-  // Blend authored skill damage with calibrated BCU target (80% target + 20% authored nuance, clamped to ±10%)
-  const blendedDmg = Math.round(bcuTargetDmg * 0.8 + rawSkill.damage * 0.2);
-  const minDmg = Math.round(bcuTargetDmg * 0.9);
-  const maxDmg = Math.round(bcuTargetDmg * 1.1);
-  const damage = Math.max(minDmg, Math.min(maxDmg, blendedDmg));
+  let damage: number;
+  if (isMeleeSpecClass) {
+    damage = MELEE_SKILL_BUDGET_BY_WEIGHT[weightClass][slotIdx - 1];
+  } else {
+    const targetBcuMult =
+      slotIdx === 1 ? 0.54 : slotIdx === 2 ? 0.68 : slotIdx === 3 ? 0.46 : 0.78;
+    const bcuTargetDmg = Math.round(
+      WEAPON_BCU_REFERENCE * targetBcuMult * wScale * classDmgMult
+    );
+    const blendedDmg = Math.round(bcuTargetDmg * 0.8 + rawSkill.damage * 0.2);
+    const minDmg = Math.round(bcuTargetDmg * 0.9);
+    const maxDmg = Math.round(bcuTargetDmg * 1.1);
+    damage = Math.max(minDmg, Math.min(maxDmg, blendedDmg));
+  }
 
   const cdBounds: Record<1 | 2 | 3 | 4, [number, number]> = {
     1: [3.8, 6.4],
@@ -2192,7 +2239,7 @@ export function normalizeWeaponCombatFunctions(rawWeaponInput: WeaponDefinition)
     const meleeRange = isShield
       ? Math.max(22, Math.min(26, baseRange))
       : category === 'Spears'
-        ? Math.max(32, Math.min(44, baseRange))
+        ? Math.max(SPEAR_HARD_REACH_FLOOR, Math.min(50, baseRange))
         : Math.max(22, Math.min(36, baseRange));
 
     // Yawarakai-Te and Juuchi Yosamu share the exact same base Katana choreography
@@ -2224,18 +2271,14 @@ export function normalizeWeaponCombatFunctions(rawWeaponInput: WeaponDefinition)
 
     // Full combo chain BCU budget:
     // Shields: 45 (Light) / 48 (Medium) / 52 (Heavy)
-    // Melee:   54 (Light, 1.00× BCU) / 58 (Medium, 1.07× BCU) / 64 (Heavy, 1.18× BCU)
+    // Melee (Locked BCU=54 spec): 56 (Light) / 62 (Medium) / 70 (Heavy)
     const baseChainBcu = isShield
       ? weightClass === 'light'
         ? 45
         : weightClass === 'heavy'
           ? 52
           : 48
-      : weightClass === 'light'
-        ? WEAPON_BCU_REFERENCE
-        : weightClass === 'heavy'
-          ? 64
-          : 58;
+      : MELEE_CHAIN_BCU_BY_WEIGHT[weightClass];
     const targetChainBcu =
       isYawarakaiTe || isJuuchiYosamu ? Math.round(baseChainBcu * 0.8) : baseChainBcu;
     const perStepDamage = Math.max(

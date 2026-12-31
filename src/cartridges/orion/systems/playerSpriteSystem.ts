@@ -27,7 +27,12 @@ import {
   getWeaponGemVisuals,
 } from '../database/progression';
 import { ActionEffectStyle, OrionDir, OrionGlidePhase, OrionState, TraitLine } from '../types';
-import { ActionPhase, computeMovePose25D } from './combat/actionChoreography';
+import {
+  ActionPhase,
+  computeMovePose25D,
+  computePilotBodyMotion25D,
+  resolveCharacterHandMask,
+} from './combat/actionChoreography';
 import {
   getBase64Image,
   getOutlinedSpriteCanvas,
@@ -2132,6 +2137,24 @@ export function drawPlayerWeaponMounts25D(
         : dorsalSourceSlot === 'main'
           ? mainId
           : null;
+  const isTwinLinkOffhandActive =
+    !poseOverride?.isDecoy && (state.offhandSwingTimer || 0) > 0;
+  const isDorsalSalvoKick =
+    !poseOverride?.isDecoy && (state.dorsalSalvoRecoilTimer || 0) > 0;
+  const handMask = resolveCharacterHandMask({
+    actionHand: state.activeActionHand,
+    isWindingUp,
+    isAttacking,
+    isGuarding,
+    blockingWeaponId: state.blockingWeaponId,
+    mainWeaponId: mainId,
+    sideWeaponId: sideId,
+    dorsalSourceSlot,
+    isTwinLinkOffhandActive,
+    isDorsalSalvoKick,
+    isDecoy: poseOverride?.isDecoy,
+  });
+
   if (dorsalCarrierId) {
     const auxDef = getWeaponDefinition(dorsalCarrierId);
     const auxArch = classifyWeaponCombatArchetype(auxDef, dorsalCarrierId);
@@ -2141,10 +2164,8 @@ export function drawPlayerWeaponMounts25D(
         dorsalSourceSlot === 'main'
     );
     const isFiringAux =
-      isAuxActive &&
-      (state.activeActionId === 'weapon_slot2_skill4' ||
-        state.activeActionId === 'weapon_slot2_skill5');
-    const isDorsalSalvoKick = !poseOverride?.isDecoy && (state.dorsalSalvoRecoilTimer || 0) > 0;
+      handMask.dorsalActive &&
+      (isAuxActive || state.activeActionHand === 'dorsal');
     const dorsalKickPct = isDorsalSalvoKick
       ? Math.max(0, Math.min(1, (state.dorsalSalvoRecoilTimer || 0) / 0.34))
       : 0;
@@ -2152,9 +2173,9 @@ export function drawPlayerWeaponMounts25D(
       isDorsalSalvoKick
         ? -2.0 * dorsalKickPct
         : isFiringAux && isAttacking
-          ? -1.4 * recoveryLerp
+          ? -1.6 * recoveryLerp
           : isFiringAux && isWindingUp
-            ? 0.6 * windupPct
+            ? 0.7 * windupPct
             : 0;
 
     const bx = isNorth
@@ -2276,14 +2297,17 @@ export function drawPlayerWeaponMounts25D(
         aimSin: holsterProj.aimSin,
       });
     } else {
-      const isOddComboStep = ((state.meleeComboStep || 0) % 2) === 1;
+      const isOddComboStep =
+        (state.activeSkillSlot || 0) >= 1 && state.activeSwingFlip !== undefined
+          ? Boolean(state.activeSwingFlip)
+          : ((state.meleeComboStep || 0) % 2) === 1;
 
       const sideBaseProj = resolveClassBaseProjection25D(
         sideDef,
         sideArch,
         'side',
         cardinalDir,
-        isGuarding
+        handMask.sideGuarding
       );
 
       let sideThrustOffset = 0;
@@ -2292,8 +2316,6 @@ export function drawPlayerWeaponMounts25D(
       let sideLateralSweepX = 0;
       let sideDynamicScaleXMult = 1.0;
 
-      const isTwinLinkOffhandActive =
-        !poseOverride?.isDecoy && (state.offhandSwingTimer || 0) > 0;
       const offhandElapsedPct = isTwinLinkOffhandActive
         ? Math.max(0, Math.min(1, 1 - (state.offhandSwingTimer || 0) / 0.28))
         : 0;
@@ -2303,14 +2325,16 @@ export function drawPlayerWeaponMounts25D(
           : poseOverride?.moveStyle ||
             state.activeMoveStyle ||
             (sideIsShield ? 'bash' : sideIsBolter ? 'volley' : 'slash');
-      const sidePhase: ActionPhase = isTwinLinkOffhandActive
+      const sidePhase: ActionPhase = isTwinLinkOffhandActive && !handMask.sideActive
         ? 'attack'
-        : isWindingUp
+        : isWindingUp && handMask.sideActive
           ? 'windup'
-          : isAttacking
+          : isAttacking && handMask.sideActive
             ? 'attack'
-            : 'idle';
-      const sidePhasePct = isTwinLinkOffhandActive
+            : isTwinLinkOffhandActive
+              ? 'attack'
+              : 'idle';
+      const sidePhasePct = isTwinLinkOffhandActive && !(state.activeActionHand === 'side' || state.activeActionHand === 'twin')
         ? offhandElapsedPct
         : isWindingUp
           ? windupPct
@@ -2318,42 +2342,51 @@ export function drawPlayerWeaponMounts25D(
             ? actionElapsedPct
             : 0;
 
-      if (isGuarding) {
-        // Active Shield / Weapon Guard: project forward and raise into high ward stance
+      if (handMask.sideGuarding) {
+        // Active Shield / Weapon Guard on Side Hand: raise into high ward stance
         sideThrustOffset = sideIsShield ? 2.6 : 1.8;
         sideLiftY = -1.5;
         sideSwingRot = isNS ? -0.14 : isWest ? 0.22 : -0.22;
         if (isSouth && sideIsShield) {
           sideLateralSweepX = 1.6;
         }
-      } else if (
-        isTwinLinkOffhandActive ||
-        (sideIsMelee && (isOddComboStep || (state.activeSkillSlot || 0) >= 1)) ||
-        (sideIsShield && (state.activeSkillSlot || 0) >= 1)
-      ) {
-        const sidePose = computeMovePose25D({
-          style: sideActiveStyle,
-          phase: sidePhase,
-          phasePct: sidePhasePct,
-          swingParity: isOddComboStep ? -1 : 1,
-          cardinalDir,
-          role: 'side',
-        });
-        sideThrustOffset = sidePose.thrustOffset;
-        sideLiftY = sidePose.slamDropY;
-        sideSwingRot = sidePose.swingRot;
-        sideLateralSweepX = sidePose.lateralSweepX;
-        sideDynamicScaleXMult = sidePose.scaleXMult;
-      } else if (isAttacking && sideIsBolter) {
-        const bolterPose = computeMovePose25D({
-          style: 'volley',
-          phase: 'attack',
-          phasePct: actionElapsedPct,
-          swingParity: 1,
-          cardinalDir,
-          role: 'side',
-        });
-        sideThrustOffset = bolterPose.thrustOffset;
+      } else if (handMask.sideActive) {
+        if (sideIsBolter && sideActiveStyle !== 'bash' && sideActiveStyle !== 'slam' && sideActiveStyle !== 'thrust') {
+          const bolterPose = computeMovePose25D({
+            style: 'volley',
+            phase: sidePhase === 'idle' ? 'attack' : sidePhase,
+            phasePct: sidePhasePct,
+            swingParity: isOddComboStep ? -1 : 1,
+            cardinalDir,
+            role: 'side',
+          });
+          sideThrustOffset = bolterPose.thrustOffset;
+          sideSwingRot = bolterPose.swingRot;
+          sideLiftY = bolterPose.slamDropY;
+        } else {
+          const sidePose = computeMovePose25D({
+            style: sideActiveStyle,
+            phase: sidePhase === 'idle' ? 'attack' : sidePhase,
+            phasePct: sidePhasePct,
+            swingParity: isOddComboStep ? -1 : 1,
+            cardinalDir,
+            role: 'side',
+          });
+          sideThrustOffset = sidePose.thrustOffset;
+          sideLiftY = sidePose.slamDropY;
+          sideSwingRot = sidePose.swingRot;
+          sideLateralSweepX = sidePose.lateralSweepX;
+          sideDynamicScaleXMult = sidePose.scaleXMult;
+        }
+      } else if (sideIsShield) {
+        // Natural poised off-hand guard stance while main/dorsal/utility acts
+        sideThrustOffset = 0.85;
+        sideLiftY = -0.5;
+        sideSwingRot = isNS ? -0.06 : isWest ? 0.08 : -0.08;
+      } else {
+        // Natural poised off-hand ready stance while main/dorsal/utility acts (never swings!)
+        sideThrustOffset = 0.3;
+        sideLiftY = -0.2;
       }
 
       const baseLx = isEast
@@ -2402,10 +2435,17 @@ export function drawPlayerWeaponMounts25D(
         aimSin: sideProj.aimSin,
       });
 
-      if (isGuarding && sideIsShield) {
+      if (handMask.sideGuarding && sideIsShield) {
         g.save();
         g.fillStyle = (state.blockHoldTimer || 0) <= 0.34 ? '#fde047' : '#38bdf8';
         g.fillRect(Math.round(lx) - 1, Math.round(ly) - 3, 2, 2);
+        g.restore();
+      } else if (handMask.showSideGlint && windupPct > 0.55) {
+        const sideGlintX = Math.round(lx + sideProj.aimCos * 4.5);
+        const sideGlintY = Math.round(ly + sideProj.aimSin * 4.5);
+        g.save();
+        g.fillStyle = '#fde047';
+        g.fillRect(sideGlintX - 1, sideGlintY - 1, 2, 2);
         g.restore();
       }
     }
@@ -2429,14 +2469,21 @@ export function drawPlayerWeaponMounts25D(
     const isRanged = mainDef?.equipmentRole === 'ranged' || mainArch.isQuiverOrBandolier;
     const activeStyle =
       poseOverride?.moveStyle || resolveActiveWeaponMoveStyle(state, mainDef, mainArch);
-    const swingParity = ((state.meleeComboStep || state.ammo) % 2 === 0) ? 1 : -1;
+    const swingParity =
+      (state.activeSkillSlot || 0) >= 1 && state.activeSwingFlip !== undefined
+        ? state.activeSwingFlip
+          ? -1
+          : 1
+        : ((state.meleeComboStep || state.ammo) % 2 === 0)
+          ? 1
+          : -1;
 
     const mainBaseProj = resolveClassBaseProjection25D(
       mainDef,
       mainArch,
       'main',
       cardinalDir,
-      isGuarding
+      handMask.mainGuarding
     );
 
     const bowChargePct =
@@ -2454,7 +2501,7 @@ export function drawPlayerWeaponMounts25D(
     let lateralSweepX = 0;
     let dynamicScaleXMult = 1.0;
     let dynamicScaleYMult = 1.0;
-    let windupGlintReady = isWindingUp && windupPct > 0.55;
+    let windupGlintReady = handMask.showMainGlint && windupPct > 0.55;
 
     if (!poseOverride?.isDecoy && isBow && state.isChargingBow) {
       thrustOffset = 1.6 + bowChargePct * 1.2;
@@ -2464,7 +2511,12 @@ export function drawPlayerWeaponMounts25D(
         dynamicScaleXMult = 1 - bowChargePct * 0.1;
       }
       windupGlintReady = bowChargePct >= 0.72;
-    } else if (isWindingUp || isAttacking) {
+    } else if (handMask.mainGuarding) {
+      // Main-hand weapon raised in guard / parry ward stance
+      thrustOffset = mainArch.isShield ? 2.4 : 1.7;
+      slamDropY = -1.4;
+      swingRot = isNS ? 0.14 : isEast ? -0.22 : 0.22;
+    } else if (handMask.mainActive && (isWindingUp || isAttacking)) {
       const mainPhase: ActionPhase = isWindingUp ? 'windup' : 'attack';
       const mainPhasePct = isWindingUp ? windupPct : actionElapsedPct;
       const effectiveStyle: ActionEffectStyle =
@@ -2486,6 +2538,15 @@ export function drawPlayerWeaponMounts25D(
       dynamicScaleXMult = mainPose.scaleXMult;
       dynamicScaleYMult = mainPose.scaleYMult;
       windupGlintReady = mainPose.windupGlintReady;
+    } else if (mainArch.isShield) {
+      // Natural poised ready/guard pose when side/dorsal/utility acts
+      thrustOffset = 0.8;
+      slamDropY = -0.45;
+      swingRot = isNS ? 0.05 : isEast ? -0.07 : 0.07;
+    } else {
+      // Natural poised ready stance (never swings during side-hand, dorsal, or utility actions!)
+      thrustOffset = 0.25;
+      slamDropY = -0.2;
     }
 
     const baseRx = isEast
@@ -2701,9 +2762,27 @@ export function drawCompositePlayerMech(
   const armsSlice = resolvePartLayerSlice('arms', armsDef, cardinalDir, activeFrameCol, false);
   const headSlice = resolvePartLayerSlice('head', headDef, cardinalDir, activeFrameCol, false);
 
-  const postureShiftY = isWindingUp ? 1 : 0;
-  const cx = Math.round(x);
-  const cy = Math.round(py) + postureShiftY;
+  const isGuardingBody = !options?.poseOverride?.isDecoy && Boolean(state.isHoldingBlock || (state.blockTimer || 0) > 0);
+  const bodyPhase: ActionPhase = isWindingUp ? 'windup' : isStriking ? 'attack' : 'idle';
+  const bodyPhasePct = isWindingUp
+    ? Math.max(0, Math.min(1, 1 - (state.skillTellTimer || 0) / Math.max(0.05, state.skillTellMaxTimer || 0.14)))
+    : isStriking
+      ? Math.max(0, Math.min(1, 1 - (state.skillActionTimer || 0) / Math.max(0.08, state.skillActionMaxTimer || 0.22)))
+      : 0;
+  const bodyMotion = options?.hideWeaponMounts
+    ? { offsetX: 0, offsetY: 0 }
+    : computePilotBodyMotion25D({
+        actionHand: state.activeActionHand,
+        weightClass: state.activeActionWeight,
+        style: options?.poseOverride?.moveStyle || state.activeMoveStyle,
+        phase: bodyPhase,
+        phasePct: bodyPhasePct,
+        cardinalDir,
+        isGuarding: isGuardingBody,
+        isDorsalSalvoKick: !options?.poseOverride?.isDecoy && (state.dorsalSalvoRecoilTimer || 0) > 0,
+      });
+  const cx = Math.round(x + bodyMotion.offsetX);
+  const cy = Math.round(py + bodyMotion.offsetY);
 
   g.save();
   g.imageSmoothingEnabled = false;

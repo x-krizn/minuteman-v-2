@@ -775,6 +775,8 @@ export function updateCombat(
         state.activeSkillSlot = null;
         state.activeActionId = null;
         state.activeSkillCooldownKey = null;
+        state.activeActionHand = null;
+        state.activeActionWeight = undefined;
         if (finishedBasicShot && state.combatQueuedChainShot && !state.isReloading) {
           state.combatQueuedChainShot = false;
           firePrimarySalvoShot(state, ctx, false);

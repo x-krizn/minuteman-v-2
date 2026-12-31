@@ -68,6 +68,7 @@ export interface OrionGraphicsSettings {
   mechHudOpacity: number;
   targetHealthBarMode: OrionTargetHealthBarMode;
   hudTransparent: boolean;
+  hudFlipped: boolean;
   devModeEnabled: boolean;
 }
 
@@ -104,6 +105,7 @@ export const ORION_GRAPHICS_PRESETS: Record<
     mechHudOpacity: 0.9,
     targetHealthBarMode: 'target',
     hudTransparent: false,
+    hudFlipped: false,
   },
   medium: {
     effectsScale: 2,
@@ -127,6 +129,7 @@ export const ORION_GRAPHICS_PRESETS: Record<
     mechHudOpacity: 0.9,
     targetHealthBarMode: 'target',
     hudTransparent: false,
+    hudFlipped: false,
   },
   high: {
     effectsScale: 3,
@@ -150,6 +153,7 @@ export const ORION_GRAPHICS_PRESETS: Record<
     mechHudOpacity: 0.9,
     targetHealthBarMode: 'target',
     hudTransparent: false,
+    hudFlipped: false,
   },
   retro: {
     effectsScale: 1,
@@ -173,6 +177,7 @@ export const ORION_GRAPHICS_PRESETS: Record<
     mechHudOpacity: 0.9,
     targetHealthBarMode: 'target',
     hudTransparent: false,
+    hudFlipped: false,
   },
   tactical: {
     effectsScale: 3,
@@ -196,6 +201,7 @@ export const ORION_GRAPHICS_PRESETS: Record<
     mechHudOpacity: 0.9,
     targetHealthBarMode: 'target',
     hudTransparent: false,
+    hudFlipped: false,
   },
   retro_modern: {
     effectsScale: 3,
@@ -219,6 +225,7 @@ export const ORION_GRAPHICS_PRESETS: Record<
     mechHudOpacity: 0.9,
     targetHealthBarMode: 'target',
     hudTransparent: false,
+    hudFlipped: false,
   },
 };
 
@@ -328,6 +335,10 @@ function sanitizeSettings(raw: Partial<OrionGraphicsSettings>): OrionGraphicsSet
       typeof raw.hudTransparent === 'boolean'
         ? raw.hudTransparent
         : DEFAULT_ORION_GRAPHICS_SETTINGS.hudTransparent,
+    hudFlipped:
+      typeof raw.hudFlipped === 'boolean'
+        ? raw.hudFlipped
+        : DEFAULT_ORION_GRAPHICS_SETTINGS.hudFlipped,
     devModeEnabled:
       typeof raw.devModeEnabled === 'boolean'
         ? raw.devModeEnabled
@@ -410,6 +421,7 @@ export function applyOrionGraphicsPreset(
     ...template,
     targetHealthBarMode: activeGraphicsSettings.targetHealthBarMode,
     hudTransparent: activeGraphicsSettings.hudTransparent,
+    hudFlipped: activeGraphicsSettings.hudFlipped,
     devModeEnabled: activeGraphicsSettings.devModeEnabled,
   });
   persistAndNotify();
@@ -432,7 +444,8 @@ export function updateOrionGraphicsSettings(
         k === 'mechHudScale' ||
         k === 'mechHudOpacity' ||
         k === 'targetHealthBarMode' ||
-        k === 'hudTransparent'
+        k === 'hudTransparent' ||
+        k === 'hudFlipped'
     );
   const nextPreset: OrionGraphicsPreset =
     patch.preset ?? (preservesPreset ? activeGraphicsSettings.preset : 'custom');

@@ -257,9 +257,16 @@ test('all weapon categories emit valid combo and ranged muzzle styles matching t
       assert.ok(seq.some((s) => s.style === 'bash'), `${functionalType} must include a bash`);
       assert.ok(seq.some((s) => s.style === 'slam'), `${functionalType} must include a slam`);
     }
-    if (category === 'Impact & Axes' && (functionalType === 'battle axe' || functionalType === 'labrys')) {
-      assert.ok(seq.some((s) => s.style === 'chop'), `${functionalType} must include a chop`);
-      assert.ok(seq.some((s) => s.style === 'slam'), `${functionalType} must include a slam`);
+    if (category === 'Impact & Axes' && functionalType === 'battle axe') {
+      assert.deepEqual(
+        seq.map((s) => s.style),
+        ['chop', 'chop'],
+        'battle axe must use chop -> chop shield-split combo'
+      );
+    }
+    if (category === 'Impact & Axes' && functionalType === 'labrys') {
+      assert.ok(seq.some((s) => s.style === 'chop'), 'labrys must include a chop');
+      assert.ok(seq.some((s) => s.style === 'whirlwind'), 'labrys must include a whirlwind');
     }
   }
 

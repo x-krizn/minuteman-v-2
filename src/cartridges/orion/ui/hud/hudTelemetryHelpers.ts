@@ -178,18 +178,20 @@ export function resolveSkillTelemetryRow(opts: {
 }
 
 /**
- * Computes upward-scrolling vertical offset (`translateY` px) and fade opacity
- * for transient HUD notification feeds (toasts above bottom-left stats, combat callouts above bottom-right skills).
+ * Computes vertical offset (`translateY` px) and fade opacity for transient HUD notification feeds
+ * (scrolling upward above bottom rails by default, or downward below top rails when flipped).
  */
 export function computeFeedMotion(
   timer: number,
   duration: number,
-  maxTravelPx: number = 26
+  maxTravelPx: number = 26,
+  direction: 'up' | 'down' = 'up'
 ): { opacity: number; translateY: number } {
   const safeDuration = Math.max(0.05, Number.isFinite(duration) ? duration : 2.0);
   const safeTimer = Number.isFinite(timer) ? timer : 0;
   const progress = 1 - Math.max(0, Math.min(1, safeTimer / safeDuration));
-  const translateY = -(progress * Math.max(0, maxTravelPx));
+  const sign = direction === 'down' ? 1 : -1;
+  const translateY = sign * progress * Math.max(0, maxTravelPx);
   const opacity =
     progress < 0.12
       ? 0.6 + (progress / 0.12) * 0.4

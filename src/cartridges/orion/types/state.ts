@@ -218,6 +218,14 @@ export interface OrionState {
   activeSkillCooldownKey?: string | null;
   /** Authoritative move style (`slash`, `chop`, `thrust`, `slam`, `bash`, etc.) for the active attack/skill */
   activeMoveStyle?: ActionEffectStyle | null;
+  /** Originating hand/mount (`main` | `side` | `twin` | `dorsal` | `guard` | `utility`) for strict limb animation isolation */
+  activeActionHand?: 'main' | 'side' | 'twin' | 'dorsal' | 'guard' | 'utility' | null;
+  /** Weight class (`light` | `medium` | `heavy`) of the currently acting weapon for body lean/recoil scaling */
+  activeActionWeight?: 'light' | 'medium' | 'heavy';
+  /** Alternating swing polarity for multi-hit melee animations */
+  activeSwingFlip?: boolean;
+  /** Pending staggered strikes or shots from multi-hit Actions 2–5 */
+  pendingMultiHitSteps?: import('./combat').PendingMultiHitStep[];
   skillTellTimer: number;
   /** Initial tell duration of the active skill/attack (for normalized multi-frame windup animation) */
   skillTellMaxTimer?: number;

@@ -102,10 +102,12 @@ import {
   applyMartialAndGrandmasterPostHit,
   resolveMartialCombatSnapshot,
 } from './martialCodexCombatHooks';
+import { executeMultiHitStepNow } from './projectileSystem';
 import {
   applySkillMovementAndSupportImpulse,
   executeSpecializedSkillPayload,
   ResolvedSkillBehaviorProfile,
+  resolveMultiHitActionPlan,
   resolveSkillBehaviorProfile,
 } from './skillBehaviors';
 
@@ -760,6 +762,13 @@ function executeBoundCatalogAction(
   state.activeSkillSlot = 4;
   state.activeActionId = actionId;
   state.activeSkillCooldownKey = actionId;
+  state.activeActionHand =
+    desc.sourceCategory === 'weapon' && desc.weaponId
+      ? isLauncherEquipment(desc.weaponId)
+        ? 'dorsal'
+        : 'main'
+      : 'utility';
+  state.activeActionWeight = 'light';
   state.activeMoveStyle =
     actionId === 'mod_legs_seismic_stomp'
       ? 'slam'
@@ -1542,6 +1551,125 @@ export function executeActionPayload(
       )
     ) {
       return;
+    }
+
+    // Weight-paced distinct multi-hit execution for BOTH melee and ranged Actions 2–5
+    if (activeSkillProfile && !action.isBlock) {
+      const multiHitPlan = resolveMultiHitActionPlan(
+        weapon,
+        action,
+        slot as 1 | 2 | 3 | 4,
+        Math.round((action.damage || 30) * overdriveMult),
+        activeSkillProfile
+      );
+      if (multiHitPlan && multiHitPlan.length >= 2) {
+        const isMeleeMulti = arch.isMeleeOrShield;
+        const baseReach = isMeleeMulti
+          ? Math.max(
+              isSpearWeapon || isLanceWeapon ? 42 : 28,
+              Math.min(54, action.range || (isDaggerWeapon ? 28 : isLanceWeapon ? 46 : 34))
+            )
+          : 14;
+        const baseDmgType = (action.damageType ||
+          weapon?.primaryDamageType ||
+          (isMeleeMulti ? 'Pierce' : 'Blast')) as DamageType;
+        const baseSpeed = isExplosiveOrdnanceWeapon
+          ? 142
+          : isRapidRotaryWeapon
+            ? 152
+            : arch.isBow || weapon?.weightClass === 'heavy' || baseDmgType === 'Beam'
+              ? 172
+              : 152;
+        const baseIsExplosive =
+          isExplosiveOrdnanceWeapon || (baseDmgType === 'Blast' && !isMeleeMulti);
+
+        if (!isMeleeMulti && arch.isQuiverOrBandolier) {
+          state.ammo = Math.min(state.maxAmmo, state.ammo + 4);
+          state.isReloading = false;
+        }
+
+        state.pendingMultiHitSteps = state.pendingMultiHitSteps || [];
+        for (const spec of multiHitPlan) {
+          const stepPayload: import('../../types').PendingMultiHitStep = {
+            delaySec: spec.cumulativeDelaySec,
+            originRoom: state.room,
+            weaponId: currentWeaponId,
+            slot: slot as 1 | 2 | 3 | 4,
+            actionHand: state.activeActionHand || 'main',
+            weightClass: weapon?.weightClass || 'medium',
+            kind: isMeleeMulti ? 'melee' : 'ranged',
+            stepIndex: spec.stepIndex,
+            totalSteps: spec.totalSteps,
+            isFinisher: spec.isFinisher,
+            damage: spec.damage,
+            damageType: baseDmgType,
+            style: spec.style,
+            flipDir: spec.flipDir,
+            angleOffsetRad: spec.angleOffsetRad,
+            reachPx: Math.round(baseReach * spec.reachScale),
+            arcSpanRad:
+              spec.style === 'thrust'
+                ? Math.PI * 0.3
+                : Math.min(Math.PI * 1.45, Math.PI * 0.85 * spec.arcScale),
+            corridorWidthPx:
+              spec.style === 'thrust'
+                ? isLanceWeapon
+                  ? 14
+                  : 12
+                : spec.style === 'slam'
+                  ? 22
+                  : spec.style === 'chop'
+                    ? 16
+                    : 14,
+            trailColor,
+            coreColor,
+            stunSec: spec.isFinisher ? 0.85 : 0.42,
+            knockbackDist:
+              activeSkillProfile.displacementKind === 'hook_pull'
+                ? -14
+                : spec.isFinisher
+                  ? 12
+                  : 6,
+            extraArmorDent: spec.isFinisher
+              ? activeSkillProfile.extraArmorDent
+              : Math.max(1, Math.round(activeSkillProfile.extraArmorDent * 0.5)),
+            shieldBypassRatio: activeSkillProfile.shieldBypassRatio,
+            guardBreakShieldMult: activeSkillProfile.guardBreakShieldMult,
+            displacementKind: activeSkillProfile.displacementKind,
+            calloutLabel: spec.isFinisher ? activeSkillProfile.calloutLabel || action.name : undefined,
+            speed: isMeleeMulti ? undefined : Math.round(baseSpeed * (1 - spec.stepIndex * 0.03)),
+            life: isMeleeMulti ? undefined : baseIsExplosive ? 1.12 : 1.04,
+            radius: isMeleeMulti
+              ? undefined
+              : baseIsExplosive
+                ? Math.max(4.4, weaponShotProfile.projectileRadius)
+                : weaponShotProfile.projectileRadius,
+            vz: isMeleeMulti ? undefined : baseIsExplosive ? 10 : weaponShotProfile.lobVz || 0,
+            visualShape: isMeleeMulti
+              ? undefined
+              : baseIsExplosive && weaponShotProfile.visualShape === 'bolt'
+                ? 'blast_shell'
+                : weaponShotProfile.visualShape,
+            waveSpanPx: isMeleeMulti ? undefined : weaponShotProfile.waveSpanPx,
+            beamLengthPx: isMeleeMulti ? undefined : weaponShotProfile.beamLengthPx,
+            chainCount: isMeleeMulti ? undefined : weaponShotProfile.chainCount,
+            chainRangePx: isMeleeMulti ? undefined : weaponShotProfile.chainRangePx,
+            pierceRemaining: isMeleeMulti ? undefined : weaponShotProfile.pierceRemaining,
+            homingStrength: isMeleeMulti ? undefined : weaponShotProfile.homingStrength,
+            projectileWeight: isMeleeMulti ? undefined : weaponInertiaSpec.projectileWeight,
+            isExplosive: isMeleeMulti ? undefined : baseIsExplosive,
+            aoeRadiusPx: isMeleeMulti ? undefined : baseIsExplosive ? 28 : undefined,
+            aoeDamage: isMeleeMulti ? undefined : baseIsExplosive ? Math.round(spec.damage * 0.6) : undefined,
+          };
+
+          if (spec.stepIndex === 0) {
+            executeMultiHitStepNow(state, ctx, stepPayload);
+          } else {
+            state.pendingMultiHitSteps.push(stepPayload);
+          }
+        }
+        return;
+      }
     }
 
     // Omnidirectional 360° Whirlwind / Core Shockwave skills
@@ -4402,6 +4530,8 @@ export function startHoldingBlock(
       state.blockHoldTimer = 0;
       state.blockTimer = effectiveBlockWindow;
       state.blockingWeaponId = blockWpnId;
+      state.activeActionHand = 'guard';
+      state.activeActionWeight = weapon?.weightClass || 'medium';
       state.activeMoveStyle = 'slash';
 
       soundSystem.playSword();
@@ -4447,6 +4577,8 @@ export function startHoldingBlock(
     state.blockHoldTimer = 0;
     state.blockTimer = effectiveBlockWindow;
     state.blockingWeaponId = blockWpnId;
+    state.activeActionHand = 'guard';
+    state.activeActionWeight = weapon?.weightClass || 'medium';
     state.activeMoveStyle = 'bash';
 
     soundSystem.playSword();
@@ -4496,6 +4628,10 @@ export function releaseHeldBlock(state: OrionState): void {
     state.blockTimer = 0;
     state.blockHoldTimer = 0;
     state.blockingWeaponId = null;
+    if (state.activeActionHand === 'guard') {
+      state.activeActionHand = null;
+      state.activeActionWeight = undefined;
+    }
     notifyOrionStateChange();
   }
 }
@@ -4906,6 +5042,30 @@ export function activateResolvedCombatSkill(
 
   state.activeActionId = skill.id;
   state.activeSkillCooldownKey = skill.cooldownKey;
+  const twinTriggered =
+    skill.sourceCategory === 'weapon' &&
+    skillIndex >= 2 &&
+    state.equipmentSlots?.mainGrip !== '2h' &&
+    Boolean(state.equipmentSlots?.slot2) &&
+    (state.offhandSwingTimer || 0) > 0;
+  if (skill.sourceCategory === 'weapon') {
+    if (
+      skill.sourceConsumerSlot === 'slot3' ||
+      (skill.weaponId && isLauncherEquipment(skill.weaponId))
+    ) {
+      state.activeActionHand = 'dorsal';
+    } else if (twinTriggered) {
+      state.activeActionHand = 'twin';
+    } else if (skill.sourceConsumerSlot === 'slot2') {
+      state.activeActionHand = 'side';
+    } else {
+      state.activeActionHand = 'main';
+    }
+    state.activeActionWeight = wpnDef?.weightClass || 'medium';
+  } else {
+    state.activeActionHand = 'utility';
+    state.activeActionWeight = 'light';
+  }
   if (
     skill.sourceCategory === 'weapon' &&
     skill.weaponMovesetSlot &&

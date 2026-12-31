@@ -78,12 +78,16 @@ export const MechCockpitHud: React.FC<MechCockpitHudProps> = ({
   const [storedTargetMode, setStoredTargetMode] = useState<OrionTargetHealthBarMode>(
     () => getOrionGraphicsSettings().targetHealthBarMode
   );
+  const [hudFlipped, setHudFlipped] = useState<boolean>(
+    () => getOrionGraphicsSettings().hudFlipped
+  );
 
   useEffect(() => {
     return subscribeOrionGraphicsSettings((next) => {
       setHudScale(next.mechHudScale);
       setHudOpacity(next.mechHudOpacity);
       setStoredTargetMode(next.targetHealthBarMode);
+      setHudFlipped(next.hudFlipped);
     });
   }, []);
 
@@ -368,6 +372,7 @@ export const MechCockpitHud: React.FC<MechCockpitHudProps> = ({
       <HudTopLeftHeader
         state={state}
         hudStyle="classic"
+        hudFlipped={hudFlipped}
         compactRetro={compactRetro}
         devMode={devMode}
         onOpenPilotModal={onOpenPilotModal}
@@ -377,6 +382,7 @@ export const MechCockpitHud: React.FC<MechCockpitHudProps> = ({
       <HudTopCenterHeader
         state={state}
         hudStyle="classic"
+        hudFlipped={hudFlipped}
         compactRetro={compactRetro}
         devMode={devMode}
         targetHealthBarMode={effectiveTargetBarMode}
@@ -386,6 +392,7 @@ export const MechCockpitHud: React.FC<MechCockpitHudProps> = ({
       <HudLeftStatsRail
         state={state}
         hudStyle="classic"
+        hudFlipped={hudFlipped}
         compactRetro={compactRetro}
         devMode={devMode}
       />
@@ -394,6 +401,7 @@ export const MechCockpitHud: React.FC<MechCockpitHudProps> = ({
       <HudRightSkillsRail
         state={state}
         hudStyle="mech"
+        hudFlipped={hudFlipped}
         compactRetro={compactRetro}
         devMode={devMode}
       />

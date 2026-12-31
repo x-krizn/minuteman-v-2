@@ -13,6 +13,7 @@ import {
   WeaponDefinition,
 } from '../../types';
 import { inferVfxWeaponCategory } from '../render/tacticalVfxRenderer';
+import { resolvePilotWeaponHandOffset } from '../render/turbineChainRenderer';
 import {
   getCombatAimVector,
   isTargetInDirectionalArc,
@@ -48,6 +49,7 @@ export type SkillDisplacementKind =
  */
 export type SkillPayloadKind =
   | 'standard'
+  | 'tethered_turbine_blade'
   | 'thrown_spear_or_axe'
   | 'returning_chakram_disc'
   | 'piercing_beam_lance'
@@ -113,6 +115,9 @@ export function resolveSkillBehaviorProfile(
     text.includes('ground-step') ||
     text.includes('vent step') ||
     text.includes('step out') ||
+    text.includes('side-step') ||
+    text.includes('pivot/slip') ||
+    text.includes('slip step') ||
     text.includes('phase-shift') ||
     text.includes('cinder shroud') ||
     (slotIndex === 3 && !skill.isBlock && !arch.isMeleeOrShield)
@@ -132,6 +137,7 @@ export function resolveSkillBehaviorProfile(
   } else if (
     text.includes('step-in') ||
     text.includes('dash') ||
+    text.includes('blink') ||
     text.includes('glide') ||
     text.includes('sprint') ||
     text.includes('charge') ||
@@ -155,6 +161,15 @@ export function resolveSkillBehaviorProfile(
   let knockbackScale = 1.0;
 
   if (
+    text.includes('hook pull') ||
+    text.includes('reel-pull') ||
+    text.includes('guard-ripper') ||
+    text.includes('fluke disarm') ||
+    text.includes('beard-hook') ||
+    text.includes('shield-splitter') ||
+    text.includes('2.25×') ||
+    text.includes('2.25x') ||
+    text.includes('yank') ||
     text.includes('hook') ||
     text.includes('snag') ||
     text.includes('wrench') ||
@@ -173,6 +188,13 @@ export function resolveSkillBehaviorProfile(
     knockbackScale = 0.85;
   } else if (
     text.includes('bypass') ||
+    text.includes('55%') ||
+    text.includes('shield-skirt') ||
+    text.includes('blind-arc') ||
+    text.includes('twin-moon') ||
+    text.includes('beak hook-chop') ||
+    text.includes('wave-edge bind') ||
+    text.includes('clip-point') ||
     text.includes('around shield') ||
     text.includes('around frontal') ||
     text.includes('behind the target') ||
@@ -204,11 +226,28 @@ export function resolveSkillBehaviorProfile(
     knockbackScale = 1.65;
   }
 
-  // 3. Payload Kind: Thrown Spear/Axe vs Returning Disc vs Piercing Beam vs Arc Lightning vs Wave Crest vs Mortar Lob vs 360 Whirlwind vs Multi-Flurry
+  // 3. Payload Kind: Tethered Turbine Blade vs Thrown Spear/Axe vs Returning Disc vs Piercing Beam vs Arc Lightning vs Wave Crest vs Mortar Lob vs 360 Whirlwind vs Multi-Flurry
   let payloadKind: SkillPayloadKind = 'standard';
   let projectileCount = skill.ammoCount || 1;
 
-  if (
+  const isTetheredTurbineSkill =
+    (idLower === 's2_turbine_khopesh' && (slotIndex === 1 || slotIndex === 2)) ||
+    (idLower === 's9_turbine_odachi' && (slotIndex === 1 || slotIndex === 4)) ||
+    text.includes('chain-whip lash') ||
+    text.includes('turbine reel-pull') ||
+    text.includes('orbiting spool sweep') ||
+    text.includes('tethered great-throw');
+
+  if (isTetheredTurbineSkill) {
+    payloadKind = 'tethered_turbine_blade';
+    projectileCount = 1;
+    if (text.includes('reel-pull') || (idLower === 's2_turbine_khopesh' && slotIndex === 2)) {
+      displacementKind = 'hook_pull';
+      guardBreakShieldMult = 2.25;
+      extraArmorDent += 2;
+      knockbackScale = 0.85;
+    }
+  } else if (
     arch.isMeleeOrShield &&
     (text.includes('hurl') ||
       text.includes('amentum') ||
@@ -309,9 +348,16 @@ export function resolveSkillBehaviorProfile(
     text.includes('double-tap') ||
     text.includes('twin diagonal') ||
     text.includes('strikes twice') ||
-    text.includes('flurry')
+    text.includes('flurry') ||
+    text.includes('2-hit') ||
+    text.includes('triple-stab') ||
+    /\(\d+\s*\+\s*\d+/.test(text)
   ) {
     payloadKind = 'multi_flurry';
+    const splitMatch = text.match(/\((\d+(?:\s*\+\s*\d+)+)/);
+    if (splitMatch) {
+      projectileCount = Math.max(2, splitMatch[1].split('+').length);
+    }
   }
 
   // 4. Support / Defensive Self-Buff Pulse
@@ -380,29 +426,35 @@ export function resolveSkillBehaviorProfile(
   }
 
   const calloutLabel =
-    displacementKind === 'hook_pull'
-      ? 'HOOK & WRENCH!'
-      : displacementKind === 'shield_bypass'
-        ? 'GUARD BYPASS!'
-        : displacementKind === 'heavy_shove'
-          ? 'BULWARK SHOVE!'
-          : movementKind === 'evasive_backstep'
-            ? 'EVASIVE STEP!'
-            : movementKind === 'aerial_vault_leap'
-              ? 'VAULT STRIKE!'
-              : movementKind === 'lunge_dash'
-                ? 'LUNGE!'
-                : payloadKind === 'piercing_beam_lance'
-                  ? 'PIERCING LANCE!'
-                  : payloadKind === 'arc_chain_lightning'
-                    ? 'ARC CHAIN!'
-                    : payloadKind === 'rolling_wave_crest'
-                      ? 'TIDAL CREST!'
-                      : payloadKind === 'returning_chakram_disc'
-                        ? 'GYRO RETURN!'
-                        : payloadKind === 'thrown_spear_or_axe'
-                          ? 'BALLISTIC HURL!'
-                          : undefined;
+    payloadKind === 'tethered_turbine_blade'
+      ? displacementKind === 'hook_pull'
+        ? 'REEL-PULL!'
+        : text.includes('orbit')
+          ? 'CHAIN ORBIT!'
+          : 'CHAIN-THROW!'
+      : displacementKind === 'hook_pull'
+        ? 'HOOK & WRENCH!'
+        : displacementKind === 'shield_bypass'
+          ? 'GUARD BYPASS!'
+          : displacementKind === 'heavy_shove'
+            ? 'BULWARK SHOVE!'
+            : movementKind === 'evasive_backstep'
+              ? 'EVASIVE STEP!'
+              : movementKind === 'aerial_vault_leap'
+                ? 'VAULT STRIKE!'
+                : movementKind === 'lunge_dash'
+                  ? 'LUNGE!'
+                  : payloadKind === 'piercing_beam_lance'
+                    ? 'PIERCING LANCE!'
+                    : payloadKind === 'arc_chain_lightning'
+                      ? 'ARC CHAIN!'
+                      : payloadKind === 'rolling_wave_crest'
+                        ? 'TIDAL CREST!'
+                        : payloadKind === 'returning_chakram_disc'
+                          ? 'GYRO RETURN!'
+                          : payloadKind === 'thrown_spear_or_axe'
+                            ? 'BALLISTIC HURL!'
+                            : undefined;
 
   return {
     movementKind,
@@ -492,6 +544,105 @@ export function executeSpecializedSkillPayload(
   state.bladeTrails = state.bladeTrails || [];
   const arch = classifyWeaponCombatArchetype(weapon, weapon?.id);
   const ft = arch.functionalType.toLowerCase();
+
+  // 0. TETHERED TURBINE BLADE (S-2 Turbine Khopesh A2/A3 & S-9 Turbine Odachi A2/A5)
+  // Launches a spinning chained blade connected to the pilot by a persistent visible tether line
+  // that returns cleanly after hitting its apex (and reels hooked enemies inward on Turbine Reel-Pull).
+  if (profile.payloadKind === 'tethered_turbine_blade') {
+    const idLower = (weapon?.id || '').toLowerCase();
+    const isGreatBlade = idLower === 's9_turbine_odachi' || arch.isGreatsword;
+    const isOrbit = skill.name.toLowerCase().includes('orbit');
+    const isReelPull = profile.displacementKind === 'hook_pull';
+    const maxRangePx = isGreatBlade
+      ? skill.slot === 4
+        ? 104
+        : 68
+      : 76;
+    const speed = isGreatBlade ? (skill.slot === 4 ? 172 : 148) : 168;
+    const curveSign = (state.activeSwingFlip ? -1 : 1) * (isOrbit ? 1 : -1);
+    const launchAng = isOrbit ? aimAngle - 0.72 * curveSign : aimAngle - 0.34 * curveSign;
+    const angularVel = isOrbit
+      ? 3.35 * curveSign
+      : isGreatBlade
+        ? 1.95 * curveSign
+        : 1.55 * curveSign;
+    const handOff = resolvePilotWeaponHandOffset(state);
+    const originX = state.x + handOff.dx;
+    const originY = state.y + handOff.dy;
+    const spawnX = originX + Math.cos(launchAng) * 8;
+    const spawnY = originY + Math.sin(launchAng) * 8;
+
+    state.bladeTrails.push({
+      x: state.x,
+      y: state.y,
+      z: state.z,
+      angle: aimAngle,
+      arcSpan: isOrbit ? Math.PI * 1.15 : Math.PI * 0.65,
+      radius: isGreatBlade ? 34 : 24,
+      style: isOrbit ? 'whirlwind' : 'slash',
+      color: trailColor,
+      coreColor,
+      life: 0.28,
+      maxLife: 0.28,
+      weaponId: weapon?.id,
+      weaponCategory: inferVfxWeaponCategory({
+        weaponId: weapon?.id,
+        trailStyle: isOrbit ? 'whirlwind' : 'slash',
+        damageType: skill.damageType,
+      }),
+      damageType: skill.damageType,
+    });
+
+    state.projectiles.push({
+      x: spawnX,
+      y: spawnY,
+      z: state.z + 6,
+      vx: Math.cos(launchAng) * speed,
+      vy: Math.sin(launchAng) * speed,
+      vz: 0,
+      damage: Math.max(12, Math.round(skillDamage * 0.72)),
+      damageType: skill.damageType,
+      isPlayer: true,
+      life: 2.2,
+      initialLife: 2.2,
+      radius: isGreatBlade ? 7.2 : 5.6,
+      visualShape: 'chakram',
+      pierceRemaining: 8,
+      color: trailColor,
+      trailColor: coreColor,
+      lightRadius: 28,
+      projectileWeight: isGreatBlade ? 24 : 18,
+      projectileSpeed: speed,
+      linkOriginX: originX,
+      linkOriginY: originY,
+      isTetheredBlade: true,
+      tetherReturnPhase: 'outbound',
+      tetherMaxRangePx: maxRangePx,
+      tetherShieldStripMult: isReelPull ? 2.25 : undefined,
+      tetherHookPull: isReelPull,
+      tetherElapsedSec: 0,
+      tetherCurveSign: curveSign,
+      tetherAngularVel: angularVel,
+      tetherLastSampleX: spawnX,
+      tetherLastSampleY: spawnY,
+      tetherTrailPoints: [
+        { x: originX, y: originY, z: state.z + 6 },
+        { x: spawnX, y: spawnY, z: state.z + 6 },
+      ],
+    });
+
+    ctx.spawnParticles(
+      state.x + aim.dx * 14,
+      state.y + aim.dy * 14,
+      state.z + 8,
+      8,
+      trailColor,
+      profile.calloutLabel || 'CHAIN-THROW!'
+    );
+    soundSystem.playSword();
+    soundSystem.playLaser();
+    return true;
+  }
 
   // 1. THROWN SPEAR OR AXE (e.g. Javelin Amentum Hurl, Sky-Spear Volley, Soft-Iron Bend Pin, Tomahawk Hurl)
   if (profile.payloadKind === 'thrown_spear_or_axe') {
@@ -975,3 +1126,274 @@ function payloadKindIsPiercingBeam(
   // Trigger piercing line beam for Casters and for Melee vacuum-wave skills (like Katana Moonlight Crescent)
   return Boolean(weapon);
 }
+
+/**
+ * Single planned step in a multi-hit Action 2–5 skill sequence (melee or ranged).
+ */
+export interface MultiHitStepSpec {
+  stepIndex: number;
+  totalSteps: number;
+  /** Delay after the previous step (`0` for step 0) */
+  delayFromPrevSec: number;
+  /** Cumulative delay from skill activation (`0` for step 0) */
+  cumulativeDelaySec: number;
+  /** Damage assigned to this individual hit/round */
+  damage: number;
+  /** Held-weapon pose & trail style */
+  style: ActionEffectStyle;
+  /** Alternated swing polarity for consecutive visual contrast */
+  flipDir: boolean;
+  /** Slight angular offset relative to live aim direction (radians) */
+  angleOffsetRad: number;
+  /** Multiplier applied to base reach/radius */
+  reachScale: number;
+  /** Multiplier applied to base arc span */
+  arcScale: number;
+  /** True on the final step inside the sequence */
+  isFinisher: boolean;
+}
+
+/**
+ * Weight-paced inter-strike pause matching weapon weight class (`light`, `medium`, `heavy`)
+ * so every slash, stab, chop, or burst shot reads distinctly in motion.
+ */
+export function resolveMultiHitWeightDelaySec(
+  weightClass: WeaponDefinition['weightClass'] | string | undefined,
+  isBeforeFinisher: boolean
+): number {
+  const wc = (weightClass || 'medium').toLowerCase();
+  if (wc === 'light') return isBeforeFinisher ? 0.12 : 0.09;
+  if (wc === 'heavy') return isBeforeFinisher ? 0.22 : 0.175;
+  return isBeforeFinisher ? 0.165 : 0.13;
+}
+
+function mapStageTokenToStyle(
+  token: string,
+  fallback: ActionEffectStyle,
+  isMelee: boolean
+): ActionEffectStyle {
+  if (!isMelee) return 'volley';
+  const t = token.toLowerCase();
+  if (t.includes('pommel') || t.includes('bash') || t.includes('shove') || t.includes('check') || t.includes('brace')) {
+    return 'bash';
+  }
+  if (t.includes('slam') || t.includes('drop') || t.includes('guillotine') || t.includes('crush')) {
+    return 'slam';
+  }
+  if (t.includes('thrust') || t.includes('stab') || t.includes('impale') || t.includes('poke') || t.includes('nick') || t.includes('skewer')) {
+    return 'thrust';
+  }
+  if (t.includes('chop') || t.includes('hew') || t.includes('cleave') || t.includes('overhead') || t.includes('hook')) {
+    return 'chop';
+  }
+  if (t.includes('slash') || t.includes('cut') || t.includes('sweep') || t.includes('rip')) {
+    return 'slash';
+  }
+  return fallback;
+}
+
+function parseSplitStageStyles(
+  text: string,
+  count: number,
+  fallbackStyle: ActionEffectStyle,
+  isMelee: boolean
+): ActionEffectStyle[] {
+  if (!isMelee) {
+    return Array.from({ length: count }, () => 'volley');
+  }
+  // Check explicit arrows (e.g. "thrust -> slash", "slash -> chop")
+  const arrowMatch = text.match(/\b(pommel|bash|shove|thrust|stab|slash|chop|hew|slam|hook[a-z\s-]*)\s*(?:->|→)\s*(pommel|bash|shove|thrust|stab|slash|chop|hew|slam|hook[a-z\s-]*)/i);
+  if (arrowMatch && count >= 2) {
+    const s0 = mapStageTokenToStyle(arrowMatch[1], fallbackStyle, true);
+    const s1 = mapStageTokenToStyle(arrowMatch[2], fallbackStyle, true);
+    return Array.from({ length: count }, (_, i) =>
+      i === 0 ? s0 : i === count - 1 ? s1 : i % 2 === 0 ? s0 : s1
+    );
+  }
+  // Check "X into Y" phrasing (e.g. "hook-yank into overhead chop", "bash into quick slash", "shove into downward chop")
+  const intoMatch = text.match(/\b(hook[a-z-]*|yank|bash|shove|outer slash|slash|thrust|stab|bind|pommel[a-z\s-]*)\s+into\s+(?:a\s+|an\s+|quick\s+|overhead\s+|downward\s+|reverse-edge\s+|broad\s+)?([a-z-]+\s?[a-z-]*)/i);
+  if (intoMatch && count >= 2) {
+    const s0 = mapStageTokenToStyle(intoMatch[1], fallbackStyle, true);
+    const s1 = mapStageTokenToStyle(intoMatch[2], fallbackStyle, true);
+    return Array.from({ length: count }, (_, i) => (i === 0 ? s0 : s1));
+  }
+  return Array.from({ length: count }, (_, i) => {
+    if (i === count - 1 && fallbackStyle === 'chop' && count >= 3) return 'slam';
+    return fallbackStyle;
+  });
+}
+
+/**
+ * Resolves a structured, weight-paced multi-hit step plan for both melee and ranged
+ * Actions 2–5 (`slotIndex 1..4`). Returns `null` for genuine single-hit skills.
+ */
+export function resolveMultiHitActionPlan(
+  weapon: WeaponDefinition | undefined,
+  skill: ActionDefinition,
+  slotIndex: 1 | 2 | 3 | 4,
+  baseTotalDamage: number,
+  profile: ResolvedSkillBehaviorProfile
+): MultiHitStepSpec[] | null {
+  if (skill.isBlock) return null;
+  if (
+    profile.payloadKind === 'tethered_turbine_blade' ||
+    profile.payloadKind === 'omnidirectional_nova_whirlwind'
+  ) {
+    return null;
+  }
+
+  const arch = classifyWeaponCombatArchetype(weapon, weapon?.id);
+  const isMelee = arch.isMeleeOrShield;
+  const text = `${skill.name} ${skill.description}`.toLowerCase();
+
+  // 1. Parse explicit damage split notation, e.g. "(20 + 19 dmg)", "(18 + 18 + 25 dmg)"
+  let explicitSplits: number[] | null = null;
+  const splitMatch = text.match(/\((\d+(?:\s*\+\s*\d+)+)/);
+  if (splitMatch) {
+    const nums = splitMatch[1]
+      .split('+')
+      .map((s) => Number(s.trim()))
+      .filter((n) => Number.isFinite(n) && n > 0);
+    if (nums.length >= 2) {
+      explicitSplits = nums.slice(0, 5);
+    }
+  }
+
+  // 2. Determine total distinct animated hit count
+  let count = explicitSplits ? explicitSplits.length : 0;
+  if (count < 2) {
+    if (
+      text.includes('five-petal') ||
+      text.includes('5-hit') ||
+      text.includes('5-round')
+    ) {
+      count = 5;
+    } else if (
+      text.includes('four-stroke') ||
+      text.includes('4-hit') ||
+      text.includes('4-rocket') ||
+      text.includes('four ')
+    ) {
+      count = 4;
+    } else if (
+      text.includes('triple') ||
+      text.includes('3-hit') ||
+      text.includes('three-') ||
+      text.includes('three ')
+    ) {
+      count = 3;
+    } else if (
+      text.includes('double-tap') ||
+      text.includes('double ') ||
+      text.includes('twin ') ||
+      text.includes('twin-') ||
+      text.includes('2-hit') ||
+      text.includes('two-stage') ||
+      text.includes('two-step') ||
+      text.includes('strikes twice') ||
+      text.includes('twice')
+    ) {
+      count = 2;
+    } else if (
+      isMelee &&
+      (profile.payloadKind === 'multi_flurry' || text.includes('flurry'))
+    ) {
+      count = Math.max(2, Math.min(4, profile.projectileCount || 3));
+    } else if (
+      !isMelee &&
+      ((skill.ammoCount || 0) >= 2 ||
+        text.includes('burst') ||
+        text.includes('salvo') ||
+        text.includes('mag dump') ||
+        text.includes('saturation'))
+    ) {
+      count = Math.max(2, Math.min(5, skill.ammoCount || profile.projectileCount || 3));
+    }
+  }
+
+  if (count < 2) return null;
+
+  // Keep sequences crisp & readable (2..5 distinct hits/shots)
+  count = Math.max(2, Math.min(5, count));
+
+  // 3. Allocate exact per-step damages (matching explicit split ratios if authored)
+  const targetTotal = Math.max(count, Math.round(baseTotalDamage));
+  const damages: number[] = [];
+  if (explicitSplits && explicitSplits.length === count) {
+    const splitSum = explicitSplits.reduce((a, b) => a + b, 0) || 1;
+    // If overdrive/buff scaled baseTotalDamage away from authored sum, scale proportionally
+    const ratio = targetTotal / splitSum;
+    let allocated = 0;
+    for (let i = 0; i < count; i++) {
+      if (i === count - 1) {
+        damages.push(Math.max(1, targetTotal - allocated));
+      } else {
+        const d = Math.max(1, Math.round(explicitSplits[i] * ratio));
+        damages.push(d);
+        allocated += d;
+      }
+    }
+  } else {
+    // Give the final hit a crisp finisher weight on melee multi-hit skills
+    const weights = Array.from({ length: count }, (_, i) =>
+      isMelee && i === count - 1 ? 1.25 : 1.0
+    );
+    const weightSum = weights.reduce((a, b) => a + b, 0);
+    let allocated = 0;
+    for (let i = 0; i < count; i++) {
+      if (i === count - 1) {
+        damages.push(Math.max(1, targetTotal - allocated));
+      } else {
+        const d = Math.max(1, Math.round((targetTotal * weights[i]) / weightSum));
+        damages.push(d);
+        allocated += d;
+      }
+    }
+  }
+
+  // 4. Resolve per-step weapon pose styles, alternating flips, angles, and weight-paced delays
+  const styles = parseSplitStageStyles(text, count, profile.visualStyle, isMelee);
+  const weightClass = weapon?.weightClass || 'medium';
+  const steps: MultiHitStepSpec[] = [];
+  let cumulative = 0;
+  for (let i = 0; i < count; i++) {
+    const isFinisher = i === count - 1;
+    const delayFromPrevSec =
+      i === 0
+        ? 0
+        : isMelee
+          ? resolveMultiHitWeightDelaySec(weightClass, isFinisher)
+          : Number((resolveMultiHitWeightDelaySec(weightClass, false) * 0.72).toFixed(3));
+    cumulative = Number((cumulative + delayFromPrevSec).toFixed(3));
+
+    const style = styles[i];
+    const anglePattern =
+      count === 2
+        ? [-0.14, 0.14]
+        : count === 3
+          ? [-0.22, 0.2, 0]
+          : count === 4
+            ? [-0.24, 0.18, -0.14, 0]
+            : [-0.26, 0.22, -0.16, 0.14, 0];
+    const angleOffsetRad = isMelee
+      ? anglePattern[i] ?? 0
+      : (i - (count - 1) / 2) * (text.includes('spread') || text.includes('fan') ? 0.1 : 0.035);
+
+    steps.push({
+      stepIndex: i,
+      totalSteps: count,
+      delayFromPrevSec,
+      cumulativeDelaySec: cumulative,
+      damage: damages[i],
+      style,
+      flipDir: i % 2 === 1,
+      angleOffsetRad,
+      reachScale: isFinisher ? 1.12 : 0.96,
+      arcScale: isFinisher ? 1.18 : 0.94,
+      isFinisher,
+    });
+  }
+  void slotIndex;
+  return steps;
+}
+

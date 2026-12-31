@@ -22,6 +22,7 @@ import {
   resolveAuthoritativeTrailStyle,
   shouldUseRangedReleaseGraphic,
 } from '../combat/actionChoreography';
+import { drawThinCurvedTurbineChain } from './turbineChainRenderer';
 
 // ─── METAL SLUG / SNK WARM-INDUSTRIAL PALETTE ─────────────────────────────────
 const RM_FLASH = '#fff7d6';
@@ -879,6 +880,9 @@ export function drawRetroModernProjectilesAndTrails(
       p.radius <= 0
     ) {
       continue;
+    }
+    if (p.isTetheredBlade) {
+      drawThinCurvedTurbineChain(g, p, state, 'retro_modern', Z_SCALE);
     }
     const bonusPal = getBonusSourcePalette(p.bonusSource);
     if (bonusPal) {

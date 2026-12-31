@@ -11,8 +11,13 @@ import {
   classifyWeaponCombatArchetype,
   COMBAT_TEMPO_CONSTANTS,
   getWeaponDefinition,
+  isLauncherEquipment,
   resolveRangedBasicShotProfile,
 } from '../../database/equipment/weapons';
+import {
+  SPEAR_POINT_BLANK_DAMAGE_MULT,
+  SPEAR_POINT_BLANK_RADIUS_PX,
+} from '../../database/equipment/weapons/builder';
 import {
   ACTION_MODIFICATION_CATALOG,
   computeInterfaceFeatModifiers,
@@ -28,6 +33,7 @@ import {
 } from '../../database/progression';
 import { OrionCombatContext, OrionState } from '../../types';
 import { inferVfxWeaponCategory } from '../render/tacticalVfxRenderer';
+import { resolvePilotWeaponHandOffset } from '../render/turbineChainRenderer';
 import {
   getActionHitFeelSpec,
   shouldTriggerSpectralVolley,
@@ -192,6 +198,8 @@ export function firePrimarySalvoShot(
   state.activeSkillSlot = 0;
   state.activeActionId = null;
   state.activeSkillCooldownKey = s1Key;
+  state.activeActionHand = isLauncherEquipment(currentWeaponId) ? 'dorsal' : 'main';
+  state.activeActionWeight = weapon.weightClass || 'medium';
   state.activeMoveStyle = activeComboStep?.style || (isMeleeOrShield ? 'slash' : 'volley');
   state.pendingBowChargeRatio = bowChargeRatio;
   breakDarkMatterConcealmentOnAction(state, _ctx);
@@ -771,9 +779,21 @@ export function executeBasicAttackShot(
           backstabMult,
         ]
       );
+      const hitDistFromPilot = Math.hypot(e.x - state.x, e.y - state.y);
+      const spearPointBlankMult =
+        arch.isSpearOrPolearm &&
+        hitDistFromPilot < SPEAR_POINT_BLANK_RADIUS_PX &&
+        (comboStep?.style || state.activeMoveStyle) !== 'bash'
+          ? SPEAR_POINT_BLANK_DAMAGE_MULT
+          : 1.0;
       const effDamage = Math.max(
         1,
-        Math.round(baseShotDamage * unifiedMeleeMult * enemyLoadoutProf.incomingDamageMult)
+        Math.round(
+          baseShotDamage *
+            unifiedMeleeMult *
+            enemyLoadoutProf.incomingDamageMult *
+            spearPointBlankMult
+        )
       );
       const resolvedDmgType = weapon?.adaptiveDamageTypes
         ? e.shields.capacity > 0
@@ -1792,6 +1812,81 @@ export function updateProjectiles(
     const p = state.projectiles[i];
     p.life -= dt;
 
+    // Tethered returning turbine blades (S-2 Khopesh & S-9 Odachi):
+    // Keep the chain anchored to the live active weapon hand, curve outbound flight along a whip/orbit arc,
+    // record rolling path breadcrumbs so the thin chain bends along the real flight path,
+    // reset hitEnemyIds once on return so the blade cleaves both ways, and reel cleanly back into hand.
+    if (p.isTetheredBlade) {
+      const handOff = resolvePilotWeaponHandOffset(state);
+      const handX = state.x + handOff.dx;
+      const handY = state.y + handOff.dy;
+      p.linkOriginX = handX;
+      p.linkOriginY = handY;
+      p.tetherElapsedSec = (p.tetherElapsedSec || 0) + dt;
+      const dxPilot = p.x - handX;
+      const dyPilot = p.y - handY;
+      const distFromPilot = Math.hypot(dxPilot, dyPilot);
+      const maxRange = p.tetherMaxRangePx || 74;
+      const returnSpeed = Math.max(152, p.projectileSpeed || 164);
+
+      if (p.tetherReturnPhase !== 'return') {
+        if (p.tetherAngularVel) {
+          const curAng = Math.atan2(p.vy, p.vx);
+          const curSpd = Math.hypot(p.vx, p.vy) || returnSpeed;
+          const nextAng = curAng + p.tetherAngularVel * dt;
+          p.vx = Math.cos(nextAng) * curSpd;
+          p.vy = Math.sin(nextAng) * curSpd;
+        }
+        if (distFromPilot >= maxRange || p.tetherElapsedSec >= 0.44) {
+          p.tetherReturnPhase = 'return';
+          p.hitEnemyIds = [];
+          p.damage = Math.max(8, Math.round(p.damage * 0.78));
+          const rNorm = distFromPilot || 1;
+          p.vx = (-dxPilot / rNorm) * returnSpeed;
+          p.vy = (-dyPilot / rNorm) * returnSpeed;
+          ctx.spawnParticles(p.x, p.y, p.z + 6, 5, p.color, 'REELING!');
+        }
+      } else {
+        const rNorm = distFromPilot || 1;
+        // Blend a slight tangential reel swirl early in return so the curve snaps smoothly inward
+        const nx = -dxPilot / rNorm;
+        const ny = -dyPilot / rNorm;
+        const swirl =
+          distFromPilot > 28
+            ? 0.28 * (p.tetherCurveSign || 1) * Math.min(1, distFromPilot / maxRange)
+            : 0;
+        const tx = -ny * swirl;
+        const ty = nx * swirl;
+        const mag = Math.hypot(nx + tx, ny + ty) || 1;
+        p.vx = ((nx + tx) / mag) * returnSpeed;
+        p.vy = ((ny + ty) / mag) * returnSpeed;
+        if (distFromPilot <= 14 || p.tetherElapsedSec >= 1.95) {
+          ctx.spawnParticles(handX, handY, state.z + 6, 4, p.color, '');
+          state.projectiles.splice(i, 1);
+          continue;
+        }
+      }
+
+      // Record evenly-spaced path breadcrumbs so the thin chain bends behind the spinning weapon
+      p.tetherTrailPoints = p.tetherTrailPoints || [{ x: handX, y: handY, z: p.z }];
+      const lastX = p.tetherLastSampleX ?? handX;
+      const lastY = p.tetherLastSampleY ?? handY;
+      if (Math.hypot(p.x - lastX, p.y - lastY) >= 4.2) {
+        p.tetherTrailPoints.push({ x: p.x, y: p.y, z: p.z });
+        p.tetherLastSampleX = p.x;
+        p.tetherLastSampleY = p.y;
+        const maxCrumbs = p.tetherReturnPhase === 'return' ? 12 : 16;
+        while (p.tetherTrailPoints.length > maxCrumbs) {
+          p.tetherTrailPoints.shift();
+        }
+      } else if (p.tetherReturnPhase === 'return' && p.tetherTrailPoints.length > 4) {
+        // Gradually pull slack out of the oldest crumbs as the turbine reels in
+        if (Math.hypot(p.tetherTrailPoints[0].x - handX, p.tetherTrailPoints[0].y - handY) < 12) {
+          p.tetherTrailPoints.shift();
+        }
+      }
+    }
+
     // Soft-lock homing guidance for Battery / LG-950 Tomahawk micro-munitions
     if (p.isPlayer && p.homingStrength && p.homingStrength > 0) {
       let bestTarget = getLockedTarget(state);
@@ -1862,6 +1957,14 @@ export function updateProjectiles(
     const tx = Math.floor(p.x / TILE_SIZE);
     const ty = Math.floor(p.y / TILE_SIZE);
     if (isProjectileBlockedAt(rooms, state, tx, ty, p.z)) {
+      if (p.isTetheredBlade && p.tetherReturnPhase !== 'return') {
+        p.tetherReturnPhase = 'return';
+        p.hitEnemyIds = [];
+        p.vx = -p.vx;
+        p.vy = -p.vy;
+        ctx.spawnParticles(p.x, p.y, p.z + 6, 4, p.color, 'CLANK!');
+        continue;
+      }
       if (p.onImpact) {
         p.onImpact(p.x, p.y, p.z, state);
       }
@@ -2091,6 +2194,7 @@ export function updateProjectiles(
               durShredMultiplier:
                 (isTargetTrulyStaggered(e) && activeProjFeats.includes('suppression_chainfire') ? 1.25 : 1.0) *
                 (isStealthShot && activeProjFeats.includes('md_2_2_half_shaft_anchor') ? 1.3 : 1.0),
+              shieldDamageMultiplier: p.tetherShieldStripMult || 1.0,
               hitQuality:
                 isStealthShot && activeProjFeats.includes('md_6_5c_quantum_assassin')
                   ? 'sweet'
@@ -2114,6 +2218,18 @@ export function updateProjectiles(
             }
           );
 
+          // Turbine Reel-Pull hooks and drags hit enemies inward toward the pilot
+          if (p.isTetheredBlade && p.tetherHookPull) {
+            const pullDx = state.x - e.x;
+            const pullDy = state.y - e.y;
+            const pullDist = Math.hypot(pullDx, pullDy) || 1;
+            const pullStrength = Math.min(155, Math.max(85, pullDist * 2.4));
+            e.knockbackVx = (pullDx / pullDist) * pullStrength;
+            e.knockbackVy = (pullDy / pullDist) * pullStrength;
+            e.stun = Math.max(e.stun, 0.35);
+            ctx.spawnParticles(e.x, e.y, e.z + 10, 5, p.color, 'HOOKED!');
+          }
+
           if (
             hitEval.quality === 'sweet' ||
             (isStealthShot && activeProjFeats.includes('md_6_5c_quantum_assassin'))
@@ -2129,6 +2245,12 @@ export function updateProjectiles(
 
           p.hitEnemyIds = p.hitEnemyIds || [];
           p.hitEnemyIds.push(e.id);
+
+          // Tethered blades stay attached to the chain and continue through targets until returning to hand
+          if (p.isTetheredBlade) {
+            shouldRemoveProjectile = false;
+            continue;
+          }
 
           // 1. Arc Chaining: Jump crackling lightning arc to nearest unhit enemy within chainRangePx
           if (p.visualShape === 'arc' && (p.chainCount || 0) > 0) {
@@ -2420,3 +2542,268 @@ export function updateProjectiles(
     }
   }
 }
+
+/**
+ * Executes a single distinct strike or shot from a multi-hit Action 2–5 sequence,
+ * updating the pilot's active move style & swing polarity, spawning its own trail/projectile,
+ * and applying independent hit detection, damage, displacement, sparks, and audio.
+ */
+export function executeMultiHitStepNow(
+  state: OrionState,
+  ctx: OrionCombatContext,
+  step: import('../../types').PendingMultiHitStep
+): void {
+  const aim = getCombatAimVector(state);
+  const aimAngle = Math.atan2(aim.dy, aim.dx) + step.angleOffsetRad;
+  const dirX = Math.cos(aimAngle);
+  const dirY = Math.sin(aimAngle);
+  state.bladeTrails = state.bladeTrails || [];
+  state.activeMoveStyle = step.style;
+  if (step.actionHand) {
+    state.activeActionHand = step.actionHand;
+  }
+  if (step.weightClass) {
+    state.activeActionWeight = step.weightClass;
+  }
+  state.activeSwingFlip = step.flipDir;
+  state.skillActionTimer = Math.max(state.skillActionTimer || 0, step.isFinisher ? 0.18 : 0.13);
+  state.skillActionMaxTimer = Math.max(state.skillActionMaxTimer || 0.18, state.skillActionTimer);
+
+  const weaponCategory = inferVfxWeaponCategory({
+    weaponId: step.weaponId,
+    trailStyle: step.style,
+    damageType: step.damageType,
+  });
+
+  if (step.kind === 'ranged') {
+    const handOff = resolvePilotWeaponHandOffset(state);
+    const muzzleX = state.x + handOff.dx + dirX * 6;
+    const muzzleY = state.y + handOff.dy + dirY * 6;
+    const speed = step.speed || 152;
+    state.bladeTrails.push({
+      x: muzzleX,
+      y: muzzleY,
+      z: state.z,
+      angle: aimAngle,
+      arcSpan: Math.PI * (step.isFinisher ? 0.42 : 0.3),
+      radius: step.isFinisher ? 15 : 11,
+      style: 'volley',
+      color: step.trailColor,
+      coreColor: step.coreColor,
+      life: 0.16,
+      maxLife: 0.16,
+      flipDir: step.flipDir,
+      weaponId: step.weaponId,
+      weaponCategory,
+      damageType: step.damageType,
+    });
+    const isExplosive = Boolean(step.isExplosive);
+    const aoeRadius = step.aoeRadiusPx || 28;
+    const aoeDamage = step.aoeDamage || Math.round(step.damage * 0.65);
+    state.projectiles.push({
+      x: muzzleX + dirX * 4,
+      y: muzzleY + dirY * 4,
+      z: state.z + 6,
+      vx: dirX * speed,
+      vy: dirY * speed,
+      vz: step.vz || 0,
+      damage: step.damage,
+      damageType: step.damageType,
+      isPlayer: true,
+      life: step.life || 1.0,
+      initialLife: step.life || 1.0,
+      radius: step.radius || 3.8,
+      visualShape: step.visualShape || 'bolt',
+      waveSpanPx: step.waveSpanPx,
+      beamLengthPx: step.beamLengthPx,
+      chainCount: step.chainCount,
+      chainRangePx: step.chainRangePx,
+      pierceRemaining: step.pierceRemaining,
+      homingStrength: step.homingStrength,
+      color: step.trailColor,
+      trailColor: step.coreColor,
+      lightRadius: isExplosive ? 28 : 20,
+      projectileWeight: step.projectileWeight || 16,
+      projectileSpeed: speed,
+      bonusSource: step.bonusSource,
+      onImpact: isExplosive
+        ? (ix, iy, _iz, st) => {
+            soundSystem.playExplosion();
+            st.bladeTrails = st.bladeTrails || [];
+            st.bladeTrails.push({
+              x: ix,
+              y: iy,
+              z: 0,
+              angle: 0,
+              arcSpan: Math.PI * 2,
+              radius: aoeRadius,
+              style: 'shockwave',
+              color: step.trailColor,
+              coreColor: step.coreColor,
+              life: 0.26,
+              maxLife: 0.26,
+            });
+            for (const e of st.enemies) {
+              if (e.isSubmerged || (e.type === 'town_npc' && e.npcDisposition !== 'feral')) continue;
+              if (Math.hypot(e.x - ix, e.y - iy) < aoeRadius + 2) {
+                e.stun = Math.max(e.stun, 0.72);
+                applyDamageToLayers(
+                  e.shields,
+                  e.armor,
+                  e.frame,
+                  aoeDamage,
+                  'Blast',
+                  (cnt, col) => ctx.spawnParticles(e.x, e.y, e.z + 8, cnt, col, ''),
+                  {
+                    onFlash: (col, dur, kind) => triggerEntityFlash(e, col, dur, kind),
+                    ...buildEnemyClassIIDamageOptions(e, st, ctx),
+                  }
+                );
+              }
+            }
+          }
+        : undefined,
+    });
+    soundSystem.playLaser();
+    return;
+  }
+
+  // MELEE DISTINCT SWING / THRUST / CHOP / BASH / SLAM
+  const isThrust = step.style === 'thrust';
+  const isSlam = step.style === 'slam';
+  const width = step.corridorWidthPx || (isThrust ? 12 : isSlam ? 22 : step.style === 'chop' ? 16 : 14);
+  state.bladeTrails.push({
+    x: state.x + (isSlam ? dirX * 4 : 0),
+    y: state.y + (isSlam ? dirY * 4 : 0),
+    z: state.z,
+    angle: aimAngle,
+    arcSpan: step.arcSpanRad,
+    radius: step.reachPx,
+    length: isThrust ? step.reachPx : isSlam ? 16 : undefined,
+    width,
+    style: step.style,
+    color: step.trailColor,
+    coreColor: step.isFinisher ? '#ffffff' : step.coreColor,
+    life: step.isFinisher ? 0.28 : 0.21,
+    maxLife: step.isFinisher ? 0.28 : 0.21,
+    flipDir: step.flipDir,
+    weaponId: step.weaponId,
+    weaponCategory,
+    damageType: step.damageType,
+  });
+
+  const hitFeel = getActionHitFeelSpec(step.style);
+  let hitAny = false;
+  for (const e of state.enemies) {
+    if (e.isSubmerged || (e.type === 'town_npc' && e.npcDisposition !== 'feral')) continue;
+    const isHit = isThrust
+      ? isTargetInThrustCorridor(state.x, state.y, aimAngle, step.reachPx + 2, width, e.x, e.y)
+      : isSlam
+        ? isTargetInImpactZone(state.x, state.y, aimAngle, 18, width, e.x, e.y)
+        : isTargetInDirectionalArc(
+            state.x,
+            state.y,
+            aimAngle,
+            step.reachPx + 4,
+            Math.max(step.arcSpanRad, Math.PI * 0.78),
+            e.x,
+            e.y
+          );
+    if (!isHit) continue;
+    hitAny = true;
+
+    const kdx = e.x - state.x;
+    const kdy = e.y - state.y;
+    const kNorm = Math.hypot(kdx, kdy) || 1;
+    const pullSign = step.displacementKind === 'hook_pull' || step.knockbackDist < 0 ? -1 : 1;
+    const pushMag = step.displacementKind === 'hook_pull' ? 92 : step.isFinisher ? 86 : 48;
+    e.knockbackVx = (e.knockbackVx || 0) + (kdx / kNorm) * pullSign * pushMag;
+    e.knockbackVy = (e.knockbackVy || 0) + (kdy / kNorm) * pullSign * pushMag;
+    e.hurt = Math.max(e.hurt || 0, step.isFinisher ? 0.24 : 0.16);
+    e.stun = Math.max(e.stun || 0, step.stunSec);
+    if (step.extraArmorDent > 0) {
+      e.armor.durability = Math.max(0, e.armor.durability - step.extraArmorDent);
+    }
+
+    const layerOpts = {
+      shieldDamageMultiplier: step.guardBreakShieldMult || 1.0,
+      maxFrameDamageCap: resolveEnemyPerHitIntegrityCap(e),
+      onFlash: (col: string, dur: number, kind?: string) => triggerEntityFlash(e, col, dur, kind),
+      ...buildEnemyClassIIDamageOptions(e, state, ctx),
+    };
+    const bypassRatio = Math.max(0, Math.min(0.85, step.shieldBypassRatio || 0));
+    if (bypassRatio > 0 && e.shields.capacity > 0) {
+      const bypassDmg = Math.max(1, Math.round(step.damage * bypassRatio));
+      const normalDmg = Math.max(0, step.damage - bypassDmg);
+      if (normalDmg > 0) {
+        applyDamageToLayers(e.shields, e.armor, e.frame, normalDmg, step.damageType, undefined, layerOpts);
+      }
+      const savedShield = e.shields.capacity;
+      e.shields.capacity = 0;
+      applyDamageToLayers(
+        e.shields,
+        e.armor,
+        e.frame,
+        bypassDmg,
+        step.damageType,
+        (cnt, col) => ctx.spawnParticles(e.x, e.y, e.z + 8, cnt, col, ''),
+        layerOpts
+      );
+      e.shields.capacity = savedShield;
+    } else {
+      applyDamageToLayers(
+        e.shields,
+        e.armor,
+        e.frame,
+        step.damage,
+        step.damageType,
+        (cnt, col) => ctx.spawnParticles(e.x, e.y, e.z + 8, cnt, col, ''),
+        layerOpts
+      );
+    }
+    soundSystem.playHit();
+  }
+
+  if (hitAny) {
+    state.hitstopTimer = Math.max(state.hitstopTimer || 0, (step.isFinisher ? 0.042 : 0.024) * hitFeel.hitstopScale);
+  }
+  ctx.spawnParticles(
+    state.x + dirX * Math.min(20, step.reachPx * 0.55),
+    state.y + dirY * Math.min(20, step.reachPx * 0.55),
+    state.z + 6,
+    step.isFinisher ? 8 : 5,
+    step.trailColor,
+    step.isFinisher && step.calloutLabel ? step.calloutLabel : ''
+  );
+  soundSystem.playSword();
+}
+
+/**
+ * Advances all pending weight-paced follow-up hits/shots from multi-hit Action 2–5 skills.
+ * Clears automatically on room transition or pilot defeat so stale swings never leak across scenes.
+ */
+export function updatePendingMultiHitSteps(
+  state: OrionState,
+  ctx: OrionCombatContext,
+  dt: number
+): void {
+  const queue = state.pendingMultiHitSteps;
+  if (!queue || queue.length === 0) return;
+  if (state.frame.integrity <= 0) {
+    state.pendingMultiHitSteps = [];
+    return;
+  }
+  for (let i = queue.length - 1; i >= 0; i--) {
+    const step = queue[i];
+    if (step.originRoom !== state.room) {
+      queue.splice(i, 1);
+      continue;
+    }
+    step.delaySec -= dt;
+    if (step.delaySec <= 0) {
+      queue.splice(i, 1);
+      executeMultiHitStepNow(state, ctx, step);
+    }
+  }
+}
+

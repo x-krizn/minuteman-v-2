@@ -97,6 +97,9 @@ export const OrionGameMenu: React.FC<OrionGameMenuProps> = ({
   const [devMode, setDevMode] = useState<boolean>(
     () => getOrionGraphicsSettings().devModeEnabled
   );
+  const [hudFlipped, setHudFlipped] = useState<boolean>(
+    () => getOrionGraphicsSettings().hudFlipped
+  );
 
   const toastTimerRef = useRef<number | null>(null);
   const resumeTimerRef = useRef<number | null>(null);
@@ -105,6 +108,7 @@ export const OrionGameMenu: React.FC<OrionGameMenuProps> = ({
   useEffect(() => {
     const unsubGfx = subscribeOrionGraphicsSettings((next) => {
       setDevMode(next.devModeEnabled);
+      setHudFlipped(next.hudFlipped);
     });
     return () => {
       unsubGfx();
@@ -803,6 +807,27 @@ export const OrionGameMenu: React.FC<OrionGameMenuProps> = ({
                 >
                   HUD:{' '}
                   {(getOrionStateRef()?.useStandardResolutionHud ?? true) ? 'TACTICAL' : 'COMPACT'}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nextFlipped = !hudFlipped;
+                    updateOrionGraphicsSettings({ hudFlipped: nextFlipped });
+                    showToast(
+                      nextFlipped ? 'UI POSITION: FLIPPED (TOP ↔ BOTTOM)' : 'UI POSITION: NORMAL',
+                      1500
+                    );
+                    soundSystem.playSelect();
+                    setTick((t) => t + 1);
+                  }}
+                  className={`px-2 py-0.5 rounded-xs font-bold border cursor-pointer ${
+                    hudFlipped
+                      ? 'bg-[#22c55e]/20 text-[#4ade80] border-[#22c55e]/50'
+                      : 'bg-[#1e293b] text-[#94a3b8] border-[#334155]'
+                  }`}
+                >
+                  UI: {hudFlipped ? 'FLIPPED' : 'NORMAL'}
                 </button>
 
                 <button

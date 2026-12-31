@@ -1641,6 +1641,8 @@ export function resolveEnemyMeleeAttacks(
             state.skillActionTimer = 0;
             state.activeSkillSlot = null;
             state.activeActionId = null;
+            state.activeActionHand = null;
+            state.activeActionWeight = undefined;
           }
           const outFmt = formatInertiaOutcomeLabel('knockdown');
           triggerEntityFlash(state, outFmt.color, 0.22, 'stagger');
@@ -1659,6 +1661,8 @@ export function resolveEnemyMeleeAttacks(
             state.skillActionTimer = 0;
             state.activeSkillSlot = null;
             state.activeActionId = null;
+            state.activeActionHand = null;
+            state.activeActionWeight = undefined;
           }
           const outFmt = formatInertiaOutcomeLabel(inertiaRes.outcome);
           triggerEntityFlash(state, '#ffffff', 0.18, 'stagger');

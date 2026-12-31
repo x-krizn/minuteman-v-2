@@ -160,15 +160,18 @@ export const arcConductorWeapon = buildMagitechWeapon({
 });
 
 /**
- * Canonical database definition for `wz200ManacoreStaffWeapon` (`WZ-200 Manacore Staff`, id `'wz200_manacore_staff'`, `14 WT`, `1` Open Slot: `REGULATION` + `1G`).
- * Paired Specialist Stance: `Archmage Staff` (`manacore_staff_specialist`, Tier III).
+ * Canonical database definition for `wz200ManacoreStaffWeapon` (`WZ-200 Manticore`, internal id `'wz200_manacore_staff'`, `14 WT`, `1` Open Slot: `REGULATION` + `1G`).
+ * Retains `featArchetype: 'Spetum'` and preserves its lore spells on Action 2 (Resonance Detonation) and Action 3 (Area-Denial Flux Field).
+ * Paired strictly with `Mote` / `Battery` (not melee shields).
  */
 export const wz200ManacoreStaffWeapon = buildMagitechWeapon({
   id: 'wz200_manacore_staff',
   code: 'WZ-200',
-  name: 'WZ-200 Manacore Staff',
+  name: 'WZ-200 Manticore',
   category: 'Spears',
-  weaponClass: 'Partisan',
+  weaponClass: 'Spetum',
+  featArchetype: 'Spetum',
+  allowedNativePairingTypes: ['Mote', 'Battery'],
   primaryDamageType: 'Wave',
   weightClass: 'medium',
   explicitEquipWeight: 14,
@@ -176,36 +179,36 @@ export const wz200ManacoreStaffWeapon = buildMagitechWeapon({
   architectureTier: 'SEMI_SEALED_ASSEMBLY',
   openDomains: ['REGULATION'],
   sealedDomains: {
-    CONTACT: 'Mana-discharge polearm head & resonant Manacore crown',
+    CONTACT: 'Forked spell-polearm head & resonant Manticore Manacore crown',
     DELIVERY: 'Continuous crystal conduit shaft',
     REGULATION: null,
   },
-  action1Signature: 'Mana-discharge polearm head and crystal conduit shaft.',
+  action1Signature: 'Spinning forked spetum polearm base chain projecting Mana wave pulses.',
   puristResonance: {
     triggerType: 'SPECIALIST_STANCE',
     targetId: 'manacore_staff_specialist',
-    effectSummary: 'Astral Fulcrum: Stationary casting (μ = 0) widens wave radius by +20%.',
+    effectSummary: 'Astral Fulcrum: Stationary casting (μ = 0) widens wave radius by +20%. Pairs strictly with Mote/Battery.',
   },
-  flavorText: 'Conduit partisan staff crowned with a sealed Manacore sphere that detonates radial wave discharges.',
+  flavorText: 'Conduit spetum spell-polearm crowned with a sealed Manacore sphere that detonates radial wave discharges.',
   loadoutSlots: ['Weapon 4'],
   equipmentRole: 'melee',
   handing: '2-hand',
   canBlock: true,
   bladeTrailColor: '#60a5fa',
-  identity: 'Semi-Sealed Assembly · Archmage Staff Primary (14 WT · 1 Open Mount + 1G)',
-  lore: 'Conduit partisan staff with a factory-sealed Manacore polearm head and crystal conduit shaft, exposing only its butt-cap regulation socket.',
-  shotsPerChain: 4,
-  damagePerShot: 14,
+  identity: 'Semi-Sealed Assembly · Archmage Staff Primary (14 WT · 1 Open Mount + 1G · Spetum)',
+  lore: 'Conduit spetum spell-polearm with a factory-sealed Manticore Manacore head and crystal conduit shaft, exposing only its butt-cap regulation socket. Pairs strictly with Mote or Battery auxiliaries.',
+  shotsPerChain: 3,
+  damagePerShot: 21,
   chainDurationSec: 1.2,
-  reloadDurationSec: 0.7,
-  range: 38,
+  reloadDurationSec: 0.45,
+  range: 42,
   isPlaceholderAsset: false,
   skills: [
-    { name: 'Manacore Wave Pulse', desc: '4-stage conduit staff combo projecting 14 Wave (Mana) damage pulses.' },
-    { name: 'Resonance Detonation', dmg: 28, cd: 5.0, heat: 18, desc: 'Radial AoE Mana discharge that clears surrounding space.' },
-    { name: 'Area-Denial Flux Field', dmg: 24, cd: 6.0, heat: 20, desc: 'Plants a lingering Mana shock-ring that damages and slows intruders.' },
-    { name: 'Block', dmg: 12, cd: 0, heat: 3, isBlock: true, desc: 'Hold to project a Manacore repulsion ward (0.34s Perfect Block window).' },
-    { name: 'Singularity Collapse', dmg: 38, cd: 9.5, heat: 32, desc: 'Implodes the staff’s Manacore field in a massive Wave blast.' },
+    { name: 'Manticore Spetum Chain', desc: '3-step forked spell-polearm combo (thrust → chop → thrust) projecting Wave (Mana) pulses.' },
+    { name: 'Resonance Detonation', dmg: 31, cd: 5.0, heat: 18, desc: 'Radial AoE Mana discharge that clears surrounding space.' },
+    { name: 'Area-Denial Flux Field', dmg: 42, cd: 6.0, heat: 20, desc: 'Plants a lingering Mana shock-ring that damages and slows intruders.' },
+    { name: 'Block', dmg: 52, cd: 0, heat: 3, isBlock: true, desc: 'Hold to project a Manticore repulsion ward (0.34s Perfect Block window).' },
+    { name: 'Singularity Collapse', dmg: 66, cd: 9.5, heat: 32, desc: 'Implodes the staff’s Manacore field in a massive Wave blast.' },
   ],
 });
 

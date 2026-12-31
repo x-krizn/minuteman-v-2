@@ -69,6 +69,9 @@ export const OrionHud: React.FC = () => {
   const [hudTransparent, setHudTransparent] = useState<boolean>(
     () => getOrionGraphicsSettings().hudTransparent
   );
+  const [hudFlipped, setHudFlipped] = useState<boolean>(
+    () => getOrionGraphicsSettings().hudFlipped
+  );
 
   useEffect(() => {
     let animId = 0;
@@ -89,6 +92,7 @@ export const OrionHud: React.FC = () => {
         setDevMode(next.devModeEnabled);
         setTargetHealthBarMode(next.targetHealthBarMode);
         setHudTransparent(next.hudTransparent);
+        setHudFlipped(next.hudFlipped);
         syncViewportShellCornerControls(next.devModeEnabled);
         setTick((prev) => (prev + 1) % 10000);
       }
@@ -249,7 +253,9 @@ export const OrionHud: React.FC = () => {
   }
 
   const isCompactRetro = state.useStandardResolutionHud === false;
-  const promptPositionClass = 'bottom-12 left-1/2 -translate-x-1/2 text-center';
+  const promptPositionClass = hudFlipped
+    ? 'top-12 left-1/2 -translate-x-1/2 text-center'
+    : 'bottom-12 left-1/2 -translate-x-1/2 text-center';
 
   const contextMenu = state.contextMenu;
   const isBorderTownManualWarningActive =
@@ -287,11 +293,12 @@ export const OrionHud: React.FC = () => {
       aria-label="Pilot Mech Cockpit Telemetry"
       className="absolute inset-0 pointer-events-none flex flex-col justify-between p-1.5 sm:p-2 z-20 select-none font-mono text-[#e2e8f0] bg-transparent"
     >
-      {/* 1. MINIMAL CORNER HUD (Top-left Area/Pilot/Loot, Top-center Target Bar, Bottom-left Vitals + Toasts, Bottom-right Skills 1–5 + Combat Feed) */}
+      {/* 1. MINIMAL CORNER HUD (Top-left Area/Pilot/Loot, Top-center Target Bar, Bottom-left Vitals + Toasts, Bottom-right Skills 1–5 + Combat Feed; flips vertically when hudFlipped is true) */}
       <HudTopLeftHeader
         state={state}
         hudStyle="classic"
         hudTransparent={hudTransparent}
+        hudFlipped={hudFlipped}
         compactRetro={isCompactRetro}
         devMode={devMode}
         onOpenPilotModal={() => {
@@ -304,6 +311,7 @@ export const OrionHud: React.FC = () => {
         state={state}
         hudStyle="classic"
         hudTransparent={hudTransparent}
+        hudFlipped={hudFlipped}
         compactRetro={isCompactRetro}
         devMode={devMode}
         targetHealthBarMode={targetHealthBarMode}
@@ -312,6 +320,7 @@ export const OrionHud: React.FC = () => {
         state={state}
         hudStyle="classic"
         hudTransparent={hudTransparent}
+        hudFlipped={hudFlipped}
         compactRetro={isCompactRetro}
         devMode={devMode}
       />
@@ -319,16 +328,19 @@ export const OrionHud: React.FC = () => {
         state={state}
         hudStyle="classic"
         hudTransparent={hudTransparent}
+        hudFlipped={hudFlipped}
         compactRetro={isCompactRetro}
         devMode={devMode}
       />
 
-      {/* 1A. COMPACT TOP BORDER TOWN RAID BANNER */}
+      {/* 1A. COMPACT BORDER TOWN RAID BANNER */}
       {isBorderTownRaidHudActive && (
         <div
           aria-live="polite"
           aria-label="Border Town Raid Status"
-          className="pointer-events-none absolute top-11 sm:top-12 left-1/2 -translate-x-1/2 z-30 flex items-center justify-center max-w-[94%]"
+          className={`pointer-events-none absolute ${
+            hudFlipped ? 'bottom-11 sm:bottom-12' : 'top-11 sm:top-12'
+          } left-1/2 -translate-x-1/2 z-30 flex items-center justify-center max-w-[94%]`}
         >
           <div
             className={`px-2.5 py-1 rounded-xs bg-[#090d16]/90 border shadow-[2px_2px_0_#020617] flex items-center gap-2 text-[9px] sm:text-[10px] font-bold tracking-wider uppercase whitespace-nowrap tabular-nums ${

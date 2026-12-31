@@ -1086,6 +1086,12 @@ export interface WeaponDefinition {
   allowOneHandGrip?: boolean;
   /** True if this 2H weapon can be equipped in the Side Hand slot (slot2) via Unique/Legendary property */
   allowSideSlot?: boolean;
+  /** Optional archetype key used for feat bonuses when decoupled from display/native pairing (e.g. 'Spatha' on SV-22 Stiletto, 'Spetum' on WZ-200 Manticore) */
+  featArchetype?: string;
+  /** False disables automatic native pairings for this weapon while retaining featArchetype feat bonuses (e.g. SV-22 Stiletto) */
+  allowNativePairing?: boolean;
+  /** Optional allowed pairing categories restricting native pairings (e.g. ['Mote', 'Battery'] for WZ-200 Manticore) */
+  allowedNativePairingTypes?: string[];
   /** True if this weapon is a Legendary-tier relic */
   isLegendary?: boolean;
   /** Canonical weapon weight class ('light' | 'medium' | 'heavy') for the §3.4 Load Model */

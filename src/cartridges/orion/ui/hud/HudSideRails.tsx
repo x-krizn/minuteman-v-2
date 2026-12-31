@@ -51,6 +51,7 @@ export interface SharedHudProps {
   state: OrionState;
   hudStyle: OrionHudStyle;
   hudTransparent?: boolean;
+  hudFlipped?: boolean;
   compactRetro?: boolean;
   devMode?: boolean;
 }
@@ -68,7 +69,7 @@ export const HudTopLeftHeader: React.FC<
   SharedHudProps & {
     onOpenPilotModal: () => void;
   }
-> = ({ state, hudTransparent = false, devMode = false, onOpenPilotModal }) => {
+> = ({ state, hudTransparent = false, hudFlipped = false, devMode = false, onOpenPilotModal }) => {
   const worldInfo = getRoomWorldInfo(state);
   const cleanRoomTitle = formatOrionLoreLabel(
     getActiveChunkLandmarkLabel(state) || worldInfo.roomTitle,
@@ -82,7 +83,9 @@ export const HudTopLeftHeader: React.FC<
   return (
     <header
       aria-label="Area, Pilot, and Resources"
-      className={`pointer-events-none absolute top-1.5 sm:top-2 left-1.5 sm:left-2 z-20 flex flex-col items-start gap-0.5 max-w-[54%] min-w-0 ${surfaceClass} ${OUTLINED_TEXT}`}
+      className={`pointer-events-none absolute ${
+        hudFlipped ? 'bottom-1.5 sm:bottom-2' : 'top-1.5 sm:top-2'
+      } left-1.5 sm:left-2 z-20 flex flex-col items-start gap-0.5 max-w-[54%] min-w-0 ${surfaceClass} ${OUTLINED_TEXT}`}
     >
       {/* Line 1: Area information */}
       <div className="flex items-center gap-1 text-[9px] sm:text-[10px] font-black tracking-[0.1em] uppercase text-[#e2e8f0] whitespace-nowrap truncate max-w-full leading-tight">
@@ -142,7 +145,7 @@ export const HudTopCenterHeader: React.FC<
   SharedHudProps & {
     targetHealthBarMode: OrionTargetHealthBarMode;
   }
-> = ({ state, hudTransparent = false, targetHealthBarMode }) => {
+> = ({ state, hudTransparent = false, hudFlipped = false, targetHealthBarMode }) => {
   const lockedEnemy = getLockedTarget(state);
   const topTarget =
     targetHealthBarMode === 'screen_top'
@@ -185,7 +188,11 @@ export const HudTopCenterHeader: React.FC<
     : 'bg-[#05070a]/88 border border-[#475569] hover:border-[#fde047] rounded-xs shadow-[1px_1px_0_#020617]';
 
   return (
-    <div className="pointer-events-none absolute top-1.5 sm:top-2 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center max-w-[42%]">
+    <div
+      className={`pointer-events-none absolute ${
+        hudFlipped ? 'bottom-1.5 sm:bottom-2' : 'top-1.5 sm:top-2'
+      } left-1/2 -translate-x-1/2 z-20 flex flex-col items-center max-w-[42%]`}
+    >
       {targetHealthBarMode === 'screen_top' ? (
         <button
           type="button"
@@ -264,6 +271,7 @@ export const HudTopCenterHeader: React.FC<
 export const HudLeftStatsRail: React.FC<SharedHudProps> = ({
   state,
   hudTransparent = false,
+  hudFlipped = false,
   compactRetro = false,
   devMode = false,
 }) => {
@@ -430,15 +438,26 @@ export const HudLeftStatsRail: React.FC<SharedHudProps> = ({
   ];
 
   return (
-    <div className="pointer-events-none absolute bottom-1.5 sm:bottom-2 left-1.5 sm:left-2 z-20 flex flex-col items-start gap-1">
+    <div
+      className={`pointer-events-none absolute ${
+        hudFlipped ? 'top-1.5 sm:top-2 flex-col-reverse' : 'bottom-1.5 sm:bottom-2 flex-col'
+      } left-1.5 sm:left-2 z-20 flex items-start gap-1`}
+    >
       {toastFeedItems.length > 0 && (
         <div
           aria-live="polite"
           aria-label="Toast Notifications"
-          className="pointer-events-none flex flex-col items-start gap-0.5 max-w-[230px] sm:max-w-[290px] px-0.5 bg-transparent"
+          className={`pointer-events-none flex ${
+            hudFlipped ? 'flex-col-reverse' : 'flex-col'
+          } items-start gap-0.5 max-w-[230px] sm:max-w-[290px] px-0.5 bg-transparent`}
         >
           {toastFeedItems.map((toast) => {
-            const { opacity, translateY } = computeFeedMotion(toast.timer, toast.duration, 26);
+            const { opacity, translateY } = computeFeedMotion(
+              toast.timer,
+              toast.duration,
+              26,
+              hudFlipped ? 'down' : 'up'
+            );
             return (
               <div
                 key={toast.id}
@@ -628,6 +647,7 @@ export const HudLeftStatsRail: React.FC<SharedHudProps> = ({
 export const HudRightSkillsRail: React.FC<SharedHudProps> = ({
   state,
   hudTransparent = false,
+  hudFlipped = false,
   compactRetro = false,
   devMode = false,
 }) => {
@@ -704,15 +724,26 @@ export const HudRightSkillsRail: React.FC<SharedHudProps> = ({
   };
 
   return (
-    <div className="pointer-events-none absolute bottom-1.5 sm:bottom-2 right-1.5 sm:right-2 z-20 flex flex-col items-end gap-1">
+    <div
+      className={`pointer-events-none absolute ${
+        hudFlipped ? 'top-1.5 sm:top-2 flex-col-reverse' : 'bottom-1.5 sm:bottom-2 flex-col'
+      } right-1.5 sm:right-2 z-20 flex items-end gap-1`}
+    >
       {combatFeedItems.length > 0 && (
         <div
           aria-live="polite"
           aria-label="Combat Notifications"
-          className="pointer-events-none flex flex-col items-end gap-0.5 max-w-[210px] sm:max-w-[260px] px-0.5 bg-transparent"
+          className={`pointer-events-none flex ${
+            hudFlipped ? 'flex-col-reverse' : 'flex-col'
+          } items-end gap-0.5 max-w-[210px] sm:max-w-[260px] px-0.5 bg-transparent`}
         >
           {combatFeedItems.map((entry) => {
-            const { opacity, translateY } = computeFeedMotion(entry.timer, entry.duration, 26);
+            const { opacity, translateY } = computeFeedMotion(
+              entry.timer,
+              entry.duration,
+              26,
+              hudFlipped ? 'down' : 'up'
+            );
             return (
               <div
                 key={entry.id}

@@ -604,3 +604,224 @@ export function evaluateDecoyAttackPhase(
   return { phase: 'recovery', phasePct: (elapsedPct - 0.72) / 0.28 };
 }
 
+/** Originating limb or mount driving the current pilot action animation. */
+export type ActiveActionHand = 'main' | 'side' | 'twin' | 'dorsal' | 'guard' | 'utility';
+
+/** Weapon weight tier scaling torso lean, coil, and recoil during combat actions. */
+export type ActiveActionWeight = 'light' | 'medium' | 'heavy';
+
+/** Per-limb animation activation mask ensuring inactive hands hold a natural ready/guard pose. */
+export interface CharacterHandMask {
+  mainActive: boolean;
+  sideActive: boolean;
+  dorsalActive: boolean;
+  mainGuarding: boolean;
+  sideGuarding: boolean;
+  showMainGlint: boolean;
+  showSideGlint: boolean;
+}
+
+/**
+ * Computes which weapon mount(s) should animate for the current action state so attacking
+ * with the side hand never swings the main hand, main-hand skills leave the side hand in a
+ * natural ready/guard pose, dorsal launchers kick only on the back mount, and utilities
+ * never trigger phantom weapon swings.
+ */
+export function resolveCharacterHandMask(params: {
+  actionHand: ActiveActionHand | null | undefined;
+  isWindingUp: boolean;
+  isAttacking: boolean;
+  isGuarding: boolean;
+  blockingWeaponId?: string | null;
+  mainWeaponId?: string | null;
+  sideWeaponId?: string | null;
+  dorsalSourceSlot?: 'aux' | 'side' | 'main' | null;
+  isTwinLinkOffhandActive?: boolean;
+  isDorsalSalvoKick?: boolean;
+  isDecoy?: boolean;
+}): CharacterHandMask {
+  const {
+    actionHand,
+    isWindingUp,
+    isAttacking,
+    isGuarding,
+    blockingWeaponId,
+    mainWeaponId,
+    sideWeaponId,
+    dorsalSourceSlot,
+    isTwinLinkOffhandActive,
+    isDorsalSalvoKick,
+    isDecoy,
+  } = params;
+  const acting = isWindingUp || isAttacking;
+
+  if (isDecoy) {
+    return {
+      mainActive: acting,
+      sideActive: false,
+      dorsalActive: false,
+      mainGuarding: false,
+      sideGuarding: false,
+      showMainGlint: acting && isWindingUp,
+      showSideGlint: false,
+    };
+  }
+
+  const sideMatchesBlock = Boolean(
+    sideWeaponId && blockingWeaponId && blockingWeaponId === sideWeaponId
+  );
+  const mainMatchesBlock = Boolean(
+    mainWeaponId && blockingWeaponId && blockingWeaponId === mainWeaponId
+  );
+  const sideGuarding = Boolean(
+    isGuarding &&
+      sideWeaponId &&
+      (sideMatchesBlock || (!mainMatchesBlock && !blockingWeaponId))
+  );
+  const mainGuarding = Boolean(
+    isGuarding &&
+      mainWeaponId &&
+      (mainMatchesBlock || (!sideGuarding && !sideMatchesBlock))
+  );
+
+  let mainActive = false;
+  let sideActive = false;
+  let dorsalActive = Boolean(isDorsalSalvoKick);
+
+  if (acting) {
+    switch (actionHand) {
+      case 'side':
+        sideActive = dorsalSourceSlot !== 'side';
+        if (dorsalSourceSlot === 'side') dorsalActive = true;
+        break;
+      case 'dorsal':
+        dorsalActive = true;
+        break;
+      case 'twin':
+        mainActive = dorsalSourceSlot !== 'main';
+        sideActive = dorsalSourceSlot !== 'side';
+        if (dorsalSourceSlot === 'main' || dorsalSourceSlot === 'side') {
+          dorsalActive = true;
+        }
+        break;
+      case 'guard':
+      case 'utility':
+        // Non-weapon utility/belt/hardware or pure guard never swings held weapons
+        break;
+      case 'main':
+      case null:
+      case undefined:
+      default:
+        mainActive = dorsalSourceSlot !== 'main';
+        if (dorsalSourceSlot === 'main') dorsalActive = true;
+        break;
+    }
+  }
+
+  if (isTwinLinkOffhandActive && dorsalSourceSlot !== 'side') {
+    sideActive = true;
+  }
+
+  return {
+    mainActive,
+    sideActive,
+    dorsalActive,
+    mainGuarding,
+    sideGuarding,
+    showMainGlint: mainActive && isWindingUp,
+    showSideGlint: sideActive && isWindingUp,
+  };
+}
+
+/**
+ * Computes pixel-lightweight torso lean, shoulder twist, and kickback recoil `(offsetX, offsetY)`
+ * calibrated by the active hand (`main`, `side`, `twin`, `dorsal`, `guard`, `utility`),
+ * weapon weight class (`light`, `medium`, `heavy`), move style, and animation phase.
+ */
+export function computePilotBodyMotion25D(params: {
+  actionHand: ActiveActionHand | null | undefined;
+  weightClass?: ActiveActionWeight | string | null;
+  style?: ActionEffectStyle | null;
+  phase: ActionPhase;
+  phasePct: number;
+  cardinalDir: 'N' | 'S' | 'E' | 'W';
+  isGuarding?: boolean;
+  isDorsalSalvoKick?: boolean;
+}): { offsetX: number; offsetY: number } {
+  const {
+    actionHand,
+    weightClass,
+    style,
+    phase,
+    phasePct,
+    cardinalDir,
+    isGuarding,
+    isDorsalSalvoKick,
+  } = params;
+
+  const wc = (weightClass || 'medium').toLowerCase();
+  const wAmp = wc === 'heavy' ? 1.45 : wc === 'light' ? 0.65 : 1.0;
+
+  const fwdX = cardinalDir === 'E' ? 1 : cardinalDir === 'W' ? -1 : 0;
+  const fwdY = cardinalDir === 'S' ? 1 : cardinalDir === 'N' ? -1 : 0;
+
+  // Hand lateral bias: main (right shoulder +1), side (left shoulder -1), centered otherwise
+  const latSign =
+    actionHand === 'main' ? 1 : actionHand === 'side' ? -1 : 0;
+  const twistX = cardinalDir === 'N' || cardinalDir === 'S' ? latSign * 0.5 * wAmp : 0;
+  const twistY = cardinalDir === 'E' || cardinalDir === 'W' ? latSign * -0.35 * wAmp : 0;
+
+  if (isGuarding || actionHand === 'guard') {
+    return {
+      offsetX: fwdX * 0.45,
+      offsetY: 1.0,
+    };
+  }
+
+  if (isDorsalSalvoKick || (actionHand === 'dorsal' && phase === 'attack')) {
+    const kick = phase === 'attack' ? Math.max(0, 1 - Math.min(1, phasePct)) : 0.7;
+    return {
+      offsetX: -fwdX * 0.85 * wAmp * kick,
+      offsetY: 0.75 * wAmp * kick,
+    };
+  }
+
+  if (phase === 'idle') {
+    return { offsetX: 0, offsetY: 0 };
+  }
+
+  if (actionHand === 'utility') {
+    const brace = phase === 'windup' ? Math.min(1, phasePct) : Math.max(0, 1 - phasePct);
+    return { offsetX: 0, offsetY: 0.6 * brace };
+  }
+
+  const p = Math.max(0, Math.min(1, phasePct));
+
+  if (phase === 'windup') {
+    const coil = Math.sin(p * Math.PI * 0.5);
+    return {
+      offsetX: -fwdX * 0.8 * wAmp * coil + twistX * coil,
+      offsetY: (-fwdY * 0.45 + 0.8) * wAmp * coil + twistY * coil,
+    };
+  }
+
+  // Attack / Follow-through
+  const isRangedRecoil = style === 'volley';
+  if (isRangedRecoil) {
+    const kick = Math.max(0, 1 - p);
+    return {
+      offsetX: -fwdX * 1.15 * wAmp * kick + twistX * 0.35 * kick,
+      offsetY: -fwdY * 0.5 * wAmp * kick + 0.35 * wAmp * kick,
+    };
+  }
+
+  // Melee / Shield drive into target with smooth return curve
+  const drive = Math.sin(Math.min(1, p * 1.35) * Math.PI);
+  const slamDrop = style === 'slam' || style === 'chop' ? 0.5 * wAmp * drive : 0;
+  return {
+    offsetX: fwdX * 1.3 * wAmp * drive - twistX * 0.4 * drive,
+    offsetY: fwdY * 0.7 * wAmp * drive + slamDrop,
+  };
+}
+
+

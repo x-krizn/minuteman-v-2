@@ -538,6 +538,12 @@ export function resolveNativeEquipmentInteractions(
       return emptyResult(false);
     }
 
+    // Explicit standalone relic override (e.g., SV-22 Stiletto keeps featArchetype: 'Spatha' for feats,
+    // while disabling automatic native Spatha pairings).
+    if (consumerDef.allowNativePairing === false) {
+      return emptyResult(false);
+    }
+
     const candidates: Array<{
       slot: NativeEquipmentSlotKey;
       weaponId: string;
@@ -550,8 +556,21 @@ export function resolveNativeEquipmentInteractions(
       const pId = slotIds[providerSlot];
       const pDef = slotDefs[providerSlot];
       if (!pId || !pDef) continue;
+      if (pDef.allowNativePairing === false) continue;
       const rule = resolveProviderRuleForWeapon(pDef);
       if (!rule) continue;
+      // Decouple S-2 Turbine Khopesh from Kaad clinch links (turbine chain blade acts independently)
+      if (rule.providerFunctionalType === 'Kaad' && consumerId === 's2_turbine_khopesh') {
+        continue;
+      }
+      // Restrict WZ-200 Manticore (and any weapon specifying allowedNativePairingTypes) strictly to allowed types
+      if (
+        consumerDef.allowedNativePairingTypes &&
+        consumerDef.allowedNativePairingTypes.length > 0 &&
+        !consumerDef.allowedNativePairingTypes.includes(rule.providerFunctionalType)
+      ) {
+        continue;
+      }
       if (rule.consumerFunctionalTypes.includes(consumerFt)) {
         candidates.push({ slot: providerSlot, weaponId: pId, rule });
       }

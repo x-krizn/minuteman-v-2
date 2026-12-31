@@ -112,6 +112,28 @@ test('Unified HUD rails, Skill 1–5 telemetry rows, and target health bar toggl
     updateOrionGraphicsSettings({ hudTransparent: false });
   });
 
+  await t.test('hudFlipped defaults to false, sanitizes invalid values, and preserves active preset', () => {
+    assert.equal(sanitizeOrionGraphicsSettings({ preset: 'high' }).hudFlipped, false);
+    assert.equal(sanitizeOrionGraphicsSettings({ hudFlipped: true }).hudFlipped, true);
+    assert.equal(sanitizeOrionGraphicsSettings({ hudFlipped: 'yes' }).hudFlipped, false);
+
+    resetOrionGraphicsSettings();
+    const tac = applyOrionGraphicsPreset('tactical');
+    assert.equal(tac.preset, 'tactical');
+    assert.equal(tac.hudFlipped, false);
+
+    const toggled = updateOrionGraphicsSettings({ hudFlipped: true });
+    assert.equal(toggled.preset, 'tactical');
+    assert.equal(toggled.hudFlipped, true);
+
+    const retro = applyOrionGraphicsPreset('retro_modern');
+    assert.equal(retro.preset, 'retro_modern');
+    assert.equal(retro.hudFlipped, true);
+
+    resetOrionGraphicsSettings();
+    updateOrionGraphicsSettings({ hudFlipped: false });
+  });
+
   await t.test('selectScreenTopTargetEnemy follows locked > boss > flashing damaged > closest damaged priority', () => {
     const baseState = { x: 0, y: 0, lockedTargetId: null, enemies: [] };
     assert.equal(selectScreenTopTargetEnemy(baseState), null);
@@ -344,6 +366,13 @@ test('Unified HUD rails, Skill 1–5 telemetry rows, and target health bar toggl
     assert.equal(end.translateY, -26);
     assert.equal(end.opacity, 0);
     assert.ok(mid.opacity > 0 && mid.opacity < 1);
+
+    // Flipped motion scrolls downward (positive translateY) and fades toward 0
+    const downMid = computeFeedMotion(1.0, 2.0, 26, 'down');
+    const downEnd = computeFeedMotion(0.0, 2.0, 26, 'down');
+    assert.ok(downMid.translateY > 0 && downMid.translateY < downEnd.translateY);
+    assert.equal(downEnd.translateY, 26);
+    assert.equal(downEnd.opacity, 0);
   });
 
   await t.test('resolveSkillWeaponHeaderGroups groups single 2H, dual shield/aux, split aux+item, and inactive 1H cleanly', () => {

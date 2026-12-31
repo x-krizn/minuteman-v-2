@@ -269,7 +269,122 @@ export interface OrionProjectile {
   /** Optional origin coordinate for thin split/tether shimmer lines */
   linkOriginX?: number;
   linkOriginY?: number;
+  /** True when projectile is a turbine-chained weapon (`S-2`, `S-9`) connected to the pilot by a persistent chain tether */
+  isTetheredBlade?: boolean;
+  /** Current phase of a tethered returning blade projectile */
+  tetherReturnPhase?: 'outbound' | 'apex' | 'return';
+  /** Maximum outbound distance (`px`) before turbine tether reverses to return phase */
+  tetherMaxRangePx?: number;
+  /** Optional Layer 1 shield damage multiplier on chained blade hits (e.g. `2.25` for S-2 Turbine Reel-Pull) */
+  tetherShieldStripMult?: number;
+  /** True when chained blade pulls struck targets inward toward the pilot */
+  tetherHookPull?: boolean;
+  /** Elapsed flight time (`s`) for spinning blade animation */
+  tetherElapsedSec?: number;
+  /** Bounded rolling world-space path breadcrumbs so the turbine chain bends smoothly behind the blade */
+  tetherTrailPoints?: Array<{ x: number; y: number; z: number }>;
+  /** Lateral whip/orbit sign (+1 or -1) for curved tethered turbine trajectories */
+  tetherCurveSign?: number;
+  /** Angular turn rate (rad/s) applied during outbound curved turbine flight */
+  tetherAngularVel?: number;
+  /** Last breadcrumb X coordinate recorded for even spacing */
+  tetherLastSampleX?: number;
+  /** Last breadcrumb Y coordinate recorded for even spacing */
+  tetherLastSampleY?: number;
   onImpact?: (x: number, y: number, z: number, state: OrionState) => void;
+}
+
+/**
+ * Scheduled follow-up strike or projectile shot belonging to a multi-hit Action 2–5 skill.
+ * Executed sequentially by `updatePendingMultiHitSteps` with weight-paced pauses.
+ */
+export interface PendingMultiHitStep {
+  /** Remaining delay in seconds before this hit/shot executes */
+  delaySec: number;
+  /** Room ID where the skill started; clears automatically on room transition */
+  originRoom: string;
+  /** Source weapon ID for trail/VFX profiling */
+  weaponId: string;
+  /** Weapon moveset slot index (1..4 corresponds to Actions 2..5) */
+  slot: 1 | 2 | 3 | 4;
+  /** Originating limb/mount so follow-up swings keep animating only the active hand */
+  actionHand?: 'main' | 'side' | 'twin' | 'dorsal' | 'guard' | 'utility';
+  /** Active weapon weight class for distinct body lean and recoil */
+  weightClass?: 'light' | 'medium' | 'heavy';
+  /** Whether this step performs a melee swing or fires a ranged projectile */
+  kind: 'melee' | 'ranged';
+  /** 0-based index inside the multi-hit sequence */
+  stepIndex: number;
+  /** Total hit count in the sequence */
+  totalSteps: number;
+  /** True on the final hit of a multi-hit combo for stronger visual/audio accent */
+  isFinisher: boolean;
+  /** Authored damage for this individual hit/shot (already scaled by overdrive) */
+  damage: number;
+  /** Damage type for this step */
+  damageType: DamageType;
+  /** Held-weapon pose & trail style (`slash`, `chop`, `thrust`, `bash`, `slam`, `volley`) */
+  style: ActionEffectStyle;
+  /** Alternated swing polarity for visual contrast between consecutive strikes */
+  flipDir: boolean;
+  /** Angular offset relative to live aim vector (radians) */
+  angleOffsetRad: number;
+  /** Reach / radius in pixels */
+  reachPx: number;
+  /** Directional arc span in radians */
+  arcSpanRad: number;
+  /** Corridor width for thrust/slam zones */
+  corridorWidthPx?: number;
+  /** Outer trail color */
+  trailColor: string;
+  /** Core highlight color */
+  coreColor: string;
+  /** Hitstun duration on melee hit */
+  stunSec: number;
+  /** Knockback/pull distance on melee hit */
+  knockbackDist: number;
+  /** Extra armor durability dent */
+  extraArmorDent: number;
+  /** Optional Layer 1 shield bypass ratio (`0..1`) */
+  shieldBypassRatio?: number;
+  /** Optional Layer 1 shield damage multiplier */
+  guardBreakShieldMult?: number;
+  /** Optional displacement mechanic */
+  displacementKind?: 'standard' | 'hook_pull' | 'shield_bypass' | 'heavy_shove';
+  /** Optional callout label shown on the final or key strike */
+  calloutLabel?: string;
+  /** Ranged projectile launch speed */
+  speed?: number;
+  /** Ranged projectile lifetime */
+  life?: number;
+  /** Ranged projectile radius */
+  radius?: number;
+  /** Ranged projectile vertical lob velocity */
+  vz?: number;
+  /** Ranged projectile visual shape */
+  visualShape?: OrionProjectile['visualShape'];
+  /** Ranged wave width */
+  waveSpanPx?: number;
+  /** Ranged beam length */
+  beamLengthPx?: number;
+  /** Ranged arc chain jump count */
+  chainCount?: number;
+  /** Ranged arc chain search radius */
+  chainRangePx?: number;
+  /** Ranged pierce count */
+  pierceRemaining?: number;
+  /** Ranged homing turn rate */
+  homingStrength?: number;
+  /** Ranged projectile mass for Inertia v0 */
+  projectileWeight?: number;
+  /** True if ranged shot triggers an AoE blast crater on impact */
+  isExplosive?: boolean;
+  /** AoE blast radius on impact */
+  aoeRadiusPx?: number;
+  /** AoE splash damage on impact */
+  aoeDamage?: number;
+  /** Optional bonus-source visual tint tag */
+  bonusSource?: BonusEffectSource;
 }
 
 /**

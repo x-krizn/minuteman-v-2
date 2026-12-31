@@ -46,6 +46,7 @@ import {
   updatePlayerSystem,
   updateProjectiles,
 } from './systems';
+import { updatePendingMultiHitSteps } from './systems/combat/projectileSystem';
 import { tickPickupToasts } from './systems/stateStore';
 import { OrionCombatContext, OrionState } from './types';
 import { OrionGameMenu, OrionHud, OrionSatchel } from './ui';
@@ -114,6 +115,9 @@ export function createOrionCartridge(): Cartridge {
       state.combatActiveChain = false;
       state.combatQueuedChainShot = false;
       state.projectiles = [];
+      state.pendingMultiHitSteps = [];
+      state.activeActionHand = null;
+      state.activeActionWeight = undefined;
       state.particles = [];
     },
 
@@ -341,6 +345,7 @@ export function createOrionCartridge(): Cartridge {
       updateBorderTownRaidCycle(rooms, state, combatCtx, dt);
       updateEnemies(rooms, state, combatCtx, dt);
       updateProjectiles(rooms, state, combatCtx, dt);
+      updatePendingMultiHitSteps(state, combatCtx, dt);
       updatePickups(state, combatCtx, dt);
       updateParticles(state, dt);
 

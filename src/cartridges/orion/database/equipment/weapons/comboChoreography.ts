@@ -469,7 +469,7 @@ export function buildWeaponUniqueComboSequence(
   };
 
   const ft = functionalType.toLowerCase();
-  const idLower = weaponId.toLowerCase();
+  void weaponId;
 
   // ==========================================================================
   // CATEGORY 1: SHIELDS (01–09)
@@ -681,815 +681,306 @@ export function buildWeaponUniqueComboSequence(
     ]);
   }
 
+  // Helper: convert exact BCU percentage splits (summing to 100) into normalized damageMult values
+  // whose average across all steps equals 1.00, while enforcing `tell + action` tempo bounds.
+  const deg = (d: number) => Number(((d * Math.PI) / 180).toFixed(4));
+  const splitMult = (pct: number, stepCount: number) => Number(((pct * stepCount) / 100).toFixed(3));
+  const mk = (
+    pcts: readonly number[],
+    paceMult: number,
+    tellRatio: number,
+    stepDefs: Array<Omit<MeleeComboStepSpec, 'stepIndex' | 'damageMult' | 'tellDurationSec' | 'actionDurationSec'> & { pace?: number; tell?: number }>
+  ): MeleeComboStepSpec[] => {
+    const n = stepDefs.length;
+    return normalizeComboStepDamageMultipliers(
+      stepDefs.map((s, idx) => {
+        const { pace, tell, ...rest } = s;
+        return {
+          stepIndex: idx,
+          ...rest,
+          damageMult: splitMult(pcts[idx] ?? 100 / n, n),
+          ...makeTimings(pace ?? paceMult, tell ?? tellRatio),
+        };
+      })
+    );
+  };
+
   // ==========================================================================
-  // CATEGORY 4: SPEARS (01–09)
+  // CATEGORY 4: SPEARS (01–09) — Unrivaled Melee Reach (Hard floor >= 40)
   // ==========================================================================
   if (category === 'Spears') {
-    // 01. Short Spear & 03. Javelin: Rapid 4-to-5 step skirmish stabs + butt-spike sweep
-    if (ft === 'short spear' || ft === 'javelin') {
-      return normalizeComboStepDamageMultipliers([
-        {
-          stepIndex: 0,
-          label: ft === 'javelin' ? 'Darting Point Jab' : 'Skirmish Lead Thrust',
-          style: 'thrust',
-          arcSpan: Math.PI * 0.2,
-          radius: r,
-          length: r + 2,
-          width: 9,
-          damageMult: 0.86,
-          ...makeTimings(0.88, 0.3),
-        },
-        {
-          stepIndex: 1,
-          label: 'High-Seam Double Stab',
-          style: 'thrust',
-          arcSpan: Math.PI * 0.22,
-          radius: r + 2,
-          length: r + 4,
-          width: 10,
-          damageMult: 0.96,
-          ...makeTimings(0.92, 0.32),
-          flipDir: true,
-        },
-        {
-          stepIndex: 2,
-          label: 'Ferrule Butt-Spike Sweep',
-          style: 'slash',
-          arcSpan: Math.PI * 0.72,
-          radius: Math.round(r * 0.86),
-          width: 13,
-          damageMult: 1.04,
-          ...makeTimings(0.98),
-        },
-        {
-          stepIndex: 3,
-          label: ft === 'javelin' ? 'Ballistic Lunging Skewer' : 'Outrider Deep Impale',
-          style: 'thrust',
-          arcSpan: Math.PI * 0.26,
-          radius: r + 6,
-          length: r + 8,
-          width: 12,
-          damageMult: 1.14,
-          ...makeTimings(1.1),
-          extraArmorDent: 3,
-          knockbackScale: 1.15,
-        },
+    const sr = Math.max(40, r);
+
+    if (ft === 'short spear') {
+      return mk([20, 22, 24, 34], 0.94, 0.31, [
+        { label: 'Skirmish Lead Thrust', style: 'thrust', arcSpan: deg(45), radius: sr, length: sr + 2, width: 10 },
+        { label: 'Quick Follow Thrust', style: 'thrust', arcSpan: deg(45), radius: sr + 1, length: sr + 3, width: 10, flipDir: true },
+        { label: 'Shaft Sweep Cut', style: 'slash', arcSpan: deg(68), radius: Math.round(sr * 0.9), width: 12 },
+        { label: 'Finishing Snap Thrust', style: 'thrust', arcSpan: deg(45), radius: sr + 4, length: sr + 6, width: 11, extraArmorDent: 2, knockbackScale: 1.15 },
       ]);
     }
-
-    // 02. Winged Spear, 04. Spetum, 05. Broad Spear, 06. Partisan: Thrust -> Lug/Crescent Hook -> Wide Pole Cleave -> Impale
-    if (
-      ft === 'winged spear' ||
-      ft === 'spetum' ||
-      ft === 'broad spear' ||
-      ft === 'partisan'
-    ) {
-      return normalizeComboStepDamageMultipliers([
-        {
-          stepIndex: 0,
-          label: ft === 'spetum' ? 'Trident-Point Probe' : 'Leaf-Head Thrust',
-          style: 'thrust',
-          arcSpan: Math.PI * 0.24,
-          radius: r,
-          length: r + 3,
-          width: 11,
-          damageMult: 0.88,
-          ...makeTimings(0.94),
-        },
-        {
-          stepIndex: 1,
-          label: ft === 'winged spear' ? 'Cross-Lug Hook Slash' : 'Crescent Flank Sweep',
-          style: 'chop',
-          arcSpan: Math.PI * 0.74,
-          radius: Math.round(r * 0.92),
-          width: 14,
-          damageMult: 0.98,
-          ...makeTimings(0.98),
-          flipDir: true,
-        },
-        {
-          stepIndex: 2,
-          label: ft === 'broad spear' ? 'Wide Leaf-Blade Cleave' : 'Figure-Eight Polearm Arc',
-          style: 'slash',
-          arcSpan: Math.PI * 0.88,
-          radius: r + 1,
-          width: 15,
-          damageMult: 1.04,
-          ...makeTimings(1.04),
-          flipDir: false,
-        },
-        {
-          stepIndex: 3,
-          label: 'Two-Handed Breaching Skewer',
-          style: 'thrust',
-          arcSpan: Math.PI * 0.28,
-          radius: r + 6,
-          length: r + 9,
-          width: 13,
-          damageMult: 1.1,
-          ...makeTimings(1.14),
-          extraArmorDent: 4,
-          knockbackScale: 1.25,
-        },
+    if (ft === 'winged spear') {
+      return mk([28, 30, 42], 1.0, 0.34, [
+        { label: 'Lugged Lead Thrust', style: 'thrust', arcSpan: deg(45), radius: sr, length: sr + 3, width: 11 },
+        { label: 'Cross-Lug Drive Thrust', style: 'thrust', arcSpan: deg(45), radius: sr + 2, length: sr + 5, width: 11, flipDir: true },
+        { label: 'Winged Lug Chop', style: 'chop', arcSpan: deg(60), radius: sr + 1, width: 14, extraArmorDent: 3, knockbackScale: 1.2 },
       ]);
     }
-
-    // 07. Boar Spear, 08. Pike, 09. Lance (and Magitech Lances): Long-reach heavy thrusting choreography
-    return normalizeComboStepDamageMultipliers([
-      {
-        stepIndex: 0,
-        label: ft === 'pike' ? 'SARISSA Long-Reach Poke' : 'Couched Point Thrust',
-        style: 'thrust',
-        arcSpan: Math.PI * 0.2,
-        radius: r,
-        length: r + 5,
-        width: 11,
-        damageMult: 0.9,
-        ...makeTimings(0.96, 0.36),
-      },
-      {
-        stepIndex: 1,
-        label: ft === 'boar spear' ? 'Cross-Guard Stop-Thrust' : 'Heavy Shaft Sweep',
-        style: ft === 'boar spear' ? 'thrust' : 'slash',
-        arcSpan: ft === 'boar spear' ? Math.PI * 0.26 : Math.PI * 0.66,
-        radius: ft === 'boar spear' ? r + 3 : Math.round(r * 0.84),
-        length: ft === 'boar spear' ? r + 6 : undefined,
-        width: 14,
-        damageMult: 0.98,
-        ...makeTimings(1.02),
-        flipDir: true,
-      },
-      {
-        stepIndex: 2,
-        label: ft === 'lance' ? 'Full-Tilt Cavalry Drive' : 'Phalanx Breaching Impale',
-        style: 'thrust',
-        arcSpan: Math.PI * 0.28,
-        radius: r + 8,
-        length: r + 11,
-        width: 15,
-        damageMult: 1.12,
-        ...makeTimings(1.18, 0.38),
-        extraArmorDent: 5,
-        knockbackScale: 1.35,
-      },
+    if (ft === 'javelin') {
+      return mk([28, 30, 42], 0.92, 0.3, [
+        { label: 'Darting Point Thrust', style: 'thrust', arcSpan: deg(40), radius: sr, length: sr + 3, width: 9 },
+        { label: 'Agile Slashing Check', style: 'slash', arcSpan: deg(60), radius: Math.round(sr * 0.88), width: 11, flipDir: true },
+        { label: 'Skirmish Pin Thrust', style: 'thrust', arcSpan: deg(40), radius: sr + 4, length: sr + 6, width: 10, extraArmorDent: 2, knockbackScale: 1.1 },
+      ]);
+    }
+    if (ft === 'spetum') {
+      return mk([26, 32, 42], 1.0, 0.35, [
+        { label: 'Trident-Point Thrust', style: 'thrust', arcSpan: deg(60), radius: sr, length: sr + 4, width: 12 },
+        { label: 'Flared Crescent Hook-Chop', style: 'chop', arcSpan: deg(70), radius: sr + 1, width: 15, flipDir: true, extraArmorDent: 3 },
+        { label: 'Forked Reach Impale', style: 'thrust', arcSpan: deg(60), radius: sr + 5, length: sr + 7, width: 13, extraArmorDent: 3, knockbackScale: 1.2 },
+      ]);
+    }
+    if (ft === 'broad spear') {
+      return mk([26, 30, 44], 1.02, 0.35, [
+        { label: 'Broad-Head Thrust', style: 'thrust', arcSpan: deg(65), radius: sr, length: sr + 3, width: 13 },
+        { label: 'Leaf-Blade Wide Slash', style: 'slash', arcSpan: deg(78), radius: sr + 1, width: 15, flipDir: true, extraArmorDent: 2 },
+        { label: 'Heavy Skewering Thrust', style: 'thrust', arcSpan: deg(65), radius: sr + 5, length: sr + 7, width: 14, extraArmorDent: 4, knockbackScale: 1.25 },
+      ]);
+    }
+    if (ft === 'partisan') {
+      return mk([20, 24, 24, 32], 0.98, 0.34, [
+        { label: 'Guard-Point Thrust', style: 'thrust', arcSpan: deg(55), radius: sr, length: sr + 3, width: 12 },
+        { label: 'Basal-Flange Sweep', style: 'slash', arcSpan: deg(75), radius: sr + 1, width: 14, flipDir: true },
+        { label: 'Advancing Line Thrust', style: 'thrust', arcSpan: deg(55), radius: sr + 3, length: sr + 5, width: 12 },
+        { label: 'Wide Guard-Wing Slash', style: 'slash', arcSpan: deg(75), radius: sr + 2, width: 15, flipDir: true, extraArmorDent: 3, knockbackScale: 1.15 },
+      ]);
+    }
+    if (ft === 'pike') {
+      // Zero slashes strictly enforced
+      return mk([42, 58], 1.08, 0.38, [
+        { label: 'Formation Set Thrust', style: 'thrust', arcSpan: deg(30), radius: Math.max(46, sr), length: Math.max(49, sr + 6), width: 11, extraArmorDent: 3, knockbackScale: 1.25 },
+        { label: 'Deep-Lane Pike Impale', style: 'thrust', arcSpan: deg(30), radius: Math.max(48, sr + 4), length: Math.max(52, sr + 10), width: 12, extraArmorDent: 5, knockbackScale: 1.45 },
+      ]);
+    }
+    if (ft === 'boar spear') {
+      return mk([40, 60], 1.04, 0.36, [
+        { label: 'Cross-Stop Thrust', style: 'thrust', arcSpan: deg(50), radius: sr, length: sr + 4, width: 12, extraArmorDent: 3, knockbackScale: 1.35 },
+        { label: 'Stop-Bar Overhead Chop', style: 'chop', arcSpan: deg(62), radius: sr + 2, width: 16, flipDir: true, extraArmorDent: 5, knockbackScale: 1.45 },
+      ]);
+    }
+    // Lance — Zero slashes strictly enforced
+    return mk([38, 62], 1.1, 0.39, [
+      { label: 'Couched Line Thrust', style: 'thrust', arcSpan: deg(30), radius: Math.max(46, sr), length: Math.max(50, sr + 6), width: 13, extraArmorDent: 4, knockbackScale: 1.35 },
+      { label: 'Full-Tilt Couched Drive', style: 'thrust', arcSpan: deg(30), radius: Math.max(49, sr + 5), length: Math.max(54, sr + 11), width: 15, extraArmorDent: 6, knockbackScale: 1.55 },
     ]);
   }
 
   // ==========================================================================
-  // CATEGORY 5: IMPACT & AXES (01–09)
+  // CATEGORY 5: IMPACT & AXES (01–09) — Slow, Purposeful Opportunity Creators
   // ==========================================================================
   if (category === 'Impact & Axes') {
-    // 01. Cudgel & 06. Tomahawk: Agile Light 4-step rapid clubbing / bearded hatchet chops
-    if (ft === 'cudgel' || ft === 'tomahawk') {
-      return normalizeComboStepDamageMultipliers([
-        {
-          stepIndex: 0,
-          label: ft === 'tomahawk' ? 'Hatchet Forehand Hack' : 'Weighted Knot-Club Snap',
-          style: 'chop',
-          arcSpan: Math.PI * 0.56,
-          radius: r,
-          width: 13,
-          damageMult: 0.88,
-          ...makeTimings(0.9, 0.32),
-          flipDir: false,
-        },
-        {
-          stepIndex: 1,
-          label: ft === 'tomahawk' ? 'Bearded Hook Pull-Cut' : 'Backhand Knee-Breaker',
-          style: 'chop',
-          arcSpan: Math.PI * 0.62,
-          radius: r + 1,
-          width: 14,
-          damageMult: 0.96,
-          ...makeTimings(0.94),
-          flipDir: true,
-          extraArmorDent: 2,
-        },
-        {
-          stepIndex: 2,
-          label: 'Rapid Cross-Body Hew',
-          style: 'slash',
-          arcSpan: Math.PI * 0.72,
-          radius: r + 2,
-          width: 14,
-          damageMult: 1.04,
-          ...makeTimings(0.98),
-          flipDir: false,
-        },
-        {
-          stepIndex: 3,
-          label: ft === 'tomahawk' ? 'Skull-Splitter Drop' : 'Concussive Crown Bash',
-          style: 'slam',
-          arcSpan: Math.PI * 0.68,
-          radius: r + 3,
-          length: 14,
-          width: 17,
-          damageMult: 1.12,
-          ...makeTimings(1.08),
-          extraArmorDent: 4,
-          knockbackScale: 1.2,
-        },
+    if (ft === 'cudgel') {
+      return mk([20, 22, 24, 34], 0.96, 0.36, [
+        { label: 'Banded Club Bash', style: 'bash', arcSpan: deg(75), radius: r, width: 15, extraArmorDent: 2, knockbackScale: 1.1 },
+        { label: 'Forehand Cudgel Chop', style: 'chop', arcSpan: deg(75), radius: r + 1, width: 14, flipDir: true, extraArmorDent: 2 },
+        { label: 'Rattling Backhand Bash', style: 'bash', arcSpan: deg(75), radius: r + 1, width: 15, extraArmorDent: 3, knockbackScale: 1.2 },
+        { label: 'Crown-Crack Chop', style: 'chop', arcSpan: deg(75), radius: r + 3, width: 16, flipDir: true, extraArmorDent: 4, knockbackScale: 1.3 },
       ]);
     }
-
-    // 02. Mace, 03. Hammer, 04. Spike (Bec-de-Corbin): Armor-denting blunt + beak-puncture combos
-    if (ft === 'mace' || ft === 'hammer' || ft === 'spike') {
-      return normalizeComboStepDamageMultipliers([
-        {
-          stepIndex: 0,
-          label: ft === 'spike' ? 'Crow’s-Beak Puncture' : 'Flanged Rib-Cracker',
-          style: ft === 'spike' ? 'thrust' : 'chop',
-          arcSpan: ft === 'spike' ? Math.PI * 0.34 : Math.PI * 0.58,
-          radius: r,
-          length: ft === 'spike' ? r + 4 : undefined,
-          width: 14,
-          damageMult: 0.9,
-          ...makeTimings(0.96),
-          flipDir: false,
-          extraArmorDent: 3,
-        },
-        {
-          stepIndex: 1,
-          label: ft === 'hammer' ? 'Back-Spike Pry Strike' : 'Rising Pommel Uppercut',
-          style: 'chop',
-          arcSpan: Math.PI * 0.64,
-          radius: r + 1,
-          width: 15,
-          damageMult: 1.0,
-          ...makeTimings(1.02),
-          flipDir: true,
-          extraArmorDent: 4,
-        },
-        {
-          stepIndex: 2,
-          label: 'Plate-Caving Overhead Slam',
-          style: 'slam',
-          arcSpan: Math.PI * 0.76,
-          radius: r + 4,
-          length: 15,
-          width: 20,
-          damageMult: 1.1,
-          ...makeTimings(1.16),
-          extraArmorDent: 6,
-          knockbackScale: 1.35,
-        },
+    if (ft === 'mace') {
+      return mk([28, 30, 42], 1.04, 0.38, [
+        { label: 'Flanged Forehand Chop', style: 'chop', arcSpan: deg(85), radius: r, width: 15, extraArmorDent: 3 },
+        { label: 'Concussive Rim Bash', style: 'bash', arcSpan: deg(85), radius: r + 1, width: 17, flipDir: true, extraArmorDent: 4, knockbackScale: 1.25 },
+        { label: 'Plate-Dent Flanged Chop', style: 'chop', arcSpan: deg(85), radius: r + 3, width: 18, extraArmorDent: 6, knockbackScale: 1.4 },
       ]);
     }
-
-    // 07. Parashu & 09. Battle Axe: Medium crescent axe cleaves
-    if (ft === 'parashu' || ft === 'battle axe') {
-      return normalizeComboStepDamageMultipliers([
-        {
-          stepIndex: 0,
-          label: 'Crescent Edge Chop',
-          style: 'chop',
-          arcSpan: Math.PI * 0.62,
-          radius: r,
-          width: 15,
-          damageMult: 0.88,
-          ...makeTimings(0.95),
-          flipDir: false,
-        },
-        {
-          stepIndex: 1,
-          label: 'Bearded Shield-Hook Slash',
-          style: 'chop',
-          arcSpan: Math.PI * 0.68,
-          radius: r + 1,
-          width: 15,
-          damageMult: 0.98,
-          ...makeTimings(1.0),
-          flipDir: true,
-          extraArmorDent: 2,
-        },
-        {
-          stepIndex: 2,
-          label: 'Whirling Broad-Bit Sweep',
-          style: 'whirlwind',
-          arcSpan: Math.PI * 0.95,
-          radius: r + 2,
-          width: 16,
-          damageMult: 1.04,
-          ...makeTimings(1.05),
-          flipDir: false,
-        },
-        {
-          stepIndex: 3,
-          label: 'Executioner Timber-Split',
-          style: 'slam',
-          arcSpan: Math.PI * 0.74,
-          radius: r + 4,
-          length: 16,
-          width: 19,
-          damageMult: 1.1,
-          ...makeTimings(1.16),
-          extraArmorDent: 5,
-          knockbackScale: 1.3,
-        },
+    if (ft === 'spike') {
+      return mk([28, 30, 42], 1.04, 0.38, [
+        { label: 'Pick-Point Chop', style: 'chop', arcSpan: deg(60), radius: r, width: 12, extraArmorDent: 4 },
+        { label: 'Armor-Seam Back Chop', style: 'chop', arcSpan: deg(60), radius: r + 1, width: 12, flipDir: true, extraArmorDent: 5 },
+        { label: 'Bec-de-Corbin Drive Thrust', style: 'thrust', arcSpan: deg(48), radius: r + 4, length: r + 6, width: 11, extraArmorDent: 6, knockbackScale: 1.3 },
       ]);
     }
-
-    // 05. Mallet & 08. Labrys (Heavy 2H Greataxe / Great-Maul): 3-step high-impact seismic cleaves
-    return normalizeComboStepDamageMultipliers([
-      {
-        stepIndex: 0,
-        label: ft === 'labrys' ? 'Twin-Bit Forehand Cleave' : 'Great-Head Lateral Swing',
-        style: 'chop',
-        arcSpan: Math.PI * 0.76,
-        radius: r,
-        width: 17,
-        damageMult: 0.9,
-        ...makeTimings(1.0, 0.38),
-        flipDir: false,
-        extraArmorDent: 3,
-      },
-      {
-        stepIndex: 1,
-        label: ft === 'labrys' ? 'Reverse-Bit Whirlwind' : 'Crushing Backswing',
-        style: ft === 'labrys' ? 'whirlwind' : 'chop',
-        arcSpan: ft === 'labrys' ? Math.PI * 1.05 : Math.PI * 0.82,
-        radius: r + 2,
-        width: 18,
-        damageMult: 0.98,
-        ...makeTimings(1.06, 0.38),
-        flipDir: true,
-        extraArmorDent: 4,
-      },
-      {
-        stepIndex: 2,
-        label: ft === 'labrys' ? 'Labyrinth Earth-Splitter' : 'Seismic Pile-Driver Slam',
-        style: 'slam',
-        arcSpan: Math.PI * 0.88,
-        radius: r + 5,
-        length: 18,
-        width: 24,
-        damageMult: 1.12,
-        ...makeTimings(1.2, 0.4),
-        extraArmorDent: 7,
-        knockbackScale: 1.45,
-      },
+    if (ft === 'hammer') {
+      return mk([26, 30, 44], 1.05, 0.39, [
+        { label: 'War-Hammer Chop', style: 'chop', arcSpan: deg(80), radius: r, width: 16, extraArmorDent: 4 },
+        { label: 'Square-Face Bash', style: 'bash', arcSpan: deg(80), radius: r + 1, width: 17, flipDir: true, extraArmorDent: 5, knockbackScale: 1.35 },
+        { label: 'Anvil-Face Overhead Chop', style: 'chop', arcSpan: deg(80), radius: r + 3, width: 19, extraArmorDent: 7, knockbackScale: 1.5 },
+      ]);
+    }
+    if (ft === 'mallet') {
+      return mk([42, 58], 1.14, 0.42, [
+        { label: 'Great-Maul Shove Bash', style: 'bash', arcSpan: deg(95), radius: r, width: 20, extraArmorDent: 5, knockbackScale: 1.45 },
+        { label: 'Seismic Maul Slam Chop', style: 'chop', arcSpan: deg(95), radius: r + 4, width: 22, flipDir: true, extraArmorDent: 8, knockbackScale: 1.65 },
+      ]);
+    }
+    if (ft === 'tomahawk') {
+      return mk([20, 22, 24, 34], 0.94, 0.34, [
+        { label: 'Hatchet Snap Chop', style: 'chop', arcSpan: deg(85), radius: r, width: 13, extraArmorDent: 2 },
+        { label: 'Side-Draw Slash', style: 'slash', arcSpan: deg(85), radius: r + 1, width: 13, flipDir: true },
+        { label: 'Beard-Hook Chop', style: 'chop', arcSpan: deg(85), radius: r + 1, width: 14, extraArmorDent: 3 },
+        { label: 'Raider Hew Chop', style: 'chop', arcSpan: deg(85), radius: r + 3, width: 15, flipDir: true, extraArmorDent: 4, knockbackScale: 1.25 },
+      ]);
+    }
+    if (ft === 'parashu') {
+      return mk([26, 32, 42], 1.04, 0.38, [
+        { label: 'Crescent Hew Chop', style: 'chop', arcSpan: deg(105), radius: r, width: 15, extraArmorDent: 3 },
+        { label: 'Sweeping Rim Slash', style: 'slash', arcSpan: deg(105), radius: r + 2, width: 15, flipDir: true, extraArmorDent: 3 },
+        { label: 'Broad-Crescent Chop', style: 'chop', arcSpan: deg(105), radius: r + 3, width: 17, extraArmorDent: 5, knockbackScale: 1.35 },
+      ]);
+    }
+    if (ft === 'labrys') {
+      return mk([28, 30, 42], 1.1, 0.4, [
+        { label: 'Leading-Bit Chop', style: 'chop', arcSpan: deg(125), radius: r, width: 18, extraArmorDent: 4 },
+        { label: 'Return-Bit Slash', style: 'slash', arcSpan: deg(125), radius: r + 2, width: 18, flipDir: true, extraArmorDent: 4 },
+        { label: 'Twin-Bit Whirlwind', style: 'whirlwind', arcSpan: deg(300), radius: r + 4, width: 20, extraArmorDent: 6, knockbackScale: 1.5 },
+      ]);
+    }
+    // Battle Axe
+    return mk([40, 60], 1.12, 0.42, [
+      { label: 'Shield-Split Lead Chop', style: 'chop', arcSpan: deg(105), radius: r, width: 18, extraArmorDent: 5, knockbackScale: 1.35 },
+      { label: 'Executioner Axe Chop', style: 'chop', arcSpan: deg(105), radius: r + 4, width: 20, flipDir: true, extraArmorDent: 7, knockbackScale: 1.55 },
     ]);
   }
 
   // ==========================================================================
-  // CATEGORY 6: BLADES: CURVED (01–09)
+  // CATEGORY 6: BLADES: CURVED (01–09) — Fluid Combos & Multi-Hit
   // ==========================================================================
   if (category === 'Blades: Curved') {
-    // 01. Wakizashi: Blistering 5-step short-arc companion cuts
     if (ft === 'wakizashi') {
-      return normalizeComboStepDamageMultipliers([
-        {
-          stepIndex: 0,
-          label: 'Companion Snap-Draw',
-          style: 'slash',
-          arcSpan: Math.PI * 0.56,
-          radius: r,
-          width: 11,
-          damageMult: 0.86,
-          ...makeTimings(0.86, 0.3),
-          flipDir: false,
-        },
-        {
-          stepIndex: 1,
-          label: 'Reverse-Grip Throat Cut',
-          style: 'slash',
-          arcSpan: Math.PI * 0.6,
-          radius: r,
-          width: 11,
-          damageMult: 0.94,
-          ...makeTimings(0.88, 0.3),
-          flipDir: true,
-        },
-        {
-          stepIndex: 2,
-          label: 'Close-Corridor Diagonal Slice',
-          style: 'slash',
-          arcSpan: Math.PI * 0.64,
-          radius: r + 1,
-          width: 12,
-          damageMult: 1.0,
-          ...makeTimings(0.92),
-          flipDir: false,
-        },
-        {
-          stepIndex: 3,
-          label: 'Spinning Tsuba Lacerate',
-          style: 'whirlwind',
-          arcSpan: Math.PI * 0.96,
-          radius: r + 2,
-          width: 12,
-          damageMult: 1.06,
-          ...makeTimings(0.96),
-          flipDir: true,
-        },
-        {
-          stepIndex: 4,
-          label: 'Twin-Fang Conduit Sever',
-          style: 'thrust',
-          arcSpan: Math.PI * 0.28,
-          radius: r + 4,
-          length: r + 6,
-          width: 11,
-          damageMult: 1.14,
-          ...makeTimings(1.05),
-          extraArmorDent: 2,
-        },
+      return mk([16, 16, 18, 20, 30], 0.86, 0.28, [
+        { label: 'Draw Slash', style: 'slash', arcSpan: deg(65), radius: r, width: 11 },
+        { label: 'Intercept Thrust', style: 'thrust', arcSpan: deg(42), radius: r + 2, length: r + 4, width: 10, flipDir: true },
+        { label: 'Return Slash', style: 'slash', arcSpan: deg(65), radius: r + 1, width: 11 },
+        { label: 'Cross Slash', style: 'slash', arcSpan: deg(68), radius: r + 1, width: 12, flipDir: true },
+        { label: 'Finishing Seam Thrust', style: 'thrust', arcSpan: deg(45), radius: r + 4, length: r + 6, width: 11, extraArmorDent: 2 },
       ]);
     }
-
-    // 03. Khopesh & 04. Shotel: Hooked sickle-sword around-guard slashes & shield wrenches
-    if (ft === 'khopesh' || ft === 'shotel') {
-      return normalizeComboStepDamageMultipliers([
-        {
-          stepIndex: 0,
-          label: ft === 'shotel' ? 'Around-Guard Reach Slash' : 'Outer-Arc Sickle Chop',
-          style: 'chop',
-          arcSpan: Math.PI * 0.68,
-          radius: r,
-          width: 13,
-          damageMult: 0.88,
-          ...makeTimings(0.92),
-          flipDir: false,
-        },
-        {
-          stepIndex: 1,
-          label: ft === 'shotel' ? 'Inverted Kidney-Hook Stab' : 'Inner-Curve Shield Snag',
-          style: ft === 'shotel' ? 'thrust' : 'chop',
-          arcSpan: ft === 'shotel' ? Math.PI * 0.32 : Math.PI * 0.72,
-          radius: r + 2,
-          length: ft === 'shotel' ? r + 5 : undefined,
-          width: 13,
-          damageMult: 0.98,
-          ...makeTimings(0.96),
-          flipDir: true,
-          extraArmorDent: 2,
-        },
-        {
-          stepIndex: 2,
-          label: 'Reaping Tendon Hook',
-          style: 'slash',
-          arcSpan: Math.PI * 0.84,
-          radius: r + 2,
-          width: 14,
-          damageMult: 1.04,
-          ...makeTimings(1.02),
-          flipDir: false,
-        },
-        {
-          stepIndex: 3,
-          label: ft === 'shotel' ? 'Over-Shield Eclipse Impale' : 'Pharaoh’s Decapitating Hew',
-          style: 'chop',
-          arcSpan: Math.PI * 0.88,
-          radius: r + 4,
-          width: 16,
-          damageMult: 1.1,
-          ...makeTimings(1.12),
-          flipDir: true,
-          extraArmorDent: 4,
-          knockbackScale: 1.2,
-        },
+    if (ft === 'katana') {
+      return mk([20, 22, 24, 34], 0.9, 0.3, [
+        { label: 'Step-In Draw Slash', style: 'slash', arcSpan: deg(80), radius: r, width: 12 },
+        { label: 'Flowing Return Slash', style: 'slash', arcSpan: deg(80), radius: r + 1, width: 12, flipDir: true },
+        { label: 'Draw-Line Thrust', style: 'thrust', arcSpan: deg(44), radius: r + 4, length: r + 6, width: 11 },
+        { label: 'Severing Arc Slash', style: 'slash', arcSpan: deg(88), radius: r + 3, width: 14, flipDir: true, extraArmorDent: 3, knockbackScale: 1.15 },
       ]);
     }
-
-    // 05. Odachi, 07. Falx, 09. Dadao: Heavy 2H sweeping / forward-curving cleavers (3 steps)
-    if (ft === 'odachi' || ft === 'falx' || ft === 'dadao') {
-      return normalizeComboStepDamageMultipliers([
-        {
-          stepIndex: 0,
-          label:
-            ft === 'falx'
-              ? 'Inward Scythe Hook-Chop'
-              : ft === 'dadao'
-                ? 'Heavy Ring-Pommel Cleave'
-                : 'Great-Field Horizontal Sweep',
-          style: ft === 'odachi' ? 'slash' : 'chop',
-          arcSpan: ft === 'odachi' ? Math.PI * 0.96 : Math.PI * 0.78,
-          radius: r,
-          width: 17,
-          damageMult: 0.9,
-          ...makeTimings(1.0, 0.38),
-          flipDir: false,
-          extraArmorDent: 3,
-        },
-        {
-          stepIndex: 1,
-          label:
-            ft === 'falx'
-              ? 'Dacian Shield-Ripping Drag'
-              : ft === 'dadao'
-                ? 'Rising Broad-Tip Uppercut'
-                : 'Returning Cavalry-Feller Arc',
-          style: 'slash',
-          arcSpan: ft === 'odachi' ? Math.PI * 1.04 : Math.PI * 0.84,
-          radius: r + 2,
-          width: 18,
-          damageMult: 0.98,
-          ...makeTimings(1.06, 0.38),
-          flipDir: true,
-          extraArmorDent: 3,
-        },
-        {
-          stepIndex: 2,
-          label:
-            ft === 'falx'
-              ? 'Helm-Splitting Reaper Drop'
-              : ft === 'dadao'
-                ? 'Vanguard Guillotine Smash'
-                : 'Heaven-to-Earth Horizon Split',
-          style: ft === 'odachi' ? 'whirlwind' : 'slam',
-          arcSpan: ft === 'odachi' ? Math.PI * 1.25 : Math.PI * 0.88,
-          radius: r + 4,
-          length: ft === 'odachi' ? undefined : 17,
-          width: 21,
-          damageMult: 1.12,
-          ...makeTimings(1.18, 0.4),
-          flipDir: false,
-          extraArmorDent: 5,
-          knockbackScale: 1.35,
-        },
+    if (ft === 'khopesh') {
+      return mk([28, 30, 42], 0.92, 0.31, [
+        { label: 'Sickle Hook-Chop', style: 'chop', arcSpan: deg(95), radius: r, width: 13, extraArmorDent: 2 },
+        { label: 'Inner-Edge Guard Chop', style: 'chop', arcSpan: deg(95), radius: r + 1, width: 14, flipDir: true, extraArmorDent: 3 },
+        { label: 'Sweeping Khopesh Slash', style: 'slash', arcSpan: deg(100), radius: r + 3, width: 15, extraArmorDent: 3, knockbackScale: 1.15 },
       ]);
     }
-
-    // 02. Katana, 06. Kilij, 08. Dao (and Magitech Curved Blades): Fluid 4-step sabre / katana forms
-    return normalizeComboStepDamageMultipliers([
-      {
-        stepIndex: 0,
-        label: ft === 'kilij' ? 'Yelman Whip-Cut' : ft === 'dao' ? 'Ox-Tail Sweeping Cut' : 'Kesa-Giri Diagonal Draw',
-        style: 'slash',
-        arcSpan: Math.PI * 0.68,
-        radius: r,
-        width: 13,
-        damageMult: 0.88,
-        ...makeTimings(0.92),
-        flipDir: false,
-      },
-      {
-        stepIndex: 1,
-        label: ft === 'kilij' ? 'False-Edge Yelman Backslash' : 'Rising Swallow Cut',
-        style: 'slash',
-        arcSpan: Math.PI * 0.74,
-        radius: r + 1,
-        width: 13,
-        damageMult: 0.98,
-        ...makeTimings(0.96),
-        flipDir: true,
-      },
-      {
-        stepIndex: 2,
-        label: ft === 'dao' ? 'Spinning Broadsword Tempest' : 'Whirling Crescent Draw',
-        style: 'whirlwind',
-        arcSpan: Math.PI * 1.08,
-        radius: r + 2,
-        width: 14,
-        damageMult: 1.04,
-        ...makeTimings(1.04),
-        flipDir: false,
-      },
-      {
-        stepIndex: 3,
-        label: 'Moonlight Severing Finisher',
-        style: 'chop',
-        arcSpan: Math.PI * 0.88,
-        radius: r + 4,
-        width: 16,
-        damageMult: 1.1,
-        ...makeTimings(1.12),
-        flipDir: true,
-        extraArmorDent: 3,
-        knockbackScale: 1.2,
-      },
+    if (ft === 'shotel') {
+      return mk([20, 22, 24, 34], 0.9, 0.3, [
+        { label: 'Crescent Wrap Slash', style: 'slash', arcSpan: deg(110), radius: r, width: 12 },
+        { label: 'Outer-Arc Hook Chop', style: 'chop', arcSpan: deg(110), radius: r + 1, width: 13, flipDir: true, extraArmorDent: 2 },
+        { label: 'Inner-Edge Hook Chop', style: 'chop', arcSpan: deg(110), radius: r + 2, width: 13, extraArmorDent: 3 },
+        { label: 'Reaping Crescent Chop', style: 'chop', arcSpan: deg(112), radius: r + 3, width: 14, flipDir: true, extraArmorDent: 3, knockbackScale: 1.15 },
+      ]);
+    }
+    if (ft === 'odachi') {
+      return mk([26, 30, 44], 1.0, 0.34, [
+        { label: 'Centrifugal Lead Slash', style: 'slash', arcSpan: deg(130), radius: r, width: 17, extraArmorDent: 2 },
+        { label: 'Sweeping Return Slash', style: 'slash', arcSpan: deg(130), radius: r + 2, width: 18, flipDir: true, extraArmorDent: 3 },
+        { label: 'Heavy Step-In Chop', style: 'chop', arcSpan: deg(130), radius: r + 4, width: 20, extraArmorDent: 5, knockbackScale: 1.35 },
+      ]);
+    }
+    if (ft === 'kilij') {
+      return mk([24, 32, 44], 0.94, 0.32, [
+        { label: 'Cavalry Curve Slash', style: 'slash', arcSpan: deg(105), radius: r, width: 13 },
+        { label: 'Yelman Hook Chop', style: 'chop', arcSpan: deg(105), radius: r + 1, width: 14, flipDir: true, extraArmorDent: 3 },
+        { label: 'Rising Sabre Slash', style: 'slash', arcSpan: deg(108), radius: r + 3, width: 15, extraArmorDent: 3, knockbackScale: 1.2 },
+      ]);
+    }
+    if (ft === 'falx') {
+      return mk([40, 60], 0.98, 0.34, [
+        { label: 'Ripper Hook-Chop', style: 'chop', arcSpan: deg(90), radius: r, width: 15, extraArmorDent: 4, knockbackScale: 1.1 },
+        { label: 'Deep Scythe Hook-Chop', style: 'chop', arcSpan: deg(90), radius: r + 3, width: 17, flipDir: true, extraArmorDent: 6, knockbackScale: 1.35 },
+      ]);
+    }
+    if (ft === 'dao') {
+      return mk([20, 22, 24, 34], 0.93, 0.32, [
+        { label: 'Broad Cleave Slash', style: 'slash', arcSpan: deg(115), radius: r, width: 13 },
+        { label: 'Stepping Chop', style: 'chop', arcSpan: deg(115), radius: r + 1, width: 14, flipDir: true, extraArmorDent: 2 },
+        { label: 'Marching Slash', style: 'slash', arcSpan: deg(115), radius: r + 2, width: 14 },
+        { label: 'Ox-Tail Whirlwind', style: 'whirlwind', arcSpan: deg(285), radius: r + 3, width: 16, extraArmorDent: 3, knockbackScale: 1.25 },
+      ]);
+    }
+    // Dadao
+    return mk([42, 58], 1.02, 0.36, [
+      { label: 'Execution Cleaver Chop', style: 'chop', arcSpan: deg(125), radius: r, width: 18, extraArmorDent: 4, knockbackScale: 1.25 },
+      { label: 'Grounded Cleaver Whirlwind', style: 'whirlwind', arcSpan: deg(300), radius: r + 4, width: 20, extraArmorDent: 6, knockbackScale: 1.45 },
     ]);
   }
 
   // ==========================================================================
-  // CATEGORY 7: BLADES: STRAIGHT (01–09) & DEFAULT MELEE
+  // CATEGORY 7: BLADES: STRAIGHT (01–09) — Repositioning & Punish
   // ==========================================================================
-  // 01. Cinquedea (and Rogue Short-Blades): 5-step close-range broad-base thrusts & lacerations
-  if (
-    ft === 'cinquedea' ||
-    idLower.includes('whisper') ||
-    idLower.includes('phantom') ||
-    idLower.includes('dagger')
-  ) {
-    return normalizeComboStepDamageMultipliers([
-      {
-        stepIndex: 0,
-        label: 'Five-Finger Seam Slice',
-        style: 'slash',
-        arcSpan: Math.PI * 0.54,
-        radius: r,
-        width: 10,
-        damageMult: 0.86,
-        ...makeTimings(0.86, 0.3),
-        flipDir: false,
-      },
-      {
-        stepIndex: 1,
-        label: 'Backhand Arterial Cut',
-        style: 'slash',
-        arcSpan: Math.PI * 0.58,
-        radius: r,
-        width: 10,
-        damageMult: 0.94,
-        ...makeTimings(0.9, 0.3),
-        flipDir: true,
-      },
-      {
-        stepIndex: 2,
-        label: 'Tapered Point Joint Puncture',
-        style: 'thrust',
-        arcSpan: Math.PI * 0.22,
-        radius: r + 4,
-        length: r + 6,
-        width: 9,
-        damageMult: 1.0,
-        ...makeTimings(0.94),
-      },
-      {
-        stepIndex: 3,
-        label: 'Spinning Fullered Flurry',
-        style: 'whirlwind',
-        arcSpan: Math.PI * 0.98,
-        radius: r + 2,
-        width: 12,
-        damageMult: 1.06,
-        ...makeTimings(0.98),
-        flipDir: true,
-      },
-      {
-        stepIndex: 4,
-        label: 'Mercy-Stroke Vital Impale',
-        style: 'thrust',
-        arcSpan: Math.PI * 0.26,
-        radius: r + 6,
-        length: r + 8,
-        width: 11,
-        damageMult: 1.14,
-        ...makeTimings(1.08),
-        extraArmorDent: 3,
-      },
+  if (ft === 'cinquedea') {
+    return mk([16, 16, 18, 20, 30], 0.88, 0.3, [
+      { label: 'Five-Finger Thrust', style: 'thrust', arcSpan: deg(42), radius: r + 2, length: r + 4, width: 10 },
+      { label: 'Broad-Base Slash', style: 'slash', arcSpan: deg(60), radius: r, width: 11, flipDir: true },
+      { label: 'Seam-Seeker Thrust', style: 'thrust', arcSpan: deg(42), radius: r + 3, length: r + 5, width: 10 },
+      { label: 'Quick Cross Slash', style: 'slash', arcSpan: deg(60), radius: r + 1, width: 11, flipDir: true },
+      { label: 'Arterial Vital Thrust', style: 'thrust', arcSpan: deg(45), radius: r + 4, length: r + 7, width: 11, extraArmorDent: 3 },
     ]);
   }
-
-  // 03. Falchion & 06. Messer: Single-edged cleaver-sword hack -> nagel-guard hook -> heavy chop
-  if (ft === 'falchion' || ft === 'messer') {
-    return normalizeComboStepDamageMultipliers([
-      {
-        stepIndex: 0,
-        label: ft === 'falchion' ? 'Cusped Tip Cleaver Hack' : 'Kriegsmesser Forehand Cut',
-        style: 'chop',
-        arcSpan: Math.PI * 0.64,
-        radius: r,
-        width: 14,
-        damageMult: 0.88,
-        ...makeTimings(0.94),
-        flipDir: false,
-      },
-      {
-        stepIndex: 1,
-        label: ft === 'messer' ? 'Nagel Side-Lug Wrench' : 'Heavy Belly Back-Cleave',
-        style: 'chop',
-        arcSpan: Math.PI * 0.7,
-        radius: r + 1,
-        width: 15,
-        damageMult: 0.98,
-        ...makeTimings(0.98),
-        flipDir: true,
-        extraArmorDent: 2,
-      },
-      {
-        stepIndex: 2,
-        label: 'Clip-Point Estoc Drive',
-        style: 'thrust',
-        arcSpan: Math.PI * 0.26,
-        radius: r + 4,
-        length: r + 6,
-        width: 12,
-        damageMult: 1.04,
-        ...makeTimings(1.02),
-      },
-      {
-        stepIndex: 3,
-        label: 'Butcher’s Overhead Split',
-        style: 'slam',
-        arcSpan: Math.PI * 0.78,
-        radius: r + 3,
-        length: 15,
-        width: 18,
-        damageMult: 1.1,
-        ...makeTimings(1.14),
-        extraArmorDent: 4,
-        knockbackScale: 1.25,
-      },
+  if (ft === 'spatha') {
+    return mk([22, 22, 24, 32], 0.96, 0.33, [
+      { label: 'Cavalry Line Slash', style: 'slash', arcSpan: deg(85), radius: r, width: 13 },
+      { label: 'Glide Thrust', style: 'thrust', arcSpan: deg(45), radius: r + 4, length: r + 6, width: 11, flipDir: true },
+      { label: 'Parallel-Edge Slash', style: 'slash', arcSpan: deg(85), radius: r + 1, width: 13 },
+      { label: 'Skewer Finish Thrust', style: 'thrust', arcSpan: deg(48), radius: r + 5, length: r + 8, width: 12, extraArmorDent: 3, knockbackScale: 1.2 },
     ]);
   }
-
-  // 07. Zweihander, 08. Flamberge, 09. Executioner Sword: Heavy 2H Greatswords (3 steps)
-  if (ft === 'zweihander' || ft === 'flamberge' || ft === 'executioner sword') {
-    const isExec = ft === 'executioner sword';
-    const isFlam = ft === 'flamberge';
-    return normalizeComboStepDamageMultipliers([
-      {
-        stepIndex: 0,
-        label: isExec
-          ? 'Square-Tipped Cleaver Sweep'
-          : isFlam
-            ? 'Undulated Flame-Edge Raking Cut'
-            : 'Montante Corridor Sweep',
-        style: isExec ? 'chop' : 'slash',
-        arcSpan: Math.PI * 0.9,
-        radius: r,
-        width: 17,
-        damageMult: 0.9,
-        ...makeTimings(1.0, 0.38),
-        flipDir: false,
-        extraArmorDent: 3,
-      },
-      {
-        stepIndex: 1,
-        label: isExec
-          ? 'Weighted Ricasso Back-Hew'
-          : isFlam
-            ? 'Parrying-Hook Sawing Riposte'
-            : 'Zwerchhau High-Copter Arc',
-        style: isExec ? 'chop' : 'whirlwind',
-        arcSpan: isExec ? Math.PI * 0.86 : Math.PI * 1.1,
-        radius: r + 2,
-        width: 18,
-        damageMult: 0.98,
-        ...makeTimings(1.06, 0.38),
-        flipDir: true,
-        extraArmorDent: 3,
-      },
-      {
-        stepIndex: 2,
-        label: isExec
-          ? 'Headsman’s Guillotine Drop'
-          : isFlam
-            ? 'Serrated Mordhau Impale'
-            : 'Ritterbrecher Great Slam',
-        style: isFlam ? 'thrust' : 'slam',
-        arcSpan: isFlam ? Math.PI * 0.3 : Math.PI * 0.88,
-        radius: r + 5,
-        length: isFlam ? r + 9 : 18,
-        width: isFlam ? 15 : 22,
-        damageMult: 1.12,
-        ...makeTimings(1.18, 0.4),
-        flipDir: false,
-        extraArmorDent: 6,
-        knockbackScale: 1.4,
-      },
+  if (ft === 'falchion') {
+    return mk([28, 30, 42], 0.98, 0.34, [
+      { label: 'Cleaver-Tip Chop', style: 'chop', arcSpan: deg(95), radius: r, width: 14, extraArmorDent: 2 },
+      { label: 'Belly Slash', style: 'slash', arcSpan: deg(95), radius: r + 1, width: 14, flipDir: true },
+      { label: 'Heavy Drop Chop', style: 'chop', arcSpan: deg(98), radius: r + 3, width: 16, extraArmorDent: 4, knockbackScale: 1.25 },
     ]);
   }
-
-  // 02. Spatha, 04. Arming Sword, 05. Bastard Sword (and Magitech Straight Swords): Balanced 4-step Knightly Swordsmanship
-  return normalizeComboStepDamageMultipliers([
-    {
-      stepIndex: 0,
-      label: ft === 'spatha' ? 'Legion Cavalry Slash' : 'Diagonal Zornhau Ward-Cut',
-      style: 'slash',
-      arcSpan: Math.PI * 0.68,
-      radius: r,
-      width: 13,
-      damageMult: 0.88,
-      ...makeTimings(0.94),
-      flipDir: false,
-    },
-    {
-      stepIndex: 1,
-      label: 'Cruciform Cross-Cut',
-      style: 'slash',
-      arcSpan: Math.PI * 0.72,
-      radius: r + 1,
-      width: 13,
-      damageMult: 0.98,
-      ...makeTimings(0.98),
-      flipDir: true,
-    },
-    {
-      stepIndex: 2,
-      label: ft === 'bastard sword' ? 'Half-Swording Armor Point' : 'Gladius Lunging Thrust',
-      style: 'thrust',
-      arcSpan: Math.PI * 0.24,
-      radius: r + 5,
-      length: r + 7,
-      width: 12,
-      damageMult: 1.04,
-      ...makeTimings(1.02),
-      extraArmorDent: 2,
-    },
-    {
-      stepIndex: 3,
-      label: 'High-Guard Pommel & Edge Cleave',
-      style: 'chop',
-      arcSpan: Math.PI * 0.82,
-      radius: r + 4,
-      width: 16,
-      damageMult: 1.1,
-      ...makeTimings(1.14),
-      flipDir: false,
-      extraArmorDent: 4,
-      knockbackScale: 1.25,
-    },
+  if (ft === 'arming sword') {
+    return mk([20, 24, 24, 32], 0.96, 0.33, [
+      { label: 'Knightly Lead Slash', style: 'slash', arcSpan: deg(85), radius: r, width: 13 },
+      { label: 'Cruciform Thrust', style: 'thrust', arcSpan: deg(45), radius: r + 4, length: r + 6, width: 11, flipDir: true },
+      { label: 'Return Ward Slash', style: 'slash', arcSpan: deg(85), radius: r + 1, width: 13 },
+      { label: 'Pommel-to-Edge Chop', style: 'chop', arcSpan: deg(88), radius: r + 3, width: 15, extraArmorDent: 4, knockbackScale: 1.2 },
+    ]);
+  }
+  if (ft === 'bastard sword') {
+    return mk([26, 30, 44], 0.99, 0.35, [
+      { label: 'Versatile High Slash', style: 'slash', arcSpan: deg(95), radius: r, width: 14 },
+      { label: 'Leverage Thrust', style: 'thrust', arcSpan: deg(46), radius: r + 5, length: r + 7, width: 12, flipDir: true, extraArmorDent: 2 },
+      { label: 'Two-Hand Finish Chop', style: 'chop', arcSpan: deg(98), radius: r + 4, width: 16, extraArmorDent: 5, knockbackScale: 1.3 },
+    ]);
+  }
+  if (ft === 'messer') {
+    return mk([20, 24, 24, 32], 0.93, 0.32, [
+      { label: 'Knuckle-Guard Slash', style: 'slash', arcSpan: deg(90), radius: r, width: 13 },
+      { label: 'Nagel Snap Chop', style: 'chop', arcSpan: deg(90), radius: r + 1, width: 14, flipDir: true, extraArmorDent: 2 },
+      { label: 'False-Edge Thrust', style: 'thrust', arcSpan: deg(45), radius: r + 3, length: r + 5, width: 11 },
+      { label: 'Aggressive Push Slash', style: 'slash', arcSpan: deg(92), radius: r + 3, width: 14, flipDir: true, extraArmorDent: 3, knockbackScale: 1.15 },
+    ]);
+  }
+  if (ft === 'zweihander') {
+    return mk([28, 30, 42], 1.04, 0.37, [
+      { label: 'Pike-Breaker Sweep Slash', style: 'slash', arcSpan: deg(135), radius: r, width: 17, extraArmorDent: 3 },
+      { label: 'Parierhaken Thrust', style: 'thrust', arcSpan: deg(48), radius: r + 5, length: r + 8, width: 14, flipDir: true, extraArmorDent: 4 },
+      { label: 'Gassenhauer Whirlwind', style: 'whirlwind', arcSpan: deg(320), radius: r + 4, width: 20, extraArmorDent: 6, knockbackScale: 1.45 },
+    ]);
+  }
+  if (ft === 'flamberge') {
+    return mk([26, 30, 44], 1.04, 0.37, [
+      { label: 'Wave-Edge Saw Slash', style: 'slash', arcSpan: deg(125), radius: r, width: 17, extraArmorDent: 3 },
+      { label: 'Undulating Draw Slash', style: 'slash', arcSpan: deg(125), radius: r + 2, width: 18, flipDir: true, extraArmorDent: 4 },
+      { label: 'Serrated Great Chop', style: 'chop', arcSpan: deg(125), radius: r + 4, width: 19, extraArmorDent: 6, knockbackScale: 1.4 },
+    ]);
+  }
+  // Executioner Sword — Zero thrusts strictly enforced
+  return mk([42, 58], 1.08, 0.4, [
+    { label: 'Flat-Tip Lead Chop', style: 'chop', arcSpan: deg(105), radius: r, width: 19, extraArmorDent: 5, knockbackScale: 1.3 },
+    { label: 'Headsman Behead Chop', style: 'chop', arcSpan: deg(105), radius: r + 4, width: 22, flipDir: true, extraArmorDent: 8, knockbackScale: 1.55 },
   ]);
 }

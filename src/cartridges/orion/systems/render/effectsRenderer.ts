@@ -58,6 +58,7 @@ import {
   drawRetroModernProjectilesAndTrails,
 } from './retroModernVfxRenderer';
 import { resolveEquipmentLightPops } from './equipmentVfxRenderer';
+import { getBonusSourcePalette } from '../combat/actionChoreography';
 
 // ─── MULTI-PASS 2.5D POST-PROCESSING, TRAILS, WEATHER & LIGHTING ─────────────
 
@@ -531,13 +532,24 @@ export function drawEnhancedProjectilesAndBladeTrails(
 
       const cy = trail.y - trail.z * Z_SCALE - 6;
       const style = trail.style || 'slash';
-      const palette = resolveViolentTrailPalette(trail.color, trail.coreColor, style);
+      const bonusPal = getBonusSourcePalette(trail.bonusSource);
+      const palette = resolveViolentTrailPalette(
+        bonusPal ? bonusPal.primary : trail.color,
+        bonusPal ? bonusPal.core : trail.coreColor,
+        style
+      );
       const cos = Math.cos(trail.angle);
       const sin = Math.sin(trail.angle);
       const px = -sin;
       const py = cos;
 
       g.save();
+      if (bonusPal) {
+        g.globalAlpha *= bonusPal.alphaMult;
+        if (trail.bonusSource === 'echo' || trail.bonusSource === 'decoy') {
+          g.setLineDash([3, 2]);
+        }
+      }
       g.lineCap = 'butt';
       g.lineJoin = 'miter';
 
@@ -953,6 +965,34 @@ export function drawEnhancedProjectilesAndBladeTrails(
           g.stroke();
         }
 
+        if (isChop && progress < 0.62) {
+          const dropFade = 1 - progress / 0.62;
+          g.globalCompositeOperation = 'source-over';
+          g.globalAlpha = snapAlpha * dropFade * 0.92;
+          g.strokeStyle = palette.obsidianBacking;
+          g.lineWidth = 2.4;
+          g.beginPath();
+          g.moveTo(tipX - dirSign * 4, tipY - 12 * (1 - progress * 0.35));
+          g.lineTo(tipX, tipY + 3.5);
+          g.stroke();
+
+          g.strokeStyle = palette.razorCore;
+          g.lineWidth = 1.05;
+          g.beginPath();
+          g.moveTo(tipX - dirSign * 4, tipY - 12 * (1 - progress * 0.35));
+          g.lineTo(tipX, tipY + 3.5);
+          g.stroke();
+
+          // Ground bite spark V at chop endpoint
+          g.strokeStyle = palette.sparkColor;
+          g.lineWidth = 0.95;
+          g.beginPath();
+          g.moveTo(tipX - 4.2, tipY + 1.2);
+          g.lineTo(tipX, tipY + 4.0);
+          g.lineTo(tipX + 4.2, tipY + 1.2);
+          g.stroke();
+        }
+
         // 7. Flying tangential friction sparks and crimson blood spatter streaks
         g.globalCompositeOperation = 'source-over';
         drawViolentShearSparksAndSpatter(
@@ -1008,7 +1048,33 @@ export function drawEnhancedProjectilesAndBladeTrails(
             : p.damageType === 'Blast'
               ? 'blast_shell'
               : 'bolt');
-    const palette = resolveViolentTrailPalette(p.color, '#fffbeb', shape);
+    const bonusPal = getBonusSourcePalette(p.bonusSource);
+    if (
+      bonusPal &&
+      p.linkOriginX !== undefined &&
+      p.linkOriginY !== undefined &&
+      p.initialLife &&
+      p.life / p.initialLife > 0.55
+    ) {
+      const tetherAlpha = Math.max(0, Math.min(0.45, ((p.life / p.initialLife) - 0.55) / 0.45 * 0.45));
+      g.save();
+      g.strokeStyle = bonusPal.glow;
+      g.lineWidth = p.bonusSource === 'twin_link' ? 1.1 : 0.85;
+      g.globalAlpha = tetherAlpha;
+      if (p.bonusSource === 'echo' || p.bonusSource === 'decoy') {
+        g.setLineDash([2, 3]);
+      }
+      g.beginPath();
+      g.moveTo(p.linkOriginX, p.linkOriginY - p.z * Z_SCALE);
+      g.lineTo(p.x, py);
+      g.stroke();
+      g.restore();
+    }
+    const palette = resolveViolentTrailPalette(
+      bonusPal ? bonusPal.primary : p.color,
+      bonusPal ? bonusPal.core : '#fffbeb',
+      shape
+    );
 
     // Ground shadow for airborne lobbed mortars, bolides, rockets, or thrown spears
     if (p.z > 8) {

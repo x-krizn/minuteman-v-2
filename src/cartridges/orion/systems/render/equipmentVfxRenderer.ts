@@ -1241,6 +1241,36 @@ export function drawEquipmentAndStatusEffectsPass(
       g.fillRect(Math.round(decoy.x - 6), Math.round(dy - 20), 12, 2);
       g.fillStyle = col;
       g.fillRect(Math.round(decoy.x - 6), Math.round(dy - 19.5), Math.max(1, Math.round(12 * pct)), 1);
+      if (decoy.decoyKind === 'afterimage') {
+        g.strokeStyle = '#c084fc';
+        g.lineWidth = 0.9;
+        g.globalAlpha = 0.65 * pct;
+        g.beginPath();
+        g.ellipse(decoy.x, dy + 0.5, 9, 3.6, 0, 0, Math.PI * 2);
+        g.stroke();
+      }
+    }
+    g.restore();
+  }
+
+  // 2.5 Amber Twin-Link / Dorsal Salvo relay glint pops
+  if (!isFalling && ((state.offhandSwingTimer || 0) > 0 || (state.dorsalSalvoRecoilTimer || 0) > 0)) {
+    g.save();
+    if ((state.offhandSwingTimer || 0) > 0) {
+      const a = Math.max(0, Math.min(1, (state.offhandSwingTimer || 0) / 0.28));
+      g.globalAlpha = 0.85 * a;
+      g.fillStyle = '#fde047';
+      g.fillRect(Math.round(state.x - 7), Math.round(py - 9), 3, 2);
+      g.fillStyle = '#fffbeb';
+      g.fillRect(Math.round(state.x - 6), Math.round(py - 9), 1, 1);
+    }
+    if ((state.dorsalSalvoRecoilTimer || 0) > 0) {
+      const a = Math.max(0, Math.min(1, (state.dorsalSalvoRecoilTimer || 0) / 0.34));
+      g.globalAlpha = 0.9 * a;
+      g.fillStyle = '#fbbf24';
+      g.fillRect(Math.round(state.x - 3), Math.round(py - 16), 6, 2);
+      g.fillStyle = '#fffbeb';
+      g.fillRect(Math.round(state.x - 1), Math.round(py - 16), 2, 1);
     }
     g.restore();
   }

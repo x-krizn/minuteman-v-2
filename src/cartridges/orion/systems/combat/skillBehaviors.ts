@@ -12,6 +12,7 @@ import {
   OrionState,
   WeaponDefinition,
 } from '../../types';
+import { inferVfxWeaponCategory } from '../render/tacticalVfxRenderer';
 import {
   getCombatAimVector,
   isTargetInDirectionalArc,
@@ -328,10 +329,23 @@ export function resolveSkillBehaviorProfile(
 
   // 5. Visual Trail & Hardpoint Style
   let visualStyle: ActionEffectStyle = 'slash';
-  if (payloadKind === 'omnidirectional_nova_whirlwind') {
+  if (
+    payloadKind === 'omnidirectional_nova_whirlwind' ||
+    text.includes('whirl') ||
+    text.includes('tempest') ||
+    text.includes('spin') ||
+    text.includes('full-rotation')
+  ) {
     visualStyle = arch.isMelee ? 'whirlwind' : 'shockwave';
-  } else if (payloadKind === 'mortar_meteor_lob' || displacementKind === 'heavy_shove') {
-    visualStyle = arch.isShield ? 'bash' : 'slam';
+  } else if (
+    payloadKind === 'mortar_meteor_lob' ||
+    displacementKind === 'heavy_shove' ||
+    text.includes('slam') ||
+    text.includes('guillotine') ||
+    text.includes('crush') ||
+    text.includes('downdraft')
+  ) {
+    visualStyle = arch.isShield && !text.includes('slam') ? 'bash' : 'slam';
   } else if (payloadKind === 'piercing_beam_lance') {
     visualStyle = 'thrust';
   } else if (payloadKind === 'arc_chain_lightning') {
@@ -340,11 +354,26 @@ export function resolveSkillBehaviorProfile(
     visualStyle = 'slash';
   } else if (displacementKind === 'hook_pull') {
     visualStyle = 'chop';
-  } else if (arch.isSpearOrPolearm || text.includes('thrust') || text.includes('impale') || text.includes('stab') || text.includes('peck')) {
+  } else if (
+    text.includes('thrust') ||
+    text.includes('impale') ||
+    text.includes('stab') ||
+    text.includes('skewer') ||
+    text.includes('peck') ||
+    text.includes('lunge')
+  ) {
+    visualStyle = 'thrust';
+  } else if (text.includes('bash') || text.includes('ram') || text.includes('shove')) {
+    visualStyle = 'bash';
+  } else if (text.includes('chop') || text.includes('hew') || text.includes('split')) {
+    visualStyle = slotIndex === 4 && text.includes('split') ? 'slam' : 'chop';
+  } else if (text.includes('slash') || text.includes('sweep') || text.includes('cleave')) {
+    visualStyle = 'slash';
+  } else if (arch.isSpearOrPolearm) {
     visualStyle = 'thrust';
   } else if (arch.isShield) {
     visualStyle = 'bash';
-  } else if (arch.isImpactOrAxe || text.includes('chop') || text.includes('hew') || text.includes('split')) {
+  } else if (arch.isImpactOrAxe) {
     visualStyle = slotIndex === 4 ? 'slam' : 'chop';
   } else if (!arch.isMeleeOrShield) {
     visualStyle = 'volley';
@@ -485,6 +514,9 @@ export function executeSpecializedSkillPayload(
       coreColor,
       life: 0.24,
       maxLife: 0.24,
+      weaponId: weapon?.id,
+      weaponCategory: inferVfxWeaponCategory({ weaponId: weapon?.id, trailStyle: 'thrust', damageType: skill.damageType }),
+      damageType: skill.damageType,
     });
 
     for (let i = 0; i < count; i++) {
@@ -510,6 +542,9 @@ export function executeSpecializedSkillPayload(
         lightRadius: 22,
         projectileWeight: 18,
         projectileSpeed: speed,
+        bonusSource: i > 0 ? 'mod' : undefined,
+        linkOriginX: i > 0 ? state.x : undefined,
+        linkOriginY: i > 0 ? state.y : undefined,
         onImpact: (ix, iy, iz, st) => {
           // Pin/snare effect on thrown javelin/axe impact
           for (const e of st.enemies) {
@@ -545,6 +580,9 @@ export function executeSpecializedSkillPayload(
       coreColor,
       life: 0.26,
       maxLife: 0.26,
+      weaponId: weapon?.id,
+      weaponCategory: inferVfxWeaponCategory({ weaponId: weapon?.id, trailStyle: 'slash', damageType: skill.damageType }),
+      damageType: skill.damageType,
     });
 
     for (let i = 0; i < count; i++) {
@@ -592,13 +630,16 @@ export function executeSpecializedSkillPayload(
             radius: 4.8,
             visualShape: 'chakram',
             pierceRemaining: 1,
-            color: coreColor,
-            trailColor: trailColor,
+            color: '#38bdf8',
+            trailColor: '#c084fc',
             lightRadius: 20,
             projectileWeight: 14,
             projectileSpeed: speed,
+            bonusSource: 'echo',
+            linkOriginX: ix,
+            linkOriginY: iy,
           });
-          ctx.spawnParticles(ix, iy, iz + 6, 6, trailColor, 'RETURN ARC!');
+          ctx.spawnParticles(ix, iy, iz + 6, 6, '#38bdf8', 'RETURN ARC!');
         },
       });
     }
@@ -626,6 +667,9 @@ export function executeSpecializedSkillPayload(
       coreColor: '#ffffff',
       life: 0.34,
       maxLife: 0.34,
+      weaponId: weapon?.id,
+      weaponCategory: inferVfxWeaponCategory({ weaponId: weapon?.id, trailStyle: 'thrust', damageType: skill.damageType }),
+      damageType: skill.damageType,
     });
 
     for (const e of state.enemies) {
@@ -713,6 +757,9 @@ export function executeSpecializedSkillPayload(
       coreColor: '#ffffff',
       life: 0.24,
       maxLife: 0.24,
+      weaponId: weapon?.id,
+      weaponCategory: inferVfxWeaponCategory({ weaponId: weapon?.id, trailStyle: 'claw_bite', damageType: skill.damageType }),
+      damageType: skill.damageType,
     });
 
     for (let i = 0; i < count; i++) {
@@ -739,6 +786,9 @@ export function executeSpecializedSkillPayload(
         lightRadius: 26,
         projectileWeight: 14,
         projectileSpeed: arcSpeed,
+        bonusSource: i > 0 ? 'echo' : undefined,
+        linkOriginX: i > 0 ? state.x : undefined,
+        linkOriginY: i > 0 ? state.y : undefined,
       });
     }
     ctx.spawnParticles(
@@ -770,6 +820,9 @@ export function executeSpecializedSkillPayload(
       coreColor,
       life: 0.26,
       maxLife: 0.26,
+      weaponId: weapon?.id,
+      weaponCategory: inferVfxWeaponCategory({ weaponId: weapon?.id, trailStyle: 'slash', damageType: skill.damageType }),
+      damageType: skill.damageType,
     });
 
     state.projectiles.push({
@@ -833,6 +886,9 @@ export function executeSpecializedSkillPayload(
       coreColor,
       life: 0.25,
       maxLife: 0.25,
+      weaponId: weapon?.id,
+      weaponCategory: inferVfxWeaponCategory({ weaponId: weapon?.id, trailStyle: 'shockwave', damageType: skill.damageType }),
+      damageType: skill.damageType,
     });
 
     for (let i = 0; i < count; i++) {
@@ -872,6 +928,9 @@ export function executeSpecializedSkillPayload(
             coreColor: '#fde047',
             life: 0.34,
             maxLife: 0.34,
+            weaponId: weapon?.id,
+            weaponCategory: inferVfxWeaponCategory({ weaponId: weapon?.id, trailStyle: 'shockwave', damageType: 'Blast' }),
+            damageType: 'Blast',
           });
           for (const e of st.enemies) {
             if (e.isSubmerged || (e.type === 'town_npc' && e.npcDisposition !== 'feral')) continue;

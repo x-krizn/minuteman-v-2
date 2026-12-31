@@ -26,7 +26,8 @@ import {
   getEffectiveMainGrip,
   getWeaponGemVisuals,
 } from '../database/progression';
-import { OrionDir, OrionGlidePhase, OrionState, TraitLine } from '../types';
+import { ActionEffectStyle, OrionDir, OrionGlidePhase, OrionState, TraitLine } from '../types';
+import { ActionPhase, computeMovePose25D } from './combat/actionChoreography';
 import {
   getBase64Image,
   getOutlinedSpriteCanvas,
@@ -879,6 +880,13 @@ export interface DrawCompositePlayerOptions {
   auxWeaponId?: string | null;
   /** Set `true` to suppress rendering the Main (Right), Side (Left), and Aux (Back) weapon hardpoints */
   hideWeaponMounts?: boolean;
+  /** Independent pose override for autonomous decoys and Phase Echo afterimages */
+  poseOverride?: {
+    phase: ActionPhase;
+    phasePct: number;
+    moveStyle: ActionEffectStyle;
+    isDecoy?: boolean;
+  };
 }
 
 /**
@@ -1792,7 +1800,10 @@ function resolveActiveWeaponMoveStyle(
   state: OrionState,
   mainDef: ReturnType<typeof getWeaponDefinition>,
   mainArch: ReturnType<typeof classifyWeaponCombatArchetype>
-): string {
+): ActionEffectStyle {
+  if (state.activeMoveStyle) {
+    return state.activeMoveStyle;
+  }
   const slot = state.activeSkillSlot;
   if (slot === 0 && mainDef?.moveset[0]?.comboSequence?.length) {
     const seq = mainDef.moveset[0].comboSequence;
@@ -2065,26 +2076,41 @@ export function drawPlayerWeaponMounts25D(
   const isSouth = cardinalDir === 'S';
   const isNS = isNorth || isSouth;
 
-  const isWindingUp = Boolean(
-    state.activeSkillSlot !== null && (state.skillTellTimer || 0) > 0
-  );
-  const isAttacking = Boolean(
-    options?.isAttacking ??
-      (state.activeSkillSlot !== null &&
-        (state.skillTellTimer || 0) <= 0 &&
-        (state.skillActionTimer || 0) > 0)
-  );
+  const poseOverride = options?.poseOverride;
+  const isWindingUp = poseOverride
+    ? poseOverride.phase === 'windup'
+    : Boolean(state.activeSkillSlot !== null && (state.skillTellTimer || 0) > 0);
+  const isAttacking = poseOverride
+    ? poseOverride.phase === 'attack' || poseOverride.phase === 'recovery'
+    : Boolean(
+        options?.isAttacking ??
+          (state.activeSkillSlot !== null &&
+            (state.skillTellTimer || 0) <= 0 &&
+            (state.skillActionTimer || 0) > 0)
+      );
   const windupMax = Math.max(0.05, state.skillTellMaxTimer || 0.14);
-  const windupPct = isWindingUp
-    ? Math.max(0, Math.min(1, 1 - (state.skillTellTimer || 0) / windupMax))
-    : 0;
+  const windupPct = poseOverride
+    ? poseOverride.phase === 'windup'
+      ? poseOverride.phasePct
+      : 0
+    : isWindingUp
+      ? Math.max(0, Math.min(1, 1 - (state.skillTellTimer || 0) / windupMax))
+      : 0;
   const actionMax = Math.max(0.08, state.skillActionMaxTimer || 0.22);
-  const actionElapsedPct = isAttacking
-    ? Math.max(0, Math.min(1, 1 - (state.skillActionTimer || 0) / actionMax))
-    : 0;
+  const actionElapsedPct = poseOverride
+    ? poseOverride.phase === 'attack'
+      ? poseOverride.phasePct * 0.7
+      : poseOverride.phase === 'recovery'
+        ? 0.7 + poseOverride.phasePct * 0.3
+        : 0
+    : isAttacking
+      ? Math.max(0, Math.min(1, 1 - (state.skillActionTimer || 0) / actionMax))
+      : 0;
   const isFollowThrough = isAttacking && actionElapsedPct > 0.6;
   const recoveryLerp = isFollowThrough ? 1 - (actionElapsedPct - 0.6) / 0.4 : 1.0;
-  const isGuarding = Boolean(state.isHoldingBlock || (state.blockTimer || 0) > 0);
+  const isGuarding = poseOverride?.isDecoy
+    ? false
+    : Boolean(state.isHoldingBlock || (state.blockTimer || 0) > 0);
 
   // 1. AUX (BACK — slot3, or dorsal Launcher equipped in slot2 / slot1):
   //    - Launchers/Carriers always render on the dorsal back mount even when equipped in Main (`slot1`), Side (`slot2`), or Aux (`slot3`).
@@ -2118,12 +2144,18 @@ export function drawPlayerWeaponMounts25D(
       isAuxActive &&
       (state.activeActionId === 'weapon_slot2_skill4' ||
         state.activeActionId === 'weapon_slot2_skill5');
+    const isDorsalSalvoKick = !poseOverride?.isDecoy && (state.dorsalSalvoRecoilTimer || 0) > 0;
+    const dorsalKickPct = isDorsalSalvoKick
+      ? Math.max(0, Math.min(1, (state.dorsalSalvoRecoilTimer || 0) / 0.34))
+      : 0;
     const auxRecoilY =
-      isFiringAux && isAttacking
-        ? -1.4 * recoveryLerp
-        : isFiringAux && isWindingUp
-          ? 0.6 * windupPct
-          : 0;
+      isDorsalSalvoKick
+        ? -2.0 * dorsalKickPct
+        : isFiringAux && isAttacking
+          ? -1.4 * recoveryLerp
+          : isFiringAux && isWindingUp
+            ? 0.6 * windupPct
+            : 0;
 
     const bx = isNorth
       ? cx
@@ -2260,6 +2292,32 @@ export function drawPlayerWeaponMounts25D(
       let sideLateralSweepX = 0;
       let sideDynamicScaleXMult = 1.0;
 
+      const isTwinLinkOffhandActive =
+        !poseOverride?.isDecoy && (state.offhandSwingTimer || 0) > 0;
+      const offhandElapsedPct = isTwinLinkOffhandActive
+        ? Math.max(0, Math.min(1, 1 - (state.offhandSwingTimer || 0) / 0.28))
+        : 0;
+      const sideActiveStyle: ActionEffectStyle =
+        isTwinLinkOffhandActive && state.offhandSwingStyle
+          ? state.offhandSwingStyle
+          : poseOverride?.moveStyle ||
+            state.activeMoveStyle ||
+            (sideIsShield ? 'bash' : sideIsBolter ? 'volley' : 'slash');
+      const sidePhase: ActionPhase = isTwinLinkOffhandActive
+        ? 'attack'
+        : isWindingUp
+          ? 'windup'
+          : isAttacking
+            ? 'attack'
+            : 'idle';
+      const sidePhasePct = isTwinLinkOffhandActive
+        ? offhandElapsedPct
+        : isWindingUp
+          ? windupPct
+          : isAttacking
+            ? actionElapsedPct
+            : 0;
+
       if (isGuarding) {
         // Active Shield / Weapon Guard: project forward and raise into high ward stance
         sideThrustOffset = sideIsShield ? 2.6 : 1.8;
@@ -2268,33 +2326,34 @@ export function drawPlayerWeaponMounts25D(
         if (isSouth && sideIsShield) {
           sideLateralSweepX = 1.6;
         }
-      } else if (isWindingUp) {
-        if (sideIsMelee && isOddComboStep) {
-          sideSwingRot = -0.48 * windupPct;
-          sideThrustOffset = -1.2 * windupPct;
-          if (isNS) {
-            sideLateralSweepX = -1.6 * windupPct;
-          }
-        } else if (sideIsShield && state.activeSkillSlot !== null && state.activeSkillSlot >= 1) {
-          sideThrustOffset = -1.4 * windupPct;
-        }
-      } else if (isAttacking) {
-        if (sideIsMelee && (isOddComboStep || (state.activeSkillSlot || 0) >= 1)) {
-          sideSwingRot = 0.68 * recoveryLerp;
-          sideThrustOffset = 3.2 * recoveryLerp;
-          if (isNS) {
-            // Cross-body N/S off-hand slash sweeps toward centerline with perspective compression
-            sideLateralSweepX = 3.0 * recoveryLerp;
-            sideDynamicScaleXMult = 0.88;
-          }
-        } else if (sideIsShield && (state.activeSkillSlot || 0) >= 1) {
-          sideThrustOffset = 3.8 * recoveryLerp;
-          if (isNS) {
-            sideLateralSweepX = 2.0 * recoveryLerp;
-          }
-        } else if (sideIsBolter) {
-          sideThrustOffset = -1.4 * recoveryLerp;
-        }
+      } else if (
+        isTwinLinkOffhandActive ||
+        (sideIsMelee && (isOddComboStep || (state.activeSkillSlot || 0) >= 1)) ||
+        (sideIsShield && (state.activeSkillSlot || 0) >= 1)
+      ) {
+        const sidePose = computeMovePose25D({
+          style: sideActiveStyle,
+          phase: sidePhase,
+          phasePct: sidePhasePct,
+          swingParity: isOddComboStep ? -1 : 1,
+          cardinalDir,
+          role: 'side',
+        });
+        sideThrustOffset = sidePose.thrustOffset;
+        sideLiftY = sidePose.slamDropY;
+        sideSwingRot = sidePose.swingRot;
+        sideLateralSweepX = sidePose.lateralSweepX;
+        sideDynamicScaleXMult = sidePose.scaleXMult;
+      } else if (isAttacking && sideIsBolter) {
+        const bolterPose = computeMovePose25D({
+          style: 'volley',
+          phase: 'attack',
+          phasePct: actionElapsedPct,
+          swingParity: 1,
+          cardinalDir,
+          role: 'side',
+        });
+        sideThrustOffset = bolterPose.thrustOffset;
       }
 
       const baseLx = isEast
@@ -2368,7 +2427,8 @@ export function drawPlayerWeaponMounts25D(
     const mainIsMelee = mainDef?.equipmentRole === 'melee';
     const isBow = mainArch.isBow;
     const isRanged = mainDef?.equipmentRole === 'ranged' || mainArch.isQuiverOrBandolier;
-    const activeStyle = resolveActiveWeaponMoveStyle(state, mainDef, mainArch);
+    const activeStyle =
+      poseOverride?.moveStyle || resolveActiveWeaponMoveStyle(state, mainDef, mainArch);
     const swingParity = ((state.meleeComboStep || state.ammo) % 2 === 0) ? 1 : -1;
 
     const mainBaseProj = resolveClassBaseProjection25D(
@@ -2387,107 +2447,45 @@ export function drawPlayerWeaponMounts25D(
           )
         : 0;
 
-    // Style-Specific 3-Phase Keyframes (Windup -> Active Strike -> Follow-Through)
-    // Includes dedicated N/S lateral sweep and dynamic foreshortening so N/S swings sweep across the facing axis
+    // Style-Specific 3-Phase Keyframes (Windup -> Explosive Snap -> Overshoot/Hold -> Follow-Through)
     let thrustOffset = 0;
     let swingRot = 0;
     let slamDropY = 0;
     let lateralSweepX = 0;
     let dynamicScaleXMult = 1.0;
     let dynamicScaleYMult = 1.0;
+    let windupGlintReady = isWindingUp && windupPct > 0.55;
 
-    if (isBow && state.isChargingBow) {
+    if (!poseOverride?.isDecoy && isBow && state.isChargingBow) {
       thrustOffset = 1.6 + bowChargePct * 1.2;
       swingRot = isNS ? 0.08 * bowChargePct : -0.18 * bowChargePct;
       slamDropY = -0.8 * bowChargePct;
       if (isNS) {
         dynamicScaleXMult = 1 - bowChargePct * 0.1;
       }
-    } else if (isWindingUp) {
-      if (activeStyle === 'thrust') {
-        thrustOffset = -2.8 * windupPct;
-        if (isNS) {
-          // Align shaft along the N/S thrust line on windup
-          swingRot = (isSouth ? 0.22 : -0.22) * windupPct;
-          dynamicScaleXMult = 1 - 0.12 * windupPct;
-        }
-      } else if (activeStyle === 'slam') {
-        swingRot = -0.78 * windupPct;
-        slamDropY = -3.2 * windupPct;
-        if (isNS) {
-          lateralSweepX = -1.2 * windupPct;
-          dynamicScaleYMult = 1 + 0.08 * windupPct;
-        }
-      } else if (activeStyle === 'chop') {
-        swingRot = -0.66 * windupPct;
-        slamDropY = -2.0 * windupPct;
-        thrustOffset = -1.0 * windupPct;
-        if (isNS) {
-          lateralSweepX = 1.4 * windupPct;
-        }
-      } else if (activeStyle === 'whirlwind') {
-        swingRot = -swingParity * 0.85 * windupPct;
-      } else if (activeStyle === 'bash') {
-        thrustOffset = -1.8 * windupPct;
-      } else if (isRanged) {
-        thrustOffset = 1.0 * windupPct;
-      } else {
-        // 'slash': Wind up outward before sweeping across the facing plane
-        swingRot = -swingParity * 0.56 * windupPct;
-        thrustOffset = -1.2 * windupPct;
-        if (isNS) {
-          lateralSweepX = swingParity * 2.0 * windupPct;
-        }
-      }
-    } else if (isAttacking) {
-      if (activeStyle === 'thrust') {
-        thrustOffset = 6.2 * recoveryLerp;
-        if (isNS) {
-          // Point blade/spear straight along the South (+Y) or North (-Y) vector with shaft foreshortening
-          swingRot = (isSouth ? 0.34 : -0.3) * recoveryLerp;
-          lateralSweepX = -1.2 * recoveryLerp;
-          dynamicScaleXMult = 1 - 0.16 * recoveryLerp;
-        }
-      } else if (activeStyle === 'slam') {
-        swingRot = 0.84 * recoveryLerp;
-        slamDropY = (isNorth ? -2.8 : 3.4) * recoveryLerp;
-        thrustOffset = 2.6 * recoveryLerp;
-        if (isNS) {
-          lateralSweepX = -1.8 * recoveryLerp;
-          dynamicScaleXMult = 1 - 0.18 * recoveryLerp;
-        }
-      } else if (activeStyle === 'chop') {
-        swingRot = 0.74 * recoveryLerp;
-        slamDropY = (isNorth ? -2.2 : 2.4) * recoveryLerp;
-        thrustOffset = 2.8 * recoveryLerp;
-        if (isNS) {
-          lateralSweepX = -2.2 * recoveryLerp;
-          dynamicScaleXMult = 1 - 0.15 * recoveryLerp;
-        }
-      } else if (activeStyle === 'whirlwind') {
-        swingRot = swingParity * actionElapsedPct * Math.PI * 2;
-        thrustOffset = 2.5 * recoveryLerp;
-        if (isNS) {
-          lateralSweepX = Math.cos(actionElapsedPct * Math.PI * 2) * 3.2;
-          dynamicScaleXMult = 0.78 + 0.22 * Math.abs(Math.cos(actionElapsedPct * Math.PI * 2));
-        }
-      } else if (activeStyle === 'bash') {
-        thrustOffset = 4.4 * recoveryLerp;
-        if (isNS) {
-          lateralSweepX = -1.5 * recoveryLerp;
-        }
-      } else if (isRanged) {
-        thrustOffset = -2.2 * recoveryLerp;
-        swingRot = isNS ? 0.08 * recoveryLerp : -0.14 * recoveryLerp;
-      } else {
-        // 'slash': Sweep horizontally across the South/North facing arc with apex perspective compression
-        swingRot = swingParity * 0.78 * recoveryLerp;
-        thrustOffset = 3.2 * recoveryLerp;
-        if (isNS) {
-          lateralSweepX = -swingParity * 3.8 * recoveryLerp;
-          dynamicScaleXMult = 1 - 0.14 * recoveryLerp;
-        }
-      }
+      windupGlintReady = bowChargePct >= 0.72;
+    } else if (isWindingUp || isAttacking) {
+      const mainPhase: ActionPhase = isWindingUp ? 'windup' : 'attack';
+      const mainPhasePct = isWindingUp ? windupPct : actionElapsedPct;
+      const effectiveStyle: ActionEffectStyle =
+        isRanged && activeStyle !== 'bash' && activeStyle !== 'slam' && activeStyle !== 'thrust' && activeStyle !== 'shockwave'
+          ? 'volley'
+          : activeStyle;
+      const mainPose = computeMovePose25D({
+        style: effectiveStyle,
+        phase: mainPhase,
+        phasePct: mainPhasePct,
+        swingParity: swingParity as 1 | -1,
+        cardinalDir,
+        role: 'main',
+      });
+      thrustOffset = mainPose.thrustOffset;
+      swingRot = mainPose.swingRot;
+      slamDropY = mainPose.slamDropY;
+      lateralSweepX = mainPose.lateralSweepX;
+      dynamicScaleXMult = mainPose.scaleXMult;
+      dynamicScaleYMult = mainPose.scaleYMult;
+      windupGlintReady = mainPose.windupGlintReady;
     }
 
     const baseRx = isEast
@@ -2544,8 +2542,8 @@ export function drawPlayerWeaponMounts25D(
       trailColor: mainDef?.bladeTrailColor,
     });
 
-    // Subtle 2px windup glint at the projected weapon head/tip on final windup frames
-    if (isWindingUp && windupPct > 0.55) {
+    // Subtle 2px windup glint at the projected weapon head/tip calibrated per move type
+    if (windupGlintReady) {
       const tipGlintX = Math.round(rx + mainProj.aimCos * 5.0);
       const tipGlintY = Math.round(ry + mainProj.aimSin * 5.0);
       g.save();
@@ -2665,24 +2663,33 @@ export function drawCompositePlayerMech(
 
   const isWindingUp =
     !options?.hideWeaponMounts &&
-    state.activeSkillSlot !== null &&
-    (state.skillTellTimer || 0) > 0;
+    (options?.poseOverride
+      ? options.poseOverride.phase === 'windup'
+      : state.activeSkillSlot !== null && (state.skillTellTimer || 0) > 0);
   const isStriking =
     !options?.hideWeaponMounts &&
-    state.activeSkillSlot !== null &&
-    (state.skillTellTimer || 0) <= 0 &&
-    (state.skillActionTimer || 0) > 0;
+    (options?.poseOverride
+      ? options.poseOverride.phase === 'attack'
+      : state.activeSkillSlot !== null &&
+        (state.skillTellTimer || 0) <= 0 &&
+        (state.skillActionTimer || 0) > 0);
 
   const activeFrameCol: 0 | 1 | 2 | 3 =
     options?.overrideFrame !== undefined
       ? options.overrideFrame
-      : state.isBoosterDashing || state.isContinuousBoosting
-        ? 3
-        : isWindingUp
+      : options?.poseOverride?.isDecoy
+        ? isWindingUp
           ? 1
           : isStriking
             ? 2
-            : (state.glideFrame ?? 0);
+            : 0
+        : state.isBoosterDashing || state.isContinuousBoosting
+          ? 3
+          : isWindingUp
+            ? 1
+            : isStriking
+              ? 2
+              : (state.glideFrame ?? 0);
 
   const platingSlice = resolvePartLayerSlice(
     'plating',

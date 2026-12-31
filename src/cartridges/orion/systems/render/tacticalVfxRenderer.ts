@@ -14,6 +14,11 @@ import {
   ProjectileVisualShape,
   VfxWeaponCategory,
 } from '../../types';
+import {
+  getBonusSourcePalette,
+  resolveAuthoritativeTrailStyle,
+  shouldUseRangedReleaseGraphic,
+} from '../combat/actionChoreography';
 
 /**
  * Resolved visual signature for a weapon category × damage type combination under Tactical VFX mode.
@@ -540,6 +545,7 @@ function drawTacticalTrail(
     isEnemy: trail.isEnemy,
   });
   const prof = resolveTacticalVfxProfile(wpnCat, dmgType, trail.color, trail.coreColor);
+  const resolvedStyle = resolveAuthoritativeTrailStyle(trail.style, prof.trailArchetype);
 
   const cy = trail.y - trail.z * Z_SCALE - 6;
   const cos = Math.cos(trail.angle);
@@ -552,7 +558,7 @@ function drawTacticalTrail(
   g.lineJoin = 'miter';
 
   // 1. NEEDLE THRUST (Spears, rapiers, lances, piercing strikes)
-  if (style === 'thrust' || prof.trailArchetype === 'needle_thrust') {
+  if (resolvedStyle === 'thrust') {
     const reach = (trail.length || trail.radius || 36) * (0.78 + 0.22 * Math.min(1, progress * 3.5));
     const startDist = 3 + progress * 9;
     const sx = trail.x + cos * startDist;
@@ -610,8 +616,8 @@ function drawTacticalTrail(
   }
 
   // 2. SLAM / SHOCKWAVE / BLUNT IMPACT (Maces, hammers, artillery blasts)
-  if (style === 'slam' || style === 'shockwave' || prof.trailArchetype === 'shock_ticks' || prof.trailArchetype === 'blast_frag') {
-    const isDirectSlam = style === 'slam';
+  if (resolvedStyle === 'slam' || resolvedStyle === 'shockwave') {
+    const isDirectSlam = resolvedStyle === 'slam';
     const offset = isDirectSlam ? (trail.length ?? 14) : 0;
     const maxR = Math.min(34, trail.width || trail.radius || (isDirectSlam ? 18 : 26));
     const impactR = maxR * (0.36 + Math.pow(progress, 0.5) * 0.64);
@@ -668,7 +674,7 @@ function drawTacticalTrail(
   }
 
   // 3. SHIELD BASH / DEFLECTION BRACE
-  if (style === 'bash' || prof.trailArchetype === 'shield_brace') {
+  if (resolvedStyle === 'bash') {
     const r = (trail.radius || 20) * (0.72 + progress * 0.22);
     const halfSpan = Math.min(18, (trail.width || 16) * 0.48);
     const bx = trail.x + cos * (r * 0.72);
@@ -697,8 +703,8 @@ function drawTacticalTrail(
     return;
   }
 
-  // 4. WHIP / KHOPESH / SCYTHE SLENDER RIBBON
-  if (prof.trailArchetype === 'whip_ribbon') {
+  // 4. WHIP / KHOPESH / SCYTHE SLENDER RIBBON (only on slash moves so chops/slams keep distinct geometry)
+  if (resolvedStyle === 'slash' && prof.trailArchetype === 'whip_ribbon') {
     const span = Math.max(0.5, trail.arcSpan || 1.65);
     const r = Math.max(12, trail.radius || 24);
     const sweep = trail.flipDir ? -span : span;
@@ -730,7 +736,7 @@ function drawTacticalTrail(
   }
 
   // 5. NATURAL CLAW RAKE (3 thin parallel scratches)
-  if (style === 'claw_bite' || prof.trailArchetype === 'claw_rake') {
+  if (resolvedStyle === 'claw_bite') {
     const r = Math.max(10, Math.min(22, trail.radius || 16));
     const span = Math.min(1.4, Math.max(0.65, trail.arcSpan || 1.0));
     const sAng = trail.angle - span * 0.5;
@@ -745,13 +751,17 @@ function drawTacticalTrail(
   }
 
   // 6. BLADE / AXE / CASTER / FIREARM / BOW (razor crescent smears & focused release ticks)
+  const isChop = resolvedStyle === 'chop';
   const r = Math.max(12, trail.radius || 22);
-  const rawSpan = style === 'whirlwind' ? Math.PI * 1.92 : Math.max(0.55, trail.arcSpan || 1.35);
+  const rawSpan =
+    resolvedStyle === 'whirlwind'
+      ? Math.PI * 1.92
+      : Math.max(0.55, trail.arcSpan || (isChop ? 1.12 : 1.35));
   const dir = trail.flipDir ? -1 : 1;
   const startAng = trail.angle - (rawSpan * 0.5) * dir;
   const endAng = trail.angle + (rawSpan * 0.5) * dir;
 
-  if (prof.trailArchetype === 'muzzle_flash' || prof.trailArchetype === 'bow_release') {
+  if (shouldUseRangedReleaseGraphic(resolvedStyle, prof.trailArchetype)) {
     const mx = trail.x + cos * 7;
     const my = cy + sin * 7;
     const len = (prof.trailArchetype === 'muzzle_flash' ? 6.2 : 4.2) * (1 - progress * 0.45);
@@ -778,7 +788,7 @@ function drawTacticalTrail(
   }
 
   // Translucent dark edge backing for readability on bright tiles (thin, never cartoonish)
-  const arcThickness = (prof.trailArchetype === 'heavy_cleave' ? 2.1 : 1.35) * (1 - progress * 0.42);
+  const arcThickness = (isChop ? 2.45 : prof.trailArchetype === 'heavy_cleave' ? 2.1 : 1.3) * (1 - progress * 0.42);
   g.globalAlpha = snapAlpha * 0.36;
   g.fillStyle = prof.shadowTint;
   fillThinCrescentArc(g, trail.x, cy, r - 0.3, startAng, endAng, arcThickness + 0.65, 16);
@@ -787,6 +797,30 @@ function drawTacticalTrail(
   g.globalAlpha = snapAlpha * 0.88;
   g.fillStyle = prof.primaryColor;
   fillThinCrescentArc(g, trail.x, cy, r, startAng, endAng, arcThickness, 16);
+
+  // Steep downward cleave wedge + ground-bite spark accent to separate CHOP from horizontal SLASH
+  if (isChop) {
+    const chopTipX = trail.x + Math.cos(endAng) * r;
+    const chopTipY = cy + Math.sin(endAng) * r;
+    const dropTopY = chopTipY - 10 * (1 - progress * 0.45);
+    g.globalAlpha = snapAlpha * 0.82;
+    g.strokeStyle = prof.coreColor;
+    g.lineWidth = 0.75;
+    g.beginPath();
+    g.moveTo(chopTipX - dir * 3.5, dropTopY);
+    g.lineTo(chopTipX, chopTipY + 2.5);
+    g.stroke();
+
+    // Small V-shaped ground bite spark where the chop arrests
+    g.globalAlpha = snapAlpha * 0.9;
+    g.strokeStyle = prof.sparkColor;
+    g.lineWidth = 0.52;
+    g.beginPath();
+    g.moveTo(chopTipX - 3.0, chopTipY + 1.0);
+    g.lineTo(chopTipX, chopTipY + 3.0);
+    g.lineTo(chopTipX + 3.0, chopTipY + 1.0);
+    g.stroke();
+  }
 
   // Razor-thin leading glint edge
   g.globalCompositeOperation = 'lighter';
@@ -1296,7 +1330,22 @@ export function drawTacticalProjectilesAndTrails(
       ) {
         continue;
       }
-      drawTacticalTrail(g, trail, state);
+      const bonusPal = getBonusSourcePalette(trail.bonusSource);
+      if (bonusPal) {
+        g.save();
+        g.globalAlpha *= bonusPal.alphaMult;
+        if (trail.bonusSource === 'echo' || trail.bonusSource === 'decoy') {
+          g.setLineDash([3, 2]);
+        }
+        drawTacticalTrail(
+          g,
+          { ...trail, color: bonusPal.primary, coreColor: bonusPal.core },
+          state
+        );
+        g.restore();
+      } else {
+        drawTacticalTrail(g, trail, state);
+      }
     }
   }
 
@@ -1313,7 +1362,39 @@ export function drawTacticalProjectilesAndTrails(
     ) {
       continue;
     }
-    drawTacticalProjectile(g, p, state);
+    const bonusPal = getBonusSourcePalette(p.bonusSource);
+    if (bonusPal) {
+      if (
+        p.linkOriginX !== undefined &&
+        p.linkOriginY !== undefined &&
+        p.initialLife &&
+        p.life / p.initialLife > 0.58
+      ) {
+        const a = Math.max(0, Math.min(0.38, ((p.life / p.initialLife) - 0.58) / 0.42 * 0.38));
+        g.save();
+        g.strokeStyle = bonusPal.glow;
+        g.lineWidth = p.bonusSource === 'twin_link' ? 1.0 : 0.75;
+        g.globalAlpha = a;
+        if (p.bonusSource === 'echo' || p.bonusSource === 'decoy') {
+          g.setLineDash([2, 2]);
+        }
+        g.beginPath();
+        g.moveTo(p.linkOriginX, p.linkOriginY - p.z * Z_SCALE);
+        g.lineTo(p.x, p.y - p.z * Z_SCALE);
+        g.stroke();
+        g.restore();
+      }
+      g.save();
+      g.globalAlpha *= bonusPal.alphaMult;
+      drawTacticalProjectile(
+        g,
+        { ...p, color: bonusPal.primary, trailColor: bonusPal.glow },
+        state
+      );
+      g.restore();
+    } else {
+      drawTacticalProjectile(g, p, state);
+    }
   }
 }
 

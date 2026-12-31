@@ -17,6 +17,11 @@ import {
   inferVfxWeaponCategory,
   resolveTacticalVfxProfile,
 } from './tacticalVfxRenderer';
+import {
+  getBonusSourcePalette,
+  resolveAuthoritativeTrailStyle,
+  shouldUseRangedReleaseGraphic,
+} from '../combat/actionChoreography';
 
 // ─── METAL SLUG / SNK WARM-INDUSTRIAL PALETTE ─────────────────────────────────
 const RM_FLASH = '#fff7d6';
@@ -420,6 +425,7 @@ function drawRetroModernTrail(
     isEnemy: trail.isEnemy,
   });
   const prof = resolveTacticalVfxProfile(wpnCat, dmgType, trail.color, trail.coreColor);
+  const resolvedStyle = resolveAuthoritativeTrailStyle(trail.style, prof.trailArchetype);
 
   const cy = trail.y - trail.z * Z_SCALE - 6;
   const cos = Math.cos(trail.angle);
@@ -430,24 +436,27 @@ function drawRetroModernTrail(
 
   g.save();
 
-  // 1. MULTI-FRAME EXPLOSIONS (Slam, Shockwave, Blunt Impact, Launcher Blast)
-  if (
-    style === 'slam' ||
-    style === 'shockwave' ||
-    prof.trailArchetype === 'shock_ticks' ||
-    prof.trailArchetype === 'blast_frag'
-  ) {
-    const offset = style === 'slam' ? (trail.length ?? 13) : 0;
+  // 1. MULTI-FRAME EXPLOSIONS (Slam with overhead drop streak vs radial Shockwave)
+  if (resolvedStyle === 'slam' || resolvedStyle === 'shockwave') {
+    const isDirectSlam = resolvedStyle === 'slam';
+    const offset = isDirectSlam ? (trail.length ?? 13) : 0;
     const maxR = Math.min(34, trail.width || trail.radius || 22);
     const ix = trail.x + cos * offset;
     const iy = trail.y + sin * offset - trail.z * Z_SCALE;
+    if (isDirectSlam && frame4 <= 1) {
+      // Crisp integer downward plunge line distinguishing melee SLAM from radial SHOCKWAVE
+      const topY = iy - (frame4 === 0 ? 14 : 9);
+      plotBresenhamLine(g, ix - 1, topY, ix - 1, iy - 1, RM_OUTLINE);
+      plotBresenhamLine(g, ix, topY, ix, iy - 1, frame4 === 0 ? RM_FLASH : RM_YELLOW);
+      plotBresenhamLine(g, ix + 1, topY + 2, ix + 1, iy - 1, RM_ORANGE);
+    }
     drawRetroModernExplosion(g, ix, iy, maxR, progress, seed);
     g.restore();
     return;
   }
 
   // 2. SPEAR / NEEDLE THRUST (crisp integer lance + V-barbs + 4-pt puncture star)
-  if (style === 'thrust' || prof.trailArchetype === 'needle_thrust') {
+  if (resolvedStyle === 'thrust') {
     const reach = (trail.length || trail.radius || 32) * (0.76 + frame4 * 0.08);
     const startDist = 4 + frame4 * 3;
     const sx = trail.x + cos * startDist;
@@ -471,7 +480,7 @@ function drawRetroModernTrail(
   }
 
   // 3. SHIELD BASH (integer chevron brace + deflection sparks)
-  if (style === 'bash' || prof.trailArchetype === 'shield_brace') {
+  if (resolvedStyle === 'bash') {
     const r = (trail.radius || 18) * (0.75 + frame4 * 0.07);
     const halfSpan = Math.min(14, (trail.width || 14) * 0.48);
     const bx = trail.x + cos * (r * 0.72);
@@ -503,7 +512,7 @@ function drawRetroModernTrail(
   }
 
   // 4. FIREARM MUZZLE STAR + SMOKE PUFF + FLYING BRASS CASING
-  if (prof.trailArchetype === 'muzzle_flash') {
+  if (shouldUseRangedReleaseGraphic(resolvedStyle, prof.trailArchetype) && prof.trailArchetype === 'muzzle_flash') {
     const mx = trail.x + cos * 8;
     const my = cy + sin * 8;
     if (frame4 === 0) {
@@ -526,7 +535,7 @@ function drawRetroModernTrail(
   }
 
   // 5. BOW RELEASE (crisp taut chevron & slip pixels)
-  if (prof.trailArchetype === 'bow_release') {
+  if (shouldUseRangedReleaseGraphic(resolvedStyle, prof.trailArchetype) && prof.trailArchetype === 'bow_release') {
     const mx = trail.x + cos * 7;
     const my = cy + sin * 7;
     plotBresenhamLine(g, mx - cos * 1 + px * 3, my - sin * 1 + py * 3, mx + cos * 2, my + sin * 2, RM_STEEL_HI, frame4 >= 2 ? 1 : 0, 0);
@@ -536,7 +545,7 @@ function drawRetroModernTrail(
   }
 
   // 6. NATURAL CLAW RAKE (3 parallel integer pixel scratches)
-  if (style === 'claw_bite' || prof.trailArchetype === 'claw_rake') {
+  if (resolvedStyle === 'claw_bite') {
     const r = Math.max(10, Math.min(20, trail.radius || 15));
     const span = Math.min(1.4, Math.max(0.65, trail.arcSpan || 1.0));
     const sAng = trail.angle - span * 0.5;
@@ -559,17 +568,35 @@ function drawRetroModernTrail(
     return;
   }
 
-  // 7. BLADE / AXE / WHIP / CASTER DITHERED CRESCENT SMEAR
+  // 7. BLADE / AXE / WHIP / CASTER DITHERED CRESCENT SMEAR (chop vs slash differentiated)
+  const isChop = resolvedStyle === 'chop';
   const r = Math.max(12, trail.radius || 22);
-  const rawSpan = style === 'whirlwind' ? Math.PI * 1.9 : Math.max(0.6, trail.arcSpan || 1.35);
+  const rawSpan =
+    resolvedStyle === 'whirlwind'
+      ? Math.PI * 1.9
+      : Math.max(0.6, trail.arcSpan || (isChop ? 1.15 : 1.35));
   const dir = trail.flipDir ? -1 : 1;
   const startAng = trail.angle - rawSpan * 0.5 * dir;
   const endAng = trail.angle + rawSpan * 0.5 * dir;
-  const thickness = prof.trailArchetype === 'heavy_cleave' ? 3.2 : prof.trailArchetype === 'whip_ribbon' ? 1.5 : 2.3;
+  const thickness = isChop
+    ? 3.4
+    : prof.trailArchetype === 'heavy_cleave'
+      ? 3.2
+      : prof.trailArchetype === 'whip_ribbon'
+        ? 1.5
+        : 2.3;
   const leadColor = frame4 === 0 ? RM_FLASH : prof.coreColor;
-  const bodyColor = prof.trailArchetype === 'heavy_cleave' ? RM_ORANGE : prof.primaryColor;
+  const bodyColor = isChop || prof.trailArchetype === 'heavy_cleave' ? RM_ORANGE : prof.primaryColor;
 
   plotDitheredCrescentArc(g, trail.x, cy, r, startAng, endAng, thickness, leadColor, bodyColor, frame4);
+
+  // Downward cleave drop-line & ground chip spark for CHOP
+  if (isChop && frame4 <= 2) {
+    const tipX = trail.x + Math.cos(endAng) * r;
+    const tipY = cy + Math.sin(endAng) * r;
+    plotBresenhamLine(g, tipX - dir * 3, tipY - 9, tipX, tipY + 2, frame4 === 0 ? RM_FLASH : RM_YELLOW, frame4 >= 2 ? 1 : 0, 0);
+    plotBresenhamLine(g, tipX - 2, tipY + 1, tipX + 2, tipY + 1, RM_ORANGE, frame4 >= 2 ? 1 : 0, 0);
+  }
 
   // Subtle tip star spark on early frames
   if (frame4 <= 1) {
@@ -821,7 +848,22 @@ export function drawRetroModernProjectilesAndTrails(
       ) {
         continue;
       }
-      drawRetroModernTrail(g, trail, state);
+      const bonusPal = getBonusSourcePalette(trail.bonusSource);
+      if (bonusPal) {
+        g.save();
+        g.globalAlpha *= bonusPal.alphaMult;
+        if (trail.bonusSource === 'echo' || trail.bonusSource === 'decoy') {
+          g.setLineDash([2, 2]);
+        }
+        drawRetroModernTrail(
+          g,
+          { ...trail, color: bonusPal.primary, coreColor: bonusPal.core },
+          state
+        );
+        g.restore();
+      } else {
+        drawRetroModernTrail(g, trail, state);
+      }
     }
   }
 
@@ -838,7 +880,39 @@ export function drawRetroModernProjectilesAndTrails(
     ) {
       continue;
     }
-    drawRetroModernProjectile(g, p, state);
+    const bonusPal = getBonusSourcePalette(p.bonusSource);
+    if (bonusPal) {
+      if (
+        p.linkOriginX !== undefined &&
+        p.linkOriginY !== undefined &&
+        p.initialLife &&
+        p.life / p.initialLife > 0.58
+      ) {
+        const a = Math.max(0, Math.min(0.5, ((p.life / p.initialLife) - 0.58) / 0.42 * 0.5));
+        g.save();
+        g.strokeStyle = bonusPal.glow;
+        g.lineWidth = 1;
+        g.globalAlpha = a;
+        if (p.bonusSource === 'echo' || p.bonusSource === 'decoy') {
+          g.setLineDash([2, 2]);
+        }
+        g.beginPath();
+        g.moveTo(Math.round(p.linkOriginX), Math.round(p.linkOriginY - p.z * Z_SCALE));
+        g.lineTo(Math.round(p.x), Math.round(p.y - p.z * Z_SCALE));
+        g.stroke();
+        g.restore();
+      }
+      g.save();
+      g.globalAlpha *= bonusPal.alphaMult;
+      drawRetroModernProjectile(
+        g,
+        { ...p, color: bonusPal.primary, trailColor: bonusPal.glow },
+        state
+      );
+      g.restore();
+    } else {
+      drawRetroModernProjectile(g, p, state);
+    }
   }
 }
 

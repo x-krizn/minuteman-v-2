@@ -4,6 +4,7 @@
  */
 
 import type {
+  ActionEffectStyle,
   BladeTrailEffect,
   InertiaModifiers,
   InertiaOutcomeBand,
@@ -215,6 +216,8 @@ export interface OrionState {
   activeSkillSlot: number | null;
   activeActionId?: string | null;
   activeSkillCooldownKey?: string | null;
+  /** Authoritative move style (`slash`, `chop`, `thrust`, `slam`, `bash`, etc.) for the active attack/skill */
+  activeMoveStyle?: ActionEffectStyle | null;
   skillTellTimer: number;
   /** Initial tell duration of the active skill/attack (for normalized multi-frame windup animation) */
   skillTellMaxTimer?: number;
@@ -306,7 +309,7 @@ export interface OrionState {
   shieldCrashCooldownTimer?: number;
   /** Enemy IDs already struck during the active dash (`1×` per target per dash for `Dash Strike`/`Shield Bash`) */
   dashHitTargetIds?: number[];
-  /** Active `Juxtaposition` / `Juxtaposed` decoys spawned by `Backstep` (`f2`, T3/T4) */
+  /** Active `Juxtaposition` / `Juxtaposed` & `Refractive Afterimage` decoys */
   mobilityDecoys?: Array<{
     id: number;
     x: number;
@@ -319,9 +322,40 @@ export interface OrionState {
     canAttack: boolean;
     attackCd: number;
     facingAngle: number;
+    /** Authoritative move style of the decoy's last/active weapon strike */
+    moveStyle?: import('./combat').ActionEffectStyle;
+    /** Active attack animation countdown (`attackAnimDuration` -> `0`) driving decoy windup/snap/recovery */
+    attackAnimTimer?: number;
+    /** Total duration of the decoy's current attack animation cycle */
+    attackAnimDuration?: number;
+    /** True when the decoy's equipped Main Hand weapon fires projectiles rather than melee arcs */
+    weaponIsRanged?: boolean;
+    /** Optional tag distinguishing `juxtaposition` vs `afterimage` explosive decoys */
+    decoyKind?: 'juxtaposition' | 'afterimage';
   }>;
   /** Monotonic counter for assigning unique `mobilityDecoys` IDs */
   nextMobilityDecoyId?: number;
+  /** Shot counter driving `Spectral Volley` (every 3rd ranged/caster shot splits into 2 echo projectiles) */
+  spectralVolleyShotCount?: number;
+  /** Internal cooldown (`2.5s`) for `Sidearm Twin-Link` synchronized off-hand assist strikes */
+  sidearmTwinLinkCd?: number;
+  /** Internal cooldown (`10s`) for `Radiant Barrage` concurrent dorsal micro-salvos on Action 5 */
+  radiantBarrageCd?: number;
+  /** Brief countdown animating the off-hand weapon on dual-wield / twin-link companion strikes */
+  offhandSwingTimer?: number;
+  /** Active move style used by the off-hand companion swing animation */
+  offhandSwingStyle?: import('./combat').ActionEffectStyle;
+  /** Brief countdown kicking the dorsal auxiliary launcher on `Radiant Barrage` micro-salvos */
+  dorsalSalvoRecoilTimer?: number;
+  /** Brief fading afterimage left behind on `Phase Echo` return teleports */
+  phaseEchoGhost?: {
+    x: number;
+    y: number;
+    z: number;
+    facingAngle: number;
+    life: number;
+    maxLife: number;
+  } | null;
   /** True when `Siege Shielding` (`c1`, T4) is actively mitigating incoming damage */
   siegeShieldingActive?: boolean;
   /** True when `Siege Dampening` (`c2`, T4) `96px` `-30%` slow field is active */

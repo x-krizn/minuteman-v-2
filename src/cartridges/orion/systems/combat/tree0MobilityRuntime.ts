@@ -5,18 +5,23 @@
 
 import { TILE_SIZE } from '../../constants';
 import {
+  classifyWeaponCombatArchetype,
   getWeaponDefinition,
   isPhysicalShieldEquipment,
+  resolveRangedBasicShotProfile,
 } from '../../database/equipment/weapons';
 import {
   computePlayerLoadMetrics,
   normalizeCanonicalFeatId,
 } from '../../database/progression';
 import {
+  ActionEffectStyle,
   OrionCombatContext,
   OrionState,
+  ProjectileVisualShape,
 } from '../../types';
 import { applyDamageToLayers } from './damageSystem';
+import { inferVfxWeaponCategory } from '../render/tacticalVfxRenderer';
 
 export const WAKE_AURA_RADIUS_PX = 84;
 export const SIEGE_DAMPENING_RADIUS_PX = 96;
@@ -219,6 +224,67 @@ export function getEquippedShieldBlockValue(state: OrionState): number {
   return best > 0 ? best : 18;
 }
 
+export interface DecoyWeaponAttackProfile {
+  moveStyle: ActionEffectStyle;
+  isRanged: boolean;
+  rangePx: number;
+  arcSpan: number;
+  radius: number;
+  length?: number;
+  width?: number;
+  visualShape?: ProjectileVisualShape;
+  projSpeed?: number;
+}
+
+/**
+ * Resolves a decoy's weapon attack silhouette and range directly from the pilot's equipped
+ * Main Hand weapon so melee decoys match thrust/chop/slam/bash/slash and ranged decoys fire projectiles.
+ */
+export function resolveDecoyWeaponAttackProfile(
+  weaponId: string
+): DecoyWeaponAttackProfile {
+  const def = weaponId ? getWeaponDefinition(weaponId) : undefined;
+  const arch = classifyWeaponCombatArchetype(def, weaponId);
+  if (!arch.isMeleeOrShield) {
+    const shotProfile = resolveRangedBasicShotProfile(
+      weaponId,
+      arch.category,
+      arch.functionalType,
+      arch.weightClass
+    );
+    return {
+      moveStyle: 'volley',
+      isRanged: true,
+      rangePx: 112,
+      arcSpan: shotProfile.muzzleArcSpan,
+      radius: shotProfile.muzzleRadius,
+      visualShape: shotProfile.visualShape,
+      projSpeed: Math.max(120, Math.round(128 * shotProfile.speedMult)),
+    };
+  }
+  const comboStyle = def?.moveset?.[0]?.comboSequence?.[0]?.style;
+  let moveStyle: ActionEffectStyle = comboStyle || 'slash';
+  if (!comboStyle) {
+    if (arch.isSpearOrPolearm || arch.isLanceOrPike) moveStyle = 'thrust';
+    else if (arch.isShield) moveStyle = 'bash';
+    else if (arch.isBluntOrStaff) moveStyle = 'slam';
+    else if (arch.isImpactOrAxe) moveStyle = 'chop';
+  }
+  if (moveStyle === 'thrust') {
+    return { moveStyle, isRanged: false, rangePx: 48, arcSpan: Math.PI * 0.25, radius: 26, length: 30, width: 10 };
+  }
+  if (moveStyle === 'slam') {
+    return { moveStyle, isRanged: false, rangePx: 44, arcSpan: Math.PI * 1.1, radius: 22, length: 18, width: 18 };
+  }
+  if (moveStyle === 'bash') {
+    return { moveStyle, isRanged: false, rangePx: 40, arcSpan: Math.PI * 0.72, radius: 18, width: 16 };
+  }
+  if (moveStyle === 'chop') {
+    return { moveStyle, isRanged: false, rangePx: 42, arcSpan: Math.PI * 0.68, radius: 24, width: 13 };
+  }
+  return { moveStyle, isRanged: false, rangePx: 42, arcSpan: Math.PI * 0.62, radius: 23, width: 11 };
+}
+
 /**
  * Spawns a `Juxtaposition` (`0.f2`) or `Juxtaposed` (`0.f2+`) decoy at `(x, y)`.
  */
@@ -238,6 +304,8 @@ export function spawnMobilityDecoy(
   state.nextMobilityDecoyId = id + 1;
   const maxHp = Math.max(30, Math.round((state.frame.maxIntegrity || 100) * (upgraded ? 0.45 : 0.6)));
   const duration = upgraded ? JUXTAPOSED_DURATION_SEC : JUXTAPOSITION_DURATION_SEC;
+  const mainWpnId = state.equipmentSlots?.slot1 || state.equippedWeapons[0] || '';
+  const profile = resolveDecoyWeaponAttackProfile(mainWpnId);
   decoys.push({
     id,
     x,
@@ -248,8 +316,13 @@ export function spawnMobilityDecoy(
     remainingSec: duration,
     maxDurationSec: duration,
     canAttack: upgraded,
-    attackCd: upgraded ? 0.55 : 999,
+    attackCd: upgraded ? 0.45 : 999,
     facingAngle: Math.atan2(state.faceY || 1, state.faceX || 0),
+    moveStyle: profile.moveStyle,
+    attackAnimTimer: 0,
+    attackAnimDuration: 0.34,
+    weaponIsRanged: profile.isRanged,
+    decoyKind: 'juxtaposition',
   });
   state.mobilityDecoys = decoys;
   ctx?.spawnParticles(
@@ -260,6 +333,48 @@ export function spawnMobilityDecoy(
     upgraded ? '#f472b6' : '#c084fc',
     upgraded ? `DECOY ${decoys.length}/${maxAllowed}` : 'JUXTAPOSITION DECOY'
   );
+}
+
+/**
+ * Spawns a brief `Refractive Afterimage Decoy` (`4.B2 void_strike`, `2.5s`) that draws fire
+ * and detonates for Wave damage when expiring or destroyed.
+ */
+export function spawnAfterimageDecoy(
+  state: OrionState,
+  x: number,
+  y: number,
+  ctx?: OrionCombatContext
+): void {
+  const decoys = state.mobilityDecoys || [];
+  const existingAfterimages = decoys.filter((d) => d.decoyKind === 'afterimage');
+  if (existingAfterimages.length >= 1) {
+    const idx = decoys.indexOf(existingAfterimages[0]);
+    if (idx >= 0) decoys.splice(idx, 1);
+  }
+  const id = state.nextMobilityDecoyId || 1;
+  state.nextMobilityDecoyId = id + 1;
+  const mainWpnId = state.equipmentSlots?.slot1 || state.equippedWeapons[0] || '';
+  const profile = resolveDecoyWeaponAttackProfile(mainWpnId);
+  decoys.push({
+    id,
+    x,
+    y,
+    z: state.z || 0,
+    hp: 32,
+    maxHp: 32,
+    remainingSec: 2.5,
+    maxDurationSec: 2.5,
+    canAttack: false,
+    attackCd: 999,
+    facingAngle: Math.atan2(state.faceY || 1, state.faceX || 0),
+    moveStyle: profile.moveStyle,
+    attackAnimTimer: 0,
+    attackAnimDuration: 0.34,
+    weaponIsRanged: profile.isRanged,
+    decoyKind: 'afterimage',
+  });
+  state.mobilityDecoys = decoys;
+  ctx?.spawnParticles(x, y, (state.z || 0) + 10, 7, '#c084fc', 'AFTERIMAGE DECOY');
 }
 
 /**
@@ -279,7 +394,7 @@ export function despawnAllMobilityDecoys(
       d.y,
       d.z + 8,
       5,
-      '#94a3b8',
+      '#c084fc',
       reasonLabel || 'DECOY COLLAPSED'
     );
   }
@@ -334,23 +449,62 @@ export function updateMobilityDecoys(
   const mainDef = mainWpnId ? getWeaponDefinition(mainWpnId) : undefined;
   const mainBaseDmg = mainDef?.moveset?.[0]?.damage ?? 16;
   const mainDmgType = mainDef?.moveset?.[0]?.damageType ?? 'Impact';
-  const mainRange =
-    mainDef?.equipmentRole === 'ranged' || mainDef?.equipmentRole === 'catalyst'
-      ? 76
-      : 42;
+  const decoyProfile = resolveDecoyWeaponAttackProfile(mainWpnId);
   const decoyAttackDmg = Math.max(2, Math.round(mainBaseDmg * 0.5));
 
   const survivors: typeof decoys = [];
   for (const d of decoys) {
-    if (d.hp <= 0) continue;
+    if ((d.attackAnimTimer || 0) > 0) {
+      d.attackAnimTimer = Math.max(0, (d.attackAnimTimer || 0) - dt);
+    }
+    const isExpired = d.hp <= 0 || d.remainingSec - dt <= 0;
     d.remainingSec -= dt;
-    if (d.remainingSec <= 0) continue;
+    if (isExpired) {
+      if (d.decoyKind === 'afterimage') {
+        state.bladeTrails = state.bladeTrails || [];
+        state.bladeTrails.push({
+          x: d.x,
+          y: d.y,
+          z: d.z,
+          angle: 0,
+          arcSpan: Math.PI * 2,
+          radius: 34,
+          innerRadius: 6,
+          style: 'shockwave',
+          color: '#f472b6',
+          coreColor: '#e0f2fe',
+          life: 0.28,
+          maxLife: 0.28,
+          bonusSource: 'decoy',
+          damageType: 'Wave',
+        });
+        for (const e of state.enemies) {
+          if (e.frame.integrity <= 0 || e.isSubmerged) continue;
+          if (e.type === 'town_npc' && e.npcDisposition !== 'feral') continue;
+          if (Math.hypot(e.x - d.x, e.y - d.y) <= 34) {
+            applyDamageToLayers(
+              e.shields,
+              e.armor,
+              e.frame,
+              Math.max(8, Math.round(mainBaseDmg * 0.65)),
+              'Wave',
+              (cnt, col) => ctx?.spawnParticles(e.x, e.y, e.z + 8, cnt, col, 'DECOY WAVE')
+            );
+            e.hurt = Math.max(e.hurt || 0, 0.14);
+          }
+        }
+        ctx?.spawnParticles(d.x, d.y, d.z + 8, 9, '#f472b6', 'DECOY BURST');
+      } else {
+        ctx?.spawnParticles(d.x, d.y, d.z + 8, 5, '#c084fc', '');
+      }
+      continue;
+    }
 
     if (d.canAttack) {
       d.attackCd -= dt;
       if (d.attackCd <= 0) {
         let bestEnemy = undefined;
-        let bestDist = mainRange;
+        let bestDist = decoyProfile.rangePx;
         for (const e of state.enemies) {
           if (e.frame.integrity <= 0 || e.isSubmerged) continue;
           if (e.type === 'town_npc' && e.npcDisposition !== 'feral') continue;
@@ -381,38 +535,100 @@ export function updateMobilityDecoys(
           d.attackCd = 0.85;
           const ang = Math.atan2(bestEnemy.y - d.y, bestEnemy.x - d.x);
           d.facingAngle = ang;
-          applyDamageToLayers(
-            bestEnemy.shields,
-            bestEnemy.armor,
-            bestEnemy.frame,
-            decoyAttackDmg,
-            mainDmgType,
-            (cnt, col) =>
-              ctx?.spawnParticles(
-                bestEnemy.x,
-                bestEnemy.y,
-                bestEnemy.z + 8,
-                cnt,
-                col,
-                `DECOY ${decoyAttackDmg}`
-              )
-          );
-          bestEnemy.hurt = Math.max(bestEnemy.hurt || 0, 0.08);
+          d.moveStyle = decoyProfile.moveStyle;
+          d.weaponIsRanged = decoyProfile.isRanged;
+          d.attackAnimDuration = decoyProfile.isRanged ? 0.24 : 0.34;
+          d.attackAnimTimer = d.attackAnimDuration;
+
           state.bladeTrails = state.bladeTrails || [];
-          state.bladeTrails.push({
-            x: d.x,
-            y: d.y,
-            z: d.z,
-            angle: ang,
-            arcSpan: Math.PI * 0.55,
-            radius: Math.min(24, Math.max(14, bestDist)),
-            width: 6,
-            style: 'slash',
-            color: '#f472b6',
-            coreColor: '#ffffff',
-            life: 0.14,
-            maxLife: 0.14,
+          const wpnCat = inferVfxWeaponCategory({
+            weaponId: mainWpnId,
+            trailStyle: decoyProfile.moveStyle,
+            damageType: mainDmgType,
           });
+
+          if (decoyProfile.isRanged) {
+            const projSpd = decoyProfile.projSpeed || 132;
+            state.bladeTrails.push({
+              x: d.x,
+              y: d.y,
+              z: d.z,
+              angle: ang,
+              arcSpan: decoyProfile.arcSpan,
+              radius: decoyProfile.radius,
+              style: 'volley',
+              color: '#f472b6',
+              coreColor: '#fdf2f8',
+              life: 0.16,
+              maxLife: 0.16,
+              weaponId: mainWpnId,
+              weaponCategory: wpnCat,
+              damageType: mainDmgType,
+              bonusSource: 'decoy',
+            });
+            state.projectiles.push({
+              x: d.x + Math.cos(ang) * 8,
+              y: d.y + Math.sin(ang) * 8,
+              z: d.z + 6,
+              vx: Math.cos(ang) * projSpd,
+              vy: Math.sin(ang) * projSpd,
+              vz: 0,
+              damage: decoyAttackDmg,
+              damageType: mainDmgType,
+              isPlayer: true,
+              life: 0.9,
+              initialLife: 0.9,
+              radius: 3.4,
+              visualShape: decoyProfile.visualShape || 'bolt',
+              color: '#f472b6',
+              trailColor: '#c084fc',
+              lightRadius: 16,
+              projectileWeight: 8,
+              projectileSpeed: projSpd,
+              weaponId: mainWpnId,
+              weaponCategory: wpnCat,
+              bonusSource: 'decoy',
+              linkOriginX: d.x,
+              linkOriginY: d.y,
+            });
+          } else {
+            applyDamageToLayers(
+              bestEnemy.shields,
+              bestEnemy.armor,
+              bestEnemy.frame,
+              decoyAttackDmg,
+              mainDmgType,
+              (cnt, col) =>
+                ctx?.spawnParticles(
+                  bestEnemy.x,
+                  bestEnemy.y,
+                  bestEnemy.z + 8,
+                  cnt,
+                  col,
+                  `DECOY ${decoyAttackDmg}`
+                )
+            );
+            bestEnemy.hurt = Math.max(bestEnemy.hurt || 0, 0.08);
+            state.bladeTrails.push({
+              x: d.x,
+              y: d.y,
+              z: d.z,
+              angle: ang,
+              arcSpan: decoyProfile.arcSpan,
+              radius: Math.min(decoyProfile.radius, Math.max(15, bestDist)),
+              length: decoyProfile.length,
+              width: decoyProfile.width,
+              style: decoyProfile.moveStyle,
+              color: '#f472b6',
+              coreColor: '#fdf2f8',
+              life: 0.18,
+              maxLife: 0.18,
+              weaponId: mainWpnId,
+              weaponCategory: wpnCat,
+              damageType: mainDmgType,
+              bonusSource: 'decoy',
+            });
+          }
         } else {
           d.attackCd = 0.2;
         }

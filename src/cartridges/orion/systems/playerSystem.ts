@@ -72,6 +72,7 @@ import {
   SHIELD_CRASH_COOLDOWN_SEC,
   SHIELD_CRASH_STUN_SEC,
   SIEGE_DAMPENING_UPKEEP_EPS,
+  spawnAfterimageDecoy,
   spawnMobilityDecoy,
   updateMobilityDecoys,
   WAKE_FIELD_UPKEEP_EPS,
@@ -4578,6 +4579,24 @@ export function updatePlayerSystem(
       state.phaseEchoOrigin = null;
     }
   }
+  if ((state.sidearmTwinLinkCd || 0) > 0) {
+    state.sidearmTwinLinkCd = Math.max(0, (state.sidearmTwinLinkCd || 0) - dt);
+  }
+  if ((state.radiantBarrageCd || 0) > 0) {
+    state.radiantBarrageCd = Math.max(0, (state.radiantBarrageCd || 0) - dt);
+  }
+  if ((state.offhandSwingTimer || 0) > 0) {
+    state.offhandSwingTimer = Math.max(0, (state.offhandSwingTimer || 0) - dt);
+  }
+  if ((state.dorsalSalvoRecoilTimer || 0) > 0) {
+    state.dorsalSalvoRecoilTimer = Math.max(0, (state.dorsalSalvoRecoilTimer || 0) - dt);
+  }
+  if (state.phaseEchoGhost) {
+    state.phaseEchoGhost.life = Math.max(0, state.phaseEchoGhost.life - dt);
+    if (state.phaseEchoGhost.life <= 0) {
+      state.phaseEchoGhost = null;
+    }
+  }
   if ((state.darkMatterConcealmentTimer || 0) > 0) {
     if (gates.loadPenalty.loadBracket === 'overloaded' || gates.loadPenalty.stealthBroken) {
       state.darkMatterConcealmentTimer = 0;
@@ -4980,6 +4999,14 @@ export function updatePlayerSystem(
         state.bHoldTimer = 0;
         const echoOrigin = state.phaseEchoOrigin;
         state.phaseEchoOrigin = null;
+        state.phaseEchoGhost = {
+          x: state.x,
+          y: state.y,
+          z: state.z || 0,
+          facingAngle: Math.atan2(state.faceY || 1, state.faceX || 0),
+          life: 0.45,
+          maxLife: 0.45,
+        };
         state.x = echoOrigin.x;
         state.y = echoOrigin.y;
         state.vx = 0;
@@ -5152,6 +5179,9 @@ export function updatePlayerSystem(
         // Line F (`Juxtaposition` / `Juxtaposed`): Spawn decoy at departure origin before moving
         if (hasJuxtaposition || hasJuxtaposed) {
           spawnMobilityDecoy(state, state.x, state.y, hasJuxtaposed, combatCtx);
+        } else if (equipped.includes('void_strike')) {
+          // 4.B2 Refractive Afterimage Decoy: dashing/blinking projects a 2.5s explosive holographic decoy
+          spawnAfterimageDecoy(state, state.x, state.y, combatCtx);
         }
 
         if (isStealthMode) {

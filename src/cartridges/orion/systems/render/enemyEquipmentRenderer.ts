@@ -25,6 +25,11 @@ import {
   WeaponDefinition,
 } from '../../types';
 import {
+  ActionPhase,
+  computeMovePose25D,
+  resolveEnemyManeuverMoveStyle,
+} from '../combat/actionChoreography';
+import {
   finalizeHardpointProjection25D,
   isRenderableWeaponMount,
   resolveClassBaseProjection25D,
@@ -667,25 +672,62 @@ export function drawEnemyEquipmentMounts25D(
       let sideRot = 0;
       let sideLateralX = 0;
 
+      const enemySideStyle = resolveEnemyManeuverMoveStyle(mId, {
+        isSpearOrPolearm: arch.isSpearOrPolearm,
+        isShield,
+        isBluntOrStaff: arch.isBluntOrStaff,
+        isImpactOrAxe: arch.isImpactOrAxe,
+        isMelee,
+        isRanged: isRanged || isBow,
+      });
+      const sidePhase: ActionPhase = isWindup
+        ? 'windup'
+        : isAttack
+          ? 'attack'
+          : isRecovery
+            ? 'recovery'
+            : 'idle';
+      const sidePhasePct = isWindup ? windupPct : isAttack ? attackPct : isRecovery ? 0.45 : 0;
+
       if (isShield && (isGuarding || isShieldCharge)) {
-        sideThrust = isShieldCharge && isAttack ? 4.5 * recoveryLerp : 2.8;
-        sideLiftY = -1.6;
-        sideRot = isNS ? -0.12 : isWest ? 0.18 : -0.18;
+        if (isShieldCharge && (isWindup || isAttack)) {
+          const chargePose = computeMovePose25D({
+            style: 'bash',
+            phase: sidePhase,
+            phasePct: sidePhasePct,
+            swingParity: 1,
+            cardinalDir,
+            role: 'enemy_side',
+          });
+          sideThrust = chargePose.thrustOffset;
+          sideLiftY = -1.2 + chargePose.slamDropY;
+          sideRot = chargePose.swingRot;
+          sideLateralX = chargePose.lateralSweepX;
+        } else {
+          sideThrust = 2.8;
+          sideLiftY = -1.6;
+          sideRot = isNS ? -0.12 : isWest ? 0.18 : -0.18;
+        }
         if (isSouth) {
-          sideLateralX = geom.halfW * 0.42;
+          sideLateralX += geom.halfW * 0.42;
         }
       } else if (isBow && isBowAttack) {
         sideThrust = isWindup ? 2.6 + windupPct * 2.0 : 3.2 * recoveryLerp;
         sideLiftY = -1.2;
         sideRot = isWindup ? -0.15 * windupPct : 0.12 * recoveryLerp;
-      } else if (isWindup) {
-        sideThrust = isShield ? -1.0 * windupPct : -0.9 * windupPct;
-        sideRot = isMelee ? -0.25 * windupPct : 0;
-      } else if (isAttack) {
-        sideThrust = isMelee || isRanged ? 2.4 * recoveryLerp : 1.0 * recoveryLerp;
-        sideRot = isMelee ? 0.42 * recoveryLerp : 0;
-      } else if (isRecovery) {
-        sideLiftY = 1.4;
+      } else if (sidePhase !== 'idle') {
+        const sPose = computeMovePose25D({
+          style: isMelee || isShield ? enemySideStyle : 'volley',
+          phase: sidePhase,
+          phasePct: sidePhasePct,
+          swingParity: -1,
+          cardinalDir,
+          role: 'enemy_side',
+        });
+        sideThrust = sPose.thrustOffset;
+        sideLiftY = sPose.slamDropY;
+        sideRot = sPose.swingRot;
+        sideLateralX = sPose.lateralSweepX;
       }
 
       const baseLx = isEast
@@ -766,39 +808,37 @@ export function drawEnemyEquipmentMounts25D(
     let mainRot = 0;
     let mainLateralX = 0;
 
-    if (isWindup && !isBowAttack && !isAuxVolley) {
-      if (arch.isSpearOrPolearm || mId === 'execution_lunge' || mId === 'counter_lunge') {
-        // Coil spear/lance back before forward thrust
-        mainThrust = -2.2 * windupPct;
-        mainLiftY = -1.2 * windupPct;
-        mainRot = -0.22 * windupPct;
-      } else if (isMelee) {
-        // Raise melee weapon high for readable overhead/cleave telegraph
-        mainThrust = -1.4 * windupPct;
-        mainLiftY = -3.4 * windupPct;
-        mainRot = -0.68 * windupPct;
-      } else {
-        // Ranged caster charge-up
-        mainThrust = 1.4 * windupPct;
-        mainLiftY = -1.2 * windupPct;
-      }
-    } else if (isAttack && !isBowAttack && !isAuxVolley) {
-      if (arch.isSpearOrPolearm || mId === 'execution_lunge' || mId === 'counter_lunge') {
-        mainThrust = 5.2 * recoveryLerp;
-        mainRot = 0.14 * recoveryLerp;
-      } else if (isMelee) {
-        mainThrust = 3.8 * recoveryLerp;
-        mainLiftY = 1.8 * recoveryLerp;
-        mainRot = 0.85 * recoveryLerp;
-        if (isNS) {
-          mainLateralX = -2.6 * recoveryLerp;
-        }
-      } else {
-        mainThrust = -1.2 * recoveryLerp;
-      }
-    } else if (isRecovery) {
-      mainLiftY = 1.8;
-      mainRot = 0.24;
+    const enemyMainStyle = resolveEnemyManeuverMoveStyle(mId, {
+      isSpearOrPolearm: arch.isSpearOrPolearm,
+      isShield,
+      isBluntOrStaff: arch.isBluntOrStaff,
+      isImpactOrAxe: arch.isImpactOrAxe,
+      isMelee,
+      isRanged: isRanged || isBow,
+    });
+    const mainPhase: ActionPhase =
+      isWindup && !isBowAttack && !isAuxVolley
+        ? 'windup'
+        : isAttack && !isBowAttack && !isAuxVolley
+          ? 'attack'
+          : isRecovery
+            ? 'recovery'
+            : 'idle';
+    const mainPhasePct = isWindup ? windupPct : isAttack ? attackPct : isRecovery ? 0.45 : 0;
+
+    if (mainPhase !== 'idle') {
+      const mPose = computeMovePose25D({
+        style: isMelee || isShield ? enemyMainStyle : 'volley',
+        phase: mainPhase,
+        phasePct: mainPhasePct,
+        swingParity: e.id % 2 === 0 ? 1 : -1,
+        cardinalDir,
+        role: 'enemy_main',
+      });
+      mainThrust = mPose.thrustOffset;
+      mainLiftY = mPose.slamDropY;
+      mainRot = mPose.swingRot;
+      mainLateralX = mPose.lateralSweepX;
     }
 
     const baseRx = isEast

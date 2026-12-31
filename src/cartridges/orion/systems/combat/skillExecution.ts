@@ -55,6 +55,9 @@ import {
   ShieldState,
   WeaponStanceType,
 } from '../../types';
+import { inferVfxWeaponCategory } from '../render/tacticalVfxRenderer';
+import { getActionHitFeelSpec } from './actionChoreography';
+import { spawnAfterimageDecoy } from './tree0MobilityRuntime';
 import {
   computeMeleeImpulse,
   computeMomentumFraction,
@@ -757,6 +760,12 @@ function executeBoundCatalogAction(
   state.activeSkillSlot = 4;
   state.activeActionId = actionId;
   state.activeSkillCooldownKey = actionId;
+  state.activeMoveStyle =
+    actionId === 'mod_legs_seismic_stomp'
+      ? 'slam'
+      : actionId === 'mod_arms_shock_grapple'
+        ? 'thrust'
+        : 'shockwave';
   state.skillTellTimer = Math.max(0.08, (desc.tellDurationSec || 0.14) * tellScale);
   state.skillTellMaxTimer = state.skillTellTimer;
   state.skillActionTimer = Math.max(0.22, (desc.actionDurationSec || 0.28) * tellScale);
@@ -1087,6 +1096,10 @@ export function executeActionPayload(
       ? resolveSkillBehaviorProfile(weapon, resolvedActionDef, desc.weaponSkillSlot)
       : null;
 
+  if (activeSkillProfile?.visualStyle) {
+    state.activeMoveStyle = activeSkillProfile.visualStyle;
+  }
+
   let skillHitGrantedBonus = false;
   const applyHitToEnemy = (
     e: (typeof state.enemies)[number],
@@ -1170,13 +1183,19 @@ export function executeActionPayload(
         : activeSkillProfile?.displacementKind === 'heavy_shove'
           ? Math.max(14, Math.round(Math.abs(knockbackDist) * 1.5))
           : knockbackDist;
+    const hitFeelSpec = getActionHitFeelSpec(
+      activeSkillProfile?.visualStyle || state.activeMoveStyle || 'slash'
+    );
     const scaleMult = Math.max(
       0.75,
       Math.min(1.6, stunSec / 0.45 + Math.abs(effectiveKbDist) * 0.03)
     );
     const impulseJ =
       computeMeleeImpulse(
-        weaponInertiaSpec.attackWeight * scaleMult * (hitEval.quality === 'sweet' ? 1.2 : 1.0),
+        weaponInertiaSpec.attackWeight *
+          scaleMult *
+          hitFeelSpec.impulseScale *
+          (hitEval.quality === 'sweet' ? 1.2 : 1.0),
         weaponInertiaSpec.attackSpeed,
         playerInertiaProf.totalBaseWeight,
         attackerMu,
@@ -1220,25 +1239,39 @@ export function executeActionPayload(
     if (hasZeroHitStop) {
       state.hitstopTimer = 0;
     } else {
-      state.hitstopTimer = Math.max(
-        state.hitstopTimer || 0,
-        Math.max(0.026, inertiaRes.hitstopSec + hitEval.extraHitstopSec)
-      );
+      const styledSkillHitstop =
+        Math.max(0.026, inertiaRes.hitstopSec + hitEval.extraHitstopSec) *
+        hitFeelSpec.hitstopScale;
+      state.hitstopTimer = Math.max(state.hitstopTimer || 0, styledSkillHitstop);
     }
 
-    // Directional high-velocity impact shrapnel, friction sparks, and crimson spatter cone along strike vector
+    // Directional high-velocity impact shrapnel, friction sparks, and crimson spatter tuned to move style
     const impactAngle = Math.atan2(impDy, impDx);
-    for (let s = 0; s < 5; s++) {
-      const spreadAng = impactAngle + (Math.random() - 0.5) * 0.85;
-      const spd = 55 + Math.random() * 68;
+    const sparkCount = hitFeelSpec.sparkPattern === 'ground_burst' ? 7 : 5;
+    for (let s = 0; s < sparkCount; s++) {
+      let spreadAng = impactAngle + (Math.random() - 0.5) * 0.85;
+      let spd = 55 + Math.random() * 68;
+      let vz = 18 + Math.random() * 26;
+      if (hitFeelSpec.sparkPattern === 'tangential') {
+        spreadAng = impactAngle + (s % 2 === 0 ? 0.95 : -0.95) + (Math.random() - 0.5) * 0.45;
+      } else if (hitFeelSpec.sparkPattern === 'ground_burst') {
+        spreadAng = (s / sparkCount) * Math.PI * 2 + Math.random() * 0.35;
+        vz = 28 + Math.random() * 32;
+        spd = 42 + Math.random() * 52;
+      } else if (hitFeelSpec.sparkPattern === 'forward_cone') {
+        spreadAng = impactAngle + (Math.random() - 0.5) * 0.42;
+        spd = 72 + Math.random() * 72;
+      } else if (hitFeelSpec.sparkPattern === 'radial') {
+        spreadAng = (s / sparkCount) * Math.PI * 2 + impactAngle;
+      }
       const spLife = 0.16 + Math.random() * 0.12;
       state.particles.push({
         x: e.x - impDx * 3,
         y: e.y - impDy * 3,
-        z: e.z + 8,
+        z: hitFeelSpec.sparkPattern === 'ground_burst' ? e.z + 2 : e.z + 8,
         vx: Math.cos(spreadAng) * spd,
         vy: Math.sin(spreadAng) * spd,
-        vz: 18 + Math.random() * 26,
+        vz,
         life: spLife,
         maxLife: spLife,
         color: s % 2 === 0 ? '#f59e0b' : '#991b1b',
@@ -1453,6 +1486,8 @@ export function executeActionPayload(
     const slot = desc.weaponSkillSlot;
     const action = resolvedActionDef;
     state.bladeTrails = state.bladeTrails || [];
+    const weaponTrailStartIdx = state.bladeTrails.length;
+    try {
 
     if (slot === 4 && specMods.heatVentOnAction5 > 0) {
       state.heat = Math.max(0, state.heat - specMods.heatVentOnAction5);
@@ -1530,6 +1565,13 @@ export function executeActionPayload(
         coreColor,
         life: 0.34,
         maxLife: 0.34,
+        weaponId: currentWeaponId,
+        weaponCategory: inferVfxWeaponCategory({
+          weaponId: currentWeaponId,
+          trailStyle: activeSkillProfile.visualStyle,
+          damageType: action.damageType || weapon?.primaryDamageType || 'Wave',
+        }),
+        damageType: action.damageType || weapon?.primaryDamageType || 'Wave',
       });
       for (const e of state.enemies) {
         if (e.isSubmerged || (e.type === 'town_npc' && e.npcDisposition !== 'feral')) continue;
@@ -1679,6 +1721,9 @@ export function executeActionPayload(
         );
         soundSystem.playExplosion();
       } else if (isBladeWeapon || isDaggerWeapon) {
+        const bladeStyle = activeSkillProfile?.visualStyle || 'thrust';
+        const isThrustMove = bladeStyle === 'thrust';
+        state.activeMoveStyle = bladeStyle;
         state.isBoosterDashing = true;
         state.boosterTimer = isDaggerWeapon ? 0.16 : 0.14;
         state.boosterDirX = aim.dx;
@@ -1689,20 +1734,36 @@ export function executeActionPayload(
           y: state.y,
           z: state.z,
           angle: aimAngle,
-          arcSpan: Math.PI * 0.3,
-          radius: thrustLen,
-          length: thrustLen,
-          width: 11,
-          style: 'thrust',
+          arcSpan: isThrustMove ? Math.PI * 0.3 : bladeStyle === 'chop' ? Math.PI * 0.72 : Math.PI * 0.85,
+          radius: isThrustMove ? thrustLen : isDaggerWeapon ? 26 : 32,
+          length: isThrustMove ? thrustLen : bladeStyle === 'slam' ? 16 : undefined,
+          width: isThrustMove ? 11 : bladeStyle === 'chop' || bladeStyle === 'slam' ? 16 : 13,
+          style: bladeStyle,
           color: trailColor,
           coreColor,
-          life: 0.25,
-          maxLife: 0.25,
+          life: 0.26,
+          maxLife: 0.26,
+          weaponId: currentWeaponId,
+          weaponCategory: inferVfxWeaponCategory({
+            weaponId: currentWeaponId,
+            trailStyle: bladeStyle,
+            damageType: action.damageType || weapon?.primaryDamageType || 'Pierce',
+          }),
+          damageType: action.damageType || weapon?.primaryDamageType || 'Pierce',
         });
         for (const e of state.enemies) {
           if (e.isSubmerged || (e.type === 'town_npc' && e.npcDisposition !== 'feral')) continue;
-          if (isTargetInThrustCorridor(state.x, state.y, aimAngle, thrustLen, 12, e.x, e.y)) {
-            applyHitToEnemy(e, action.damage, action.damageType || 'Pierce', 0.55, 6);
+          const isHit = isThrustMove
+            ? isTargetInThrustCorridor(state.x, state.y, aimAngle, thrustLen, 12, e.x, e.y)
+            : isTargetInDirectionalArc(state.x, state.y, aimAngle, 34, Math.PI * 0.9, e.x, e.y);
+          if (isHit) {
+            applyHitToEnemy(
+              e,
+              action.damage,
+              action.damageType || (isThrustMove ? 'Pierce' : 'Wave'),
+              0.55,
+              6
+            );
           }
         }
         ctx.spawnParticles(
@@ -2954,6 +3015,23 @@ export function executeActionPayload(
       }
       return;
     }
+    } finally {
+      for (let i = weaponTrailStartIdx; i < state.bladeTrails.length; i++) {
+        const t = state.bladeTrails[i];
+        if (!t) continue;
+        if (!t.weaponId && currentWeaponId) t.weaponId = currentWeaponId;
+        if (!t.weaponCategory && (t.weaponId || currentWeaponId)) {
+          t.weaponCategory = inferVfxWeaponCategory({
+            weaponId: t.weaponId || currentWeaponId,
+            trailStyle: t.style,
+            damageType: t.damageType || action.damageType || weapon?.primaryDamageType,
+          });
+        }
+        if (!t.damageType && (action.damageType || weapon?.primaryDamageType)) {
+          t.damageType = action.damageType || weapon?.primaryDamageType;
+        }
+      }
+    }
   }
 
   // 2. DEFENSIVE & HARDWARE MODULE ACTIONS
@@ -3673,6 +3751,7 @@ export function performAuxiliarySwap(
 
   state.activeSkillSlot = null;
   state.activeActionId = null;
+  state.activeMoveStyle = null;
   state.skillTellTimer = 0;
   state.skillActionTimer = 0;
   triggerActiveReactorLoading(state, 'weapon_swap');
@@ -4252,6 +4331,7 @@ export function triggerTacticalReload(
   state.activeSkillSlot = null;
   state.activeActionId = null;
   state.activeSkillCooldownKey = null;
+  state.activeMoveStyle = null;
   state.skillTellTimer = 0;
   state.skillActionTimer = 0;
   state.isChargingBow = false;
@@ -4290,6 +4370,7 @@ export function startHoldingBlock(
   if (state.activeSkillSlot === 0) {
     state.activeSkillSlot = null;
     state.activeSkillCooldownKey = null;
+    state.activeMoveStyle = null;
     state.skillTellTimer = 0;
     state.skillActionTimer = 0;
     state.combatQueuedChainShot = false;
@@ -4321,6 +4402,7 @@ export function startHoldingBlock(
       state.blockHoldTimer = 0;
       state.blockTimer = effectiveBlockWindow;
       state.blockingWeaponId = blockWpnId;
+      state.activeMoveStyle = 'slash';
 
       soundSystem.playSword();
       triggerEntityFlash(state, '#fde047', 0.12, 'shield');
@@ -4338,6 +4420,13 @@ export function startHoldingBlock(
         coreColor: '#ffffff',
         life: effectiveBlockWindow,
         maxLife: effectiveBlockWindow,
+        weaponId: blockWpnId,
+        weaponCategory: inferVfxWeaponCategory({
+          weaponId: blockWpnId,
+          trailStyle: 'slash',
+          damageType: weapon?.primaryDamageType,
+        }),
+        damageType: weapon?.primaryDamageType,
       });
 
       ctx?.spawnParticles(
@@ -4358,6 +4447,7 @@ export function startHoldingBlock(
     state.blockHoldTimer = 0;
     state.blockTimer = effectiveBlockWindow;
     state.blockingWeaponId = blockWpnId;
+    state.activeMoveStyle = 'bash';
 
     soundSystem.playSword();
     triggerEntityFlash(state, '#38bdf8', 0.12, 'shield');
@@ -4375,6 +4465,13 @@ export function startHoldingBlock(
       coreColor: '#ffffff',
       life: effectiveBlockWindow,
       maxLife: effectiveBlockWindow,
+      weaponId: blockWpnId,
+      weaponCategory: inferVfxWeaponCategory({
+        weaponId: blockWpnId,
+        trailStyle: 'bash',
+        damageType: weapon?.primaryDamageType,
+      }),
+      damageType: weapon?.primaryDamageType,
     });
 
     ctx?.spawnParticles(
@@ -4424,6 +4521,7 @@ export function activateResolvedCombatSkill(
   if (state.activeSkillSlot === 0) {
     state.activeSkillSlot = null;
     state.activeSkillCooldownKey = null;
+    state.activeMoveStyle = null;
     state.skillTellTimer = 0;
     state.skillActionTimer = 0;
     state.combatQueuedChainShot = false;
@@ -4681,6 +4779,102 @@ export function activateResolvedCombatSkill(
     }
   }
 
+  // `Radiant Barrage` (5.A3): Triggering Action 5 with an equipped Dorsal Aux Launcher (`slot3`)
+  // fires a concurrent amber/gold twin-linked micro-salvo straight from the back mount (`10s` CD).
+  if (
+    skillIndex === 5 &&
+    equipped.includes('radiant_barrage') &&
+    (state.radiantBarrageCd || 0) <= 0 &&
+    state.equipmentSlots?.slot3
+  ) {
+    const dorsalId = state.equipmentSlots.slot3;
+    const dorsalDef = getWeaponDefinition(dorsalId);
+    if (
+      dorsalDef &&
+      (dorsalDef.equipmentRole === 'ranged' ||
+        dorsalDef.equipmentRole === 'catalyst' ||
+        dorsalId.includes('rack') ||
+        dorsalId.includes('launcher') ||
+        dorsalId.includes('battery') ||
+        dorsalId.includes('pod') ||
+        dorsalId.includes('mortar'))
+    ) {
+      state.radiantBarrageCd = 10.0;
+      state.dorsalSalvoRecoilTimer = 0.34;
+      state.heat = Math.min(state.maxHeat, state.heat + 10);
+      const aimVec = getCombatAimVector(state);
+      const baseAng = Math.atan2(aimVec.dy, aimVec.dx);
+      const salvoDmg = Math.max(8, Math.round((dorsalDef.moveset?.[0]?.damage ?? 22) * 0.55));
+      state.bladeTrails = state.bladeTrails || [];
+      state.bladeTrails.push({
+        x: state.x,
+        y: state.y,
+        z: state.z + 6,
+        angle: baseAng,
+        arcSpan: Math.PI * 0.52,
+        radius: 15,
+        style: 'volley',
+        color: '#fbbf24',
+        coreColor: '#fffbeb',
+        life: 0.2,
+        maxLife: 0.2,
+        bonusSource: 'twin_link',
+        weaponId: dorsalId,
+        damageType: dorsalDef.primaryDamageType || 'Blast',
+      });
+      for (const spread of [-0.24, 0, 0.24]) {
+        const ang = baseAng + spread;
+        state.projectiles.push({
+          x: state.x + Math.cos(ang) * 6,
+          y: state.y + Math.sin(ang) * 6,
+          z: state.z + 12,
+          vx: Math.cos(ang) * 144,
+          vy: Math.sin(ang) * 144,
+          vz: 14,
+          damage: salvoDmg,
+          damageType: dorsalDef.primaryDamageType || 'Blast',
+          isPlayer: true,
+          life: 0.82,
+          initialLife: 0.82,
+          radius: 3.6,
+          visualShape: 'rocket',
+          homingStrength: 2.2,
+          color: '#fbbf24',
+          trailColor: '#fde047',
+          lightRadius: 18,
+          projectileWeight: 10,
+          projectileSpeed: 144,
+          weaponId: dorsalId,
+          bonusSource: 'twin_link',
+          linkOriginX: state.x,
+          linkOriginY: state.y,
+        });
+      }
+      ctx.spawnParticles(state.x, state.y, state.z + 14, 7, '#fbbf24', 'DORSAL SALVO');
+    }
+  }
+
+  // `Refractive Afterimage Decoy` (4.B2 void_strike): Action 5 projects a 2.5s explosive holographic decoy
+  if (skillIndex === 5 && equipped.includes('void_strike')) {
+    spawnAfterimageDecoy(state, state.x, state.y, ctx);
+  }
+
+  // Dual-Wield Twin-Link swing cue on active weapon skills (Slots 2–5)
+  if (
+    skill.sourceCategory === 'weapon' &&
+    skillIndex >= 2 &&
+    state.equipmentSlots?.mainGrip !== '2h' &&
+    state.equipmentSlots?.slot2 &&
+    ((equipped.includes('main_weapon_twin_link') &&
+      doesLoadoutMeetDualWieldRequirement(state, 'paired').met) ||
+      (equipped.includes('sidearm_twin_link') &&
+        doesLoadoutMeetDualWieldRequirement(state, 'unpaired').met &&
+        (state.sidearmTwinLinkCd || 0) <= 0))
+  ) {
+    state.offhandSwingTimer = 0.28;
+    state.offhandSwingStyle = state.activeMoveStyle || 'slash';
+  }
+
   if ((skill.internalCharges || 0) > 1) {
     // Safe: guarded by `(skill.internalCharges || 0) > 1` on the line above
     const maxCharges = skill.internalCharges!;
@@ -4712,6 +4906,32 @@ export function activateResolvedCombatSkill(
 
   state.activeActionId = skill.id;
   state.activeSkillCooldownKey = skill.cooldownKey;
+  if (
+    skill.sourceCategory === 'weapon' &&
+    skill.weaponMovesetSlot &&
+    skill.weaponMovesetSlot >= 1 &&
+    skill.weaponMovesetSlot <= 4 &&
+    wpnDef
+  ) {
+    const moveSlot = skill.weaponMovesetSlot as 1 | 2 | 3 | 4;
+    const moveActionDef: ActionDefinition = {
+      ...(wpnDef.moveset[moveSlot] || {}),
+      ...desc,
+      slot: moveSlot,
+    };
+    state.activeMoveStyle = resolveSkillBehaviorProfile(
+      wpnDef,
+      moveActionDef,
+      moveSlot
+    ).visualStyle;
+  } else {
+    state.activeMoveStyle =
+      skill.id === 'mod_legs_seismic_stomp'
+        ? 'slam'
+        : skill.id === 'mod_arms_shock_grapple'
+          ? 'thrust'
+          : 'shockwave';
+  }
   state.skillTellTimer = Math.max(0.08, desc.tellDurationSec * tellScale);
   state.skillTellMaxTimer = state.skillTellTimer;
   state.skillActionTimer = Math.max(0.22, desc.actionDurationSec * tellScale);

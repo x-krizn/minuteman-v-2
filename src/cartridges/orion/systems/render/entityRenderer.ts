@@ -33,6 +33,10 @@ import {
   OrionState,
 } from '../../types';
 import { drawCompositePlayerMech } from '../playerSpriteSystem';
+import {
+  angleToCardinalFacing,
+  evaluateDecoyAttackPhase,
+} from '../combat/actionChoreography';
 import { getPointVisibilityFactor } from './effectsRenderer';
 import { drawEnemyEquipmentMounts25D } from './enemyEquipmentRenderer';
 import { drawBase64Sprite } from './spriteAtlasCache';
@@ -995,16 +999,54 @@ export function renderDepthSortedEntitiesAndProps(
 
       // Wake Stabilizer & Siege Dampening aura ticks render in Pass B (`equipmentVfxRenderer`)
 
-      // Tree 0 Line F (`Juxtaposition` / `Juxtaposed`) active holographic decoys
+      // Fading `Phase Echo` return afterimage ghost
+      if (state.phaseEchoGhost && state.phaseEchoGhost.life > 0) {
+        const ghost = state.phaseEchoGhost;
+        const gAlpha = Math.max(0, Math.min(0.65, (ghost.life / Math.max(0.08, ghost.maxLife)) * 0.6));
+        const gy = ghost.y - ghost.z * Z_SCALE;
+        g.save();
+        g.globalAlpha = gAlpha;
+        drawCompositePlayerMech(g, state, ghost.x, gy, state.t, {
+          dir: angleToCardinalFacing(ghost.facingAngle),
+          overrideFrame: 3,
+          poseOverride: {
+            phase: 'idle',
+            phasePct: 0,
+            moveStyle: 'slash',
+            isDecoy: true,
+          },
+        });
+        g.strokeStyle = '#38bdf8';
+        g.lineWidth = 1.0;
+        g.beginPath();
+        g.ellipse(ghost.x, gy - 1, 7, 2.8, 0, 0, Math.PI * 2);
+        g.stroke();
+        g.restore();
+      }
+
+      // Tree 0 Line F (`Juxtaposition` / `Juxtaposed`) & `Refractive Afterimage` holographic decoys
       if (state.mobilityDecoys && state.mobilityDecoys.length > 0) {
         for (const decoy of state.mobilityDecoys) {
           if (decoy.hp <= 0 || decoy.remainingSec <= 0) continue;
           const dy = decoy.y - decoy.z * Z_SCALE;
+          const decoyDir = angleToCardinalFacing(decoy.facingAngle || 0);
+          const decoyPhase = evaluateDecoyAttackPhase(
+            decoy.attackAnimTimer,
+            decoy.attackAnimDuration
+          );
           g.save();
-          g.globalAlpha = 0.58 + Math.sin(state.t * 14 + decoy.id) * 0.14;
+          g.globalAlpha =
+            decoy.decoyKind === 'afterimage'
+              ? 0.48 + Math.sin(state.t * 22 + decoy.id) * 0.16
+              : 0.6 + Math.sin(state.t * 14 + decoy.id) * 0.14;
           drawCompositePlayerMech(g, state, decoy.x, dy, state.t, {
-            dir: state.dir,
-            isAttacking: decoy.canAttack && decoy.attackCd > 0.65,
+            dir: decoyDir,
+            poseOverride: {
+              phase: decoyPhase.phase,
+              phasePct: decoyPhase.phasePct,
+              moveStyle: decoy.moveStyle || (decoy.weaponIsRanged ? 'volley' : 'slash'),
+              isDecoy: true,
+            },
           });
           g.restore();
         }

@@ -27,6 +27,12 @@ import {
   resolveEquippedHardwareStats,
 } from '../../database/progression';
 import { OrionCombatContext, OrionState } from '../../types';
+import { inferVfxWeaponCategory } from '../render/tacticalVfxRenderer';
+import {
+  getActionHitFeelSpec,
+  shouldTriggerSpectralVolley,
+} from './actionChoreography';
+import { resolveAmbushMultiHitPlan } from './tree0MobilityRuntime';
 import {
   computeMeleeImpulse,
   computeMomentumFraction,
@@ -186,6 +192,7 @@ export function firePrimarySalvoShot(
   state.activeSkillSlot = 0;
   state.activeActionId = null;
   state.activeSkillCooldownKey = s1Key;
+  state.activeMoveStyle = activeComboStep?.style || (isMeleeOrShield ? 'slash' : 'volley');
   state.pendingBowChargeRatio = bowChargeRatio;
   breakDarkMatterConcealmentOnAction(state, _ctx);
 
@@ -422,6 +429,13 @@ export function executeBasicAttackShot(
     (isStealthAmbush && activeFeats.includes('md_2_2_half_shaft_anchor') ? 1.3 : 1.0);
   const shieldDmgMult = compStats?.shieldDamageMultiplier ?? 1.0;
 
+  // Track authoritative move style for this combo step so rigs and hit feel stay synchronized
+  if (isMeleeOrShield) {
+    state.activeMoveStyle = comboStep?.style || 'slash';
+  } else {
+    state.activeMoveStyle = 'volley';
+  }
+
   // Advance Melee Combo Step & set internal reset timer / deliberate finisher recovery
   if (isMeleeOrShield) {
     const nextStep = ((state.meleeComboStep || 0) + 1) % stepCount;
@@ -534,7 +548,8 @@ export function executeBasicAttackShot(
         (state.isBoosterDashing || state.isContinuousBoosting) &&
         rawAttackerMu > 0;
       const attackerMu = hasKineticComp ? rawAttackerMu * 2 : rawAttackerMu;
-      const stepKbScale = comboStep?.knockbackScale ?? 1.0;
+      const hitFeelSpec = getActionHitFeelSpec(comboStep?.style || state.activeMoveStyle || 'slash');
+      const stepKbScale = (comboStep?.knockbackScale ?? 1.0) * hitFeelSpec.impulseScale;
       const meleeImpulseMult =
         (compStats?.meleeImpulseMultiplier ?? 1.0) * martialShotSnap.meleeImpulseMult;
       const impulseJ =
@@ -596,10 +611,44 @@ export function executeBasicAttackShot(
       if (hasZeroHitStop) {
         state.hitstopTimer = 0;
       } else {
-        state.hitstopTimer = Math.max(
-          state.hitstopTimer || 0,
-          inertiaRes.hitstopSec + hitEval.extraHitstopSec
-        );
+        const styledHitstop =
+          (inertiaRes.hitstopSec + hitEval.extraHitstopSec) * hitFeelSpec.hitstopScale;
+        state.hitstopTimer = Math.max(state.hitstopTimer || 0, styledHitstop);
+      }
+
+      // Directional contact sparks tuned to the move's physical motion
+      const hitAng = Math.atan2(impDy, impDx);
+      const sparkCount = hitFeelSpec.sparkPattern === 'ground_burst' ? 6 : 4;
+      for (let s = 0; s < sparkCount; s++) {
+        let spAng = hitAng + (Math.random() - 0.5) * 0.85;
+        let vz = 16 + Math.random() * 20;
+        let spd = 48 + Math.random() * 52;
+        if (hitFeelSpec.sparkPattern === 'tangential') {
+          spAng = hitAng + (comboStep?.flipDir ? -0.95 : 0.95) + (Math.random() - 0.5) * 0.55;
+        } else if (hitFeelSpec.sparkPattern === 'ground_burst') {
+          spAng = (s / sparkCount) * Math.PI * 2 + Math.random() * 0.4;
+          vz = 26 + Math.random() * 28;
+          spd = 36 + Math.random() * 44;
+        } else if (hitFeelSpec.sparkPattern === 'forward_cone') {
+          spAng = hitAng + (Math.random() - 0.5) * 0.42;
+          spd = 66 + Math.random() * 64;
+        } else if (hitFeelSpec.sparkPattern === 'radial') {
+          spAng = (s / sparkCount) * Math.PI * 2 + hitAng;
+        }
+        const spLife = 0.14 + Math.random() * 0.12;
+        state.particles.push({
+          x: e.x - impDx * 2,
+          y: e.y - impDy * 2,
+          z: hitFeelSpec.sparkPattern === 'ground_burst' ? e.z + 2 : e.z + 8,
+          vx: Math.cos(spAng) * spd,
+          vy: Math.sin(spAng) * spd,
+          vz,
+          life: spLife,
+          maxLife: spLife,
+          color: s % 2 === 0 ? coreColor : trailColor,
+          size: s % 2 === 0 ? 1.2 : 1.5,
+          fade: true,
+        });
       }
 
       if (inertiaRes.outcome === 'none') {
@@ -870,10 +919,19 @@ export function executeBasicAttackShot(
         life: Math.max(0.18, comboStep.actionDurationSec * 0.92),
         maxLife: Math.max(0.18, comboStep.actionDurationSec * 0.92),
         flipDir: comboStep.flipDir,
+        weaponId: currentWeaponId,
+        weaponCategory: inferVfxWeaponCategory({
+          weaponId: currentWeaponId,
+          trailStyle: comboStep.style,
+          damageType: effectiveAction1DamageType,
+        }),
+        damageType: effectiveAction1DamageType,
       });
 
       // Fused Yawarakai-Te & Juuchi Yosamu Twin-Blade Simultaneous Water Trail
       if (hasTwinBladeExecution) {
+        state.offhandSwingTimer = Math.max(0.24, comboStep.actionDurationSec);
+        state.offhandSwingStyle = comboStep.style;
         state.bladeTrails.push({
           x: state.x,
           y: state.y,
@@ -884,50 +942,121 @@ export function executeBasicAttackShot(
           length: scaledLength,
           width: Math.max(10, (comboStep.width || 12) - 1),
           style: comboStep.style,
-          color: '#0284c7',
-          coreColor: '#38bdf8',
-          life: Math.max(0.2, comboStep.actionDurationSec * 1.05),
-          maxLife: Math.max(0.2, comboStep.actionDurationSec * 1.05),
+          color: '#fbbf24',
+          coreColor: '#fffbeb',
+          life: Math.max(0.22, comboStep.actionDurationSec * 1.05),
+          maxLife: Math.max(0.22, comboStep.actionDurationSec * 1.05),
           flipDir: !comboStep.flipDir,
+          weaponId: currentWeaponId,
+          weaponCategory: inferVfxWeaponCategory({
+            weaponId: currentWeaponId,
+            trailStyle: comboStep.style,
+            damageType: effectiveAction1DamageType,
+          }),
+          damageType: effectiveAction1DamageType,
+          bonusSource: 'twin_link',
         });
       }
 
-      // Dual-Wield Companion Off-Hand Slash Trail when wielding a secondary melee weapon in Slot 2
+      // Dual-Wield Companion Off-Hand / Twin-Link Assist Trail when wielding a secondary weapon in Slot 2
       const sideWeaponId = state.equipmentSlots?.slot2;
       const sideWeapon = sideWeaponId ? getWeaponDefinition(sideWeaponId) : undefined;
-      if (
+      const hasPairedTwinLink =
+        activeFeats.includes('main_weapon_twin_link') &&
+        doesLoadoutMeetDualWieldRequirement(state, 'paired').met;
+      const hasUnpairedTwinLink =
+        activeFeats.includes('sidearm_twin_link') &&
+        doesLoadoutMeetDualWieldRequirement(state, 'unpaired').met &&
+        (state.sidearmTwinLinkCd || 0) <= 0;
+      const shouldFireMeleeOffhand =
         !hasTwinBladeExecution &&
-        sideWeaponId &&
-        sideWeapon &&
-        sideWeapon.equipmentRole === 'melee' &&
+        Boolean(sideWeaponId && sideWeapon) &&
         state.equipmentSlots?.mainGrip !== '2h' &&
-        stepIdx % 2 === 1
-      ) {
+        (hasPairedTwinLink ||
+          hasUnpairedTwinLink ||
+          (sideWeapon?.equipmentRole === 'melee' && stepIdx % 2 === 1));
+      if (shouldFireMeleeOffhand && sideWeaponId && sideWeapon) {
+        if (hasUnpairedTwinLink && !hasPairedTwinLink) {
+          state.sidearmTwinLinkCd = 2.5;
+          state.heat = Math.min(state.maxHeat, state.heat + 4);
+        }
+        const sideArch = classifyWeaponCombatArchetype(sideWeapon, sideWeaponId);
+        const sideStyle =
+          sideArch.isMeleeOrShield
+            ? sideWeapon.moveset?.[0]?.comboSequence?.[0]?.style ||
+              (sideArch.isSpearOrPolearm
+                ? 'thrust'
+                : sideArch.isShield
+                  ? 'bash'
+                  : sideArch.isImpactOrAxe || sideArch.isBluntOrStaff
+                    ? 'chop'
+                    : 'slash')
+            : 'volley';
+        state.offhandSwingTimer = Math.max(0.22, comboStep.actionDurationSec * 0.92);
+        state.offhandSwingStyle = sideStyle;
+        const sideIsTwinRelay = hasPairedTwinLink || hasUnpairedTwinLink;
         const sideGemVis = getWeaponGemVisuals(state, sideWeaponId);
         const isSideLeg = Boolean(
           sideWeapon.isLegendary || sideWeapon.weaponTier === 'legendary'
         );
-        const sideTrailCol =
-          sideGemVis.gemId || isSideLeg
+        const sideTrailCol = sideIsTwinRelay
+          ? '#fbbf24'
+          : sideGemVis.gemId || isSideLeg
             ? sideGemVis.color
             : sideWeapon.bladeTrailColor || '#94a3b8';
-        const sideCoreCol =
-          sideGemVis.gemId || isSideLeg ? sideGemVis.coreColor : '#ffffff';
+        const sideCoreCol = sideIsTwinRelay
+          ? '#fffbeb'
+          : sideGemVis.gemId || isSideLeg
+            ? sideGemVis.coreColor
+            : '#ffffff';
         state.bladeTrails.push({
           x: state.x,
           y: state.y,
           z: state.z,
           angle: aimAngle + (comboStep.flipDir ? -0.18 : 0.18),
-          arcSpan: Math.max(Math.PI * 0.48, scaledArcSpan * 0.85),
+          arcSpan: sideStyle === 'thrust' ? Math.PI * 0.25 : Math.max(Math.PI * 0.48, scaledArcSpan * 0.85),
           radius: Math.max(18, scaledRadius - 2),
+          length: sideStyle === 'thrust' ? Math.max(22, (scaledLength || scaledRadius) - 2) : undefined,
           width: Math.max(10, (comboStep.width || 12) - 2),
-          style: comboStep.style === 'slam' ? 'chop' : comboStep.style,
+          style: sideStyle,
           color: sideTrailCol,
           coreColor: sideCoreCol,
-          life: Math.max(0.16, comboStep.actionDurationSec * 0.8),
-          maxLife: Math.max(0.16, comboStep.actionDurationSec * 0.8),
+          life: Math.max(0.18, comboStep.actionDurationSec * 0.85),
+          maxLife: Math.max(0.18, comboStep.actionDurationSec * 0.85),
           flipDir: !comboStep.flipDir,
+          weaponId: sideWeaponId,
+          weaponCategory: inferVfxWeaponCategory({
+            weaponId: sideWeaponId,
+            trailStyle: sideStyle,
+            damageType: sideWeapon.primaryDamageType,
+          }),
+          damageType: sideWeapon.primaryDamageType,
+          bonusSource: 'twin_link',
         });
+        if (!sideArch.isMeleeOrShield) {
+          state.projectiles.push({
+            x: state.x + aim.dx * 9,
+            y: state.y + aim.dy * 9,
+            z: state.z + 6,
+            vx: aim.dx * 140,
+            vy: aim.dy * 140,
+            vz: 0,
+            damage: Math.max(3, Math.round(shotDmg * 0.4)),
+            damageType: sideWeapon.primaryDamageType || 'Impact',
+            isPlayer: true,
+            life: 0.72,
+            initialLife: 0.72,
+            radius: 3.2,
+            visualShape: 'bolt',
+            color: '#fbbf24',
+            trailColor: '#fde047',
+            lightRadius: 16,
+            weaponId: sideWeaponId,
+            bonusSource: 'twin_link',
+            linkOriginX: state.x,
+            linkOriginY: state.y,
+          });
+        }
       }
 
       const bypassShieldRatio = arch.hasShieldBypassEdge ? 0.25 : 0;
@@ -988,6 +1117,66 @@ export function executeBasicAttackShot(
         triggerGorgonsGazeCone(state, ctx, aimAngle);
       }
 
+      // Tree 0 Ambush Extra Echo Strikes (`Sneak Attack` 0.d1+ & `Sneak Attack +` 0.d1++, capped at 1.95×)
+      if (isStealthAmbush) {
+        const ambushPlan = resolveAmbushMultiHitPlan(activeFeats);
+        if (ambushPlan.extraHitMults.length > 0) {
+          const echoTrails = (state.bladeTrails = state.bladeTrails || []);
+          ambushPlan.extraHitMults.forEach((echoMult, idx) => {
+            const echoAngle = aimAngle + (idx % 2 === 0 ? 0.16 : -0.16);
+            echoTrails.push({
+              x: state.x + Math.cos(echoAngle) * (2 + idx * 2),
+              y: state.y + Math.sin(echoAngle) * (2 + idx * 2),
+              z: state.z + idx * 2,
+              angle: echoAngle,
+              arcSpan: Math.max(Math.PI * 0.5, scaledArcSpan * 0.92),
+              radius: Math.max(16, scaledRadius + idx * 2),
+              length: scaledLength,
+              width: Math.max(8, (comboStep.width || 12) - 1),
+              style: comboStep.style,
+              color: '#38bdf8',
+              coreColor: '#c084fc',
+              life: Math.max(0.24, comboStep.actionDurationSec * (1.1 + idx * 0.18)),
+              maxLife: Math.max(0.24, comboStep.actionDurationSec * (1.1 + idx * 0.18)),
+              flipDir: idx % 2 === 0 ? !comboStep.flipDir : comboStep.flipDir,
+              weaponId: currentWeaponId,
+              weaponCategory: inferVfxWeaponCategory({
+                weaponId: currentWeaponId,
+                trailStyle: comboStep.style,
+                damageType: effectiveAction1DamageType,
+              }),
+              damageType: effectiveAction1DamageType,
+              bonusSource: 'echo',
+            });
+            const echoDmg = Math.max(2, Math.round(shotDmg * echoMult));
+            for (const e of state.enemies) {
+              if (e.isSubmerged || (e.type === 'town_npc' && e.npcDisposition !== 'feral')) continue;
+              const hitDist = Math.hypot(e.x - state.x, e.y - state.y);
+              if (hitDist <= (scaledLength || scaledRadius) + 8) {
+                applyDamageToLayers(
+                  e.shields,
+                  e.armor,
+                  e.frame,
+                  echoDmg,
+                  effectiveAction1DamageType,
+                  (cnt) => ctx.spawnParticles(e.x, e.y, e.z + 10 + idx * 4, cnt, '#38bdf8', `ECHO ${echoDmg}`),
+                  {
+                    thrPierceDelta,
+                    durShredMultiplier: durShredMult,
+                    shieldDamageMultiplier: shieldDmgMult,
+                    maxFrameDamageCap: resolveEnemyPerHitIntegrityCap(e),
+                    ...buildEnemyClassIIDamageOptions(e, state, ctx),
+                  }
+                );
+              }
+            }
+          });
+          if (ambushPlan.totalHeatCost > 0) {
+            state.heat = Math.min(state.maxHeat, state.heat + ambushPlan.totalHeatCost);
+          }
+        }
+      }
+
       // MD-6.3A Radiant Cleave: Melee combo finisher projects a 180° crescent Wave arc
       if (isFinisherStep && activeFeats.includes('md_6_3a_radiant_cleave')) {
         state.projectiles.push({
@@ -1007,8 +1196,11 @@ export function executeBasicAttackShot(
           waveSpanPx: 20,
           pierceRemaining: 1,
           color: '#38bdf8',
-          trailColor: '#fde047',
+          trailColor: '#c084fc',
           lightRadius: 24,
+          bonusSource: 'echo',
+          linkOriginX: state.x,
+          linkOriginY: state.y,
         });
       }
 
@@ -1035,6 +1227,14 @@ export function executeBasicAttackShot(
             coreColor,
             life: 0.25,
             maxLife: 0.25,
+            weaponId: currentWeaponId,
+            weaponCategory: inferVfxWeaponCategory({
+              weaponId: currentWeaponId,
+              trailStyle: 'shockwave',
+              damageType: secProj.damageType,
+            }),
+            damageType: secProj.damageType,
+            bonusSource: 'mod',
           });
           for (const e of state.enemies) {
             if (e.isSubmerged || (e.type === 'town_npc' && e.npcDisposition !== 'feral')) continue;
@@ -1090,6 +1290,9 @@ export function executeBasicAttackShot(
             color: trailColor,
             trailColor: coreColor,
             lightRadius: 24,
+            bonusSource: 'mod',
+            linkOriginX: state.x,
+            linkOriginY: state.y,
           });
         }
       }
@@ -1209,6 +1412,13 @@ export function executeBasicAttackShot(
       coreColor: projTrail,
       life: 0.18,
       maxLife: 0.18,
+      weaponId: currentWeaponId,
+      weaponCategory: inferVfxWeaponCategory({
+        weaponId: currentWeaponId,
+        trailStyle: shotProfile.muzzleStyle,
+        damageType: effectiveAction1DamageType,
+      }),
+      damageType: effectiveAction1DamageType,
     });
 
     if (isBowWeapon && bowChargeRatio >= 0.85) {
@@ -1338,8 +1548,11 @@ export function executeBasicAttackShot(
     const impactAoERadius = shotProfile.impactAoERadius
       ? Math.round(shotProfile.impactAoERadius * (compStats?.cleaveArcMultiplier ?? 1.0))
       : undefined;
-    for (const off of offsets) {
+    const baseShotCount = Math.max(1, shotProfile.projectilesPerShot);
+    for (let i = 0; i < offsets.length; i++) {
+      const off = offsets[i];
       const ang = baseAngle + off;
+      const isModBonusBolt = extraCount > 0 && i >= baseShotCount;
       state.projectiles.push({
         x: state.x + Math.cos(ang) * 8,
         y: state.y + Math.sin(ang) * 8,
@@ -1367,14 +1580,17 @@ export function executeBasicAttackShot(
             ? Math.max(1, shotProfile.pierceRemaining || 0)
             : shotProfile.pierceRemaining,
         homingStrength: shotProfile.homingStrength,
-        color: projColor,
-        trailColor: projTrail,
+        color: isModBonusBolt ? '#38bdf8' : projColor,
+        trailColor: isModBonusBolt ? '#fbbf24' : projTrail,
         lightRadius: isBowWeapon ? Math.round(18 + 10 * bowChargeRatio) : 18,
         projectileWeight:
           rangedWeaponSpec.projectileWeight *
           (isBowWeapon ? 0.9 + 0.45 * bowChargeRatio : 1.0) *
           rangedImpulseMult,
         projectileSpeed: baseProjSpeed,
+        bonusSource: isModBonusBolt ? 'mod' : undefined,
+        linkOriginX: isModBonusBolt ? state.x : undefined,
+        linkOriginY: isModBonusBolt ? state.y : undefined,
         onImpact: impactAoERadius
           ? (ix, iy, iz, st) => {
               st.bladeTrails = st.bladeTrails || [];
@@ -1419,6 +1635,134 @@ export function executeBasicAttackShot(
               }
             }
           : undefined,
+      });
+    }
+
+    if (extraCount > 0) {
+      state.bladeTrails.push({
+        x: state.x,
+        y: state.y,
+        z: state.z,
+        angle: baseAngle,
+        arcSpan: Math.PI * 0.48,
+        radius: 14,
+        style: 'volley',
+        color: '#38bdf8',
+        coreColor: '#fbbf24',
+        life: 0.14,
+        maxLife: 0.14,
+        bonusSource: 'mod',
+        weaponId: currentWeaponId,
+        damageType: effectiveAction1DamageType,
+      });
+    }
+
+    // `Spectral Volley` (4.B3): Every 3rd ranged/caster attack splits into 2 phase-locked echo projectiles (35% BCU)
+    if (activeFeats.includes('spectral_volley')) {
+      const nextCount = (state.spectralVolleyShotCount || 0) + 1;
+      state.spectralVolleyShotCount = nextCount;
+      if (shouldTriggerSpectralVolley(nextCount)) {
+        const echoDmg = Math.max(2, Math.round(adaptiveShotDmg * 0.35));
+        for (const echoSpread of [-0.22, 0.22]) {
+          const eAng = baseAngle + echoSpread;
+          state.projectiles.push({
+            x: state.x + Math.cos(eAng) * 9,
+            y: state.y + Math.sin(eAng) * 9,
+            z: state.z + 7,
+            vx: Math.cos(eAng) * baseProjSpeed * 1.04,
+            vy: Math.sin(eAng) * baseProjSpeed * 1.04,
+            vz: 0,
+            damage: echoDmg,
+            damageType: adaptiveDmgType,
+            isPlayer: true,
+            life: projLife * 0.92,
+            initialLife: projLife * 0.92,
+            radius: Math.max(2.6, shotProfile.projectileRadius * 0.85),
+            visualShape: shotProfile.visualShape,
+            color: '#38bdf8',
+            trailColor: '#c084fc',
+            lightRadius: 15,
+            projectileWeight: rangedWeaponSpec.projectileWeight * 0.4,
+            projectileSpeed: baseProjSpeed,
+            weaponId: currentWeaponId,
+            bonusSource: 'echo',
+            linkOriginX: state.x,
+            linkOriginY: state.y,
+          });
+        }
+        ctx.spawnParticles(
+          state.x + aim.dx * 10,
+          state.y + aim.dy * 10,
+          state.z + 8,
+          5,
+          '#38bdf8',
+          'ECHO SPLIT'
+        );
+      }
+    }
+
+    // Ranged Dual-Wield / Twin-Link Assist (`main_weapon_twin_link` paired or `sidearm_twin_link` unpaired)
+    const rangedSideId = state.equipmentSlots?.slot2;
+    const rangedSideDef = rangedSideId ? getWeaponDefinition(rangedSideId) : undefined;
+    const canRangedPairedLink =
+      activeFeats.includes('main_weapon_twin_link') &&
+      doesLoadoutMeetDualWieldRequirement(state, 'paired').met;
+    const canRangedUnpairedLink =
+      activeFeats.includes('sidearm_twin_link') &&
+      doesLoadoutMeetDualWieldRequirement(state, 'unpaired').met &&
+      (state.sidearmTwinLinkCd || 0) <= 0;
+    if (
+      rangedSideId &&
+      rangedSideDef &&
+      state.equipmentSlots?.mainGrip !== '2h' &&
+      (canRangedPairedLink || canRangedUnpairedLink)
+    ) {
+      if (canRangedUnpairedLink && !canRangedPairedLink) {
+        state.sidearmTwinLinkCd = 2.5;
+        state.heat = Math.min(state.maxHeat, state.heat + 4);
+      }
+      state.offhandSwingTimer = 0.24;
+      state.offhandSwingStyle = 'volley';
+      const offAng = baseAngle + 0.08;
+      state.bladeTrails.push({
+        x: state.x - Math.sin(baseAngle) * 5,
+        y: state.y + Math.cos(baseAngle) * 5,
+        z: state.z,
+        angle: offAng,
+        arcSpan: Math.PI * 0.36,
+        radius: 13,
+        style: 'volley',
+        color: '#fbbf24',
+        coreColor: '#fffbeb',
+        life: 0.14,
+        maxLife: 0.14,
+        bonusSource: 'twin_link',
+        weaponId: rangedSideId,
+        damageType: rangedSideDef.primaryDamageType || adaptiveDmgType,
+      });
+      state.projectiles.push({
+        x: state.x - Math.sin(baseAngle) * 5 + Math.cos(offAng) * 8,
+        y: state.y + Math.cos(baseAngle) * 5 + Math.sin(offAng) * 8,
+        z: state.z + 6,
+        vx: Math.cos(offAng) * (baseProjSpeed * 1.02),
+        vy: Math.sin(offAng) * (baseProjSpeed * 1.02),
+        vz: 0,
+        damage: Math.max(2, Math.round(adaptiveShotDmg * (canRangedPairedLink ? 0.55 : 0.4))),
+        damageType: rangedSideDef.primaryDamageType || adaptiveDmgType,
+        isPlayer: true,
+        life: projLife * 0.9,
+        initialLife: projLife * 0.9,
+        radius: 3.2,
+        visualShape: 'bolt',
+        color: '#fbbf24',
+        trailColor: '#fde047',
+        lightRadius: 15,
+        projectileWeight: 8,
+        projectileSpeed: baseProjSpeed,
+        weaponId: rangedSideId,
+        bonusSource: 'twin_link',
+        linkOriginX: state.x - Math.sin(baseAngle) * 5,
+        linkOriginY: state.y + Math.cos(baseAngle) * 5,
       });
     }
     soundSystem.playLaser();

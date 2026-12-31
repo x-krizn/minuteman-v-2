@@ -59,6 +59,9 @@ export type TacticalParticleKind =
   | 'arc_node'
   | 'refraction';
 
+/** Visual origin tag distinguishing bonus hits, extra projectiles, and decoy actions from the primary weapon attack. */
+export type BonusEffectSource = 'echo' | 'twin_link' | 'decoy' | 'mod';
+
 /**
  * Type contract for `BladeTrailEffect` (blade trail effect) in `combat.ts`.
  */
@@ -89,6 +92,11 @@ export interface BladeTrailEffect {
   weaponCategory?: VfxWeaponCategory;
   /** Optional damage type for Tactical VFX profile selection */
   damageType?: DamageType;
+  /** Optional bonus-action source tag for distinct echo / twin-link / decoy / mod styling */
+  bonusSource?: BonusEffectSource;
+  /** Optional origin coordinate for thin split/tether shimmer lines */
+  linkOriginX?: number;
+  linkOriginY?: number;
 }
 
 /**
@@ -256,6 +264,11 @@ export interface OrionProjectile {
   weaponId?: string;
   /** Optional resolved weapon category for Tactical VFX profile selection */
   weaponCategory?: VfxWeaponCategory;
+  /** Optional bonus-action source tag for distinct echo / twin-link / decoy / mod styling */
+  bonusSource?: BonusEffectSource;
+  /** Optional origin coordinate for thin split/tether shimmer lines */
+  linkOriginX?: number;
+  linkOriginY?: number;
   onImpact?: (x: number, y: number, z: number, state: OrionState) => void;
 }
 

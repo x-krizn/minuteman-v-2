@@ -3042,6 +3042,9 @@ export function doesPilotMeetFeatEquipmentRequirement(
     case 'suppression_chainfire':
     case 'multi_lock_array':
     case 'lightstorm_barrage':
+    case 'ballistic_lead_computer':
+    case 'terminal_guidance_link':
+    case 'orbital_ballistics_suite':
       return hasRangedOrCasterWeapon || hasDorsalAuxEquipped
         ? { met: true, reason: req }
         : {

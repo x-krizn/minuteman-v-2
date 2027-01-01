@@ -82,13 +82,14 @@ import {
 import {
   evaluatePositionalHitQuality,
   getCombatAimVector,
-  getLockedTarget,
   isTargetInDirectionalArc,
   isTargetInImpactZone,
   isTargetInThrustCorridor,
   isTargetTrulyStaggered,
   normalizeAngleDiff,
+  resolveIndirectTargetPoint,
   resolveUnifiedPlayerDamageMultiplier,
+  solveIndirectLobFlight,
   triggerEntityFlash,
 } from './combatHelpers';
 import {
@@ -2059,32 +2060,42 @@ export function executeActionPayload(
             });
           }
         } else if (isExplosiveOrdnanceWeapon) {
-          const locked = getLockedTarget(state);
-          const aimVec = locked
-            ? {
-                dx: (locked.x - state.x) / (Math.hypot(locked.x - state.x, locked.y - state.y) || 1),
-                dy: (locked.y - state.y) / (Math.hypot(locked.x - state.x, locked.y - state.y) || 1),
-              }
-            : aim;
-          const baseOrdAng = Math.atan2(aimVec.dy, aimVec.dx);
+          const ordSol = resolveIndirectTargetPoint(state, {
+            maxRange: 162,
+            minRange: 18,
+            fallbackDist: 92,
+            projectileSpeedPx: weapon?.weightClass === 'medium' && arch.category === 'Casters' ? 115 : 142,
+          });
+          const baseOrdAng = Math.atan2(ordSol.dirY, ordSol.dirX);
           const ordCount = Math.min(3, salvoCount);
           const isMortarLob = weapon?.weightClass === 'medium' && arch.category === 'Casters';
+          const blastRad = Math.round(30 * ordSol.tracking.blastRadiusMult);
           for (let idx = 0; idx < ordCount; idx++) {
-            const off = ordCount > 1 ? (idx - (ordCount - 1) / 2) * 0.09 : 0;
+            const off = ordCount > 1 ? (idx - (ordCount - 1) / 2) * 0.08 : 0;
             const ang = baseOrdAng + off;
-            const ordSpeed = (isMortarLob ? 115 : 145) * (1 - idx * 0.05);
+            const lob = solveIndirectLobFlight(
+              ordSol.dist,
+              (isMortarLob ? 115 : 142) * ordSol.tracking.indirectSpeedMult * (1 - idx * 0.05),
+              state.z + 7
+            );
+            const combinedHoming =
+              (weaponShotProfile.homingStrength || 0) + ordSol.tracking.homingStrengthBonus;
             state.projectiles.push({
               x: state.x + Math.cos(ang) * 10,
               y: state.y + Math.sin(ang) * 10,
-              z: state.z + 7,
-              vx: Math.cos(ang) * ordSpeed,
-              vy: Math.sin(ang) * ordSpeed,
-              vz: isMortarLob ? 18 : weaponShotProfile.lobVz || 6,
+              z: lob.lobStartZ,
+              vx: Math.cos(ang) * lob.speedPx,
+              vy: Math.sin(ang) * lob.speedPx,
+              vz: 0,
+              isIndirectLob: true,
+              lobStartZ: lob.lobStartZ,
+              lobArcHeight: lob.lobArcHeight,
+              targetEntityId: ordSol.targetId,
               damage: Math.round((action.damage * overdriveMult) / Math.pow(ordCount, 0.45)),
               damageType: 'Blast',
               isPlayer: true,
-              life: 1.15,
-              initialLife: 1.15,
+              life: lob.flightTimeSec,
+              initialLife: lob.flightTimeSec,
               radius: Math.max(4.6, weaponShotProfile.projectileRadius),
               visualShape:
                 weaponShotProfile.visualShape === 'rocket' ||
@@ -2092,7 +2103,7 @@ export function executeActionPayload(
                 weaponShotProfile.visualShape === 'nova_orb'
                   ? weaponShotProfile.visualShape
                   : 'blast_shell',
-              homingStrength: weaponShotProfile.homingStrength,
+              homingStrength: combinedHoming > 0 ? combinedHoming : undefined,
               color: trailColor,
               trailColor: coreColor,
               lightRadius: 30,
@@ -2106,7 +2117,7 @@ export function executeActionPayload(
                   z: 0,
                   angle: 0,
                   arcSpan: Math.PI * 2,
-                  radius: 30,
+                  radius: blastRad,
                   style: 'shockwave',
                   color: trailColor,
                   coreColor,
@@ -2115,7 +2126,7 @@ export function executeActionPayload(
                 });
                 for (const e of st.enemies) {
                   if (e.isSubmerged || (e.type === 'town_npc' && e.npcDisposition !== 'feral')) continue;
-                  if (Math.hypot(e.x - x, e.y - y) < 32) {
+                  if (Math.hypot(e.x - x, e.y - y) < blastRad + 2) {
                     e.stun = Math.max(e.stun, 0.85);
                     applyDamageFn(
                       e.shields,
@@ -2514,18 +2525,50 @@ export function executeActionPayload(
           maxLife: 0.18,
         });
         const slot2DmgType = action.damageType || 'Blast';
+        const isSlot2Indirect =
+          slot2DmgType === 'Blast' || (weaponShotProfile.lobVz !== undefined && weaponShotProfile.lobVz > 0);
+        const slot2Sol = isSlot2Indirect
+          ? resolveIndirectTargetPoint(state, {
+              maxRange: 158,
+              minRange: 18,
+              fallbackDist: 86,
+              projectileSpeedPx: slot2DmgType === 'Blast' ? 108 : 138,
+            })
+          : null;
+        const slot2Lob =
+          slot2Sol && isSlot2Indirect
+            ? solveIndirectLobFlight(
+                slot2Sol.dist,
+                (slot2DmgType === 'Blast' ? 108 : 138) * slot2Sol.tracking.indirectSpeedMult,
+                state.z + 8
+              )
+            : null;
+        const slot2Spd = slot2Lob
+          ? slot2Lob.speedPx
+          : slot2DmgType === 'Beam' || slot2DmgType === 'Pulse'
+            ? 138
+            : 96;
+        const slot2DirX = slot2Sol ? slot2Sol.dirX : aim.dx;
+        const slot2DirY = slot2Sol ? slot2Sol.dirY : aim.dy;
+        const slot2Homing =
+          (weaponShotProfile.homingStrength || 0) +
+          (slot2Sol ? slot2Sol.tracking.homingStrengthBonus : 0);
         state.projectiles.push({
-          x: state.x + aim.dx * 8,
-          y: state.y + aim.dy * 8,
-          z: state.z + 8,
-          vx: aim.dx * (slot2DmgType === 'Beam' || slot2DmgType === 'Pulse' ? 138 : 96),
-          vy: aim.dy * (slot2DmgType === 'Beam' || slot2DmgType === 'Pulse' ? 138 : 96),
-          vz: slot2DmgType === 'Blast' ? 20 : weaponShotProfile.lobVz || 0,
+          x: state.x + slot2DirX * 8,
+          y: state.y + slot2DirY * 8,
+          z: slot2Lob ? slot2Lob.lobStartZ : state.z + 8,
+          vx: slot2DirX * slot2Spd,
+          vy: slot2DirY * slot2Spd,
+          vz: slot2Lob ? 0 : weaponShotProfile.lobVz || 0,
+          isIndirectLob: Boolean(slot2Lob),
+          lobStartZ: slot2Lob?.lobStartZ,
+          lobArcHeight: slot2Lob?.lobArcHeight,
+          targetEntityId: slot2Sol?.targetId,
           damage: Math.round(action.damage * overdriveMult),
           damageType: slot2DmgType,
           isPlayer: true,
-          life: 0.88,
-          initialLife: 0.88,
+          life: slot2Lob ? slot2Lob.flightTimeSec : 0.88,
+          initialLife: slot2Lob ? slot2Lob.flightTimeSec : 0.88,
           radius: slot2DmgType === 'Blast' ? 5.0 : weaponShotProfile.projectileRadius * 1.15,
           visualShape:
             slot2DmgType === 'Blast' && weaponShotProfile.visualShape === 'bolt'
@@ -2536,7 +2579,7 @@ export function executeActionPayload(
           chainCount: weaponShotProfile.chainCount,
           chainRangePx: weaponShotProfile.chainRangePx,
           pierceRemaining: weaponShotProfile.pierceRemaining,
-          homingStrength: weaponShotProfile.homingStrength,
+          homingStrength: slot2Homing > 0 ? slot2Homing : undefined,
           color: gemVis.gemId ? trailColor : slot2DmgType === 'Blast' ? '#ea580c' : trailColor,
           trailColor: gemVis.gemId ? coreColor : slot2DmgType === 'Blast' ? '#f97316' : coreColor,
           lightRadius: 30,

@@ -231,6 +231,225 @@ export function getCombatAimVector(state: OrionState): { dx: number; dy: number 
 }
 
 /**
+ * Computed ballistic guidance & target-leading capabilities granted by Tree 5 Branch C feats
+ * (`5.C1 ballistic_lead_computer`, `5.C2 terminal_guidance_link`, `5.C3 orbital_ballistics_suite`)
+ * and Optical Mark synergy.
+ */
+export interface IndirectTrackingProfile {
+  /** Fraction of target velocity predicted during flight/telegraph (`0..1`) */
+  leadRatio: number;
+  /** Maximum lead offset in pixels so sudden enemy dashes never throw casts off-screen */
+  maxLeadPx: number;
+  /** Extra half-angle cone width (radians) when acquiring an untargeted enemy in front of aim */
+  aimConeHalfAngleRad: number;
+  /** Bonus flight speed multiplier for indirect shells/meteors */
+  indirectSpeedMult: number;
+  /** In-flight homing steering (`rad/s`) added to indirect projectiles */
+  homingStrengthBonus: number;
+  /** Reticle pursuit speed (`px/s`) for queued delayed orbital strikes before final lock-in */
+  orbitalTrackingSpeedPx: number;
+  /** Smooth drift pursuit speed (`px/s`) for active storm/plasma hazard zones */
+  stormSeekSpeedPx: number;
+  /** Blast & storm radius multiplier for indirect ordnance */
+  blastRadiusMult: number;
+}
+
+/**
+ * Resolves the pilot's active indirect-projectile guidance and target-leading profile.
+ */
+export function getIndirectTrackingFeatProfile(state: OrionState): IndirectTrackingProfile {
+  const feats = state.equippedFeats || [];
+  const has = (id: string, code: string) =>
+    feats.includes(id) || feats.includes(code);
+
+  const hasLead = has('ballistic_lead_computer', '5.C1');
+  const hasTerminal = has('terminal_guidance_link', '5.C2');
+  const hasOrbital = has('orbital_ballistics_suite', '5.C3');
+  const opticBonus = (state.opticMarkTimer || 0) > 0 ? 0.25 : 0;
+
+  let leadRatio = 0;
+  let maxLeadPx = 0;
+  let aimConeHalfAngleRad = 0.54; // ~31° baseline forward cone so untargeted casts hit cleanly
+  let indirectSpeedMult = 1.0;
+  let homingStrengthBonus = 0;
+  let orbitalTrackingSpeedPx = 0;
+  let stormSeekSpeedPx = 0;
+  let blastRadiusMult = 1.0;
+
+  if (hasLead || hasTerminal || hasOrbital) {
+    leadRatio = 0.55;
+    maxLeadPx = 42;
+    aimConeHalfAngleRad = 0.72; // ~41°
+    indirectSpeedMult = 1.1;
+  }
+  if (hasTerminal || hasOrbital) {
+    leadRatio = 0.9;
+    maxLeadPx = 68;
+    homingStrengthBonus = 2.4;
+    orbitalTrackingSpeedPx = 38;
+    stormSeekSpeedPx = 20;
+  }
+  if (hasOrbital) {
+    leadRatio = 1.0;
+    maxLeadPx = 88;
+    homingStrengthBonus = 4.2;
+    orbitalTrackingSpeedPx = 68;
+    stormSeekSpeedPx = 36;
+    blastRadiusMult = 1.12;
+  }
+
+  if (opticBonus > 0 && leadRatio > 0) {
+    leadRatio = Math.min(1.0, leadRatio + opticBonus);
+    maxLeadPx = Math.max(maxLeadPx, 64);
+  } else if (opticBonus > 0) {
+    // Even without Branch C feats, an active optic mark gives light predictive leading
+    leadRatio = 0.35;
+    maxLeadPx = 32;
+  }
+
+  return {
+    leadRatio,
+    maxLeadPx,
+    aimConeHalfAngleRad,
+    indirectSpeedMult,
+    homingStrengthBonus,
+    orbitalTrackingSpeedPx,
+    stormSeekSpeedPx,
+    blastRadiusMult,
+  };
+}
+
+export interface IndirectTargetSolution {
+  /** World-space ground coordinates to cast at (with optional predictive lead applied) */
+  x: number;
+  y: number;
+  /** Distance from caster to resolved target point (`px`) */
+  dist: number;
+  /** Unit aim direction vector toward the resolved point */
+  dirX: number;
+  dirY: number;
+  /** Matched enemy entity ID (locked target or forward-cone target), if any */
+  targetId?: number;
+  /** Active tracking feat profile used for this solution */
+  tracking: IndirectTrackingProfile;
+}
+
+/**
+ * Resolves the exact target ground point for indirect projectiles, storms, mortars, and orbital
+ * strikes so they cast directly at the locked target (or nearest enemy in the forward aim cone)
+ * instead of overshooting at a hardcoded range. Applies predictive target leading when Branch C
+ * tracking feats or Optical Mark are active.
+ */
+export function resolveIndirectTargetPoint(
+  state: OrionState,
+  opts: {
+    maxRange?: number;
+    minRange?: number;
+    fallbackDist?: number;
+    /** Estimated flight or telegraph time in seconds used to lead moving targets */
+    leadTimeSec?: number;
+    /** Speed (`px/s`) used to compute dynamic flight time when `leadTimeSec` is omitted */
+    projectileSpeedPx?: number;
+  } = {}
+): IndirectTargetSolution {
+  const maxRange = opts.maxRange ?? MAX_LOCK_ON_RANGE;
+  const minRange = opts.minRange ?? 14;
+  const fallbackDist = Math.min(maxRange, opts.fallbackDist ?? 88);
+  const tracking = getIndirectTrackingFeatProfile(state);
+  const aim = getCombatAimVector(state);
+
+  let target: EnemyEntity | null = getLockedTarget(state);
+  if (target && Math.hypot(target.x - state.x, target.y - state.y) > maxRange) {
+    target = null;
+  }
+
+  // Soft forward aim-cone acquisition when unlocked so indirect casts land naturally like direct shots
+  if (!target) {
+    const minDot = Math.cos(tracking.aimConeHalfAngleRad);
+    let bestScore = Infinity;
+    for (const e of state.enemies) {
+      if (!isTargetableEnemy(e, state)) continue;
+      const dx = e.x - state.x;
+      const dy = e.y - state.y;
+      const d = Math.hypot(dx, dy);
+      if (d < 4 || d > maxRange) continue;
+      const dot = (dx / d) * aim.dx + (dy / d) * aim.dy;
+      if (dot < minDot) continue;
+      // Score favors tight angular alignment with distance as a tie-breaker
+      const score = (1 - dot) * 260 + d;
+      if (score < bestScore) {
+        bestScore = score;
+        target = e;
+      }
+    }
+  }
+
+  let tx = state.x + aim.dx * fallbackDist;
+  let ty = state.y + aim.dy * fallbackDist;
+  let targetId: number | undefined;
+
+  if (target) {
+    targetId = target.id;
+    tx = target.x;
+    ty = target.y;
+    if (tracking.leadRatio > 0) {
+      const baseDist = Math.hypot(target.x - state.x, target.y - state.y);
+      const estSpeed = Math.max(40, (opts.projectileSpeedPx ?? 110) * tracking.indirectSpeedMult);
+      const estTime = opts.leadTimeSec ?? Math.min(1.05, baseDist / estSpeed);
+      let leadDx = (target.vx || 0) * estTime * tracking.leadRatio;
+      let leadDy = (target.vy || 0) * estTime * tracking.leadRatio;
+      const leadMag = Math.hypot(leadDx, leadDy);
+      if (leadMag > tracking.maxLeadPx && leadMag > 0) {
+        const s = tracking.maxLeadPx / leadMag;
+        leadDx *= s;
+        leadDy *= s;
+      }
+      tx += leadDx;
+      ty += leadDy;
+    }
+  }
+
+  const rawDx = tx - state.x;
+  const rawDy = ty - state.y;
+  const rawDist = Math.hypot(rawDx, rawDy);
+  const dirX = rawDist > 0.001 ? rawDx / rawDist : aim.dx;
+  const dirY = rawDist > 0.001 ? rawDy / rawDist : aim.dy;
+  const clampedDist = Math.max(minRange, Math.min(maxRange, rawDist || fallbackDist));
+
+  return {
+    x: state.x + dirX * clampedDist,
+    y: state.y + dirY * clampedDist,
+    dist: clampedDist,
+    dirX,
+    dirY,
+    targetId,
+    tracking,
+  };
+}
+
+/**
+ * Solves exact flight time, horizontal speed, and peak arc height for a deterministic
+ * parabolic indirect lob so it lands squarely on `(targetX, targetY, z = 2)` with zero overshoot.
+ */
+export function solveIndirectLobFlight(
+  distPx: number,
+  desiredSpeedPx: number,
+  startZ: number
+): { speedPx: number; flightTimeSec: number; lobArcHeight: number; lobStartZ: number } {
+  const safeDist = Math.max(14, distPx);
+  const safeSpeed = Math.max(60, desiredSpeedPx);
+  const flightTimeSec = Math.max(0.24, Math.min(1.2, safeDist / safeSpeed));
+  const speedPx = safeDist / flightTimeSec;
+  const lobArcHeight = Math.max(5, Math.min(14, safeDist * 0.14));
+  return {
+    speedPx,
+    flightTimeSec,
+    lobArcHeight,
+    lobStartZ: Math.max(4, startZ),
+  };
+}
+
+/**
  * Executes `normalizeAngleDiff` (normalize angle diff) in `combatHelpers.ts`.
  */
 export function normalizeAngleDiff(a: number, b: number): number {

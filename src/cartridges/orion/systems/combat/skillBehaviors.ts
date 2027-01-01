@@ -19,6 +19,8 @@ import {
   isTargetInDirectionalArc,
   isTargetInImpactZone,
   isTargetInThrustCorridor,
+  resolveIndirectTargetPoint,
+  solveIndirectLobFlight,
   triggerEntityFlash,
 } from './combatHelpers';
 import {
@@ -550,16 +552,23 @@ export function executeSpecializedSkillPayload(
   // 0a. SIGNATURE BEHAVIORS: 6 NEW MAGITECH CASTERS
   if (wIdLower === 'arc950_starfall') {
     state.delayedOrbitalStrikes = state.delayedOrbitalStrikes || [];
-    const targetDist = 112;
-    const tx = state.x + aim.dx * targetDist;
-    const ty = state.y + aim.dy * targetDist;
+    const sol = resolveIndirectTargetPoint(state, {
+      maxRange: 162,
+      minRange: 18,
+      fallbackDist: 92,
+      leadTimeSec: 0.52,
+    });
+    const tx = sol.x;
+    const ty = sol.y;
+    const rMult = sol.tracking.blastRadiusMult;
+    const trackSpd = sol.tracking.orbitalTrackingSpeedPx;
     if (skill.slot === 1) {
       // A2: Falling Star — single vertical meteor with DUR shred
       state.delayedOrbitalStrikes.push({
         id: `orb_a2_${Date.now()}`,
         x: tx,
         y: ty,
-        radiusPx: 34,
+        radiusPx: Math.round(34 * rMult),
         delayRemainingSec: 0.55,
         maxDelaySec: 0.55,
         damage: skillDamage,
@@ -568,18 +577,20 @@ export function executeSpecializedSkillPayload(
         isPlayer: true,
         kind: 'falling_star',
         durShredMult: 1.45,
+        targetEntityId: sol.targetId,
+        trackSpeedPx: trackSpd,
       });
     } else if (skill.slot === 2) {
-      // A3: Twin-Comet Bracket — 2 staggered drop zones
-      const perpX = -aim.dy;
-      const perpY = aim.dx;
+      // A3: Twin-Comet Bracket — 2 staggered drop zones bracketing the target
+      const perpX = -sol.dirY;
+      const perpY = sol.dirX;
       for (let k = 0; k < 2; k++) {
         const s = k === 0 ? -1 : 1;
         state.delayedOrbitalStrikes.push({
           id: `orb_a3_${Date.now()}_${k}`,
-          x: tx + perpX * s * 28,
-          y: ty + perpY * s * 28,
-          radiusPx: 32,
+          x: tx + perpX * s * 22,
+          y: ty + perpY * s * 22,
+          radiusPx: Math.round(32 * rMult),
           delayRemainingSec: 0.45 + k * 0.25,
           maxDelaySec: 0.45 + k * 0.25,
           damage: Math.max(12, Math.round(skillDamage * 0.6)),
@@ -588,15 +599,17 @@ export function executeSpecializedSkillPayload(
           isPlayer: true,
           kind: 'twin_comet',
           durShredMult: 1.25,
+          targetEntityId: sol.targetId,
+          trackSpeedPx: trackSpd * 0.75,
         });
       }
     } else if (skill.slot === 3) {
-      // A4: Flare-Step — recoil back-slide dropping warning ring
+      // A4: Flare-Step — recoil back-slide dropping warning ring at departure point
       state.delayedOrbitalStrikes.push({
         id: `orb_a4_${Date.now()}`,
         x: state.x,
         y: state.y,
-        radiusPx: 34,
+        radiusPx: Math.round(34 * rMult),
         delayRemainingSec: 0.5,
         maxDelaySec: 0.5,
         damage: skillDamage,
@@ -606,18 +619,18 @@ export function executeSpecializedSkillPayload(
         kind: 'falling_star',
         durShredMult: 1.2,
       });
-      state.knockbackVx = (state.knockbackVx || 0) - aim.dx * 115;
-      state.knockbackVy = (state.knockbackVy || 0) - aim.dy * 115;
+      state.knockbackVx = (state.knockbackVx || 0) - sol.dirX * 115;
+      state.knockbackVy = (state.knockbackVy || 0) - sol.dirY * 115;
     } else if (skill.slot === 4) {
-      // A5: Meteor Shower — 5 delayed heavy meteors with wide J stagger
+      // A5: Meteor Shower — 5 delayed heavy meteors centered on the resolved target
       for (let k = 0; k < 5; k++) {
-        const spreadAng = (k / 5) * Math.PI * 2 + aimAngle;
-        const radOff = k === 0 ? 0 : 32;
+        const spreadAng = (k / 5) * Math.PI * 2 + Math.atan2(sol.dirY, sol.dirX);
+        const radOff = k === 0 ? 0 : 28;
         state.delayedOrbitalStrikes.push({
           id: `orb_a5_${Date.now()}_${k}`,
           x: tx + Math.cos(spreadAng) * radOff,
           y: ty + Math.sin(spreadAng) * radOff,
-          radiusPx: 36,
+          radiusPx: Math.round(36 * rMult),
           delayRemainingSec: 0.45 + k * 0.2,
           maxDelaySec: 0.45 + k * 0.2,
           damage: Math.max(14, Math.round(skillDamage * 0.48)),
@@ -626,6 +639,8 @@ export function executeSpecializedSkillPayload(
           isPlayer: true,
           kind: 'meteor_shower',
           durShredMult: 1.35,
+          targetEntityId: k === 0 ? sol.targetId : undefined,
+          trackSpeedPx: k === 0 ? trackSpd : 0,
         });
       }
     }
@@ -633,9 +648,9 @@ export function executeSpecializedSkillPayload(
       x: state.x,
       y: state.y,
       z: state.z + 6,
-      angle: aimAngle,
+      angle: Math.atan2(sol.dirY, sol.dirX),
       arcSpan: Math.PI * 0.12,
-      radius: targetDist,
+      radius: sol.dist,
       style: 'thrust',
       color: '#fde047',
       coreColor: '#ffffff',
@@ -651,46 +666,57 @@ export function executeSpecializedSkillPayload(
 
   if (wIdLower === 'cl850_tempest') {
     state.activeHazardZones = state.activeHazardZones || [];
-    const tx = state.x + aim.dx * 92;
-    const ty = state.y + aim.dy * 92;
+    const sol = resolveIndirectTargetPoint(state, {
+      maxRange: 156,
+      minRange: 18,
+      fallbackDist: 82,
+      leadTimeSec: 0.22,
+    });
+    const tx = sol.x;
+    const ty = sol.y;
+    const rMult = sol.tracking.blastRadiusMult;
+    const seekSpd = sol.tracking.stormSeekSpeedPx;
     if (skill.slot === 1) {
-      // A2: Squall Seed (~4.0s slow/DoT ring)
+      // A2: Squall Seed (~4.0s slow/DoT ring spawned directly on target)
       state.activeHazardZones.push({
         id: `hz_sq_${Date.now()}`,
         kind: 'tempest_storm',
         x: tx,
         y: ty,
-        radiusPx: 34,
+        radiusPx: Math.round(34 * rMult),
         remainingSec: 4.0,
         maxDurationSec: 4.0,
         damagePerTick: Math.max(4, Math.round(skillDamage * 0.2)),
         tickIntervalSec: 0.45,
         tickTimer: 0.12,
         slowMult: 0.72,
+        seekSpeedPx: seekSpd,
         color: '#818cf8',
         isPlayer: true,
         damageType: 'Pulse',
       });
     } else if (skill.slot === 2) {
-      // A3: Stormfront Line (2 pods bridging into moving wall)
-      const perpX = -aim.dy;
-      const perpY = aim.dx;
+      // A3: Stormfront Line (2 pods bridging across target path, drifting forward)
+      const perpX = -sol.dirY;
+      const perpY = sol.dirX;
+      const wallDist = Math.max(24, Math.min(sol.dist * 0.75, sol.dist - 12));
       for (let k = 0; k < 2; k++) {
         const s = k === 0 ? -1 : 1;
         state.activeHazardZones.push({
           id: `hz_wl_${Date.now()}_${k}`,
           kind: 'tempest_wall',
-          x: state.x + aim.dx * 56 + perpX * s * 22,
-          y: state.y + aim.dy * 56 + perpY * s * 22,
-          vx: aim.dx * 28,
-          vy: aim.dy * 28,
-          radiusPx: 28,
+          x: state.x + sol.dirX * wallDist + perpX * s * 20,
+          y: state.y + sol.dirY * wallDist + perpY * s * 20,
+          vx: sol.dirX * 26,
+          vy: sol.dirY * 26,
+          radiusPx: Math.round(28 * rMult),
           remainingSec: 3.6,
           maxDurationSec: 3.6,
           damagePerTick: Math.max(5, Math.round(skillDamage * 0.24)),
           tickIntervalSec: 0.4,
           tickTimer: 0.1,
           slowMult: 0.75,
+          seekSpeedPx: seekSpd * 0.65,
           color: '#6366f1',
           isPlayer: true,
           damageType: 'Pulse',
@@ -703,28 +729,29 @@ export function executeSpecializedSkillPayload(
         kind: 'tempest_storm',
         x: state.x,
         y: state.y,
-        radiusPx: 32,
+        radiusPx: Math.round(32 * rMult),
         remainingSec: 2.8,
         maxDurationSec: 2.8,
         damagePerTick: Math.max(5, Math.round(skillDamage * 0.22)),
         tickIntervalSec: 0.4,
         tickTimer: 0.08,
         slowMult: 0.68,
+        seekSpeedPx: seekSpd * 0.5,
         color: '#a5b4fc',
         isPlayer: true,
         damageType: 'Pulse',
       });
-      state.knockbackVx = (state.knockbackVx || 0) - aim.dx * 110;
-      state.knockbackVy = (state.knockbackVy || 0) - aim.dy * 110;
+      state.knockbackVx = (state.knockbackVx || 0) - sol.dirX * 110;
+      state.knockbackVy = (state.knockbackVy || 0) - sol.dirY * 110;
       state.vz = Math.max(state.vz || 0, 20);
     } else if (skill.slot === 4) {
-      // A5: Eye of the Tempest (~6.0s large lingering AoE storm with inward pull)
+      // A5: Eye of the Tempest (~6.0s large lingering AoE storm centered on target with inward pull)
       state.activeHazardZones.push({
         id: `hz_eye_${Date.now()}`,
         kind: 'tempest_storm',
         x: tx,
         y: ty,
-        radiusPx: 50,
+        radiusPx: Math.round(50 * rMult),
         remainingSec: 6.0,
         maxDurationSec: 6.0,
         damagePerTick: Math.max(6, Math.round(skillDamage * 0.22)),
@@ -732,6 +759,7 @@ export function executeSpecializedSkillPayload(
         tickTimer: 0.1,
         slowMult: 0.64,
         pullStrengthPx: 48,
+        seekSpeedPx: seekSpd * 0.8,
         color: '#818cf8',
         isPlayer: true,
         damageType: 'Pulse',
@@ -743,7 +771,7 @@ export function executeSpecializedSkillPayload(
       z: 0,
       angle: 0,
       arcSpan: Math.PI * 2,
-      radius: skill.slot === 4 ? 50 : 32,
+      radius: Math.round((skill.slot === 4 ? 50 : 32) * rMult),
       style: 'shockwave',
       color: '#818cf8',
       coreColor: '#e0e7ff',
@@ -758,23 +786,41 @@ export function executeSpecializedSkillPayload(
   }
 
   if (wIdLower === 'm520_siege_mortar' && (skill.slot === 2 || skill.slot === 4)) {
-    // A3 Airburst Cluster & A5 3-shell creeping artillery barrage
+    // A3 Airburst Cluster & A5 3-shell creeping artillery barrage centered on the resolved target
+    const baseSol = resolveIndirectTargetPoint(state, {
+      maxRange: 158,
+      minRange: 18,
+      fallbackDist: 92,
+      projectileSpeedPx: 112,
+    });
+    const rMult = baseSol.tracking.blastRadiusMult;
     const count = skill.slot === 4 ? 3 : 1;
     for (let k = 0; k < count; k++) {
-      const distMult = skill.slot === 4 ? 0.65 + k * 0.28 : 1.0;
-      const spd = 104 * distMult;
+      const distOffset = skill.slot === 4 ? (k - 1) * 24 : 0;
+      const shellDist = Math.max(18, Math.min(162, baseSol.dist + distOffset));
+      const lob = solveIndirectLobFlight(
+        shellDist,
+        112 * baseSol.tracking.indirectSpeedMult,
+        state.z + 10
+      );
+      const blastRad = Math.round(34 * rMult);
       state.projectiles.push({
-        x: state.x + aim.dx * 10,
-        y: state.y + aim.dy * 10,
-        z: state.z + 10,
-        vx: aim.dx * spd,
-        vy: aim.dy * spd,
-        vz: 26 + k * 4,
+        x: state.x + baseSol.dirX * 10,
+        y: state.y + baseSol.dirY * 10,
+        z: lob.lobStartZ,
+        vx: baseSol.dirX * lob.speedPx,
+        vy: baseSol.dirY * lob.speedPx,
+        vz: 0,
+        isIndirectLob: true,
+        lobStartZ: lob.lobStartZ,
+        lobArcHeight: lob.lobArcHeight + k * 2,
+        targetEntityId: baseSol.targetId,
+        homingStrength: baseSol.tracking.homingStrengthBonus,
         damage: skill.slot === 4 ? Math.max(16, Math.round(skillDamage * 0.45)) : skillDamage,
         damageType: 'Blast',
         isPlayer: true,
-        life: 0.92 + k * 0.14,
-        initialLife: 0.92 + k * 0.14,
+        life: lob.flightTimeSec,
+        initialLife: lob.flightTimeSec,
         radius: 6.0,
         visualShape: 'bolide',
         airburstSubCount: skill.slot === 2 ? 3 : 2,
@@ -782,7 +828,7 @@ export function executeSpecializedSkillPayload(
         trailColor: '#fef08a',
         lightRadius: 30,
         projectileWeight: 26,
-        projectileSpeed: spd,
+        projectileSpeed: lob.speedPx,
         onImpact: (ix, iy, iz, st) => {
           soundSystem.playExplosion();
           st.bladeTrails = st.bladeTrails || [];
@@ -792,7 +838,7 @@ export function executeSpecializedSkillPayload(
             z: Math.max(0, iz),
             angle: 0,
             arcSpan: Math.PI * 2,
-            radius: 34,
+            radius: blastRad,
             style: 'shockwave',
             color: '#f97316',
             coreColor: '#fef08a',
@@ -801,7 +847,7 @@ export function executeSpecializedSkillPayload(
           });
           for (const e of st.enemies) {
             if (e.isSubmerged || (e.type === 'town_npc' && e.npcDisposition !== 'feral')) continue;
-            if (Math.hypot(e.x - ix, e.y - iy) <= 36) {
+            if (Math.hypot(e.x - ix, e.y - iy) <= blastRad + 2) {
               applyDamageToLayers(
                 e.shields,
                 e.armor,
@@ -819,7 +865,14 @@ export function executeSpecializedSkillPayload(
         },
       });
     }
-    ctx.spawnParticles(state.x + aim.dx * 12, state.y + aim.dy * 12, state.z + 10, 8, '#f97316', profile.calloutLabel || 'SIEGE SALVO!');
+    ctx.spawnParticles(
+      state.x + baseSol.dirX * 12,
+      state.y + baseSol.dirY * 12,
+      state.z + 10,
+      8,
+      '#f97316',
+      profile.calloutLabel || 'SIEGE SALVO!'
+    );
     soundSystem.playExplosion();
     return true;
   }
@@ -864,20 +917,30 @@ export function executeSpecializedSkillPayload(
       soundSystem.playExplosion();
       return true;
     }
-    const orbSpeed = skill.slot === 4 ? 72 : 84;
-    const blastRad = skill.slot === 4 ? 54 : 42;
+    const baseOrbSpeed = skill.slot === 4 ? 72 : 84;
+    const sol = resolveIndirectTargetPoint(state, {
+      maxRange: 152,
+      minRange: 18,
+      fallbackDist: 86,
+      projectileSpeedPx: baseOrbSpeed,
+    });
+    const orbSpeed = baseOrbSpeed * sol.tracking.indirectSpeedMult;
+    const orbLife = Math.max(0.35, Math.min(1.28, sol.dist / orbSpeed));
+    const blastRad = Math.round((skill.slot === 4 ? 54 : 42) * sol.tracking.blastRadiusMult);
     state.projectiles.push({
-      x: state.x + aim.dx * 12,
-      y: state.y + aim.dy * 12,
+      x: state.x + sol.dirX * 12,
+      y: state.y + sol.dirY * 12,
       z: state.z + 8,
-      vx: aim.dx * orbSpeed,
-      vy: aim.dy * orbSpeed,
+      vx: sol.dirX * orbSpeed,
+      vy: sol.dirY * orbSpeed,
       vz: 0,
+      targetEntityId: sol.targetId,
+      homingStrength: sol.tracking.homingStrengthBonus,
       damage: skillDamage,
       damageType: 'Wave',
       isPlayer: true,
-      life: 1.25,
-      initialLife: 1.25,
+      life: orbLife,
+      initialLife: orbLife,
       radius: skill.slot === 4 ? 8.6 : 7.4,
       visualShape: 'nova_orb',
       implosionPullRadiusPx: skill.slot === 4 ? 88 : 68,
@@ -1457,22 +1520,28 @@ export function executeSpecializedSkillPayload(
   // 6. MORTAR / METEORIC / THERMOBARIC LOB (e.g. Meteoric Caster, Blast Caster, Ordnance Rack)
   if (profile.payloadKind === 'mortar_meteor_lob') {
     const count = Math.max(1, profile.projectileCount);
-    const blastRadius = skill.slot === 4 ? 38 : 28;
+    const sol = resolveIndirectTargetPoint(state, {
+      maxRange: 158,
+      minRange: 18,
+      fallbackDist: 86,
+      projectileSpeedPx: 112,
+    });
+    const blastRadius = Math.round((skill.slot === 4 ? 38 : 28) * sol.tracking.blastRadiusMult);
     const impactDamage =
       count === 1 ? skillDamage : Math.max(16, Math.round((skillDamage * 1.25) / count));
-    const lobSpeed = 104;
     const lobShape =
       ft === 'meteoric caster'
         ? 'bolide'
         : ft === 'rack' || (weapon?.id || '').includes('avalanche')
           ? 'rocket'
           : 'blast_shell';
+    const baseLobAng = Math.atan2(sol.dirY, sol.dirX);
 
     state.bladeTrails.push({
       x: state.x,
       y: state.y,
       z: state.z,
-      angle: aimAngle,
+      angle: baseLobAng,
       arcSpan: Math.PI * 0.55,
       radius: 18,
       style: 'shockwave',
@@ -1486,27 +1555,37 @@ export function executeSpecializedSkillPayload(
     });
 
     for (let i = 0; i < count; i++) {
-      const spread = count === 1 ? 0 : (i - (count - 1) / 2) * 0.18;
-      const ang = aimAngle + spread;
+      const spread = count === 1 ? 0 : (i - (count - 1) / 2) * 0.14;
+      const ang = baseLobAng + spread;
+      const lob = solveIndirectLobFlight(
+        sol.dist,
+        112 * sol.tracking.indirectSpeedMult,
+        state.z + 10
+      );
       state.projectiles.push({
         x: state.x + Math.cos(ang) * 10,
         y: state.y + Math.sin(ang) * 10,
-        z: state.z + 10,
-        vx: Math.cos(ang) * lobSpeed,
-        vy: Math.sin(ang) * lobSpeed,
-        vz: 24 + i * 4,
+        z: lob.lobStartZ,
+        vx: Math.cos(ang) * lob.speedPx,
+        vy: Math.sin(ang) * lob.speedPx,
+        vz: 0,
+        isIndirectLob: true,
+        lobStartZ: lob.lobStartZ,
+        lobArcHeight: lob.lobArcHeight + i * 1.5,
+        targetEntityId: sol.targetId,
+        homingStrength: sol.tracking.homingStrengthBonus,
         damage: impactDamage,
         damageType: skill.damageType,
         isPlayer: true,
-        life: 0.88,
-        initialLife: 0.88,
+        life: lob.flightTimeSec,
+        initialLife: lob.flightTimeSec,
         radius: 5.5,
         visualShape: lobShape,
         color: trailColor,
         trailColor: coreColor,
         lightRadius: 28,
         projectileWeight: 24,
-        projectileSpeed: lobSpeed,
+        projectileSpeed: lob.speedPx,
         onImpact: (ix, iy, iz, st) => {
           st.bladeTrails = st.bladeTrails || [];
           st.bladeTrails.push({

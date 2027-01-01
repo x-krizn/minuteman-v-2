@@ -71,7 +71,9 @@ import {
   isTargetInThrustCorridor,
   isTargetTrulyStaggered,
   normalizeAngleDiff,
+  resolveIndirectTargetPoint,
   resolveUnifiedPlayerDamageMultiplier,
+  solveIndirectLobFlight,
   triggerEntityFlash,
 } from './combatHelpers';
 import {
@@ -1571,17 +1573,19 @@ export function executeBasicAttackShot(
     const baseShotCount = Math.max(1, shotProfile.projectilesPerShot);
 
     if (shotProfile.callOrbitalStrike) {
-      const locked = getLockedTarget(state);
       const maxStrikeRange = Math.max(96, Math.round(baseProjSpeed * projLife));
-      const strikeDist = Math.min(maxStrikeRange, 128);
-      const strikeX = locked ? locked.x : state.x + Math.cos(baseAngle) * strikeDist;
-      const strikeY = locked ? locked.y : state.y + Math.sin(baseAngle) * strikeDist;
-      const strikeRadius = impactAoERadius || 28;
+      const sol = resolveIndirectTargetPoint(state, {
+        maxRange: maxStrikeRange,
+        minRange: 18,
+        fallbackDist: 92,
+        leadTimeSec: 0.5,
+      });
+      const strikeRadius = Math.round((impactAoERadius || 28) * sol.tracking.blastRadiusMult);
       state.delayedOrbitalStrikes = state.delayedOrbitalStrikes || [];
       state.delayedOrbitalStrikes.push({
         id: `orb_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-        x: strikeX,
-        y: strikeY,
+        x: sol.x,
+        y: sol.y,
         radiusPx: strikeRadius,
         delayRemainingSec: 0.5,
         maxDelaySec: 0.5,
@@ -1595,6 +1599,8 @@ export function executeBasicAttackShot(
           baseProjSpeed
         ),
         durShredMult: durShredMult * 1.15,
+        targetEntityId: sol.targetId,
+        trackSpeedPx: sol.tracking.orbitalTrackingSpeedPx,
       });
       // Emit thin ground-paint designator beam from muzzle
       state.bladeTrails = state.bladeTrails || [];
@@ -1602,9 +1608,9 @@ export function executeBasicAttackShot(
         x: state.x,
         y: state.y,
         z: state.z + 6,
-        angle: Math.atan2(strikeY - state.y, strikeX - state.x),
+        angle: Math.atan2(sol.dirY, sol.dirX),
         arcSpan: Math.PI * 0.08,
-        radius: Math.min(maxStrikeRange, Math.hypot(strikeX - state.x, strikeY - state.y)),
+        radius: sol.dist,
         style: 'thrust',
         color: '#fde047',
         coreColor: '#ffffff',
@@ -1727,22 +1733,69 @@ export function executeBasicAttackShot(
           }
         : undefined;
 
+    const isIndirectBasic = Boolean(
+      (shotProfile.lobVz && shotProfile.lobVz > 0) ||
+        shotProfile.visualShape === 'bolide' ||
+        shotProfile.visualShape === 'nova_orb' ||
+        shotProfile.spawnHazardOnImpact ||
+        shotProfile.airburstSubCount
+    );
+    const indirectSol = isIndirectBasic
+      ? resolveIndirectTargetPoint(state, {
+          maxRange: Math.max(96, Math.round(baseProjSpeed * projLife)),
+          minRange: 18,
+          fallbackDist: 88,
+          projectileSpeedPx: baseProjSpeed,
+        })
+      : null;
+
     for (let i = 0; i < offsets.length; i++) {
       const off = offsets[i];
-      const ang = baseAngle + off;
+      const ang = (indirectSol ? Math.atan2(indirectSol.dirY, indirectSol.dirX) : baseAngle) + off;
       const isModBonusBolt = extraCount > 0 && i >= baseShotCount;
+      const lobParams =
+        indirectSol && shotProfile.lobVz && shotProfile.lobVz > 0
+          ? solveIndirectLobFlight(
+              indirectSol.dist,
+              baseProjSpeed * indirectSol.tracking.indirectSpeedMult,
+              state.z + 6
+            )
+          : null;
+      const shotSpeed = lobParams ? lobParams.speedPx : baseProjSpeed * (indirectSol?.tracking.indirectSpeedMult || 1);
+      const shotLife = lobParams
+        ? lobParams.flightTimeSec
+        : indirectSol && shotProfile.visualShape === 'nova_orb'
+          ? Math.max(0.32, Math.min(projLife, indirectSol.dist / shotSpeed))
+          : projLife;
+      const combinedHoming =
+        (shotProfile.homingStrength || 0) +
+        (indirectSol ? indirectSol.tracking.homingStrengthBonus : 0);
+      const scaledHazard =
+        shotProfile.spawnHazardOnImpact && indirectSol
+          ? {
+              ...shotProfile.spawnHazardOnImpact,
+              radiusPx: Math.round(
+                shotProfile.spawnHazardOnImpact.radiusPx * indirectSol.tracking.blastRadiusMult
+              ),
+            }
+          : shotProfile.spawnHazardOnImpact;
+
       state.projectiles.push({
         x: state.x + Math.cos(ang) * 8,
         y: state.y + Math.sin(ang) * 8,
-        z: state.z + 6,
-        vx: Math.cos(ang) * baseProjSpeed,
-        vy: Math.sin(ang) * baseProjSpeed,
-        vz: shotProfile.lobVz || 0,
+        z: lobParams ? lobParams.lobStartZ : state.z + 6,
+        vx: Math.cos(ang) * shotSpeed,
+        vy: Math.sin(ang) * shotSpeed,
+        vz: lobParams ? 0 : shotProfile.lobVz || 0,
+        isIndirectLob: Boolean(lobParams),
+        lobStartZ: lobParams?.lobStartZ,
+        lobArcHeight: lobParams?.lobArcHeight,
+        targetEntityId: indirectSol?.targetId,
         damage: adaptiveShotDmg,
         damageType: adaptiveDmgType,
         isPlayer: true,
-        life: projLife,
-        initialLife: projLife,
+        life: shotLife,
+        initialLife: shotLife,
         radius: isBowWeapon
           ? shotProfile.projectileRadius + bowChargeRatio * 1.4
           : shotProfile.projectileRadius,
@@ -1757,13 +1810,13 @@ export function executeBasicAttackShot(
           isBowWeapon && bowChargeRatio >= 0.85
             ? Math.max(1, shotProfile.pierceRemaining || 0)
             : shotProfile.pierceRemaining,
-        homingStrength: shotProfile.homingStrength,
+        homingStrength: combinedHoming > 0 ? combinedHoming : undefined,
         implosionPullRadiusPx: shotProfile.implosionPullRadiusPx,
         implosionPullStrengthPx: shotProfile.implosionPullStrengthPx,
         isPhaseRail: shotProfile.isPhaseRail,
         isAntiMaterielRail: shotProfile.isAntiMaterielRail,
         airburstSubCount: shotProfile.airburstSubCount,
-        spawnHazardOnImpact: shotProfile.spawnHazardOnImpact,
+        spawnHazardOnImpact: scaledHazard,
         color: isModBonusBolt ? '#38bdf8' : projColor,
         trailColor: isModBonusBolt ? '#fbbf24' : projTrail,
         lightRadius: isBowWeapon ? Math.round(18 + 10 * bowChargeRatio) : shotProfile.isAntiMaterielRail ? 24 : 18,
@@ -1771,7 +1824,7 @@ export function executeBasicAttackShot(
           rangedWeaponSpec.projectileWeight *
           (isBowWeapon ? 0.9 + 0.45 * bowChargeRatio : 1.0) *
           rangedImpulseMult,
-        projectileSpeed: baseProjSpeed,
+        projectileSpeed: shotSpeed,
         bonusSource: isModBonusBolt ? 'mod' : undefined,
         linkOriginX: isModBonusBolt ? state.x : undefined,
         linkOriginY: isModBonusBolt ? state.y : undefined,
@@ -2008,9 +2061,20 @@ export function updateProjectiles(
       }
     }
 
-    // Soft-lock homing guidance for Battery / LG-950 Tomahawk micro-munitions
+    // Soft-lock homing guidance for Battery / Tomahawk & tracking-feat indirect projectiles
     if (p.isPlayer && p.homingStrength && p.homingStrength > 0) {
-      let bestTarget = getLockedTarget(state);
+      let bestTarget =
+        p.targetEntityId !== undefined
+          ? state.enemies.find(
+              (e) =>
+                e.id === p.targetEntityId &&
+                !e.isSubmerged &&
+                !(e.type === 'town_npc' && e.npcDisposition !== 'feral')
+            ) || null
+          : null;
+      if (!bestTarget) {
+        bestTarget = getLockedTarget(state);
+      }
       if (!bestTarget) {
         let bestDist = 148;
         for (const e of state.enemies) {
@@ -2062,7 +2126,13 @@ export function updateProjectiles(
 
     p.x += p.vx * dt * projMoveScale;
     p.y += p.vy * dt * projMoveScale;
-    if (
+    if (p.isIndirectLob && p.initialLife && p.initialLife > 0.01) {
+      // Deterministic target-locked parabolic arc: always lands squarely at z = 2 on expiry
+      const u = Math.max(0, Math.min(1, 1 - p.life / p.initialLife));
+      const startZ = p.lobStartZ ?? 8;
+      const arcH = p.lobArcHeight ?? 10;
+      p.z = startZ * (1 - u) + 2 * u + 4 * arcH * u * (1 - u);
+    } else if (
       p.vz !== 0 ||
       (p.z > 6 &&
         (p.visualShape === 'bolide' ||
@@ -2681,7 +2751,8 @@ export function updateProjectiles(
     if (p.life <= 0) {
       if (
         p.onImpact &&
-        (p.visualShape === 'nova_orb' ||
+        (p.isIndirectLob ||
+          p.visualShape === 'nova_orb' ||
           p.visualShape === 'bolide' ||
           p.visualShape === 'blast_shell' ||
           p.spawnHazardOnImpact ||
@@ -2711,6 +2782,25 @@ export function updateHazardZonesAndOrbitalStrikes(
       hz.remainingSec -= dt;
       if (hz.vx) hz.x += hz.vx * dt;
       if (hz.vy) hz.y += hz.vy * dt;
+
+      // Tree 5 Branch C tracking feats gently steer active storm/plasma clouds toward nearby hostiles
+      if (hz.seekSpeedPx && hz.seekSpeedPx > 0 && hz.isPlayer) {
+        let closestEnemy: (typeof state.enemies)[number] | null = null;
+        let closestDist = 140;
+        for (const e of state.enemies) {
+          if (e.isSubmerged || (e.type === 'town_npc' && e.npcDisposition !== 'feral')) continue;
+          const d = Math.hypot(e.x - hz.x, e.y - hz.y);
+          if (d < closestDist) {
+            closestDist = d;
+            closestEnemy = e;
+          }
+        }
+        if (closestEnemy && closestDist > 6) {
+          const step = Math.min(closestDist - 4, hz.seekSpeedPx * dt);
+          hz.x += ((closestEnemy.x - hz.x) / closestDist) * step;
+          hz.y += ((closestEnemy.y - hz.y) / closestDist) * step;
+        }
+      }
 
       if (hz.pullStrengthPx && hz.pullStrengthPx > 0) {
         for (const e of state.enemies) {
@@ -2768,6 +2858,35 @@ export function updateHazardZonesAndOrbitalStrikes(
     for (let i = state.delayedOrbitalStrikes.length - 1; i >= 0; i--) {
       const orb = state.delayedOrbitalStrikes[i];
       orb.delayRemainingSec -= dt;
+
+      // Tree 5 Branch C tracking feats allow queued orbital reticles to track targets before final 0.15s lock-in
+      if (
+        orb.isPlayer &&
+        orb.trackSpeedPx &&
+        orb.trackSpeedPx > 0 &&
+        orb.delayRemainingSec > 0.15
+      ) {
+        const trackTarget =
+          orb.targetEntityId !== undefined
+            ? state.enemies.find(
+                (e) =>
+                  e.id === orb.targetEntityId &&
+                  !e.isSubmerged &&
+                  !(e.type === 'town_npc' && e.npcDisposition !== 'feral')
+              )
+            : getLockedTarget(state);
+        if (trackTarget) {
+          const dx = trackTarget.x - orb.x;
+          const dy = trackTarget.y - orb.y;
+          const d = Math.hypot(dx, dy);
+          if (d > 2) {
+            const step = Math.min(d, orb.trackSpeedPx * dt);
+            orb.x += (dx / d) * step;
+            orb.y += (dy / d) * step;
+          }
+        }
+      }
+
       if (orb.delayRemainingSec <= 0) {
         soundSystem.playExplosion();
         state.bladeTrails = state.bladeTrails || [];

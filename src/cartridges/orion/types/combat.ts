@@ -301,6 +301,14 @@ export interface OrionProjectile {
   isAntiMaterielRail?: boolean;
   /** Optional count of airburst sub-shells spawned on impact (`M-520 Siege Mortar`) */
   airburstSubCount?: number;
+  /** True when projectile uses a deterministic target-locked parabolic arc that always lands at `z = 2` on expiry */
+  isIndirectLob?: boolean;
+  /** Launch altitude (`z`) for deterministic parabolic lobs */
+  lobStartZ?: number;
+  /** Peak arc height added above the linear chord between `lobStartZ` and ground (`z = 2`) */
+  lobArcHeight?: number;
+  /** Optional locked enemy ID for soft terminal tracking & orbital guidance */
+  targetEntityId?: number;
   /** Optional lingering ground hazard spawned at projectile impact (`CL-850 Tempest`, `Meteoric Caster`) */
   spawnHazardOnImpact?: {
     kind: ActiveHazardZoneKind;
@@ -344,6 +352,8 @@ export interface ActiveHazardZone {
   slowMult?: number;
   /** Inward radial vortex pull speed (`px/s`) toward zone center */
   pullStrengthPx?: number;
+  /** Optional pursuit speed (`px/s`) drifting storm hazards toward nearby hostiles (unlocked via tracking feats) */
+  seekSpeedPx?: number;
   /** Optional linear drift velocity (`px/s`) for moving Stormfront walls */
   vx?: number;
   vy?: number;
@@ -380,6 +390,10 @@ export interface DelayedOrbitalStrike {
   kind: DelayedOrbitalStrikeKind;
   impulseJ?: number;
   durShredMult?: number;
+  /** Optional target entity ID tracked while the reticle is still open */
+  targetEntityId?: number;
+  /** Optional reticle pursuit speed (`px/s`) unlocked by Tree 5 Branch C guidance feats */
+  trackSpeedPx?: number;
 }
 
 /**

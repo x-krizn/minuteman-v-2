@@ -6,14 +6,14 @@
 /**
  * Project Orion — Master Feats & 5-Tier Martial Codices Catalog (`v2.2.0 Architecture`).
  *
- * Implements the complete `132 Socketable Nodes + 2 Intrinsic Legendary Overrides + 1 Campaign Reward Feat` progression architecture:
- * - **Shared System Trees (`Trees 0–5` — `71 Nodes`)**:
- *   - `Tree 0` — Mobility & Thrusters (`15 Nodes`, `0.1..0.15`, socketed in `MOBILITY KIT [B]`)
+ * Implements the complete `152 Socketable Nodes + 2 Intrinsic Legendary Overrides + 1 Campaign Reward Feat` progression architecture:
+ * - **Shared System Trees (`Trees 0–5` — `91 Nodes`)**:
+ *   - `Tree 0` — Mobility & Thrusters (`32 Nodes`, `0.a1..0.f4`, socketed in `MOBILITY KIT [B]`)
  *   - `Tree 1` — Frame Loading & Equipment Clearance (`12 Nodes`, `1.0..4.2`)
  *   - `Tree 2` — Structural & Barrier Systems (`11 Nodes`, `2.0..2.V2`)
  *   - `Tree 3` — Reactor Thermal & Output Regulation (`11 Nodes`, `3.0..3.V2`)
  *   - `Tree 4` — Optics, Telemetry & Signature Masking (`11 Nodes`, `4.0..4.V2`)
- *   - `Tree 5` — Hardpoint Bus & Fire-Control (`11 Nodes`, `5.0..5.V2`)
+ *   - `Tree 5` — Hardpoint Bus & Fire-Control (`14 Nodes`, `5.0..5.V2, 5.C1..5.C3`)
  * - **Domain I — Foundational Martial Disciplines (`25 Nodes`, `MD-1.1..MD-6.5C`, Pillars 1–6)**
  * - **Domain II — Historical Martial Codices (`18` Tier IV Specialists `S-01..S-18` + `18` Tier V Grandmasters `G-01..G-18` + `2` Intrinsic Legendary Overrides `S-19`/`S-19B`)**
  */
@@ -2184,7 +2184,7 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
   },
 
   // ═══════════════════════════════════════════════════════════════════════════
-  // 2.6 TREE 5 — HARDPOINT BUS & FIRE-CONTROL (11 NODES: 5.0..5.V2)
+  // 2.6 TREE 5 — HARDPOINT BUS & FIRE-CONTROL (14 NODES: 5.0..5.V2, 5.C1..5.C3)
   // ═══════════════════════════════════════════════════════════════════════════
   {
     id: 'anchored_focus',
@@ -2453,6 +2453,79 @@ const MASTER_FEAT_SEEDS: MasterFeatSeed[] = [
     tradeOff: '+20% ammo/flux consumption during convergence',
     gems: ['hematite', 'moonstone', 'titanite'],
     modifiers: { damageMult: 1.08, accuracyMult: 1.2, shieldCapDelta: 24 },
+  },
+  // Branch C — Indirect Guidance & Target Leading (5.C1..5.C3)
+  {
+    id: 'ballistic_lead_computer',
+    nodeCode: '5.C1',
+    catalogGroup: 'tree_5',
+    branchLabel: 'Branch C — Indirect Guidance & Target Leading',
+    v23Id: 'if_ballistic_lead_computer',
+    name: 'Predictive Fire Solution (Ballistic Lead)',
+    tier: 'II',
+    rootDomain: 'interface',
+    subBranch: '1B_tactical_links',
+    umbrella: 'Rogue',
+    skill: 'Marauder',
+    chainId: 'C-08',
+    chainStep: 2,
+    prerequisiteFeatId: 'anchored_focus',
+    prerequisiteLabel: '5.0 Hardpoint Bus Controller',
+    cat: 'Optics & Support',
+    reqEq: 'Indirect Casters, Mortars, Meteors, & Storm Pods',
+    effect:
+      'Lobbed shells, meteors, storms, and orbital strikes lead moving targets (55% velocity prediction, up to 42px), widen untargeted aim-cone acquisition (+10°), and boost indirect flight speed by +10%.',
+    tradeOff: 'Requires active line-of-sight or target lock for prediction',
+    gems: ['hematite'],
+    modifiers: { accuracyMult: 1.08 },
+  },
+  {
+    id: 'terminal_guidance_link',
+    nodeCode: '5.C2',
+    catalogGroup: 'tree_5',
+    branchLabel: 'Branch C — Indirect Guidance & Target Leading',
+    v23Id: 'if_terminal_guidance_link',
+    name: 'Terminal Guidance Link (Smart Munitions)',
+    tier: 'III',
+    rootDomain: 'interface',
+    subBranch: '1B_tactical_links',
+    umbrella: 'Scholar',
+    skill: 'Marauder',
+    chainId: 'C-08',
+    chainStep: 3,
+    prerequisiteFeatId: 'ballistic_lead_computer',
+    prerequisiteLabel: '5.C1 Predictive Fire Solution',
+    cat: 'Optics & Support',
+    reqEq: 'Indirect Casters, Mortars, Meteors, & Storm Pods',
+    effect:
+      'Upgrades indirect target leading to 90% (up to 68px), grants in-flight guidance steering (+2.4 rad/s) to lobbed shells, meteors, and nova orbs, tracks queued orbital reticles (38 px/s), and steers active storms (20 px/s) toward nearby hostiles.',
+    tradeOff: '-6% non-indirect close-range reload bonus',
+    gems: ['hematite', 'kyanite'],
+    modifiers: { accuracyMult: 1.12, cooldownMult: 0.94 },
+  },
+  {
+    id: 'orbital_ballistics_suite',
+    nodeCode: '5.C3',
+    catalogGroup: 'tree_5',
+    branchLabel: 'Branch C — Indirect Guidance & Target Leading',
+    v23Id: 'if_orbital_ballistics_suite',
+    name: 'Orbital Ballistics Suite (Apex Guidance)',
+    tier: 'IV',
+    rootDomain: 'interface',
+    subBranch: '1B_tactical_links',
+    umbrella: 'Scholar',
+    skill: 'Marauder',
+    chainId: 'C-08',
+    chainStep: 4,
+    prerequisiteFeatId: 'terminal_guidance_link',
+    prerequisiteLabel: '5.C2 Terminal Guidance Link',
+    cat: 'Optics & Support',
+    reqEq: 'Indirect Casters, Mortars, Meteors, & Storm Pods',
+    effect:
+      'Full 100% predictive target leading (up to 88px, +25% synergy on optically marked targets), strong terminal guidance (+4.2 rad/s), rapid orbital reticle tracking (68 px/s), faster storm pursuit (36 px/s), and +12% indirect blast/storm radius.',
+    tradeOff: 'High-priority lock focus drains telemetry bandwidth',
+    gems: ['hematite', 'charoite'],
+    modifiers: { accuracyMult: 1.16, damageMult: 1.05 },
   },
 
   // ═══════════════════════════════════════════════════════════════════════════

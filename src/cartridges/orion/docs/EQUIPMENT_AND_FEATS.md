@@ -604,10 +604,10 @@ Only **`reactor`** (`2G` on Mech-Unique Reactors with `[1.0, 0.7]` duplicate sca
 
 > *Note:* Planned off-world lore-bound relic `medusas_head` (Tyrranus) is not yet an entry in `ITEM_REGISTRY` — see **§13 Design Gaps (`TODO`)**.
 
-## 7. MASTER FEATS & MARTIAL CODICES REFERENCE (`v2.2.0 Architecture` · `132 Socketable Nodes + 2 Intrinsic Legendary Overrides`)
+## 7. MASTER FEATS & MARTIAL CODICES REFERENCE (`v2.2.0 Architecture` · `152 Socketable Nodes + 2 Intrinsic Legendary Overrides`)
 
-> **Catalog Summary (`132 Socketable Nodes + 2 Intrinsic Legendary Overrides` = `134` Entries):**
-> - **Shared System Trees (`Trees 0–5` — `71 Nodes`):** Mech hardware, chassis physics, load capacity (`+WT`), barrier modulation, reactor thermal routing, optics/cloaking, and hardpoint bus wiring.
+> **Catalog Summary (`152 Socketable Nodes + 2 Intrinsic Legendary Overrides` = `154` Entries):**
+> - **Shared System Trees (`Trees 0–5` — `91 Nodes`):** Mech hardware, chassis physics, load capacity (`+WT`), barrier modulation, reactor thermal routing, optics/cloaking, and hardpoint bus wiring.
 > - **Domain I — Foundational Martial Disciplines (`MD-1.1`..`MD-6.5C` — `25 Nodes` across 6 Pillars):** Progressive `Tier I → Tier V` cross-weapon martial spine governing shield guard & parry craft (`Pillar 1`), thrust/reach/haft leverage & **`MD-2.4 Single-Arm Gyro-Torque Mastery`** (`Pillar 2`), edge/cleave/impact momentum (`Pillar 3`), paired & off-hand coordination (`Pillar 4`), draw/trajectory/salvo mechanics (`Pillar 5`), and arcane-martial synthesis (`Pillar 6`). Replaces legacy Bucket A (`M-01..M-15`).
 > - **Domain II — Historical Martial Codices (`18 Tier IV Specialist Codices S-01..S-18` → `18 Tier V Grandmaster Capstones G-01..G-18` + `2` Intrinsic `0`-Slot Legendary Overrides `S-19 Twin-Soul` & `S-19B Balmung`):** Every Historical Martial Codex is now a two-step progression pair: a **Tier IV Specialist (`2G`)** gated by a **Tier III Expert `MD-*` Discipline**, advancing into a paired **Tier V Grandmaster Capstone (`3G`, `Rule P-03` Max 2)**.
 
@@ -618,7 +618,7 @@ Only **`reactor`** (`2G` on Mech-Unique Reactors with `[1.0, 0.7]` duplicate sca
 | **`Rule P-01`** | **Feat-Driven Character Level & Gem Socket Costs** | Once the first Campfire is attuned, **Character Level (`1–20`) directly equals the pilot's active socketed Feats** up to a build cap of **`20` socketed feats (Level 20)** (intrinsic `0`-slot Legendary overrides do not count). Gem socket costs scale by tier: **Tier I & II = `1` Gem**, **Tier III & IV = `2` Gems**, **Tier V = `3` Gems** (`100%` refunded on unsocket). |
 | **`Rule P-02`** | **Tiers Measure Customization Depth** | Tiers `I–V` represent radial customization depth (`Disciplines Lv 2 / 5 / 9 / 14 / 18`), not rigid character level gates. Tiers `I–IV` have **no per-tier slot caps**, and nodes enforce explicit tree parent, `OR`-bridge, or compound `AND + (OR)` prerequisites (`prerequisiteFeatId`, `prerequisiteFeatIds`, `anyPrerequisiteFeatIds`). |
 | **`Rule P-03`** | **Tier V Apex Ceiling (`Max = 2`)** | A single build may socket **at most `2` Tier V Apex nodes** across all System Trees (`Trees 1–5`), Pillar 6 Arcane-Martial Apex nodes (`MD-6.5A..MD-6.5C`), and Tier V Grandmaster Capstones (`G-01..G-18`) combined. |
-| **`Rule P-04`** | **5-Tier Martial Spine & Specialist→Grandmaster Topology** | The catalog is organized into **6 Shared System Trees (`Trees 0–5`, `71` nodes)**, **Domain I: `25` Foundational Martial Disciplines (`MD-1.1..MD-6.5C`)**, and **Domain II: `18` Tier IV Specialist Codices (`S-01..S-18`, gated by Tier III `MD-*` nodes) paired `1:1` with `18` Tier V Grandmaster Capstones (`G-01..G-18`)** plus `S-19 Masamune & Muramasa Twin-Soul` and `S-19B Balmung Over-Drive`. |
+| **`Rule P-04`** | **5-Tier Martial Spine & Specialist→Grandmaster Topology** | The catalog is organized into **6 Shared System Trees (`Trees 0–5`, `91` nodes)**, **Domain I: `25` Foundational Martial Disciplines (`MD-1.1..MD-6.5C`)**, and **Domain II: `18` Tier IV Specialist Codices (`S-01..S-18`, gated by Tier III `MD-*` nodes) paired `1:1` with `18` Tier V Grandmaster Capstones (`G-01..G-18`)** plus `S-19 Masamune & Muramasa Twin-Soul` and `S-19B Balmung Over-Drive`. |
 | **`Rule P-05`** | **Zero RNG Criticals & Deterministic Geometry** | No probabilistic critical-hit rolls exist. Precision payoffs trigger strictly on deterministic spatial geometry (`tip/edge` sweetspot arcs, rear `120°` blind arcs, timed parry frames, or combo finisher windows). |
 | **`Rule P-06`** | **100% Free Respec & Gem Refund** | Feats can be socketed and unsocketed freely in the Satchel `FEATS` tab (`100%` of socketed Gemstones return immediately to inventory). Pre-`v2.2.0` saves automatically undergo a one-time idempotent migration resetting retired Bucket A/B feats with `100%` gem refund (`V220_MARTIAL_SPINE_MIGRATION_FLAG`). |
 | **`Rule P-07`** | **No Class Lock-In (`13` Emergent Historical Meta-Classes)** | Any pilot can socket any feat once its Discipline level, prerequisite, and Gem requirements are met; your active combination of Trees, Martial Disciplines, and Historical Codex automatically synthesizes one of **13 Emergent Historical Meta-Classes**. |
@@ -630,7 +630,7 @@ Only **`reactor`** (`2G` on Mech-Unique Reactors with `[1.0, 0.7]` duplicate sca
 
 ---
 
-## 8. SHARED SYSTEM TREES (`Trees 0–5` · `71 Nodes`)
+## 8. SHARED SYSTEM TREES (`Trees 0–5` · `91 Nodes`)
 
 ### 8.1 Tree 0 — Mobility & Thrusters (`MOBILITY KIT [B]` Spell-Focus · `32 Nodes`)
 
@@ -740,7 +740,7 @@ Only **`reactor`** (`2G` on Mech-Unique Reactors with `[1.0, 0.7]` duplicate sca
 | **`4.B3`** | **Spectral Volley Splitter (Spectral Volley)** (`spectral_volley`) | Tier IV (`2G`) | `4.B2` | Ranged & Caster Attacks | Every 3rd ranged or caster attack splits into `2` additional phase-locked echo projectiles dealing `35%` BCU each. | `-10%` primary projectile impact impulse. |
 | **`4.V2`** | **Void-Piercing Ballistics (Arcane Annihilation)** (`arcane_annihilation`) | Tier V Apex (`3G`) | `4.B3` **OR** `4.X2` | Stationary (`μ = 0`) Channeled / Charged Ranged Attack | Capstone: Stationary (`μ = 0`) charged or channeled ranged attacks pierce all targets in a line, ignore `50%` of Layer 1 Shields and `50%` of Armor Threshold (`THR`), and deal `+45%` BCU. | Immobilizes frame during release frames; `+15` Heat; counts toward `Rule P-03`. |
 
-### 8.6 Tree 5 — Hardpoint Bus & Fire-Control (`11 Nodes: 5.0..5.V2`)
+### 8.6 Tree 5 — Hardpoint Bus & Fire-Control (`14 Nodes: 5.0..5.V2, 5.C1..5.C3`)
 
 | Code | Feat Name (`ID`) | Tier / Gems | Prerequisite | Hardware Gate | Literal Mechanical Behavior | Physical Trade-Off |
 |---|---|---|---|---|---|---|
@@ -755,6 +755,9 @@ Only **`reactor`** (`2G` on Mech-Unique Reactors with `[1.0, 0.7]` duplicate sca
 | **`5.X2`** | **Interference Chaff Emitter (Guardian's Interference)** (`guardians_interference`) | Tier III (`2G`) | `5.B1` **AND** `4.0` | Head Optics + ECM Emitter | Projects a `6m` ECM chaff field that scrambles incoming homing projectiles and reduces enemy ranged accuracy by `30%`. | `-10%` own lock-on range beyond `16m`. |
 | **`5.B3`** | **Multi-Target Painting Array (Multi-Lock Array)** (`multi_lock_array`) | Tier IV (`2G`) | `5.B2` | Bows, Casters, & Dorsal Ordnance | Allows Bows, Casters, and Dorsal Ordnance to paint up to `4` targets simultaneously, distributing salvo projectiles across all painted hostiles. | `+0.2s` lock painting wind-up. |
 | **`5.V2`** | **Judgment Convergence Array (Lightstorm Barrage)** (`lightstorm_barrage`) | Tier V Apex (`3G`) | `5.B3` **OR** `5.X2` | Multi-Target Lock / Ranged Salvo | Capstone: Multi-target salvos and sustained ranged fire call down converging arclight sub-munitions that deal AoE Wave damage, inflict heavy Suppression, and restore `+15` Shield per target hit. | `+20%` ammo/flux consumption during convergence; counts toward `Rule P-03`. |
+| **`5.C1`** | **Predictive Fire Solution (Ballistic Lead)** (`ballistic_lead_computer`) | Tier II (`1G`) | `5.0` | Indirect Casters, Mortars, Meteors, & Storm Pods | Lobbed shells, meteors, storms, and orbital strikes lead moving targets (`55%` velocity prediction, up to `42px`), widen untargeted aim-cone acquisition (`+10°`), and boost indirect flight speed by `+10%`. | Requires active line-of-sight or target lock for prediction. |
+| **`5.C2`** | **Terminal Guidance Link (Smart Munitions)** (`terminal_guidance_link`) | Tier III (`2G`) | `5.C1` | Indirect Casters, Mortars, Meteors, & Storm Pods | Upgrades indirect target leading to `90%` (up to `68px`), grants in-flight guidance steering (`+2.4 rad/s`) to lobbed shells, meteors, and nova orbs, tracks queued orbital reticles (`38 px/s`), and steers active storms (`20 px/s`) toward nearby hostiles. | `-6%` non-indirect close-range reload bonus. |
+| **`5.C3`** | **Orbital Ballistics Suite (Apex Guidance)** (`orbital_ballistics_suite`) | Tier IV (`2G`) | `5.C2` | Indirect Casters, Mortars, Meteors, & Storm Pods | Full `100%` predictive target leading (up to `88px`, `+25%` synergy on optically marked targets), strong terminal guidance (`+4.2 rad/s`), rapid orbital reticle tracking (`68 px/s`), faster storm pursuit (`36 px/s`), and `+12%` indirect blast/storm radius. | High-priority lock focus drains telemetry bandwidth. |
 
 ---
 

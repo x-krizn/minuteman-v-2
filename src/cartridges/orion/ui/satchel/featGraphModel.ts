@@ -174,7 +174,7 @@ export const FEAT_CATALOG_GROUPS: FeatCatalogGroupMeta[] = [
     shortTitle: 'Tree 5 · Fire-Control',
     title: 'Tree 5: Fire-Control & Ordnance',
     subtitle:
-      'Anchor 5.0 Anchored Focus branching into Twin-Link Salvos (A) and Lock-On Convergence (B).',
+      'Anchor 5.0 Anchored Focus branching into Twin-Link Salvos (A), Lock-On Convergence (B), and Indirect Guidance (C).',
     accentColor: '#fb923c',
     borderClass: 'border-orange-500/35',
     headerBgClass: 'bg-[#1d120b] hover:bg-[#291910]',
@@ -405,6 +405,9 @@ export function groupNodesIntoLanes(
     const branchBLabel =
       nodes.find((n) => (n.feat.branchLabel || '').includes('Branch B'))?.feat
         .branchLabel || 'Branch B';
+    const branchCLabel =
+      nodes.find((n) => (n.feat.branchLabel || '').includes('Branch C'))?.feat
+        .branchLabel || 'Branch C';
 
     const rootLane: FeatTreeLane = {
       id: 'root',
@@ -421,6 +424,11 @@ export function groupNodesIntoLanes(
       label: branchBLabel,
       nodesByTier: createEmptyTierRecord(),
     };
+    const laneC: FeatTreeLane = {
+      id: 'branch_c',
+      label: branchCLabel,
+      nodesByTier: createEmptyTierRecord(),
+    };
 
     for (const n of nodes) {
       const code = n.feat.nodeCode || '';
@@ -433,12 +441,14 @@ export function groupNodesIntoLanes(
         code.endsWith('.V2')
       ) {
         laneB.nodesByTier[n.tier].push(n);
+      } else if (branch.includes('Branch C') || code.includes('.C')) {
+        laneC.nodesByTier[n.tier].push(n);
       } else {
         rootLane.nodesByTier[n.tier].push(n);
       }
     }
 
-    return [rootLane, laneA, laneB].filter((lane) =>
+    return [rootLane, laneA, laneB, laneC].filter((lane) =>
       FEAT_TIER_ORDER.some((t) => lane.nodesByTier[t].length > 0)
     );
   }

@@ -32,7 +32,7 @@ Every critical registry, world-composer boundary, and engine hook in the codebas
 | `[ORION-ANCHOR: RENDER-POST-PROCESS]` | `src/cartridges/orion/systems/render/effectsRenderer.ts` | `drawDynamicLightingAndBloomPass()` 2.5D lighting & darkness pass rendered above razor-sharp cold-steel blade cuts, friction sparks, shrapnel streaks, crimson/oil spatter, and weather particles. |
 | `[ORION-ANCHOR: PROG-LEVEL-SEQUENCE]` | `src/cartridges/orion/database/progression/index.ts` | `LEVEL_UNLOCK_SEQUENCE` (`Levels 1–20`) onboarding & expression milestones. |
 | `[ORION-ANCHOR: PROG-SKILL-SCALING]` | `src/cartridges/orion/database/progression/index.ts` | `PILOT_SKILL_DEFINITIONS` (`6 Combat Discipline Skills`, `Lv 1–20`, funded by Discipline + Reactor Gemstones). |
-| `[ORION-ANCHOR: PROG-FEAT-SYNERGY]` | `src/cartridges/orion/database/progression/index.ts` | `doesPilotMeetFeatEquipmentRequirement()` classless hardware and canonical functional weapon name verifier (with zero weight/load-bracket gates on `MD-1.1..MD-6.5C`, `S-01..S-19B`, and `G-01..G-18`) for the `v2.2.0` 5-Tier Martial Spine & Historical Grandmaster Codices catalog (`132` Socketable Nodes + `S-19` / `S-19B` Legendary Overrides). |
+| `[ORION-ANCHOR: PROG-FEAT-SYNERGY]` | `src/cartridges/orion/database/progression/index.ts` | `doesPilotMeetFeatEquipmentRequirement()` classless hardware and canonical functional weapon name verifier (with zero weight/load-bracket gates on `MD-1.1..MD-6.5C`, `S-01..S-19B`, and `G-01..G-18`) for the `v2.2.0` 5-Tier Martial Spine & Historical Grandmaster Codices catalog (`152` Socketable Nodes + `S-19` / `S-19B` Legendary Overrides). |
 | `[ORION-ANCHOR: PROG-SPECIALIST-STANCES]` | `src/cartridges/orion/database/progression/specialistStances.ts` | `SPECIALIST_FEAT_DEFINITIONS`, `evaluateActiveSpecialistStance()`, `getEligibleSpecialistStances()`, `setActiveSpecialistStance()`, and `buildActionDefinitionFromStanceOverride()` for all `18` Tier IV Specialist Codices (`S-01..S-18`) paired with `18` Tier V Grandmaster Capstones (`G-01..G-18`) plus `S-19 Twin-Soul` & `S-19B Balmung Over-Drive`. |
 | `[ORION-ANCHOR: COMBAT-ACTION-PAYLOAD]` | `src/cartridges/orion/systems/combat/skillExecution.ts` | `executeActionPayload()` resolving multi-source `[L]`/`[R]` actions, weapon skills, adaptive damage types, and support pulses. |
 | `[ORION-ANCHOR: COMBAT-DEFENSE-MATH]` | `src/cartridges/orion/systems/combat/damageSystem.ts` | `applyDamageToLayers()` Three Defense Layers resolution (`Layer 1 Three-Class Shields [v2.1 Basic Field / Advanced Energy Pool / Physical Guard] → Layer 2 Armor → Layer 3 200 Frame HP`). |
@@ -49,7 +49,7 @@ src/cartridges/orion/
 ├── docs/                         # Consolidated Canonical Design & Authoring Docs
 │   ├── INDEX.md                  # Narrative worldbuilding, Belldor stages & doc index
 │   ├── AUTHORING_GUIDE.md        # Technical architecture & content authoring manual
-│   ├── EQUIPMENT_AND_FEATS.md    # 139 registered weapons (72 Custom + 9 Field Legacy + 50 Magitech + 2 Bedivere Heirloom Uniques + 6 Legendary across 8 Classes), 65 bespoke weapon components (33 Crafted + 32 Looted), 99 hardware items (including 11 Core Reactors + 15 parallel 0G Reactor Sub-Systems), 15 Action Mods, 41 ITEM_REGISTRY items & v2.2.0 Master Feats & Martial Codices (132 socketable nodes + S-19/S-19B)
+│   ├── EQUIPMENT_AND_FEATS.md    # 139 registered weapons (72 Custom + 9 Field Legacy + 50 Magitech + 2 Bedivere Heirloom Uniques + 6 Legendary across 8 Classes), 65 bespoke weapon components (33 Crafted + 32 Looted), 99 hardware items (including 11 Core Reactors + 15 parallel 0G Reactor Sub-Systems), 15 Action Mods, 41 ITEM_REGISTRY items & v2.2.0 Master Feats & Martial Codices (152 socketable nodes + S-19/S-19B)
 │   └── INERTIA_SYSTEM.md         # Inertia v0.2 physics, stability & live enemy inertia profile specification
 │
 ├── types/                        # Domain-Organized TypeScript Schemas
@@ -82,7 +82,7 @@ src/cartridges/orion/
 │   ├── characters/               # 6 Classless Starting Loadout Kit profiles (Bastion, Fortress, Dawnforge, etc.)
 │   └── progression/              # [ORION-ANCHOR: PROG-FEAT-SYNERGY] v2.2.0 5-Tier Martial Spine (Trees 0–5, MD-1.1..MD-6.5C, S-01..S-19B, G-01..G-18), Native Equipment Interactions, Dual-Wield Evaluation & Equipment Weight Gating
 │       ├── index.ts              # Canonical feats, weapon/armor weight requirement gates, gemstone economy, Rule P-11 atomic replacement, and progression helpers
-│       ├── canonical_feats.ts    # Canonical Trees 0–5 (71 nodes) & Domain I/II catalog aggregation
+│       ├── canonical_feats.ts    # Canonical Trees 0–5 (91 nodes) & Domain I/II catalog aggregations
 │       ├── dualWieldEvaluation.ts # Explicit Paired / Unpaired / Both dual-wield evaluator for hand-held Slot 1 + Slot 2 weapons (excluding shields & dorsal launchers)
 │       ├── martialDisciplines.ts # v2.2.0 Domain I: 25 Foundational Martial Disciplines (MD-1.1..MD-6.5C across 6 Pillars), MD-2.4 Single-Arm Gyro-Torque Mastery & legacy M-01..M-15 save aliases
 │       ├── grandmasterCodices.ts # v2.2.0 Domain II: 18 Tier V Grandmaster Capstones (G-01..G-18), S-01..S-18 Tier IV prereq bridges, S-19 Twin-Soul & action upgrade hooks

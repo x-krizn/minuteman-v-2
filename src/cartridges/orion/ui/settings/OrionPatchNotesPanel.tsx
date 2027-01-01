@@ -15,6 +15,7 @@ export interface OrionPatchNotesPanelProps {
 }
 
 type PatchNotesSectionId =
+  | 'v226'
   | 'v225'
   | 'v224'
   | 'v223'
@@ -35,6 +36,39 @@ interface PatchBullet {
   summary: string;
   metricTag: string;
 }
+
+const V226_PATCH_ITEMS: PatchBullet[] = [
+  {
+    title: '36-Type Melee & 20-Relic Magitech Moveset Overhaul (BCU = 54)',
+    metricTag: '36 BASE TYPES · 21 RELICS · BCU 56/62/70',
+    summary:
+      'Rebuilt every Action 1 combo chain and Actions 2–5 weapon skill across Blades: Curved (fluid combos & multi-hit flurries), Blades: Straight (repositioning + punishers like Half-Sword Thrust and Mordhau), Spears (unrivaled hard reach floor out-reaching Zweihander/Odachi/Mallet with softer <18px point-blank damage), and Impact & Axes (deliberate guard-breaks, stun, DUR shred, and hook-pulls). All values hold locked BCU = 54 parity (Action 1: 56/62/70; Tempo: 0.35s/0.45s/0.59s; Actions 2–5 Light 29/39/48/61, Med 31/42/52/66, Heavy 35/47/58/74).',
+  },
+  {
+    title: 'Magitech Subtype Redefinitions, Renames & Decoupled Pairings',
+    metricTag: 'SV-22 STILETTO · WZ-200 MANTICORE · S-2/S-9 TURBINES',
+    summary:
+      'Updated all 20 Magitech melee relics (plus BD-20 Bedivere’s Sword baseline) with donor martial archetype labels and pairing verdicts while preserving category and featArchetype links. SV-22 Stiletto Spatha is now SV-22 Stiletto (Rapier / Smallsword Fencer, standalone with allowNativePairing: false); WZ-200 Manacore Staff is now WZ-200 Manticore (Bo Staff / Spell-Polearm preserving A2 Resonance Detonation & A3 Area-Denial Flux Field); S-2 Turbine Khopesh decouples from Kaad clinch links; and S-2/S-9 operate as tethered roped-chain turbine blades.',
+  },
+  {
+    title: 'Thin Curved Turbine Chains & Weight-Paced Multi-Hit Animations',
+    metricTag: 'CURVED TETHER PATH · ACTIONS 2–5 MULTI-HIT',
+    summary:
+      'Thinned and curved turbine chains on S-2 Turbine Khopesh and S-9 Turbine Odachi so the tether smoothly trails the thrown blade path during both outbound whip-throws and return reels. Multi-hit melee and ranged weapon skills on Actions 2–5 now play each strike individually with distinct weight-paced pauses (e.g., 2-hit and 3-hit flurries, double-slashes, and multi-shaft volleys show every separate strike clearly).',
+  },
+  {
+    title: 'Per-Hand Character Animation & Expressive Body Motion',
+    metricTag: 'MAIN · SIDE · TWIN · DORSAL · GUARD',
+    summary:
+      'Audited all action sources so attacking with the side hand never swings the main hand, dorsal launches trigger their own silhouette, and idle hands hold a natural ready or guard pose. Pilot torso lean and recoil now scale distinctly per active hand and weapon weight across swings, thrusts, casts, and guards.',
+  },
+  {
+    title: 'Top-to-Bottom UI Flip Toggle (Persistent HUD Layout)',
+    metricTag: 'NORMAL / FLIPPED · SAVED IN GRAPHICS SETTINGS',
+    summary:
+      'Added a persistent HUD Position toggle (UI: NORMAL / UI: FLIPPED) inside Graphics Settings, Audio & HUD Settings, and the Pause Menu quick-toggle bar. Flipping the UI mirrors top and bottom HUD rails, cockpit bars, and feed scroll direction so pilots can choose their preferred viewport sightline.',
+  },
+];
 
 const V225_PATCH_ITEMS: PatchBullet[] = [
   {
@@ -448,11 +482,13 @@ const TESTER_GUIDE_ITEMS: PatchBullet[] = [
  * Renders the player-facing Patch Notes & Tester Briefing panel inside the Title Menu and Pause Menu. Supports the React overlay HUD.
  */
 export const OrionPatchNotesPanel: React.FC<OrionPatchNotesPanelProps> = ({ onBack }) => {
-  const [activeTab, setActiveTab] = useState<PatchNotesSectionId>('v225');
+  const [activeTab, setActiveTab] = useState<PatchNotesSectionId>('v226');
 
   const items =
-    activeTab === 'v225'
-      ? V225_PATCH_ITEMS
+    activeTab === 'v226'
+      ? V226_PATCH_ITEMS
+      : activeTab === 'v225'
+        ? V225_PATCH_ITEMS
       : activeTab === 'v224'
         ? V224_PATCH_ITEMS
         : activeTab === 'v223'
@@ -488,11 +524,25 @@ export const OrionPatchNotesPanel: React.FC<OrionPatchNotesPanelProps> = ({ onBa
             PROJECT ORION — PATCH NOTES &amp; TESTER BRIEFING
           </div>
           <div className="text-[9px] text-[#94a3b8]">
-            Build {ORION_BUILD_LABEL} Path to Border Town, Sir Bedivere Overhaul &amp; Release Grooming · Player-Facing Overview
+            Build {ORION_BUILD_LABEL} Melee &amp; Magitech Movesets, Per-Hand Combat Motion &amp; Flippable HUD · Player-Facing Overview
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-1">
+          <button
+            type="button"
+            onClick={() => {
+              soundSystem.playSelect();
+              setActiveTab('v226');
+            }}
+            className={`px-2 py-1 rounded-xs text-[9px] font-bold border cursor-pointer transition-colors whitespace-nowrap ${
+              activeTab === 'v226'
+                ? 'bg-[#3b0764] text-[#e9d5ff] border-[#a855f7]'
+                : 'bg-[#090d16] text-[#94a3b8] border-[#1e293b] hover:border-[#475569]'
+            }`}
+          >
+            v2.2.6 Movesets &amp; HUD
+          </button>
           <button
             type="button"
             onClick={() => {

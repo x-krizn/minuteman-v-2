@@ -942,6 +942,7 @@ export function getWeaponSubtypeInfo(weaponId: string): {
   category: WeaponCategory;
   functionalType: string;
   variantSubtype: 'Custom' | 'Magitech' | 'Legendary';
+  donorArchetypeLabel?: string;
   subtype: string;
 } {
   const { baseId } = parseEquipmentInstanceId(weaponId);
@@ -963,12 +964,14 @@ export function getWeaponSubtypeInfo(weaponId: string): {
         : wDef.weaponTier === 'unique'
           ? 'Magitech'
           : 'Custom';
+    const donorSuffix = wDef.donorArchetypeLabel ? ` · ${wDef.donorArchetypeLabel}` : '';
     return {
       equipmentType,
       category,
       functionalType,
       variantSubtype,
-      subtype: `${category} · ${functionalType} (${variantSubtype})`,
+      donorArchetypeLabel: wDef.donorArchetypeLabel,
+      subtype: `${category} · ${functionalType} (${variantSubtype}${donorSuffix})`,
     };
   }
   return {

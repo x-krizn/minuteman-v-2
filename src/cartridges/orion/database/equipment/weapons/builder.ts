@@ -409,7 +409,7 @@ export function resolveWeaponCategory(
     return 'Carriers & Munitions';
   }
 
-  // 4. Spears (including S-3 Viper Partisan, LS-900 Swordspear, HL-310 Sarissa Pike, HL-220 Lightburst Lance, WZ-200 Manacore Staff)
+  // 4. Spears (including S-3 Viper Partisan, LS-900 Swordspear, HL-310 Sarissa Pike, HL-220 Lightburst Lance, WZ-200 Manticore)
   if (
     cleanId.startsWith('spear_') ||
     cleanId === 'short_spear' ||
@@ -464,7 +464,7 @@ export function resolveWeaponCategory(
     return 'Blades: Curved';
   }
 
-  // 7. Blades: Straight (including N-60 Limitanei Spatha, N-75 Praetorian Spatha, HL-110 Dawnblade, S-6 Phantom Messer, SV-22 Stiletto Spatha, S-5 Whisper Cinquedea, B-80 Doppelsöldner Greatsword, WZ-310 Aether Spatha, Excalibur, Balmung)
+  // 7. Blades: Straight (including N-60 Limitanei Spatha, N-75 Praetorian Spatha, HL-110 Dawnblade, S-6 Phantom Messer, SV-22 Stiletto, S-5 Whisper Cinquedea, B-80 Doppelsöldner Greatsword, WZ-310 Aether Spatha, Excalibur, Balmung)
   if (
     cleanId.startsWith('straight_') ||
     cleanId === 'n60_limitanei_spatha' ||
@@ -742,6 +742,8 @@ export interface MagitechWeaponSeed {
   featArchetype?: string;
   allowNativePairing?: boolean;
   allowedNativePairingTypes?: string[];
+  donorArchetypeLabel?: string;
+  pairingNote?: string;
   architectureTier?: MagitechArchitectureTier;
   openDomains?: ModDomain[];
   sealedDomains?: Record<ModDomain, string | null>;
@@ -937,6 +939,8 @@ export function buildMagitechWeapon(seed: MagitechWeaponSeed): WeaponDefinition 
     featArchetype: seed.featArchetype,
     allowNativePairing: seed.allowNativePairing,
     allowedNativePairingTypes: seed.allowedNativePairingTypes,
+    donorArchetypeLabel: seed.donorArchetypeLabel,
+    pairingNote: seed.pairingNote,
     isLegendary: seed.isLegendary ?? (resolvedTier === 'legendary' ? true : undefined),
     legendarySpec: seed.legendarySpec,
     architectureTier: resolvedArchitectureTier,
@@ -948,7 +952,9 @@ export function buildMagitechWeapon(seed: MagitechWeaponSeed): WeaponDefinition 
     category: resolvedCategory,
     weaponTier: resolvedTier,
     archetypeNumber: seed.archetypeNumber,
-    class: `${resolvedCategory} · ${resolvedFunctionalType} (${subtypeLabel})`,
+    class: `${resolvedCategory} · ${resolvedFunctionalType} (${subtypeLabel}${
+      seed.donorArchetypeLabel ? ` · ${seed.donorArchetypeLabel}` : ''
+    })`,
     weaponClass: resolvedFunctionalType,
     skillCount: seed.skillCount,
     loadoutSlots: seed.loadoutSlots,
@@ -982,9 +988,9 @@ export function buildMagitechWeapon(seed: MagitechWeaponSeed): WeaponDefinition 
     passiveArmorBonus: seed.passiveArmorBonus,
     passiveLightBonus: seed.passiveLightBonus,
     bladeTrailColor: seed.bladeTrailColor,
-    description: `${seed.identity} (${resolvedCategory} · ${resolvedFunctionalType} · Subtype: ${subtypeLabel} · ${
-      seed.explicitEquipWeight ? `${seed.explicitEquipWeight} WT · ` : ''
-    }${seed.weightClass.toUpperCase()} load).`,
+    description: `${seed.identity} (${resolvedCategory} · ${resolvedFunctionalType} · Subtype: ${subtypeLabel}${
+      seed.donorArchetypeLabel ? ` · Archetype: ${seed.donorArchetypeLabel}` : ''
+    } · ${seed.explicitEquipWeight ? `${seed.explicitEquipWeight} WT · ` : ''}${seed.weightClass.toUpperCase()} load).`,
     lore: seed.lore,
     shotsPerChain: seed.shotsPerChain,
     damagePerShot: seed.damagePerShot,

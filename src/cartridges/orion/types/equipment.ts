@@ -1092,6 +1092,10 @@ export interface WeaponDefinition {
   allowNativePairing?: boolean;
   /** Optional allowed pairing categories restricting native pairings (e.g. ['Mote', 'Battery'] for WZ-200 Manticore) */
   allowedNativePairingTypes?: string[];
+  /** Player-facing redefined martial/donor archetype label for Magitech relics (preserves underlying category & featArchetype) */
+  donorArchetypeLabel?: string;
+  /** Player-facing native pairing verdict note displayed in Loadout, Armory, and Codex inspectors */
+  pairingNote?: string;
   /** True if this weapon is a Legendary-tier relic */
   isLegendary?: boolean;
   /** Canonical weapon weight class ('light' | 'medium' | 'heavy') for the §3.4 Load Model */

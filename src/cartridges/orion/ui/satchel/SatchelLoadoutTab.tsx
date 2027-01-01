@@ -283,6 +283,7 @@ export const WeaponStatReadout: React.FC<{
         <span className="text-[#64748b]">·</span>
         <span className="text-[#fde047] font-bold">
           {w.category ? `${w.category} ▸ ${w.weaponClass || w.name}` : w.name}
+          {w.donorArchetypeLabel ? ` · ${w.donorArchetypeLabel}` : ''}
         </span>
         <span className="text-[#64748b]">·</span>
         <span className="text-[#ffd27d] font-bold">
@@ -3499,6 +3500,16 @@ export const SatchelInventoryTab: React.FC<SatchelInventoryTabProps> = ({
                       </div>
                     </div>
                     <div className="text-[10px] text-[#cbd5e1]">{w.description}</div>
+                    {w.action1Signature && (
+                      <div className="text-[9px] text-[#e2e8f0]">
+                        <b className="text-[#fde047]">Action 1:</b> {w.action1Signature}
+                      </div>
+                    )}
+                    {w.pairingNote && (
+                      <div className="text-[9px] text-[#7dd3fc]">
+                        <b className="text-[#38bdf8]">Pairing:</b> {w.pairingNote}
+                      </div>
+                    )}
                     <WeaponStatReadout w={w} instanceId={inspectedEntry.id} state={state} />
                   </div>
                 );

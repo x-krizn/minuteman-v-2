@@ -1,7 +1,7 @@
 {
   "name": "project-orion",
   "private": true,
-  "version": "2.2.5",
+  "version": "2.2.6",
   "type": "module",
   "scripts": {
     "wiki": "node scripts/build-index.mjs --out public/wiki --strict",

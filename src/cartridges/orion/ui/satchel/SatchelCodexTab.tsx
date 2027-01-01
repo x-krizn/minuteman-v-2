@@ -244,6 +244,8 @@ export const SatchelCodexTab: React.FC<SatchelCodexTabProps> = ({ state }) => {
             w.name.toLowerCase().includes(q) ||
             stInfo.subtype.toLowerCase().includes(q) ||
             (w.weaponClass || w.class || '').toLowerCase().includes(q) ||
+            (w.donorArchetypeLabel || '').toLowerCase().includes(q) ||
+            (w.action1Signature || '').toLowerCase().includes(q) ||
             w.description.toLowerCase().includes(q) ||
             w.lore.toLowerCase().includes(q)
           );
@@ -1206,6 +1208,26 @@ export const SatchelCodexTab: React.FC<SatchelCodexTabProps> = ({ state }) => {
                           <div className="text-[#e2e8f0] text-[10px] leading-relaxed">
                             {activeWeapon.description}
                           </div>
+                          {activeWeapon.donorArchetypeLabel && (
+                            <div className="text-[#c4b5fd] text-[9px] leading-relaxed">
+                              <b className="text-[#a78bfa]">Archetype:</b>{' '}
+                              {activeWeapon.donorArchetypeLabel}
+                              {activeWeapon.featArchetype
+                                ? ` (Feat Archetype: ${activeWeapon.featArchetype})`
+                                : ''}
+                            </div>
+                          )}
+                          {activeWeapon.action1Signature && (
+                            <div className="text-[#e2e8f0] text-[9px] leading-relaxed">
+                              <b className="text-[#fde047]">Action 1 Signature:</b>{' '}
+                              {activeWeapon.action1Signature}
+                            </div>
+                          )}
+                          {activeWeapon.pairingNote && (
+                            <div className="text-[#7dd3fc] text-[9px] leading-relaxed">
+                              <b className="text-[#38bdf8]">Pairing:</b> {activeWeapon.pairingNote}
+                            </div>
+                          )}
                           <div className="pt-1.5 border-t border-[#1e293b] text-[#fde68a] italic text-[10px] leading-relaxed">
                             “{activeWeapon.lore}”
                           </div>

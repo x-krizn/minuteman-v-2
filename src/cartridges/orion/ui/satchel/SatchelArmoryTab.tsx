@@ -789,6 +789,17 @@ export const SatchelArmoryTab: React.FC<SatchelArmoryTabProps> = ({
                     </div>
                   </>
                 )}
+                {wDef.donorArchetypeLabel && (
+                  <div className="text-[9px] text-[#c4b5fd] leading-tight">
+                    <b className="text-[#a78bfa]">Archetype:</b> {wDef.donorArchetypeLabel}
+                    {wDef.featArchetype ? ` (Feats: ${wDef.featArchetype})` : ''}
+                  </div>
+                )}
+                {wDef.pairingNote && (
+                  <div className="text-[9px] text-[#7dd3fc] leading-tight">
+                    <b className="text-[#38bdf8]">Pairing Verdict:</b> {wDef.pairingNote}
+                  </div>
+                )}
                 {wDef.action1Signature && (
                   <div className="text-[9px] text-[#cbd5e1] leading-tight pt-0.5 border-t border-[#1e293b]">
                     <b className="text-[#fde047]">Action 1 Signature:</b> {wDef.action1Signature}
@@ -2097,6 +2108,11 @@ export const SatchelArmoryTab: React.FC<SatchelArmoryTabProps> = ({
               </div>
 
               <div className="text-[9px] text-[#cbd5e1]">{activeWeaponDef.description}</div>
+              {activeWeaponBaseDef.pairingNote && (
+                <div className="text-[9px] text-[#7dd3fc]">
+                  <b className="text-[#38bdf8]">Pairing:</b> {activeWeaponBaseDef.pairingNote}
+                </div>
+              )}
 
               {/* Feat Handling & Prerequisite Status Banner */}
               {(() => {

@@ -204,6 +204,8 @@ export const roomDropPodCrater: RoomDefinition = {
 
 /**
  * Canonical database definition for `roomDownedTreesWest` (`Downed Trees West`, id `'room_neg2_0_downed_trees_west'`, coord `"-2,0"`, scope `'local'`, safety tier `'trail'`).
+ * Expanded `30×18` (`3×2`-chunk) organic timber-fall labyrinth flush between `0,-1` (West) and `-1,0` (East),
+ * with corrosive side pools, a raised ruin bluff hiding a lantern-lit cache (`lC`), and scout ambush pockets.
  */
 export const roomDownedTreesWest: RoomDefinition = {
   id: 'room_neg2_0_downed_trees_west',
@@ -216,43 +218,60 @@ export const roomDownedTreesWest: RoomDefinition = {
   biomeId: 'belldor_bog',
   title: 'Downed Trees West',
   bannerTitle: 'MAZE OF DOWNED TREES (WEST) · RELIQUARY APPROACH (1/4)',
-  landmarkLabel: 'DRY STONE CAUSEWAY & CORROSIVE SIDE CUL-DE-SACS',
-  cols: 16,
-  rows: 12,
+  landmarkLabel: 'TIMBER-FALL LABYRINTH, HIDDEN CACHE & CORROSIVE SIDE POOLS',
+  cols: 30,
+  rows: 18,
   lighting: {
     safetyTier: 'trail',
     ambientDarkness: 0.46,
     cornerShadowIntensity: 0.68,
-    playerVisionRadiusPx: 80,
+    playerVisionRadiusPx: 84,
   },
+  enemySpawnTypes: { o: 'orc_warrior', s: 'orc_scout', W: 'bog_wurm' },
   lootPool: {
     equipmentIds: ['s2_turbine_khopesh', 'aegis_charge_buckler', 'sv12_viper'],
     gemIds: ['spinel', 'hematite', 'charoite'],
-    equipmentDropChance: 0.4,
+    equipmentDropChance: 0.5,
   },
   routes: {
     W: { targetKeyCoord: '0,-1', routeTotal: 0 },
     E: { targetKeyCoord: '-1,0', routeTotal: 0 },
   },
-  chunkPlacement: { rx: -2, ry: 0, startCx: 41, startCy: 16, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: -2, ry: 0, startCx: 41, startCy: 16, chunksW: 3, chunksH: 2 },
   grid: [
-    ',,,,~~,,,,~~,,,,',
-    ',~~~P~~~~~~P~~~,',
-    ',~~~~~~###~~~~,,',
-    ',~~~~~~###.s..,,',
-    ',~~~~..P::::::,,',
-    '::::::::::::::::',
-    '::::::::::::::::',
-    ',,..s..###.~~~,,',
-    ',,,....P...~~~,,',
-    ',~~~P~~~~~~P~~~,',
-    ',,,,,..::..,,,,,',
-    ',,,,,..::::..,,,',
+    '####PP,,,,~~~~~~~~,,,,PP######',
+    '###,P,,,~~~~,,,~~~~~,,P,lC####',
+    '##,,~~~,,,P,###,P,~~~,,..;;###',
+    '#,,~~~~,,...###...,,~,,..;;..#',
+    '#,P,~~,,..o.;;;....,,...,//,,#',
+    ',,,~~,,..;;;;;;;..,,,,..//,,,#',
+    ',,..,,..:::P:::P:::..,,,//,,,,',
+    '::::..:::::;::::;::::..:::::::',
+    ':::::::::::;;::;;:::::::::::::',
+    '::::..:::::;::::;::::..:::::::',
+    ',,..,,..:::P::::P::..,,,::..::',
+    ',,,~~~,,..;;//;;..,,,~~..s..,,',
+    '#,P,~~~,,.._//_..~~~,,...,,,P#',
+    '#,,~~~~~,,..__..~~~~,,..P,,###',
+    '##,,~~~~,,,P..P,~~~~,,P,,,####',
+    '###,,,~~~~~,,,,~~~W~,,,,,#####',
+    '####PP,,,~~~~~~~~~~,,,PP######',
+    '##############################',
   ],
+  cache: {
+    scrap: 26,
+    items: [
+      { itemId: 'demantoid_flask', count: 1 },
+      { itemId: 'spinel', count: 1 },
+    ],
+    toast: 'LOOTED DOWNED TREES CACHE: +26 SCRAP, DEMANTOID FLASK & SPINEL',
+  },
 };
 
 /**
  * Canonical database definition for `roomDownedTreesEast` (`Downed Trees East`, id `'room_neg1_0_downed_trees_east'`, coord `"-1,0"`, scope `'local'`, safety tier `'trail'`).
+ * Expanded `30×18` (`3×2`-chunk) sunken timber & corrosive fen basin flush between `-2,0` (West) and `bog_perc_p3` (East),
+ * with a central split causeway across sunken masonry chasms, volumetric stairs, and flanked orc ambush pockets.
  */
 export const roomDownedTreesEast: RoomDefinition = {
   id: 'room_neg1_0_downed_trees_east',
@@ -265,33 +284,40 @@ export const roomDownedTreesEast: RoomDefinition = {
   biomeId: 'belldor_bog',
   title: 'Far Western Mire Trail',
   bannerTitle: 'FAR WESTERN MIRE · RELIQUARY APPROACH (2/4)',
-  landmarkLabel: 'CORROSIVE FEN & WESTERN RELIQUARY TRAIL',
-  cols: 16,
-  rows: 12,
+  landmarkLabel: 'CORROSIVE FEN, SUNKEN ARCHES & FLANKED CAUSEWAY',
+  cols: 30,
+  rows: 18,
   lighting: {
     safetyTier: 'trail',
     ambientDarkness: 0.46,
     cornerShadowIntensity: 0.66,
-    playerVisionRadiusPx: 80,
+    playerVisionRadiusPx: 84,
   },
+  enemySpawnTypes: { o: 'orc_warrior', s: 'orc_scout', W: 'bog_wurm' },
   routes: {
     W: { targetKeyCoord: '-2,0', routeTotal: 0 },
     E: { targetKeyCoord: 'bog_perc_p3', routeTotal: 0 },
   },
-  chunkPlacement: { rx: -1, ry: 0, startCx: 44, startCy: 16, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: -1, ry: 0, startCx: 44, startCy: 16, chunksW: 3, chunksH: 2 },
   grid: [
-    ',,,,,,....,,,,,,',
-    ',,,~~~~,,~~~~,,,',
-    ',,P,~~~..~~~,P,,',
-    ',,..s..::....,,,',
-    ',,###..::..###,,',
-    '::::::::::::::::',
-    '::::::::::::::::',
-    ',,###..::..###,,',
-    ',,....s..~~~,P,,',
-    ',,,P,~~~.~~~~,,,',
-    ',,,,,......,,,,,',
-    ',,,,,,....,,,,,,',
+    '#####PP,,,~~~~~~~~~,,,PP######',
+    '###,,P,,,~~~,,,~~~~~,,,P,,####',
+    '##,,~~~,,...###....,,~~,,..###',
+    '#,,~~~~,,..o;;;l...,,~~~,,P,.#',
+    '#,P,~~,,..;;;;;;;..,,,~~,,...#',
+    ',,,~~,,..;;;_//_;;;..,,,..o,,#',
+    ',,..,,..:::P_//_P:::..,,,//,,,',
+    '::::..:::::::::::::::..:::::::',
+    ':::::::::::::l::::::::::::::::',
+    '::::..:::::::::::::::..:::::::',
+    ',,..,,..:::P::::P:::..,,,::..:',
+    ',,,~~,,..;;;s::..;;;..~~,,..,,',
+    '#,P,~~,,..;;....~~~,,~~~,,P,##',
+    '#,,~~~,,,..~~W~~~~,,,~~,,,####',
+    '##,,~~~~,,P,~~~~~,P,~~~,,#####',
+    '###,,,~~~~~,,,,,,~~~~~,,######',
+    '#####PP,,,~~~~~~~~~,,,PP######',
+    '##############################',
   ],
 };
 
@@ -559,6 +585,8 @@ export const room00DropPodCrater: RoomDefinition = {
 
 /**
  * Canonical database definition for `room0Neg1RuinBranch` (`Overgrown Ruin Approach`, id `'room_0_neg1_ruin_branch'`, coord `"0,-1"`, scope `'local'`, safety tier `'hazard'`).
+ * Expanded `30×18` (`3×2`-chunk) drowned monastic colonnade connecting `bog_upper_junction` (North),
+ * `0,-2` Lantern Clearing (South), and `-2,0` Downed Trees West (East, flush on rows `7..10`).
  */
 export const room0Neg1RuinBranch: RoomDefinition = {
   id: 'room_0_neg1_ruin_branch',
@@ -571,40 +599,56 @@ export const room0Neg1RuinBranch: RoomDefinition = {
   biomeId: 'belldor_bog',
   title: 'Overgrown Ruin Approach',
   bannerTitle: 'OVERGROWN RUIN APPROACH · DROWNED COLONNADE',
-  landmarkLabel: 'DROWNED MONASTIC COLONNADE',
-  cols: 16,
-  rows: 13,
+  landmarkLabel: 'DROWNED MONASTIC COLONNADE, CHASM BRIDGE & RELIQUARY TURN',
+  cols: 30,
+  rows: 18,
   lighting: {
     safetyTier: 'hazard',
     ambientDarkness: 0.54,
     cornerShadowIntensity: 0.76,
-    playerVisionRadiusPx: 80,
+    playerVisionRadiusPx: 84,
   },
+  enemySpawnTypes: { o: 'orc_warrior', s: 'orc_scout', W: 'bog_wurm' },
   routes: {
     S: { targetKeyCoord: '0,-2', routeTotal: 0 },
     N: { targetKeyCoord: 'bog_upper_junction', routeTotal: 0 },
     E: { targetKeyCoord: '-2,0', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 0, ry: -1, startCx: 38, startCy: 16, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 0, ry: -1, startCx: 38, startCy: 16, chunksW: 3, chunksH: 2 },
   grid: [
-    ',,,,,..::::..,,,',
-    ',::::..::::..::,',
-    ',:P::~~~~~~::P:,',
-    ',,,..~~~~~~..,,,',
-    ',,..s.::::..s.,,',
-    ',,~~~~::::~~~~,,',
-    '::....::::....::',
-    '::....::::....::',
-    ',,~~~~::::~~~~,,',
-    ',,..P.::::.P..,,',
-    ',,,,..::::..,,,,',
-    ',::::.::::..:::,',
-    ',,,,,..::::..,,,',
+    '##P::::,,P##P::::P,,P,,PP#####',
+    '#,,::::..,,..::::..,,,~~~,####',
+    '#,,::::..~~..::::..,,~~~~~,,##',
+    '#,P::::P~~~~:::::::,,~~//~~,,#',
+    '#,..::::~~~~:::l:::..;;//;;..#',
+    '#,..::::..;;..::::..;;;..;;..#',
+    '##,,::::P::::P::::P::::::..,,,',
+    '##,,::::::::::::::::::::::::::',
+    '##P,::::::l:::::::::::::::::::',
+    '##,,::::::::::::::::::::::::::',
+    '##,,::::P::::P:::::.._//_..,,,',
+    '#,..::::..;;..::::s.._//_..~~#',
+    '#,..::::~~~~..::::..~~~..~~P,#',
+    '#,P,::::~~~~..::::..~~~~~~,,##',
+    '#,,::::..~~~..::::..~~lC~,,###',
+    '#,,::::..~~P..::::..;;;;,,####',
+    '#,,::::,,P##P::::P,,PP,,,#####',
+    '##P::::###PP#::::#############',
   ],
+  cache: {
+    scrap: 28,
+    items: [
+      { itemId: 'grail_water', count: 1 },
+      { itemId: 'moonstone', count: 1 },
+    ],
+    toast: 'LOOTED COLONNADE ALCOVE: +28 SCRAP, GRAIL WATER & MOONSTONE',
+  },
 };
 
 /**
  * Canonical database definition for `room0Neg2PoeLanternSanctuary` (`Bog Path Lantern Clearing`, id `'room_0_neg2_poe_lantern_sanctuary'`, coord `"0,-2"`, scope `'local'`, safety tier `'sanctuary'`).
+ * Expanded `20×18` (`2×2`-chunk) organic sanctuary terrace housing the canonical Wayfarer Lantern (`L`)
+ * surrounded by quiet reflecting pools, twin flanking lanterns, and ancient masonry framing the northern stair ascent.
  */
 export const room0Neg2PoeLanternSanctuary: RoomDefinition = {
   id: 'room_0_neg2_poe_lantern_sanctuary',
@@ -617,14 +661,14 @@ export const room0Neg2PoeLanternSanctuary: RoomDefinition = {
   biomeId: 'belldor_bog',
   title: 'Bog Path Lantern Clearing',
   bannerTitle: 'BOG PATH · WAYFARER LANTERN CROSSING',
-  landmarkLabel: 'WAYFARER LANTERN PLACE-MARKER (NORTH TO OVERGROWN RUIN, RELIQUARY & UPPER CORRIDOR)',
-  cols: 16,
-  rows: 12,
+  landmarkLabel: 'WAYFARER LANTERN SANCTUM (NORTH TO OVERGROWN RUIN, RELIQUARY & UPPER CORRIDOR)',
+  cols: 20,
+  rows: 18,
   lighting: {
     safetyTier: 'sanctuary',
     ambientDarkness: 0.28,
     cornerShadowIntensity: 0.46,
-    playerVisionRadiusPx: 110,
+    playerVisionRadiusPx: 112,
     ambientTintColor: '#22d3ee',
   },
   lootPool: {
@@ -637,19 +681,33 @@ export const room0Neg2PoeLanternSanctuary: RoomDefinition = {
   },
   chunkPlacement: { rx: 0, ry: -2, startCx: 38, startCy: 20, chunksW: 2, chunksH: 2 },
   grid: [
-    ',,,,,..::::..,,,',
-    ',:::P::::::P:::,',
-    ',::..::::::..::,',
-    ',::..::L.::..::,',
-    ',,,..::::::..,,,',
-    ':::::.::::.:::::',
-    ':::::.::::.:::::',
-    ',,....::::....,,',
-    ',,,P,.::::.,P,,,',
-    ',,,,..::::..,,,,',
-    ',::::.::::..:::,',
-    ',,,,,..::::..,,,',
+    '##P::::,,##,,::::P##',
+    '#,,::::..,,..::::,,#',
+    '#,,::::..//..::::,,#',
+    '#,P::::::;;::::::P,#',
+    '#,..;;:::;;:::;;..,#',
+    '#,..;l::::::::l;..,#',
+    '#,~~;::P::::P::;~~,#',
+    '#,~~;::::::::::;~~,#',
+    '#,,,;::::L:::::;,,,#',
+    '#,,,;::::::::::;,,,#',
+    '#,~~;::P::::P::;~~,#',
+    '#,~~;..::::::..;~~,#',
+    '#,P,;;..::::..;;,P,#',
+    '#,,~~...;lC;...~~,,#',
+    '#,,~~~..;;;;..~~~,,#',
+    '##,,~~~~,,,,~~~~,,##',
+    '###PP,,,~~~~,,,PP###',
+    '####################',
   ],
+  cache: {
+    scrap: 24,
+    items: [
+      { itemId: 'demantoid_flask', count: 1 },
+      { itemId: 'kyanite', count: 1 },
+    ],
+    toast: 'LOOTED WAYFARER OFFERING: +24 SCRAP, DEMANTOID FLASK & KYANITE',
+  },
 };
 
 /**
@@ -820,7 +878,8 @@ export const room1Neg1BedivereCamp: RoomDefinition = {
 
 /**
  * Canonical database definition for `roomBogUpperJunction` (`Upper Corridor East Junction`, id `'room_bog_upper_junction'`, coord `"bog_upper_junction"`, scope `'local'`, safety tier `'trail'`).
- * Connects the Upper Corridor (`bog_bors_p1` West), Northern Reed Hollow (`2,-1` North), and Overgrown Ruin Approach (`0,-1` South -> Reliquary & Lantern Clearing).
+ * Expanded `30×18` (`3×2`-chunk) tiered stone crossroads connecting Upper Corridor (`bog_bors_p1` West),
+ * Northern Reed Hollow (`2,-1` North), and Overgrown Ruin Approach (`0,-1` South -> Reliquary & Lantern Clearing).
  */
 export const roomBogUpperJunction: RoomDefinition = {
   id: 'room_bog_upper_junction',
@@ -834,40 +893,55 @@ export const roomBogUpperJunction: RoomDefinition = {
   title: 'Upper Corridor Junction',
   bannerTitle: 'UPPER CORRIDOR JUNCTION · NORTH BOG CROSSROADS',
   landmarkLabel: 'WEST TO UPPER CORRIDOR & KEEP · NORTH TO REED HOLLOW · SOUTH TO RELIQUARY & LANTERN',
-  cols: 16,
-  rows: 12,
+  cols: 30,
+  rows: 18,
   lighting: {
     safetyTier: 'trail',
     ambientDarkness: 0.42,
     cornerShadowIntensity: 0.62,
-    playerVisionRadiusPx: 90,
+    playerVisionRadiusPx: 94,
     ambientTintColor: '#38bdf8',
   },
+  enemySpawnTypes: { o: 'orc_warrior', s: 'orc_scout' },
   lootPool: {
     equipmentIds: ['aegis_charge_buckler', 'm300_hasta', 's2_turbine_khopesh'],
     gemIds: ['moonstone', 'titanite', 'spinel'],
-    equipmentDropChance: 0.5,
+    equipmentDropChance: 0.55,
   },
   routes: {
     S: { targetKeyCoord: '0,-1', routeTotal: 0 },
     W: { targetKeyCoord: 'bog_bors_p1', routeTotal: 0 },
     N: { targetKeyCoord: '2,-1', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 9, ry: -9, startCx: 38, startCy: 12, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 9, ry: -9, startCx: 38, startCy: 12, chunksW: 3, chunksH: 2 },
   grid: [
-    ',,,,,..::::..,,,',
-    ',,,P,::::::,P,,,',
-    ',,..::::::::..,,',
-    ',,..::::l:::..,,',
-    ',,..::::::::..,,',
-    '::::::::::::::::',
-    '::::::::::::::::',
-    ',,~~..::::..~~,,',
-    ',,~~~.::::.~~~,,',
-    ',,,P,.::::.,P,,,',
-    ',,,,,.::::.,,,,,',
-    ',,,,,.::::.,,,,,',
+    '##P::::,,P##P::::P,,PP###PP###',
+    '#,,::::..,,..::::..,,,~~~,,###',
+    '#,,::::..~~..::::..,,,~~lC,###',
+    ':::::::P~~~~:::::::..;;//;;..#',
+    ':::::::..;;..::::..;;;..;;..##',
+    '::::..::P::::P::::P:::::..,,,#',
+    ',,..::..:::::::::::;;::::.,,,#',
+    '##P,::..:::::l:::::;;::..s,,##',
+    '##,,::..:::::::::::;;::..,,###',
+    '##,,::..::::P::::P:;;::..,,###',
+    ',,..::..:::.._//_..::..~~~,,##',
+    ',,..::::::..._//_..::..~~~,,##',
+    ':::::::;;..s.::::..::..~~,,###',
+    ':::::::~~~~..::::..::..~~,,###',
+    '::::...~~~~..::::..::..P,,####',
+    '#,,::::..~~..::::..,,,~~,,####',
+    '#,,::::..P#P.::::..PP,,,,#####',
+    '##P::::###PP#::::#############',
   ],
+  cache: {
+    scrap: 24,
+    items: [
+      { itemId: 'demantoid_flask', count: 1 },
+      { itemId: 'titanite', count: 1 },
+    ],
+    toast: 'LOOTED CROSSROADS WATCH-CACHE: +24 SCRAP, DEMANTOID FLASK & TITANITE',
+  },
 };
 
 /**

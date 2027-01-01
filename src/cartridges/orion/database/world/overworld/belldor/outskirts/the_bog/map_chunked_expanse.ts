@@ -227,12 +227,11 @@ export const mapBogChunkedExpanse: MapDefinition = {
     ...vSpan(31, 34, 34, 'Raid Camp Ravine Descent'),
 
     // ─── UPPER CORRIDOR & NORTHERN KEEP (SIR BORS): BELL TOWER ↔ UPPER CORRIDOR ↔ JUNCTION ─
-    // Bell Tower [bog_bell_tower at 20..21, 12..13] East -> bog_bors_p3 [23..24, 12..13]
-    ...hSpan(22, 22, 12, 'Bell Tower Upper Corridor Span'),
-    // bog_bors_p3 [23..24, 12..13] East -> bog_bors_p2 [28..29, 12..13] -> bog_bors_p1 [34..35, 12..13] -> Upper Corridor Junction [38..39, 12..13]
-    ...hSpan(25, 27, 12, 'Upper Corridor West Span'),
-    ...hSpan(30, 33, 12, 'Upper Corridor East Span'),
-    ...hSpan(36, 37, 12, 'Upper Corridor Junction Span'),
+    // bog_bell_tower [20..22, 12..13] sits flush East into bog_bors_p3 [23..25, 12..13]
+    // bog_bors_p3 [23..25, 12..13] East -> bog_bors_p2 [28..30, 12..13] -> bog_bors_p1 [34..36, 12..13] -> Upper Corridor Junction [38..40, 12..13]
+    ...hSpan(26, 27, 12, 'Upper Corridor West Span'),
+    ...hSpan(31, 33, 12, 'Upper Corridor East Span'),
+    ...hSpan(37, 37, 12, 'Upper Corridor Junction Span'),
     // Keep Approach North: bog_bors_p3 [23..24, 12..13] North -> bog_bors_p4 [23..24, 8..9]
     ...vSpan(23, 10, 11, 'Northern Keep Ascent', {
       stairPrefab: 'ex3_fall_hazard',
@@ -262,12 +261,8 @@ export const mapBogChunkedExpanse: MapDefinition = {
     ...hSpan(34, 34, 5, 'Sir Bors Keep Gate', { walled: true }),
 
     // ─── NORTHWEST CHAPEL (SIR TRISTAN) & WESTERN CORRIDOR TO COURTYARD ─
-    // Bell Tower [20..21, 12..13] West -> bog_tris_p1 [17..18, 12..13] -> p2 [14..15] -> p3 [11..12] -> p4 [8..9]
-    ...hSpan(19, 19, 12, 'Cloister Road Approach I'),
-    ...hSpan(16, 16, 12, 'Gargoyle Causeway Approach II'),
-    ...hSpan(13, 13, 12, 'Pilgrim Steps Approach III'),
-    ...hSpan(10, 10, 12, 'Narthex Threshold Approach IV'),
-    // Western Corridor: bog_tris_p4 [8..9, 12..13] West -> South [6..7, 12..22] -> East [8..15, 21..22] -> Fen Watch-Bridge [3,-2 at 16..17, 21..22] -> Courtyard [2,2 at 16..17, 25..26]
+    // Flush 3x2 approach chain: bog_bell_tower [20..22] ← p1 [17..19] ← p2 [14..16] ← p3 [11..13] ← p4 [8..10]
+    // Western Corridor: bog_tris_p4 [8..10, 12..13] West -> South [6..7, 12..22] -> East [8..15, 21..22] -> Fen Watch-Bridge [3,-2 at 16..18, 21..22] -> Courtyard [2,2 at 16..17, 25..26]
     ...vSpan(6, 12, 22, 'Western Chapel-to-Courtyard Corridor', {
       stairPrefab: 'ex1_diagonal',
       stairFloorChar: '.',
@@ -322,11 +317,9 @@ export const mapBogChunkedExpanse: MapDefinition = {
     ...hSpan(13, 13, 18, 'Chancel-to-Choir Passage', { walled: true }),
     ...hSpan(16, 16, 18, 'Sir Tristan Sanctum Gate', { walled: true }),
 
-    // ─── FAR-EAST RELIQUARY (SIR PERCIVAL): EAST OF 0,-1 [38..39, 16..17] ─
-    ...hSpan(40, 40, 16, 'Sunken Reliquary Trail I'),
-    ...hSpan(43, 43, 16, 'Sunken Reliquary Trail II'),
-    ...hSpan(46, 46, 16, 'Sunken Root Approach III'),
-    ...hSpan(49, 50, 16, 'Reliquary Arch Approach IV'),
+    // ─── FAR-EAST RELIQUARY (SIR PERCIVAL): FLUSH 3x2 APPROACH EAST OF 0,-1 [38..40, 16..17] ─
+    // 0,-1 [38..40] → -2,0 [41..43] → -1,0 [44..46] → bog_perc_p3 [47..49] → span [50] → bog_perc_p4 [51..53]
+    ...hSpan(50, 50, 16, 'Reliquary Arch Approach IV'),
     // Reliquary Walled 6-Room Mini-Dungeon + 3x3 Boss Arena [-1,2 at 48..50, 25..27]
     ...vSpan(51, 18, 18, 'Reliquary Gatehouse Descent', {
       walled: true,

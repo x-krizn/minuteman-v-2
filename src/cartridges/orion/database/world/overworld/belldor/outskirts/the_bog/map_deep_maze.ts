@@ -91,6 +91,8 @@ export const mapDeepBogMaze: MapDefinition = {
 
 /**
  * Canonical database definition for `room20DeepBogMaze` (`Corrosive Marsh Trail`, id `'room_2_0_deep_bog_maze'`, coord `"2,0"`, scope `'local'`, safety tier `'hazard'`).
+ * Expanded `30×18` (`3×2`-chunk) acidic mire basin descending south of the Orc Outpost boss arena (`1,0`).
+ * N/S doors align to `vSpan` cols `13..16` & `23..26` (`startCx: 53`); West rim (`cols 0..9`) hides a lantern-lit cache (`lC`) guarded by Bog Wurms.
  */
 export const room20DeepBogMaze: RoomDefinition = {
   id: 'room_2_0_deep_bog_maze',
@@ -103,46 +105,61 @@ export const room20DeepBogMaze: RoomDefinition = {
   biomeId: 'belldor_bog',
   title: 'Corrosive Marsh Trail',
   bannerTitle: 'CORROSIVE MARSH TRAIL · ACIDIC MIRE BASIN',
-  landmarkLabel: 'STEPPING-STONE CAUSEWAY & CORROSIVE BASIN',
-  cols: 18,
-  rows: 13,
+  landmarkLabel: 'STEPPING-STONE CAUSEWAY, WURM BASIN & WESTERN OVERLOOK CACHE',
+  cols: 30,
+  rows: 18,
   lighting: {
     safetyTier: 'hazard',
-    ambientDarkness: 0.62,
-    cornerShadowIntensity: 0.82,
-    playerVisionRadiusPx: 80,
+    ambientDarkness: 0.6,
+    cornerShadowIntensity: 0.8,
+    playerVisionRadiusPx: 84,
     ambientTintColor: '#a855f7',
   },
+  enemySpawnTypes: { o: 'orc_warrior', s: 'orc_scout', W: 'bog_wurm' },
   lootPool: {
     equipmentIds: ['ls900_swordspear', 'wz450_sparkstrike', 'cl350_litany', 'sv12_viper'],
     gemIds: ['rubellite', 'kyanite', 'charoite'],
-    equipmentDropChance: 0.45,
+    equipmentDropChance: 0.5,
   },
   routes: {
     N: { targetKeyCoord: '1,0', routeTotal: 0 },
     S: { targetKeyCoord: '3,-1', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 2, ry: 0, startCx: 54, startCy: 38, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 2, ry: 0, startCx: 53, startCy: 38, chunksW: 3, chunksH: 2 },
   grid: [
-    ',,,,,,..::::..,,,,',
-    ',,,~~~~,,,,~~~~,,,',
-    ',,P,~~~~..~~~~,P,,',
-    ',,;;~~~::::~~~;;,,',
-    ',,;;W..::::..W;;,,',
-    '::::...::::.....::',
-    ':::::::P::P:::::::',
-    '::::...::::.....::',
-    ',,;;s..::::..;;;,,',
-    ',,;;~~~::::~~~;;,,',
-    ',,P,~~~~..~~~~,P,,',
-    ',,,,...::::...,,,,',
-    ',,,,,,..::::..,,,,',
+    '#######PP,,,#::::#,,P##::::P##',
+    '#####,,,,~~~,::::,,~~,,::::,,#',
+    '###,,P,~~~~..::::..~~..::::,,#',
+    '##,,~~~~..W..;::;..~~..::::P,#',
+    '#,,~~~~..;;..::::..//..::::,,#',
+    '#,lC,~~..;;P:::::::;;..::::,,#',
+    '#,,..,,..;;..;l::;..;;..:::,,#',
+    '#,,//,,..::.._//_..::..::::,,#',
+    '#,,;;,,..::.._//_..::..::s:,,#',
+    '#,,;;..W.::..::::..::::::..~~#',
+    '#,,P,~~~.:::::P:::::..~~~,~~~#',
+    '##,,~~~~..::..;;..~~~..::::~~#',
+    '###,,~~~..::..s;..~~...::::P,#',
+    '####,,~~~.::..;;..~~..::::,,##',
+    '#####,P,,,::::..~~~...::::,,##',
+    '######,,,~::::~~,,,...::::,,##',
+    '#######PP,::::,,#PP#,,::::P###',
+    '##########::::########::::####',
   ],
+  cache: {
+    scrap: 30,
+    items: [
+      { itemId: 'demantoid_flask', count: 1 },
+      { itemId: 'charoite', count: 1 },
+    ],
+    toast: 'LOOTED CORROSIVE BASIN CACHE: +30 SCRAP, DEMANTOID FLASK & CHAROITE',
+  },
 };
 
 /**
  * Canonical database definition for `room22DrownedLakeCauseway` (`Flooded Cathedral Courtyard`, id `'room_2_2_drowned_lake_causeway'`, coord `"2,2"`, scope `'local'`, safety tier `'hazard'`).
- * Directly West of the Starting Clearing (`-3,0`). Surrounded by an impassable stone-and-iron fence (`#`) with a single Northwest (`NW`) breach, an outer Southeast (`SE`) rim walkway, an inner Northeast (`NE`) Wurm Nest (`W`), and a low-water path to the West Cathedral Door (`W` route to Cathedral `5,0`).
+ * Directly West of the Starting Clearing (`-3,0`). Preserves `isWalledComplex: true`, open West gate to Cathedral (`5,0`),
+ * open North approach to Fen Watch-Bridge (`3,-2`), East corrosive causeway to Dropsite (`-3,0`), NE Wurm Nest (`W`), and Wayfarer Lantern (`L`).
  */
 export const room22DrownedLakeCauseway: RoomDefinition = {
   id: 'room_2_2_drowned_lake_causeway',
@@ -157,13 +174,13 @@ export const room22DrownedLakeCauseway: RoomDefinition = {
   bannerTitle: 'CATHEDRAL COURTYARD · OUTER SANCTUARY',
   landmarkLabel: 'CATHEDRAL MAIN COURTYARD (WEST TO ENTRANCE HALL & UNDERCROFT · EAST TO DROPSITE)',
   isWalledComplex: true,
-  cols: 18,
-  rows: 13,
+  cols: 20,
+  rows: 18,
   lighting: {
     safetyTier: 'hazard',
-    ambientDarkness: 0.48,
-    cornerShadowIntensity: 0.7,
-    playerVisionRadiusPx: 92,
+    ambientDarkness: 0.46,
+    cornerShadowIntensity: 0.68,
+    playerVisionRadiusPx: 94,
     ambientTintColor: '#22d3ee',
   },
   lootPool: {
@@ -178,20 +195,33 @@ export const room22DrownedLakeCauseway: RoomDefinition = {
   },
   chunkPlacement: { rx: 2, ry: 2, startCx: 16, startCy: 25, chunksW: 2, chunksH: 2 },
   grid: [
-    '#######::::#######',
-    '#:..::~~~..~W~~~,#',
-    '#:::..~~~..~~~W~,#',
-    '#:::..:::::::...,#',
-    '####..:::::::...,#',
-    '::::::::::::::::::',
-    '::::::::::::::::::',
-    '####..~~.::.~~..##',
-    '#:::..~~.::.~~.###',
-    '######::.::.::#:..',
-    '#,,,,#::L:::::#:..',
-    '#,,,,##########:::',
-    '##################',
+    '###::::######::::###',
+    '#..::::..~~..::::..#',
+    '#:P::::~~W~~~::::P:#',
+    ':::::::~~~~W~:::::::',
+    ':::::::..//..:::::::',
+    ':::::::::;;:::::::::',
+    '###,,..::::::..,,###',
+    '#,,::..::::::..::,,#',
+    '#:P::..:P::P:..::P:#',
+    '#:::.~~::::::~~.:::#',
+    '#:::.~~::::::~~.:::#',
+    '####..~~~::~~~..####',
+    '::::...::..::...::::',
+    ':::::::L::::P:::::::',
+    '::::...::::::...::::',
+    '#,,:::..;;;;..::lC,#',
+    '#,,P,###::::###,P,,#',
+    '####################',
   ],
+  cache: {
+    scrap: 24,
+    items: [
+      { itemId: 'grail_water', count: 1 },
+      { itemId: 'moonstone', count: 1 },
+    ],
+    toast: 'LOOTED COURTYARD ALCOVE: +24 SCRAP, GRAIL WATER & MOONSTONE',
+  },
 };
 
 /**
@@ -430,6 +460,8 @@ export const room2Neg2MistFenLeviathanBasin: RoomDefinition = {
 
 /**
  * Canonical database definition for `room3Neg2FenWatchBridge` (`Fen Watch-Bridge`, id `'room_3_neg2_fen_watch_bridge'`, coord `"3,-2"`, scope `'local'`, safety tier `'hazard'`).
+ * Expanded `30×18` (`3×2`-chunk) elevated chasm bridge spanning the western fen toward Cathedral Courtyard (`2,2` South)
+ * and the Western Chapel-to-Courtyard Corridor (`hSpan(8..15, 21)` West).
  */
 export const room3Neg2FenWatchBridge: RoomDefinition = {
   id: 'room_3_neg2_fen_watch_bridge',
@@ -442,39 +474,54 @@ export const room3Neg2FenWatchBridge: RoomDefinition = {
   biomeId: 'belldor_bog',
   title: 'Fen Watch-Bridge',
   bannerTitle: 'FEN WATCH-BRIDGE · NORTHERN BOG SAFE PERIMETER',
-  landmarkLabel: 'OVERGROWN WATCH-SPAN & NORTHERN SAFE BOG ROUTE',
-  cols: 16,
-  rows: 12,
+  landmarkLabel: 'OVERGROWN CHASM WATCH-SPAN, VOLUMETRIC STAIRS & SENTRY ALCOVE',
+  cols: 30,
+  rows: 18,
   lighting: {
     safetyTier: 'hazard',
-    ambientDarkness: 0.54,
-    cornerShadowIntensity: 0.76,
-    playerVisionRadiusPx: 80,
+    ambientDarkness: 0.52,
+    cornerShadowIntensity: 0.74,
+    playerVisionRadiusPx: 84,
   },
+  enemySpawnTypes: { o: 'orc_warrior', s: 'orc_scout' },
   lootPool: {
     equipmentIds: ['m300_hasta', 'sv12_viper', 'cl350_litany'],
     gemIds: ['charoite', 'rubellite', 'hematite'],
-    equipmentDropChance: 0.5,
+    equipmentDropChance: 0.55,
   },
   routes: {
     W: { targetKeyCoord: 'bog_tris_p4', routeTotal: 0 },
     S: { targetKeyCoord: '2,2', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 3, ry: -2, startCx: 16, startCy: 21, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 3, ry: -2, startCx: 16, startCy: 21, chunksW: 3, chunksH: 2 },
   grid: [
-    ',,,,,..::::..,,,',
-    ',,,P,~~~~~~,P,,,',
-    ',,~~~::::::~~~,,',
-    ',,~~.::::::.~~,,',
-    ',,~~.s::::o.~~,,',
-    '..,:::::::::::::',
-    '..,:::::::::::::',
-    ',,~~.::::::.~~,,',
-    ',,~~~::::::~~~,,',
-    ',,,P,..::..,P,,,',
-    ',,,,,..::..,,,,,',
-    ',,,,,..::::..,,,',
+    '####PP,,,,~~~~~~~~,,,,PP######',
+    '###,P,~~~,,,____,,,~~~,,P,####',
+    '##,,~~~~,,..____..,,~~~,lC####',
+    '::::::..,,,._//_.,,,..;;//;;.#',
+    '::::::..;;.._//_..;;..;;;;..##',
+    '::::..::P::::::P::::o...;;,,,#',
+    ',,..::..::::::::::::;;..~~,,,#',
+    '##P,::..::s::::l::::::..~~~,##',
+    '##,,::..::::P::P::::::..~~~,##',
+    '##,,::..::::_//_::::::..~~,,##',
+    ',,..::..;;.._//_..;;..~~~~,###',
+    ',,..::..;;..::::..;;..~~~~,###',
+    ':::::::;;...::::...s..~~~,,###',
+    ':::::::~~~..::::..~~..~~,,####',
+    '::::...~~~..::::..~~,,P,,#####',
+    '#,,::::..~..::::..~,,PP,######',
+    '#,,::::..P#P::::P,P,,,########',
+    '###::::#####::::##############',
   ],
+  cache: {
+    scrap: 26,
+    items: [
+      { itemId: 'grail_water', count: 1 },
+      { itemId: 'rubellite', count: 1 },
+    ],
+    toast: 'LOOTED WATCH-BRIDGE SENTRY PACK: +26 SCRAP, GRAIL WATER & RUBELLITE',
+  },
 };
 
 /**
@@ -577,6 +624,8 @@ export const room21LadyOfTheLakeArena: RoomDefinition = {
 
 /**
  * Canonical database definition for `room3Neg1BogLoopHollow` (`Northern Bog Hollow`, id `'room_3_neg1_bog_loop_hollow'`, coord `"3,-1"`, scope `'local'`, safety tier `'hazard'`).
+ * Expanded `30×18` (`3×2`-chunk) sunken reed-bowl cul-de-sac south of `Corrosive Marsh Trail` (`2,0`).
+ * N door aligns to `vSpan` cols `13..16` & `23..26` (`startCx: 53`); conceals a lantern-lit Wurm-guarded vault alcove (`l;;V;;l`).
  */
 export const room3Neg1BogLoopHollow: RoomDefinition = {
   id: 'room_3_neg1_bog_loop_hollow',
@@ -589,38 +638,54 @@ export const room3Neg1BogLoopHollow: RoomDefinition = {
   biomeId: 'belldor_bog',
   title: 'Northern Bog Hollow',
   bannerTitle: 'NORTHERN BOG HOLLOW · MIST FEN',
-  landmarkLabel: 'SUNKEN REED HOLLOW & WURM BASIN',
-  cols: 16,
-  rows: 12,
+  landmarkLabel: 'SUNKEN REED HOLLOW, WURM BASIN & RELIC VAULT',
+  cols: 30,
+  rows: 18,
   lighting: {
     safetyTier: 'hazard',
-    ambientDarkness: 0.58,
+    ambientDarkness: 0.56,
     cornerShadowIntensity: 0.78,
-    playerVisionRadiusPx: 80,
+    playerVisionRadiusPx: 84,
   },
+  enemySpawnTypes: { o: 'orc_warrior', s: 'orc_scout', W: 'bog_wurm' },
   lootPool: {
     equipmentIds: ['m300_hasta', 'sv12_viper', 's4_whisper_blade', 'cl350_litany'],
     gemIds: ['charoite', 'rubellite', 'hematite'],
-    equipmentDropChance: 0.5,
+    equipmentDropChance: 0.65,
   },
   routes: {
     N: { targetKeyCoord: '2,0', routeTotal: 0 },
   },
-  chunkPlacement: { rx: 3, ry: -1, startCx: 54, startCy: 41, chunksW: 2, chunksH: 2 },
+  chunkPlacement: { rx: 3, ry: -1, startCx: 53, startCy: 41, chunksW: 3, chunksH: 2 },
   grid: [
-    ',,,,,..::::..,,,',
-    ',,,~~~~,,~~~~,,,',
-    ',,P,~~~..~~~,P,,',
-    ',,;;..s..W..;;,,',
-    ',,;;..~~~~..;;,,',
-    ',,....~~~~....,,',
-    ',,....::::....,,',
-    ',,;;..::::..;;,,',
-    ',,P,..::::..,P,,',
-    ',,,,..::::..,,,,',
-    ',,,,,......,,,,,',
-    ',,,,,..::::..,,,',
+    '#######PP,,,#::::#,,P##::::P##',
+    '#####,,,~~~~,::::,,~~,,::::,,#',
+    '###,,P,~~~~..::::..~~..::::,,#',
+    '##,,~~~~..~~~;::;..~~..::::P,#',
+    '#,,~~~~..s..::::::..//..:::,,#',
+    '#,,~~~..;;..~~~~~~..;;..:::,,#',
+    '#,,~,,..;;..~~WW~~..;;..:::,,#',
+    '#,,~,,..::::~~~~~~::::..::s,,#',
+    '#,,~,,..::::::l:::::::..:::,,#',
+    '#,,~,,..::P::::::::P::..:::,,#',
+    '#,,P,~~..;;...//...;;..~~~,,##',
+    '##,,~~~..;;...//...;;..~~~,,##',
+    '###,,~~~..;;..o...;;..~~~,,###',
+    '####,,~~~~..;;..;;..~~~~,,####',
+    '#####,,~~~~~;;;;;;~~~~~,,#####',
+    '######,,,~~l;;V;;l~~,,,#######',
+    '########PP,,,;;;;,,,PP########',
+    '##############################',
   ],
+  cache: {
+    scrap: 38,
+    items: [
+      { itemId: 'grail_water', count: 1 },
+      { itemId: 'charoite', count: 1 },
+      { itemId: 'rubellite', count: 1 },
+    ],
+    toast: 'LOOTED MIST FEN RELIQUARY: +38 SCRAP, GRAIL WATER, CHAROITE & RUBELLITE',
+  },
 };
 
 /**

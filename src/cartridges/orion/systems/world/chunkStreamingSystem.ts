@@ -166,6 +166,34 @@ const WALLED_BOG_ROOM_COORDS = new Set<string>([
   '2,2',
 ]);
 
+/**
+ * Redesigned Bog approach trails, junctions, and rim corridors that project authored perimeter tiles verbatim
+ * across chunk padding (matching Dropsite and East Ravine) so no boxy grass seams appear on room boundaries.
+ */
+const ORGANIC_APPROACH_VERBATIM_COORDS = new Set<string>([
+  'bog_supply_camp',
+  'bog_bell_tower',
+  'bog_upper_junction',
+  '0,-1',
+  '0,-2',
+  '-2,0',
+  '-1,0',
+  'bog_perc_p3',
+  'bog_perc_p4',
+  'bog_bors_p1',
+  'bog_bors_p2',
+  'bog_bors_p3',
+  'bog_bors_p4',
+  'bog_tris_p1',
+  'bog_tris_p2',
+  'bog_tris_p3',
+  'bog_tris_p4',
+  '3,-2',
+  'bog_overlook',
+  '2,0',
+  '3,-1',
+]);
+
 function stampAuthoredRoomToChunk10x9(
   placement: UnifiedBogRoomPlacement,
   subCx: number,
@@ -444,7 +472,7 @@ function stampAuthoredRoomToChunk10x9(
       for (let c = offsetCol + rawCols; c < blockCols; c++) block[r][c] = padCh;
     }
   } else if (placement.roomCoord === '2,2') {
-    // Flooded Cathedral Courtyard ('2,2'): project actual authored N, W, and E doorways through chunk padding cleanly
+    // Flooded Cathedral Courtyard ('2,2'): project actual authored N, W, and E doorways and seal stone borders cleanly
     for (let c = offsetCol; c < offsetCol + rawCols && c < blockCols; c++) {
       const edgeCh = block[offsetRow]?.[c];
       if (!isDoorwayOpeningTile(edgeCh)) continue;
@@ -467,6 +495,7 @@ function stampAuthoredRoomToChunk10x9(
       }
     }
   } else if (
+    ORGANIC_APPROACH_VERBATIM_COORDS.has(placement.roomCoord) ||
     placement.roomCoord === 'bog_orc_p1' ||
     placement.roomCoord === 'bog_orc_p2' ||
     placement.roomCoord === 'bog_orc_p3' ||
@@ -481,7 +510,7 @@ function stampAuthoredRoomToChunk10x9(
     // so cliff walls stay sealed, seams align 1:1 across adjacent rooms, the 2-tile northern clearing
     // gap opens directly into surrounding Bog Wilds, and the eastern stone road enters bog_orc_d1 cleanly.
     const projectRavineTile = (ch: string | undefined): string => {
-      if (ch === '#' || ch === ';' || ch === '.' || ch === '~' || ch === ':' || ch === ',') {
+      if (ch === '#' || ch === ';' || ch === '.' || ch === '~' || ch === ':' || ch === ',' || ch === 'P' || ch === '_') {
         return ch;
       }
       return '#';
@@ -728,53 +757,196 @@ function buildSetPathCorridorChunk10x9(
       openTerraceSide,
     });
   } else {
-    grid10x9 = isCorrosiveMireChannel
-      ? orientation === 'H'
-        ? [
-            ',,,~~~~,,,',
-            ',,P~~~~P,,',
-            ',,~~~~~~,,',
-            '~~~~~~~~~~',
-            '~~.~~~~.~~',
-            '~~~~~~~~~~',
-            ',,~~~~~~,,',
-            ',,P~~~~P,,',
-            ',,,~~~~,,,',
-          ]
-        : [
-            ',,,~~~~,,,',
-            ',,P~~~~P,,',
-            ',,~~.~~~,,',
-            ',,~~~~~~,,',
-            '~~~~.~~~~~',
-            ',,~~~~~~,,',
-            ',,~~~.~~,,',
-            ',,P~~~~P,,',
-            ',,,~~~~,,,',
-          ]
-      : orientation === 'H'
-        ? [
-            ',,,::::,,,',
-            ',,P::::P,,',
-            ',,~~::~~,,',
-            '::::::::::',
-            '::::::::::',
-            '::::::::::',
-            ',,~~::~~,,',
-            ',,P::::P,,',
-            ',,,::::,,,',
-          ]
-        : [
-            ',,,::::,,,',
-            ',,P::::P,,',
-            ',,~~::~~,,',
-            ',,.::::.,,',
-            '::::::::::',
-            ',,.::::.,,',
-            ',,~~::~~,,',
-            ',,P::::P,,',
-            ',,,::::,,,',
-          ];
+    const variant = Math.abs(chunkHash >>> 2) % 4;
+    if (isCorrosiveMireChannel) {
+      const hMire: string[][] = [
+        [
+          ',,,~~~~,,,',
+          ',,P~~~~P,,',
+          ',,~~.~~~,,',
+          '~~..~~~.~~',
+          '~~.::::.~~',
+          '~~.~~~~.~~',
+          ',,~~~~~~,,',
+          ',,P~~~~P,,',
+          ',,,~~~~,,,',
+        ],
+        [
+          ',,~~~~~~,,',
+          ',P~~..~~P,',
+          ',~~~::~~~,',
+          '~..::::..~',
+          '~..~~~~..~',
+          '~~~.~~.~~~',
+          ',~~P~~P~~,',
+          ',,~~~~~~,,',
+          ',,,~~~~,,,',
+        ],
+        [
+          ',,,~~~~,,,',
+          ',P~~,,~~P,',
+          ',~~.~~.~~,',
+          '~..~::~..~',
+          '~.::::::.~',
+          '~..~::~..~',
+          ',~~.~~.~~,',
+          ',,P~~~~P,,',
+          ',,,~~~~,,,',
+        ],
+        [
+          ',,,~~~~,,,',
+          ',,P~~~~P,,',
+          ',~~.,,~~,,',
+          '~~.::::.~~',
+          '~::..~~::~',
+          '~~.::::.~~',
+          ',,~~,.~~,,',
+          ',,P~~~~P,,',
+          ',,,~~~~,,,',
+        ],
+      ];
+      const vMire: string[][] = [
+        [
+          ',,,~~~~,,,',
+          ',,P~~~~P,,',
+          ',,~~.~~~,,',
+          ',,~~::~.,,',
+          '~~.::::.~~',
+          ',,.~::~.,,',
+          ',,~~~.~~,,',
+          ',,P~~~~P,,',
+          ',,,~~~~,,,',
+        ],
+        [
+          ',,~~::~~,,',
+          ',P~::::~P,',
+          ',~~.~~.~~,',
+          ',~..~~..~,',
+          '~~.::::.~~',
+          ',~..~~..~,',
+          ',~~.~~.~~,',
+          ',P~::::~P,',
+          ',,~~::~~,,',
+        ],
+        [
+          ',,,~~~~,,,',
+          ',P~.::.~P,',
+          ',~~.::.~~,',
+          ',,.::::.,,',
+          '~~.::::.~~',
+          ',,.::::.,,',
+          ',~~.::.~~,',
+          ',P~.::.~P,',
+          ',,,~~~~,,,',
+        ],
+        [
+          ',,,~~~~,,,',
+          ',,P~~~~P,,',
+          ',~..~~..~,',
+          ',~.::::.~,',
+          '~~.::::.~~',
+          ',~.::::.~,',
+          ',~..~~..~,',
+          ',,P~~~~P,,',
+          ',,,~~~~,,,',
+        ],
+      ];
+      grid10x9 = orientation === 'H' ? hMire[variant] : vMire[variant];
+    } else {
+      const hRoad: string[][] = [
+        [
+          ',,P,::::,,',
+          ',~~..::..,',
+          ',~..::::.~',
+          '..::::::::',
+          '::::::::::',
+          '..::::::..',
+          ',~~..::.~,',
+          ',,P~::::P,',
+          ',,,~~~~,,,',
+        ],
+        [
+          ',,,..::,,,',
+          ',P..::::P,',
+          ',~~.;;;;~,',
+          '::::;;;;::',
+          '::::::::::',
+          ':::;;;;:::',
+          ',~..::::.~',
+          ',,P..::..,',
+          ',,,,~~~~,,',
+        ],
+        [
+          ',,P~....P,',
+          ',~~..::..,',
+          ',,..::::.,',
+          ':::::::.::',
+          '::::::::::',
+          ':::..:::::',
+          ',,~~::::~,',
+          ',P,~~..~P,',
+          ',,,~~~~,,,',
+        ],
+        [
+          ',,~~~~,,,,',
+          ',P~..::.P,',
+          ',,..::::.,',
+          '::::::::::',
+          '::::..::::',
+          '::::::::::',
+          ',,.::::.~,',
+          ',,P..::~~,',
+          ',,,,~~~~,,',
+        ],
+      ];
+      const vRoad: string[][] = [
+        [
+          ',,,::::,,,',
+          ',,P::::P,,',
+          ',~..::..~,',
+          ',,.::::.,,',
+          '::::::::::',
+          ',,.::::.,,',
+          ',~..::..~,',
+          ',,P::::P,,',
+          ',,,::::,,,',
+        ],
+        [
+          ',,,::::,,,',
+          ',P.::::.P,',
+          ',~.;;;;.~,',
+          ',,.::::.,,',
+          '::::::::::',
+          ',~.;;;;.~,',
+          ',,.::::.,,',
+          ',P.::::.P,',
+          ',,,::::,,,',
+        ],
+        [
+          ',,,::::,,,',
+          ',,P.::..P,',
+          ',~..::.~,,',
+          ',,.::::.,,',
+          '::::..::::',
+          ',,.::::.,,',
+          ',~..::.~,,',
+          ',,P.::..P,',
+          ',,,::::,,,',
+        ],
+        [
+          ',,,::::,,,',
+          ',,P::::P,,',
+          ',~~::::~~,',
+          ',,.::::.,,',
+          '::::::::::',
+          ',,.::::.,,',
+          ',~~::::~~,',
+          ',,P::::P,,',
+          ',,,::::,,,',
+        ],
+      ];
+      grid10x9 = orientation === 'H' ? hRoad[variant] : vRoad[variant];
+    }
   }
 
   const isSanctuaryBuffer = isNearSanctuaryRoom(cx, cy);

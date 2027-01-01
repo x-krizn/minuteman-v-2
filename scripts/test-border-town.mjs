@@ -572,7 +572,7 @@ describe('Camelot Border Town (4,0) Overhaul', () => {
     assert.equal(townTorchMod.isTownTorchLit(state), true, 'Border Town amber Town Torches must relight on raid end');
   });
 
-  it('unlocks manual 5s-warning raid triggers on guards/quartermaster after one raid victory and stops auto-raids once Mire Chieftain Gorgath is defeated', () => {
+  it('unlocks manual 5s-warning raid triggers on guards/quartermaster and stops auto-raids once manual raids are unlocked', () => {
     const grid = marketMod.room40BorderTownMarket.grid;
     const rooms = { '4,0': grid };
     const notices = [];
@@ -619,6 +619,7 @@ describe('Camelot Border Town (4,0) Overhaul', () => {
       enemies: [makeWatchNpc('npc_garrick', 'Quartermaster Garrick (Militant Guard)', 208, 200)],
     });
     assert.equal(entitySysMod.canTriggerManualBorderTownRaid(preVictoryState), false);
+    assert.equal(townTorchMod.isBorderTownAutoRaidDisabled(preVictoryState), false);
     assert.equal(entitySysMod.triggerManualBorderTownRaid(preVictoryState, ctx), false);
     tutorialSys.executeWorldInteraction(rooms, preVictoryState, ctx);
     assert.ok(
@@ -626,7 +627,26 @@ describe('Camelot Border Town (4,0) Overhaul', () => {
       'Guards must not offer manual raid trigger before first raid victory or Gorgath defeat'
     );
 
-    // 2. After one successful raid: Quartermaster Garrick, Border Town Guard, and Scout Hale offer manual trigger
+    // 2. After one successful raid: auto-raids stop immediately (even with Gorgath alive) while guards offer manual trigger
+    const postVictoryIdleState = createMinimalBorderTownState({
+      x: 200,
+      y: 200,
+      flags: {
+        border_town_raid_victory: true,
+        border_town_raid_countdown_sec: 10, // low stale countdown must not fire
+      },
+      enemies: [makeWatchNpc('npc_garrick', 'Quartermaster Garrick (Militant Guard)', 208, 200)],
+    });
+    assert.equal(townTorchMod.isBorderTownAutoRaidDisabled(postVictoryIdleState), true);
+    assert.equal(townTorchMod.isTownTorchLit(postVictoryIdleState), true);
+    entitySysMod.updateBorderTownRaidCycle(rooms, postVictoryIdleState, ctx, 300);
+    assert.equal(
+      Boolean(postVictoryIdleState.flags.orc_raid_active),
+      false,
+      'Auto-raids must not trigger once manual raids are unlocked by a raid victory'
+    );
+    assert.equal(townTorchMod.isTownTorchLit(postVictoryIdleState), true);
+
     for (const [roleId, label] of [
       ['npc_garrick', 'Quartermaster Garrick (Militant Guard)'],
       ['npc_guard', 'Border Town Guard (Militant)'],

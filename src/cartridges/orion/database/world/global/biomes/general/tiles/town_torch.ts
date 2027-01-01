@@ -18,16 +18,17 @@ export const BORDER_TOWN_RAID_WARNING_SEC = 60;
 export const BORDER_TOWN_MANUAL_RAID_WARNING_SEC = 5;
 
 /**
- * Returns `true` once Mire Chieftain Gorgath (Bog Relic Boss 3) has been defeated,
- * permanently disabling automatic periodic Border Town raids while keeping manual guard-triggered raids available.
+ * Returns `true` once Border Town raids can be manually triggered (after winning at least one
+ * Border Town raid or defeating Mire Chieftain Gorgath), permanently disabling automatic periodic
+ * raids while keeping manual guard-triggered raids available.
  */
 export function isBorderTownAutoRaidDisabled(state: OrionState): boolean {
-  return Boolean(state.flags?.bog_relic_boss_3);
+  return Boolean(state.flags?.border_town_raid_victory || state.flags?.bog_relic_boss_3);
 }
 
 /**
  * Returns `true` when Border Town is under an active Orc raid, inside a manual 5-second guard-triggered lead-in,
- * or within the 60-second automatic pre-raid warning window (when Mire Chieftain Gorgath is still undefeated).
+ * or within the 60-second automatic pre-raid warning window (while automatic raids are still enabled).
  */
 export function isBorderTownRaidImminent(state: OrionState): boolean {
   if (state.flags?.orc_raid_active) return true;

@@ -1146,8 +1146,9 @@ export function triggerManualBorderTownRaid(
 /**
  * Advances the periodic Border Town (`4,0`) Orc Raid countdown, manual 5-second watch-horn lead-in,
  * and active 5-wave raid intermission timers while in town.
- * Automatic raids stop permanently once Mire Chieftain Gorgath (`bog_relic_boss_3`) is defeated,
- * while manual raids triggered through guards/quartermaster still run their 5-second lead-in cleanly.
+ * Automatic raids stop permanently once manual raids are unlocked (`border_town_raid_victory`
+ * or `bog_relic_boss_3`), while manual raids triggered through guards/quartermaster still run
+ * their 5-second lead-in cleanly.
  */
 export function updateBorderTownRaidCycle(
   rooms: Record<string, string[]>,
@@ -1194,7 +1195,7 @@ export function updateBorderTownRaidCycle(
 
   const isManualPending = Boolean(state.flags.border_town_raid_manual_pending);
 
-  // Once Mire Chieftain Gorgath (Bog Relic Boss 3) is defeated, automatic raids stop permanently
+  // Once manual raids are unlocked (first victory or Gorgath defeat), automatic raids stop permanently
   if (!isManualPending && isBorderTownAutoRaidDisabled(state)) {
     state.flags.border_town_raid_countdown_sec = BORDER_TOWN_RAID_INTERVAL_SEC;
     state.flags.border_town_raid_warning_notified = false;

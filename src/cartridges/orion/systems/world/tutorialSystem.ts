@@ -2729,7 +2729,7 @@ export function executeWorldInteraction(
                             : state.flags?.bog_relic_boss_3
                               ? '"With Mire Chieftain Gorgath defeated, the horde no longer dares assault Border Town unprovoked. Give the word anytime if you want us to sound the watch horn and draw out a raiding band."'
                               : state.flags?.border_town_raid_victory
-                                ? '"Border Town still stands because of your steel. Ask for the northern bog route—or tell me when you want to sound the watch horn and draw out another raid."'
+                                ? '"Border Town still stands because of your steel, so the raiders no longer strike unprovoked. Ask for the northern bog route—or tell me when you want us to sound the watch horn and draw out another raid."'
                                 : '"Keep your weapon raised, pilot. Orc raiding bands still probe the outer palisade."'
                           : '"Rough times out in the mire, pilot. I’ve got a few salvaged weapons and flasks laid out if you want to browse—or sell me what you’ve outgrown."';
 

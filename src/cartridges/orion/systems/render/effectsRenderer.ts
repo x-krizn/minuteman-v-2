@@ -496,12 +496,230 @@ function drawViolentShearSparksAndSpatter(
 }
 
 /**
+ * Renders lingering area-denial hazard zones (`CL-850 Tempest` storms, drifting Stormfront Lines,
+ * Eye of the Tempest vortex, scorch craters) and delayed orbital strike telegraphs (`ARC-950 Starfall`)
+ * using layered procedural canvas geometry across all VFX pipelines.
+ */
+export function drawHazardZonesAndOrbitalStrikes(
+  g: CanvasRenderingContext2D,
+  state: OrionState
+): void {
+  const nowSec = typeof performance !== 'undefined' ? performance.now() / 1000 : 0;
+
+  if (state.activeHazardZones && state.activeHazardZones.length > 0) {
+    for (const hz of state.activeHazardZones) {
+      if (!hz || !Number.isFinite(hz.x) || !Number.isFinite(hz.y) || !Number.isFinite(hz.radiusPx)) {
+        continue;
+      }
+      const lifeRatio = Math.max(0, Math.min(1, hz.remainingSec / Math.max(0.05, hz.maxDurationSec)));
+      const fadeIn = Math.min(1, (hz.maxDurationSec - hz.remainingSec) / 0.2);
+      const fade = Math.min(fadeIn, Math.min(1, lifeRatio * 3.5));
+      const r = hz.radiusPx;
+      const hash = hz.id.split('').reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+
+      g.save();
+      if (hz.kind === 'scorch_crater') {
+        // Pulsing ash & ember scorch crater
+        const pulse = 0.78 + 0.22 * Math.sin(nowSec * 9 + hash);
+        g.globalAlpha = fade * 0.42;
+        g.fillStyle = '#1c1917';
+        g.beginPath();
+        g.ellipse(hz.x, hz.y, r, r * 0.62, 0, 0, Math.PI * 2);
+        g.fill();
+
+        g.globalAlpha = fade * 0.65 * pulse;
+        g.strokeStyle = hz.color || '#f97316';
+        g.lineWidth = 1.6;
+        g.beginPath();
+        g.ellipse(hz.x, hz.y, r * 0.88, r * 0.54, 0, 0, Math.PI * 2);
+        g.stroke();
+
+        g.globalCompositeOperation = 'lighter';
+        g.globalAlpha = fade * 0.35 * pulse;
+        g.fillStyle = '#fb923c';
+        g.beginPath();
+        g.ellipse(hz.x, hz.y, r * 0.45, r * 0.26, 0, 0, Math.PI * 2);
+        g.fill();
+      } else {
+        // Tempest storm cloud, drifting Stormfront wall, plasma field, or Eye of the Tempest vortex
+        const isWall = hz.kind === 'tempest_wall' || hz.kind === 'static_line';
+        const isVortex = Boolean(hz.pullStrengthPx && hz.pullStrengthPx > 0);
+        const primary = hz.color || '#818cf8';
+
+        // Ground wet-ring aura
+        g.globalAlpha = fade * (isWall ? 0.36 : 0.28);
+        g.strokeStyle = primary;
+        g.lineWidth = isVortex ? 1.8 : 1.1;
+        g.beginPath();
+        g.ellipse(hz.x, hz.y, r, r * 0.62, 0, 0, Math.PI * 2);
+        g.stroke();
+
+        // Soft ground ion mist fill
+        g.globalAlpha = fade * 0.14;
+        g.fillStyle = primary;
+        g.beginPath();
+        g.ellipse(hz.x, hz.y, r * 0.96, r * 0.58, 0, 0, Math.PI * 2);
+        g.fill();
+
+        // Swirling inward vortex arcs when pullStrengthPx > 0 (Eye of the Tempest)
+        if (isVortex) {
+          g.globalAlpha = fade * 0.62;
+          g.strokeStyle = '#c7d2fe';
+          g.lineWidth = 1.0;
+          const arcCount = 4;
+          for (let a = 0; a < arcCount; a++) {
+            const baseAng = nowSec * 3.8 + (a * Math.PI * 2) / arcCount + (hash % 7);
+            const spiralR = r * (0.42 + 0.45 * ((nowSec * 1.4 + a * 0.25) % 1));
+            g.beginPath();
+            g.ellipse(hz.x, hz.y, spiralR, spiralR * 0.6, 0, baseAng, baseAng + 0.95);
+            g.stroke();
+          }
+        }
+
+        // Layered drifting storm cloud canopy elevated slightly above ground
+        const cloudY = hz.y - (isWall ? 16 : 22);
+        const puffCount = isWall ? 3 : 4;
+        for (let p = 0; p < puffCount; p++) {
+          const ang = nowSec * (1.2 + (p % 2) * 0.4) + p * ((Math.PI * 2) / puffCount) + hash;
+          const dist = r * (isWall ? 0.3 : 0.28 + (p % 2) * 0.12);
+          const px = hz.x + Math.cos(ang) * dist;
+          const py = cloudY + Math.sin(ang) * dist * 0.35;
+          const puffR = r * (0.36 + (p % 2) * 0.08);
+
+          g.globalAlpha = fade * 0.34;
+          g.fillStyle = '#1e1b4b';
+          g.beginPath();
+          g.ellipse(px, py + 2, puffR, puffR * 0.52, 0, 0, Math.PI * 2);
+          g.fill();
+
+          g.globalAlpha = fade * 0.28;
+          g.fillStyle = primary;
+          g.beginPath();
+          g.ellipse(px, py - 1, puffR * 0.82, puffR * 0.42, 0, 0, Math.PI * 2);
+          g.fill();
+        }
+
+        // Flickering vertical static bolts from canopy to ground
+        const boltSlots = isVortex ? 3 : 2;
+        g.globalCompositeOperation = 'lighter';
+        for (let b = 0; b < boltSlots; b++) {
+          const flashWave = Math.sin(nowSec * (26 + b * 11) + hash + b * 2.1);
+          if (flashWave < 0.2) continue;
+          const bx = hz.x + Math.sin(nowSec * 7.3 + b * 3.7 + hash) * r * 0.58;
+          const byTop = cloudY + 2;
+          const byBot = hz.y + Math.cos(nowSec * 5.9 + b * 2.3) * r * 0.28;
+          const midY = (byTop + byBot) * 0.5;
+          const jag = Math.sin(nowSec * 41 + b * 5.1) * 5;
+
+          g.globalAlpha = fade * Math.min(0.95, (flashWave - 0.15) * 1.15);
+          g.strokeStyle = primary;
+          g.lineWidth = 1.6;
+          g.beginPath();
+          g.moveTo(bx, byTop);
+          g.lineTo(bx + jag, midY);
+          g.lineTo(bx - jag * 0.5, byBot);
+          g.stroke();
+
+          g.strokeStyle = '#ffffff';
+          g.lineWidth = 0.7;
+          g.beginPath();
+          g.moveTo(bx, byTop);
+          g.lineTo(bx + jag, midY);
+          g.lineTo(bx - jag * 0.5, byBot);
+          g.stroke();
+        }
+      }
+      g.restore();
+    }
+  }
+
+  if (state.delayedOrbitalStrikes && state.delayedOrbitalStrikes.length > 0) {
+    for (const orb of state.delayedOrbitalStrikes) {
+      if (!orb || !Number.isFinite(orb.x) || !Number.isFinite(orb.y) || !Number.isFinite(orb.radiusPx)) {
+        continue;
+      }
+      const progress = Math.max(
+        0,
+        Math.min(1, 1 - orb.delayRemainingSec / Math.max(0.05, orb.maxDelaySec))
+      );
+      const r = orb.radiusPx;
+      const col = orb.color || '#fde047';
+
+      g.save();
+      // Outer painted target ring
+      g.globalAlpha = 0.48 + progress * 0.4;
+      g.strokeStyle = col;
+      g.lineWidth = 1.3;
+      g.beginPath();
+      g.ellipse(orb.x, orb.y, r, r * 0.62, 0, 0, Math.PI * 2);
+      g.stroke();
+
+      // Shrinking lock-on ring (fills from outer edge -> center)
+      const innerFrac = Math.max(0.08, 1 - progress);
+      g.globalAlpha = 0.3 + progress * 0.55;
+      g.strokeStyle = '#ffffff';
+      g.lineWidth = 1.0;
+      g.beginPath();
+      g.ellipse(orb.x, orb.y, r * innerFrac, r * 0.62 * innerFrac, 0, 0, Math.PI * 2);
+      g.stroke();
+
+      // Subtle rising interior fill as impact approaches
+      g.globalAlpha = 0.08 + progress * 0.24;
+      g.fillStyle = col;
+      g.beginPath();
+      g.ellipse(orb.x, orb.y, r * (0.25 + progress * 0.72), r * 0.62 * (0.25 + progress * 0.72), 0, 0, Math.PI * 2);
+      g.fill();
+
+      // Tactical crosshair ticks
+      g.globalAlpha = 0.68;
+      g.strokeStyle = col;
+      g.lineWidth = 0.8;
+      g.beginPath();
+      g.moveTo(orb.x - r * 1.15, orb.y);
+      g.lineTo(orb.x - r * 0.65, orb.y);
+      g.moveTo(orb.x + r * 0.65, orb.y);
+      g.lineTo(orb.x + r * 1.15, orb.y);
+      g.moveTo(orb.x, orb.y - r * 0.72);
+      g.lineTo(orb.x, orb.y - r * 0.4);
+      g.moveTo(orb.x, orb.y + r * 0.4);
+      g.lineTo(orb.x, orb.y + r * 0.72);
+      g.stroke();
+
+      // Piercing vertical descending sky-bolide column on the final 0.18s
+      if (orb.delayRemainingSec <= 0.18) {
+        const dropFrac = Math.max(0, Math.min(1, 1 - orb.delayRemainingSec / 0.18));
+        const colH = 190;
+        const headY = orb.y - colH * (1 - dropFrac);
+        const colW = Math.max(2.5, r * 0.22 * (0.65 + dropFrac * 0.55));
+
+        g.globalCompositeOperation = 'lighter';
+        g.globalAlpha = 0.35 + dropFrac * 0.45;
+        g.fillStyle = col;
+        g.fillRect(orb.x - colW, headY - 40, colW * 2, orb.y - headY + 40);
+
+        g.globalAlpha = 0.92;
+        g.fillStyle = '#ffffff';
+        g.fillRect(orb.x - colW * 0.38, headY - 24, colW * 0.76, orb.y - headY + 24);
+
+        // Bright descending bolide head
+        g.fillStyle = '#ffffff';
+        g.beginPath();
+        g.ellipse(orb.x, headY, colW * 1.15, colW * 0.75, 0, 0, Math.PI * 2);
+        g.fill();
+      }
+      g.restore();
+    }
+  }
+}
+
+/**
  * Executes `drawEnhancedProjectilesAndBladeTrails` (draw enhanced projectiles and blade trails) in `effectsRenderer.ts`. Mutates `state: OrionState`.
  */
 export function drawEnhancedProjectilesAndBladeTrails(
   g: CanvasRenderingContext2D,
   state: OrionState
 ): void {
+  drawHazardZonesAndOrbitalStrikes(g, state);
   const gfx = getOrionGraphicsSettings();
   if (gfx.vfxProfile === 'tactical') {
     drawTacticalProjectilesAndTrails(g, state, gfx.bladeTrails);

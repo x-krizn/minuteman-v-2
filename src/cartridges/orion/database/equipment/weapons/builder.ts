@@ -222,16 +222,22 @@ const EXPLICIT_FUNCTIONAL_TYPE_BY_ID: Record<string, string> = {
   sv12_viper: 'Bolt Caster',
   sv18_serpent: 'Bolt Caster',
   sr440_shadowfang: 'Bolt Caster',
+  sr910_longshot: 'Bolt Caster',
   b25_brushcutter: 'Bolt Caster',
   rs450_radiant_projector: 'Beam Caster',
   wz650_prism_lance: 'Beam Caster',
-  wz800_arclight_cannon: 'Beam Caster',
-  cl500_absolution: 'Beam Caster',
+  vx700_ghost_rail: 'Beam Caster',
+  wz800_arclight_cannon: 'Stellar Caster',
+  arc950_starfall: 'Stellar Caster',
+  cl500_absolution: 'Wave Caster',
   cl700_sanctifier: 'Beam Caster',
   wz450_sparkstrike: 'Arc Caster',
-  arc_conductor: 'Arc Caster',
+  arc_conductor: 'Pulse Caster',
   cl350_litany: 'Pulse Caster',
   m350_mauler: 'Blast Caster',
+  m520_siege_mortar: 'Meteoric Caster',
+  cl850_tempest: 'Meteoric Caster',
+  arc900_nova_howitzer: 'Nova Caster',
 
   // Spears
   s3_viper_partisan: 'Partisan',
@@ -297,7 +303,7 @@ const EXPLICIT_FUNCTIONAL_TYPE_BY_ID: Record<string, string> = {
   utility_ichor_surge: 'Sheaf',
   utility_siege_brace: 'Sheaf',
   ln1200_avalanche: 'Rack',
-  lg950_tomahawk: 'Rack',
+  lg950_tomahawk: 'Battery',
   n12_plumbata_pod: 'Plumbata',
 };
 
@@ -1583,12 +1589,56 @@ export const SPEAR_HARD_REACH_FLOOR = 40;
 export const SPEAR_POINT_BLANK_RADIUS_PX = 18;
 export const SPEAR_POINT_BLANK_DAMAGE_MULT = 0.72;
 
-const MELEE_SPEC_CATEGORIES = new Set<WeaponCategory>([
+const SPEC_SKILL_BUDGET_CATEGORIES = new Set<WeaponCategory>([
   'Blades: Curved',
   'Blades: Straight',
   'Spears',
   'Impact & Axes',
+  'Bows',
+  'Carriers & Munitions',
+  'Casters',
 ]);
+
+/**
+ * Per-bow canonical full draw times (`maxChargeSec`) matching the Ranged & Magitech spec.
+ */
+const BOW_DRAW_SEC_BY_TYPE: Record<string, number> = {
+  'Self Bow': 0.85,
+  'Short Bow': 0.8,
+  'Flat Bow': 0.9,
+  'Recurve Bow': 1.1,
+  'Reflex Bow': 1.05,
+  'Composite Bow': 1.15,
+  'Long Bow': 1.45,
+  'Compound Bow': 1.35,
+  'Great Bow': 1.6,
+};
+
+/**
+ * Canonical doubled basic magazine sizes (`shotsPerChain`) for the 18 non-Bow ranged functional types.
+ */
+const RANGED_MAGAZINE_BY_TYPE: Record<string, number> = {
+  // Carriers & Munitions (9)
+  Bandolier: 16,
+  Quiver: 12,
+  Yebira: 12,
+  Battery: 14,
+  Sheaf: 10,
+  Rack: 12,
+  Plumbata: 16,
+  Kaad: 16,
+  Pangao: 8,
+  // Casters (9)
+  'Bolt Caster': 20,
+  'Beam Caster': 12,
+  'Arc Caster': 14,
+  'Pulse Caster': 16,
+  'Wave Caster': 12,
+  'Blast Caster': 10,
+  'Nova Caster': 10,
+  'Meteoric Caster': 8,
+  'Stellar Caster': 8,
+};
 
 function normalizeSkillBcuParameters(
   slotIdx: 1 | 2 | 3 | 4,
@@ -1598,7 +1648,7 @@ function normalizeSkillBcuParameters(
   category: WeaponCategory = 'Blades: Straight'
 ): { damage: number; cooldownSec: number; heatCost: number; range: number } {
   const wScale = weightClass === 'heavy' ? 1.12 : weightClass === 'light' ? 0.92 : 1.0;
-  const isMeleeSpecClass = MELEE_SPEC_CATEGORIES.has(category);
+  const isMeleeSpecClass = SPEC_SKILL_BUDGET_CATEGORIES.has(category);
 
   if (slotIdx === 3 && rawSkill.isBlock) {
     const riposteDmg = isMeleeSpecClass
@@ -2151,13 +2201,14 @@ export function normalizeWeaponCombatFunctions(rawWeaponInput: WeaponDefinition)
   const skillActionBase = COMBAT_TEMPO_CONSTANTS.SKILL_ACTION_SEC[weightClass];
   const baseRange = weapon.moveset[0]?.range || 28;
 
-  // 1. BOWS: Single-shot charge-up weapon (Medium = 1.15s draw, 0.95s nock; Light = 0.88s / 0.73s; Heavy = 1.50s / 1.24s)
-  //    Strict BCU calibration: Uncharged quick release = 34 (Light) / 37 (Medium) / 41 (Heavy),
-  //    Full Draw (1.85×) = 63 (Light) / 68 (Medium) / 76 (Heavy)
+  // 1. BOWS: Single-shot hold-to-charge weapon (per-bow draw time 0.80s–1.60s; locked BCU=54 calibration)
+  //    Strict BCU calibration: Uncharged quick release = 28 (Light) / 31 (Medium) / 36 (Heavy),
+  //    Full Draw (1.85×) = 52 (Light) / 57 (Medium) / 66 (Heavy)
   if (isBow) {
-    const maxChargeSec = COMBAT_TEMPO_CONSTANTS.BOW_FULL_DRAW_SEC[weightClass];
+    const maxChargeSec =
+      BOW_DRAW_SEC_BY_TYPE[functionalType] ?? COMBAT_TEMPO_CONSTANTS.BOW_FULL_DRAW_SEC[weightClass];
     const singleShotBaseDmg =
-      weightClass === 'light' ? 34 : weightClass === 'heavy' ? 41 : 37;
+      weightClass === 'light' ? 28 : weightClass === 'heavy' ? 36 : 31;
     const singleArrowNockSec = COMBAT_TEMPO_CONSTANTS.BOW_NOCK_RELOAD_SEC[weightClass];
     const bowRange = Math.max(
       weightClass === 'light' ? 98 : weightClass === 'heavy' ? 132 : 114,
@@ -2185,29 +2236,32 @@ export function normalizeWeaponCombatFunctions(rawWeaponInput: WeaponDefinition)
         };
       }
       const slotIdx = idx as 1 | 2 | 3 | 4;
+      // Rule P-12: Pure Bows never block on Action 4 [Y].
+      const enforceNonBlock = slotIdx === 3 ? false : Boolean(m.isBlock);
       const { ammoCount, internalCharges, internalCycleSec } = resolveSkillAmmoAndCharges(
         category,
         functionalType,
         slotIdx,
         m.name,
         m.description,
-        m.isBlock
+        enforceNonBlock
       );
       const bcuSkill = normalizeSkillBcuParameters(
         slotIdx,
         weightClass,
-        m,
+        { ...m, isBlock: enforceNonBlock },
         bowRange,
         category
       );
       return {
         ...m,
+        isBlock: enforceNonBlock,
         damage: bcuSkill.damage,
         range: bcuSkill.range,
         heatCost: bcuSkill.heatCost,
         actionEnergyCost: energyProfile.skillEnergyCosts[slotIdx - 1],
-        tellDurationSec: m.isBlock ? 0.04 : Number((skillTellBase * (idx === 4 ? 1.25 : 1.0)).toFixed(2)),
-        actionDurationSec: m.isBlock ? 0.24 : Number((skillActionBase * (idx === 4 ? 1.25 : 1.0)).toFixed(2)),
+        tellDurationSec: enforceNonBlock ? 0.04 : Number((skillTellBase * (idx === 4 ? 1.25 : 1.0)).toFixed(2)),
+        actionDurationSec: enforceNonBlock ? 0.24 : Number((skillActionBase * (idx === 4 ? 1.25 : 1.0)).toFixed(2)),
         cooldownSec: bcuSkill.cooldownSec,
         isChain: false,
         noReload: true,
@@ -2369,14 +2423,20 @@ export function normalizeWeaponCombatFunctions(rawWeaponInput: WeaponDefinition)
   // 3. RANGED WEAPONS (Casters, Carriers & Munitions):
   const rangedTempoScale = resolveRangedSubtypeTempoScale(category, functionalType);
   const baseShots = Math.max(2, weapon.shotsPerChain);
-  const doubledAmmo = baseShots * 2;
+  const isMagitechSniperCap =
+    weapon.id === 'sr910_longshot' || weapon.id === 'vx700_ghost_rail';
+  const doubledAmmo = isMagitechSniperCap
+    ? 6
+    : RANGED_MAGAZINE_BY_TYPE[functionalType] ?? baseShots * 2;
   const targetSalvoBcu =
     weightClass === 'light' ? WEAPON_BCU_REFERENCE : weightClass === 'heavy' ? 64 : 58;
-  const normalizedShotDmg = Math.max(
-    5,
-    Math.round((targetSalvoBcu / baseShots) * Math.pow(rangedTempoScale, 0.55))
-  );
-  const rangedRange = Math.max(72, Math.min(142, baseRange));
+  const normalizedShotDmg = isMagitechSniperCap
+    ? Math.max(11, Math.round(targetSalvoBcu / 3.2))
+    : Math.max(
+        5,
+        Math.round((targetSalvoBcu / baseShots) * Math.pow(rangedTempoScale, 0.55))
+      );
+  const rangedRange = Math.max(72, Math.min(156, baseRange));
 
   const perShotSec = Number(
     Math.max(
@@ -2394,6 +2454,7 @@ export function normalizeWeaponCombatFunctions(rawWeaponInput: WeaponDefinition)
     Math.max(2.1, Math.min(4.2, weapon.reloadDurationSec * 1.25)).toFixed(2)
   );
   const rangedSkillPace = Math.max(0.84, Math.min(1.26, rangedTempoScale));
+  const isPureCaster = category === 'Casters';
 
   const updatedMoveset: ActionDefinition[] = weapon.moveset.map((m, idx) => {
     if (idx === 0) {
@@ -2416,31 +2477,34 @@ export function normalizeWeaponCombatFunctions(rawWeaponInput: WeaponDefinition)
       };
     }
     const slotIdx = idx as 1 | 2 | 3 | 4;
+    // Rule P-12: Pure Casters never block on Action 4 [Y].
+    const enforceNonBlock = isPureCaster && slotIdx === 3 ? false : Boolean(m.isBlock);
     const { ammoCount, internalCharges, internalCycleSec } = resolveSkillAmmoAndCharges(
       category,
       functionalType,
       slotIdx,
       m.name,
       m.description,
-      m.isBlock
+      enforceNonBlock
     );
     const bcuSkill = normalizeSkillBcuParameters(
       slotIdx,
       weightClass,
-      m,
+      { ...m, isBlock: enforceNonBlock },
       rangedRange,
       category
     );
     return {
       ...m,
+      isBlock: enforceNonBlock,
       damage: bcuSkill.damage,
       range: bcuSkill.range,
       heatCost: bcuSkill.heatCost,
       actionEnergyCost: energyProfile.skillEnergyCosts[slotIdx - 1],
-      tellDurationSec: m.isBlock
+      tellDurationSec: enforceNonBlock
         ? 0.04
         : Number((skillTellBase * rangedSkillPace * (idx === 4 ? 1.25 : 1.0)).toFixed(2)),
-      actionDurationSec: m.isBlock
+      actionDurationSec: enforceNonBlock
         ? 0.24
         : Number((skillActionBase * rangedSkillPace * (idx === 4 ? 1.25 : 1.0)).toFixed(2)),
       cooldownSec: bcuSkill.cooldownSec,
@@ -2545,7 +2609,9 @@ export function buildCustomizableWeapon(seed: CustomizableWeaponSeed): WeaponDef
   const normalizedWeight: WeaponWeightClass =
     seed.weightClass.toLowerCase() as WeaponWeightClass;
   const isEnergyShield = seed.shieldClass === 'advanced_energy';
-  const isBlockSlot4 = isEnergyShield
+  // Rule P-12: Pure Bows and Casters never block on Action 4 [Y].
+  const isNonBlockingRanged = seed.category === 'Bows' || seed.category === 'Casters';
+  const isBlockSlot4 = isEnergyShield || isNonBlockingRanged
     ? false
     : Boolean(seed.canBlock || seed.equipmentRole === 'melee' || seed.equipmentRole === 'shield');
   const loadoutSlots =

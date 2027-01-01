@@ -488,8 +488,8 @@ export const hl220LightburstLanceWeapon = buildMagitechWeapon({
 });
 
 /**
- * Canonical database definition for `rs450RadiantProjectorWeapon` (`RS-450 Radiant Projector`, id `'rs450_radiant_projector'`, `12 WT`, `2` Open Slots: `CONTACT`, `REGULATION` + `1G`).
- * Paired Core Feat Chain: `C-14` Vanguard Ward (`Radiant Convergence`).
+ * Canonical database definition for `rs450RadiantProjectorWeapon` (`RS-450 Radiant Projector`, id `'rs450_radiant_projector'`, `11 WT`, `1` Open Slot: `REGULATION` + `1G`).
+ * Tether / Support Beam Rifle silhouette (`Beam Caster`).
  */
 export const rs450RadiantProjectorWeapon = buildMagitechWeapon({
   id: 'rs450_radiant_projector',
@@ -499,41 +499,41 @@ export const rs450RadiantProjectorWeapon = buildMagitechWeapon({
   weaponClass: 'Beam Caster',
   primaryDamageType: 'Beam',
   weightClass: 'medium',
-  explicitEquipWeight: 12,
+  explicitEquipWeight: 11,
   gripMode: '1H',
-  architectureTier: 'MODULAR_FRAME_RELIC',
-  openDomains: ['CONTACT', 'REGULATION'],
+  architectureTier: 'SEMI_SEALED_ASSEMBLY',
+  openDomains: ['REGULATION'],
   sealedDomains: {
-    CONTACT: null,
+    CONTACT: 'Radiant coherence emitter lens',
     DELIVERY: 'Harmonic prism oscillator',
     REGULATION: null,
   },
-  action1Signature: 'Mid-range beam emitter reinforcing Layer 1 Shields on hit.',
+  action1Signature: 'Tether / Support Beam Rifle: steady radiant beam reinforcing Layer 1 Shields on hit.',
   puristResonance: {
     triggerType: 'CORE_FEAT_CHAIN',
     targetId: 'C-14',
     effectSummary: 'C-14 Vanguard Ward (Radiant Convergence): Firing from inside a Radiant Sphere widens beam thickness.',
   },
-  flavorText: 'Core-Chain C-14 Apex beam emitter coupling coherent photonic offense with Layer 1 Shield reinforcement.',
+  flavorText: 'Tether / Support Beam Rifle coupling coherent photonic offense with Layer 1 Shield reinforcement.',
   loadoutSlots: ['Weapon 2'],
   equipmentRole: 'ranged',
   handing: '1-hand',
   bladeTrailColor: '#fde047',
-  identity: 'Modular-Frame Relic · Core Chain C-14 Apex (12 WT · 2 Open Mounts + 1G)',
-  lore: 'Harmonic beam emitter built around a sealed prism oscillator that couples offensive coherent light with a feedback loop reinforcing Layer 1 Shields.',
-  shotsPerChain: 8,
-  damagePerShot: 7,
-  chainDurationSec: 1.4,
-  reloadDurationSec: 2.8,
-  range: 90,
+  identity: 'Semi-Sealed Assembly · Tether / Support Beam Rifle · Beam Caster (11 WT · 1 Open Mount + 1G)',
+  lore: 'Harmonic tether beam rifle with a feedback loop that reinforces Layer 1 Shields on hit (11 WT, 1 open mount + 1G).',
+  shotsPerChain: 12,
+  damagePerShot: 10,
+  chainDurationSec: 4.08,
+  reloadDurationSec: 2.5,
+  range: 96,
   supportPulseOnHit: { shieldRestore: 3 },
   isPlaceholderAsset: false,
   skills: [
-    { name: 'Radiant Coherence Beam', desc: '8-tick mid-range beam dealing 7 Beam damage and reinforcing Layer 1 Shields (+3 Shield per hit).' },
-    { name: 'Aegis Refraction Pulse', dmg: 20, cd: 4.5, heat: 14, desc: 'Searing light burst that restores 12 Shield capacity on impact.' },
-    { name: 'Harmonic Lock Ray', dmg: 22, cd: 5.5, heat: 16, desc: 'Sustained focus beam that weakens enemy damage output.' },
-    { name: 'Blinding Flare', dmg: 15, cd: 5.0, heat: 14, dt: 'Wave', desc: 'Wide-angle photonic flash that interrupts enemy windups.' },
-    { name: 'Solbright Convergence', dmg: 32, cd: 8.5, heat: 26, desc: 'High-intensity beam discharge that overcharges barrier harmonics.' },
+    { name: 'Steady Radiant Beam', desc: '12-charge support beam restoring +3 Shield per hit (0.34s cadence).' },
+    { name: 'Aegis Tether', dmg: 31, cd: 4.4, heat: 13, desc: 'Support ray granting small shield restoration on hit.' },
+    { name: 'Suppressive Ray', dmg: 42, cd: 7.4, heat: 18, desc: 'Wide slowing beam weakening enemy advances.' },
+    { name: 'Flare Repulse', dmg: 52, cd: 5.0, heat: 12, dt: 'Wave', desc: 'Non-blocking evasive pushback step flaring enemy optics.' },
+    { name: 'Dawn-Lock Beam', dmg: 66, cd: 12.0, heat: 26, desc: 'Wide L1-stripping radiant beam stabilizing barrier harmonics.' },
   ],
 });
 

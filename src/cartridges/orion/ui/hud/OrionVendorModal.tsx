@@ -2330,7 +2330,7 @@ export const OrionVendorModal: React.FC<OrionVendorModalProps> = ({
                   : 'bg-[#090d16] text-[#94a3b8] border-[#1e293b]'
               }`}
             >
-              MAGITECH PURIST RELICS (37 WEAPONS · 0S–3S + 1G)
+              MAGITECH PURIST RELICS (43 WEAPONS · 0S–3S + 1G)
             </button>
             <button
               type="button"

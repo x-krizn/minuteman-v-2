@@ -171,7 +171,7 @@ export const s2TurbineKhopeshWeapon = buildMagitechWeapon({
 
 /**
  * Canonical database definition for `sv12ViperWeapon` (`SV-12 Viper`, id `'sv12_viper'`, `6 WT`, `2` Open Slots: `CONTACT`, `REGULATION` + `1G`).
- * Paired Specialist Stance: `Boarder` (`pistol_cutlass_specialist`, Tier I).
+ * SMG / Machine-Carbine silhouette (`Bolt Caster`).
  */
 export const sv12ViperWeapon = buildMagitechWeapon({
   id: 'sv12_viper',
@@ -190,31 +190,31 @@ export const sv12ViperWeapon = buildMagitechWeapon({
     DELIVERY: 'High-cyclic micro-bolt receiver',
     REGULATION: null,
   },
-  action1Signature: 'Rapid close-quarters machine-pistol burst (2x salvo).',
+  action1Signature: 'SMG / Machine-Carbine: tight rapid-fire needles.',
   puristResonance: {
     triggerType: 'SPECIALIST_STANCE',
     targetId: 'pistol_cutlass_specialist',
     effectSummary: 'Brace & Cutlass: Off-hand Viper bursts reload +15% faster after a melee hit.',
   },
-  flavorText: 'Ultra-compact high-cyclic micro-bolt pistol engineered for point-blank boarding actions.',
+  flavorText: 'Ultra-compact SMG / Machine-Carbine spitting caseless needles at blistering fire rates.',
   loadoutSlots: ['Weapon 1', 'Aux 2'],
   equipmentRole: 'ranged',
   handing: '1-hand',
   bladeTrailColor: '#a855f7',
-  identity: 'Modular-Frame Relic · Boarder Sidearm (6 WT · 2 Open Mounts + 1G)',
-  lore: 'Ultra-compact machine-pistol bolt caster spitting high-velocity caseless needles at blistering close-quarters fire rates.',
-  shotsPerChain: 14,
-  damagePerShot: 4,
-  chainDurationSec: 1.1,
-  reloadDurationSec: 2.1,
-  range: 68,
+  identity: 'Modular-Frame Relic · SMG / Machine-Carbine · Bolt Caster (6 WT · 2 Open Mounts + 1G)',
+  lore: 'Ultra-compact SMG / machine-carbine bolt caster spitting tight rapid-fire caseless needles (6 WT, 2 open mounts + 1G).',
+  shotsPerChain: 20,
+  damagePerShot: 9,
+  chainDurationSec: 5.2,
+  reloadDurationSec: 2.0,
+  range: 74,
   isPlaceholderAsset: false,
   skills: [
-    { name: 'Viper Machine-Pistol Burst', desc: '14-round high-RPM close-quarters 2x salvo dealing 4 Pierce damage per shot.' },
-    { name: 'Point-Blank Mag Dump', dmg: 24, cd: 4.0, heat: 12, desc: 'Concentrated close-range salvo that shreds exposed frame joints.' },
-    { name: 'Evasive Strafe Volley', dmg: 18, cd: 4.5, heat: 10, desc: 'Rapid mobile burst fired on the move without accuracy loss.' },
-    { name: 'Flechette Fan', dmg: 15, cd: 4.5, heat: 11, desc: 'Close-quarters cone burst that tags flanking enemies.' },
-    { name: 'Venom Overdrive', dmg: 30, cd: 7.5, heat: 22, desc: 'Hyper-velocity magazine unload with bonus critical damage.' },
+    { name: 'Rapid-Fire Needles', desc: '20-round SMG needle stream (0.26s cadence).' },
+    { name: 'Point-Blank Fan', dmg: 29, cd: 3.8, heat: 11, desc: 'Tight 4-bolt cone shredding close threats.' },
+    { name: 'Crippling Ankle-Spray', dmg: 39, cd: 6.4, heat: 15, desc: 'Slowing low-angle burst stopping rushers.' },
+    { name: 'Slip-Back Spray', dmg: 48, cd: 4.5, heat: 10, desc: 'Non-blocking retreat hop firing backward.' },
+    { name: 'Overclocked Dump', dmg: 61, cd: 10.6, heat: 22, desc: 'High-velocity 8-bolt shred.' },
   ],
 });
 
@@ -529,7 +529,7 @@ export const vx15GhostYebiraWeapon = buildMagitechWeapon({
 
 /**
  * Canonical database definition for `sr440ShadowfangWeapon` (`SR-440 Shadowfang`, id `'sr440_shadowfang'`, `11 WT`, `2` Open Slots: `CONTACT`, `REGULATION` + `1G`).
- * Paired Core Feat Chain: `C-03` Stealth Sniper (`Phantom Sniper`).
+ * Suppressed Marksman Rifle (DMR) silhouette (`Bolt Caster`).
  */
 export const sr440ShadowfangWeapon = buildMagitechWeapon({
   id: 'sr440_shadowfang',
@@ -548,31 +548,31 @@ export const sr440ShadowfangWeapon = buildMagitechWeapon({
     DELIVERY: 'Suppressed electromagnetic accelerator rail',
     REGULATION: null,
   },
-  action1Signature: 'High-velocity marksman bolt (+6 THR pierce).',
+  action1Signature: 'Suppressed Marksman Rifle (DMR): high-velocity needle bolts (+6 THR pierce).',
   puristResonance: {
     triggerType: 'CORE_FEAT_CHAIN',
     targetId: 'C-03',
     effectSummary: 'C-03 Stealth Sniper (Phantom Sniper): Breaking stealth with a stationary shot (μ = 0) adds +20% weak-point damage.',
   },
-  flavorText: 'Core-Chain C-03 Apex marksman bolt caster built around a sealed suppressed electromagnetic rail.',
+  flavorText: 'Suppressed Marksman Rifle (DMR) built around a quiet electromagnetic accelerator rail.',
   loadoutSlots: ['Weapon 3'],
   equipmentRole: 'ranged',
   handing: '2-hand',
   bladeTrailColor: '#e879f9',
-  identity: 'Modular-Frame Relic · Core Chain C-03 Apex (11 WT · 2 Open Mounts + 1G)',
-  lore: 'Long-barrel suppressed coil marksman bolt caster with critical-point optics that amplify weak-point damage from stationary stealth ambushes.',
-  shotsPerChain: 5,
-  damagePerShot: 12,
-  chainDurationSec: 1.5,
-  reloadDurationSec: 2.9,
-  range: 140,
+  identity: 'Modular-Frame Relic · Suppressed DMR · Bolt Caster (11 WT · 2 Open Mounts + 1G)',
+  lore: 'Long-barrel suppressed coil marksman rifle with critical-point optics that amplify weak-point damage from stealth ambushes.',
+  shotsPerChain: 20,
+  damagePerShot: 9,
+  chainDurationSec: 5.2,
+  reloadDurationSec: 2.5,
+  range: 142,
   isPlaceholderAsset: false,
   skills: [
-    { name: 'Shadowfang Marksman Bolt', desc: '5-shot high-velocity marksman chain dealing 12 Pierce damage (+6 THR pierce).' },
-    { name: 'Critical Seam Piercer', dmg: 30, cd: 5.0, heat: 16, desc: 'Pinpoint sabot round that bypasses armor threshold on locked targets.' },
-    { name: 'Ricochet Killshot', dmg: 24, cd: 5.5, heat: 15, desc: 'High-velocity dart that skips between adjacent enemies.' },
-    { name: 'Optic Mark Lock', dmg: 16, cd: 5.0, heat: 12, desc: 'Paints the target’s weak points, boosting follow-up precision damage.' },
-    { name: 'Deadeye Rail Slug', dmg: 40, cd: 9.0, heat: 28, desc: 'Overcharged hyper-velocity marksman shot with maximum critical multiplier.' },
+    { name: 'High-Velocity Needle Bolts', desc: '20-round suppressed DMR needle bolt magazine (+6 THR pierce).' },
+    { name: 'Optic-Lock Shot', dmg: 31, cd: 4.5, heat: 13, desc: 'Precision shot with bonus weakpoint/unaware damage.' },
+    { name: 'Armor-Seam Piercer', dmg: 42, cd: 7.4, heat: 18, desc: 'Pinpoint sabot bolt with +6 THR armor pierce.' },
+    { name: 'Cloak-Step', dmg: 52, cd: 4.8, heat: 11, desc: 'Non-blocking back-slip recoil reset.' },
+    { name: 'Ghost Protocol Rail', dmg: 66, cd: 12.0, heat: 26, desc: 'Single extreme-velocity line-piercing rail bolt.' },
   ],
 });
 

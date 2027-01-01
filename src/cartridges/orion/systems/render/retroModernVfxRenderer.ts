@@ -653,6 +653,40 @@ function drawRetroModernProjectile(
     });
   }
 
+  // Pixel sonic wake ticks for anti-materiel rail slugs (SR-910 Longshot)
+  if (p.isAntiMaterielRail) {
+    for (let ring = 1; ring <= 2; ring++) {
+      const rx = p.x - nx * (ring * 7);
+      const ry = py - ny * (ring * 7);
+      const span = 2 + ring;
+      plotPx(g, rx + px * span, ry + perpY * span, '#fde68a');
+      plotPx(g, rx - px * span, ry - perpY * span, '#fde68a');
+    }
+  }
+
+  // Phase-rail cyan spectral afterimage (VX-700 Ghost Rail)
+  if (p.isPhaseRail) {
+    plotBresenhamLine(
+      g,
+      p.x - nx * 20 + px * 1.4,
+      py - ny * 20 + perpY * 1.4,
+      p.x + px * 0.6,
+      py + perpY * 0.6,
+      '#22d3ee',
+      2,
+      animStep & 1
+    );
+  }
+
+  // Inward gravity ticks around implosion nova orbs (ARC-900 Nova Howitzer)
+  if (p.implosionPullRadiusPx && p.implosionPullRadiusPx > 0) {
+    const pullR = Math.min(18, p.implosionPullRadiusPx * 0.4);
+    for (let k = 0; k < 4; k++) {
+      const a = animStep * 0.6 + (k * Math.PI) / 2;
+      plotPx(g, p.x + Math.cos(a) * pullR, py + Math.sin(a) * pullR * 0.72, '#c4b5fd');
+    }
+  }
+
   // 1. SEGMENTED ARCADE ENERGY BEAM WITH FLICKERING MUZZLE FLARE
   if (shape === 'beam') {
     const beamLen = Math.max(18, Math.min(46, p.beamLengthPx || 30));

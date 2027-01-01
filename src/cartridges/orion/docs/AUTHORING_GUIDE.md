@@ -49,7 +49,7 @@ src/cartridges/orion/
 ├── docs/                         # Consolidated Canonical Design & Authoring Docs
 │   ├── INDEX.md                  # Narrative worldbuilding, Belldor stages & doc index
 │   ├── AUTHORING_GUIDE.md        # Technical architecture & content authoring manual
-│   ├── EQUIPMENT_AND_FEATS.md    # 133 registered weapons (72 Custom + 9 Field Legacy + 44 Magitech + 2 Bedivere Heirloom Uniques + 6 Legendary across 8 Classes), 65 bespoke weapon components (33 Crafted + 32 Looted), 99 hardware items (including 11 Core Reactors + 15 parallel 0G Reactor Sub-Systems), 15 Action Mods, 41 ITEM_REGISTRY items & v2.2.0 Master Feats & Martial Codices (132 socketable nodes + S-19/S-19B)
+│   ├── EQUIPMENT_AND_FEATS.md    # 139 registered weapons (72 Custom + 9 Field Legacy + 50 Magitech + 2 Bedivere Heirloom Uniques + 6 Legendary across 8 Classes), 65 bespoke weapon components (33 Crafted + 32 Looted), 99 hardware items (including 11 Core Reactors + 15 parallel 0G Reactor Sub-Systems), 15 Action Mods, 41 ITEM_REGISTRY items & v2.2.0 Master Feats & Martial Codices (132 socketable nodes + S-19/S-19B)
 │   └── INERTIA_SYSTEM.md         # Inertia v0.2 physics, stability & live enemy inertia profile specification
 │
 ├── types/                        # Domain-Organized TypeScript Schemas

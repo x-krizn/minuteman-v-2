@@ -1569,6 +1569,164 @@ export function executeBasicAttackShot(
       ? Math.round(shotProfile.impactAoERadius * (compStats?.cleaveArcMultiplier ?? 1.0))
       : undefined;
     const baseShotCount = Math.max(1, shotProfile.projectilesPerShot);
+
+    if (shotProfile.callOrbitalStrike) {
+      const locked = getLockedTarget(state);
+      const maxStrikeRange = Math.max(96, Math.round(baseProjSpeed * projLife));
+      const strikeDist = Math.min(maxStrikeRange, 128);
+      const strikeX = locked ? locked.x : state.x + Math.cos(baseAngle) * strikeDist;
+      const strikeY = locked ? locked.y : state.y + Math.sin(baseAngle) * strikeDist;
+      const strikeRadius = impactAoERadius || 28;
+      state.delayedOrbitalStrikes = state.delayedOrbitalStrikes || [];
+      state.delayedOrbitalStrikes.push({
+        id: `orb_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        x: strikeX,
+        y: strikeY,
+        radiusPx: strikeRadius,
+        delayRemainingSec: 0.5,
+        maxDelaySec: 0.5,
+        damage: adaptiveShotDmg,
+        damageType: 'Blast',
+        color: projColor || '#fde047',
+        isPlayer: true,
+        kind: 'sky_bolide',
+        impulseJ: computeRangedImpulse(
+          rangedWeaponSpec.projectileWeight * rangedImpulseMult,
+          baseProjSpeed
+        ),
+        durShredMult: durShredMult * 1.15,
+      });
+      // Emit thin ground-paint designator beam from muzzle
+      state.bladeTrails = state.bladeTrails || [];
+      state.bladeTrails.push({
+        x: state.x,
+        y: state.y,
+        z: state.z + 6,
+        angle: Math.atan2(strikeY - state.y, strikeX - state.x),
+        arcSpan: Math.PI * 0.08,
+        radius: Math.min(maxStrikeRange, Math.hypot(strikeX - state.x, strikeY - state.y)),
+        style: 'thrust',
+        color: '#fde047',
+        coreColor: '#ffffff',
+        life: 0.16,
+        maxLife: 0.16,
+        weaponId: currentWeaponId,
+        damageType: 'Beam',
+      });
+      soundSystem.playLaser();
+      return;
+    }
+
+    const hasImpactEffect = Boolean(
+      impactAoERadius || shotProfile.spawnHazardOnImpact || shotProfile.airburstSubCount
+    );
+    const buildImpactCallback = () =>
+      hasImpactEffect
+        ? (ix: number, iy: number, iz: number, st: OrionState) => {
+            const blastRad = impactAoERadius || 26;
+            st.bladeTrails = st.bladeTrails || [];
+            st.bladeTrails.push({
+              x: ix,
+              y: iy,
+              z: Math.max(0, iz),
+              angle: 0,
+              arcSpan: Math.PI * 2,
+              radius: blastRad,
+              innerRadius: 4,
+              style: 'shockwave',
+              color: projColor,
+              coreColor: projTrail,
+              life: 0.26,
+              maxLife: 0.26,
+            });
+            for (const e of st.enemies) {
+              if (
+                e.isSubmerged ||
+                (e.type === 'town_npc' && e.npcDisposition !== 'feral')
+              ) {
+                continue;
+              }
+              if (Math.hypot(e.x - ix, e.y - iy) <= blastRad) {
+                applyDamageToLayers(
+                  e.shields,
+                  e.armor,
+                  e.frame,
+                  Math.max(2, Math.round(adaptiveShotDmg * (shotProfile.implosionPullRadiusPx ? 0.65 : 0.4))),
+                  adaptiveDmgType,
+                  (cnt, col) => ctx.spawnParticles(e.x, e.y, e.z + 6, cnt, col, ''),
+                  {
+                    thrPierceDelta,
+                    durShredMultiplier: durShredMult,
+                    shieldDamageMultiplier: shieldDmgMult,
+                    maxFrameDamageCap: resolveEnemyPerHitIntegrityCap(e),
+                    ...buildEnemyClassIIDamageOptions(e, state, ctx),
+                  }
+                );
+              }
+            }
+            if (shotProfile.airburstSubCount && shotProfile.airburstSubCount > 0) {
+              for (let s = 0; s < shotProfile.airburstSubCount; s++) {
+                const subAng = baseAngle + (s - (shotProfile.airburstSubCount - 1) / 2) * 1.15;
+                const sx = ix + Math.cos(subAng) * 18;
+                const sy = iy + Math.sin(subAng) * 18;
+                st.bladeTrails.push({
+                  x: sx,
+                  y: sy,
+                  z: 0,
+                  angle: 0,
+                  arcSpan: Math.PI * 2,
+                  radius: 16,
+                  style: 'shockwave',
+                  color: '#fb923c',
+                  coreColor: '#fef08a',
+                  life: 0.22,
+                  maxLife: 0.22,
+                });
+                for (const e of st.enemies) {
+                  if (e.isSubmerged || (e.type === 'town_npc' && e.npcDisposition !== 'feral')) continue;
+                  if (Math.hypot(e.x - sx, e.y - sy) <= 18) {
+                    applyDamageToLayers(
+                      e.shields,
+                      e.armor,
+                      e.frame,
+                      Math.max(2, Math.round(adaptiveShotDmg * 0.3)),
+                      'Blast',
+                      (cnt, col) => ctx.spawnParticles(e.x, e.y, e.z + 6, cnt, col, ''),
+                      {
+                        thrPierceDelta,
+                        durShredMultiplier: durShredMult,
+                        maxFrameDamageCap: resolveEnemyPerHitIntegrityCap(e),
+                        ...buildEnemyClassIIDamageOptions(e, state, ctx),
+                      }
+                    );
+                  }
+                }
+              }
+            }
+            if (shotProfile.spawnHazardOnImpact) {
+              const hz = shotProfile.spawnHazardOnImpact;
+              st.activeHazardZones = st.activeHazardZones || [];
+              st.activeHazardZones.push({
+                id: `hz_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                kind: hz.kind,
+                x: ix,
+                y: iy,
+                radiusPx: Math.round(hz.radiusPx * (compStats?.cleaveArcMultiplier ?? 1.0)),
+                remainingSec: hz.durationSec,
+                maxDurationSec: hz.durationSec,
+                damagePerTick: hz.damagePerTick,
+                tickIntervalSec: hz.tickIntervalSec ?? 0.4,
+                tickTimer: 0.08,
+                slowMult: hz.slowMult,
+                pullStrengthPx: hz.pullStrengthPx,
+                color: hz.color || projColor,
+                isPlayer: true,
+                damageType: adaptiveDmgType,
+              });
+            }
+          }
+        : undefined;
+
     for (let i = 0; i < offsets.length; i++) {
       const off = offsets[i];
       const ang = baseAngle + off;
@@ -1600,9 +1758,15 @@ export function executeBasicAttackShot(
             ? Math.max(1, shotProfile.pierceRemaining || 0)
             : shotProfile.pierceRemaining,
         homingStrength: shotProfile.homingStrength,
+        implosionPullRadiusPx: shotProfile.implosionPullRadiusPx,
+        implosionPullStrengthPx: shotProfile.implosionPullStrengthPx,
+        isPhaseRail: shotProfile.isPhaseRail,
+        isAntiMaterielRail: shotProfile.isAntiMaterielRail,
+        airburstSubCount: shotProfile.airburstSubCount,
+        spawnHazardOnImpact: shotProfile.spawnHazardOnImpact,
         color: isModBonusBolt ? '#38bdf8' : projColor,
         trailColor: isModBonusBolt ? '#fbbf24' : projTrail,
-        lightRadius: isBowWeapon ? Math.round(18 + 10 * bowChargeRatio) : 18,
+        lightRadius: isBowWeapon ? Math.round(18 + 10 * bowChargeRatio) : shotProfile.isAntiMaterielRail ? 24 : 18,
         projectileWeight:
           rangedWeaponSpec.projectileWeight *
           (isBowWeapon ? 0.9 + 0.45 * bowChargeRatio : 1.0) *
@@ -1611,50 +1775,7 @@ export function executeBasicAttackShot(
         bonusSource: isModBonusBolt ? 'mod' : undefined,
         linkOriginX: isModBonusBolt ? state.x : undefined,
         linkOriginY: isModBonusBolt ? state.y : undefined,
-        onImpact: impactAoERadius
-          ? (ix, iy, iz, st) => {
-              st.bladeTrails = st.bladeTrails || [];
-              st.bladeTrails.push({
-                x: ix,
-                y: iy,
-                z: Math.max(0, iz),
-                angle: 0,
-                arcSpan: Math.PI * 2,
-                radius: impactAoERadius,
-                innerRadius: 4,
-                style: 'shockwave',
-                color: projColor,
-                coreColor: projTrail,
-                life: 0.24,
-                maxLife: 0.24,
-              });
-              for (const e of st.enemies) {
-                if (
-                  e.isSubmerged ||
-                  (e.type === 'town_npc' && e.npcDisposition !== 'feral')
-                ) {
-                  continue;
-                }
-                if (Math.hypot(e.x - ix, e.y - iy) <= impactAoERadius) {
-                  applyDamageToLayers(
-                    e.shields,
-                    e.armor,
-                    e.frame,
-                    Math.max(2, Math.round(adaptiveShotDmg * 0.35)),
-                    adaptiveDmgType,
-                    (cnt, col) => ctx.spawnParticles(e.x, e.y, e.z + 6, cnt, col, ''),
-                    {
-                      thrPierceDelta,
-                      durShredMultiplier: durShredMult,
-                      shieldDamageMultiplier: shieldDmgMult,
-                      maxFrameDamageCap: resolveEnemyPerHitIntegrityCap(e),
-                      ...buildEnemyClassIIDamageOptions(e, state, ctx),
-                    }
-                  );
-                }
-              }
-            }
-          : undefined,
+        onImpact: buildImpactCallback(),
       });
     }
 
@@ -1911,6 +2032,24 @@ export function updateProjectiles(
         const spd = Math.hypot(p.vx, p.vy) || 128;
         p.vx = Math.cos(nextAng) * spd;
         p.vy = Math.sin(nextAng) * spd;
+      }
+    }
+
+    // Inward gravity pull for ARC-900 Nova Howitzer implosion orbs while in flight
+    if (p.isPlayer && p.implosionPullRadiusPx && p.implosionPullRadiusPx > 0) {
+      const pullR = p.implosionPullRadiusPx;
+      const pullStr = p.implosionPullStrengthPx || 64;
+      for (const e of state.enemies) {
+        if (e.isSubmerged || (e.type === 'town_npc' && e.npcDisposition !== 'feral')) continue;
+        const dx = p.x - e.x;
+        const dy = p.y - e.y;
+        const d = Math.hypot(dx, dy);
+        if (d > 4 && d <= pullR) {
+          const falloff = 1 - d / pullR;
+          const stepPull = pullStr * (0.45 + 0.55 * falloff) * dt;
+          e.x += (dx / d) * stepPull;
+          e.y += (dy / d) * stepPull;
+        }
       }
     }
 
@@ -2189,7 +2328,9 @@ export function updateProjectiles(
             (count, color) => ctx.spawnParticles(e.x, e.y, e.z + 8, count, color, ''),
             {
               armorBypassRatio: hitEval.armorBypassRatio,
-              bypassShields: isStealthShot && activeProjFeats.includes('md_6_5c_quantum_assassin'),
+              bypassShields:
+                Boolean(p.isPhaseRail) ||
+                (isStealthShot && activeProjFeats.includes('md_6_5c_quantum_assassin')),
               thrPierceDelta: isStealthShot && activeProjFeats.includes('phantom_strike') ? 10 : 0,
               durShredMultiplier:
                 (isTargetTrulyStaggered(e) && activeProjFeats.includes('suppression_chainfire') ? 1.25 : 1.0) *
@@ -2538,7 +2679,139 @@ export function updateProjectiles(
     }
 
     if (p.life <= 0) {
+      if (
+        p.onImpact &&
+        (p.visualShape === 'nova_orb' ||
+          p.visualShape === 'bolide' ||
+          p.visualShape === 'blast_shell' ||
+          p.spawnHazardOnImpact ||
+          p.airburstSubCount)
+      ) {
+        p.onImpact(p.x, p.y, p.z, state);
+      }
       state.projectiles.splice(i, 1);
+    }
+  }
+
+  updateHazardZonesAndOrbitalStrikes(state, ctx, dt);
+}
+
+/**
+ * Ticks persistent area-denial hazard zones (`CL-850 Tempest` storms, drifting Stormfront Lines,
+ * scorch craters) and delayed orbital strike telegraphs (`ARC-950 Starfall`).
+ */
+export function updateHazardZonesAndOrbitalStrikes(
+  state: OrionState,
+  ctx: OrionCombatContext,
+  dt: number
+): void {
+  if (state.activeHazardZones && state.activeHazardZones.length > 0) {
+    for (let i = state.activeHazardZones.length - 1; i >= 0; i--) {
+      const hz = state.activeHazardZones[i];
+      hz.remainingSec -= dt;
+      if (hz.vx) hz.x += hz.vx * dt;
+      if (hz.vy) hz.y += hz.vy * dt;
+
+      if (hz.pullStrengthPx && hz.pullStrengthPx > 0) {
+        for (const e of state.enemies) {
+          if (e.isSubmerged || (e.type === 'town_npc' && e.npcDisposition !== 'feral')) continue;
+          const dx = hz.x - e.x;
+          const dy = hz.y - e.y;
+          const d = Math.hypot(dx, dy);
+          if (d > 5 && d <= hz.radiusPx * 1.45) {
+            const pullStep = hz.pullStrengthPx * (1 - d / (hz.radiusPx * 1.45)) * dt;
+            e.x += (dx / d) * pullStep;
+            e.y += (dy / d) * pullStep;
+          }
+        }
+      }
+
+      if (hz.slowMult && hz.slowMult < 1) {
+        for (const e of state.enemies) {
+          if (e.isSubmerged || (e.type === 'town_npc' && e.npcDisposition !== 'feral')) continue;
+          if (Math.hypot(e.x - hz.x, e.y - hz.y) <= hz.radiusPx) {
+            e.vx = (e.vx || 0) * (1 - (1 - hz.slowMult) * Math.min(1, dt * 6));
+            e.vy = (e.vy || 0) * (1 - (1 - hz.slowMult) * Math.min(1, dt * 6));
+          }
+        }
+      }
+
+      hz.tickTimer -= dt;
+      if (hz.tickTimer <= 0) {
+        hz.tickTimer += Math.max(0.15, hz.tickIntervalSec);
+        for (const e of state.enemies) {
+          if (e.isSubmerged || (e.type === 'town_npc' && e.npcDisposition !== 'feral')) continue;
+          if (Math.hypot(e.x - hz.x, e.y - hz.y) <= hz.radiusPx) {
+            applyDamageToLayers(
+              e.shields,
+              e.armor,
+              e.frame,
+              Math.max(1, hz.damagePerTick),
+              hz.damageType || 'Pulse',
+              (cnt, col) => ctx.spawnParticles(e.x, e.y, e.z + 6, cnt, col, ''),
+              {
+                maxFrameDamageCap: resolveEnemyPerHitIntegrityCap(e),
+                ...buildEnemyClassIIDamageOptions(e, state, ctx),
+              }
+            );
+          }
+        }
+      }
+
+      if (hz.remainingSec <= 0) {
+        state.activeHazardZones.splice(i, 1);
+      }
+    }
+  }
+
+  if (state.delayedOrbitalStrikes && state.delayedOrbitalStrikes.length > 0) {
+    for (let i = state.delayedOrbitalStrikes.length - 1; i >= 0; i--) {
+      const orb = state.delayedOrbitalStrikes[i];
+      orb.delayRemainingSec -= dt;
+      if (orb.delayRemainingSec <= 0) {
+        soundSystem.playExplosion();
+        state.bladeTrails = state.bladeTrails || [];
+        state.bladeTrails.push({
+          x: orb.x,
+          y: orb.y,
+          z: 0,
+          angle: 0,
+          arcSpan: Math.PI * 2,
+          radius: orb.radiusPx,
+          innerRadius: 4,
+          style: 'shockwave',
+          color: orb.color || '#fde047',
+          coreColor: '#ffffff',
+          life: 0.34,
+          maxLife: 0.34,
+        });
+        ctx.spawnParticles(orb.x, orb.y, 12, 10, orb.color || '#fde047', '');
+        for (const e of state.enemies) {
+          if (e.isSubmerged || (e.type === 'town_npc' && e.npcDisposition !== 'feral')) continue;
+          if (Math.hypot(e.x - orb.x, e.y - orb.y) <= orb.radiusPx + 4) {
+            e.stun = Math.max(e.stun || 0, 0.55);
+            const dx = e.x - orb.x;
+            const dy = e.y - orb.y;
+            const d = Math.hypot(dx, dy) || 1;
+            e.knockbackVx = (e.knockbackVx || 0) + (dx / d) * 65;
+            e.knockbackVy = (e.knockbackVy || 0) + (dy / d) * 65;
+            applyDamageToLayers(
+              e.shields,
+              e.armor,
+              e.frame,
+              Math.max(1, orb.damage),
+              orb.damageType || 'Blast',
+              (cnt, col) => ctx.spawnParticles(e.x, e.y, e.z + 8, cnt, col, ''),
+              {
+                durShredMultiplier: orb.durShredMult || 1.15,
+                maxFrameDamageCap: resolveEnemyPerHitIntegrityCap(e),
+                ...buildEnemyClassIIDamageOptions(e, state, ctx),
+              }
+            );
+          }
+        }
+        state.delayedOrbitalStrikes.splice(i, 1);
+      }
     }
   }
 }

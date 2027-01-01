@@ -59,6 +59,29 @@ export interface RangedBasicShotProfile {
   muzzleArcSpan: number;
   /** Muzzle effect radius in pixels */
   muzzleRadius: number;
+  /** Optional inward gravity pull radius (`px`) for `ARC-900 Nova Howitzer` implosion orbs */
+  implosionPullRadiusPx?: number;
+  /** Optional inward pull force (`px/s`) for implosion orbs */
+  implosionPullStrengthPx?: number;
+  /** True for `VX-700 Ghost Rail` phase beam (bypasses Layer 1 shields) */
+  isPhaseRail?: boolean;
+  /** True for `SR-910 Longshot` anti-materiel kinetic sniper bolt (sonic wake / high pierce) */
+  isAntiMaterielRail?: boolean;
+  /** Optional airburst sub-shell count (`M-520 Siege Mortar`) */
+  airburstSubCount?: number;
+  /** Optional lingering hazard zone spawned on impact (`CL-850 Tempest`) */
+  spawnHazardOnImpact?: {
+    kind: 'tempest_storm' | 'tempest_wall' | 'scorch_crater';
+    radiusPx: number;
+    durationSec: number;
+    damagePerTick: number;
+    tickIntervalSec?: number;
+    slowMult?: number;
+    pullStrengthPx?: number;
+    color?: string;
+  };
+  /** True when basic attack paints an orbital strike telegraph (`ARC-950 Starfall`) */
+  callOrbitalStrike?: boolean;
 }
 
 /**
@@ -122,7 +145,118 @@ export function resolveRangedBasicShotProfile(
     };
   }
 
-  // 2. BEAM WEAPONS (Beam Caster, Stellar Caster, WZ-800 Arclight, WZ-650 Prism Lance, RS-450 Radiant, CL-700 Sanctifier, CL-500 Absolution)
+  // 1b. EXPLICIT MAGITECH CASTER OVERRIDES (6 New Casters)
+  if (idLower.includes('longshot')) {
+    return {
+      projectilesPerShot: 1,
+      spreadAngleRad: 0,
+      perProjectileDamageMult: 1.0,
+      speedMult: 1.95,
+      lifeMult: 1.25,
+      projectileRadius: 3.4,
+      visualShape: 'bolt',
+      pierceRemaining: 2,
+      isAntiMaterielRail: true,
+      muzzleStyle: 'thrust',
+      muzzleArcSpan: Math.PI * 0.22,
+      muzzleRadius: 20,
+    };
+  }
+  if (idLower.includes('ghost_rail')) {
+    return {
+      projectilesPerShot: 1,
+      spreadAngleRad: 0,
+      perProjectileDamageMult: 1.0,
+      speedMult: 1.85,
+      lifeMult: 1.2,
+      projectileRadius: 3.0,
+      visualShape: 'beam',
+      beamLengthPx: 45,
+      pierceRemaining: 2,
+      isPhaseRail: true,
+      muzzleStyle: 'thrust',
+      muzzleArcSpan: Math.PI * 0.16,
+      muzzleRadius: 18,
+    };
+  }
+  if (idLower.includes('starfall')) {
+    return {
+      projectilesPerShot: 1,
+      spreadAngleRad: 0,
+      perProjectileDamageMult: 1.0,
+      speedMult: 2.0,
+      lifeMult: 1.15,
+      projectileRadius: 4.0,
+      visualShape: 'beam',
+      beamLengthPx: 34,
+      callOrbitalStrike: true,
+      impactAoERadius: 28,
+      muzzleStyle: 'shockwave',
+      muzzleArcSpan: Math.PI * 0.26,
+      muzzleRadius: 18,
+    };
+  }
+  if (idLower.includes('tempest')) {
+    return {
+      projectilesPerShot: 1,
+      spreadAngleRad: 0,
+      perProjectileDamageMult: 1.0,
+      speedMult: 0.96,
+      lifeMult: 1.12,
+      projectileRadius: 5.4,
+      visualShape: 'bolide',
+      lobVz: 24,
+      impactAoERadius: 28,
+      spawnHazardOnImpact: {
+        kind: 'tempest_storm',
+        radiusPx: 28,
+        durationSec: 2.0,
+        damagePerTick: 4,
+        tickIntervalSec: 0.4,
+        slowMult: 0.78,
+        color: '#818cf8',
+      },
+      muzzleStyle: 'slam',
+      muzzleArcSpan: Math.PI * 0.65,
+      muzzleRadius: 17,
+    };
+  }
+  if (idLower.includes('siege_mortar')) {
+    return {
+      projectilesPerShot: 1,
+      spreadAngleRad: 0,
+      perProjectileDamageMult: 1.0,
+      speedMult: 0.92,
+      lifeMult: 1.18,
+      projectileRadius: 5.8,
+      visualShape: 'bolide',
+      lobVz: 26,
+      impactAoERadius: 32,
+      airburstSubCount: 2,
+      muzzleStyle: 'slam',
+      muzzleArcSpan: Math.PI * 0.72,
+      muzzleRadius: 19,
+    };
+  }
+  if (idLower.includes('nova_howitzer')) {
+    return {
+      projectilesPerShot: 1,
+      spreadAngleRad: 0,
+      perProjectileDamageMult: 1.0,
+      speedMult: 0.68,
+      lifeMult: 1.18,
+      projectileRadius: 7.2,
+      visualShape: 'nova_orb',
+      impactAoERadius: 40,
+      implosionPullRadiusPx: 62,
+      implosionPullStrengthPx: 68,
+      muzzleStyle: 'shockwave',
+      muzzleArcSpan: Math.PI * 0.85,
+      muzzleRadius: 21,
+    };
+  }
+
+  // 2. BEAM WEAPONS (Beam Caster, Stellar Caster, WZ-800 Arclight, WZ-650 Prism Lance, RS-450 Radiant, CL-700 Sanctifier)
   if (
     ft === 'beam caster' ||
     ft === 'stellar caster' ||
@@ -130,7 +264,6 @@ export function resolveRangedBasicShotProfile(
     idLower.includes('prism') ||
     idLower.includes('radiant_projector') ||
     idLower.includes('sanctifier') ||
-    idLower.includes('absolution') ||
     idLower.includes('beam')
   ) {
     const isHeavyBeam =
@@ -169,10 +302,11 @@ export function resolveRangedBasicShotProfile(
     };
   }
 
-  // 4. WAVE WEAPONS (Wave Caster, Sanctum Aether Catalyst, Restoration Field): Wide rolling horizontal wave crests (Radius 6.8 > Pulse 4.2 > Bolt 2.3)
+  // 4. WAVE WEAPONS (Wave Caster, CL-500 Absolution, Sanctum Aether Catalyst, Restoration Field): Wide rolling horizontal wave crests
   if (
     ft === 'wave caster' ||
     idLower.includes('wave_caster') ||
+    idLower.includes('absolution') ||
     idLower.includes('aether_catalyst') ||
     idLower.includes('restoration_field')
   ) {
@@ -192,7 +326,7 @@ export function resolveRangedBasicShotProfile(
     };
   }
 
-  // 5. PULSE WEAPONS (Pulse Caster, ARC Conductor, CL-350 Litany): Medium concentric harmonic rings (Radius 4.2: larger than Bolts 2.3, smaller than Waves 6.8)
+  // 5. PULSE WEAPONS (Pulse Caster, ARC Conductor, CL-350 Litany): Medium concentric harmonic rings
   if (
     ft === 'pulse caster' ||
     idLower.includes('pulse_caster') ||

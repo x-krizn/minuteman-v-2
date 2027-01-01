@@ -403,6 +403,8 @@ export interface OrionState {
   projectiles: OrionProjectile[];
   particles: OrionParticle[];
   bladeTrails?: BladeTrailEffect[];
+  activeHazardZones?: import('./combat').ActiveHazardZone[];
+  delayedOrbitalStrikes?: import('./combat').DelayedOrbitalStrike[];
   /** Active companion Poe orb state when the pilot chooses to travel with the Poe (`poe_state === 'companion'`) */
   poeCompanion?: {
     x: number;

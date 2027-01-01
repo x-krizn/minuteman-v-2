@@ -1046,7 +1046,7 @@ export const WEAPON_CATEGORIES: WeaponCategory[] = [
 /**
  * Customization tier for a weapon:
  * - `'customizable'`: 72 modular weapons with `3` component slots & nested gem sockets
- * - `'unique'`: 37 Magitech Purist relics with `0..3` open mil-spec mounts & `1` resonance gem socket
+ * - `'unique'`: 43 Magitech Purist relics with `0..3` open mil-spec mounts & `1` resonance gem socket
  * - `'legendary'`: Mythic folklore artifacts with `0` standard mods, `0` gem sockets, and optional lore-bound companion relics
  */
 export type WeaponTier = 'customizable' | 'unique' | 'legendary';

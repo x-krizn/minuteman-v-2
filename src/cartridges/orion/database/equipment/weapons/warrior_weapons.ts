@@ -10,8 +10,8 @@ import { buildMagitechWeapon } from './builder';
 // ─── WARRIOR / ASSAULT LINEAGE MAGITECH PURIST RELICS (§3.1) ────────────────
 
 /**
- * Canonical database definition for `n55GladiusWeapon` (`N-55 Gladius`, id `'n55_gladius'`, `11 WT`, `3` Open Slots: `CONTACT`, `DELIVERY`, `REGULATION` + `1G`).
- * Paired Specialist Stance: `Repeating Arbalest` (`repeating_arbalest_specialist`, Tier II).
+ * Canonical database definition for `n55GladiusWeapon` (`N-55 Gladius`, id `'n55_gladius'`, `10 WT`, `3` Open Slots: `CONTACT`, `DELIVERY`, `REGULATION` + `1G`).
+ * Standard Battle Rifle silhouette (`Bolt Caster`).
  */
 export const n55GladiusWeapon = buildMagitechWeapon({
   id: 'n55_gladius',
@@ -20,7 +20,7 @@ export const n55GladiusWeapon = buildMagitechWeapon({
   weaponClass: 'Bolt Caster',
   primaryDamageType: 'Impact',
   weightClass: 'medium',
-  explicitEquipWeight: 11,
+  explicitEquipWeight: 10,
   gripMode: '1H',
   architectureTier: 'REFERENCE_PLATFORM',
   openDomains: ['CONTACT', 'DELIVERY', 'REGULATION'],
@@ -29,32 +29,32 @@ export const n55GladiusWeapon = buildMagitechWeapon({
     DELIVERY: null,
     REGULATION: null,
   },
-  action1Signature: '3-round stabilized kinetic burst salvo (BCU = 54 reference bolter).',
+  action1Signature: 'Standard Battle Rifle: reliable rapid bolt-stream (BCU = 54 reference).',
   puristResonance: {
     triggerType: 'SPECIALIST_STANCE',
     targetId: 'repeating_arbalest_specialist',
     effectSummary: 'Chu-Ko-Nu Volley: Firing from a dorsal carrier vents heat on the next bolt burst.',
   },
-  flavorText: 'Warrior BCU = 54 reference bolter built on an open 3-domain military rail architecture.',
+  flavorText: 'Standard Battle Rifle Bolt Caster built on an open 3-domain military rail architecture.',
   skillCount: 3,
   loadoutSlots: ['Weapon 1', 'Weapon 2'],
   equipmentRole: 'ranged',
   handing: '1-hand',
   bladeTrailColor: '#f8fafc',
-  identity: 'Reference Platform · Repeating Arbalest Stance (11 WT · 3 Open Mounts + 1G)',
-  lore: 'Standard-issue BCU reference Bolt Caster engineered for disciplined 3-round kinetic burst salvos and recoil-stabilized frontline fire.',
-  shotsPerChain: 9,
-  damagePerShot: 6,
-  chainDurationSec: 1.5,
-  reloadDurationSec: 3.15,
-  range: 88,
+  identity: 'Reference Platform · Standard Battle Rifle · Bolt Caster (10 WT · 3 Open Mounts + 1G)',
+  lore: 'Standard-issue BCU reference battle rifle engineered for disciplined rapid bolt-streams and recoil-stabilized frontline fire.',
+  shotsPerChain: 20,
+  damagePerShot: 9,
+  chainDurationSec: 5.2,
+  reloadDurationSec: 2.2,
+  range: 94,
   isPlaceholderAsset: false,
   skills: [
-    { name: 'Stabilized 3-Round Salvo', desc: 'Reference kinetic burst salvo dealing 6 Impact damage per bolt (54 BCU).' },
-    { name: 'Hammerhead Impact Slug', dmg: 20, cd: 4.0, heat: 14, desc: 'High-mass kinetic slug that dents heavy armor plating.' },
-    { name: 'Compensated Double-Tap', dmg: 16, cd: 5.0, heat: 12, desc: 'Gyro-stabilized two-round burst with tight grouping.' },
-    { name: 'Suppressive Sweep', dmg: 12, cd: 5.5, heat: 16, desc: 'Horizontal suppression fan that slows advancing targets.' },
-    { name: 'Overpressure Salvo', dmg: 30, cd: 8.5, heat: 28, desc: 'Full-chamber kinetic dump delivering high stagger pressure.' },
+    { name: 'Rapid Bolt Stream', desc: '20-bolt reliable battle rifle stream (0.26s cadence, manual reload [X] double-tap).' },
+    { name: 'Snap Burst', dmg: 31, cd: 3.8, heat: 12, desc: 'Tight 3-round burst with crisp recoil recovery.' },
+    { name: 'Suppressive Sweep', dmg: 42, cd: 6.8, heat: 18, desc: '5-round horizontal fan slowing advancing targets.' },
+    { name: 'Tactical Side-Step', dmg: 52, cd: 4.5, heat: 10, desc: 'Non-blocking lateral slip firing 2 tracking bolts.' },
+    { name: 'Full-Auto Mag Dump', dmg: 66, cd: 11.2, heat: 26, desc: 'Full-chamber kinetic dump delivering high stagger pressure.' },
   ],
 });
 

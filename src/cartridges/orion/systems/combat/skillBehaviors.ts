@@ -305,6 +305,7 @@ export function resolveSkillBehaviorProfile(
     !arch.isMeleeOrShield &&
     (ft === 'wave caster' ||
       idLower.includes('wave_caster') ||
+      idLower.includes('absolution') ||
       text.includes('tidal') ||
       text.includes('tsunami') ||
       text.includes('rip-current') ||
@@ -544,6 +545,448 @@ export function executeSpecializedSkillPayload(
   state.bladeTrails = state.bladeTrails || [];
   const arch = classifyWeaponCombatArchetype(weapon, weapon?.id);
   const ft = arch.functionalType.toLowerCase();
+  const wIdLower = (weapon?.id || '').toLowerCase();
+
+  // 0a. SIGNATURE BEHAVIORS: 6 NEW MAGITECH CASTERS
+  if (wIdLower === 'arc950_starfall') {
+    state.delayedOrbitalStrikes = state.delayedOrbitalStrikes || [];
+    const targetDist = 112;
+    const tx = state.x + aim.dx * targetDist;
+    const ty = state.y + aim.dy * targetDist;
+    if (skill.slot === 1) {
+      // A2: Falling Star — single vertical meteor with DUR shred
+      state.delayedOrbitalStrikes.push({
+        id: `orb_a2_${Date.now()}`,
+        x: tx,
+        y: ty,
+        radiusPx: 34,
+        delayRemainingSec: 0.55,
+        maxDelaySec: 0.55,
+        damage: skillDamage,
+        damageType: 'Blast',
+        color: '#fde047',
+        isPlayer: true,
+        kind: 'falling_star',
+        durShredMult: 1.45,
+      });
+    } else if (skill.slot === 2) {
+      // A3: Twin-Comet Bracket — 2 staggered drop zones
+      const perpX = -aim.dy;
+      const perpY = aim.dx;
+      for (let k = 0; k < 2; k++) {
+        const s = k === 0 ? -1 : 1;
+        state.delayedOrbitalStrikes.push({
+          id: `orb_a3_${Date.now()}_${k}`,
+          x: tx + perpX * s * 28,
+          y: ty + perpY * s * 28,
+          radiusPx: 32,
+          delayRemainingSec: 0.45 + k * 0.25,
+          maxDelaySec: 0.45 + k * 0.25,
+          damage: Math.max(12, Math.round(skillDamage * 0.6)),
+          damageType: 'Blast',
+          color: '#facc15',
+          isPlayer: true,
+          kind: 'twin_comet',
+          durShredMult: 1.25,
+        });
+      }
+    } else if (skill.slot === 3) {
+      // A4: Flare-Step — recoil back-slide dropping warning ring
+      state.delayedOrbitalStrikes.push({
+        id: `orb_a4_${Date.now()}`,
+        x: state.x,
+        y: state.y,
+        radiusPx: 34,
+        delayRemainingSec: 0.5,
+        maxDelaySec: 0.5,
+        damage: skillDamage,
+        damageType: 'Blast',
+        color: '#fde047',
+        isPlayer: true,
+        kind: 'falling_star',
+        durShredMult: 1.2,
+      });
+      state.knockbackVx = (state.knockbackVx || 0) - aim.dx * 115;
+      state.knockbackVy = (state.knockbackVy || 0) - aim.dy * 115;
+    } else if (skill.slot === 4) {
+      // A5: Meteor Shower — 5 delayed heavy meteors with wide J stagger
+      for (let k = 0; k < 5; k++) {
+        const spreadAng = (k / 5) * Math.PI * 2 + aimAngle;
+        const radOff = k === 0 ? 0 : 32;
+        state.delayedOrbitalStrikes.push({
+          id: `orb_a5_${Date.now()}_${k}`,
+          x: tx + Math.cos(spreadAng) * radOff,
+          y: ty + Math.sin(spreadAng) * radOff,
+          radiusPx: 36,
+          delayRemainingSec: 0.45 + k * 0.2,
+          maxDelaySec: 0.45 + k * 0.2,
+          damage: Math.max(14, Math.round(skillDamage * 0.48)),
+          damageType: 'Blast',
+          color: '#fef08a',
+          isPlayer: true,
+          kind: 'meteor_shower',
+          durShredMult: 1.35,
+        });
+      }
+    }
+    state.bladeTrails.push({
+      x: state.x,
+      y: state.y,
+      z: state.z + 6,
+      angle: aimAngle,
+      arcSpan: Math.PI * 0.12,
+      radius: targetDist,
+      style: 'thrust',
+      color: '#fde047',
+      coreColor: '#ffffff',
+      life: 0.22,
+      maxLife: 0.22,
+      weaponId: weapon?.id,
+      damageType: 'Beam',
+    });
+    ctx.spawnParticles(tx, ty, 6, 6, '#fde047', profile.calloutLabel || 'STARFALL!');
+    soundSystem.playLaser();
+    return true;
+  }
+
+  if (wIdLower === 'cl850_tempest') {
+    state.activeHazardZones = state.activeHazardZones || [];
+    const tx = state.x + aim.dx * 92;
+    const ty = state.y + aim.dy * 92;
+    if (skill.slot === 1) {
+      // A2: Squall Seed (~4.0s slow/DoT ring)
+      state.activeHazardZones.push({
+        id: `hz_sq_${Date.now()}`,
+        kind: 'tempest_storm',
+        x: tx,
+        y: ty,
+        radiusPx: 34,
+        remainingSec: 4.0,
+        maxDurationSec: 4.0,
+        damagePerTick: Math.max(4, Math.round(skillDamage * 0.2)),
+        tickIntervalSec: 0.45,
+        tickTimer: 0.12,
+        slowMult: 0.72,
+        color: '#818cf8',
+        isPlayer: true,
+        damageType: 'Pulse',
+      });
+    } else if (skill.slot === 2) {
+      // A3: Stormfront Line (2 pods bridging into moving wall)
+      const perpX = -aim.dy;
+      const perpY = aim.dx;
+      for (let k = 0; k < 2; k++) {
+        const s = k === 0 ? -1 : 1;
+        state.activeHazardZones.push({
+          id: `hz_wl_${Date.now()}_${k}`,
+          kind: 'tempest_wall',
+          x: state.x + aim.dx * 56 + perpX * s * 22,
+          y: state.y + aim.dy * 56 + perpY * s * 22,
+          vx: aim.dx * 28,
+          vy: aim.dy * 28,
+          radiusPx: 28,
+          remainingSec: 3.6,
+          maxDurationSec: 3.6,
+          damagePerTick: Math.max(5, Math.round(skillDamage * 0.24)),
+          tickIntervalSec: 0.4,
+          tickTimer: 0.1,
+          slowMult: 0.75,
+          color: '#6366f1',
+          isPlayer: true,
+          damageType: 'Pulse',
+        });
+      }
+    } else if (skill.slot === 3) {
+      // A4: Updraft Disengage — hop + static veil
+      state.activeHazardZones.push({
+        id: `hz_veil_${Date.now()}`,
+        kind: 'tempest_storm',
+        x: state.x,
+        y: state.y,
+        radiusPx: 32,
+        remainingSec: 2.8,
+        maxDurationSec: 2.8,
+        damagePerTick: Math.max(5, Math.round(skillDamage * 0.22)),
+        tickIntervalSec: 0.4,
+        tickTimer: 0.08,
+        slowMult: 0.68,
+        color: '#a5b4fc',
+        isPlayer: true,
+        damageType: 'Pulse',
+      });
+      state.knockbackVx = (state.knockbackVx || 0) - aim.dx * 110;
+      state.knockbackVy = (state.knockbackVy || 0) - aim.dy * 110;
+      state.vz = Math.max(state.vz || 0, 20);
+    } else if (skill.slot === 4) {
+      // A5: Eye of the Tempest (~6.0s large lingering AoE storm with inward pull)
+      state.activeHazardZones.push({
+        id: `hz_eye_${Date.now()}`,
+        kind: 'tempest_storm',
+        x: tx,
+        y: ty,
+        radiusPx: 50,
+        remainingSec: 6.0,
+        maxDurationSec: 6.0,
+        damagePerTick: Math.max(6, Math.round(skillDamage * 0.22)),
+        tickIntervalSec: 0.42,
+        tickTimer: 0.1,
+        slowMult: 0.64,
+        pullStrengthPx: 48,
+        color: '#818cf8',
+        isPlayer: true,
+        damageType: 'Pulse',
+      });
+    }
+    state.bladeTrails.push({
+      x: tx,
+      y: ty,
+      z: 0,
+      angle: 0,
+      arcSpan: Math.PI * 2,
+      radius: skill.slot === 4 ? 50 : 32,
+      style: 'shockwave',
+      color: '#818cf8',
+      coreColor: '#e0e7ff',
+      life: 0.3,
+      maxLife: 0.3,
+      weaponId: weapon?.id,
+      damageType: 'Pulse',
+    });
+    ctx.spawnParticles(tx, ty, 10, 8, '#818cf8', profile.calloutLabel || 'TEMPEST!');
+    soundSystem.playLaser();
+    return true;
+  }
+
+  if (wIdLower === 'm520_siege_mortar' && (skill.slot === 2 || skill.slot === 4)) {
+    // A3 Airburst Cluster & A5 3-shell creeping artillery barrage
+    const count = skill.slot === 4 ? 3 : 1;
+    for (let k = 0; k < count; k++) {
+      const distMult = skill.slot === 4 ? 0.65 + k * 0.28 : 1.0;
+      const spd = 104 * distMult;
+      state.projectiles.push({
+        x: state.x + aim.dx * 10,
+        y: state.y + aim.dy * 10,
+        z: state.z + 10,
+        vx: aim.dx * spd,
+        vy: aim.dy * spd,
+        vz: 26 + k * 4,
+        damage: skill.slot === 4 ? Math.max(16, Math.round(skillDamage * 0.45)) : skillDamage,
+        damageType: 'Blast',
+        isPlayer: true,
+        life: 0.92 + k * 0.14,
+        initialLife: 0.92 + k * 0.14,
+        radius: 6.0,
+        visualShape: 'bolide',
+        airburstSubCount: skill.slot === 2 ? 3 : 2,
+        color: '#f97316',
+        trailColor: '#fef08a',
+        lightRadius: 30,
+        projectileWeight: 26,
+        projectileSpeed: spd,
+        onImpact: (ix, iy, iz, st) => {
+          soundSystem.playExplosion();
+          st.bladeTrails = st.bladeTrails || [];
+          st.bladeTrails.push({
+            x: ix,
+            y: iy,
+            z: Math.max(0, iz),
+            angle: 0,
+            arcSpan: Math.PI * 2,
+            radius: 34,
+            style: 'shockwave',
+            color: '#f97316',
+            coreColor: '#fef08a',
+            life: 0.28,
+            maxLife: 0.28,
+          });
+          for (const e of st.enemies) {
+            if (e.isSubmerged || (e.type === 'town_npc' && e.npcDisposition !== 'feral')) continue;
+            if (Math.hypot(e.x - ix, e.y - iy) <= 36) {
+              applyDamageToLayers(
+                e.shields,
+                e.armor,
+                e.frame,
+                Math.max(10, Math.round(skillDamage * 0.42)),
+                'Blast',
+                (cnt, col) => ctx.spawnParticles(e.x, e.y, e.z + 8, cnt, col, ''),
+                {
+                  durShredMultiplier: 1.35,
+                  ...buildEnemyClassIIDamageOptions(e, st, ctx),
+                }
+              );
+            }
+          }
+        },
+      });
+    }
+    ctx.spawnParticles(state.x + aim.dx * 12, state.y + aim.dy * 12, state.z + 10, 8, '#f97316', profile.calloutLabel || 'SIEGE SALVO!');
+    soundSystem.playExplosion();
+    return true;
+  }
+
+  if (wIdLower === 'arc900_nova_howitzer') {
+    if (skill.slot === 3) {
+      // A4: Phase-Nova Vent — stationary 360° radial pulse venting -12 Heat
+      state.heat = Math.max(0, state.heat - 12);
+      state.bladeTrails.push({
+        x: state.x,
+        y: state.y,
+        z: state.z + 4,
+        angle: 0,
+        arcSpan: Math.PI * 2,
+        radius: 54,
+        style: 'shockwave',
+        color: '#c084fc',
+        coreColor: '#f5d0fe',
+        life: 0.3,
+        maxLife: 0.3,
+      });
+      for (const e of state.enemies) {
+        if (e.isSubmerged || (e.type === 'town_npc' && e.npcDisposition !== 'feral')) continue;
+        const d = Math.hypot(e.x - state.x, e.y - state.y);
+        if (d <= 56) {
+          applyDamageToLayers(
+            e.shields,
+            e.armor,
+            e.frame,
+            skillDamage,
+            'Wave',
+            (cnt, col) => ctx.spawnParticles(e.x, e.y, e.z + 8, cnt, col, ''),
+            buildEnemyClassIIDamageOptions(e, state, ctx)
+          );
+          const nx = (e.x - state.x) / (d || 1);
+          const ny = (e.y - state.y) / (d || 1);
+          e.knockbackVx = (e.knockbackVx || 0) + nx * 90;
+          e.knockbackVy = (e.knockbackVy || 0) + ny * 90;
+        }
+      }
+      ctx.spawnParticles(state.x, state.y, state.z + 8, 10, '#c084fc', 'VENT -12 HEAT');
+      soundSystem.playExplosion();
+      return true;
+    }
+    const orbSpeed = skill.slot === 4 ? 72 : 84;
+    const blastRad = skill.slot === 4 ? 54 : 42;
+    state.projectiles.push({
+      x: state.x + aim.dx * 12,
+      y: state.y + aim.dy * 12,
+      z: state.z + 8,
+      vx: aim.dx * orbSpeed,
+      vy: aim.dy * orbSpeed,
+      vz: 0,
+      damage: skillDamage,
+      damageType: 'Wave',
+      isPlayer: true,
+      life: 1.25,
+      initialLife: 1.25,
+      radius: skill.slot === 4 ? 8.6 : 7.4,
+      visualShape: 'nova_orb',
+      implosionPullRadiusPx: skill.slot === 4 ? 88 : 68,
+      implosionPullStrengthPx: skill.slot === 4 ? 90 : 72,
+      color: '#c084fc',
+      trailColor: '#f5d0fe',
+      lightRadius: 34,
+      projectileWeight: 26,
+      projectileSpeed: orbSpeed,
+      onImpact: (ix, iy, _iz, st) => {
+        soundSystem.playExplosion();
+        st.bladeTrails = st.bladeTrails || [];
+        st.bladeTrails.push({
+          x: ix,
+          y: iy,
+          z: 0,
+          angle: 0,
+          arcSpan: Math.PI * 2,
+          radius: blastRad,
+          innerRadius: 6,
+          style: 'shockwave',
+          color: '#c084fc',
+          coreColor: '#ffffff',
+          life: 0.34,
+          maxLife: 0.34,
+        });
+        for (const e of st.enemies) {
+          if (e.isSubmerged || (e.type === 'town_npc' && e.npcDisposition !== 'feral')) continue;
+          if (Math.hypot(e.x - ix, e.y - iy) <= blastRad + 4) {
+            e.stun = Math.max(e.stun || 0, 0.55);
+            applyDamageToLayers(
+              e.shields,
+              e.armor,
+              e.frame,
+              Math.max(12, Math.round(skillDamage * 0.72)),
+              'Wave',
+              (cnt, col) => ctx.spawnParticles(e.x, e.y, e.z + 8, cnt, col, ''),
+              {
+                durShredMultiplier: 1.25,
+                ...buildEnemyClassIIDamageOptions(e, st, ctx),
+              }
+            );
+          }
+        }
+      },
+    });
+    soundSystem.playLaser();
+    return true;
+  }
+
+  if (wIdLower === 'vx700_ghost_rail' && (skill.slot === 1 || skill.slot === 2 || skill.slot === 4)) {
+    const speed = 265;
+    state.projectiles.push({
+      x: state.x + aim.dx * 10,
+      y: state.y + aim.dy * 10,
+      z: state.z + 6,
+      vx: aim.dx * speed,
+      vy: aim.dy * speed,
+      vz: 0,
+      damage: skillDamage,
+      damageType: 'Beam',
+      isPlayer: true,
+      life: 0.85,
+      initialLife: 0.85,
+      radius: skill.slot === 4 ? 3.8 : 3.0,
+      visualShape: 'beam',
+      beamLengthPx: skill.slot === 4 ? 54 : 45,
+      pierceRemaining: skill.slot === 4 ? 4 : 2,
+      isPhaseRail: true,
+      color: '#67e8f9',
+      trailColor: '#ecfeff',
+      lightRadius: 24,
+      projectileWeight: 14,
+      projectileSpeed: speed,
+    });
+    soundSystem.playLaser();
+    return true;
+  }
+
+  if (wIdLower === 'sr910_longshot' && (skill.slot === 1 || skill.slot === 2 || skill.slot === 4)) {
+    const speed = 290;
+    if (skill.slot === 1) {
+      state.opticMarkTimer = Math.max(state.opticMarkTimer || 0, 4.0);
+    }
+    state.projectiles.push({
+      x: state.x + aim.dx * 10,
+      y: state.y + aim.dy * 10,
+      z: state.z + 6,
+      vx: aim.dx * speed,
+      vy: aim.dy * speed,
+      vz: 0,
+      damage: skillDamage,
+      damageType: 'Pierce',
+      isPlayer: true,
+      life: 0.9,
+      initialLife: 0.9,
+      radius: 3.6,
+      visualShape: 'bolt',
+      pierceRemaining: skill.slot === 4 ? 4 : 2,
+      isAntiMaterielRail: true,
+      color: '#f8fafc',
+      trailColor: '#38bdf8',
+      lightRadius: 26,
+      projectileWeight: 26,
+      projectileSpeed: speed,
+    });
+    soundSystem.playLaser();
+    return true;
+  }
 
   // 0. TETHERED TURBINE BLADE (S-2 Turbine Khopesh A2/A3 & S-9 Turbine Odachi A2/A5)
   // Launches a spinning chained blade connected to the pilot by a persistent visible tether line

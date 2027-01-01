@@ -172,8 +172,8 @@ export const b80DoppelsoldnerGreatswordWeapon = buildMagitechWeapon({
 });
 
 /**
- * Canonical database definition for `m350MaulerWeapon` (`M-350 Mauler`, id `'m350_mauler'`, `14 WT`, `2` Open Slots: `CONTACT`, `REGULATION` + `1G`).
- * Paired Specialist Stance: `Siege Battery` (`artillery_battery_specialist`, Tier III).
+ * Canonical database definition for `m350MaulerWeapon` (`M-350 Mauler`, id `'m350_mauler'`, `13 WT`, `2` Open Slots: `CONTACT`, `REGULATION` + `1G`).
+ * Tri-Barrel Grenade Launcher silhouette (`Blast Caster`).
  */
 export const m350MaulerWeapon = buildMagitechWeapon({
   id: 'm350_mauler',
@@ -183,41 +183,41 @@ export const m350MaulerWeapon = buildMagitechWeapon({
   weaponClass: 'Blast Caster',
   primaryDamageType: 'Blast',
   weightClass: 'medium',
-  explicitEquipWeight: 14,
+  explicitEquipWeight: 13,
   gripMode: 'VERSATILE',
   allowOneHandGrip: true,
   architectureTier: 'MODULAR_FRAME_RELIC',
   openDomains: ['CONTACT', 'REGULATION'],
   sealedDomains: {
     CONTACT: null,
-    DELIVERY: 'Three-round rotary grenade chamber',
+    DELIVERY: 'Tri-barrel rotary grenade chamber',
     REGULATION: null,
   },
-  action1Signature: 'Three-round rotary grenade chamber.',
+  action1Signature: 'Tri-Barrel Grenade Launcher: pressurized blast_shell canisters.',
   puristResonance: {
     triggerType: 'SPECIALIST_STANCE',
     targetId: 'artillery_battery_specialist',
     effectSummary: 'Bombardier Fire-Mission: Direct hits paint targets for +15% dorsal rocket lock speed.',
   },
-  flavorText: 'Drum-fed rotary blast caster that paints impact zones for dorsal LN-1200 and LG-950 fire missions.',
+  flavorText: 'Tri-barrel grenade launcher Blast Caster that paints impact zones for dorsal fire missions.',
   loadoutSlots: ['Weapon 2'],
   equipmentRole: 'ranged',
   handing: '2-hand',
   bladeTrailColor: '#f97316',
-  identity: 'Modular-Frame Relic · Siege Battery Primary (14 WT · 2 Open Mounts + 1G)',
-  lore: 'Drum-fed blast caster built around a sealed three-round rotary grenade chamber that lobs proximity bursts and paints targets for dorsal rocket pods.',
-  shotsPerChain: 3,
-  damagePerShot: 16,
-  chainDurationSec: 1.2,
-  reloadDurationSec: 2.9,
-  range: 84,
+  identity: 'Modular-Frame Relic · Tri-Barrel Grenade Launcher · Blast Caster (13 WT · 2 Open Mounts + 1G)',
+  lore: 'Tri-barrel drum-fed blast caster firing pressurized explosive canisters that paint targets for dorsal rocket pods.',
+  shotsPerChain: 10,
+  damagePerShot: 11,
+  chainDurationSec: 3.4,
+  reloadDurationSec: 2.7,
+  range: 88,
   isPlaceholderAsset: false,
   skills: [
-    { name: 'Three-Shot Rotary Thumper', desc: '3-grenade rotary chamber burst dealing 16 Blast damage per shell.' },
-    { name: 'Airburst Shrapnel Shell', dmg: 24, cd: 4.5, heat: 16, desc: 'Detonates above cover to stagger grouped enemies.' },
-    { name: 'Bouncing Concussion Round', dmg: 22, cd: 5.5, heat: 18, desc: 'High-impulse shell that knocks back frontline targets.' },
-    { name: 'Thermobaric Target Paint', dmg: 20, cd: 6.0, heat: 20, desc: 'Ignites a blast pocket that paints targets for dorsal salvo lock.' },
-    { name: 'Carpet Saturation', dmg: 34, cd: 8.5, heat: 30, desc: 'Rapid-fires a full drum of high-explosive shells.' },
+    { name: 'Pressurized Blast Canisters', desc: '10-round rotary grenade launcher magazine (0.34s cadence).' },
+    { name: 'Bounce Canister', dmg: 31, cd: 4.5, heat: 14, desc: 'Skipping low-arc explosive shell with crisp knockback.' },
+    { name: 'Tri-Barrel Breach', dmg: 42, cd: 7.8, heat: 20, desc: '3-shell cluster fan cracking Layer 2 DUR.' },
+    { name: 'Blast-Jump Retreat', dmg: 52, cd: 5.0, heat: 12, desc: 'Non-blocking recoil hop dropping an explosive charge.' },
+    { name: 'Saturation Drum', dmg: 66, cd: 12.5, heat: 28, desc: '4-shell crater barrage blanketing a choke point.' },
   ],
 });
 
@@ -272,14 +272,14 @@ export const ln1200AvalancheWeapon = buildMagitechWeapon({
 
 /**
  * Canonical database definition for `lg950TomahawkWeapon` (`LG-950 Tomahawk`, id `'lg950_tomahawk'`, `18 WT`, `2` Open Slots: `CONTACT`, `REGULATION` + `1G`).
- * Paired Specialist Stance: `Siege Battery` (`artillery_battery_specialist`, Tier III).
+ * Realigned to `Battery` — continuous soft-lock guided missile battery.
  */
 export const lg950TomahawkWeapon = buildMagitechWeapon({
   id: 'lg950_tomahawk',
   code: 'LG-950',
   name: 'LG-950 Tomahawk',
   category: 'Carriers & Munitions',
-  weaponClass: 'Rack',
+  weaponClass: 'Battery',
   primaryDamageType: 'Blast',
   weightClass: 'heavy',
   explicitEquipWeight: 18,
@@ -288,40 +288,40 @@ export const lg950TomahawkWeapon = buildMagitechWeapon({
   openDomains: ['CONTACT', 'REGULATION'],
   sealedDomains: {
     CONTACT: null,
-    DELIVERY: 'Automated dorsal salvo feed rails',
+    DELIVERY: 'Continuous soft-lock guided missile battery',
     REGULATION: null,
   },
-  action1Signature: 'LG-950 soft-lock multi-missile salvo.',
+  action1Signature: 'Continuous soft-lock guided missile battery for mobile targets.',
   puristResonance: {
     triggerType: 'SPECIALIST_STANCE',
     targetId: 'artillery_battery_specialist',
     effectSummary: 'Bombardier Fire-Mission: Direct Blast Caster hits accelerate dorsal soft-lock missile acquisition by +15%.',
   },
-  flavorText: 'Back-mounted multi-cell guided missile rack utilizing soft-lock telemetry to track evasive targets.',
+  flavorText: 'Back-mounted soft-lock guided missile Battery tracking evasive targets.',
   loadoutSlots: ['Aux 1', 'Aux 2'],
   equipmentRole: 'quiver',
   handing: 'off-hand-only',
   bladeTrailColor: '#fb7185',
-  identity: 'Modular-Frame Relic · Siege Battery Missile Rack (18 WT · 2 Open Mounts + 1G)',
-  lore: 'Back-mounted multi-cell guided missile rack with sealed dorsal salvo feed rails and soft-lock telemetry.',
-  shotsPerChain: 6,
+  identity: 'Modular-Frame Relic · Guided Missile Battery · Battery (18 WT · 2 Open Mounts + 1G)',
+  lore: 'Dorsal soft-lock guided missile battery continuously tracking mobile targets (realigned from Rack to Battery).',
+  shotsPerChain: 14,
   damagePerShot: 10,
-  chainDurationSec: 1.7,
-  reloadDurationSec: 3.5,
-  range: 135,
+  chainDurationSec: 4.76,
+  reloadDurationSec: 3.1,
+  range: 138,
   isPlaceholderAsset: false,
   skills: [
-    { name: 'Soft-Lock Multi-Missile Salvo', desc: '6-missile guided dorsal swarm dealing 10 Blast damage per warhead.' },
-    { name: 'Top-Attack Javelin', dmg: 27, cd: 5.0, heat: 19, desc: 'Arcing missile that strikes from above, bypassing frontal shields.' },
-    { name: 'Seeker Swarm', dmg: 24, cd: 6.0, heat: 21, desc: 'Homing cluster that tracks locked targets around cover.' },
-    { name: 'Scramble Warhead', dmg: 19, cd: 5.5, heat: 17, desc: 'Disrupts enemy sensor lock and slows attack windups.' },
-    { name: 'Tomahawk Saturation Strike', dmg: 38, cd: 9.5, heat: 35, desc: 'Locks all cells onto the primary target for maximum burst.' },
+    { name: 'Soft-Lock Missile Battery', desc: '14-cell continuous soft-lock homing missile battery (0.34s cadence).' },
+    { name: 'Top-Attack Javelin', dmg: 35, cd: 5.0, heat: 16, desc: 'Arcing missile that strikes from above, bypassing frontal shields.' },
+    { name: 'Seeker Swarm', dmg: 47, cd: 7.8, heat: 21, desc: 'Homing cluster that tracks locked targets around cover.' },
+    { name: 'Scramble Warhead', dmg: 58, cd: 5.5, heat: 16, desc: 'Disrupts enemy sensor lock and slows attack windups.' },
+    { name: 'Tomahawk Saturation Strike', dmg: 74, cd: 12.8, heat: 32, desc: 'Locks all cells onto the primary target for maximum burst.' },
   ],
 });
 
 /**
- * Canonical database definition for `b25BrushcutterWeapon` (`B-25 Brushcutter`, id `'b25_brushcutter'`, `20 WT`, `2` Open Slots: `CONTACT`, `REGULATION` + `1G`).
- * Paired Core Feat Chain: `C-10` Suppression (`Avalanche Surge`).
+ * Canonical database definition for `b25BrushcutterWeapon` (`B-25 Brushcutter`, id `'b25_brushcutter'`, `18 WT`, `1` Open Slot: `REGULATION` + `1G`).
+ * Twin-Rotor Autocannon silhouette (`Bolt Caster`).
  */
 export const b25BrushcutterWeapon = buildMagitechWeapon({
   id: 'b25_brushcutter',
@@ -331,40 +331,40 @@ export const b25BrushcutterWeapon = buildMagitechWeapon({
   weaponClass: 'Bolt Caster',
   primaryDamageType: 'Pierce',
   weightClass: 'heavy',
-  explicitEquipWeight: 20,
+  explicitEquipWeight: 18,
   gripMode: '2H',
-  architectureTier: 'MODULAR_FRAME_RELIC',
-  openDomains: ['CONTACT', 'REGULATION'],
+  architectureTier: 'SEMI_SEALED_ASSEMBLY',
+  openDomains: ['REGULATION'],
   sealedDomains: {
-    CONTACT: null,
+    CONTACT: 'Twin-rotor flechette barrel shroud',
     DELIVERY: 'Twin-rotor rotary gun receiver',
     REGULATION: null,
   },
-  action1Signature: 'High-volume suppression streams.',
+  action1Signature: 'Twin-Rotor Autocannon: heavy twin-bolt suppression stream.',
   puristResonance: {
     triggerType: 'CORE_FEAT_CHAIN',
     targetId: 'C-10',
     effectSummary: 'C-10 Suppression (Avalanche Surge): Applies 2x suppression stacks against targets behind cover or shields.',
   },
-  flavorText: 'Core-Chain C-10 Apex twin-rotor rotary cannon that saturates firing lanes with flechette suppression streams.',
+  flavorText: 'Twin-Rotor Autocannon Bolt Caster saturating firing lanes with heavy flechette streams.',
   loadoutSlots: ['Weapon 1'],
   equipmentRole: 'ranged',
   handing: '2-hand',
   bladeTrailColor: '#fb923c',
-  identity: 'Modular-Frame Relic · Core Chain C-10 Apex (20 WT · 2 Open Mounts + 1G)',
-  lore: 'Twin-rotor rotary bolt caster that saturates firing arcs with high-velocity flechettes, applying double suppression stacks against shielded targets.',
-  shotsPerChain: 16,
-  damagePerShot: 4,
-  chainDurationSec: 1.9,
-  reloadDurationSec: 3.5,
-  range: 92,
+  identity: 'Semi-Sealed Assembly · Twin-Rotor Autocannon · Bolt Caster (18 WT · 1 Open Mount + 1G)',
+  lore: 'Heavy twin-rotor autocannon bolt caster applying double suppression stacks against shielded targets (18 WT, 1 open mount + 1G).',
+  shotsPerChain: 20,
+  damagePerShot: 9,
+  chainDurationSec: 5.2,
+  reloadDurationSec: 3.1,
+  range: 96,
   isPlaceholderAsset: false,
   skills: [
-    { name: 'Twin-Rotor Suppression Stream', desc: '16-round high-volume rotary stream dealing 4 Pierce damage per round.' },
-    { name: 'Intercept Curtain', dmg: 20, cd: 4.5, heat: 18, desc: 'Dense flechette wall that halts lunging enemies.' },
-    { name: 'Rotor Spin-Up Shred', dmg: 24, cd: 5.5, heat: 20, desc: 'Spools both barrels to peak RPM to shred armor durability.' },
-    { name: 'Lead Saturation', dmg: 16, cd: 5.0, heat: 16, desc: 'Wide-cone suppression sweep generating high Presence.' },
-    { name: 'Melting Point Unload', dmg: 35, cd: 9.0, heat: 34, desc: 'Sustained rotary hailstorm until thermal limit.' },
+    { name: 'Twin-Bolt Stream', desc: '20-round twin-rotor autocannon suppression stream.' },
+    { name: 'Spool-Up Burst', dmg: 35, cd: 4.8, heat: 16, desc: 'Accelerating 5-bolt line shredding front armor.' },
+    { name: 'Lane-Clearer Sweep', dmg: 47, cd: 8.0, heat: 22, desc: 'Wide suppressing arc halting advancing squads.' },
+    { name: 'Braced Back-Slide', dmg: 58, cd: 5.4, heat: 14, desc: 'Non-blocking flak burst recoil step.' },
+    { name: 'Twin-Rotor Intercept', dmg: 74, cd: 13.0, heat: 34, desc: 'High-heat saturation curtain locking down the lane.' },
   ],
 });
 

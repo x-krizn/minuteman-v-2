@@ -291,7 +291,95 @@ export interface OrionProjectile {
   tetherLastSampleX?: number;
   /** Last breadcrumb Y coordinate recorded for even spacing */
   tetherLastSampleY?: number;
+  /** Optional radial inward pull radius for imploding `nova_orb` projectiles (`ARC-900 Nova Howitzer`) */
+  implosionPullRadiusPx?: number;
+  /** Optional inward pull speed (`px/s`) applied during the implosion phase */
+  implosionPullStrengthPx?: number;
+  /** True when projectile is a stealth phase-rail lance (`VX-700 Ghost Rail`) that bypasses Layer 1 shields */
+  isPhaseRail?: boolean;
+  /** True when projectile is a heavy anti-materiel kinetic rail bolt (`SR-910 Longshot`) with sonic wake VFX */
+  isAntiMaterielRail?: boolean;
+  /** Optional count of airburst sub-shells spawned on impact (`M-520 Siege Mortar`) */
+  airburstSubCount?: number;
+  /** Optional lingering ground hazard spawned at projectile impact (`CL-850 Tempest`, `Meteoric Caster`) */
+  spawnHazardOnImpact?: {
+    kind: ActiveHazardZoneKind;
+    radiusPx: number;
+    durationSec: number;
+    damagePerTick: number;
+    tickIntervalSec?: number;
+    slowMult?: number;
+    pullStrengthPx?: number;
+    color?: string;
+  };
   onImpact?: (x: number, y: number, z: number, state: OrionState) => void;
+}
+
+/**
+ * Visual & behavioral family for lingering area-denial ground hazard zones.
+ */
+export type ActiveHazardZoneKind =
+  | 'tempest_storm'
+  | 'tempest_wall'
+  | 'static_line'
+  | 'scorch_crater'
+  | 'plasma_field';
+
+/**
+ * Active lingering ground hazard zone (e.g., `CL-850 Tempest` storm-pod, Squall Seed,
+ * Stormfront Line, Eye of the Tempest, or `Meteoric Caster` scorch crater).
+ */
+export interface ActiveHazardZone {
+  id: string;
+  kind: ActiveHazardZoneKind;
+  x: number;
+  y: number;
+  radiusPx: number;
+  remainingSec: number;
+  maxDurationSec: number;
+  damagePerTick: number;
+  tickIntervalSec: number;
+  tickTimer: number;
+  /** Enemy movement speed multiplier inside the zone (`< 1.0` slows targets) */
+  slowMult?: number;
+  /** Inward radial vortex pull speed (`px/s`) toward zone center */
+  pullStrengthPx?: number;
+  /** Optional linear drift velocity (`px/s`) for moving Stormfront walls */
+  vx?: number;
+  vy?: number;
+  color: string;
+  isPlayer: boolean;
+  damageType: DamageType;
+}
+
+/**
+ * Visual & behavioral family for delayed orbital sky-strike telegraphs (`ARC-950 Starfall`).
+ */
+export type DelayedOrbitalStrikeKind =
+  | 'sky_bolide'
+  | 'falling_star'
+  | 'twin_comet'
+  | 'meteor_shower'
+  | 'orbital_bolide'
+  | 'flare_ring';
+
+/**
+ * Queued delayed orbital meteor strike with shrinking ground-paint reticle telegraph.
+ */
+export interface DelayedOrbitalStrike {
+  id: string;
+  x: number;
+  y: number;
+  radiusPx: number;
+  delayRemainingSec: number;
+  maxDelaySec: number;
+  damage: number;
+  damageType: DamageType;
+  color: string;
+  isPlayer: boolean;
+  kind: DelayedOrbitalStrikeKind;
+  impulseJ?: number;
+  durShredMult?: number;
 }
 
 /**

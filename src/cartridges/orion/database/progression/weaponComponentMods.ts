@@ -1169,6 +1169,34 @@ export function resolveWeaponModificationProfile(
         shieldDmgMultDelta += 0.12;
         bcuMultDelta += 0.06;
         break;
+      case 'sr910_longshot':
+        thrPierceDelta += 6;
+        rangedImpulseMultDelta += 0.22;
+        bcuMultDelta += 0.06;
+        break;
+      case 'vx700_ghost_rail':
+        thrPierceDelta += 5;
+        heatCostMultDelta -= 0.1;
+        bcuMultDelta += 0.06;
+        break;
+      case 'm520_siege_mortar':
+        durShredMultDelta += 0.2;
+        rangedImpulseMultDelta += 0.2;
+        break;
+      case 'cl850_tempest':
+        shieldDmgMultDelta += 0.16;
+        cleaveArcMultDelta += 0.2;
+        break;
+      case 'arc900_nova_howitzer':
+        durShredMultDelta += 0.18;
+        rangedImpulseMultDelta += 0.22;
+        heatCostMultDelta -= 0.1;
+        break;
+      case 'arc950_starfall':
+        durShredMultDelta += 0.22;
+        staggerDamageMultDelta += 0.14;
+        heatCostMultDelta -= 0.12;
+        break;
     }
   }
 

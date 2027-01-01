@@ -149,7 +149,7 @@ export function inferVfxWeaponCategory(opts: {
 
   const wid = (opts.weaponId || '').toLowerCase();
   if (wid) {
-    if (/(launcher|mortar|rocket|missile|cannon|grenade|howitzer|flak|tomahawk)/.test(wid)) {
+    if (/(launcher|mortar|rocket|missile|cannon|grenade|howitzer|flak|tomahawk|siege_mortar|nova_howitzer)/.test(wid)) {
       return 'launcher';
     }
     if (/(shield|buckler|aegis|bulwark|pavise|heater|kite)/.test(wid)) {
@@ -170,10 +170,10 @@ export function inferVfxWeaponCategory(opts: {
     if (/(whip|cord|chain|lash|scythe|khopesh|sickle)/.test(wid)) {
       return 'whip';
     }
-    if (/(staff|rod|wand|catalyst|battery|orb|tome|prism|focus|emitter|beam|coil|scepter|chakram)/.test(wid)) {
+    if (/(staff|rod|wand|catalyst|battery|orb|tome|prism|focus|emitter|beam|coil|scepter|chakram|ghost_rail|tempest|starfall)/.test(wid)) {
       return 'caster';
     }
-    if (/(boltcaster|rifle|pistol|revolver|shotgun|carbine|smg|gun|musket|repeater|blaster|scatter|slug|flintlock)/.test(wid)) {
+    if (/(boltcaster|rifle|pistol|revolver|shotgun|carbine|smg|gun|musket|repeater|blaster|scatter|slug|flintlock|longshot)/.test(wid)) {
       return 'firearm';
     }
     if (/(sword|blade|saber|katana|gladius|claymore|dagger|knife|dirk|scimitar|falchion|longsword|broadsword|excalibur)/.test(wid)) {
@@ -904,6 +904,55 @@ function drawTacticalProjectile(
     g.beginPath();
     g.ellipse(p.x, p.y, Math.max(1.2, Math.min(3.0, p.radius * 0.55)), Math.max(0.8, Math.min(1.6, p.radius * 0.3)), 0, 0, Math.PI * 2);
     g.fill();
+    g.restore();
+  }
+
+  // Anti-materiel railgun sonic wake rings (SR-910 Longshot)
+  if (p.isAntiMaterielRail) {
+    const ang = Math.atan2(ny, nx);
+    g.save();
+    g.globalAlpha = 0.55;
+    g.strokeStyle = '#fde68a';
+    g.lineWidth = 0.7;
+    for (let ring = 1; ring <= 2; ring++) {
+      const rx = p.x - nx * (ring * 7.5);
+      const ry = py - ny * (ring * 7.5);
+      g.beginPath();
+      g.ellipse(rx, ry, 1.3 + ring * 0.7, 3.2 + ring * 1.4, ang, 0, Math.PI * 2);
+      g.stroke();
+    }
+    g.restore();
+  }
+
+  // Phase-rail offset spectral afterimage (VX-700 Ghost Rail)
+  if (p.isPhaseRail) {
+    g.save();
+    g.globalCompositeOperation = 'lighter';
+    g.globalAlpha = 0.42;
+    g.strokeStyle = '#22d3ee';
+    g.lineWidth = 0.9;
+    g.beginPath();
+    g.moveTo(p.x - nx * 24 + px * 1.6, py - ny * 24 + perpY * 1.6);
+    g.lineTo(p.x + nx * 2 + px * 0.5, py + ny * 2 + perpY * 0.5);
+    g.stroke();
+    g.restore();
+  }
+
+  // Inward gravity pull streaks spiraling around heavy nova orbs (ARC-900 Nova Howitzer)
+  if (p.implosionPullRadiusPx && p.implosionPullRadiusPx > 0) {
+    const pullR = Math.min(22, p.implosionPullRadiusPx * 0.48);
+    g.save();
+    g.globalAlpha = 0.5;
+    g.strokeStyle = '#c4b5fd';
+    g.lineWidth = 0.65;
+    for (let k = 0; k < 3; k++) {
+      const a = p.life * 7.5 + (k * Math.PI * 2) / 3;
+      const startR = pullR * (0.75 + 0.25 * Math.sin(p.life * 11 + k));
+      g.beginPath();
+      g.moveTo(p.x + Math.cos(a) * startR, py + Math.sin(a) * startR * 0.72);
+      g.lineTo(p.x + Math.cos(a + 0.45) * 4.5, py + Math.sin(a + 0.45) * 3.2);
+      g.stroke();
+    }
     g.restore();
   }
 

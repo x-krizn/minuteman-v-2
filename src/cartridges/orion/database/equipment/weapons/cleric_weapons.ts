@@ -116,9 +116,8 @@ export const cl150WardMoteWeapon = buildMagitechWeapon({
 });
 
 /**
- * Canonical database definition for `cl500AbsolutionWeapon` (`CL-500 Absolution`, id `'cl500_absolution'`, `13 WT`, `1` Open Slot: `REGULATION` + `1G`).
- * Preserved Legacy Epithet: `"Grace Edge"`.
- * Paired Core Feat Chain: `C-18` Harmonic Triage (`Mass Restoration`).
+ * Canonical database definition for `cl500AbsolutionWeapon` (`CL-500 Absolution`, id `'cl500_absolution'`, `11 WT`, `1` Open Slot: `REGULATION` + `1G`).
+ * Realigned to `Wave Caster` — Wave-Emitter Shotgun / Rifle.
  */
 export const cl500AbsolutionWeapon = buildMagitechWeapon({
   id: 'cl500_absolution',
@@ -126,43 +125,43 @@ export const cl500AbsolutionWeapon = buildMagitechWeapon({
   name: 'CL-500 Absolution',
   legacyEpithet: 'Grace Edge',
   category: 'Casters',
-  weaponClass: 'Beam Caster',
-  primaryDamageType: 'Beam',
+  weaponClass: 'Wave Caster',
+  primaryDamageType: 'Wave',
   weightClass: 'medium',
-  explicitEquipWeight: 13,
+  explicitEquipWeight: 11,
   gripMode: '2H',
   architectureTier: 'SEMI_SEALED_ASSEMBLY',
   openDomains: ['REGULATION'],
   sealedDomains: {
-    CONTACT: 'Consecrated purification crystal emitter (Grace Edge core)',
+    CONTACT: 'Consecrated purification wave diffuser (Grace Edge core)',
     DELIVERY: 'Sealed heartwell harmonic focus chamber',
     REGULATION: null,
   },
-  action1Signature: 'Damages enemies and restores ally/self shields in its path.',
+  action1Signature: 'Wave-Emitter Shotgun / Rifle: horizontal crescent wave crests restoring ally/self shields.',
   puristResonance: {
     triggerType: 'CORE_FEAT_CHAIN',
     targetId: 'C-18',
-    effectSummary: 'C-18 Harmonic Triage (Mass Restoration): Sustained beam ticks restore ally and self shields along its path.',
+    effectSummary: 'C-18 Harmonic Triage (Mass Restoration): Crescent waves restore ally and self shields along their sweep.',
   },
-  flavorText: 'Carries the consecrated Grace Edge emitter core.',
+  flavorText: 'Wave-Emitter rifle carrying the consecrated Grace Edge diffuser core.',
   loadoutSlots: ['Weapon 2'],
   equipmentRole: 'ranged',
   handing: '2-hand',
   bladeTrailColor: '#86efac',
-  identity: 'Semi-Sealed Assembly · Core Chain C-18 Apex (13 WT · 1 Open Mount + 1G)',
-  lore: 'Sanctum beam projector housing the consecrated "Grace Edge" purification crystal emitter core. Damages enemies and restores ally/self shields in its path.',
-  shotsPerChain: 9,
-  damagePerShot: 6,
-  chainDurationSec: 1.5,
-  reloadDurationSec: 2.8,
-  range: 96,
+  identity: 'Semi-Sealed Assembly · Wave-Emitter Rifle · Wave Caster (11 WT · 1 Open Mount + 1G)',
+  lore: 'Sanctum wave-emitter rifle housing the consecrated "Grace Edge" diffuser core. Fires horizontal crescent waves that push back foes and mend shields.',
+  shotsPerChain: 12,
+  damagePerShot: 10,
+  chainDurationSec: 4.08,
+  reloadDurationSec: 2.5,
+  range: 98,
   supportPulseOnHit: { shieldRestore: 4, heatVent: 2 },
   isPlaceholderAsset: false,
   skills: [
-    { name: 'Purification Beam Stream', desc: '9-tick sustained beam dealing 6 Beam damage and restoring +4 Shield / -2 Heat per hit.' },
-    { name: 'Absolution Cleansing Wave', dmg: 21, cd: 4.8, heat: 14, dt: 'Wave', desc: 'Area purification pulse that restores 14 Shield and vents 8 Heat.' },
-    { name: 'Refractive Grace Ray', dmg: 22, cd: 5.2, heat: 15, desc: 'Sustained Grace Edge beam that buffs armor rating while channeling.' },
-    { name: 'Sanctified Curtain', dmg: 16, cd: 5.0, heat: 13, desc: 'Sweeps a protective light barrier across the firing lane.' },
-    { name: 'Solar Benediction', dmg: 32, cd: 8.5, heat: 24, desc: 'High-output purification beam that fully stabilizes shield harmonics.' },
+    { name: 'Sanctified Crescent Wave', desc: '12-charge horizontal crescent wave crest (0.34s cadence, +4 Shield / -2 Heat per hit).' },
+    { name: 'Sanctified Slice', dmg: 31, cd: 4.4, heat: 12, dt: 'Wave', desc: 'Corridor-clearing crescent crest restoring 14 Shield.' },
+    { name: 'Double-Crest Push', dmg: 42, cd: 7.4, heat: 18, dt: 'Wave', desc: '2 knockback horizontal waves stabilizing shield harmonics.' },
+    { name: 'Undertow Step', dmg: 52, cd: 5.0, heat: 11, dt: 'Wave', desc: 'Non-blocking backstep pushing a low repulsion wave forward.' },
+    { name: 'Absolution Surge', dmg: 66, cd: 12.0, heat: 26, dt: 'Wave', desc: 'Massive 26px wavefront sweeping the entire corridor.' },
   ],
 });
